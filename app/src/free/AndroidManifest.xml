@@ -80,7 +80,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name_domoticz"
         android:theme="@style/AppThemeDefault"
-        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:requestLegacyExternalStorage="true"
         tools:replace="android:icon, android:label, android:theme, android:name, android:allowBackup">
 
@@ -88,7 +88,7 @@
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="@string/app_name_domoticz"/>
 
-        <activity android:exported="true"
+        <activity android:exported="false"
             android:name="nl.hnogames.domoticz.NFCSettingsActivity"
             android:label="@string/category_nfc"
             android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
@@ -123,7 +123,7 @@
         </receiver>
 
         <service
-            android:exported="true" android:name="nl.hnogames.domoticz.service.RingtonePlayingService" />
+            android:exported="false" android:name="nl.hnogames.domoticz.service.RingtonePlayingService" />
 
         <receiver
             android:name="nl.hnogames.domoticz.service.LocationProviderChangedReceiver"
@@ -150,7 +150,7 @@
         </service>
 
         <service
-            android:exported="true" android:name="nl.hnogames.domoticz.service.StopAlarmButtonListener" />
+            android:exported="false" android:name="nl.hnogames.domoticz.service.StopAlarmButtonListener" />
 
         <service
             android:name="nl.hnogames.domoticz.service.TaskService"
@@ -180,13 +180,13 @@
         </receiver>
 
         <receiver
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.service.GeofenceBroadcastReceiver"
             android:enabled="true" />
 
         <service
             android:name="nl.hnogames.domoticz.service.GeofenceTransitionsIntentService"
-            android:exported="true"
+            android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <activity android:exported="true"
@@ -229,7 +229,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.SettingsActivity"
 
             android:label="@string/settingsActivity_name"
@@ -256,7 +256,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.CameraActivity"
 
             android:label="@string/cameraActivity_name"
@@ -268,7 +268,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.GraphActivity"
 
             android:label="@string/wizard_graph"
@@ -280,7 +280,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.TempGraphsActivity"
 
             android:label="@string/wizard_graph"
@@ -292,7 +292,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.PlanActivity"
 
             android:label="@string/cameraActivity_name"
@@ -304,7 +304,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.ServerSettingsActivity"
 
             android:label="@string/title_activity_server_settings"
@@ -316,7 +316,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.GeoSettingsActivity"
 
             android:label="@string/title_activity_server_settings"
@@ -328,7 +328,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.BluetoothSettingsActivity"
             android:label="@string/category_bluetooth"
             android:parentActivityName="nl.hnogames.domoticz.SettingsActivity">
@@ -338,7 +338,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.BeaconSettingsActivity"
 
             android:label="@string/category_bluetooth"
@@ -349,7 +349,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.SpeechSettingsActivity"
 
             android:label="@string/category_Speech"
@@ -357,7 +357,7 @@
             android:resizeableActivity="true" />
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.QRCodeSettingsActivity"
 
             android:label="@string/category_QRCode"
@@ -365,13 +365,13 @@
             android:resizeableActivity="true" />
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.QRCodeCaptureActivity"
             android:label="@string/category_QRCode"
             android:parentActivityName="nl.hnogames.domoticz.QRCodeSettingsActivity" />
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.ServerListSettingsActivity"
 
             android:label="@string/title_activity_server_settings"
@@ -383,7 +383,7 @@
         </activity>
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.welcome.WelcomeViewActivity"
 
             android:label="@string/welcome_title_activity_welcome"
@@ -404,7 +404,7 @@
             android:value="@string/ADMOB_APP_KEY" />
 
         <activity
-            android:exported="true"
+            android:exported="false"
             android:name="nl.hnogames.domoticz.UpdateActivity"
             android:label="@string/title_activity_update"
             android:parentActivityName="nl.hnogames.domoticz.MainActivity">
@@ -414,10 +414,10 @@
         </activity>
 
         <activity
-            android:exported="true" android:name="nl.hnogames.domoticz.ui.ScoopSettingsActivity" />
+            android:exported="false" android:name="nl.hnogames.domoticz.ui.ScoopSettingsActivity" />
 
         <activity
-            android:exported="true" android:name="nl.hnogames.domoticz.NotificationHistoryActivity" />
+            android:exported="false" android:name="nl.hnogames.domoticz.NotificationHistoryActivity" />
 
         <activity android:exported="true"
             android:name="com.adevinta.leku.LocationPickerActivity"

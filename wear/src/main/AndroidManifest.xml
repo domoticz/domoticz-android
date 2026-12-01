@@ -22,20 +22,20 @@
             </intent-filter>
         </activity>
 
-        <activity android:exported="true"
+        <activity android:exported="false"
             android:name="nl.hnogames.domoticz.WearActivity"
             android:launchMode = "singleTop">
         </activity>
 
-        <activity android:exported="true"
+        <activity android:exported="false"
             android:name="nl.hnogames.domoticz.ErrorActivity">
         </activity>
 
-        <activity android:exported="true"
+        <activity android:exported="false"
             android:name="nl.hnogames.domoticz.SendActivity">
         </activity>
 
-        <activity android:exported="true"
+        <activity android:exported="false"
             android:name="nl.hnogames.domoticz.app.DomoticzActivity"
             android:launchMode = "singleTop">
         </activity>

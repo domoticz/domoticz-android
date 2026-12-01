@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Network security policy for the Domoticz app.
+
+    Domoticz servers are very often plain HTTP on a local network, or on a host
+    the user types in (IP address, .local name, dyndns, ...), so cleartext
+    traffic must stay permitted in general. This file replaces the former bare
+    android:usesCleartextTraffic="true" flag and is intentionally
+    behavior-equivalent to it:
+
+      - cleartext (http) is allowed for every host;
+      - only the system certificate store is trusted by the platform, which is
+        the default for apps targeting API 24+. Self-signed / private server
+        certificates are still handled at the application level by the
+        MemorizingTrustManager flow, which is not affected by this file.
+
+    To tighten later, add <domain-config> entries (for example to require TLS
+    for specific public hosts such as Firebase/Google APIs) or set
+    cleartextTrafficPermitted="false" on the base-config and list the allowed
+    cleartext domains explicitly.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
