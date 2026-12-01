@@ -1,16 +1,3 @@
-buildscript {
-	repositories {
-		google()
-		mavenCentral()
-        // JitPack is not required here but can be added if this subproject needs GitHub hosted libs
-        // maven { url 'https://jitpack.io' }
-    }
-	//noinspection GroovyAssignabilityCheck
-	dependencies {
-		classpath 'com.android.tools.build:gradle:8.0.2'
-	}
-}
-
 apply plugin: 'com.android.library'
 
 dependencies {
@@ -39,14 +26,8 @@ android {
 			manifest.srcFile 'AndroidManifest.xml'
 			java.srcDirs = ['src']
 			resources.srcDirs = ['src']
-			aidl.srcDirs = ['src']
-			renderscript.srcDirs = ['src']
 			res.srcDirs = ['res']
 			assets.srcDirs = ['assets']
 		}
 	}
-    buildFeatures {
-        renderScript true
-        aidl true
-    }
 }
