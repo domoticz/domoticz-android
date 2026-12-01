@@ -27,7 +27,7 @@ jobs:
       # gradle.properties hard-codes org.gradle.java.home to a Windows path.
       # A -D system property on the command line takes precedence over it,
       # so point Gradle at the JDK installed above. No secrets are needed:
-      # the resValues are simply empty when the environment variables are unset.
+      # unset environment variables end up as the literal string "null" in the resValues.
       - name: Build phone app and wear app, run unit tests
         run: >
           ./gradlew
