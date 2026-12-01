@@ -794,7 +794,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 });
         }
 
-        if (BuildConfig.NEW_VERSION || BuildConfig.PAID_OOTT) {
+        if (BuildConfig.NEW_VERSION) {
             if (preferenceScreen != null && old_version_category != null) {
                 preferenceScreen.removePreference(old_version_category);
             }
@@ -808,28 +808,19 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (TermsPreferences != null)
             TermsPreferences.setOnPreferenceClickListener(preference -> {
-                if (BuildConfig.PAID_OOTT)
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://hnogames.nl/oott_terms.html")));
-                else
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://hnogames.nl/domoticz_terms.html")));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://hnogames.nl/domoticz_terms.html")));
                 return true;
             });
 
         if (PrivacyPreferences != null)
             PrivacyPreferences.setOnPreferenceClickListener(preference -> {
-                if (BuildConfig.PAID_OOTT)
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://hnogames.nl/oott_policy.html")));
-                else
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://hnogames.nl/domoticz_policy.html")));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://hnogames.nl/domoticz_policy.html")));
                 return true;
             });
 
         if (ReportErrorSettings != null)
             ReportErrorSettings.setOnPreferenceClickListener(preference -> {
-                if (BuildConfig.PAID_OOTT)
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("http://www.oott.hu/ereport")));
-                else
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.domoticz.com/forum/")));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.domoticz.com/forum/")));
                 return true;
             });
 

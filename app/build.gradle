@@ -13,11 +13,11 @@ android {
 
         println "****************************"
         println "runTasks: ${gradle.startParameter.taskNames}"
-        if ('assembleRelease' in runTasks || 'aR' in runTasks || ':app:compilePaidReleaseSources' in runTasks || ':app:generatePaidReleaseSources' in runTasks || ':app:assemblePaidRelease' in runTasks || ':app:compileoottReleaseSources' in runTasks || ':app:generateoottReleaseSources' in runTasks || ':app:assembleoottRelease' in runTasks) {
+        if ('assembleRelease' in runTasks || 'aR' in runTasks || ':app:compilePaidReleaseSources' in runTasks || ':app:generatePaidReleaseSources' in runTasks || ':app:assemblePaidRelease' in runTasks) {
             value = 1
             println "Build Version: +1"
         }
-        if ('bundleRelease' in runTasks || 'aR' in runTasks || ':app:compilePaidReleaseSources' in runTasks || ':app:generatePaidReleaseSources' in runTasks || ':app:bundlePaidRelease' in runTasks || ':app:compileoottReleaseSources' in runTasks || ':app:generateoottReleaseSources' in runTasks || ':app:bundleoottRelease' in runTasks) {
+        if ('bundleRelease' in runTasks || 'aR' in runTasks || ':app:compilePaidReleaseSources' in runTasks || ':app:generatePaidReleaseSources' in runTasks || ':app:bundlePaidRelease' in runTasks) {
             value = 1
             println "Build Version: +1"
         }
@@ -99,7 +99,6 @@ android {
             resValue "string", "revenuecat_apikey", "$System.env.REVENUECATKEY"
             resValue "string", "app_name_domoticz", 'Domoticz'
             buildConfigField "boolean", "NEW_VERSION", "true"
-            buildConfigField "boolean", "PAID_OOTT", "false"
             dimension "tier"
         }
         paid {
@@ -118,27 +117,6 @@ android {
             resValue "string", "google_maps_key", "$System.env.GOOGLEAPIKEY"
             resValue "string", "app_name_domoticz", 'Domoticz Premium'
             buildConfigField "boolean", "NEW_VERSION", "false"
-            buildConfigField "boolean", "PAID_OOTT", "false"
-            dimension "tier"
-        }
-        oott {
-            applicationId 'nl.hnogames.oott'
-
-            resValue "string", "APK_VALIDATE_DEBUG", "$System.env.APK_VALIDATE_OOTT_DEBUG"
-            resValue "string", "APK_VALIDATE_PROD", "$System.env.APK_VALIDATE_OOTT_PROD"
-            resValue "string", "APK_LICENSE_PREMIUM", "$System.env.APK_LICENSE_OOTT"
-
-            resValue "string", "ADMOB_COMP_KEY", "$System.env.ADMOB_COMP_KEY"
-            resValue "string", "ADMOB_APP_KEY", "$System.env.ADMOBAPPKEY"
-            resValue "string", "ADMOB_ADS_KEY", "$System.env.ADMOBADSKEY"
-            resValue "string", "revenuecat_apikey", "$System.env.REVENUECATKEY"
-
-            resValue "string", "analiticsapikey", "$System.env.GOOGLE_ANALITICS_ID"
-            resValue "string", "google_maps_key", "$System.env.GOOGLEAPIKEY"
-
-            resValue "string", "app_name_domoticz", 'OOTT'
-            buildConfigField "boolean", "NEW_VERSION", "false"
-            buildConfigField "boolean", "PAID_OOTT", "true"
             dimension "tier"
         }
     }
