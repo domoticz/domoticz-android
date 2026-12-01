@@ -1,0 +1,38 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # gradle.properties hard-codes org.gradle.java.home to a Windows path.
+      # A -D system property on the command line takes precedence over it,
+      # so point Gradle at the JDK installed above. No secrets are needed:
+      # the resValues are simply empty when the environment variables are unset.
+      - name: Build phone app and wear app, run unit tests
+        run: >
+          ./gradlew
+          -Dorg.gradle.java.home="$JAVA_HOME"
+          :app:assembleFreeDebug
+          :wear:assembleFreeDebug
+          :domoticzapi:testDebugUnitTest
+          --stacktrace
