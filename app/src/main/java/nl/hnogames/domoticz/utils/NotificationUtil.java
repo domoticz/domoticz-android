@@ -579,7 +579,9 @@ public class NotificationUtil {
         return PendingIntent.getBroadcast(context,
                 NOTIFICATION_ID,
                 getMessageReplyIntent(),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                // Keep immutable: FLAG_MUTABLE requires an explicit intent plus a registered receiver
+                // (implicit mutable PendingIntents throw SecurityException on targetSdk 34+).
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static RemoteInput getVoiceReplyRemoteInput() {
