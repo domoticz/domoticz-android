@@ -580,7 +580,7 @@ public class NotificationUtil {
         return PendingIntent.getBroadcast(context,
                 NOTIFICATION_ID,
                 getMessageReplyIntent(),
-                PendingIntent.FLAG_IMMUTABLE);
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
     }
 
     private static RemoteInput getVoiceReplyRemoteInput() {

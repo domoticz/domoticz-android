@@ -560,7 +560,7 @@ public class MemorizingTrustManager implements X509TrustManager {
 	}
 
 	void startActivityNotification(Intent intent, int decisionId, String certName) {
-		PendingIntent call = PendingIntent.getActivity(master, 0, intent, 0);
+		PendingIntent call = PendingIntent.getActivity(master, 0, intent, PendingIntent.FLAG_IMMUTABLE);
 		NotificationCompat.Builder builder = new NotificationCompat.Builder(getUI());
 		builder.setSmallIcon(android.R.drawable.ic_lock_lock)
 				.setContentTitle(master.getString(R.string.mtm_notification))
