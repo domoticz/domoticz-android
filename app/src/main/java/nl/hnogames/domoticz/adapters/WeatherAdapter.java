@@ -95,8 +95,7 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
     }
 
     private ArrayList<WeatherInfo> SortData(ArrayList<WeatherInfo> dat) {
-        ArrayList<WeatherInfo> data = new ArrayList<>();
-        data = dat;
+        ArrayList<WeatherInfo> data = dat;
         ArrayList<WeatherInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             WeatherInfo adView = null;

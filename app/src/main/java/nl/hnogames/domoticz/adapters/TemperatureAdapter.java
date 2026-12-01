@@ -94,8 +94,7 @@ public class TemperatureAdapter extends RecyclerView.Adapter<TemperatureAdapter.
     }
 
     private ArrayList<TemperatureInfo> SortData(ArrayList<TemperatureInfo> dat) {
-        ArrayList<TemperatureInfo> data = new ArrayList<>();
-        data = dat;
+        ArrayList<TemperatureInfo> data = dat;
         ArrayList<TemperatureInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             TemperatureInfo adView = null;

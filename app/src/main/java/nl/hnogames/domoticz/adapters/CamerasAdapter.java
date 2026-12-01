@@ -84,8 +84,7 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
     }
 
     private ArrayList<CameraInfo> SortData(ArrayList<CameraInfo> dat) {
-        ArrayList<CameraInfo> data = new ArrayList<>();
-        data = dat;
+        ArrayList<CameraInfo> data = dat;
         ArrayList<CameraInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             CameraInfo adView = null;

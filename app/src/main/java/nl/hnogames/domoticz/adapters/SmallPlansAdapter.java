@@ -59,8 +59,7 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
     }
 
     private ArrayList<PlanInfo> SortData(ArrayList<PlanInfo> dat) {
-        ArrayList<PlanInfo> data = new ArrayList<>();
-        data = dat;
+        ArrayList<PlanInfo> data = dat;
         ArrayList<PlanInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             PlanInfo adView = null;

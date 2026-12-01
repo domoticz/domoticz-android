@@ -96,8 +96,7 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
     }
 
     private ArrayList<SceneInfo> SortData(ArrayList<SceneInfo> dat) {
-        ArrayList<SceneInfo> data = new ArrayList<>();
-        data = dat;
+        ArrayList<SceneInfo> data = dat;
         ArrayList<SceneInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             SceneInfo adView = null;
