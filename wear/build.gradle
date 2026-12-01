@@ -4,8 +4,8 @@ android {
     compileSdk 37
 
     defaultConfig {
-        minSdkVersion 23
-        targetSdkVersion 37
+        minSdk 23
+        targetSdk 37
         versionCode 9034
         versionName "1.9.3"
     }

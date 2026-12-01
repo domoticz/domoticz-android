@@ -39,9 +39,8 @@ android {
         defaultConfig {
             versionCode version_Code
             versionName "${versionMajor}.${versionMinor}.${versionPatch} (${versionBuild})"
-            minSdkVersion 24
-            targetSdkVersion 37
-            multiDexEnabled true
+            minSdk 24
+            targetSdk 37
             wearAppUnbundled true
         }
     }
@@ -54,7 +53,6 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
-        incremental = false
     }
 
     bundle {
@@ -74,60 +72,45 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            lintOptions {
-                disable 'MissingTranslation'
-                checkReleaseBuilds false
-                abortOnError false
-            }
         }
+    }
+
+    lint {
+        disable 'MissingTranslation'
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    // Keys shared by all flavors (values are empty when the environment variables are not set)
+    defaultConfig {
+        resValue "string", "APK_VALIDATE_DEBUG", "$System.env.APK_VALIDATE_DEBUG"
+        resValue "string", "APK_VALIDATE_PROD", "$System.env.APK_VALIDATE_PROD"
+        resValue "string", "APK_LICENSE_PREMIUM", "$System.env.APK_LICENSE_PREMIUM"
+
+        resValue "string", "ADMOB_COMP_KEY", "$System.env.ADMOB_COMP_KEY"
+        resValue "string", "ADMOB_APP_KEY", "$System.env.ADMOBAPPKEY"
+        resValue "string", "ADMOB_ADS_KEY", "$System.env.ADMOBADSKEY"
+
+        resValue "string", "analiticsapikey", "$System.env.GOOGLE_ANALITICS_ID"
+        resValue "string", "google_maps_key", "$System.env.GOOGLEAPIKEY"
+        resValue "string", "revenuecat_apikey", "$System.env.REVENUECATKEY"
     }
 
     flavorDimensions "tier"
     productFlavors {
         free {
             applicationId 'nl.hnogames.domoticz'
-            resValue "string", "APK_VALIDATE_DEBUG", "$System.env.APK_VALIDATE_DEBUG"
-            resValue "string", "APK_VALIDATE_PROD", "$System.env.APK_VALIDATE_PROD"
-            resValue "string", "APK_LICENSE_PREMIUM", "$System.env.APK_LICENSE_PREMIUM"
-
-            resValue "string", "ADMOB_COMP_KEY", "$System.env.ADMOB_COMP_KEY"
-            resValue "string", "ADMOB_APP_KEY", "$System.env.ADMOBAPPKEY"
-            resValue "string", "ADMOB_ADS_KEY", "$System.env.ADMOBADSKEY"
-
-            resValue "string", "analiticsapikey", "$System.env.GOOGLE_ANALITICS_ID"
-            resValue "string", "google_maps_key", "$System.env.GOOGLEAPIKEY"
-            resValue "string", "revenuecat_apikey", "$System.env.REVENUECATKEY"
             resValue "string", "app_name_domoticz", 'Domoticz'
             buildConfigField "boolean", "NEW_VERSION", "true"
             dimension "tier"
         }
         paid {
             applicationId 'nl.hnogames.domoticz.premium'
-
-            resValue "string", "APK_VALIDATE_DEBUG", "$System.env.APK_VALIDATE_DEBUG"
-            resValue "string", "APK_VALIDATE_PROD", "$System.env.APK_VALIDATE_PROD"
-            resValue "string", "APK_LICENSE_PREMIUM", "$System.env.APK_LICENSE_PREMIUM"
-
-            resValue "string", "ADMOB_COMP_KEY", "$System.env.ADMOB_COMP_KEY"
-            resValue "string", "ADMOB_APP_KEY", "$System.env.ADMOBAPPKEY"
-            resValue "string", "ADMOB_ADS_KEY", "$System.env.ADMOBADSKEY"
-            resValue "string", "revenuecat_apikey", "$System.env.REVENUECATKEY"
-
-            resValue "string", "analiticsapikey", "$System.env.GOOGLE_ANALITICS_ID"
-            resValue "string", "google_maps_key", "$System.env.GOOGLEAPIKEY"
             resValue "string", "app_name_domoticz", 'Domoticz Premium'
             buildConfigField "boolean", "NEW_VERSION", "false"
             dimension "tier"
         }
     }
-
-    afterEvaluate {
-        tasks.matching {
-            it.name.startsWith('dex')
-        }
-    }
-
-
 }
 
 repositories {
@@ -253,6 +236,5 @@ buildscript {
     }
 }
 
-apply plugin: 'com.android.application'
 apply plugin: 'com.google.gms.google-services'
 apply plugin: 'com.google.firebase.crashlytics'

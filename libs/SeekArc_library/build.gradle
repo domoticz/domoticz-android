@@ -5,8 +5,8 @@ android {
     compileSdk 37
 
     defaultConfig {
-        minSdkVersion 19
-        targetSdkVersion 37
+        minSdk 19
+        targetSdk 37
         versionCode 3
         versionName "1.1.7"
         vectorDrawables.useSupportLibrary = true

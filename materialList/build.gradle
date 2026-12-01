@@ -4,8 +4,8 @@ android {
     compileSdk 37
 
     defaultConfig {
-        minSdkVersion 19
-        targetSdkVersion 37
+        minSdk 19
+        targetSdk 37
     }
     buildTypes {
         release {

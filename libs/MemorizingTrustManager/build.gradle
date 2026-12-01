@@ -23,8 +23,8 @@ android {
 	compileSdk 37
     //noinspection GroovyAssignabilityCheck
 	defaultConfig {
-        minSdkVersion 23
-		targetSdkVersion 37
+        minSdk 23
+		targetSdk 37
 	}
 
 	//noinspection GroovyAssignabilityCheck
