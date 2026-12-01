@@ -1,6 +1,5 @@
 package nl.hnogames.domoticz.helpers;
 
-import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Intent;
@@ -9,7 +8,6 @@ import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.nfc.tech.IsoDep;
 import android.os.AsyncTask;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -40,7 +38,6 @@ public class TagDispatcher {
         this.disableNdefCheck = !tagDispatcherBuilder.enableNdefCheck;
     }
 
-    @TargetApi(Build.VERSION_CODES.KITKAT)
     public NfcStatus enableExclusiveNfc() {
         NfcAdapter adapter = NfcAdapter.getDefaultAdapter(activity);
         if (adapter != null) {
@@ -51,7 +48,7 @@ public class TagDispatcher {
                 }
                 return NfcStatus.AVAILABLE_DISABLED;
             }
-            if (!noReaderMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            if (!noReaderMode) {
                 enableReaderMode(adapter);
             } else {
                 enableForegroundDispatch(adapter);
@@ -62,15 +59,10 @@ public class TagDispatcher {
         return NfcStatus.NOT_AVAILABLE;
     }
 
-    @TargetApi(Build.VERSION_CODES.KITKAT)
     public void disableExclusiveNfc() {
         NfcAdapter adapter = NfcAdapter.getDefaultAdapter(activity);
         if (adapter != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-                disableReaderMode(adapter);
-            } else {
-                disableForegroundDispatch(adapter);
-            }
+            disableReaderMode(adapter);
         }
     }
 
@@ -103,7 +95,6 @@ public class TagDispatcher {
         }
     }
 
-    @TargetApi(Build.VERSION_CODES.KITKAT)
     private void enableReaderMode(NfcAdapter adapter) {
         Bundle options = new Bundle();
         if (broadcomWorkaround) {
@@ -124,7 +115,6 @@ public class TagDispatcher {
         adapter.enableReaderMode(activity, callback, flags, options);
     }
 
-    @TargetApi(Build.VERSION_CODES.KITKAT)
     private void disableReaderMode(NfcAdapter adapter) {
         adapter.disableReaderMode(activity);
     }

@@ -5,7 +5,6 @@ import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
-import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Log;
@@ -235,11 +234,8 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
         }
 
         setProtocol_spinner();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (!PermissionsUtil.canAccessLocation(getActivity())) {
-                permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
-            } else
-                setSsid_spinner();
+        if (!PermissionsUtil.canAccessLocation(getActivity())) {
+            permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
         } else
             setSsid_spinner();
     }

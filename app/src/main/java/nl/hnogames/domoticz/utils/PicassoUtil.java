@@ -3,7 +3,6 @@ package nl.hnogames.domoticz.utils;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.net.Uri;
-import android.os.Build;
 import android.os.StatFs;
 import android.util.Log;
 
@@ -71,21 +70,12 @@ public class PicassoUtil {
      * @param dir
      * @return space in bytes
      */
-    @SuppressLint("NewApi")
     private static long calculateAvailableCacheSize(File dir) {
         long size = 0;
         try {
             StatFs statFs = new StatFs(dir.getAbsolutePath());
-            long totalBytes;
-            long availableBytes;
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR2) {
-                long blockSize = statFs.getBlockSizeLong();
-                availableBytes = statFs.getAvailableBlocksLong() * blockSize;
-                totalBytes = statFs.getBlockCountLong() * blockSize;
-            } else {
-                availableBytes = statFs.getAvailableBytes();
-                totalBytes = statFs.getTotalBytes();
-            }
+            long availableBytes = statFs.getAvailableBytes();
+            long totalBytes = statFs.getTotalBytes();
             // Target at least 90% of available or 25% of total space
             size = (long) Math.min(availableBytes * MAX_AVAILABLE_SPACE_USE_FRACTION, totalBytes
                     * MAX_TOTAL_SPACE_USE_FRACTION);

@@ -844,18 +844,14 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (resetApplication != null)
             resetApplication.setOnPreferenceClickListener(preference -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-                    new MaterialDialog.Builder(mContext)
-                            .title(R.string.category_Reset)
-                            .content(R.string.are_you_sure_clear_settings)
-                            .positiveText(R.string.ok)
-                            .negativeText(R.string.cancel)
-                            .onPositive((dialog, which) -> ((ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE))
-                                    .clearApplicationUserData())
-                            .show();
-                } else {
-                    startActivityForResult(new Intent(Settings.ACTION_SETTINGS), 0);
-                }
+                new MaterialDialog.Builder(mContext)
+                        .title(R.string.category_Reset)
+                        .content(R.string.are_you_sure_clear_settings)
+                        .positiveText(R.string.ok)
+                        .negativeText(R.string.cancel)
+                        .onPositive((dialog, which) -> ((ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE))
+                                .clearApplicationUserData())
+                        .show();
                 return true;
             });
 
@@ -867,7 +863,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_startup_security));
                     return false;
                 } else {
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || !checkBiometricSupport()) {
+                    if (!checkBiometricSupport()) {
                         UsefulBits.showSimpleToast(mContext, getString(R.string.fingerprint_not_supported), Toast.LENGTH_LONG);
                         return false;
                     }

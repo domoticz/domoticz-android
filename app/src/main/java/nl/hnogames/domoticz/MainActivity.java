@@ -1271,17 +1271,12 @@ public class MainActivity extends AppCompatPermissionsActivity {
                 invalidateOptionsMenu();//set pause button
                 return true;
             } else if (itemId == R.id.action_scan_qrcode) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        if (PermissionsUtil.canAccessCamera(this)) {
-                            Intent iQRCodeScannerActivity = new Intent(this, QRCodeCaptureActivity.class);
-                            startActivityForResult(iQRCodeScannerActivity, iQRResultCode);
-                        } else {
-                            permissionHelper.request(PermissionsUtil.INITIAL_CAMERA_PERMS);
-                        }
-                    } else {
+                    if (PermissionsUtil.canAccessCamera(this)) {
                         Intent iQRCodeScannerActivity = new Intent(this, QRCodeCaptureActivity.class);
                         startActivityForResult(iQRCodeScannerActivity, iQRResultCode);
-                }
+                    } else {
+                        permissionHelper.request(PermissionsUtil.INITIAL_CAMERA_PERMS);
+                    }
                 return true;
             } else if (itemId == R.id.action_camera_pause) {
                 stopCameraTimer();
@@ -1385,28 +1380,17 @@ public class MainActivity extends AppCompatPermissionsActivity {
     }
 
     private void startRecognition() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (PermissionsUtil.canAccessAudioState(this)) {
-                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
-
-                speechRecognizer.startListening(intent);
-                listeningSpeechRecognition = true;
-                playRecognitionAnimation();
-            } else {
-                permissionHelper.request(PermissionsUtil.INITIAL_AUDIO_PERMS);
-            }
-        } else {
+        if (PermissionsUtil.canAccessAudioState(this)) {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
-            speechRecognizer.startListening(intent);
 
+            speechRecognizer.startListening(intent);
             listeningSpeechRecognition = true;
             playRecognitionAnimation();
+        } else {
+            permissionHelper.request(PermissionsUtil.INITIAL_AUDIO_PERMS);
         }
     }
 

@@ -327,19 +327,16 @@ public class BeaconSettingsActivity extends AppCompatPermissionsActivity impleme
             finish();
             return true;
         } else if (itemId == R.id.action_beacon_show) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (PermissionsUtil.canAccessBluetooth(this) && PermissionsUtil.canAccessLocation(this)) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        if (PermissionsUtil.canAccessBackgroundLocation(this))
-                            showBeacons();
-                        else
-                            permissionHelper.request(PermissionsUtil.BACKGROUND_LOCATION_PERMS);
-                    } else
+            if (PermissionsUtil.canAccessBluetooth(this) && PermissionsUtil.canAccessLocation(this)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    if (PermissionsUtil.canAccessBackgroundLocation(this))
                         showBeacons();
+                    else
+                        permissionHelper.request(PermissionsUtil.BACKGROUND_LOCATION_PERMS);
                 } else
-                    permissionHelper.request(PermissionsUtil.INITIAL_BEACON_PERMS);
+                    showBeacons();
             } else
-                showBeacons();
+                permissionHelper.request(PermissionsUtil.INITIAL_BEACON_PERMS);
             return true;
         }
         return super.onOptionsItemSelected(item);

@@ -2,7 +2,6 @@
 package nl.hnogames.domoticz;
 
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Log;
@@ -316,16 +315,11 @@ public class QRCodeSettingsActivity extends AppCompatPermissionsActivity impleme
             finish();
             return true;
         } else if (itemId == R.id.action_scan_qrcode) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (PermissionsUtil.canAccessCamera(this)) {
-                    Intent iQRCodeScannerActivity = new Intent(this, QRCodeCaptureActivity.class);
-                    startActivityForResult(iQRCodeScannerActivity, 998);
-                } else {
-                    permissionHelper.request(PermissionsUtil.INITIAL_CAMERA_PERMS);
-                }
-            } else {
+            if (PermissionsUtil.canAccessCamera(this)) {
                 Intent iQRCodeScannerActivity = new Intent(this, QRCodeCaptureActivity.class);
                 startActivityForResult(iQRCodeScannerActivity, 998);
+            } else {
+                permissionHelper.request(PermissionsUtil.INITIAL_CAMERA_PERMS);
             }
             return true;
         }

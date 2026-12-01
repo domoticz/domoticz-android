@@ -2,7 +2,6 @@
 package nl.hnogames.domoticz.adapters;
 
 import android.content.Context;
-import android.os.Build;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -61,14 +60,7 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
 
     private ArrayList<PlanInfo> SortData(ArrayList<PlanInfo> dat) {
         ArrayList<PlanInfo> data = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 21) {
-            data = dat;
-        } else {
-            for (PlanInfo d : dat) {
-                if (d.getIdx() != MainActivity.ADS_IDX)
-                    data.add(d);
-            }
-        }
+        data = dat;
         ArrayList<PlanInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             PlanInfo adView = null;

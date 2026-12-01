@@ -2,7 +2,6 @@
 package nl.hnogames.domoticz.adapters;
 
 import android.content.Context;
-import android.os.Build;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -91,26 +90,14 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
     public DataObjectHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         View view;
         // Check if we're running on Android 5.0 or higher
-        if (Build.VERSION.SDK_INT >= 21) {
-            view = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.scene_row_default, parent, false);
-        } else {
-            view = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.scene_row_default_noads, parent, false);
-        }
+        view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.scene_row_default, parent, false);
         return new DataObjectHolder(view);
     }
 
     private ArrayList<SceneInfo> SortData(ArrayList<SceneInfo> dat) {
         ArrayList<SceneInfo> data = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 21) {
-            data = dat;
-        } else {
-            for (SceneInfo d : dat) {
-                if (d.getIdx() != MainActivity.ADS_IDX)
-                    data.add(d);
-            }
-        }
+        data = dat;
         ArrayList<SceneInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             SceneInfo adView = null;

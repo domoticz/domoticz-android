@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Menu;
@@ -317,14 +316,10 @@ public class BluetoothSettingsActivity extends AppCompatPermissionsActivity impl
             finish();
             return true;
         } else if (itemId == R.id.action_bluetooth_show) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (PermissionsUtil.canAccessBluetooth(this)) {
-                    showPairedDevices();
-                } else {
-                    permissionHelper.request(PermissionsUtil.INITIAL_BLUETOOTH_PERMS);
-                }
-            } else {
+            if (PermissionsUtil.canAccessBluetooth(this)) {
                 showPairedDevices();
+            } else {
+                permissionHelper.request(PermissionsUtil.INITIAL_BLUETOOTH_PERMS);
             }
             return true;
         }

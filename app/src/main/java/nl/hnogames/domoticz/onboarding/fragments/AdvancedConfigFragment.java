@@ -4,7 +4,6 @@ package nl.hnogames.domoticz.onboarding.fragments;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
-import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -126,12 +125,8 @@ public class AdvancedConfigFragment extends Fragment implements OnPermissionCall
     }
 
     private void loadWifiNetworks() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (!PermissionsUtil.canAccessLocation(getActivity())) {
-                permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
-            } else {
-                scanWifiNetworks();
-            }
+        if (!PermissionsUtil.canAccessLocation(getActivity())) {
+            permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
         } else {
             scanWifiNetworks();
         }

@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.res.TypedArray;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.provider.Settings;
@@ -106,25 +105,17 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
             });
         }
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            androidx.preference.PreferenceCategory notificationSound = findPreference("notificationSound");
-            if (notificationCategory != null && notificationSound != null)
-                notificationCategory.removePreference(notificationSound);
-        } else {
-            if (notificationCategory != null && noticiationSettings != null)
-                notificationCategory.removePreference(noticiationSettings);
-        }
+        androidx.preference.PreferenceCategory notificationSound = findPreference("notificationSound");
+        if (notificationCategory != null && notificationSound != null)
+            notificationCategory.removePreference(notificationSound);
 
         if (noticiationSettings != null)
             noticiationSettings.setOnPreferenceClickListener(preference -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    Intent intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
-                    intent.putExtra(Settings.EXTRA_CHANNEL_ID, NotificationUtil.CHANNEL_ID);
-                    intent.putExtra(Settings.EXTRA_APP_PACKAGE, mContext.getPackageName());
-                    startActivity(intent);
-                    return true;
-                }
-                return false;
+                Intent intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_CHANNEL_ID, NotificationUtil.CHANNEL_ID);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, mContext.getPackageName());
+                startActivity(intent);
+                return true;
             });
 
         List<String> notifications = mSharedPrefs.getReceivedNotifications();
@@ -142,12 +133,8 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
 
         if (registrationId != null)
             registrationId.setOnPreferenceClickListener(preference -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    if (!PermissionsUtil.canAccessDeviceState(mContext)) {
-                        permissionHelper.request(PermissionsUtil.INITIAL_DEVICE_PERMS);
-                    } else {
-                        pushGCMRegistrationIds();
-                    }
+                if (!PermissionsUtil.canAccessDeviceState(mContext)) {
+                    permissionHelper.request(PermissionsUtil.INITIAL_DEVICE_PERMS);
                 } else {
                     pushGCMRegistrationIds();
                 }

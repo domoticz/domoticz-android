@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Menu;
@@ -340,14 +339,10 @@ public class WifiSettingsActivity extends AppCompatPermissionsActivity implement
             finish();
             return true;
         } else if (itemId == R.id.action_bluetooth_show) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (PermissionsUtil.canAccessLocation(this)) {
-                    showWifiList();
-                } else {
-                    permissionHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
-                }
-            } else {
+            if (PermissionsUtil.canAccessLocation(this)) {
                 showWifiList();
+            } else {
+                permissionHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
             }
             return true;
         }

@@ -39,7 +39,7 @@ android {
         defaultConfig {
             versionCode version_Code
             versionName "${versionMajor}.${versionMinor}.${versionPatch} (${versionBuild})"
-            minSdk 24
+            minSdk 26
             targetSdk 37
             wearAppUnbundled true
         }

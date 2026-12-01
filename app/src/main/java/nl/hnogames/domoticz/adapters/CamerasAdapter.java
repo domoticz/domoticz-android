@@ -3,7 +3,6 @@ package nl.hnogames.domoticz.adapters;
 
 import android.content.Context;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -86,14 +85,7 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
 
     private ArrayList<CameraInfo> SortData(ArrayList<CameraInfo> dat) {
         ArrayList<CameraInfo> data = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 21) {
-            data = dat;
-        } else {
-            for (CameraInfo d : dat) {
-                if (d.getIdx() != MainActivity.ADS_IDX)
-                    data.add(d);
-            }
-        }
+        data = dat;
         ArrayList<CameraInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             CameraInfo adView = null;
@@ -124,13 +116,8 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
     @Override
     public DataObjectHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view;
-        if (Build.VERSION.SDK_INT >= 21) {
-            view = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.camera_row, parent, false);
-        } else {
-            view = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.camera_row_noads, parent, false);
-        }
+        view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.camera_row, parent, false);
         return new DataObjectHolder(view);
     }
 

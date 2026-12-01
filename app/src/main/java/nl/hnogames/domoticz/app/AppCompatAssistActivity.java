@@ -1,8 +1,6 @@
 package nl.hnogames.domoticz.app;
 
-import android.annotation.TargetApi;
 import android.app.assist.AssistContent;
-import android.os.Build;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
@@ -200,7 +198,6 @@ public class AppCompatAssistActivity extends AppCompatActivity {
     }
 
     @Override
-    @TargetApi(Build.VERSION_CODES.M)
     public void onProvideAssistContent(AssistContent outContent) {
         super.onProvideAssistContent(outContent);
         try {

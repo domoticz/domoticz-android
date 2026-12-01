@@ -3,7 +3,6 @@ package nl.hnogames.domoticz.adapters;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.os.Build;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
@@ -97,14 +96,7 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
 
     private ArrayList<WeatherInfo> SortData(ArrayList<WeatherInfo> dat) {
         ArrayList<WeatherInfo> data = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 21) {
-            data = dat;
-        } else {
-            for (WeatherInfo d : dat) {
-                if (d.getIdx() != MainActivity.ADS_IDX)
-                    data.add(d);
-            }
-        }
+        data = dat;
         ArrayList<WeatherInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             WeatherInfo adView = null;
@@ -142,13 +134,8 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
     @Override
     public DataObjectHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         View view;
-        if (Build.VERSION.SDK_INT >= 21) {
-            view = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.weather_row_default, parent, false);
-        } else {
-            view = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.weather_row_default_noads, parent, false);
-        }
+        view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.weather_row_default, parent, false);
         return new DataObjectHolder(view);
     }
 

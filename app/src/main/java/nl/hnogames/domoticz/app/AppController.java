@@ -7,7 +7,6 @@ import android.app.NotificationChannel;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.preference.PreferenceManager;
@@ -27,9 +26,6 @@ import com.android.volley.toolbox.Volley;
 import com.ftinc.scoop.Scoop;
 import com.google.android.gms.analytics.GoogleAnalytics;
 import com.google.android.gms.analytics.Tracker;
-import com.google.android.gms.common.GooglePlayServicesNotAvailableException;
-import com.google.android.gms.common.GooglePlayServicesRepairableException;
-import com.google.android.gms.security.ProviderInstaller;
 import com.revenuecat.purchases.CustomerInfo;
 import com.revenuecat.purchases.EntitlementInfo;
 import com.revenuecat.purchases.EntitlementInfos;
@@ -261,18 +257,15 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     }
 
     private void createNotificationChannel(String notification_channel, int resIdName, int resIdDescription) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            CharSequence name = getString(resIdName);
-            String description = getString(resIdDescription);
-            int importance = android.app.NotificationManager.IMPORTANCE_DEFAULT;
-            NotificationChannel channel = new NotificationChannel(notification_channel, name, importance);
-            channel.setDescription(description);
-            android.app.NotificationManager notificationManager = getSystemService(android.app.NotificationManager.class);
-            notificationManager.createNotificationChannel(channel);
-        }
+        CharSequence name = getString(resIdName);
+        String description = getString(resIdDescription);
+        int importance = android.app.NotificationManager.IMPORTANCE_DEFAULT;
+        NotificationChannel channel = new NotificationChannel(notification_channel, name, importance);
+        channel.setDescription(description);
+        android.app.NotificationManager notificationManager = getSystemService(android.app.NotificationManager.class);
+        notificationManager.createNotificationChannel(channel);
     }
 
-    @SuppressWarnings("TryWithIdenticalCatches")
     public RequestQueue getRequestQueue() {
         SSLContext sc;
         if (mRequestQueue == null) {
@@ -280,21 +273,12 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             try {
                 Log.d(TAG, "Initializing SSL");
                 MemorizingTrustManager mtm = new MemorizingTrustManager(context);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    sc = SSLContext.getInstance("TLS");
-                    sc.init(null, new X509TrustManager[]{mtm}, new java.security.SecureRandom());
-                } else {
-                    ProviderInstaller.installIfNeeded(getApplicationContext());
-                    sc = SSLContext.getInstance("TLSv1.2");
-                    sc.init(null, null, null);
-                    sc.createSSLEngine();
-                }
+                sc = SSLContext.getInstance("TLS");
+                sc.init(null, new X509TrustManager[]{mtm}, new java.security.SecureRandom());
                 HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());
                 HttpsURLConnection.setDefaultHostnameVerifier(
                         mtm.wrapHostnameVerifier(HttpsURLConnection.getDefaultHostnameVerifier()));
-            } catch (KeyManagementException | NoSuchAlgorithmException |
-                     GooglePlayServicesNotAvailableException |
-                     GooglePlayServicesRepairableException e) {
+            } catch (KeyManagementException | NoSuchAlgorithmException e) {
                 e.printStackTrace();
             }
             mRequestQueue = Volley.newRequestQueue(context);

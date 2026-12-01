@@ -15,7 +15,6 @@ import android.os.Build;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
-import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.RemoteInput;
 
@@ -67,13 +66,11 @@ public class NotificationUtil {
                 NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 
                 // Create all notification channels
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    CreateChannel(CHANNEL_ID, notification.getPriority(), false, context);
-                    CreateChannel(CHANNEL_ID_SWITCHES, notification.getPriority(), false, context);
-                    CreateChannel(CHANNEL_ID_SENSORS, notification.getPriority(), false, context);
-                    CreateChannel(CHANNEL_ID_WEATHER, notification.getPriority(), false, context);
-                    CreateChannel(CHANNEL_ID_UTILITY, notification.getPriority(), false, context);
-                }
+                CreateChannel(CHANNEL_ID, notification.getPriority(), false, context);
+                CreateChannel(CHANNEL_ID_SWITCHES, notification.getPriority(), false, context);
+                CreateChannel(CHANNEL_ID_SENSORS, notification.getPriority(), false, context);
+                CreateChannel(CHANNEL_ID_WEATHER, notification.getPriority(), false, context);
+                CreateChannel(CHANNEL_ID_UTILITY, notification.getPriority(), false, context);
 
                 if (!prefUtil.OverWriteNotifications())
                     NOTIFICATION_ID = notification.getText().hashCode();
@@ -198,17 +195,15 @@ public class NotificationUtil {
                         .setStyle(new NotificationCompat.BigTextStyle().setSummaryText(notification.getText()))
                         .setAutoCancel(true);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            int nrOfNotifications = 1;
-            NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (mNotificationManager != null) {
-                StatusBarNotification[] activeNotifications = mNotificationManager.getActiveNotifications();
-                if (activeNotifications != null) {
-                    nrOfNotifications = activeNotifications.length;
-                }
+        int nrOfNotifications = 1;
+        NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (mNotificationManager != null) {
+            StatusBarNotification[] activeNotifications = mNotificationManager.getActiveNotifications();
+            if (activeNotifications != null) {
+                nrOfNotifications = activeNotifications.length;
             }
-            builder.setNumber(nrOfNotifications);
         }
+        builder.setNumber(nrOfNotifications);
 
         if (!UsefulBits.isEmpty(prefUtil.getNotificationSound()))
             builder.setSound(Uri.parse(prefUtil.getNotificationSound()));
@@ -327,17 +322,15 @@ public class NotificationUtil {
         builder.setStyle(inboxStyle);
 
         // Add notification count
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            int nrOfNotifications = 1;
-            NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (mNotificationManager != null) {
-                StatusBarNotification[] activeNotifications = mNotificationManager.getActiveNotifications();
-                if (activeNotifications != null) {
-                    nrOfNotifications = activeNotifications.length;
-                }
+        int nrOfNotifications = 1;
+        NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (mNotificationManager != null) {
+            StatusBarNotification[] activeNotifications = mNotificationManager.getActiveNotifications();
+            if (activeNotifications != null) {
+                nrOfNotifications = activeNotifications.length;
             }
-            builder.setNumber(nrOfNotifications);
         }
+        builder.setNumber(nrOfNotifications);
 
         // Set color based on device state
         if (device.getStatusBoolean()) {
@@ -348,9 +341,7 @@ public class NotificationUtil {
 
         // Update channel to device-specific channel
         String channelId = getChannelForDeviceType(device);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            builder.setChannelId(channelId);
-        }
+        builder.setChannelId(channelId);
 
         // Sound
         if (!UsefulBits.isEmpty(prefUtil.getNotificationSound()))
@@ -487,7 +478,6 @@ public class NotificationUtil {
         }
     }
 
-    @RequiresApi(api = Build.VERSION_CODES.O)
     private static void CreateChannel(String channelId, int priority, boolean backgroundProcess, Context context) {
         SharedPrefUtil prefUtil = new SharedPrefUtil(context);
         NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -512,8 +502,7 @@ public class NotificationUtil {
         Intent targetIntent = new Intent(context, MainActivity.class);
         PendingIntent contentIntent = PendingIntent.getActivity(context, 0, targetIntent, PendingIntent.FLAG_IMMUTABLE);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            CreateChannel(channelId, NotificationManager.IMPORTANCE_DEFAULT, true, context);
+        CreateChannel(channelId, NotificationManager.IMPORTANCE_DEFAULT, true, context);
 
         return new NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.domoticz_white)
@@ -524,23 +513,20 @@ public class NotificationUtil {
     }
 
     private static int GetPriority(int priority) {
-        int prio = 0;
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-            prio = NotificationManager.IMPORTANCE_DEFAULT;
-            switch (priority) {
-                case 1:
-                    prio = NotificationManager.IMPORTANCE_HIGH;
-                    break;
-                case 2:
-                    prio = NotificationManager.IMPORTANCE_MAX;
-                    break;
-                case -1:
-                    prio = NotificationManager.IMPORTANCE_LOW;
-                    break;
-                case -2:
-                    prio = NotificationManager.IMPORTANCE_MIN;
-                    break;
-            }
+        int prio = NotificationManager.IMPORTANCE_DEFAULT;
+        switch (priority) {
+            case 1:
+                prio = NotificationManager.IMPORTANCE_HIGH;
+                break;
+            case 2:
+                prio = NotificationManager.IMPORTANCE_MAX;
+                break;
+            case -1:
+                prio = NotificationManager.IMPORTANCE_LOW;
+                break;
+            case -2:
+                prio = NotificationManager.IMPORTANCE_MIN;
+                break;
         }
         return prio;
     }

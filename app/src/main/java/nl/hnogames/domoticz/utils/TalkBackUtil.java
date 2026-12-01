@@ -2,10 +2,8 @@
 package nl.hnogames.domoticz.utils;
 
 import android.content.Context;
-import android.os.Build;
 import android.speech.tts.TextToSpeech;
 
-import java.util.HashMap;
 import java.util.Locale;
 
 public class TalkBackUtil {
@@ -47,14 +45,8 @@ public class TalkBackUtil {
         if (oTalkBack == null)
             return; //should first call init
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            String utteranceId = mContext.hashCode() + "";
-            oTalkBack.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
-        } else {
-            HashMap<String, String> map = new HashMap<>();
-            map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "MessageId");
-            oTalkBack.speak(text, TextToSpeech.QUEUE_FLUSH, map);
-        }
+        String utteranceId = mContext.hashCode() + "";
+        oTalkBack.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
     }
 
     public void Stop() {

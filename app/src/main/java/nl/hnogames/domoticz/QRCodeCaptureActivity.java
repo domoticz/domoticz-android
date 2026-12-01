@@ -3,7 +3,6 @@ package nl.hnogames.domoticz;
 
 
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -20,11 +19,9 @@ public class QRCodeCaptureActivity extends AppCompatAssistActivity implements ZX
 
     @Override
     public void onCreate(Bundle state) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            setSystemUiFlags(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-            setFullscreenFlags();
-        }
+        setSystemUiFlags(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        setFullscreenFlags();
 
         super.onCreate(state);
         mScannerView = new ZXingScannerView(this);   // Programmatically initialize the scanner view
@@ -38,12 +35,10 @@ public class QRCodeCaptureActivity extends AppCompatAssistActivity implements ZX
     }
 
     private void setFullscreenFlags() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            int fullscreenFlags = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
-                    View.SYSTEM_UI_FLAG_FULLSCREEN;
+        int fullscreenFlags = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+                View.SYSTEM_UI_FLAG_FULLSCREEN;
 
-            setSystemUiFlags(fullscreenFlags);
-        }
+        setSystemUiFlags(fullscreenFlags);
     }
 
     @Override
