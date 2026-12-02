@@ -115,7 +115,6 @@
     <string name="filter_normal">Normal</string>
     <string name="filter_status">Status</string>
     <string name="filter_error">Error</string>
-    <string name="use_demo_setup">Use demo setup</string>
     <string name="auto_refresh_time">Refresh timer</string>
     <string name="set_auto_refresh_time">Set a specific timer for the auto refresh in seconds.</string>
     <string name="error_authentication_basicauth">IMPORTANT: Please check if your Domoticz system uses Login Page as the authentication method. Basic Auth is going to be removed from Domoticz from next update!</string>
@@ -635,13 +634,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Benvinguts</string>
     <string name="welcome_info_domoticz">Domoticz és un sistema d\'automatització domèstic que us permet monitoritzar i configurar dispositius com: llums, interruptors, diferents sensors/comptadors de temperatura, pluja, vent, UV, electricitat, gas, aigua i molts més. Podeu enviar notificacions i alertes a qualsevol dispositiu mòbil.</string>
-    <string name="welcome_info_swipe">Llisqueu cap a la dreta o utilitzeu els botons de navegació de sota per continuar</string>
-    <string name="welcome_info_settings1">La pàgina següent és per a la configuració de Domoticz.</string>
-    <string name="welcome_info_settings2">        Podeu especificar una configuració local i remota de servidor.
-        La configuració local és per quan esteu connectats a la xarxa wifi de casa.
-        La configuració remota s\'utilitza quan no esteu connectat a la xarxa wifi de casa o connecteu
-        a traves de xarxes mòbils (2G, 3G, 4G etc).</string>
-    <string name="welcome_info_checkingConnection">Verificant la configuració de connexió</string>
     <string name="welcome_msg_connectionDataIncomplete">Dades de connexió incomplets o buits</string>
     <string name="welcome_msg_connectionDataInvalid">La URL no ha de començar amb http</string>
     <string name="welcome_msg_correctOnPreviousPage">Corregiu les dades a la pàgina anterior</string>

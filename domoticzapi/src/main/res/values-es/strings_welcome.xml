@@ -4,13 +4,6 @@
   <!-- only temporarily to suppress the missing translations errors for now!! -->
   <string name="welcome_title_activity_welcome">Bienvenido/a</string>
   <string name="welcome_info_domoticz">Domoticz es un sistema de automatización domestica que le permite monitorizar y configurar varios dispositivos asi como: luces, interruptores, varios sensores/metros como temperatura, lluvia, viento, rayos UV, Electricidad, Gas, Agua y muchos más. Notificaciones/alertas pueden ser enviado a cualquier dispositivo móvil.</string>
-  <string name="welcome_info_swipe">Pase a la derecha o utiliza los botones de navegación en la parte inferior para continuar</string>
-  <string name="welcome_info_settings1">La siguiente página es para las preferencias de Domoticz.</string>
-  <string name="welcome_info_settings2">
-        Puede especificar una configuración del servidor local y remoto.
-        Los valores locales son para cuando esté conectado a la red wifi de la casa.
-        Configuración del control remoto se utiliza cuando no está conectado a la red wifi de casa o cuando se conecta a datos celulares (2G, 3G, 4G etc).</string>
-  <string name="welcome_info_checkingConnection">Verificando las preferencias de conexión</string>
   <string name="welcome_msg_connectionDataIncomplete">Datos de la conexión incompletos o vacíos</string>
   <string name="welcome_msg_connectionDataInvalid">El enlace no debe comenzar con http</string>
   <string name="welcome_msg_correctOnPreviousPage">Por favor corrige los datos en la página anterior</string>

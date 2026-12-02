@@ -115,7 +115,6 @@
     <string name="filter_normal">Normale</string>
     <string name="filter_status">Stato</string>
     <string name="filter_error">Errore</string>
-    <string name="use_demo_setup">Utilizza dati demo</string>
     <string name="auto_refresh_time">Timer di aggiornamento</string>
     <string name="set_auto_refresh_time">Imposta un timer in secondi per l\'aggiornamento </string>
     <string name="error_authentication_basicauth">IMPORTANTE: Si prega di verificare se il sistema Domoticz utilizza Login Page come metodo di autenticazione. Auth di base sta per essere rimosso da Domoticz dal prossimo aggiornamento!</string>
@@ -695,12 +694,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Benvenuto</string>
     <string name="welcome_info_domoticz">Domoticz è un sistema domotico che consente di monitorare e configurare vari dispositivi come: luci, interruttori, vari sensori/metri come la temperatura, pioggia, vento, UV, Electra, Gas, acqua e molto altro ancora. Le notifiche/avvisi possono essere inviati a qualsiasi dispositivo mobile.</string>
-    <string name="welcome_info_swipe">Scorri a destra o utilizzare i pulsanti di nella parte inferiore per continuare</string>
-    <string name="welcome_info_settings1">La pagina successiva è per le impostazioni di Domoticz.</string>
-    <string name="welcome_info_settings2">        È possibile specificare le impostazioni di un server locale o remoto.
-        Le impostazioni locali sono per quando si è connessi alla rete wifi di casa.
-        Impostazioni remote vengono utilizzate quando non si è connessi alla rete wifi di casa o quando si è collegati alla rete cellulare (2G, 3G, 4G ecc).</string>
-    <string name="welcome_info_checkingConnection">Verifica delle impostazioni di connessione</string>
     <string name="welcome_msg_connectionDataIncomplete">Dati di collegamento incompleti o mancanti</string>
     <string name="welcome_msg_connectionDataInvalid">URL non deve iniziare con http</string>
     <string name="welcome_msg_correctOnPreviousPage">Si prega di correggere i dati della pagina precedente</string>

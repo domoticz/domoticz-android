@@ -115,7 +115,6 @@
     <string name="filter_normal">Normal</string>
     <string name="filter_status">Status</string>
     <string name="filter_error">Error</string>
-    <string name="use_demo_setup">Use demo setup</string>
     <string name="auto_refresh_time">Refresh timer</string>
     <string name="set_auto_refresh_time">Set a specific timer for the auto refresh in seconds.</string>
     <string name="error_authentication_basicauth">IMPORTANT: Please check if your Domoticz system uses Login Page as the authentication method. Basic Auth is going to be removed from Domoticz from next update!</string>
@@ -640,13 +639,6 @@
         spremljanje in konfiguriranje različnih naprav, kot so
         luči, stikala, različni senzorji/merilniki kot npr. temperatura, padavine, veter, UV sevanje, elektrika, plin, voda in še veliko več.
         Obvestila/opozorila lahko pošlje na vseh mobilne naprave.</string>
-    <string name="welcome_info_swipe">Potegnite desno ali uporabite navigacijski gumb na dnu za nadaljevanje</string>
-    <string name="welcome_info_settings1">Na naslednji strani so Domoticz nastavitve.</string>
-    <string name="welcome_info_settings2">        Določite lahko lokalne ali oddaljene strežniške nastavitve.
-        Lokalne nastavitve so namenjene uporabi v domačem omrežju.
-        Oddaljene nastavitve so namenjene uporabi izven domačega omrežja ali
-        v mobilnem podatkovnem omrežju (2G, 3G, 4G itd).</string>
-    <string name="welcome_info_checkingConnection">Preverjam nastavitve povezave</string>
     <string name="welcome_msg_connectionDataIncomplete">Podatki povezave, nepopolni ali prazni</string>
     <string name="welcome_msg_connectionDataInvalid">URL ni treba začeti s http</string>
     <string name="welcome_msg_correctOnPreviousPage">Popravite podatke na prejšnji strani</string>

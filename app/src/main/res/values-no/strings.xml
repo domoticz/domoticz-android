@@ -115,7 +115,6 @@
     <string name="filter_normal">Normal</string>
     <string name="filter_status">Status</string>
     <string name="filter_error">Error</string>
-    <string name="use_demo_setup">Use demo setup</string>
     <string name="auto_refresh_time">Refresh timer</string>
     <string name="set_auto_refresh_time">Set a specific timer for the auto refresh in seconds.</string>
     <string name="error_authentication_basicauth">IMPORTANT: Please check if your Domoticz system uses Login Page as the authentication method. Basic Auth is going to be removed from Domoticz from next update!</string>
@@ -635,12 +634,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Velkommen</string>
     <string name="welcome_info_domoticz">Domoticz er et hjemmeautomasjonssystem som lar deg overvåke og konfigurere ulike enheter som: lys, brytere, ulike sensorer/målere som temperatur, regn, vind, UV, Elektrisitet, gass, vann og mye mer. Meldinger/varslingsoversikt kan sendes til en mobil enhet.</string>
-    <string name="welcome_info_swipe">Dra til høyre eller bruk navigeringsknappene nederst for å fortsette</string>
-    <string name="welcome_info_settings1">Neste side er for innstillingene for Domoticz.</string>
-    <string name="welcome_info_settings2">        Du kan angi en lokal og en ekstern server innstilling.
-        De lokale innstillingene er for når du er koblet til det trådløse hjemmenettverket.
-        Fjerninstillinger brukes når ikke koblet til det trådløse hjemmenettverket eller koblet til mobildata (2G, 3G, 4G etc).</string>
-    <string name="welcome_info_checkingConnection">Bekrefte tilkoblingsinnstillingene</string>
     <string name="welcome_msg_connectionDataIncomplete">Tilkoblingsdata ufullstendig eller tom</string>
     <string name="welcome_msg_connectionDataInvalid">URL-adressen kan ikke begynne med http</string>
     <string name="welcome_msg_correctOnPreviousPage">Korriger dataene på forrige side</string>

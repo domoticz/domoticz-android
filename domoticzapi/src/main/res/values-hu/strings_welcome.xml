@@ -4,13 +4,6 @@
   <!-- only temporarily to suppress the missing translations errors for now!! -->
   <string name="welcome_title_activity_welcome">Üdvözlünk</string>
   <string name="welcome_info_domoticz">A Domoticz egy otthonautomatizálási rendszer, amelynek segítségével különböző kapcsolók, érzékelők (pl. hőmérők, esőérzékelők, UV érzékelők) és mérők (mint víz-, villany- és gázfogyasztás) monitorozása és távvezérlése lehetséges. A rendszer képes értesítést/riasztást küldeni bármilyen mobileszközre.</string>
-  <string name="welcome_info_swipe">A folytatáshoz lapozz jobbra, vagy használd a navigációs gombot a képernyő alján</string>
-  <string name="welcome_info_settings1">A következő képernyőn megadhatja a Domoticz beállításait.</string>
-  <string name="welcome_info_settings2">
-        Megadhatsz helyi és a távoli kiszolgáló beállításokat.
-        A helyi beállítások az otthoni wifi hálózatra kapcsolódáskor érvényesek.
-        A távoli beállítások esetén az alkalmazás nem csatlakozik az otthoni wifi hálózatra, mobilnetes (2G, 3G, 4G stb.) hozzáférést használ.</string>
-  <string name="welcome_info_checkingConnection">A kapcsolat beállításainak ellenőrzése</string>
   <string name="welcome_msg_connectionDataIncomplete">A csatlakozási adat hiányos vagy üres</string>
   <string name="welcome_msg_connectionDataInvalid">Az URL nem kell kezdődhet http-vel</string>
   <string name="welcome_msg_correctOnPreviousPage">Kérlek, javítsd az adatokat az előző oldalon</string>

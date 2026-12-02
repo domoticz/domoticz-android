@@ -5,11 +5,7 @@
     <dimen name="activity_vertical_margin">16dp</dimen>
     <dimen name="welcome_top_margin">30dp</dimen>
 
-    <dimen name="text_size_welcomePage1_domoticzInfo">18sp</dimen>
-    <dimen name="text_size_welcomePage1_swipeInfo">12sp</dimen>
 
-    <dimen name="text_size_welcomePage2_settingsInfo">18sp</dimen>
-    <dimen name="text_size_welcomePage2_swipeInfo">12sp</dimen>
 
     <dimen name="text_size_welcomePage3_serverSettings_title">30sp</dimen>
     <dimen name="width_min_welcomePage3_username_input">175dp</dimen>

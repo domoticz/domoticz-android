@@ -115,7 +115,6 @@
     <string name="filter_normal">Normalno</string>
     <string name="filter_status">Status</string>
     <string name="filter_error">Greška</string>
-    <string name="use_demo_setup">Koristi demo postavke</string>
     <string name="auto_refresh_time">Vrijeme osvježavanja</string>
     <string name="set_auto_refresh_time">Postavite mjerač vremena za automatsko osvježavanje u sekundama.</string>
     <string name="error_authentication_basicauth">VAŽNO: Provjerite koristi li vaš Domoticz sistem stranicu za prijavu kao metodu provjere autentičnosti. Basic Auth bit će uklonjen iz Domoticza od sljedećeg ažuriranja!</string>
@@ -637,10 +636,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Dobro došli</string>
     <string name="welcome_info_domoticz">Domoticz je kućni sistem za automatizaciju koji vam omogućuje praćenje i konfigurisanje raznih uređaje kao što su: svjetla, prekidače, raznih senzora/mjerača temperatura, pritiska, kiše, vjetra, UV, struje, plina, vode i još mnogo toga. Obavijesti/upozorenja mogu biti poslani na bilo koji mobilni uređaj.</string>
-    <string name="welcome_info_swipe">Pređite prstom udesno ili koristiti navigacijsku dugmad na dnu da biste nastavili</string>
-    <string name="welcome_info_settings1">Sljedeća stranica je za vaše Domoticz postavke.</string>
-    <string name="welcome_info_settings2">        Možete odrediti postavke lokalnog ili udaljenog servera.         Lokalne postavke su kad ste spojeni na kućnu wifi mrežu.         Udaljene postavke se koriste kada niste povezani na kućnu wifi mrežu ili kada ste povezani mobilnom podatkovnom mrežom (2G, 3G, 4G itd).</string>
-    <string name="welcome_info_checkingConnection">Potvrdite vaše postavke za povezivanje</string>
     <string name="welcome_msg_connectionDataIncomplete">Podaci o postavkama povezivanja nekompletni ili ne postoje</string>
     <string name="welcome_msg_connectionDataInvalid">URL ne bi trebao početi sa http</string>
     <string name="welcome_msg_correctOnPreviousPage">Ispravite podatke na prethodnoj stranici</string>

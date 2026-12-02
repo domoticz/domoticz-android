@@ -4,13 +4,6 @@
   <!-- only temporarily to suppress the missing translations errors for now!! -->
   <string name="welcome_title_activity_welcome">Velkommen</string>
   <string name="welcome_info_domoticz">Domoticz er et Home Automation System, der lader dig overvåge og konfigurere forskellige enheder som: lys, switche, forskellige sensorer/målere som temperatur, regn, vind, UV, Electra, Gas, vand og meget mere. Meddelelser/beskeder kan sendes til alle mobile enheder.</string>
-  <string name="welcome_info_swipe">Swipe til højre eller Brug navigationsknapperne nederst til at fortsætte</string>
-  <string name="welcome_info_settings1">Næste side er for dine indstillinger for Domoticz.</string>
-  <string name="welcome_info_settings2">
-        Du kan angive en lokal og en ekstern server indstilling.
-        De lokale indstillinger er til når du har forbindelse til dit hjemme wifi-netværk.
-        Remote indstillinger bruges, når der ikke er forbindelse til dit hjemme wifi netværk, eller når tilsluttet mobilt data (2G, 3G, 4G osv).</string>
-  <string name="welcome_info_checkingConnection">Kontrollere dine forbindelsesindstillinger</string>
   <string name="welcome_msg_connectionDataIncomplete">Forbindelsesdata ufuldstændige eller tomme</string>
   <string name="welcome_msg_connectionDataInvalid">URL-adressen skal ikke begynde med http</string>
   <string name="welcome_msg_correctOnPreviousPage">Ret venligst data på den foregående side</string>

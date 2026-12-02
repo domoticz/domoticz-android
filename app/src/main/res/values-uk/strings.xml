@@ -115,7 +115,6 @@
     <string name="filter_normal">Звичайний</string>
     <string name="filter_status">Статус</string>
     <string name="filter_error">Помилка</string>
-    <string name="use_demo_setup">Використовувати демонстраційні налаштування</string>
     <string name="auto_refresh_time">Оновити таймер</string>
     <string name="set_auto_refresh_time">Встановити окремий таймер для автоматичного оновлення в секундах</string>
     <string name="error_authentication_basicauth">ВАЖЛИВО: Перевірте, будь ласка, що ваша система Domoticz використовує \"Login Page\" як метод авторизації. \"Basic Auth\" буде видалений з Domoticz із наступним оновленням!</string>
@@ -637,10 +636,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Вітаємо</string>
     <string name="welcome_info_domoticz">Domoticz є Системю автоматизації, яка дозволяє контролювати і налаштовувати різниі пристрої, такі як: освітлення, перемикачі, різні датчики (температура, дощ, вітер, УФ, Електра, газ, вода і багато іншого). Сповіщення може бути відправлене до будь-який мобільний пристрій.</string>
-    <string name="welcome_info_swipe">Проведіть пальцем вправо або продовжіть за допомогою навігаційних кнопок внизу</string>
-    <string name="welcome_info_settings1">Наступна сторінка призначена для настройки Domoticz.</string>
-    <string name="welcome_info_settings2">Можна вказати локальним і віддаленим сервером налаштування.         Локальні настройки призначені для підключення до домашньої бездротової мережі.         Настройки віддаленого підключення використовуються, коли немає підключення до домашньої бездротової мережі, або якщо підключені до стільникового даних (2G, 3G тощо 4G).</string>
-    <string name="welcome_info_checkingConnection">Перевірка настройки підключення</string>
     <string name="welcome_msg_connectionDataIncomplete">Дані про зєднання неповні або пусті</string>
     <string name="welcome_msg_connectionDataInvalid">URL-адреса не може розпочатися з http</string>
     <string name="welcome_msg_correctOnPreviousPage">Будь ласка, виправте даниі на попередній сторінці</string>

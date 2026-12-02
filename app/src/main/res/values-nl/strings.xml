@@ -115,7 +115,6 @@
     <string name="filter_normal">Normaal</string>
     <string name="filter_status">Status</string>
     <string name="filter_error">Error</string>
-    <string name="use_demo_setup">Gebruik demo-instellingen</string>
     <string name="auto_refresh_time">Timer</string>
     <string name="set_auto_refresh_time">Stel een specifieke timer in voor het automatisch verversen van je scherm (in seconden).</string>
     <string name="error_authentication_basicauth">BELANGRIJK: Controleer of uw Domoticz systeem de  \'Login Pagina\' als authenticatiemethode gebruikt. De \'Basis Auth\' zal worden verwijderd van Domoticz uit de volgende update!</string>
@@ -695,12 +694,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Welkom</string>
     <string name="welcome_info_domoticz">Domoticz is een huisautomatisering systeem welke tal van apparaten centraal beheert. Denk hier bij aan Verlichting, Schakelaars en Sensoren. Maar ook meters voor bijvoorbeeld temperatuur, neerslag, wind, UV, stroom, gas, water en nog veel meer. Notificaties en andere meldingen kunnen naar elk mobiel apparaat gestuurd worden.</string>
-    <string name="welcome_info_swipe">Veeg naar rechts of gebruik de knoppen onderaan om verder te gaan</string>
-    <string name="welcome_info_settings1">De volgende pagina is voor uw Domoticz instellingen</string>
-    <string name="welcome_info_settings2">        U kunt lokale en externe verbindingsgegevens instellen.
-        De lokale instellingen zijn voor wanneer u met uw thuisnetwerk verbonden bent.
-        Instellingen voor externe verbindingen worden gebruikt wanneer niet verbonden met uw thuisnetwerk. Via 4G bijvoorbeeld.</string>
-    <string name="welcome_info_checkingConnection">Verbindingsgegevens controleren</string>
     <string name="welcome_msg_connectionDataIncomplete">Verbindingsgegevens niet volledig ingevuld</string>
     <string name="welcome_msg_connectionDataInvalid">De URL mag niet beginnen met http</string>
     <string name="welcome_msg_correctOnPreviousPage">Graag de gegevens op de vorige pagina aanpassen</string>

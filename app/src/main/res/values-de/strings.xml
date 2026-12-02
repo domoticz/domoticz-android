@@ -115,7 +115,6 @@
     <string name="filter_normal">Normal</string>
     <string name="filter_status">Status</string>
     <string name="filter_error">Fehler</string>
-    <string name="use_demo_setup">Benutze Demo Setup</string>
     <string name="auto_refresh_time">Refresh timer</string>
     <string name="set_auto_refresh_time">Set a specific timer for the auto refresh in seconds.</string>
     <string name="error_authentication_basicauth">IMPORTANT: Please check if your Domoticz system uses Login Page as the authentication method. Basic Auth is going to be removed from Domoticz from next update!</string>
@@ -697,12 +696,6 @@
     <string name="welcome_info_domoticz">Domoticz ist ein Home Automation System mit dem du dein Haus überwachen und steuern können. 
 Du kannst verschiedene Geräte konfigurieren wie: Leuchten, Schalter, verschiedene Sensoren oder Temperatur, Regen, Wind, Stromverbrauch, Wasserstand und vieles mehr. 
 Benachrichtigungen können an jedes Mobilgerät gesendet werden.</string>
-    <string name="welcome_info_swipe">Streiche nach rechts oder benutze die Navigationsschaltflächrn unten zum Fortfahren</string>
-    <string name="welcome_info_settings1">Die nächste Seite ist für deine Domoticz Einstellungen.</string>
-    <string name="welcome_info_settings2">Sie können einen lokalen und einen Remote-Server angeben.
-Die lokalen Einstellungen werden verwendet, wenn Sie mit ihrem WiFi-Heimnetzwerk verbunden sind.
-Remote-Einstellungen werden verwendet, wenn Sie nicht mit ihrem Home WiFi-Netzwerk verbunden sind oder, wenn Sie unterwegs sind, dann über mobile Daten  (2G, 3G, 4G etc).</string>
-    <string name="welcome_info_checkingConnection">Bestätige die Verbindungseinstellungen</string>
     <string name="welcome_msg_connectionDataIncomplete">Verbindungseinstellungen nicht komplett oder leer</string>
     <string name="welcome_msg_connectionDataInvalid">die URL beginnt nicht mit http</string>
     <string name="welcome_msg_correctOnPreviousPage">Bitte Eingabedaten auf der vorherigen Seite Korrigieren</string>

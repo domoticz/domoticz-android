@@ -416,11 +416,6 @@
                 android:value="nl.hnogames.domoticz.ServerListSettingsActivity" />
         </activity>
 
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.welcome.WelcomeViewActivity"
-            android:label="@string/welcome_title_activity_welcome"
-            android:resizeableActivity="true" />
-
         <!-- Modern Onboarding Activity -->
         <activity
             android:name="nl.hnogames.domoticz.onboarding.OnboardingActivity"

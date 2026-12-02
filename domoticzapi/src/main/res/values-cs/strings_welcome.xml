@@ -4,13 +4,6 @@
   <!-- only temporarily to suppress the missing translations errors for now!! -->
   <string name="welcome_title_activity_welcome">Vítejte</string>
   <string name="welcome_info_domoticz">Domoticz je domácí automatizační systém, který umožňuje sledovat a konfigurovat různá zařízení, jako jsou: světla, přepínače, různé senzory/měřiče jako je teplota, déšť, vítr, UV, elektřina, plyn, voda a mnoho dalšího. Oznámení/poplachy lze zaslat na jakékoliv mobilní zařízení.</string>
-  <string name="welcome_info_swipe">Přejeďte vpravo nebo pokračujte pomocí navigačních tlačítek v dolní části</string>
-  <string name="welcome_info_settings1">Na další stránce je nastavení Domoticz.</string>
-  <string name="welcome_info_settings2">
-        Můžete zadat místní a vzdálený server nastavení.
-        Místní nastavení jsou ta když jste připojeni k domácí wifi síti.
-        Vzdálené nastavení se používají, když nejste připojeni k domácí wifi síti nebo při připojení k mobilním datům (2G, 3G, 4G atd.).</string>
-  <string name="welcome_info_checkingConnection">Ověření nastavení připojení</string>
   <string name="welcome_msg_connectionDataIncomplete">Data připojení jsou neúplná nebo prázdná</string>
   <string name="welcome_msg_connectionDataInvalid">Adresa URL by neměla začínat http</string>
   <string name="welcome_msg_correctOnPreviousPage">Prosím opravte data na předchozí stránce</string>

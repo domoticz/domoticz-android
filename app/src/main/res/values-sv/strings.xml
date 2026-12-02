@@ -115,7 +115,6 @@
     <string name="filter_normal">Normal</string>
     <string name="filter_status">Status</string>
     <string name="filter_error">Fel</string>
-    <string name="use_demo_setup">Använd demoinställningar</string>
     <string name="auto_refresh_time">Uppdatera timer</string>
     <string name="set_auto_refresh_time">Ange en specifik timer för automatisk uppdatering på några sekunder.</string>
     <string name="error_authentication_basicauth">IMPORTANT: Please check if your Domoticz system uses Login Page as the authentication method. Basic Auth is going to be removed from Domoticz from next update!</string>
@@ -635,12 +634,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Välkommen</string>
     <string name="welcome_info_domoticz">Domoticz är ett hemautomatiseringssystem som låter dig övervaka och konfigurera olika enheter som: ljus, brytare, olika sensorer/mätare såsom temperatur, nederbörd, vind, UV, el, gas, vatten och mycket mer. Notifieringar/varningar kan skickas till alla mobila enheter.</string>
-    <string name="welcome_info_swipe">Svep till höger eller använd navigeringsknapparna längst ner för att fortsätta</string>
-    <string name="welcome_info_settings1">Nästa sida innehåller inställningarna för Domoticz.</string>
-    <string name="welcome_info_settings2">        Du kan ange en lokal- och fjärranslutna serverinställningar.
-        De lokala inställningarna gäller för när du är ansluten till ditt hemnätverk via wifi.
-        Fjärrinställningar används när du inte är ansluten till ditt hemnätverk eller när du är ansluten via mobila nätverk (2G, 3G, 4G etc).</string>
-    <string name="welcome_info_checkingConnection">Kontrollerar inställningarna för anslutningen</string>
     <string name="welcome_msg_connectionDataIncomplete">Anslutningsdata ofullständiga eller ej angivna</string>
     <string name="welcome_msg_connectionDataInvalid">URL-adressen ska inte börja med http</string>
     <string name="welcome_msg_correctOnPreviousPage">Vänligen korrigera data på föregående sida</string>

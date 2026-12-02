@@ -115,7 +115,6 @@
     <string name="filter_normal">Normal</string>
     <string name="filter_status">Status</string>
     <string name="filter_error">Error</string>
-    <string name="use_demo_setup">Use demo setup</string>
     <string name="auto_refresh_time">Refresh timer</string>
     <string name="set_auto_refresh_time">Set a specific timer for the auto refresh in seconds.</string>
     <string name="error_authentication_basicauth">IMPORTANT: Please check if your Domoticz system uses Login Page as the authentication method. Basic Auth is going to be removed from Domoticz from next update!</string>
@@ -637,13 +636,6 @@
         and configure various devices like: Lights, Switches, various sensors/meters like
         Temperature, Rain, Wind, UV, Electra, Gas, Water and much more. Notifications/Alerts can
         be sent to any mobile device.</string>
-    <string name="welcome_info_swipe">Swipe to the right or use the navigation buttons at the bottom to continue</string>
-    <string name="welcome_info_settings1">The next page is for your Domoticz settings.</string>
-    <string name="welcome_info_settings2">        You can specify a local and a remote server setting.
-        The local settings are for when you are connected to your home wifi network.
-        Remote settings are used when not connected to your home wifi network or when connected
-        to cellular data (2G, 3G, 4G etc).</string>
-    <string name="welcome_info_checkingConnection">Verifying your connection settings</string>
     <string name="welcome_msg_connectionDataIncomplete">Connection data incomplete or empty</string>
     <string name="welcome_msg_connectionDataInvalid">URL should not start with http</string>
     <string name="welcome_msg_correctOnPreviousPage">Please correct the data on the previous page</string>
