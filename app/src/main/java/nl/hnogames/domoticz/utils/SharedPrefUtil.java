@@ -108,7 +108,6 @@ public class SharedPrefUtil {
     private static final String PREF_ALARM_NOTIFICATIONS = "alarmNotifications";
     private static final String PREF_RECEIVED_NOTIFICATIONS = "receivedNotifications";
     private static final String PREF_RECEIVED_NOTIFICATIONS_LOG = "receivedNotificationsLogv3";
-    private static final String PREF_APK_VALIDATED = "apkvalidated";
     private static final String PREF_TALK_BACK = "talkBack";
     private static final String PREF_ALARM_TIMER = "alarmNotificationTimer";
     private static final String PREF_TEMP_MIN = "tempMinValue";
@@ -1103,14 +1102,6 @@ public class SharedPrefUtil {
 
     public boolean isTalkBackEnabled() {
         return prefs.getBoolean(PREF_TALK_BACK, false);
-    }
-
-    public boolean isAPKValidated() {
-        return true;
-    }
-
-    public void setAPKValidated(boolean valid) {
-        editor.putBoolean(PREF_APK_VALIDATED, valid).apply();
     }
 
     public boolean isQRCodeEnabled() {

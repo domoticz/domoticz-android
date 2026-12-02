@@ -83,8 +83,6 @@ android {
 
     // Keys shared by all flavors (values are empty when the environment variables are not set)
     defaultConfig {
-        resValue "string", "APK_VALIDATE_DEBUG", "$System.env.APK_VALIDATE_DEBUG"
-        resValue "string", "APK_VALIDATE_PROD", "$System.env.APK_VALIDATE_PROD"
         resValue "string", "APK_LICENSE_PREMIUM", "$System.env.APK_LICENSE_PREMIUM"
 
         resValue "string", "ADMOB_COMP_KEY", "$System.env.ADMOB_COMP_KEY"
@@ -180,7 +178,6 @@ dependencies {
     implementation 'com.nhaarman.listviewanimations:lib-core:3.1.0@aar'
     implementation 'me.dm7.barcodescanner:zxing:1.9.8'
     implementation 'com.github.jd-alexander:LikeButton:0.2.3'
-    implementation 'com.github.javiersantos:PiracyChecker:1.1'
     implementation 'com.mikepenz:google-material-typeface:2.2.0.3.original@aar'
     implementation 'com.alexvasilkov:gesture-views:2.10.0'
 
