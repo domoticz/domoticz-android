@@ -20,7 +20,7 @@ public class GeofenceTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isGeofenceEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled || !mSharedPrefUtil.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 UsefulBits.showPremiumToast(this, getString(R.string.geofence));
                 return;
             }

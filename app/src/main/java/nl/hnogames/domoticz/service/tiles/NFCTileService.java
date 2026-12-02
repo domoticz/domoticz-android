@@ -21,7 +21,7 @@ public class NFCTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isNFCEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled || !mSharedPrefUtil.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 UsefulBits.showPremiumToast(this, getString(R.string.category_nfc));
                 return;
             }

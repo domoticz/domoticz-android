@@ -20,7 +20,7 @@ public class BluetoothTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isBluetoothEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled || !mSharedPrefUtil.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 UsefulBits.showPremiumToast(this, getString(R.string.category_bluetooth));
                 return;
             }

@@ -95,7 +95,7 @@ public class Utilities extends DomoticzRecyclerFragment implements DomoticzFragm
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 ArrayList<UtilitiesInfo> filteredList = new ArrayList<>();
                 for (UtilitiesInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)

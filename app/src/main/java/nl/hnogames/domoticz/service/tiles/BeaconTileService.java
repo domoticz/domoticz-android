@@ -21,7 +21,7 @@ public class BeaconTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isBeaconEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled || !mSharedPrefUtil.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 UsefulBits.showPremiumToast(this, getString(R.string.beacon));
                 return;
             }

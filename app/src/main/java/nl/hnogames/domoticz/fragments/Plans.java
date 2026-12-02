@@ -185,7 +185,7 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 ArrayList<PlanInfo> filteredList = new ArrayList<>();
                 for (PlanInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)

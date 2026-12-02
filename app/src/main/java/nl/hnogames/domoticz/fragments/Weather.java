@@ -87,7 +87,7 @@ public class Weather extends DomoticzRecyclerFragment implements DomoticzFragmen
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 ArrayList<WeatherInfo> filteredList = new ArrayList<>();
                 for (WeatherInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)

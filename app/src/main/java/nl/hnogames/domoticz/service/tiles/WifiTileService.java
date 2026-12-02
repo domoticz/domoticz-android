@@ -25,7 +25,7 @@ public class WifiTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isWifiEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled || !mSharedPrefUtil.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 UsefulBits.showPremiumToast(this, getString(R.string.beacon));
                 return;
             }

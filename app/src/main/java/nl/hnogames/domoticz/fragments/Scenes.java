@@ -128,7 +128,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 ArrayList<SceneInfo> filteredList = new ArrayList<>();
                 for (SceneInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)

@@ -263,7 +263,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 ArrayList<DevicesInfo> filteredList = new ArrayList<>();
                 for (DevicesInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)

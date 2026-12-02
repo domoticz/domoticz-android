@@ -20,7 +20,7 @@ public class QRCodeTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isQRCodeEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled || !mSharedPrefUtil.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 UsefulBits.showPremiumToast(this, getString(R.string.qrcode));
                 return;
             }

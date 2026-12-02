@@ -253,7 +253,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 return supportedSwitches;
 
             ArrayList<DevicesInfo> filteredList = new ArrayList<>();
-            if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 for (DevicesInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)
                         filteredList.add(d);

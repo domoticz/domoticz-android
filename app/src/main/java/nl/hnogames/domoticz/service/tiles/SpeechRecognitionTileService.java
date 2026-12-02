@@ -20,7 +20,7 @@ public class SpeechRecognitionTileService extends TileService {
 
         boolean isSpeechRecognitionEnabled = !mSharedPrefUtil.isSpeechEnabled();
         if (isSpeechRecognitionEnabled) {
-            if (!AppController.IsPremiumEnabled || !mSharedPrefUtil.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 UsefulBits.showPremiumToast(this, getString(R.string.category_Speech));
                 return;
             }

@@ -970,7 +970,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
                 .withOnlyMainProfileImageVisible(true)
                 .withOnAccountHeaderListener((view, profile, current) -> {
                     if (!current) {
-                        if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+                        if (!AppController.IsPremiumEnabled) {
                             if (frameLayout != null) {
                                 Snackbar.make(frameLayout, getString(R.string.category_account) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
                                         .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, IsPremiumEnabled -> recreate()))

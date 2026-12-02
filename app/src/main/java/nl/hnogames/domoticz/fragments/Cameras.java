@@ -85,7 +85,7 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 ArrayList<CameraInfo> filteredList = new ArrayList<>();
                 for (CameraInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)

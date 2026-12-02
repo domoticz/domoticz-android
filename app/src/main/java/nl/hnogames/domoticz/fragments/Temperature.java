@@ -89,7 +89,7 @@ public class Temperature extends DomoticzRecyclerFragment implements DomoticzFra
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled || !mSharedPrefs.isAPKValidated()) {
+            if (!AppController.IsPremiumEnabled) {
                 ArrayList<TemperatureInfo> filteredList = new ArrayList<>();
                 for (TemperatureInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)
