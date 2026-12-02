@@ -5,7 +5,7 @@
     android:tint="?attr/preferenceIconColor">
 
     <androidx.preference.PreferenceCategory
-        android:icon="@drawable/baseline_notification_important_white_24"
+        android:icon="@drawable/notification_important_24px"
         android:key="notificationcategory"
         android:tint="?attr/preferenceIconColor"
         android:title="@string/category_notification">

@@ -2,7 +2,7 @@
     <shortcut
         android:shortcutId="open_dashboard"
         android:enabled="true"
-        android:icon="@drawable/baseline_dashboard_white_24"
+        android:icon="@drawable/shortcut_dashboard_24px"
         android:shortcutShortLabel="@string/title_dashboard">
         <intent
             android:action="open_dashboard"
@@ -14,7 +14,7 @@
     <shortcut
         android:shortcutId="open_switches"
         android:enabled="true"
-        android:icon="@drawable/baseline_lightbulb_outline_white_24"
+        android:icon="@drawable/shortcut_lightbulb_outline_24px"
         android:shortcutShortLabel="@string/title_switches">
         <intent
             android:action="open_switches"
@@ -26,7 +26,7 @@
     <shortcut
         android:shortcutId="open_utilities"
         android:enabled="true"
-        android:icon="@drawable/baseline_dvr_white_24"
+        android:icon="@drawable/shortcut_dvr_24px"
         android:shortcutShortLabel="@string/title_utilities">
         <intent
             android:action="open_utilities"
@@ -38,7 +38,7 @@
     <shortcut
         android:shortcutId="open_temperature"
         android:enabled="true"
-        android:icon="@drawable/baseline_opacity_white_24"
+        android:icon="@drawable/shortcut_opacity_24px"
         android:shortcutShortLabel="@string/title_temperature">
         <intent
             android:action="open_temperature"
