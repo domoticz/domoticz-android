@@ -133,10 +133,6 @@ public class TagDispatcher {
         }
     }
 
-    private void disableForegroundDispatch(NfcAdapter adapter) {
-        adapter.disableForegroundDispatch(activity);
-    }
-
     private void toastMessage(String message) {
         Toast.makeText(activity.getApplicationContext(), message, Toast.LENGTH_SHORT).show();
     }
