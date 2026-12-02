@@ -184,7 +184,7 @@
                                     android:layout_marginTop="10dp"
                                     android:foregroundGravity="right"
                                     android:gravity="right"
-                                    android:src="@drawable/baseline_keyboard_arrow_up_black_24"
+                                    android:src="@drawable/keyboard_arrow_up_24px"
                                     app:tint="@color/primary" />
 
                                 <ImageView
@@ -196,7 +196,7 @@
                                     android:layout_marginTop="10dp"
                                     android:foregroundGravity="right"
                                     android:gravity="right"
-                                    android:src="@drawable/baseline_stop_black_24"
+                                    android:src="@drawable/stop_24px"
                                     app:tint="@color/primary" />
 
                                 <ImageView
@@ -207,7 +207,7 @@
                                     android:layout_margin="7dp"
                                     android:layout_marginTop="10dp"
                                     android:foregroundGravity="right"
-                                    android:src="@drawable/baseline_keyboard_arrow_down_black_24"
+                                    android:src="@drawable/keyboard_arrow_down_24px"
                                     app:tint="@color/primary" />
                             </LinearLayout>
 
@@ -298,7 +298,7 @@
             android:layout_alignParentBottom="true"
             android:layout_marginEnd="8dp"
             android:layout_marginBottom="8dp"
-            android:src="@drawable/baseline_fullscreen_white_24"
+            android:src="@drawable/fullscreen_24px"
             app:tint="@color/md_grey_300" />
 
         <ImageView

@@ -68,7 +68,7 @@
             app:backgroundTint="?attr/floatingActionBar"
             app:layout_anchor="@id/appBar"
             app:layout_anchorGravity="bottom|end"
-            app:srcCompat="@drawable/baseline_filter_list_white_24"
+            app:srcCompat="@drawable/filter_list_24px"
             app:tint="?attr/floatingActionBarText" />
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </RelativeLayout>

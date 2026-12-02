@@ -5,7 +5,7 @@
     tools:context=".BeaconSettingsActivity">
     <item
         android:id="@+id/action_beacon_show"
-        android:icon="@drawable/baseline_add_white_24"
+        android:icon="@drawable/add_24px"
         android:orderInCategory="100"
         android:title="@string/action_beacon_show"
         app:showAsAction="always" />

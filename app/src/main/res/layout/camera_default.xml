@@ -22,7 +22,7 @@
         android:layout_gravity="end|bottom"
         android:layout_marginRight="20dp"
         android:layout_marginBottom="20dp"
-        android:src="@drawable/baseline_share_white_24"
+        android:src="@drawable/share_24px"
         app:backgroundTint="?attr/floatingActionBar"
         app:tint="?attr/floatingActionBarText" />
 

@@ -11,7 +11,7 @@
         android:id="@+id/backdropcontainer"
         android:layout_width="fill_parent"
         android:layout_height="fill_parent"
-        app:closeIcon="@drawable/baseline_close_white_24"
+        app:closeIcon="@drawable/close_24px"
         app:duration="150"
         app:menuIcon="@drawable/ic_sort">
 
@@ -211,7 +211,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_centerHorizontal="true"
                                 android:contentDescription="@string/error_image_description"
-                                android:src="@drawable/baseline_error_outline_white_36"
+                                android:src="@drawable/error_outline_24px"
                                 app:tint="?attr/preferenceIconColor" />
 
                             <TextView

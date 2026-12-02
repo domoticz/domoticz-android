@@ -6,21 +6,21 @@
 
     <item
         android:id="@+id/action_set_range"
-        android:icon="@drawable/baseline_date_range_white_24"
+        android:icon="@drawable/date_range_24px"
         android:orderInCategory="100"
         android:title="@string/filter_range"
         app:showAsAction="always" />
 
     <item
         android:id="@+id/action_set_chart_devices"
-        android:icon="@drawable/baseline_addchart_white_24"
+        android:icon="@drawable/addchart_24px"
         android:orderInCategory="100"
         android:title="@string/filter_devices"
         app:showAsAction="always" />
 
     <item
         android:id="@+id/action_sort"
-        android:icon="@drawable/baseline_filter_list_white_24"
+        android:icon="@drawable/filter_list_24px"
         android:orderInCategory="100"
         android:title="@string/action_filter"
         app:showAsAction="always" />
