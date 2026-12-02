@@ -807,4 +807,6 @@
     <string name="wizard_button_utilities">Overige</string>
     <string name="wizard_button_done">Klaar!</string>
     <string name="wizard_beacon_description">Bedien schakelaars door middel van het scannen van beacons!</string>
+    <string name="speech_not_available">Spraakherkenning is niet beschikbaar op dit apparaat</string>
+    <string name="speech_no_result">Geen spraak herkend, probeer het opnieuw</string>
 </resources>

@@ -1222,6 +1222,10 @@ public class MainActivity extends AppCompatPermissionsActivity {
                 refreshFragment();
                 return true;
             } else if (itemId == R.id.action_speech) {
+                    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                        Toast.makeText(this, R.string.speech_not_available, Toast.LENGTH_SHORT).show();
+                        return true;
+                    }
                     if (speechRecognizer == null)
                         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
                     if (recognitionProgressView == null)
@@ -1232,6 +1236,19 @@ public class MainActivity extends AppCompatPermissionsActivity {
                             public void onResults(Bundle results) {
                                 showSpeechResults(results);
                                 stopRecognition();
+                            }
+
+                            @Override
+                            public void onError(int error) {
+                                // stopRecognition() clears the flag first, so errors fired by cancel()/destroy() are ignored
+                                if (!listeningSpeechRecognition)
+                                    return;
+                                stopRecognition();
+                                if (error == SpeechRecognizer.ERROR_NO_MATCH
+                                        || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                                        || error == SpeechRecognizer.ERROR_NETWORK
+                                        || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
+                                    Toast.makeText(MainActivity.this, R.string.speech_no_result, Toast.LENGTH_SHORT).show();
                             }
                         };
                     }
@@ -1395,6 +1412,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
     }
 
     private void stopRecognition() {
+        listeningSpeechRecognition = false;
         if (speechRecognizer != null) {
             speechRecognizer.stopListening();
             speechRecognizer.cancel();

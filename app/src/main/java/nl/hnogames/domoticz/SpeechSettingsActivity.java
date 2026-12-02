@@ -12,6 +12,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ListView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
@@ -322,6 +323,10 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
             finish();
             return true;
         } else if (itemId == R.id.action_speech) {
+                if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                    Toast.makeText(this, R.string.speech_not_available, Toast.LENGTH_SHORT).show();
+                    return true;
+                }
                 if (speechRecognizer == null)
                     speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
                 if (recognitionProgressView == null)
@@ -332,6 +337,19 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
                         public void onResults(Bundle results) {
                             showSpeechResults(results);
                             stopRecognition();
+                        }
+
+                        @Override
+                        public void onError(int error) {
+                            // stopRecognition() clears the flag first, so errors fired by cancel()/destroy() are ignored
+                            if (!listeningSpeechRecognition)
+                                return;
+                            stopRecognition();
+                            if (error == SpeechRecognizer.ERROR_NO_MATCH
+                                    || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                                    || error == SpeechRecognizer.ERROR_NETWORK
+                                    || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
+                                Toast.makeText(SpeechSettingsActivity.this, R.string.speech_no_result, Toast.LENGTH_SHORT).show();
                         }
                     };
                 }
@@ -394,10 +412,12 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
     }
 
     private void stopRecognition() {
+        listeningSpeechRecognition = false;
         if (speechRecognizer != null) {
             speechRecognizer.stopListening();
             speechRecognizer.cancel();
             speechRecognizer.destroy();
+            speechRecognizer = null;
         }
         stopRecognitionAnimation();
         listeningSpeechRecognition = false;
