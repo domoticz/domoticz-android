@@ -88,8 +88,9 @@ android {
         resValue "string", "APK_LICENSE_PREMIUM", "$System.env.APK_LICENSE_PREMIUM"
 
         resValue "string", "ADMOB_COMP_KEY", "$System.env.ADMOB_COMP_KEY"
-        resValue "string", "ADMOB_APP_KEY", "$System.env.ADMOBAPPKEY"
-        resValue "string", "ADMOB_ADS_KEY", "$System.env.ADMOBADSKEY"
+        // Fall back to Google's public test IDs so the Ads SDK does not crash on startup without real keys
+        resValue "string", "ADMOB_APP_KEY", (System.getenv("ADMOBAPPKEY") ?: "").trim() ?: "ca-app-pub-3940256099942544~3347511713"
+        resValue "string", "ADMOB_ADS_KEY", (System.getenv("ADMOBADSKEY") ?: "").trim() ?: "ca-app-pub-3940256099942544/6300978111"
 
         resValue "string", "analiticsapikey", "$System.env.GOOGLE_ANALITICS_ID"
         resValue "string", "google_maps_key", "$System.env.GOOGLEAPIKEY"
