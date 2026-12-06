@@ -58,7 +58,6 @@ import de.duenndns.ssl.MemorizingTrustManager;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.containers.BeaconInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
@@ -66,6 +65,7 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
+import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -92,6 +92,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     private Tracker mTracker;
     private SharedPrefUtil mSharedPrefs;
     private BackgroundPowerSaver backgroundPowerSaver;
+    private boolean beaconScanningStarted = false;
 
     public static synchronized AppController getInstance() {
         return mInstance;
@@ -179,8 +180,6 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         });
     }
 
-    private boolean beaconScanningStarted = false;
-
     public void StopBeaconScanning() {
         beaconScanningStarted = false;
         try {
@@ -225,10 +224,12 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             );
             mBuilder.setContentIntent(pendingIntent);
 
+            boolean foregroundScanningFailed = false;
             try {
                 beaconManager.enableForegroundServiceScanning(mBuilder.build(), 997755);
             } catch (Exception ex) {
-                Log.e("BeaconManager", ex.getMessage());
+                foregroundScanningFailed = true;
+                Log.e("BeaconManager", "Failed to enable foreground service scanning: " + ex.getMessage());
             }
 
             beaconManager.setEnableScheduledScanJobs(false);
@@ -242,15 +243,15 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             BeaconManager.setRssiFilterImplClass(RunningAverageRssiFilter.class);
             RunningAverageRssiFilter.setSampleExpirationMilliseconds(10000L);
             beaconManager.bind(this);
-            beaconScanningStarted = true;
+            // Leave the flag false when the foreground service could not be set up so the next resume retries
+            beaconScanningStarted = !foregroundScanningFailed;
             BeaconManager.setDebug(true);
         } catch (SecurityException ex) {
             beaconScanningStarted = false;
             Log.e("BeaconManager", "Not allowed to start beacon scanning: " + ex.getMessage());
         } catch (Exception ex) {
             beaconScanningStarted = false;
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-                    && ex instanceof android.app.ForegroundServiceStartNotAllowedException)
+            if (ex.getClass().getName().endsWith("ForegroundServiceStartNotAllowedException"))
                 Log.e("BeaconManager", "Foreground service start not allowed (app in background)");
             else
                 Log.e("BeaconManager", "Failed to start beacon scanning: " + ex.getMessage());
@@ -551,7 +552,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         @Override
         public void onActivityResumed(@NonNull Activity activity) {
             // A resumed activity means the app is in the foreground and may start the foreground service
-            if (!beaconScanningStarted && mSharedPrefs != null && mSharedPrefs.isBeaconEnabled()) {
+            if (!beaconScanningStarted && mSharedPrefs != null && mSharedPrefs.isBeaconEnabled()
+                    && PermissionsUtil.canStartBeaconScanning(AppController.this)) {
                 try {
                     StartBeaconScanning();
                 } catch (RemoteException e) {

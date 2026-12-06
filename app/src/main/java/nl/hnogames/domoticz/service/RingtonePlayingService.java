@@ -2,6 +2,7 @@
 package nl.hnogames.domoticz.service;
 
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
@@ -13,7 +14,7 @@ public class RingtonePlayingService extends Service {
     // used when the service cannot be started (app in background, API 26+)
     private static Ringtone directRingtone;
 
-    public static synchronized void playDirect(android.content.Context context, Uri uri) {
+    public static synchronized void playDirect(Context context, Uri uri) {
         if (directRingtone != null && directRingtone.isPlaying())
             return;
         directRingtone = RingtoneManager.getRingtone(context.getApplicationContext(), uri);
@@ -38,6 +39,7 @@ public class RingtonePlayingService extends Service {
         if (this.ringtone != null && this.ringtone.isPlaying())
             return START_NOT_STICKY;//only start once
 
+        stopDirect();//never play two ringtones at once
         Uri ringtoneUri = Uri.parse(intent.getExtras().getString("ringtone-uri"));
         this.ringtone = RingtoneManager.getRingtone(this, ringtoneUri);
         ringtone.play();
