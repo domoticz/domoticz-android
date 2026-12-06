@@ -3,6 +3,8 @@
 
     <!-- Shared items of the light/dark app themes. Only the colour items live in the themes themselves. -->
     <style name="Base.AppTheme.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="materialCardViewStyle">@style/AppTheme.Card</item>
         <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
@@ -42,6 +44,8 @@
     </style>
 
     <style name="Base.AppTheme.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="materialCardViewStyle">@style/AppTheme.Card</item>
         <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
@@ -75,8 +79,24 @@
         <item name="toolbarStyle">@style/AppTheme.Toolbar.Dark</item>
     </style>
 
+    <!-- Card and screen tones of the day/night base (light here, dark in values-night): card = colorSurfaceContainerLowest (light) / colorSurfaceContainerHigh (dark), screen = colorSurfaceContainer (light) / colorSurface (dark) -->
+    <style name="Base.AppTheme.DayNightTones" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="recyclerBackground">?attr/colorSurfaceContainer</item>
+        <item name="listviewRowBackground">?attr/colorSurfaceContainerLowest</item>
+    </style>
+
+    <!-- Flat, uniform device card: no overlay tint, no shadow, no stroke -->
+    <style name="AppTheme.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/listviewRowBackground</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardCornerRadius">@dimen/card_corner</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
+
     <!-- Day/night base for themes without pinned colours (launch theme, dynamic theme): every custom attribute maps to a Material 3 role, so it follows light/dark and any dynamic colour overlay. -->
-    <style name="Base.AppTheme.DayNight" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Base.AppTheme.DayNight" parent="Base.AppTheme.DayNightTones">
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="materialCardViewStyle">@style/AppTheme.Card</item>
         <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
@@ -110,9 +130,7 @@
         <item name="material_drawer_header_selection_text">?attr/colorOnSurface</item>
         <item name="toolbarBackground">?attr/colorSurfaceContainer</item>
         <item name="toolbarTextColor">?attr/colorOnSurface</item>
-        <item name="recyclerBackground">?attr/colorSurface</item>
         <item name="backdropBackground">?attr/colorSurfaceContainer</item>
-        <item name="listviewRowBackground">?attr/colorSurfaceContainerLow</item>
         <item name="listviewRowTintBackground">@color/dynamic_row_tint</item>
         <item name="buttonTextColor">?attr/colorPrimary</item>
         <item name="graphTextColor">?attr/colorOnSurface</item>

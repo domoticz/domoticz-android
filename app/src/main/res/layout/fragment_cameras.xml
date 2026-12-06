@@ -160,8 +160,10 @@
             android:id="@+id/bottomLayoutWrapper"
             android:layout_width="fill_parent"
             android:layout_height="fill_parent"
-            android:background="?attr/recyclerBackground"
-            app:cardCornerRadius="15dp">
+            app:cardBackgroundColor="?attr/recyclerBackground"
+            app:cardCornerRadius="0dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="fill_parent"
@@ -287,9 +289,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:layout_margin="8dp"
-                            android:backgroundTint="?attr/listviewRowBackground"
-                            app:cardCornerRadius="30dp"
-                            app:cardElevation="1dp">
+                            android:orientation="vertical">
 
                             <LinearLayout
                                 android:layout_width="match_parent"

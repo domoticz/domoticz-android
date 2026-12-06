@@ -9,9 +9,7 @@
     android:layout_marginEnd="8dp"
     android:layout_marginBottom="8dp"
     android:orientation="vertical"
-    android:padding="8dp"
-    app:cardCornerRadius="5dp"
-    app:cardElevation="1dp">
+    android:padding="8dp">
 
     <nl.hnogames.domoticz.ads.TemplateView
         android:id="@+id/adview"

@@ -6,10 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="8dp"
-    android:backgroundTint="?attr/listviewRowBackground"
-    android:orientation="vertical"
-    app:cardCornerRadius="30dp"
-    app:cardElevation="1dp">
+    android:orientation="vertical">
 
     <nl.hnogames.domoticz.ads.TemplateView
         android:id="@+id/adview"

@@ -9,9 +9,7 @@
     android:layout_marginStart="8dp"
     android:layout_marginEnd="8dp"
     android:layout_marginBottom="8dp"
-    android:orientation="vertical"
-    app:cardCornerRadius="30dp"
-    app:cardElevation="1dp">
+    android:orientation="vertical">
 
     <nl.hnogames.domoticz.ads.TemplateView
         android:id="@+id/adview"
@@ -29,7 +27,6 @@
             android:id="@+id/row_global_wrapper"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/recyclerBackground"
             android:descendantFocusability="blocksDescendants"
             android:orientation="vertical">
 
@@ -37,7 +34,6 @@
                 android:id="@+id/row_wrapper"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="?attr/listviewRowBackground"
                 android:orientation="horizontal"
                 android:padding="10dp">
 
@@ -125,7 +121,6 @@
                 android:layout_height="wrap_content"
                 android:layout_below="@+id/textwrapper"
                 android:layout_gravity="right"
-                android:background="?attr/listviewRowBackground"
                 android:foregroundGravity="right"
                 android:gravity="right"
                 android:orientation="horizontal">

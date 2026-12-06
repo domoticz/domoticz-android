@@ -1,4 +1,9 @@
 <resources>
+    <style name="Base.AppTheme.DayNightTones" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="recyclerBackground">?attr/colorSurface</item>
+        <item name="listviewRowBackground">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
     <style name="AppThemeMain" parent="Base.AppTheme.Dark">
         <item name="colorPrimary">@color/secondary_accent</item>
         <item name="colorPrimaryDark">@color/secondary_dark</item>
