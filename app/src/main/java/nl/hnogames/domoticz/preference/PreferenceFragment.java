@@ -29,7 +29,6 @@ import android.widget.Toast;
 
 import androidx.appcompat.widget.SearchView;
 import androidx.biometric.BiometricManager;
-import androidx.core.content.ContextCompat;
 import androidx.core.view.MenuItemCompat;
 import androidx.fragment.app.Fragment;
 import androidx.legacy.app.ActivityCompat;
@@ -1029,7 +1028,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 if (getView() != null) {
                     Snackbar.make(getView(), category + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
                             .setAction(R.string.upgrade, view -> UsefulBits.openPremiumAppStore(mContext, this))
-                            .setActionTextColor(ContextCompat.getColor(mContext, R.color.material_blue_600))
                             .show();
                 }
             }, (300));

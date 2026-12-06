@@ -36,7 +36,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:text="@string/filterOn_all"
-                    android:textColor="@color/white"
+                    android:textColor="?attr/toolbarTextColor"
                     android:textSize="10dp" />
 
                 <View
@@ -52,7 +52,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:text="@string/filterOn_on"
-                    android:textColor="@color/white"
+                    android:textColor="?attr/toolbarTextColor"
                     android:textSize="10dp" />
 
                 <View
@@ -68,7 +68,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:text="@string/filterOn_off"
-                    android:textColor="@color/white"
+                    android:textColor="?attr/toolbarTextColor"
                     android:textSize="10dp" />
 
                 <View
@@ -84,7 +84,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:text="@string/filterOn_static"
-                    android:textColor="@color/white"
+                    android:textColor="?attr/toolbarTextColor"
                     android:textSize="10dp" />
             </LinearLayout>
 
@@ -102,7 +102,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:text="@string/filter_all"
-                    android:textColor="@color/white"
+                    android:textColor="?attr/toolbarTextColor"
                     android:textSize="10dp" />
 
                 <View
@@ -118,7 +118,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:text="@string/filter_normal"
-                    android:textColor="@color/white"
+                    android:textColor="?attr/toolbarTextColor"
                     android:textSize="10dp" />
 
                 <View
@@ -134,7 +134,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:text="@string/filter_status"
-                    android:textColor="@color/white"
+                    android:textColor="?attr/toolbarTextColor"
                     android:textSize="10dp" />
 
                 <View
@@ -150,7 +150,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
                     android:text="@string/filter_error"
-                    android:textColor="@color/white"
+                    android:textColor="?attr/toolbarTextColor"
                     android:textSize="10dp" />
             </LinearLayout>
 
@@ -242,7 +242,7 @@
                                 android:layout_centerHorizontal="true"
                                 android:layout_marginTop="5dp"
                                 android:padding="20dp"
-                                android:textColor="@color/light_gray"
+                                android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="@dimen/text_size_small"
                                 tools:text="Error: No network connection available" />
 

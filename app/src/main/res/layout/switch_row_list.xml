@@ -50,7 +50,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom|start"
                     android:src="@drawable/outline_info_black_18"
-                    app:tint="@color/md_grey_300" />
+                    app:tint="?attr/colorOnSurfaceVariant" />
 
                 <ImageView
                     android:id="@+id/rowIcon"
@@ -180,7 +180,7 @@
                                         android:layout_margin="7dp"
                                         android:layout_marginTop="10dp"
                                         android:src="@drawable/keyboard_arrow_up_24px"
-                                        android:tint="@color/primary" />
+                                        android:tint="?attr/colorPrimary" />
 
                                     <ImageView
                                         android:id="@+id/switch_button_stop"
@@ -189,7 +189,7 @@
                                         android:layout_margin="7dp"
                                         android:layout_marginTop="10dp"
                                         android:src="@drawable/stop_24px"
-                                        android:tint="@color/primary" />
+                                        android:tint="?attr/colorPrimary" />
 
                                     <ImageView
                                         android:id="@+id/switch_button_down"
@@ -198,7 +198,7 @@
                                         android:layout_margin="7dp"
                                         android:layout_marginTop="10dp"
                                         android:src="@drawable/keyboard_arrow_down_24px"
-                                        android:tint="@color/primary" />
+                                        android:tint="?attr/colorPrimary" />
                                 </LinearLayout>
 
                                 <Spinner

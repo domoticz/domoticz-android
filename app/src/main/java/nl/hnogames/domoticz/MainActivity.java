@@ -964,7 +964,6 @@ public class MainActivity extends AppCompatPermissionsActivity {
                             if (frameLayout != null) {
                                 Snackbar.make(frameLayout, getString(R.string.category_account) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
                                         .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, IsPremiumEnabled -> recreate()))
-                                        .setActionTextColor(ContextCompat.getColor(MainActivity.this, R.color.primary))
                                         .show();
                             }
                             return false;

@@ -86,7 +86,7 @@
                 android:text="@string/set_temperature"
                 android:textColor="?attr/buttonTextColor"
                 app:cornerRadius="5dp"
-                app:rippleColor="@color/primary" />
+                app:rippleColor="?attr/colorPrimary" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

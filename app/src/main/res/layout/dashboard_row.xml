@@ -185,7 +185,7 @@
                                     android:foregroundGravity="right"
                                     android:gravity="right"
                                     android:src="@drawable/keyboard_arrow_up_24px"
-                                    app:tint="@color/primary" />
+                                    app:tint="?attr/colorPrimary" />
 
                                 <ImageView
                                     android:id="@+id/switch_button_stop"
@@ -197,7 +197,7 @@
                                     android:foregroundGravity="right"
                                     android:gravity="right"
                                     android:src="@drawable/stop_24px"
-                                    app:tint="@color/primary" />
+                                    app:tint="?attr/colorPrimary" />
 
                                 <ImageView
                                     android:id="@+id/switch_button_down"
@@ -208,7 +208,7 @@
                                     android:layout_marginTop="10dp"
                                     android:foregroundGravity="right"
                                     android:src="@drawable/keyboard_arrow_down_24px"
-                                    app:tint="@color/primary" />
+                                    app:tint="?attr/colorPrimary" />
                             </LinearLayout>
 
                             <LinearLayout
@@ -311,7 +311,7 @@
             android:layout_marginTop="8dp"
             android:src="@drawable/outline_info_black_18"
             android:visibility="gone"
-            app:tint="@color/md_grey_300" />
+            app:tint="?attr/colorOnSurfaceVariant" />
     </RelativeLayout>
 
 </com.google.android.material.card.MaterialCardView>
