@@ -15,5 +15,6 @@ public class StopAlarmButtonListener extends IntentService {
     protected void onHandleIntent(@Nullable Intent intent) {
         Intent stopIntent = new Intent(this, RingtonePlayingService.class);
         this.stopService(stopIntent);
+        RingtonePlayingService.stopDirect();
     }
 }

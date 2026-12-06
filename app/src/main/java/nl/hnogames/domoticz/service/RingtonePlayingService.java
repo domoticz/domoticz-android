@@ -10,6 +10,23 @@ import android.os.IBinder;
 
 public class RingtonePlayingService extends Service {
     private Ringtone ringtone;
+    // used when the service cannot be started (app in background, API 26+)
+    private static Ringtone directRingtone;
+
+    public static synchronized void playDirect(android.content.Context context, Uri uri) {
+        if (directRingtone != null && directRingtone.isPlaying())
+            return;
+        directRingtone = RingtoneManager.getRingtone(context.getApplicationContext(), uri);
+        if (directRingtone != null)
+            directRingtone.play();
+    }
+
+    public static synchronized void stopDirect() {
+        if (directRingtone != null) {
+            directRingtone.stop();
+            directRingtone = null;
+        }
+    }
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -31,5 +48,6 @@ public class RingtonePlayingService extends Service {
     public void onDestroy() {
         if (ringtone != null)
             ringtone.stop();
+        stopDirect();
     }
 }

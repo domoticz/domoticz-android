@@ -543,12 +543,19 @@ public class NotificationUtil {
             if (alert != null) {
                 Intent ringtoneServiceStartIntent = new Intent(context, RingtonePlayingService.class);
                 ringtoneServiceStartIntent.putExtra("ringtone-uri", alert.toString());
-                context.startService(ringtoneServiceStartIntent);
+                try {
+                    context.startService(ringtoneServiceStartIntent);
+                } catch (IllegalStateException e) {
+                    // API 26+: background service start not allowed (also BackgroundServiceStartNotAllowedException on 31+)
+                    Log.w("NotificationUtil", "Ringtone service not allowed to start, playing directly");
+                    RingtonePlayingService.playDirect(context, alert);
+                }
 
                 if (prefUtil.getAlarmTimer() > 0) {
                     Thread.sleep(prefUtil.getAlarmTimer() * 1000L);
                     Intent stopIntent = new Intent(context, RingtonePlayingService.class);
                     context.stopService(stopIntent);
+                    RingtonePlayingService.stopDirect();
                 }
             }
         }
