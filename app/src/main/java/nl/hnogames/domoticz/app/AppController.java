@@ -208,12 +208,11 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             );
 
             beaconManager = org.altbeacon.beacon.BeaconManager.getInstanceForApplication(this);
-            beaconManager.getBeaconParsers().clear();
-            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(IBEACON_LAYOUT));
-            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(ALTBEACON_LAYOUT));
-            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(EDDYSTONE_LAYOUT));
-            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(EDDYSTONE2_LAYOUT));
-            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(EDDYSTONE3_LAYOUT));
+            if (beaconManager.isBound(this)) {
+                // Already set up; enableForegroundServiceScanning would throw once consumers are bound
+                beaconScanningStarted = true;
+                return;
+            }
 
             NotificationCompat.Builder mBuilder = new NotificationCompat.Builder(this, BACKGROUND_NOTIFICATION_CHANNEL_ID);
             mBuilder.setSmallIcon(R.drawable.domoticz_white);
@@ -224,13 +223,21 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             );
             mBuilder.setContentIntent(pendingIntent);
 
-            boolean foregroundScanningFailed = false;
             try {
                 beaconManager.enableForegroundServiceScanning(mBuilder.build(), 997755);
             } catch (Exception ex) {
-                foregroundScanningFailed = true;
+                // Do not bind; leave state clean so the next resume can retry from scratch
+                beaconScanningStarted = false;
                 Log.e("BeaconManager", "Failed to enable foreground service scanning: " + ex.getMessage());
+                return;
             }
+
+            beaconManager.getBeaconParsers().clear();
+            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(IBEACON_LAYOUT));
+            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(ALTBEACON_LAYOUT));
+            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(EDDYSTONE_LAYOUT));
+            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(EDDYSTONE2_LAYOUT));
+            beaconManager.getBeaconParsers().add(new BeaconParser().setBeaconLayout(EDDYSTONE3_LAYOUT));
 
             beaconManager.setEnableScheduledScanJobs(false);
             beaconManager.setForegroundScanPeriod(30000L);
@@ -243,8 +250,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             BeaconManager.setRssiFilterImplClass(RunningAverageRssiFilter.class);
             RunningAverageRssiFilter.setSampleExpirationMilliseconds(10000L);
             beaconManager.bind(this);
-            // Leave the flag false when the foreground service could not be set up so the next resume retries
-            beaconScanningStarted = !foregroundScanningFailed;
+            beaconScanningStarted = true;
             BeaconManager.setDebug(true);
         } catch (SecurityException ex) {
             beaconScanningStarted = false;

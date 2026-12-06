@@ -1209,6 +1209,8 @@ public class DashboardAdapter extends RecyclerView.Adapter<DashboardAdapter.Data
                     mDeviceInfo.setLevel(progress);
                 }
             });
+        } else {
+            holder.dimmer.clearOnSliderTouchListeners();
         }
 
         Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),

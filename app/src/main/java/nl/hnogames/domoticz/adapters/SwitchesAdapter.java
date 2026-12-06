@@ -1049,6 +1049,8 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     mDeviceInfo.setLevel(progress);
                 }
             });
+        } else {
+            holder.dimmer.clearOnSliderTouchListeners();
         }
 
         Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
