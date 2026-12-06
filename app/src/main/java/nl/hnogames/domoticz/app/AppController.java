@@ -137,6 +137,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         initializeUserFirebase();
 
         registerActivityLifecycleCallbacks(new AppLifecycleTracker());
+        registerActivityLifecycleCallbacks(new ThirdPartyThemeCallbacks());
 
         if (mSharedPrefs.isBeaconEnabled()) {
             try {
@@ -475,6 +476,41 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    /**
+     * Activities from libraries (leku's LocationPickerActivity) do not call ThemeManager.apply themselves and
+     * would stay on the launch theme. API 29+ applies the user's theme in onActivityPreCreated (before the
+     * window is created); on API 26-28 there is no pre-create callback, so it is applied in onActivityCreated,
+     * which runs at the end of super.onCreate, before the activity calls setContentView.
+     */
+    private static class ThirdPartyThemeCallbacks implements Application.ActivityLifecycleCallbacks {
+        private static boolean needsTheme(Activity activity) {
+            return activity instanceof com.adevinta.leku.LocationPickerActivity;
+        }
+
+        @Override
+        public void onActivityPreCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {
+            if (needsTheme(activity)) {
+                ThemeManager.apply(activity);
+                ThemeManager.updateStatusBarContrast(activity);
+            }
+        }
+
+        @Override
+        public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {
+            if (android.os.Build.VERSION.SDK_INT < 29 && needsTheme(activity)) {
+                ThemeManager.apply(activity);
+                ThemeManager.updateStatusBarContrast(activity);
+            }
+        }
+
+        @Override public void onActivityStarted(@NonNull Activity activity) { }
+        @Override public void onActivityResumed(@NonNull Activity activity) { }
+        @Override public void onActivityPaused(@NonNull Activity activity) { }
+        @Override public void onActivityStopped(@NonNull Activity activity) { }
+        @Override public void onActivitySaveInstanceState(@NonNull Activity activity, @NonNull Bundle outState) { }
+        @Override public void onActivityDestroyed(@NonNull Activity activity) { }
     }
 
     public class AppLifecycleTracker implements Application.ActivityLifecycleCallbacks {
