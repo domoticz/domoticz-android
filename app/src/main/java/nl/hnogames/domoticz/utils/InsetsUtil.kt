@@ -233,6 +233,19 @@ object InsetsUtil {
         WindowInsetsControllerCompat(window, anchor).show(WindowInsetsCompat.Type.systemBars())
     }
 
+    /** Phones in landscape: the bars cost too much of the short side for graphs, floorplans and cameras. */
+    @JvmStatic
+    fun isPhoneLandscape(context: android.content.Context): Boolean {
+        val c = context.resources.configuration
+        return c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.smallestScreenWidthDp < 600
+    }
+
+    /** Immersive on a phone in landscape (bars come back with a swipe from the edge), normal otherwise. */
+    @JvmStatic
+    fun immersiveInPhoneLandscape(window: Window, anchor: View) {
+        setSystemBarsHidden(window, anchor, isPhoneLandscape(anchor.context))
+    }
+
     @JvmStatic
     fun setSystemBarsHidden(window: Window, anchor: View, hidden: Boolean) {
         if (hidden) hideSystemBars(window, anchor) else showSystemBars(window, anchor)

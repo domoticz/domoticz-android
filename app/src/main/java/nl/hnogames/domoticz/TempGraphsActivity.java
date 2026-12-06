@@ -24,6 +24,7 @@ public class TempGraphsActivity extends AppCompatAssistActivity {
 
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_temp_graphs);
+        enableImmersiveInPhoneLandscape();
 
         try {
             this.setTitle(getString(R.string.wizard_graph));

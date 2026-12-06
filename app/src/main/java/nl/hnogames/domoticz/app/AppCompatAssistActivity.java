@@ -81,6 +81,14 @@ public class AppCompatAssistActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * For screens that profit from the whole display (graphs, floorplan, camera): hide the system bars
+     * while a phone is in landscape. Call after setContentView.
+     */
+    protected void enableImmersiveInPhoneLandscape() {
+        InsetsUtil.immersiveInPhoneLandscape(getWindow(), getWindow().getDecorView());
+    }
+
     @Override
     public void onProvideAssistContent(AssistContent outContent) {
         super.onProvideAssistContent(outContent);

@@ -62,6 +62,7 @@ public class PlanActivity extends AppCompatAssistActivity {
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_graph);
+        enableImmersiveInPhoneLandscape();
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 

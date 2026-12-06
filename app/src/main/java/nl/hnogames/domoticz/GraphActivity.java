@@ -25,6 +25,7 @@ public class GraphActivity extends AppCompatAssistActivity {
 
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_graph);
+        enableImmersiveInPhoneLandscape();
 
         try {
             Bundle bundle = getIntent().getExtras();
