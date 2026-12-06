@@ -18,6 +18,7 @@
     <attr name="buttonTextColor" format="color" />
     <attr name="toolbarBackground" format="color" />
     <attr name="toolbarTextColor" format="color" />
+    <attr name="appToolbarOverlay" format="reference" />
     <attr name="graphTextColor" format="color" />
     <attr name="temperatureTextColor" format="color" />
     <attr name="preferenceIconColor" format="color" />

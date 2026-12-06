@@ -31,6 +31,7 @@
         <item name="material_drawer_selected">@color/material_drawer_selected</item>
         <item name="material_drawer_header_selection_text">@color/material_drawer_header_selection_text</item>
         <item name="toolbarTextColor">@color/white</item>
+        <item name="appToolbarOverlay">@style/AppThemeToolbarStyle</item>
         <item name="listviewRowBackground">@color/white</item>
         <item name="listviewRowTintBackground">@color/white60</item>
         <item name="editTextBackgroundColor">@color/white</item>
@@ -67,6 +68,7 @@
         <item name="material_drawer_hint_text">@color/white</item>
         <item name="material_drawer_header_selection_text">@color/white</item>
         <item name="toolbarTextColor">@color/white</item>
+        <item name="appToolbarOverlay">@style/AppThemeToolbarStyle</item>
         <item name="graphTextColor">@color/white</item>
         <item name="temperatureTextColor">@color/white</item>
         <item name="editTextTextColor">@color/white</item>
@@ -145,6 +147,7 @@
         <item name="material_drawer_header_selection_text">?attr/colorOnSurface</item>
         <item name="toolbarBackground">?attr/colorSurfaceContainer</item>
         <item name="toolbarTextColor">?attr/colorOnSurface</item>
+        <item name="appToolbarOverlay">@style/AppThemeDayNightToolbarStyle</item>
         <item name="backdropBackground">?attr/colorSurfaceContainer</item>
         <item name="listviewRowTintBackground">@color/dynamic_row_tint</item>
         <item name="buttonTextColor">?attr/colorPrimary</item>
@@ -170,6 +173,15 @@
 
     <style name="AppTheme.Toolbar.DayNight" parent="Widget.Material3.Toolbar">
         <item name="popupTheme">@style/ThemeOverlay.Material3</item>
+    </style>
+
+    <!-- Toolbar overlay for the day/night themes: must not override colorOnSurface (toolbarTextColor resolves to it, that would be a cycle) and must not force dark colours. -->
+    <style name="AppThemeDayNightToolbarStyle" parent="ThemeOverlay.Material3.ActionBar">
+        <item name="colorControlNormal">?attr/toolbarTextColor</item>
+        <item name="android:textColorPrimary">?attr/toolbarTextColor</item>
+        <item name="actionMenuTextColor">?attr/toolbarTextColor</item>
+        <item name="android:actionMenuTextColor">?attr/toolbarTextColor</item>
+        <item name="android:textColorSecondary">?attr/toolbarTextColor</item>
     </style>
 
     <style name="AppThemeDayNightActionBar" parent="ThemeOverlay.Material3.ActionBar">
