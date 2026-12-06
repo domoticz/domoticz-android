@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.onboarding.fragments;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -34,6 +35,7 @@ public class AuthConfigFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        InsetsUtil.padFullScreenForm(view);
 
         viewModel = ((OnboardingActivity) requireActivity()).getViewModel();
 

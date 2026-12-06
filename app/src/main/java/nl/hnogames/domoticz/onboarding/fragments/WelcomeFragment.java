@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.onboarding.fragments;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -27,6 +28,7 @@ public class WelcomeFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        InsetsUtil.padFullScreenForm(view);
 
         MaterialButton btnGetStarted = view.findViewById(R.id.btn_get_started);
         MaterialButton btnRestoreBackup = view.findViewById(R.id.btn_restore_backup);

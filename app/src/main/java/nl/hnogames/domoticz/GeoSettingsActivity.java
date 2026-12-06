@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Build;
@@ -372,7 +373,8 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
                         .title(R.string.title_edit_location)
                         .content(R.string.Location_name)
                         .inputType(InputType.TYPE_CLASS_TEXT)
-                        .input(null, prefillEditedName, (dialog, input) -> {
+                        .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
+                .input(null, prefillEditedName, (dialog, input) -> {
                             String name1 = String.valueOf(input);
                             if (!nl.hnogames.domoticzapi.Utils.UsefulBits.isEmpty(name1))
                                 showRadiusEditor(editedID, name1, latLng);
@@ -405,6 +407,7 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
                 .title(R.string.radius)
                 .content(R.string.radius)
                 .inputType(InputType.TYPE_CLASS_NUMBER)
+                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
                 .input("500", String.valueOf(location.getRadius()), (dialog, input) -> {
                     try {
                         finalLocation.setRadius(Integer.parseInt(String.valueOf(input)));

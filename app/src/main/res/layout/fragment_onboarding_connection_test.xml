@@ -6,8 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/listviewRowBackground"
-    android:padding="24dp"
-    android:fitsSystemWindows="true">
+    android:padding="24dp">
 
     <!-- Progress Layout -->
     <LinearLayout

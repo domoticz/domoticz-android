@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.widgets;
 
+import androidx.activity.EdgeToEdge;
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import static android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID;
 import static android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID;
 
@@ -64,10 +66,12 @@ public class WidgetConfigActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Apply the selected theme before the window is created
         ThemeManager.apply(this);
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
 
         setResult(RESULT_CANCELED);
         setContentView(R.layout.widget_config);
+        InsetsUtil.padFullScreenForm(((android.view.ViewGroup) findViewById(android.R.id.content)).getChildAt(0));
 
         // Get widget ID
         Intent intent = getIntent();

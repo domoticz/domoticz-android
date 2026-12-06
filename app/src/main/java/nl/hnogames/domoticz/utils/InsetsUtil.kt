@@ -150,6 +150,33 @@ object InsetsUtil {
     }
 
     /**
+     * Full screen form without an app bar (onboarding, widget configuration): pads all four sides for
+     * the system bars, the cutout and the keyboard, so fields stay visible above the IME. Call it on
+     * the view that owns the background (the padding keeps the background behind the bars).
+     */
+    @JvmStatic
+    fun padFullScreenForm(view: View) {
+        install(view) { v, insets, initial ->
+            val i = insets.getInsets(BARS_AND_IME)
+            v.setPadding(initial.l + i.left, initial.t + i.top, initial.r + i.right, initial.b + i.bottom)
+        }
+    }
+
+    /**
+     * Dialog windows are not edge to edge; this makes a dialog with text fields shrink above the
+     * keyboard (keeping the requested state flags) instead of being covered by it.
+     */
+    @JvmField
+    val IME_RESIZE_ON_SHOW = android.content.DialogInterface.OnShowListener { d ->
+        (d as? android.app.Dialog)?.window?.let { w ->
+            w.setSoftInputMode(
+                (w.attributes.softInputMode and android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE) or
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            )
+        }
+    }
+
+    /**
      * Lifts a FAB (or any bottom anchored view) above the navigation bar and away from a side cutout.
      * [withBottom] = false for a FAB anchored to an app bar, which only needs the side inset.
      */

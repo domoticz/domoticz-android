@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.nfc.NfcAdapter;
 import android.nfc.Tag;
@@ -135,6 +136,7 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
                 .content(R.string.nfc_tag_name)
                 .inputType(InputType.TYPE_CLASS_TEXT)
                 .negativeText(R.string.cancel)
+                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
                 .input(this.getString(R.string.category_nfc), mNFCInfo.getName(), (dialog, input) -> {
                     if (!UsefulBits.isEmpty(String.valueOf(input))) {
                         mNFCInfo.setName(String.valueOf(input));
@@ -338,7 +340,8 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
                         .title(R.string.nfc_tag_found)
                         .content(R.string.nfc_tag_name)
                         .inputType(InputType.TYPE_CLASS_TEXT)
-                        .input(R.string.category_nfc, 0, (dialog, input) -> {
+                        .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
+                .input(R.string.category_nfc, 0, (dialog, input) -> {
                             if (!UsefulBits.isEmpty(String.valueOf(input))) {
                                 UsefulBits.showSnackbar(NFCSettingsActivity.this, coordinatorLayout, getString(R.string.nfc_saved) + ": " + input, Snackbar.LENGTH_SHORT);
                                 NFCInfo newNFC = new NFCInfo();

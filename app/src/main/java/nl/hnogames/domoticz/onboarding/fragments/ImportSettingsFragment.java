@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.onboarding.fragments;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
@@ -50,6 +51,7 @@ public class ImportSettingsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        InsetsUtil.padFullScreenForm(view);
 
         MaterialButton btnSelectFile = view.findViewById(R.id.btn_select_file);
 

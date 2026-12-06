@@ -7,8 +7,7 @@
     android:background="?attr/listviewRowBackground"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="24dp"
-    android:fitsSystemWindows="true">
+    android:padding="24dp">
 
     <TextView
         android:layout_width="72dp"

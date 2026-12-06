@@ -238,7 +238,8 @@
             android:name="nl.hnogames.domoticz.FirebaseSettingsActivity"
             android:label="@string/firebase_settings_title"
             android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
-            android:resizeableActivity="true">
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="nl.hnogames.domoticz.SettingsActivity" />
@@ -317,7 +318,8 @@
 
             android:label="@string/title_activity_server_settings"
             android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
-            android:resizeableActivity="true">
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="nl.hnogames.domoticz.SettingsActivity" />
@@ -422,7 +424,8 @@
             android:exported="false"
             android:label="@string/welcome_title_activity_welcome"
             android:resizeableActivity="true"
-            android:screenOrientation="unspecified" />
+            android:screenOrientation="unspecified" 
+            android:windowSoftInputMode="adjustResize" />
 
         <meta-data
             android:name="com.google.android.geo.API_KEY"
@@ -590,7 +593,8 @@
         <activity
             android:name=".widgets.WidgetConfigActivity"
             android:exported="true"
-            android:theme="@style/AppTheme.Launch">
+            android:theme="@style/AppTheme.Launch"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>

@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
@@ -123,6 +124,7 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
                 .content(R.string.Speech_name)
                 .inputType(InputType.TYPE_CLASS_TEXT)
                 .negativeText(R.string.cancel)
+                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
                 .input(this.getString(R.string.category_Speech), mSpeechInfo.getName(), new MaterialDialog.InputCallback() {
                     @Override
                     public void onInput(@NonNull MaterialDialog dialog, CharSequence input) {

@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
@@ -85,7 +86,8 @@ public class BeaconSettingsActivity extends AppCompatPermissionsActivity impleme
                         .title(R.string.beacon_found)
                         .content(R.string.beacon_name)
                         .inputType(InputType.TYPE_CLASS_TEXT)
-                        .input(R.string.beacon, 0, new MaterialDialog.InputCallback() {
+                        .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
+                .input(R.string.beacon, 0, new MaterialDialog.InputCallback() {
                             @Override
                             public void onInput(@NonNull MaterialDialog dialog, CharSequence input) {
                                 if (!UsefulBits.isEmpty(String.valueOf(input))) {

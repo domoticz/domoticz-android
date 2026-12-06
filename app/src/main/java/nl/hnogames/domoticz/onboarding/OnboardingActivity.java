@@ -4,6 +4,7 @@ package nl.hnogames.domoticz.onboarding;
 import android.content.Intent;
 import android.os.Bundle;
 
+import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
@@ -31,6 +32,7 @@ public class OnboardingActivity extends AppCompatActivity {
 
         // Apply the selected theme before the window is created
         ThemeManager.apply(this);
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_onboarding);
 

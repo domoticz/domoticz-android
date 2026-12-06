@@ -5,8 +5,7 @@
     android:orientation="vertical"
     android:padding="32dp"
     android:background="?attr/listviewRowBackground"
-    android:fillViewport="true"
-    android:fitsSystemWindows="true">
+    android:fillViewport="true">
 
     <TextView
         android:layout_width="match_parent"

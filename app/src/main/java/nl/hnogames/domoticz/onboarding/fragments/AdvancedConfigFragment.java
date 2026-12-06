@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.onboarding.fragments;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
@@ -62,6 +63,7 @@ public class AdvancedConfigFragment extends Fragment implements OnPermissionCall
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        InsetsUtil.padFullScreenForm(view);
 
         viewModel = ((OnboardingActivity) requireActivity()).getViewModel();
         permissionFragmentHelper = PermissionFragmentHelper.getInstance(this);

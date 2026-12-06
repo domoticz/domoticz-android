@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
@@ -142,6 +143,7 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
                 .title(R.string.title_vars)
                 .content(clickedVar.getName() + " -> " + clickedVar.getTypeValue())
                 .inputType(InputType.TYPE_CLASS_TEXT)
+                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
                 .input(null, clickedVar.getValue(), new MaterialDialog.InputCallback() {
                     @Override
                     public void onInput(MaterialDialog dialog, CharSequence input) {

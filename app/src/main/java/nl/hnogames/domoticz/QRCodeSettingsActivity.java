@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
@@ -112,6 +113,7 @@ public class QRCodeSettingsActivity extends AppCompatPermissionsActivity impleme
                 .content(R.string.qrcode_name)
                 .inputType(InputType.TYPE_CLASS_TEXT)
                 .negativeText(R.string.cancel)
+                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
                 .input(this.getString(R.string.category_QRCode), mQRCodeInfo.getName(), new MaterialDialog.InputCallback() {
                     @Override
                     public void onInput(@NonNull MaterialDialog dialog, CharSequence input) {
@@ -353,7 +355,8 @@ public class QRCodeSettingsActivity extends AppCompatPermissionsActivity impleme
                         .title(R.string.qrcode_found)
                         .content(R.string.qrcode_name)
                         .inputType(InputType.TYPE_CLASS_TEXT)
-                        .input(R.string.category_QRCode, 0, new MaterialDialog.InputCallback() {
+                        .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
+                .input(R.string.category_QRCode, 0, new MaterialDialog.InputCallback() {
                             @Override
                             public void onInput(@NonNull MaterialDialog dialog, CharSequence input) {
                                 if (!UsefulBits.isEmpty(String.valueOf(input))) {

@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.onboarding.fragments;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -67,6 +68,7 @@ public class QrScannerFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        InsetsUtil.padFullScreenForm(view);
 
         viewModel = ((OnboardingActivity) requireActivity()).getViewModel();
         previewView = view.findViewById(R.id.preview_view);

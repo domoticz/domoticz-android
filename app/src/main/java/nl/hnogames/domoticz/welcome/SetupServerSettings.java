@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.welcome;
 
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -136,6 +137,7 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
                 .title(R.string.welcome_ssid_button_prompt)
                 .content(R.string.welcome_msg_no_ssid_found)
                 .inputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
                 .input(null, null, (dialog, input) -> {
                     Set<String> ssidFromPrefs = newServer.getLocalServerSsid();
                     final ArrayList<String> ssidListFromPrefs = new ArrayList<>();
