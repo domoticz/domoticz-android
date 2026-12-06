@@ -6,5 +6,6 @@
     <item type="id" name="messageTime" />
     <!-- Tag key used by InsetsUtil to remember a view's layout padding -->
     <item type="id" name="tag_insets_initial" />
+    <item type="id" name="tag_fab_initial_margins" />
 </resources>
 

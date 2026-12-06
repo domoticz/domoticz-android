@@ -86,6 +86,9 @@ object InsetsUtil {
         install(toolbar) { v, insets, initial ->
             val top = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top
             v.setPadding(v.paddingLeft, initial.t + top, v.paddingRight, v.paddingBottom)
+            // wrap_content / match_parent (<= 0): keep the layout height; the top padding makes the view
+            // taller, and minHeight (which includes padding) grows by the inset so the content is not squashed
+            if (initial.minHeight > 0) v.minimumHeight = initial.minHeight + top
             val lp = v.layoutParams
             if (lp != null && initial.height > 0) {
                 lp.height = initial.height + top
@@ -184,8 +187,10 @@ object InsetsUtil {
     @JvmOverloads
     fun marginBottomForFab(fab: View, withBottom: Boolean = true) {
         val lp = fab.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        val baseBottom = lp.bottomMargin
-        val baseRight = lp.rightMargin
+        val base = (fab.getTag(R.id.tag_fab_initial_margins) as? IntArray)
+            ?: intArrayOf(lp.bottomMargin, lp.rightMargin).also { fab.setTag(R.id.tag_fab_initial_margins, it) }
+        val baseBottom = base[0]
+        val baseRight = base[1]
         ViewCompat.setOnApplyWindowInsetsListener(fab) { v, insets ->
             val i = insets.getInsets(BARS_AND_CUTOUT)
             val p = v.layoutParams as ViewGroup.MarginLayoutParams

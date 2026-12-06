@@ -207,6 +207,10 @@ public class MainActivity extends AppCompatPermissionsActivity {
 
         handleShortcutAction(getIntent());
         fromSettings = false;
+
+        // applyWindowInsets ran inside setContentView, before toolbar and drawer existed: dispatch again
+        View insetsContent = findViewById(R.id.nested_scroll_view);
+        if (insetsContent != null) ViewCompat.requestApplyInsets(insetsContent);
     }
 
 
