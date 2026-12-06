@@ -140,12 +140,22 @@ public class DeviceUtils {
             if (PermissionsUtil.canAccessDeviceState(context)) {
                 final TelephonyManager tm = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
 
-                final String tmDevice, tmSerial, androidId;
-                tmDevice = tm.getDeviceId();
-                tmSerial = tm.getSimSerialNumber();
-                androidId = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
+                String tmDevice = null, tmSerial = null;
+                try {
+                    if (tm != null) {
+                        tmDevice = tm.getDeviceId();
+                        tmSerial = tm.getSimSerialNumber();
+                    }
+                } catch (SecurityException ignored) {
+                    // permission revoked or not allowed: fall back to empty values
+                }
+                String androidId = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
 
-                UUID deviceUuid = new UUID(androidId.hashCode(), ((long) tmDevice.hashCode() << 32) | tmSerial.hashCode());
+                // null (e.g. no SIM) hashes as 0; non-null values keep the previous result
+                int deviceHash = tmDevice != null ? tmDevice.hashCode() : 0;
+                int serialHash = tmSerial != null ? tmSerial.hashCode() : 0;
+                int idHash = androidId != null ? androidId.hashCode() : 0;
+                UUID deviceUuid = new UUID(idHash, ((long) deviceHash << 32) | serialHash);
                 return deviceUuid.toString();
             } else
                 return null;
