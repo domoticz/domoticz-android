@@ -61,8 +61,6 @@
         <item name="backdropBackground">@color/primary</item>
         <item name="buttonTextColor">@color/primary_accent</item>
         <item name="graphTextColor">@color/grey_900</item>
-        <item name="wizardCardColor">@color/white</item>
-        <item name="wizardTitleColor">@color/grey_900</item>
         <item name="temperatureTextColor">@color/grey_900</item>
         <item name="preferenceIconColor">@color/primary_accent</item>
         <item name="editTextBackgroundColor">@color/white</item>
@@ -131,8 +129,6 @@
         <item name="backdropBackground">@color/primary</item>
         <item name="buttonTextColor">@color/primary_accent</item>
         <item name="graphTextColor">@color/grey_900</item>
-        <item name="wizardCardColor">@color/white</item>
-        <item name="wizardTitleColor">@color/grey_900</item>
         <item name="temperatureTextColor">@color/grey_900</item>
         <item name="preferenceIconColor">@color/primary_accent</item>
         <item name="editTextBackgroundColor">@color/white</item>
@@ -196,8 +192,6 @@
         <item name="backdropBackground">@color/secondary</item>
         <item name="buttonTextColor">@color/alt1_accent</item>
         <item name="graphTextColor">@color/white</item>
-        <item name="wizardCardColor">@color/secondary</item>
-        <item name="wizardTitleColor">@color/white</item>
         <item name="temperatureTextColor">@color/white</item>
         <item name="preferenceIconColor">@color/white</item>
         <item name="editTextBackgroundColor">@color/secondary</item>
@@ -263,8 +257,6 @@
         <item name="backdropBackground">@color/alt2</item>
         <item name="buttonTextColor">@color/alt2_accent</item>
         <item name="graphTextColor">@color/white</item>
-        <item name="wizardCardColor">@color/alt2</item>
-        <item name="wizardTitleColor">@color/white</item>
         <item name="temperatureTextColor">@color/white</item>
         <item name="preferenceIconColor">@color/white</item>
         <item name="editTextBackgroundColor">@color/alt2</item>
@@ -331,8 +323,6 @@
         <item name="backdropBackground">@color/alt3</item>
         <item name="buttonTextColor">@color/alt3</item>
         <item name="graphTextColor">@color/black</item>
-        <item name="wizardCardColor">@color/white</item>
-        <item name="wizardTitleColor">@color/black</item>
         <item name="temperatureTextColor">@color/black</item>
         <item name="preferenceIconColor">@color/alt3</item>
         <item name="editTextBackgroundColor">@color/white</item>
@@ -396,8 +386,6 @@
         <item name="backdropBackground">@color/alt4</item>
         <item name="buttonTextColor">@color/alt4_accent</item>
         <item name="graphTextColor">@color/white</item>
-        <item name="wizardCardColor">@color/alt4</item>
-        <item name="wizardTitleColor">@color/white</item>
         <item name="temperatureTextColor">@color/white</item>
         <item name="preferenceIconColor">@color/white</item>
         <item name="editTextBackgroundColor">@color/alt4</item>
@@ -461,8 +449,6 @@
         <item name="backdropBackground">@color/alt5_dark2</item>
         <item name="buttonTextColor">@color/alt5_accent</item>
         <item name="graphTextColor">@color/white</item>
-        <item name="wizardCardColor">@color/alt5_dark</item>
-        <item name="wizardTitleColor">@color/white</item>
         <item name="temperatureTextColor">@color/white</item>
         <item name="preferenceIconColor">@color/alt5</item>
         <item name="editTextBackgroundColor">@color/alt5</item>

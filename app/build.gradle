@@ -210,7 +210,6 @@ dependencies {
     implementation project(':libs:MemorizingTrustManager')
     implementation project(path: ':SeekArc_library')
     implementation project(path: ':domoticzapi')
-    implementation project(path: ':materialList')
 
     constraints {
         implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.0") {

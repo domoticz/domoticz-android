@@ -121,8 +121,7 @@
     <string name="category_other">Inne</string>
     <string name="tasker_title">Ustaw reguły automatyzacji z Tasker dla Domoticz</string>
     <string name="category_tasker">Tasker</string>
-    <string name="wizard_widgets_tasker">Ustaw reguły automatyzacji z Tasker dla Domoticz.</string>
-    <string name="background_location_warning">This app collects location data to enable for geofencing services within this app, even when the app is closed or not in use.</string>
+        <string name="background_location_warning">This app collects location data to enable for geofencing services within this app, even when the app is closed or not in use.</string>
     <!-- Actions -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Przełącz serwer</string>
@@ -353,8 +352,7 @@
     <string name="category_wifi">Wifi</string>
     <string name="category_Speech">Polecenia głosowe</string>
     <string name="category_Reset">Reset</string>
-    <string name="category_help">Contribute</string>
-    <!--        Generic settings       -->
+        <!--        Generic settings       -->
     <string name="startup_screen">Ekran startowy</string>
     <string name="enable_items">Włącz/Wyłącz pozycje</string>
     <!--        Generic sorting settings       -->
@@ -710,43 +708,6 @@
     <string name="wifi_disconnected_to_text">Rozłączony z jednym z zarejestrowanych punktów dostępu.</string>
     <!-- Wizard -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="title_wizard">Kreator powitalny</string>
-    <string name="wizard_welcome">Witaj</string>
-    <string name="wizard_welcome_description">Domoticz to bardzo lekki system automatyki domowej, który umożliwia monitorowanie i konfigurowanie różnych urządzeń.</string>
-    <string name="wizard_favorites">Ulubione</string>
-    <string name="wizard_favorites_description">Możesz dodać urządzenia do Pulpitu, zapisując je jako ulubione. Długo kliknij element, aby zapisać je jako ulubione!</string>
-    <string name="wizard_startup">Ekran startowy</string>
-    <string name="wizard_startup_description">Możesz ustawić swój ekran startowy w ustawieniach!</string>
-    <string name="wizard_notifications">Ustawienia powiadomień</string>
-    <string name="wizard_notifications_description">Teraz możesz odbierać powiadomienia na Twoim urządzeniu z Androidem! Zmień w ustawieniach sposób w jaki powiadomienia się zachowują.</string>
-    <string name="wizard_multiserver">Używanie wielu serwerów</string>
-    <string name="wizard_multiserver_description">Możesz skonfigurować w ustawieniach wiele serwerów Domoticz.</string>
-    <string name="wizard_geo">Geofencing</string>
-    <string name="wizard_geo_description">Możesz ustawić swój ekran startowy w ustawieniach!</string>
-    <string name="wizard_wear">Android Wear</string>
-    <string name="wizard_wear_description">Można określić, którymi przełącznikami chcesz sterować z urządzenia Android Wear!</string>
-    <string name="wizard_auto">Android Auto</string>
-    <string name="wizard_auto_description">Otrzymywanie powiadomień Domoticz bezpośrednio na urządzeniu Android Auto!</string>
-    <string name="wizard_graph">Wykresy</string>
-    <string name="wizard_graph_description">Możesz zobaczyć historyczne wykresy narzędzi, warunków pogodowych i temperatury!</string>
-    <string name="wizard_filter">Filtry</string>
-    <string name="wizard_filter_description">Możesz filtrować urządzenia za pomocą stanu (ON / OFF). Sprawdź odpowiednią ikonę górnego menu filtrowania!</string>
-    <string name="wizard_widgets">Widgety!!</string>
-    <string name="wizard_widgets_description">Możesz umieścić kilka widżetów na ekranie głównym!</string>
-    <string name="wizard_menuitem">Wyłącz kreator</string>
-    <string name="wizard_menuitem_description">Możesz teraz usunąć ten kreator z menu nawigacji!</string>
-    <string name="wizard_nfc">NFC</string>
-    <string name="wizard_nfc_description">Przerzuć przełączniki za pomocą NFC</string>
-    <string name="wizard_bluetooth_description">Możesz przełączać przełączniki poprzez połączenia Bluetooth!</string>
-    <string name="wizard_qrcode">Kod QR</string>
-    <string name="wizard_qrcode_description">Przerzuć przełączniki, przez zeskanowanie kodu QR (lub kodu kreskowego)!</string>
-    <string name="wizard_speech">Polecenia głosowe</string>
-    <string name="wizard_speech_description">Przełączaj przełączniki głosem! Skonfiguruj polecenia głosowe za pomocą ekranu ustawień i podłącz przełączniki.</string>
-    <string name="wizard_button_nice">Dobrze</string>
-    <string name="wizard_button_switches">Przełączniki</string>
-    <string name="wizard_button_settings">Ustawienia</string>
-    <string name="wizard_button_wizard">Usuń</string>
-    <string name="wizard_button_utilities">Narzędzia</string>
-    <string name="wizard_button_done">Gotowe</string>
-    <string name="wizard_beacon_description">Przełącz przełączniki skanując w poszukiwaniu nadajników!</string>
-</resources>
+        <string name="wizard_welcome">Witaj</string>
+                                                                <string name="wizard_graph">Wykresy</string>
+                                                                                    </resources>

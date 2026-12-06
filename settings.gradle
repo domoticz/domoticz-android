@@ -18,6 +18,6 @@ dependencyResolutionManagement {
     }
 }
 
-include ':app', ':wear', ':SeekArc_library', ':domoticzapi', ':materialList'
+include ':app', ':wear', ':SeekArc_library', ':domoticzapi'
 include ':libs:MemorizingTrustManager'
 project(':SeekArc_library').projectDir = new File('libs/SeekArc_library')
