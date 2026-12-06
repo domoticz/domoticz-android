@@ -62,10 +62,9 @@ public class WidgetConfigActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        // Apply the selected theme to the activity
+        // Apply the selected theme before the window is created
         ThemeManager.apply(this);
+        super.onCreate(savedInstanceState);
 
         setResult(RESULT_CANCELED);
         setContentView(R.layout.widget_config);

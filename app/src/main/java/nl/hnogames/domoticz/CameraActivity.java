@@ -7,7 +7,6 @@ import android.view.MenuItem;
 
 import androidx.appcompat.widget.Toolbar;
 
-import nl.hnogames.domoticz.theme.ThemeManager;
 
 import java.util.Timer;
 import java.util.TimerTask;
@@ -23,9 +22,6 @@ public class CameraActivity extends AppCompatAssistActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-
-        // Apply the selected theme to the activity
-        ThemeManager.apply(this);
 
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_graph);

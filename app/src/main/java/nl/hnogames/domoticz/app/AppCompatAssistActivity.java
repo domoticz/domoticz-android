@@ -9,12 +9,16 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import nl.hnogames.domoticz.theme.ThemeManager;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
 public class AppCompatAssistActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // The theme must be set before super.onCreate so it is in effect when the window is created
+        ThemeManager.apply(this);
         // Enable edge-to-edge display for Android 15+ compatibility
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);

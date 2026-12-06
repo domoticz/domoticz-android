@@ -52,13 +52,12 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
     protected void onCreate(Bundle savedInstanceState) {
         // Enable edge-to-edge display
         EdgeToEdge.enable(this);
+        // Apply the current theme before the window is created
+        ThemeManager.apply(this);
         super.onCreate(savedInstanceState);
 
-        // Store the initial flavor to detect changes
+        // Store the initial theme to detect changes
         mInitialFlavor = ThemeManager.getCurrentTheme(this);
-
-        // Apply the current flavor of ice cream
-        ThemeManager.apply(this);
 
         // Set the activity content
         setContentView(R.layout.activity_theme_settings);

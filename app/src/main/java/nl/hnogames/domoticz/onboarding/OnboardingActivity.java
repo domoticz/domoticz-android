@@ -10,6 +10,7 @@ import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -28,6 +29,8 @@ public class OnboardingActivity extends AppCompatActivity {
             UsefulBits.setDisplayLanguage(this, sharedPrefs.getDisplayLanguage());
         }
 
+        // Apply the selected theme before the window is created
+        ThemeManager.apply(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_onboarding);
 

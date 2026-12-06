@@ -14,7 +14,6 @@ import android.widget.LinearLayout;
 import androidx.appcompat.widget.Toolbar;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import nl.hnogames.domoticz.theme.ThemeManager;
 import com.google.android.material.textfield.TextInputEditText;
 
 import org.json.JSONArray;
@@ -49,7 +48,6 @@ public class FirebaseSettingsActivity extends AppCompatPermissionsActivity {
     protected void onCreate(Bundle savedInstanceState) {
         mSharedPrefs = new SharedPrefUtil(this);
 
-        ThemeManager.apply(this);
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_firebase_settings);

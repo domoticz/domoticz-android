@@ -14,7 +14,6 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import nl.hnogames.domoticz.theme.ThemeManager;
 import com.google.android.material.snackbar.Snackbar;
 import com.nhaarman.listviewanimations.appearance.simple.SwingBottomInAnimationAdapter;
 
@@ -52,8 +51,6 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
         mSharedPrefs = new SharedPrefUtil(this);
         Log.i(TAG, "onCreate called");
 
-        // Apply the selected theme to the activity
-        ThemeManager.apply(this);
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
 
