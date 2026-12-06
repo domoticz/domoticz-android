@@ -15,7 +15,7 @@
         android:orientation="vertical">
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.FilledBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="15dp"
@@ -23,7 +23,7 @@
 
             <androidx.appcompat.widget.AppCompatEditText
                 android:id="@+id/notification_subject"
-                style="@style/Widget.Material3.TextInputEditText.FilledBox"
+                style="@style/Widget.Material3.TextInputEditText.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/editTextBackgroundColor"
@@ -32,7 +32,7 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.FilledBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="15dp"
@@ -40,7 +40,7 @@
 
             <androidx.appcompat.widget.AppCompatEditText
                 android:id="@+id/notification_message"
-                style="@style/Widget.Material3.TextInputEditText.FilledBox"
+                style="@style/Widget.Material3.TextInputEditText.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/editTextBackgroundColor"
