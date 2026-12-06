@@ -638,7 +638,10 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
                 if (!((boolean) newValue))
                     AppController.getInstance().StopBeaconScanning();
-                else {
+                else if (!PermissionsUtil.canStartBeaconScanning(getActivity())) {
+                    // scanning starts on the next resume once the permissions are granted
+                    permissionHelper.request(PermissionsUtil.INITIAL_BEACON_PERMS);
+                } else {
                     try {
                         AppController.getInstance().StartBeaconScanning();
                     } catch (RemoteException e) {

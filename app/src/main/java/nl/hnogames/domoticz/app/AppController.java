@@ -58,6 +58,7 @@ import de.duenndns.ssl.MemorizingTrustManager;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.containers.BeaconInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
@@ -139,15 +140,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         registerActivityLifecycleCallbacks(new AppLifecycleTracker());
         registerActivityLifecycleCallbacks(new ThirdPartyThemeCallbacks());
 
-        if (mSharedPrefs.isBeaconEnabled()) {
-            try {
-                StartBeaconScanning();
-            } catch (RemoteException e) {
-                if (e.getMessage() != null)
-                    Log.e("BeaconManager", e.getMessage());
-                e.printStackTrace();
-            }
-        }
+        // Beacon scanning is started from AppLifecycleTracker once an activity is resumed:
+        // starting a location-type foreground service from a background process start is not allowed.
 
         HandleSubscriptions();
     }
@@ -185,7 +179,10 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         });
     }
 
+    private boolean beaconScanningStarted = false;
+
     public void StopBeaconScanning() {
+        beaconScanningStarted = false;
         try {
             beaconManager.removeMonitorNotifier(this);
             List<BeaconInfo> beacons = mSharedPrefs.getBeaconList();
@@ -200,6 +197,10 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     }
 
     public void StartBeaconScanning() throws RemoteException {
+        if (!PermissionsUtil.canStartBeaconScanning(this)) {
+            Log.w("BeaconManager", "Missing location/bluetooth scan permission, not starting beacon scanning");
+            return;
+        }
         try {
             createNotificationChannel(
                     BACKGROUND_NOTIFICATION_CHANNEL_ID,
@@ -241,9 +242,18 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             BeaconManager.setRssiFilterImplClass(RunningAverageRssiFilter.class);
             RunningAverageRssiFilter.setSampleExpirationMilliseconds(10000L);
             beaconManager.bind(this);
+            beaconScanningStarted = true;
             BeaconManager.setDebug(true);
+        } catch (SecurityException ex) {
+            beaconScanningStarted = false;
+            Log.e("BeaconManager", "Not allowed to start beacon scanning: " + ex.getMessage());
         } catch (Exception ex) {
-            Log.e("BeaconManager", ex.getMessage());
+            beaconScanningStarted = false;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                    && ex instanceof android.app.ForegroundServiceStartNotAllowedException)
+                Log.e("BeaconManager", "Foreground service start not allowed (app in background)");
+            else
+                Log.e("BeaconManager", "Failed to start beacon scanning: " + ex.getMessage());
         }
     }
 
@@ -540,7 +550,14 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         @Override
         public void onActivityResumed(@NonNull Activity activity) {
-
+            // A resumed activity means the app is in the foreground and may start the foreground service
+            if (!beaconScanningStarted && mSharedPrefs != null && mSharedPrefs.isBeaconEnabled()) {
+                try {
+                    StartBeaconScanning();
+                } catch (RemoteException e) {
+                    Log.e("BeaconManager", "Failed to start beacon scanning: " + e.getMessage());
+                }
+            }
         }
 
         @Override

@@ -105,6 +105,17 @@ public class PermissionsUtil {
         }
     }
 
+    /**
+     * Permissions required to start the (location type) beacon foreground service:
+     * location, plus BLUETOOTH_SCAN on API 31+.
+     */
+    public static boolean canStartBeaconScanning(Context context) {
+        if (!canAccessLocation(context))
+            return false;
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || hasPermission(Manifest.permission.BLUETOOTH_SCAN, context);
+    }
+
     public static boolean canAccessDeviceState(Context context) {
         return (hasPermission(Manifest.permission.READ_PHONE_STATE, context));
     }
