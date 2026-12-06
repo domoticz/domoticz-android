@@ -911,8 +911,8 @@ public class SharedPrefUtil {
             if (known.contains(s))
                 valid.add(s);
         }
-        if (valid.isEmpty() && !selections.isEmpty()) {
-            // nothing usable left (e.g. restored from an old backup), start over with all items
+        if (valid.isEmpty()) {
+            // nothing usable left (empty, removed wizard entry, unknown titles), start over with all items
             setNavigationDefaults();
             return new HashSet<>(known);
         }
