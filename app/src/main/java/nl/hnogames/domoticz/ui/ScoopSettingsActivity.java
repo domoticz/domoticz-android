@@ -151,24 +151,20 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
 
     @Override
     public void onItemClicked(View view, AppTheme item, int position) {
-        // Check if the theme actually changed
-        boolean themeChanged = !item.equals(mInitialFlavor);
+        if (item.equals(mInitialFlavor)) {
+            // Nothing changed: stay in the picker.
+            setResult(RESULT_CANCELED);
+            return;
+        }
 
-        // Store the chosen theme
-        ThemeManager.setTheme(this, item);
-
-        // Update adapter
+        // Store the chosen theme only. The night mode is applied by ThemeManager.apply in the next
+        // activity, so there is no AppCompat recreate on top of the restart below.
+        ThemeManager.setTheme(this, item, false);
         mAdapter.setCurrentFlavor(item);
 
-        // Restart this activity
-        Intent restart = new Intent(this, ScoopSettingsActivity.class);
-        if (themeChanged) {
-            setResult(RESULT_OK);
-        } else {
-            setResult(RESULT_CANCELED);
-        }
+        // SettingsActivity restarts the app from MainActivity on RESULT_OK (single clean restart).
+        setResult(RESULT_OK);
         finish();
-        startActivity(restart);
         overridePendingTransition(0, 0);
     }
 }

@@ -24,9 +24,12 @@ object ThemeManager {
         AppTheme.fromIndex(prefs(context).getInt(KEY_THEME, AppTheme.DEFAULT.index))
 
     @JvmStatic
-    fun setTheme(context: Context, theme: AppTheme) {
+    @JvmOverloads
+    fun setTheme(context: Context, theme: AppTheme, applyNightMode: Boolean = true) {
         prefs(context).edit().putInt(KEY_THEME, theme.index).apply()
-        applyNightMode(context)
+        // With applyNightMode = false the caller restarts the UI itself; the night mode is then
+        // picked up by [apply] in the next activity, so a theme switch causes exactly one restart.
+        if (applyNightMode) applyNightMode(context)
     }
 
     /**
@@ -66,6 +69,9 @@ object ThemeManager {
     @JvmStatic
     fun apply(activity: Activity) {
         val theme = getCurrentTheme(activity)
+        // Only touches the process-wide mode when it differs, so it never recreates needlessly.
+        val nightMode = nightModeFor(activity, theme)
+        if (AppCompatDelegate.getDefaultNightMode() != nightMode) AppCompatDelegate.setDefaultNightMode(nightMode)
         if (theme == AppTheme.DEFAULT) return
         activity.setTheme(theme.styleRes)
         // Kept from Scoop for now: paint the window with the theme's colorBackground.
