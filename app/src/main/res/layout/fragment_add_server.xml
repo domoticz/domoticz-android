@@ -16,14 +16,14 @@
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/input_server_name_input"
-            style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+            style="@style/Widget.Material3.TextInputLayout.FilledBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/servername">
 
             <androidx.appcompat.widget.AppCompatEditText
                 android:id="@+id/server_name_input"
-                style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                style="@style/Widget.Material3.TextInputEditText.FilledBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/editTextBackgroundColor"
@@ -42,7 +42,7 @@
             android:textStyle="bold" />
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+            style="@style/Widget.Material3.TextInputLayout.FilledBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="15dp"
@@ -50,7 +50,7 @@
 
             <androidx.appcompat.widget.AppCompatEditText
                 android:id="@+id/remote_server_input"
-                style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                style="@style/Widget.Material3.TextInputEditText.FilledBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/editTextBackgroundColor"
@@ -77,7 +77,7 @@
                     android:spinnerMode="dropdown" />
 
                 <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                    style="@style/Widget.Material3.TextInputLayout.FilledBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="15dp"
@@ -86,7 +86,7 @@
 
                     <androidx.appcompat.widget.AppCompatEditText
                         android:id="@+id/remote_port_input"
-                        style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                        style="@style/Widget.Material3.TextInputEditText.FilledBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:background="?attr/editTextBackgroundColor"
@@ -103,7 +103,7 @@
             android:orientation="horizontal">
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                style="@style/Widget.Material3.TextInputLayout.FilledBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -112,7 +112,7 @@
 
                 <androidx.appcompat.widget.AppCompatEditText
                     android:id="@+id/remote_username_input"
-                    style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                    style="@style/Widget.Material3.TextInputEditText.FilledBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="?attr/editTextBackgroundColor"
@@ -122,7 +122,7 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                style="@style/Widget.Material3.TextInputLayout.FilledBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="10dp"
@@ -131,7 +131,7 @@
 
                 <androidx.appcompat.widget.AppCompatEditText
                     android:id="@+id/remote_password_input"
-                    style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                    style="@style/Widget.Material3.TextInputEditText.FilledBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="?attr/editTextBackgroundColor"
@@ -152,14 +152,14 @@
             android:textSize="@dimen/text_size_small" />
 
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+            style="@style/Widget.Material3.TextInputLayout.FilledBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/welcome_remote_server_directory">
 
             <androidx.appcompat.widget.AppCompatEditText
                 android:id="@+id/remote_directory_input"
-                style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                style="@style/Widget.Material3.TextInputEditText.FilledBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/editTextBackgroundColor"
@@ -229,14 +229,14 @@
                 android:textColor="?attr/buttonTextColor" />
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                style="@style/Widget.Material3.TextInputLayout.FilledBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="@string/welcome_local_server_address">
 
                 <androidx.appcompat.widget.AppCompatEditText
                     android:id="@+id/local_server_input"
-                    style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                    style="@style/Widget.Material3.TextInputEditText.FilledBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="15dp"
@@ -264,7 +264,7 @@
                         android:spinnerMode="dropdown" />
 
                     <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                        style="@style/Widget.Material3.TextInputLayout.FilledBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="15dp"
@@ -273,7 +273,7 @@
 
                         <androidx.appcompat.widget.AppCompatEditText
                             android:id="@+id/local_port_input"
-                            style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                            style="@style/Widget.Material3.TextInputEditText.FilledBox"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:background="?attr/editTextBackgroundColor"
@@ -290,7 +290,7 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                    style="@style/Widget.Material3.TextInputLayout.FilledBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="15dp"
@@ -300,7 +300,7 @@
 
                     <androidx.appcompat.widget.AppCompatEditText
                         android:id="@+id/local_username_input"
-                        style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                        style="@style/Widget.Material3.TextInputEditText.FilledBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:background="?attr/editTextBackgroundColor"
@@ -310,7 +310,7 @@
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                    style="@style/Widget.Material3.TextInputLayout.FilledBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginLeft="10dp"
@@ -320,7 +320,7 @@
 
                     <androidx.appcompat.widget.AppCompatEditText
                         android:id="@+id/local_password_input"
-                        style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                        style="@style/Widget.Material3.TextInputEditText.FilledBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:background="?attr/editTextBackgroundColor"
@@ -340,14 +340,14 @@
                 android:textSize="@dimen/text_size_small" />
 
             <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                style="@style/Widget.Material3.TextInputLayout.FilledBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="@string/welcome_local_server_directory">
 
                 <androidx.appcompat.widget.AppCompatEditText
                     android:id="@+id/local_directory_input"
-                    style="@style/Widget.MaterialComponents.TextInputEditText.FilledBox"
+                    style="@style/Widget.Material3.TextInputEditText.FilledBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="15dp"

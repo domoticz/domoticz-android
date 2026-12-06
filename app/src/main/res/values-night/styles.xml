@@ -1,5 +1,5 @@
 <resources>
-    <style name="AppThemeMain" parent="Base.AppTheme.M3.Dark">
+    <style name="AppThemeMain" parent="Base.AppTheme.Dark">
         <item name="colorPrimary">@color/secondary_accent</item>
         <item name="colorPrimaryDark">@color/secondary_dark</item>
         <item name="colorAccent">@color/secondary_accent</item>

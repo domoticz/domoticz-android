@@ -54,7 +54,7 @@
 
     <com.google.android.material.chip.Chip
         android:id="@+id/chip_compare"
-        style="@style/Widget.MaterialComponents.Chip.Filter"
+        style="@style/Widget.Material3.Chip.Filter"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
