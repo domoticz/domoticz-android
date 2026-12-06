@@ -46,7 +46,15 @@ object InsetsUtil {
     }
 
     private fun install(view: View, listener: (View, WindowInsetsCompat, Initial) -> Unit) {
+        val firstTime = view.getTag(R.id.tag_insets_initial) == null
         val initial = initialOf(view)
+        if (firstTime) {
+            // views added after the first dispatch (fragments) must get the current insets when attached
+            view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = ViewCompat.requestApplyInsets(v)
+                override fun onViewDetachedFromWindow(v: View) {}
+            })
+        }
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
             listener(v, insets, initial)
             insets
@@ -141,16 +149,20 @@ object InsetsUtil {
         }
     }
 
-    /** Lifts a FAB (or any bottom anchored view) above the navigation bar. */
+    /**
+     * Lifts a FAB (or any bottom anchored view) above the navigation bar and away from a side cutout.
+     * [withBottom] = false for a FAB anchored to an app bar, which only needs the side inset.
+     */
     @JvmStatic
-    fun marginBottomForFab(fab: View) {
+    @JvmOverloads
+    fun marginBottomForFab(fab: View, withBottom: Boolean = true) {
         val lp = fab.layoutParams as? ViewGroup.MarginLayoutParams ?: return
         val baseBottom = lp.bottomMargin
         val baseRight = lp.rightMargin
         ViewCompat.setOnApplyWindowInsetsListener(fab) { v, insets ->
             val i = insets.getInsets(BARS_AND_CUTOUT)
             val p = v.layoutParams as ViewGroup.MarginLayoutParams
-            p.bottomMargin = baseBottom + i.bottom
+            p.bottomMargin = baseBottom + if (withBottom) i.bottom else 0
             p.rightMargin = baseRight + i.right
             v.layoutParams = p
             insets
@@ -160,13 +172,14 @@ object InsetsUtil {
 
     /**
      * Bottom bar that extends under the navigation bar: its bottom padding and minimum height grow
-     * by the inset once, so the menu items keep their size instead of being squashed.
+     * by the inset once, so the menu items keep their size instead of being squashed. Left/right
+     * insets are left to the parent (the content area already pads for those).
      */
     @JvmStatic
     fun padBottomForBottomBar(bar: View) {
         install(bar) { v, insets, initial ->
             val i = insets.getInsets(BARS_AND_CUTOUT)
-            v.setPadding(initial.l + i.left, v.paddingTop, initial.r + i.right, initial.b + i.bottom)
+            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, initial.b + i.bottom)
             v.minimumHeight = initial.minHeight + i.bottom
         }
     }

@@ -26,6 +26,7 @@ import nl.hnogames.domoticz.app.DomoticzDashboardFragment;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.app.RefreshFragment;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 
 public class TemperatureMainPager extends RefreshFragment implements DomoticzFragmentListener {
@@ -107,10 +108,21 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
         return root;
     }
 
+    @Override
+    public void onDestroyView() {
+        if (getActivity() instanceof MainActivity)
+            ((MainActivity) getActivity()).clearBottomBarOwner(this);
+        super.onDestroyView();
+    }
+
     @NonNull
     private void initViews() {
         vpPager = root.findViewById(R.id.vpPager);
         bottomNavigation = root.findViewById(R.id.BottomNavigation);
+        // The bar extends under the navigation bar; the activity then skips its own bottom inset
+        InsetsUtil.padBottomForBottomBar(bottomNavigation);
+        if (getActivity() instanceof MainActivity)
+            ((MainActivity) getActivity()).setBottomBarOwner(this);
         adapterViewPager = new MainPagerAdapter(((AppCompatActivity) context), 2);
         vpPager.setAdapter(adapterViewPager);
         vpPager.addOnPageChangeListener(new ViewPager.OnPageChangeListener() {

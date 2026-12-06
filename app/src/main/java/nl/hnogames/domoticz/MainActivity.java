@@ -14,6 +14,7 @@ import android.util.TypedValue;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.Toast;
@@ -28,6 +29,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.work.OneTimeWorkRequest;
@@ -86,6 +88,7 @@ import nl.hnogames.domoticz.ui.SortDialog;
 import nl.hnogames.domoticz.utils.GCMUtils;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.GeoUtils;
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -126,6 +129,11 @@ public class MainActivity extends AppCompatPermissionsActivity {
     private Timer autoRefreshTimer = null;
     private Fragment latestFragment = null;
     private Drawer drawer;
+    private AccountHeader accountHeader;
+    // System bar + cutout insets from the last dispatch (null until the first one arrives)
+    private Insets lastBarInsets;
+    // Fragment whose own bottom bar already extends under the navigation bar (MainPager, TemperatureMainPager)
+    private Fragment bottomBarOwner;
     private SpeechRecognizer speechRecognizer;
     private RecognitionProgressView recognitionProgressView;
     private RecognitionListenerAdapter recognitionListener;
@@ -201,6 +209,96 @@ public class MainActivity extends AppCompatPermissionsActivity {
         fromSettings = false;
     }
 
+
+    /**
+     * MainActivity layout: CoordinatorLayout with a collapsing AppBarLayout (handles the top inset itself),
+     * a NestedScrollView holding the fragments, a FAB anchored to the app bar, plus the materialdrawer.
+     * <ul>
+     * <li>Content gets the left/right cutout inset; the bottom inset is applied exactly once: by the
+     * content when the fragment has no bottom bar, otherwise by the fragment's BottomNavigationView
+     * (see {@link #setBottomBarOwner}).</li>
+     * <li>The toolbar gets the side inset as well (its parent CollapsingToolbarLayout consumes insets).</li>
+     * <li>The drawer header and list get the real status bar / navigation bar insets instead of the
+     * library's fixed status bar height.</li>
+     * </ul>
+     */
+    @Override
+    protected void applyWindowInsets() {
+        com.google.android.material.appbar.AppBarLayout appBar = findViewById(R.id.appBar);
+        InsetsUtil.applyTopToAppBar(appBar);
+        InsetsUtil.marginBottomForFab(findViewById(R.id.fabSort), false);
+
+        View content = findViewById(R.id.nested_scroll_view);
+        ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+            int bars = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+            Insets sides = insets.getInsets(bars);
+            Insets withIme = insets.getInsets(bars | WindowInsetsCompat.Type.ime());
+            lastBarInsets = sides;
+            ((androidx.core.widget.NestedScrollView) v).setClipToPadding(false);
+            v.setPadding(sides.left, v.getPaddingTop(), sides.right, bottomBarOwner != null ? 0 : withIme.bottom);
+            if (toolbar != null) {
+                toolbar.setPadding(sides.left, toolbar.getPaddingTop(), sides.right, toolbar.getPaddingBottom());
+            }
+            applyDrawerInsets();
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(content);
+    }
+
+    /**
+     * A fragment with its own bottom bar (BottomNavigationView) tells the activity that it handles the
+     * navigation bar inset, so the content area does not add it a second time.
+     */
+    public void setBottomBarOwner(Fragment owner) {
+        bottomBarOwner = owner;
+        View content = findViewById(R.id.nested_scroll_view);
+        if (content != null) ViewCompat.requestApplyInsets(content);
+    }
+
+    public void clearBottomBarOwner(Fragment owner) {
+        if (bottomBarOwner == owner) setBottomBarOwner(null);
+    }
+
+    /**
+     * materialdrawer 6.1.2 pads its header with a fixed status bar height and ignores the navigation bar.
+     * Replace that with the measured insets (taller with a cutout, nothing under the gesture bar).
+     */
+    private void applyDrawerInsets() {
+        if (lastBarInsets == null || drawer == null) return;
+        if (accountHeader != null && accountHeader.getView() != null) {
+            View header = accountHeader.getView();
+            View guide = header.findViewById(com.mikepenz.materialdrawer.R.id.material_drawer_statusbar_guideline);
+            View inner = header.findViewById(com.mikepenz.materialdrawer.R.id.material_drawer_account_header);
+            if (guide != null && inner != null
+                    && guide.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams glp =
+                        (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) guide.getLayoutParams();
+                int delta = lastBarInsets.top - glp.guideBegin;
+                if (delta != 0) {
+                    glp.guideBegin = lastBarInsets.top;
+                    guide.setLayoutParams(glp);
+                    ViewGroup.LayoutParams ilp = inner.getLayoutParams();
+                    ilp.height += delta;
+                    inner.setLayoutParams(ilp);
+                }
+            }
+        }
+        RecyclerView list = drawer.getRecyclerView();
+        View footer = drawer.getStickyFooter();
+        if (footer != null) {
+            padBottomOnce(footer, lastBarInsets.bottom);
+        } else if (list != null) {
+            list.setClipToPadding(false);
+            padBottomOnce(list, lastBarInsets.bottom);
+        }
+    }
+
+    private static void padBottomOnce(View v, int inset) {
+        Object base = v.getTag(R.id.tag_insets_initial);
+        int baseBottom = base instanceof Integer ? (Integer) base : v.getPaddingBottom();
+        v.setTag(R.id.tag_insets_initial, baseBottom);
+        v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), baseBottom + inset);
+    }
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -953,7 +1051,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
 
         // Create the AccountHeader
         final ConfigInfo finalConfig = config;
-        AccountHeader headerResult = new AccountHeaderBuilder()
+        AccountHeader headerResult = accountHeader = new AccountHeaderBuilder()
                 .withActivity(this)
                 .addProfiles(loggedinAccount)
                 .withTextColor(typedValue.data)
@@ -1043,6 +1141,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
                 })
                 .build();
         drawer.addStickyFooterItem(createSecondaryDrawerItem(this.getString(R.string.action_settings), "gmd_settings", "Settings"));
+        applyDrawerInsets();
     }
 
     public void OpenSettings() {
