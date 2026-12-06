@@ -75,6 +75,75 @@
         <item name="toolbarStyle">@style/AppTheme.Toolbar.Dark</item>
     </style>
 
+    <!-- Day/night base for themes without pinned colours (launch theme, dynamic theme): every custom attribute maps to a Material 3 role, so it follows light/dark and any dynamic colour overlay. -->
+    <style name="Base.AppTheme.DayNight" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogButton</item>
+        <item name="md_positive_color">?attr/buttonTextColor</item>
+        <item name="md_negative_color">?attr/buttonTextColor</item>
+        <item name="md_neutral_color">?attr/buttonTextColor</item>
+        <item name="md_background_color">?attr/colorSurface</item>
+        <item name="actionMenuTextColor">?attr/toolbarTextColor</item>
+        <item name="android:actionMenuTextColor">?attr/toolbarTextColor</item>
+        <item name="android:actionBarStyle">@style/AppThemeDayNightActionBar</item>
+        <item name="actionBarStyle">@style/AppThemeDayNightActionBar</item>
+        <item name="materialAlertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="alertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="appBarLayoutStyle">@style/AppTheme.AppBarLayout</item>
+        <item name="collapsingToolbarLayoutStyle">@style/AppTheme.CollapsingToolbar</item>
+        <item name="bottomNavigationStyle">@style/AppTheme.BottomNavigationView</item>
+        <item name="toolbarStyle">@style/AppTheme.Toolbar.DayNight</item>
+
+        <item name="colorAccent">?attr/colorPrimary</item>
+        <item name="material_drawer_background">?attr/colorSurface</item>
+        <item name="material_drawer_primary_text">?attr/colorOnSurface</item>
+        <item name="material_drawer_primary_icon">?attr/colorPrimary</item>
+        <item name="material_drawer_secondary_text">?attr/colorOnSurfaceVariant</item>
+        <item name="material_drawer_hint_text">?attr/colorOnSurfaceVariant</item>
+        <item name="material_drawer_divider">?attr/colorOutlineVariant</item>
+        <item name="material_drawer_selected">?attr/colorSecondaryContainer</item>
+        <item name="material_drawer_selected_text">?attr/colorPrimary</item>
+        <item name="material_drawer_header_selection_text">?attr/colorOnSurface</item>
+        <item name="toolbarBackground">?attr/colorSurfaceContainer</item>
+        <item name="toolbarTextColor">?attr/colorOnSurface</item>
+        <item name="recyclerBackground">?attr/colorSurface</item>
+        <item name="backdropBackground">?attr/colorSurfaceContainer</item>
+        <item name="listviewRowBackground">?attr/colorSurfaceContainerLow</item>
+        <item name="listviewRowTintBackground">@color/dynamic_row_tint</item>
+        <item name="buttonTextColor">?attr/colorPrimary</item>
+        <item name="graphTextColor">?attr/colorOnSurface</item>
+        <item name="temperatureTextColor">?attr/colorOnSurface</item>
+        <item name="preferenceIconColor">?attr/colorPrimary</item>
+        <item name="editTextBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="editTextTextColor">?attr/colorOnSurface</item>
+        <item name="floatingActionBar">?attr/colorPrimaryContainer</item>
+        <item name="floatingActionBarText">?attr/colorOnPrimaryContainer</item>
+        <item name="highlightColor">?attr/colorPrimary</item>
+        <item name="incomingDefaultBubbleColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="incomingTextColor">?attr/colorOnSurface</item>
+        <item name="outcomingDefaultBubbleColor">?attr/colorPrimary</item>
+        <item name="outcomingTextColor">?attr/colorOnPrimary</item>
+    </style>
+
+    <!-- Theme of the application and activities in the manifest: only used for the cold-start window (dark in night mode, no white flash). Every activity switches to the user's theme in ThemeManager.apply. -->
+    <style name="AppTheme.Launch" parent="Base.AppTheme.DayNight" />
+
+    <style name="AppTheme.Toolbar.DayNight" parent="Widget.Material3.Toolbar">
+        <item name="popupTheme">@style/ThemeOverlay.Material3</item>
+    </style>
+
+    <style name="AppThemeDayNightActionBar" parent="ThemeOverlay.Material3.ActionBar">
+        <item name="android:background">?attr/toolbarBackground</item>
+        <item name="android:textColorPrimary">?attr/toolbarTextColor</item>
+        <item name="actionMenuTextColor">?attr/toolbarTextColor</item>
+        <item name="android:actionMenuTextColor">?attr/toolbarTextColor</item>
+        <item name="android:textColorSecondary">?attr/toolbarTextColor</item>
+    </style>
+
     <!-- Material 3 component styles used by the Material 3 bases -->
     <style name="AppTheme.AppBarLayout" parent="Widget.Material3.AppBarLayout">
         <item name="android:background">?attr/toolbarBackground</item>

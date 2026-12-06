@@ -14,7 +14,9 @@ enum class AppTheme(
     val index: Int,
     @StyleRes val styleRes: Int,
     @StringRes val nameRes: Int,
-    val isDayNight: Boolean = false
+    val isDayNight: Boolean = false,
+    /** Theme the system uses for the next cold-start splash screen; the dynamic theme falls back to the launch theme. */
+    @StyleRes val splashStyleRes: Int = styleRes
 ) {
     DEFAULT(0, R.style.AppThemeDefault, R.string.theme_default),
     MAIN(1, R.style.AppThemeMain, R.string.theme_daynight, isDayNight = true),

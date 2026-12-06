@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.theme
 import android.app.Activity
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.preference.PreferenceManager
 
@@ -64,7 +65,7 @@ object ThemeManager {
 
     /**
      * Applies the selected theme to [activity]; call before setContentView.
-     * Does nothing for [AppTheme.DEFAULT] (the manifest theme stays in effect).
+     * The manifest theme is only the launch theme, so the selected theme (also [AppTheme.DEFAULT]) is always set here.
      */
     @JvmStatic
     fun apply(activity: Activity) {
@@ -72,12 +73,29 @@ object ThemeManager {
         // Only touches the process-wide mode when it differs, so it never recreates needlessly.
         val nightMode = nightModeFor(activity, theme)
         if (AppCompatDelegate.getDefaultNightMode() != nightMode) AppCompatDelegate.setDefaultNightMode(nightMode)
-        if (theme == AppTheme.DEFAULT) return
         activity.setTheme(theme.styleRes)
+        updateSplashScreenTheme(activity, theme)
         // Kept from Scoop for now: paint the window with the theme's colorBackground.
         val attrs = activity.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
         val background = attrs.getColor(0, 0)
         attrs.recycle()
         activity.window.setBackgroundDrawable(ColorDrawable(background))
+    }
+
+    private var splashThemeIndex = -1
+
+    /**
+     * Android 13+: the splash screen of the next cold start uses the selected theme's window background
+     * (instead of the neutral launch theme), so dark theme users do not get a light splash.
+     * Only calls the system once per process and theme change.
+     */
+    private fun updateSplashScreenTheme(activity: Activity, theme: AppTheme) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || splashThemeIndex == theme.index) return
+        splashThemeIndex = theme.index
+        try {
+            activity.splashScreen.setSplashScreenTheme(theme.splashStyleRes)
+        } catch (ignored: RuntimeException) {
+            // Best effort only.
+        }
     }
 }
