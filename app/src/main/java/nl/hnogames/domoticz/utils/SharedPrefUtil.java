@@ -125,6 +125,17 @@ public class SharedPrefUtil {
     private static final String PREF_FCM_SENDER_ID = "fcm_sender_id";
 
     private static final int DEFAULT_STARTUP_SCREEN = 1;
+    private static final String PREF_WIZARD_REMOVED_MIGRATED = "wizard_removed_migrated";
+    // Every localized value the (removed) wizard drawer item has ever been stored under.
+    private static final String[] LEGACY_WIZARD_TITLES = {
+            "Welcome Wizard", "Welkom Wizard", "Anṣuf ɣer Wizard", "Asistente de bienvenida",
+            "Assistant d'accueil", "Assistente de boas-vindas", "Auxiliar de benvinguda",
+            "Beállítási Varázsló", "Installazione guidata", "Introduction", "Kreator powitalny",
+            "Ohjattu käyttöönotto", "Startguide", "Uvítací sprievodca", "Velkomst guiden",
+            "Velkomstveiviseren", "Vítá vás Průvodce", "Willkommensassistent",
+            "Čarobnjak dobrodošlice", "Čarovnik ob dobrodošlici", "Добре дошли в съветника",
+            "Майстер налаштуваннь", "Установщик приветствия", "欢迎向导"
+    };
     private final String TAG = "Shared Pref util";
     @SuppressWarnings("FieldCanBeLocal")
     private final String PREF_SORT_CUSTOM = "sortCustom";
@@ -142,6 +153,7 @@ public class SharedPrefUtil {
         prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
         editor = prefs.edit();
         gson = new Gson();
+        migrateWizardRemoval();
     }
 
     public boolean addPlansToDashboard() {
@@ -671,27 +683,43 @@ public class SharedPrefUtil {
         editor.putStringSet(PREF_RECEIVED_NOTIFICATIONS, null).apply();
     }
 
+    private static boolean isLegacyWizardTitle(String value) {
+        if (value == null)
+            return false;
+        String trimmed = value.trim();
+        for (String title : LEGACY_WIZARD_TITLES) {
+            if (title.equalsIgnoreCase(trimmed))
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * One-time migration for the removed Welcome Wizard: drops it from the stored navigation
+     * items and moves a saved wizard start screen to the dashboard.
+     */
+    private void migrateWizardRemoval() {
+        if (prefs.getBoolean(PREF_WIZARD_REMOVED_MIGRATED, false))
+            return;
+        removeWizard();
+        editor.putBoolean(PREF_WIZARD_REMOVED_MIGRATED, true).apply();
+    }
+
     public void removeWizard() {
-        // 1 if start up screen is 0 (wizard) change to dashboard
-        if (getStartupScreenIndex() == 0) setStartupScreenIndex(DEFAULT_STARTUP_SCREEN);
+        // 1 if the start up screen is the wizard, change to dashboard
+        if (isLegacyWizardTitle(prefs.getString(PREF_STARTUP_SCREEN, null)))
+            editor.putString(PREF_STARTUP_SCREEN, mContext.getString(R.string.title_dashboard)).apply();
 
-        //2 remove wizard from navigation
-        String removeWizard = "";
+        // 2 remove the wizard from navigation
         Set<String> selections = prefs.getStringSet(PREF_NAVIGATION_ITEMS, null);
-        String[] allNames = mContext.getResources().getStringArray(R.array.drawer_actions);
-
         if (selections != null) {
+            Set<String> cleaned = new HashSet<>();
             for (String s : selections) {
-                if (s.equals(allNames[0])) {
-                    removeWizard = allNames[0];
-                    break;
-                }
+                if (!isLegacyWizardTitle(s))
+                    cleaned.add(s);
             }
-            if (removeWizard.length() > 0) {
-                selections.remove(removeWizard);
-                editor.putStringSet(PREF_NAVIGATION_ITEMS, selections).apply();
-                editor.commit();
-            }
+            if (cleaned.size() != selections.size())
+                editor.putStringSet(PREF_NAVIGATION_ITEMS, cleaned).apply();
         }
     }
 
