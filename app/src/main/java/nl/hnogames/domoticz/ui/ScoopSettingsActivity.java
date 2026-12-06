@@ -142,7 +142,7 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
 
         mAdapter = new FlavorRecyclerAdapter(this);
         mAdapter.setItemClickListener(this);
-        mAdapter.addAll(java.util.Arrays.asList(AppTheme.values()));
+        mAdapter.addAll(AppTheme.available());
         mAdapter.setCurrentFlavor(ThemeManager.getCurrentTheme(this));
 
         mRecyclerView.setAdapter(mAdapter);

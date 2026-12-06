@@ -640,6 +640,7 @@
     <string name="theme_blue">Blue</string>
     <string name="theme_green">Green</string>
     <string name="theme_dark_blue">Dark blue</string>
+    <string name="theme_dynamic">Dynamic (system colours)</string>
     <!-- Other -->
     <string name="default_values">Default values</string>
     <string name="default_values_min_error">Max value should be higher than Min value</string>

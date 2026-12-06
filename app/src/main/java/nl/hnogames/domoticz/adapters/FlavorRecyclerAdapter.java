@@ -19,6 +19,8 @@ import androidx.annotation.StyleRes;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.DynamicColors;
+
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.theme.AppTheme;
 import nl.hnogames.domoticz.theme.ThemeManager;
@@ -174,9 +176,18 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
             mTitle.setText(flavor.getNameRes());
 
             // Pull colors
-            int primary = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorPrimary);
-            int primaryDark = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorPrimaryDark);
-            int accent = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorAccent);
+            int primary, primaryDark, accent;
+            if (flavor == AppTheme.DYNAMIC) {
+                // The dynamic colours only exist in a context wrapped with the dynamic overlay
+                Context dynamic = DynamicColors.wrapContextIfAvailable(itemView.getContext(), flavor.getStyleRes());
+                primary = getColorAttr(dynamic, androidx.appcompat.R.attr.colorPrimary);
+                primaryDark = getColorAttr(dynamic, com.google.android.material.R.attr.colorPrimaryContainer);
+                accent = getColorAttr(dynamic, com.google.android.material.R.attr.colorTertiary);
+            } else {
+                primary = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorPrimary);
+                primaryDark = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorPrimaryDark);
+                accent = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorAccent);
+            }
 
             // Set Colors
             mPrimary.setBackground(generateDrawable(primary));

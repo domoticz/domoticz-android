@@ -21,6 +21,7 @@ public class AppCompatAssistActivity extends AppCompatActivity {
         ThemeManager.apply(this);
         // Enable edge-to-edge display for Android 15+ compatibility
         EdgeToEdge.enable(this);
+        ThemeManager.updateStatusBarContrast(this);
         super.onCreate(savedInstanceState);
     }
 

@@ -132,6 +132,9 @@
     <!-- Theme of the application and activities in the manifest: only used for the cold-start window (dark in night mode, no white flash). Every activity switches to the user's theme in ThemeManager.apply. -->
     <style name="AppTheme.Launch" parent="Base.AppTheme.DayNight" />
 
+    <!-- Dynamic colour theme (API 31+): no pinned colours, ThemeManager applies DynamicColors on top. -->
+    <style name="AppThemeDynamic" parent="Base.AppTheme.DayNight" />
+
     <style name="AppTheme.Toolbar.DayNight" parent="Widget.Material3.Toolbar">
         <item name="popupTheme">@style/ThemeOverlay.Material3</item>
     </style>
@@ -555,13 +558,13 @@
 
     <!-- Toolbar style -->
     <style name="AppThemeToolbarStyle" parent="ThemeOverlay.Material3.Dark.ActionBar">
-        <item name="colorOnSurface">@color/white</item>
-        <item name="colorOnSurfaceVariant">@color/white</item>
-        <item name="colorControlNormal">@color/white</item>
-        <item name="android:textColorPrimary">@color/white</item>
-        <item name="actionMenuTextColor">@color/white</item>
-        <item name="android:actionMenuTextColor">@color/white</item>
-        <item name="android:textColorSecondary">@color/white</item>
+        <item name="colorOnSurface">?attr/toolbarTextColor</item>
+        <item name="colorOnSurfaceVariant">?attr/toolbarTextColor</item>
+        <item name="colorControlNormal">?attr/toolbarTextColor</item>
+        <item name="android:textColorPrimary">?attr/toolbarTextColor</item>
+        <item name="actionMenuTextColor">?attr/toolbarTextColor</item>
+        <item name="android:actionMenuTextColor">?attr/toolbarTextColor</item>
+        <item name="android:textColorSecondary">?attr/toolbarTextColor</item>
     </style>
 
     <style name="AppThemeActionBar" parent="ThemeOverlay.Material3.ActionBar">

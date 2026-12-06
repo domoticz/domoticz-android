@@ -540,6 +540,7 @@
     <string name="theme_blue">Blauw</string>
     <string name="theme_green">Groen</string>
     <string name="theme_dark_blue">Donkerblauw</string>
+    <string name="theme_dynamic">Dynamisch (systeemkleuren)</string>
     <!-- Other -->
     <string name="default_values">Standaardwaarden</string>
     <string name="default_values_min_error">Maximale waarde moet hoger zijn dan minimale waarde</string>

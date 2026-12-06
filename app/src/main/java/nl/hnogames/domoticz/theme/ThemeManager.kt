@@ -5,7 +5,11 @@ import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.WindowCompat
 import androidx.preference.PreferenceManager
+import com.google.android.material.color.DynamicColors
+import nl.hnogames.domoticz.R
 
 /**
  * Stores and applies the user selected [AppTheme].
@@ -21,8 +25,11 @@ object ThemeManager {
         PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
 
     @JvmStatic
-    fun getCurrentTheme(context: Context): AppTheme =
-        AppTheme.fromIndex(prefs(context).getInt(KEY_THEME, AppTheme.DEFAULT.index))
+    fun getCurrentTheme(context: Context): AppTheme {
+        val theme = AppTheme.fromIndex(prefs(context).getInt(KEY_THEME, AppTheme.DEFAULT.index))
+        // A stored dynamic theme (restore/import from another device) falls back to the default on unsupported devices.
+        return if (theme.isAvailable()) theme else AppTheme.DEFAULT
+    }
 
     @JvmStatic
     @JvmOverloads
@@ -54,7 +61,7 @@ object ThemeManager {
     fun nightModeFor(context: Context, theme: AppTheme): Int = when (theme) {
         AppTheme.DEFAULT, AppTheme.ALT3 -> AppCompatDelegate.MODE_NIGHT_NO
         AppTheme.ALT1, AppTheme.ALT2, AppTheme.ALT4, AppTheme.ALT5 -> AppCompatDelegate.MODE_NIGHT_YES
-        AppTheme.MAIN -> getNightMode(context)
+        AppTheme.MAIN, AppTheme.DYNAMIC -> getNightMode(context)
     }
 
     /** Sets the process-wide default night mode for the current theme; call from Application.onCreate and after a change. */
@@ -74,12 +81,28 @@ object ThemeManager {
         val nightMode = nightModeFor(activity, theme)
         if (AppCompatDelegate.getDefaultNightMode() != nightMode) AppCompatDelegate.setDefaultNightMode(nightMode)
         activity.setTheme(theme.styleRes)
+        if (theme == AppTheme.DYNAMIC) DynamicColors.applyToActivityIfAvailable(activity)
         updateSplashScreenTheme(activity, theme)
         // Kept from Scoop for now: paint the window with the theme's colorBackground.
         val attrs = activity.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
         val background = attrs.getColor(0, 0)
         attrs.recycle()
         activity.window.setBackgroundDrawable(ColorDrawable(background))
+    }
+
+    /**
+     * Makes the status bar icons follow the luminance of the toolbar colour (dark icons on a light toolbar);
+     * call after EdgeToEdge.enable, which otherwise picks the icons from the night mode only.
+     */
+    @JvmStatic
+    fun updateStatusBarContrast(activity: Activity) {
+        val attrs = activity.obtainStyledAttributes(intArrayOf(R.attr.toolbarBackground))
+        val color = attrs.getColorStateList(0)?.defaultColor
+        attrs.recycle()
+        if (color == null) return
+        val window = activity.window
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+            ColorUtils.calculateLuminance(color) > 0.5
     }
 
     private var splashThemeIndex = -1
