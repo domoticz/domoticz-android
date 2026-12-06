@@ -2,9 +2,7 @@
 package nl.hnogames.domoticz;
 
 import nl.hnogames.domoticz.utils.InsetsUtil;
-import android.content.DialogInterface;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Log;
@@ -12,39 +10,36 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.ListView;
 
-import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.adevinta.leku.LocationPickerActivity;
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionHelper;
-import com.fastaccess.permission.base.callback.OnPermissionCallback;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Random;
 
 import nl.hnogames.domoticz.adapters.LocationAdapter;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.containers.LocationInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.interfaces.LocationClickListener;
 import nl.hnogames.domoticz.ui.SwitchDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.GeoUtils;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 
-public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPermissionCallback {
+public class GeoSettingsActivity extends AppCompatAssistActivity {
 
     private static final String LATITUDE = "latitude";
     private static final String LONGITUDE = "longitude";
@@ -55,7 +50,8 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
     private LocationAdapter adapter;
     private GeoUtils oGeoUtils;
     private CoordinatorLayout coordinatorLayout;
-    private PermissionHelper permissionHelper;
+    private PermissionManager permissionManager;
+    private boolean updatingSwitch = false;
     private SwitchMaterial geoSwitch;
     private SwitchMaterial geoNotificationSwitch;
     private int editedLocationID = -1;
@@ -69,8 +65,8 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
         oGeoUtils = new GeoUtils(this, this);
 
-        permissionHelper = PermissionHelper.getInstance(this);
         super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
         setContentView(R.layout.activity_geo_settings);
 
         toolbar = findViewById(R.id.toolbar);
@@ -95,52 +91,16 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
         geoNotificationSwitch.setChecked(mSharedPrefs.isGeofenceNotificationsEnabled());
 
         geoSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (updatingSwitch)
+                return;
             if (isChecked) {
-                DialogInterface.OnClickListener dialogClickListener = (dialog, which) -> {
-                    switch (which) {
-                        case DialogInterface.BUTTON_POSITIVE:
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                if (!PermissionsUtil.canAccessLocation(GeoSettingsActivity.this)) {
-                                    geoSwitch.setChecked(false);
-                                    geoNotificationSwitch.setEnabled(false);
-                                    permissionHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
-                                } else {
-                                    if (!PermissionsUtil.canAccessStorage(GeoSettingsActivity.this)) {
-                                        geoSwitch.setChecked(false);
-                                        geoNotificationSwitch.setEnabled(false);
-                                        permissionHelper.request(PermissionsUtil.INITIAL_STORAGE_PERMS);
-                                    } else {
-                                        if (!PermissionsUtil.canAccessBackgroundLocation(GeoSettingsActivity.this))
-                                            permissionHelper.request(PermissionsUtil.BACKGROUND_LOCATION_PERMS);
-                                        else {
-                                            mSharedPrefs.setGeofenceEnabled(true);
-                                            geoNotificationSwitch.setEnabled(true);
-                                            oGeoUtils.AddGeofences();
-                                            invalidateOptionsMenu();
-                                        }
-                                    }
-                                }
-                            } else {
-                                mSharedPrefs.setGeofenceEnabled(true);
-                                oGeoUtils.AddGeofences();
-                                invalidateOptionsMenu();
-                            }
-                            break;
-
-                        case DialogInterface.BUTTON_NEGATIVE:
-                            mSharedPrefs.setGeofenceEnabled(false);
-                            geoNotificationSwitch.setEnabled(false);
-                            oGeoUtils.RemoveGeofences();
-                            invalidateOptionsMenu();
-                            geoSwitch.setChecked(false);
-                            break;
-                    }
-                };
-
-                AlertDialog.Builder builder = new AlertDialog.Builder(this);
-                builder.setMessage(getString(R.string.background_location_warning)).setPositiveButton(getString(R.string.yes), dialogClickListener)
-                        .setNegativeButton(getString(R.string.no), dialogClickListener).show();
-
+                if (PermissionGate.isUsable(this, Feature.GEOFENCE)) {
+                    enableGeofencing();
+                } else {
+                    // Show the rationale / disclosure first; the switch is set once the permissions are granted
+                    setSwitchChecked(false);
+                    permissionManager.request(Feature.GEOFENCE);
+                }
             } else {
                 mSharedPrefs.setGeofenceEnabled(false);
                 geoNotificationSwitch.setEnabled(false);
@@ -160,6 +120,36 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
     @Override
     protected void onResume() {
         super.onResume();
+        // The user may have changed the permissions in the system settings
+        // TODO(decision pending): what to do when a permission is revoked while geofencing is enabled
+        // (turn it off automatically or keep it on with a warning). For now the preference is left untouched.
+        if (mSharedPrefs.isGeofenceEnabled() && PermissionGate.isUsable(this, Feature.GEOFENCE))
+            oGeoUtils.AddGeofences();
+    }
+
+    private void setSwitchChecked(boolean checked) {
+        updatingSwitch = true;
+        geoSwitch.setChecked(checked);
+        updatingSwitch = false;
+    }
+
+    private void enableGeofencing() {
+        mSharedPrefs.setGeofenceEnabled(true);
+        setSwitchChecked(true);
+        geoNotificationSwitch.setEnabled(true);
+        oGeoUtils.AddGeofences();
+        invalidateOptionsMenu();
+    }
+
+    private void onPermissionResult(Feature feature, boolean granted) {
+        if (feature != Feature.GEOFENCE)
+            return;
+        if (granted) {
+            enableGeofencing();
+        } else {
+            setSwitchChecked(false);
+            UsefulBits.showSnackbar(this, coordinatorLayout, R.string.perm_geofence_denied, Snackbar.LENGTH_LONG);
+        }
     }
 
     private void showSwitchesDialog(
@@ -378,8 +368,7 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
                         }).show();
             } else
                 showRadiusEditor(editedID, name, latLng);
-        } else if (resultCode != RESULT_CANCELED)
-            permissionHelper.onActivityForResult(requestCode);
+        }
         super.onActivityResult(requestCode, resultCode, data);
     }
 
@@ -462,61 +451,5 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
             return true;
         }
         return super.onOptionsItemSelected(item);
-    }
-
-    @Override
-    public void onPermissionDeclined(@NonNull String[] permissionName) {
-        Log.i("onPermissionDeclined", "Permission(s) " + Arrays.toString(permissionName) + " Declined");
-        String[] neededPermission = PermissionHelper.declinedPermissions(GeoSettingsActivity.this, PermissionsUtil.INITIAL_LOCATION_PERMS);
-        AlertDialog alert = PermissionsUtil.getAlertDialog(GeoSettingsActivity.this, permissionHelper, GeoSettingsActivity.this.getString(R.string.permission_title),
-                GeoSettingsActivity.this.getString(R.string.permission_desc_location), neededPermission);
-        if (!alert.isShowing()) {
-            alert.show();
-        }
-    }
-
-    @Override
-    public void onPermissionPreGranted(@NonNull String permissionsName) {
-        Log.i("onPermissionPreGranted", "Permission( " + permissionsName + " ) preGranted");
-    }
-
-    @Override
-    public void onPermissionNeedExplanation(@NonNull String permissionName) {
-        Log.i("NeedExplanation", "Permission( " + permissionName + " ) needs Explanation");
-    }
-
-    @Override
-    public void onPermissionReallyDeclined(@NonNull String permissionName) {
-        Log.i("ReallyDeclined", "Permission " + permissionName + " can only be granted from settingsScreen");
-    }
-
-    @Override
-    public void onNoPermissionNeeded() {
-        Log.i("onNoPermissionNeeded", "Permission(s) not needed");
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        permissionHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (PermissionsUtil.canAccessLocation(GeoSettingsActivity.this)) {
-                if (PermissionsUtil.canAccessStorage(GeoSettingsActivity.this)) {
-                    if (!PermissionsUtil.canAccessBackgroundLocation(GeoSettingsActivity.this))
-                        permissionHelper.request(PermissionsUtil.BACKGROUND_LOCATION_PERMS);
-                    else {
-                        mSharedPrefs.setGeofenceEnabled(true);
-                        oGeoUtils.AddGeofences();
-                        invalidateOptionsMenu();
-                    }
-                } else {
-                    permissionHelper.request(PermissionsUtil.INITIAL_STORAGE_PERMS);
-                }
-            }
-        }
     }
 }

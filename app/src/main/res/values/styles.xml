@@ -749,4 +749,12 @@
     <style name="AppTheme.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/AppTheme.BottomSheet.Modal</item>
     </style>
+
+    <!-- Transparent host for activities that only show a bottom sheet -->
+    <style name="AppTheme.TranslucentOverlay" parent="">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

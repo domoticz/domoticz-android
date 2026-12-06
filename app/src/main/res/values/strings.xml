@@ -932,4 +932,5 @@
     <string name="perm_bg_settings_note">Settings opens next. Open Permissions, then Location, and choose \"%1$s\".</string>
     <string name="perm_bg_denied_required">If you choose no, this feature stays off.</string>
     <string name="perm_bg_denied_optional">If you choose no, this only works while the app is open.</string>
+    <string name="perm_granted_tap_tile">Permission granted for %1$s. Tap the tile again to turn it on.</string>
 </resources>

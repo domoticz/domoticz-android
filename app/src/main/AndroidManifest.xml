@@ -107,6 +107,12 @@
             </intent-filter>
         </receiver>
 
+        <activity
+            android:name="nl.hnogames.domoticz.permissions.PermissionRequestActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
+
         <service android:name="nl.hnogames.domoticz.service.RingtonePlayingService" />
 
         <receiver

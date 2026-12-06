@@ -817,4 +817,5 @@
     <string name="perm_bg_settings_note">Hierna worden de instellingen geopend. Open Rechten, dan Locatie en kies \"%1$s\".</string>
     <string name="perm_bg_denied_required">Als je nee kiest, blijft deze functie uit.</string>
     <string name="perm_bg_denied_optional">Als je nee kiest, werkt dit alleen terwijl de app open is.</string>
+    <string name="perm_granted_tap_tile">Toestemming gegeven voor %1$s. Tik nogmaals op de tegel om in te schakelen.</string>
 </resources>

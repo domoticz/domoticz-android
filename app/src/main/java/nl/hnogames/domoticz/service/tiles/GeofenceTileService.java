@@ -5,6 +5,9 @@ import android.service.quicksettings.TileService;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.app.AppController;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.TilePermissions;
+import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -26,7 +29,14 @@ public class GeofenceTileService extends TileService {
             }
         }
 
+        if (isEnabled && !TilePermissions.ensure(this, Feature.GEOFENCE))
+            return;
+
         mSharedPrefUtil.setGeofenceEnabled(isEnabled);
+        if (isEnabled)
+            new GeoUtils(this, null).AddGeofences();
+        else
+            new GeoUtils(this, null).RemoveGeofences();
         updateTile(isEnabled);
     }
 
