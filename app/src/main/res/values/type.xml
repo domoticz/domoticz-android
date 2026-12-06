@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Domoticz text roles, all sp based. Colours stay on the primary text colour (identity themes pin their own). -->
+    <style name="TextAppearance.Domoticz.RowName" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="TextAppearance.Domoticz.TileName" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="TextAppearance.Domoticz.Status" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="TextAppearance.Domoticz.Secondary" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="TextAppearance.Domoticz.Meta" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+</resources>

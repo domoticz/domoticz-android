@@ -123,14 +123,13 @@
                                     plainpie:percentage="50"
                                     plainpie:percentage_size="8" />
 
-                                <com.google.android.material.switchmaterial.SwitchMaterial
+                                <com.google.android.material.materialswitch.MaterialSwitch
                                     android:id="@+id/switch_button"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_gravity="right"
                                     android:foregroundGravity="right"
-                                    android:gravity="right"
-                                    app:useMaterialThemeColors="false" />
+                                    android:gravity="right" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/on_button"
@@ -229,13 +228,12 @@
                                     android:foregroundGravity="right"
                                     android:minWidth="150dp" />
 
-                                <com.google.android.material.switchmaterial.SwitchMaterial
+                                <com.google.android.material.materialswitch.MaterialSwitch
                                     android:id="@+id/switch_dimmer_switch"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_gravity="right|bottom"
-                                    android:foregroundGravity="right"
-                                    app:useMaterialThemeColors="false" />
+                                    android:foregroundGravity="right" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/color_button"

@@ -131,15 +131,14 @@
                                 android:gravity="center_vertical|right"
                                 android:orientation="vertical">
 
-                                <com.google.android.material.switchmaterial.SwitchMaterial
+                                <com.google.android.material.materialswitch.MaterialSwitch
                                     android:id="@+id/switch_button"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_alignParentRight="true"
                                     android:layout_centerVertical="true"
                                     android:layout_gravity="right"
-                                    android:foregroundGravity="right"
-                                    app:useMaterialThemeColors="false" />
+                                    android:foregroundGravity="right" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/set_button"
@@ -256,13 +255,12 @@
                                         android:textColor="?attr/buttonTextColor"
                                         android:textSize="10dp" />
 
-                                    <com.google.android.material.switchmaterial.SwitchMaterial
+                                    <com.google.android.material.materialswitch.MaterialSwitch
                                         android:id="@+id/switch_dimmer_switch"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:layout_gravity="right"
-                                        android:foregroundGravity="right"
-                                        app:useMaterialThemeColors="false" />
+                                        android:foregroundGravity="right" />
                                 </LinearLayout>
 
                                 <com.google.android.material.button.MaterialButton

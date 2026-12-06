@@ -33,8 +33,8 @@ import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.RequestConfiguration;
 import com.google.android.gms.ads.nativead.NativeAdOptions;
 import com.google.android.material.chip.Chip;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
-import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.squareup.picasso.Callback;
 import com.squareup.picasso.MemoryPolicy;
 import com.squareup.picasso.NetworkPolicy;
@@ -1378,7 +1378,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<DashboardAdapter.Data
             @Override
             public void onStopTrackingTouch(@NonNull Slider slider) {
                 int progress = (Math.round(slider.getValue()));
-                SwitchMaterial dimmerOnOffSwitch = null;
+                MaterialSwitch dimmerOnOffSwitch = null;
                 try {
                     dimmerOnOffSwitch = slider.getRootView()
                             .findViewById(mDeviceInfo.getIdx());
@@ -2000,7 +2000,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<DashboardAdapter.Data
 
     public static class DataObjectHolder extends RecyclerView.ViewHolder {
         TextView switch_name, signal_level, switch_battery_level;
-        SwitchMaterial onOffSwitch, dimmerOnOffSwitch;
+        MaterialSwitch onOffSwitch, dimmerOnOffSwitch;
         ImageView buttonUp, buttonDown, buttonStop;
         Button buttonOn, buttonColor, buttonSetStatus, buttonSet, buttonOff;
         Chip buttonLog, buttonTimer;

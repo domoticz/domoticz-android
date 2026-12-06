@@ -642,42 +642,50 @@
         <item name="android:layout_marginBottom">5dp</item>
     </style>
 
-    <style name="row_name" parent="Base.TextAppearance.AppCompat.Title">
+    <!-- Row text: spacing lives here, the type (sp based) in TextAppearance.Domoticz.* (values/type.xml) -->
+    <style name="row_name">
+        <item name="android:textAppearance">@style/TextAppearance.Domoticz.RowName</item>
         <item name="android:paddingTop">10dp</item>
         <item name="android:paddingLeft">10dp</item>
         <item name="android:layout_marginBottom">5dp</item>
-        <item name="android:textSize">16dp</item>
     </style>
 
-    <style name="row_dash_name" parent="Base.TextAppearance.AppCompat.Body2">
+    <style name="row_dash_name">
+        <item name="android:textAppearance">@style/TextAppearance.Domoticz.TileName</item>
         <item name="android:paddingTop">10dp</item>
         <item name="android:layout_marginBottom">5dp</item>
     </style>
 
-    <style name="row_name_micro" parent="Base.TextAppearance.AppCompat.Caption">
+    <style name="row_name_micro">
+        <item name="android:textAppearance">@style/TextAppearance.Domoticz.Meta</item>
         <item name="android:paddingLeft">10dp</item>
     </style>
 
-    <style name="row_name_small" parent="Base.TextAppearance.AppCompat.Body2">
+    <style name="row_name_small">
+        <item name="android:textAppearance">@style/TextAppearance.Domoticz.Status</item>
         <item name="android:paddingLeft">10dp</item>
     </style>
 
-    <style name="row_body1" parent="@style/TextAppearance.AppCompat.Body1">
+    <style name="row_body1">
+        <item name="android:textAppearance">@style/TextAppearance.Domoticz.Status</item>
         <item name="android:paddingLeft">10dp</item>
         <item name="android:layout_marginBottom">2dp</item>
     </style>
 
-    <style name="row_body2" parent="@style/TextAppearance.AppCompat.Body2">
+    <style name="row_body2">
+        <item name="android:textAppearance">@style/TextAppearance.Domoticz.Secondary</item>
         <item name="android:paddingBottom">10dp</item>
         <item name="android:paddingLeft">10dp</item>
         <item name="android:layout_marginBottom">2dp</item>
     </style>
 
-    <style name="row_dash_body1" parent="@style/TextAppearance.AppCompat.Body1">
+    <style name="row_dash_body1">
+        <item name="android:textAppearance">@style/TextAppearance.Domoticz.Status</item>
         <item name="android:layout_marginBottom">2dp</item>
     </style>
 
-    <style name="row_dash_body2" parent="Base.TextAppearance.AppCompat.Body2">
+    <style name="row_dash_body2">
+        <item name="android:textAppearance">@style/TextAppearance.Domoticz.Secondary</item>
         <item name="android:paddingBottom">10dp</item>
         <item name="android:layout_marginBottom">2dp</item>
     </style>
