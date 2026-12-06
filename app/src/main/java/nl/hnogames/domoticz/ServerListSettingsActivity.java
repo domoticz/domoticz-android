@@ -12,7 +12,6 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.google.android.material.snackbar.Snackbar;
-import com.nhaarman.listviewanimations.appearance.simple.SwingBottomInAnimationAdapter;
 
 import java.util.ArrayList;
 
@@ -75,9 +74,7 @@ public class ServerListSettingsActivity extends AppCompatAssistActivity {
         });
 
         ListView listView = findViewById(R.id.listView);
-        SwingBottomInAnimationAdapter animationAdapter = new SwingBottomInAnimationAdapter(adapter);
-        animationAdapter.setAbsListView(listView);
-        listView.setAdapter(animationAdapter);
+        listView.setAdapter(adapter);
         listView.setOnItemClickListener((adapterView, view, item, id) -> {
             String servername = String.valueOf(((TextView) view.findViewById(R.id.server_name)).getText());
             boolean active = false;

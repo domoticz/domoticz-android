@@ -16,7 +16,6 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.snackbar.Snackbar;
-import com.nhaarman.listviewanimations.appearance.simple.SwingBottomInAnimationAdapter;
 
 import java.util.ArrayList;
 
@@ -109,9 +108,7 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
 
     private void createListView() {
         ListView listView = findViewById(R.id.listView);
-        SwingBottomInAnimationAdapter animationAdapter = new SwingBottomInAnimationAdapter(adapter);
-        animationAdapter.setAbsListView(listView);
-        listView.setAdapter(animationAdapter);
+        listView.setAdapter(adapter);
         listView.setOnItemClickListener((adapterView, view, item, id) -> showEditDialog(nfcList.get(item)));
         listView.setOnItemLongClickListener((parent, view, position, id) -> {
             NFCInfo nfcDevice = nfcList.get(position);

@@ -24,7 +24,6 @@ import com.fastaccess.permission.base.callback.OnPermissionCallback;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
-import com.nhaarman.listviewanimations.appearance.simple.SwingBottomInAnimationAdapter;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -242,9 +241,7 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
         });
 
         ListView listView = findViewById(R.id.listView);
-        SwingBottomInAnimationAdapter animationAdapter = new SwingBottomInAnimationAdapter(adapter);
-        animationAdapter.setAbsListView(listView);
-        listView.setAdapter(animationAdapter);
+        listView.setAdapter(adapter);
         listView.setOnItemClickListener((adapterView, view, item, id) -> showEditLocationDialog(locations.get(item)));
 
         listView.setOnItemLongClickListener((parent, view, position, id) -> {

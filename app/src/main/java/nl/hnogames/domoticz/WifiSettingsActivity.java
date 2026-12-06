@@ -22,7 +22,6 @@ import com.afollestad.materialdialogs.MaterialDialog;
 import com.fastaccess.permission.base.PermissionHelper;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
-import com.nhaarman.listviewanimations.appearance.simple.SwingBottomInAnimationAdapter;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -146,9 +145,7 @@ public class WifiSettingsActivity extends AppCompatPermissionsActivity implement
 
     private void createListView() {
         ListView listView = findViewById(R.id.listView);
-        SwingBottomInAnimationAdapter animationAdapter = new SwingBottomInAnimationAdapter(adapter);
-        animationAdapter.setAbsListView(listView);
-        listView.setAdapter(animationAdapter);
+        listView.setAdapter(adapter);
         listView.setOnItemClickListener((adapterView, view, item, id) -> getSwitchesAndShowSwitchesDialog(WifiList.get(item)));
         listView.setOnItemLongClickListener((parent, view, position, id) -> {
             WifiInfo wifi = WifiList.get(position);
