@@ -1195,6 +1195,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<DashboardAdapter.Data
         if (holder.dimmer.getVisibility() == View.VISIBLE) {
             configureDimmerSlider(holder.dimmer, mDeviceInfo);
             holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
+            holder.dimmer.clearOnSliderTouchListeners();
             holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
                 @Override
                 public void onStartTrackingTouch(@NonNull Slider slider) {
@@ -1367,6 +1368,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<DashboardAdapter.Data
 
         configureDimmerSlider(holder.dimmer, mDeviceInfo);
         holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
+        holder.dimmer.clearOnSliderTouchListeners();
         holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
             @Override
             public void onStartTrackingTouch(@NonNull Slider slider) {
@@ -1482,6 +1484,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<DashboardAdapter.Data
 
         configureDimmerSlider(holder.dimmer, mDeviceInfo);
         holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
+        holder.dimmer.clearOnSliderTouchListeners();
         holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
             @Override
             public void onStartTrackingTouch(@NonNull Slider slider) {

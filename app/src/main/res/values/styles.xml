@@ -5,6 +5,7 @@
     <style name="Base.AppTheme.Light" parent="Theme.Material3.Light.NoActionBar">
         <item name="elevationOverlayEnabled">false</item>
         <item name="materialCardViewStyle">@style/AppTheme.Card</item>
+        <item name="sliderStyle">@style/AppTheme.Slider</item>
         <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
@@ -46,6 +47,7 @@
     <style name="Base.AppTheme.Dark" parent="Theme.Material3.Dark.NoActionBar">
         <item name="elevationOverlayEnabled">false</item>
         <item name="materialCardViewStyle">@style/AppTheme.Card</item>
+        <item name="sliderStyle">@style/AppTheme.Slider</item>
         <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
@@ -85,6 +87,18 @@
         <item name="listviewRowBackground">?attr/colorSurfaceContainerLowest</item>
     </style>
 
+    <!-- Calm slider: slim track, short bar handle, no end dot or ticks, value label only while dragging -->
+    <style name="AppTheme.Slider" parent="Widget.Material3.Slider">
+        <item name="trackHeight">6dp</item>
+        <item name="thumbWidth">4dp</item>
+        <item name="thumbHeight">20dp</item>
+        <item name="thumbTrackGapSize">3dp</item>
+        <item name="trackStopIndicatorSize">0dp</item>
+        <item name="trackInsideCornerSize">2dp</item>
+        <item name="tickVisible">false</item>
+        <item name="labelBehavior">floating</item>
+    </style>
+
     <!-- Flat, uniform device card: no overlay tint, no shadow, no stroke -->
     <style name="AppTheme.Card" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">?attr/listviewRowBackground</item>
@@ -97,6 +111,7 @@
     <style name="Base.AppTheme.DayNight" parent="Base.AppTheme.DayNightTones">
         <item name="elevationOverlayEnabled">false</item>
         <item name="materialCardViewStyle">@style/AppTheme.Card</item>
+        <item name="sliderStyle">@style/AppTheme.Slider</item>
         <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>

@@ -1035,6 +1035,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
         if (holder.dimmer.getVisibility() == View.VISIBLE) {
             configureDimmerSlider(holder.dimmer, mDeviceInfo);
             holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
+            holder.dimmer.clearOnSliderTouchListeners();
             holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
                 @Override
                 public void onStartTrackingTouch(@NonNull Slider slider) {
@@ -1209,6 +1210,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
 
         configureDimmerSlider(holder.dimmer, mDeviceInfo);
         holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
+        holder.dimmer.clearOnSliderTouchListeners();
         holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
             @Override
             public void onStartTrackingTouch(@NonNull Slider slider) {
@@ -1315,6 +1317,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
 
         configureDimmerSlider(holder.dimmer, mDeviceInfo);
         holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
+        holder.dimmer.clearOnSliderTouchListeners();
         holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
             @Override
             public void onStartTrackingTouch(@NonNull Slider slider) {

@@ -217,11 +217,9 @@
 
                                 <com.google.android.material.slider.Slider
                                     android:id="@+id/switch_dimmer"
-                                    android:layout_width="129dp"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_gravity="right|bottom"
-                                    android:foregroundGravity="right"
-                                    android:minWidth="150dp" />
+                                    android:layout_gravity="bottom" />
 
                                 <Spinner
                                     android:id="@+id/spSelector"
