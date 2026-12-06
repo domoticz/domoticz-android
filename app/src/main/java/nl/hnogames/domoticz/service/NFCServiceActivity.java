@@ -26,9 +26,10 @@ public class NFCServiceActivity extends AppCompatActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        EdgeToEdge.enable(this);
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(this);
         ThemeManager.apply(this);
+        EdgeToEdge.enable(this);
+        ThemeManager.updateStatusBarContrast(this);
 
         super.onCreate(savedInstanceState);
         if (mSharedPrefs.isNFCEnabled()) {

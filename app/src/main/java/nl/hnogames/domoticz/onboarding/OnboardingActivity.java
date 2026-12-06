@@ -33,6 +33,7 @@ public class OnboardingActivity extends AppCompatActivity {
         // Apply the selected theme before the window is created
         ThemeManager.apply(this);
         EdgeToEdge.enable(this);
+        ThemeManager.updateStatusBarContrast(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_onboarding);
 

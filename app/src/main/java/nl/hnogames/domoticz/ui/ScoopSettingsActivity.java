@@ -49,10 +49,11 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Enable edge-to-edge display
-        EdgeToEdge.enable(this);
         // Apply the current theme before the window is created
         ThemeManager.apply(this);
+        // Enable edge-to-edge display
+        EdgeToEdge.enable(this);
+        ThemeManager.updateStatusBarContrast(this);
         super.onCreate(savedInstanceState);
 
         // Store the initial theme to detect changes
