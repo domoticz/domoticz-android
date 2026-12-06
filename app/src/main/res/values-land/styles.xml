@@ -1,0 +1,13 @@
+<resources>
+    <!-- Landscape: medium app bar -->
+    <style name="AppTheme.CollapsingToolbar.Large" parent="Widget.Material3.CollapsingToolbar.Medium">
+        <item name="contentScrim">?attr/toolbarBackground</item>
+        <item name="collapsedTitleTextColor">?attr/toolbarTextColor</item>
+        <item name="expandedTitleTextColor">?attr/toolbarTextColor</item>
+        <item name="expandedTitleTextAppearance">?attr/textAppearanceHeadlineMedium</item>
+        <item name="titleCollapseMode">scale</item>
+        <item name="maxLines">2</item>
+        <item name="expandedTitleMarginStart">16dp</item>
+        <item name="expandedTitleMarginEnd">16dp</item>
+    </style>
+</resources>

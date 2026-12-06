@@ -916,6 +916,9 @@ public class MainActivity extends AppCompatPermissionsActivity {
             latestFragment = Fragment.instantiate(MainActivity.this, fragment);
             tx.replace(R.id.main, latestFragment);
             tx.commitAllowingStateLoss();
+            com.google.android.material.appbar.AppBarLayout appBar = findViewById(R.id.appBar);
+            if (appBar != null)
+                appBar.setExpanded(true, false);
             if (keepInStack)
                 addFragmentStack(fragment);
             saveScreenToAnalytics(fragment);

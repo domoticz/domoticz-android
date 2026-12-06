@@ -1,0 +1,13 @@
+<resources>
+    <!-- w600dp and up: display title, 24dp keyline -->
+    <style name="AppTheme.CollapsingToolbar.Large" parent="Widget.Material3.CollapsingToolbar.Large">
+        <item name="contentScrim">?attr/toolbarBackground</item>
+        <item name="collapsedTitleTextColor">?attr/toolbarTextColor</item>
+        <item name="expandedTitleTextColor">?attr/toolbarTextColor</item>
+        <item name="expandedTitleTextAppearance">?attr/textAppearanceDisplaySmall</item>
+        <item name="titleCollapseMode">scale</item>
+        <item name="maxLines">2</item>
+        <item name="expandedTitleMarginStart">24dp</item>
+        <item name="expandedTitleMarginEnd">24dp</item>
+    </style>
+</resources>

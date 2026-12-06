@@ -1,0 +1,4 @@
+<resources>
+    <!-- Landscape: Material 3 medium app bar height so the content keeps its room -->
+    <dimen name="app_bar_expanded_height">112dp</dimen>
+</resources>

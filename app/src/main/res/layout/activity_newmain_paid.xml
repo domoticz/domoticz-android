@@ -19,18 +19,17 @@
         <com.google.android.material.appbar.AppBarLayout
             android:id="@+id/appBar"
             android:layout_width="match_parent"
-            android:layout_height="140dp"
+            android:layout_height="wrap_content"
             android:fitsSystemWindows="true">
 
             <com.google.android.material.appbar.CollapsingToolbarLayout
                 android:id="@+id/collapsingToolbar"
+                style="@style/AppTheme.CollapsingToolbar.Large"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="@dimen/app_bar_expanded_height"
                 android:background="?attr/toolbarBackground"
                 android:fitsSystemWindows="true"
-                app:contentScrim="?attr/toolbarBackground"
-                app:expandedTitleMarginEnd="50dp"
-                app:expandedTitleMarginStart="38dp"
+                app:forceApplySystemWindowInsetTop="true"
                 app:layout_scrollFlags="scroll|exitUntilCollapsed|snap">
 
                 <androidx.appcompat.widget.Toolbar

@@ -3,6 +3,8 @@
     <!-- Default screen margins, per the Android Design guidelines. -->
     <dimen name="activity_horizontal_margin">16dp</dimen>
     <dimen name="activity_vertical_margin">16dp</dimen>
+    <!-- Material 3 large (152dp) / medium (112dp, landscape) top app bar container height -->
+    <dimen name="app_bar_expanded_height">152dp</dimen>
     <dimen name="card_corner">24dp</dimen>
     <dimen name="welcome_top_margin">30dp</dimen>
 
