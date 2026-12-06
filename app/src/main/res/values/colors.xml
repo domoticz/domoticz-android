@@ -112,4 +112,6 @@
     <color name="gnt_colorAccent1">#FEBC2C</color>
     <color name="gnt_colorAccent12">#FD413C</color>
 
+    <color name="green_500">#259b24</color>
+    <color name="grey_900">#212121</color>
 </resources>

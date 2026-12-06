@@ -198,7 +198,6 @@ dependencies {
     implementation 'com.github.zagum:SpeechRecognitionView:1.2.2'
     implementation "com.github.skydoves:colorpickerview:2.5.0"
     implementation 'com.github.paolorotolo:appintro:v5.1.0'
-    implementation 'com.52inc:scoops:1.0.0'
     implementation 'com.isupatches:wisefy:4.0.0'
 
     // Modern Onboarding Dependencies

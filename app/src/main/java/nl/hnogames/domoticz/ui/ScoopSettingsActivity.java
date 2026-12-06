@@ -19,20 +19,20 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.ftinc.scoop.Flavor;
-import com.ftinc.scoop.Scoop;
+import nl.hnogames.domoticz.theme.AppTheme;
+import nl.hnogames.domoticz.theme.ThemeManager;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.FlavorRecyclerAdapter;
 
 public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRecyclerAdapter.OnItemClickListener {
 
-    private static final String EXTRA_TITLE = "com.ftinc.scoop.intent.EXTRA_TITLE";
+    private static final String EXTRA_TITLE = "nl.hnogames.domoticz.intent.EXTRA_TITLE";
     private Toolbar mAppBar;
     private RecyclerView mRecyclerView;
     private FlavorRecyclerAdapter mAdapter;
     private String mTitle;
-    private Flavor mInitialFlavor;
+    private AppTheme mInitialFlavor;
 
     public static Intent createIntent(Context ctx) {
         return createIntent(ctx, null);
@@ -55,10 +55,10 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
         super.onCreate(savedInstanceState);
 
         // Store the initial flavor to detect changes
-        mInitialFlavor = Scoop.getInstance().getCurrentFlavor();
+        mInitialFlavor = ThemeManager.getCurrentTheme(this);
 
         // Apply the current flavor of ice cream
-        Scoop.getInstance().apply(this);
+        ThemeManager.apply(this);
 
         // Set the activity content
         setContentView(R.layout.activity_theme_settings);
@@ -130,7 +130,7 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
         }
 
         if (TextUtils.isEmpty(mTitle)) {
-            getSupportActionBar().setTitle(com.ftinc.scoop.R.string.activity_settings);
+            getSupportActionBar().setTitle(R.string.activity_settings);
         } else {
             getSupportActionBar().setTitle(mTitle);
         }
@@ -143,20 +143,20 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
 
         mAdapter = new FlavorRecyclerAdapter(this);
         mAdapter.setItemClickListener(this);
-        mAdapter.addAll(Scoop.getInstance().getFlavors());
-        mAdapter.setCurrentFlavor(Scoop.getInstance().getCurrentFlavor());
+        mAdapter.addAll(java.util.Arrays.asList(AppTheme.values()));
+        mAdapter.setCurrentFlavor(ThemeManager.getCurrentTheme(this));
 
         mRecyclerView.setAdapter(mAdapter);
         mRecyclerView.setLayoutManager(new LinearLayoutManager(this));
     }
 
     @Override
-    public void onItemClicked(View view, Flavor item, int position) {
+    public void onItemClicked(View view, AppTheme item, int position) {
         // Check if the theme actually changed
         boolean themeChanged = !item.equals(mInitialFlavor);
 
-        // Update Scoops
-        Scoop.getInstance().choose(item);
+        // Store the chosen theme
+        ThemeManager.setTheme(this, item);
 
         // Update adapter
         mAdapter.setCurrentFlavor(item);

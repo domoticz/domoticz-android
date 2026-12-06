@@ -6,7 +6,7 @@ import android.view.MenuItem;
 
 import androidx.appcompat.widget.Toolbar;
 
-import com.ftinc.scoop.Scoop;
+import nl.hnogames.domoticz.theme.ThemeManager;
 
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.fragments.TempGraphs;
@@ -20,8 +20,8 @@ public class TempGraphsActivity extends AppCompatAssistActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(this);
 
-        // Apply Scoop to the activity
-        Scoop.getInstance().apply(this);
+        // Apply the selected theme to the activity
+        ThemeManager.apply(this);
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
 

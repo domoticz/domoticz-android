@@ -8,7 +8,7 @@ import android.view.MenuItem;
 
 import androidx.appcompat.widget.Toolbar;
 
-import com.ftinc.scoop.Scoop;
+import nl.hnogames.domoticz.theme.ThemeManager;
 
 import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
 import nl.hnogames.domoticz.preference.PreferenceFragment;
@@ -27,8 +27,8 @@ public class SettingsActivity extends AppCompatPermissionsActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(this);
 
-        // Apply Scoop to the activity
-        Scoop.getInstance().apply(this);
+        // Apply the selected theme to the activity
+        ThemeManager.apply(this);
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_graph);

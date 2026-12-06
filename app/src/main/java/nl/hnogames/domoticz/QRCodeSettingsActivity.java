@@ -18,7 +18,7 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import com.afollestad.materialdialogs.DialogAction;
 import com.afollestad.materialdialogs.MaterialDialog;
 import com.fastaccess.permission.base.PermissionHelper;
-import com.ftinc.scoop.Scoop;
+import nl.hnogames.domoticz.theme.ThemeManager;
 import com.google.android.material.snackbar.Snackbar;
 import com.nhaarman.listviewanimations.appearance.simple.SwingBottomInAnimationAdapter;
 
@@ -53,8 +53,8 @@ public class QRCodeSettingsActivity extends AppCompatPermissionsActivity impleme
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         mSharedPrefs = new SharedPrefUtil(this);
-        // Apply Scoop to the activity
-        Scoop.getInstance().apply(this);
+        // Apply the selected theme to the activity
+        ThemeManager.apply(this);
 
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());

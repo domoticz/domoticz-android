@@ -42,9 +42,6 @@
 
         <!-- Needed for the theme activity -->
         <item name="colorControlHighlight">@color/primary</item>
-        <item name="toolbarTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Light</item>
-        <item name="toolbarItemTint">@color/white</item>
 
         <!-- Style to use for Snackbars in this theme. -->
         <item name="snackbarStyle">@style/snackbarStyle</item>
@@ -111,9 +108,6 @@
 
         <!-- Needed for the theme activity -->
         <item name="colorControlHighlight">@color/primary</item>
-        <item name="toolbarTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Light</item>
-        <item name="toolbarItemTint">@color/white</item>
 
         <!-- Style to use for Snackbars in this theme. -->
         <item name="snackbarStyle">@style/snackbarStyle</item>
@@ -179,9 +173,6 @@
 
         <!-- Needed for the theme activity -->
         <item name="colorControlHighlight">@color/alt1_accent</item>
-        <item name="toolbarTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarItemTint">@color/white</item>
 
         <!-- Custom values -->
         <item name="toolbarTextColor">@color/white</item>
@@ -244,9 +235,6 @@
 
         <!-- Needed for the theme activity -->
         <item name="colorControlHighlight">@color/alt2_accent</item>
-        <item name="toolbarTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarItemTint">@color/white</item>
 
         <!-- Custom values -->
         <item name="toolbarTextColor">@color/white</item>
@@ -310,9 +298,6 @@
 
         <!-- Needed for the theme activity -->
         <item name="colorControlHighlight">@color/alt3</item>
-        <item name="toolbarTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarItemTint">@color/white</item>
 
         <!-- Custom values -->
         <item name="toolbarBackground">@color/alt3</item>
@@ -373,9 +358,6 @@
 
         <!-- Needed for the theme activity -->
         <item name="colorControlHighlight">@color/alt4_accent</item>
-        <item name="toolbarTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarItemTint">@color/white</item>
 
         <!-- Custom values -->
         <item name="toolbarTextColor">@color/white</item>
@@ -436,9 +418,6 @@
 
         <!-- Needed for the theme activity -->
         <item name="colorControlHighlight">@color/alt5_accent</item>
-        <item name="toolbarTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarItemTint">@color/white</item>
 
         <!-- Custom values -->
         <item name="toolbarTextColor">@color/white</item>

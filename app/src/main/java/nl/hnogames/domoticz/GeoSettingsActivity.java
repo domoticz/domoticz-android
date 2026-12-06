@@ -20,7 +20,7 @@ import com.adevinta.leku.LocationPickerActivity;
 import com.afollestad.materialdialogs.MaterialDialog;
 import com.fastaccess.permission.base.PermissionHelper;
 import com.fastaccess.permission.base.callback.OnPermissionCallback;
-import com.ftinc.scoop.Scoop;
+import nl.hnogames.domoticz.theme.ThemeManager;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
@@ -66,8 +66,8 @@ public class GeoSettingsActivity extends AppCompatAssistActivity implements OnPe
     protected void onCreate(Bundle savedInstanceState) {
         mSharedPrefs = new SharedPrefUtil(this);
 
-        // Apply Scoop to the activity
-        Scoop.getInstance().apply(this);
+        // Apply the selected theme to the activity
+        ThemeManager.apply(this);
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
         oGeoUtils = new GeoUtils(this, this);

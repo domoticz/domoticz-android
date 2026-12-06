@@ -35,7 +35,7 @@ import androidx.work.WorkManager;
 
 import com.afollestad.materialdialogs.MaterialDialog;
 import com.fastaccess.permission.base.PermissionHelper;
-import com.ftinc.scoop.Scoop;
+import nl.hnogames.domoticz.theme.ThemeManager;
 import com.github.zagum.speechrecognitionview.RecognitionProgressView;
 import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapter;
 import com.google.android.gms.ads.AdRequest;
@@ -145,8 +145,8 @@ public class MainActivity extends AppCompatPermissionsActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Apply Scoop to the activity
-        Scoop.getInstance().apply(this);
+        // Apply the selected theme to the activity
+        ThemeManager.apply(this);
 
         configException = null;
         try {

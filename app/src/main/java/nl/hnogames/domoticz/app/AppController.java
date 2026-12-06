@@ -23,7 +23,6 @@ import com.android.volley.Request;
 import com.android.volley.RequestQueue;
 import com.android.volley.RetryPolicy;
 import com.android.volley.toolbox.Volley;
-import com.ftinc.scoop.Scoop;
 import com.google.android.gms.analytics.GoogleAnalytics;
 import com.google.android.gms.analytics.Tracker;
 import com.revenuecat.purchases.CustomerInfo;
@@ -136,17 +135,6 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         initializeUserFirebase();
 
         registerActivityLifecycleCallbacks(new AppLifecycleTracker());
-
-        Scoop.waffleCone()
-                .addFlavor(getString(R.string.theme_default), R.style.AppThemeDefault, true)
-                .addDayNightFlavor(getString(R.string.theme_daynight), R.style.AppThemeMain)
-                .addFlavor(getString(R.string.theme_orange), R.style.AppThemeAlt1Main)
-                .addFlavor(getString(R.string.theme_pink), R.style.AppThemeAlt2Main)
-                .addFlavor(getString(R.string.theme_blue), R.style.AppThemeAlt3Main)
-                .addFlavor(getString(R.string.theme_green), R.style.AppThemeAlt4Main)
-                .addFlavor(getString(R.string.theme_dark_blue), R.style.AppThemeAlt5Main)
-                .setSharedPreferences(PreferenceManager.getDefaultSharedPreferences(this))
-                .initialize();
 
         if (mSharedPrefs.isBeaconEnabled()) {
             try {

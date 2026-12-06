@@ -2,9 +2,12 @@
 package nl.hnogames.domoticz.adapters;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.res.TypedArray;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.OvalShape;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,21 +15,20 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.ColorInt;
+import androidx.annotation.StyleRes;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.ftinc.scoop.Flavor;
-import com.ftinc.scoop.R;
-import com.ftinc.scoop.Scoop;
-import com.ftinc.scoop.util.AttrUtils;
-import com.ftinc.scoop.util.Utils;
+import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.theme.AppTheme;
+import nl.hnogames.domoticz.theme.ThemeManager;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Project: ThemeEngineTest
- * Package: com.ftinc.themeenginetest.adapter
+ * Package: nl.hnogames.domoticz.adapters
  * Created by drew.heavner on 6/8/16.
  */
 
@@ -39,10 +41,10 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
      */
 
     private final LayoutInflater mInflater;
-    private final List<Flavor> mItems;
+    private final List<AppTheme> mItems;
 
     private OnItemClickListener mItemClickListener;
-    private Flavor mCurrentFlavor;
+    private AppTheme mCurrentFlavor;
 
     public FlavorRecyclerAdapter(Activity activity) {
         setHasStableIds(true);
@@ -60,7 +62,7 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
         this.mItemClickListener = itemClickListener;
     }
 
-    public void setCurrentFlavor(Flavor currentFlavor) {
+    public void setCurrentFlavor(AppTheme currentFlavor) {
         int previousIndex = -1;
         if (mCurrentFlavor != null) previousIndex = mItems.indexOf(mCurrentFlavor);
 
@@ -80,7 +82,7 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
 
     }
 
-    public void addAll(List<Flavor> flavors) {
+    public void addAll(List<AppTheme> flavors) {
         mItems.clear();
         mItems.addAll(flavors);
         notifyDataSetChanged();
@@ -99,7 +101,7 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
 
     @Override
     public void onBindViewHolder(final FlavorViewHolder holder, final int position) {
-        final Flavor item = mItems.get(position);
+        final AppTheme item = mItems.get(position);
 
         holder.itemView.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -119,9 +121,9 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
 
     @Override
     public long getItemId(int position) {
-        Flavor item = mItems.get(position);
+        AppTheme item = mItems.get(position);
         if (item != null) {
-            return item.hashCode();
+            return item.getIndex();
         }
         return super.getItemId(position);
     }
@@ -133,7 +135,7 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
      */
 
     public interface OnItemClickListener {
-        void onItemClicked(View view, Flavor item, int position);
+        void onItemClicked(View view, AppTheme item, int position);
     }
 
     /***********************************************************************************************
@@ -169,13 +171,13 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
             return new FlavorViewHolder(view);
         }
 
-        void bind(Flavor flavor, boolean isCurrentFlavor) {
-            mTitle.setText(flavor.getName());
+        void bind(AppTheme flavor, boolean isCurrentFlavor) {
+            mTitle.setText(flavor.getNameRes());
 
             // Pull colors
-            int primary = AttrUtils.getColorAttr(itemView.getContext(), flavor.getStyleResource(), R.attr.colorPrimary);
-            int primaryDark = AttrUtils.getColorAttr(itemView.getContext(), flavor.getStyleResource(), R.attr.colorPrimaryDark);
-            int accent = AttrUtils.getColorAttr(itemView.getContext(), flavor.getStyleResource(), R.attr.colorAccent);
+            int primary = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorPrimary);
+            int primaryDark = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorPrimaryDark);
+            int accent = getColorAttr(itemView.getContext(), flavor.getStyleRes(), androidx.appcompat.R.attr.colorAccent);
 
             // Set Colors
             mPrimary.setBackground(generateDrawable(primary));
@@ -187,21 +189,42 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
             mOptionsGroup.setVisibility(flavor.isDayNight() && isCurrentFlavor ? View.VISIBLE : View.GONE);
 
             // Set the current option as selected
-            int mode = Scoop.getInstance().getDayNightMode();
+            int mode = ThemeManager.getNightMode(itemView.getContext());
             bindOptions(mode);
 
         }
 
+        /** Resolves a colour attribute from the given style (0 when it is not defined). */
+        static int getColorAttr(Context context, @StyleRes int style, int attr) {
+            TypedArray a = context.obtainStyledAttributes(style, new int[]{attr});
+            int color = a.getColor(0, 0);
+            a.recycle();
+            return color;
+        }
+
+        /** Resolves a colour attribute from the context theme (0 when it is not defined). */
+        static int getColorAttr(Context context, int attr) {
+            TypedArray a = context.obtainStyledAttributes(new int[]{attr});
+            int color = a.getColor(0, 0);
+            a.recycle();
+            return color;
+        }
+
+        static int dipToPx(Context context, float dp) {
+            return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp,
+                    context.getResources().getDisplayMetrics());
+        }
+
         ShapeDrawable generateDrawable(@ColorInt int color) {
             ShapeDrawable d = new ShapeDrawable(new OvalShape());
-            d.setIntrinsicWidth(Utils.dipToPx(itemView.getContext(), 24));
-            d.setIntrinsicHeight(Utils.dipToPx(itemView.getContext(), 24));
+            d.setIntrinsicWidth(dipToPx(itemView.getContext(), 24));
+            d.setIntrinsicHeight(dipToPx(itemView.getContext(), 24));
             d.setColorFilter(color, PorterDuff.Mode.SRC_ATOP);
             return d;
         }
 
         void checkMode(com.google.android.material.button.MaterialButton btn, int mode, int desired) {
-            int color = AttrUtils.getColorAttr(itemView.getContext(), mode == desired ? R.attr.colorAccent : android.R.attr.textColorPrimary);
+            int color = getColorAttr(itemView.getContext(), mode == desired ? androidx.appcompat.R.attr.colorAccent : android.R.attr.textColorPrimary);
             btn.setTextColor(color);
             btn.setOnClickListener(this);
         }
@@ -229,7 +252,7 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
             }
 
             AppCompatDelegate.setDefaultNightMode(mode);
-            Scoop.getInstance().chooseDayNightMode(mode);
+            ThemeManager.setNightMode(itemView.getContext(), mode);
             bindOptions(mode);
         }
     }

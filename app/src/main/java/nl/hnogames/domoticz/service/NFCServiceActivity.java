@@ -8,7 +8,7 @@ import android.util.Log;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.ftinc.scoop.Scoop;
+import nl.hnogames.domoticz.theme.ThemeManager;
 
 import java.util.ArrayList;
 
@@ -28,7 +28,7 @@ public class NFCServiceActivity extends AppCompatActivity {
     public void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(this);
-        Scoop.getInstance().apply(this);
+        ThemeManager.apply(this);
 
         super.onCreate(savedInstanceState);
         if (mSharedPrefs.isNFCEnabled()) {

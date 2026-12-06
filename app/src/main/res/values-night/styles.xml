@@ -36,9 +36,6 @@
 
         <!-- Needed for the theme activity -->
         <item name="colorControlHighlight">@color/alt1_accent</item>
-        <item name="toolbarTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarPopupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
-        <item name="toolbarItemTint">@color/white</item>
 
         <!-- Custom values -->
         <item name="toolbarTextColor">@color/white</item>
