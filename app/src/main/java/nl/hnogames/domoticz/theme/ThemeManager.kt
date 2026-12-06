@@ -26,16 +26,37 @@ object ThemeManager {
     @JvmStatic
     fun setTheme(context: Context, theme: AppTheme) {
         prefs(context).edit().putInt(KEY_THEME, theme.index).apply()
+        applyNightMode(context)
     }
 
-    /** One of the AppCompatDelegate.MODE_NIGHT_* values; defaults to MODE_NIGHT_FOLLOW_SYSTEM (-1). */
+    /**
+     * The stored user choice for [AppTheme.MAIN]: MODE_NIGHT_NO, MODE_NIGHT_YES or MODE_NIGHT_FOLLOW_SYSTEM (default).
+     * The legacy time-based "Auto" value (and any other unknown value) maps to MODE_NIGHT_FOLLOW_SYSTEM.
+     */
     @JvmStatic
     fun getNightMode(context: Context): Int =
-        prefs(context).getInt(KEY_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        when (val mode = prefs(context).getInt(KEY_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)) {
+            AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.MODE_NIGHT_YES -> mode
+            else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        }
 
     @JvmStatic
     fun setNightMode(context: Context, mode: Int) {
         prefs(context).edit().putInt(KEY_NIGHT_MODE, mode).apply()
+    }
+
+    /** The night mode a theme runs in: the fixed themes force light/dark, [AppTheme.MAIN] uses the stored choice. */
+    @JvmStatic
+    fun nightModeFor(context: Context, theme: AppTheme): Int = when (theme) {
+        AppTheme.DEFAULT, AppTheme.ALT3 -> AppCompatDelegate.MODE_NIGHT_NO
+        AppTheme.ALT1, AppTheme.ALT2, AppTheme.ALT4, AppTheme.ALT5 -> AppCompatDelegate.MODE_NIGHT_YES
+        AppTheme.MAIN -> getNightMode(context)
+    }
+
+    /** Sets the process-wide default night mode for the current theme; call from Application.onCreate and after a change. */
+    @JvmStatic
+    fun applyNightMode(context: Context) {
+        AppCompatDelegate.setDefaultNightMode(nightModeFor(context, getCurrentTheme(context)))
     }
 
     /**
@@ -46,9 +67,6 @@ object ThemeManager {
     fun apply(activity: Activity) {
         val theme = getCurrentTheme(activity)
         if (theme == AppTheme.DEFAULT) return
-        if (theme.isDayNight) {
-            AppCompatDelegate.setDefaultNightMode(getNightMode(activity))
-        }
         activity.setTheme(theme.styleRes)
         // Kept from Scoop for now: paint the window with the theme's colorBackground.
         val attrs = activity.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))

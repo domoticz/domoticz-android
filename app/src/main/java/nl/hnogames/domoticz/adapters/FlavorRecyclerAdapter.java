@@ -150,7 +150,7 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
         ImageView mPrimary, mDark, mAccent;
         ImageView mIndicator;
         ViewGroup mOptionsGroup;
-        com.google.android.material.button.MaterialButton mOptAuto, mOptSystem, mOptOff, mOptOn;
+        com.google.android.material.button.MaterialButton mOptSystem, mOptOff, mOptOn;
 
         FlavorViewHolder(View itemView) {
             super(itemView);
@@ -160,7 +160,6 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
             mAccent = itemView.findViewById(R.id.accentColor);
             mIndicator = itemView.findViewById(R.id.indicator);
             mOptionsGroup = itemView.findViewById(R.id.daynight_options);
-            mOptAuto = mOptionsGroup.findViewById(R.id.opt_auto);
             mOptSystem = mOptionsGroup.findViewById(R.id.opt_system);
             mOptOff = mOptionsGroup.findViewById(R.id.opt_off);
             mOptOn = mOptionsGroup.findViewById(R.id.opt_on);
@@ -230,7 +229,6 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
         }
 
         void bindOptions(int mode) {
-            checkMode(mOptAuto, mode, AppCompatDelegate.MODE_NIGHT_AUTO);
             checkMode(mOptSystem, mode, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
             checkMode(mOptOff, mode, AppCompatDelegate.MODE_NIGHT_NO);
             checkMode(mOptOn, mode, AppCompatDelegate.MODE_NIGHT_YES);
@@ -241,9 +239,7 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
         public void onClick(View v) {
             int i = v.getId();
             int mode = 0;
-            if (i == R.id.opt_auto) {
-                mode = AppCompatDelegate.MODE_NIGHT_AUTO;
-            } else if (i == R.id.opt_system) {
+            if (i == R.id.opt_system) {
                 mode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
             } else if (i == R.id.opt_off) {
                 mode = AppCompatDelegate.MODE_NIGHT_NO;
@@ -251,8 +247,8 @@ public class FlavorRecyclerAdapter extends RecyclerView.Adapter<FlavorRecyclerAd
                 mode = AppCompatDelegate.MODE_NIGHT_YES;
             }
 
-            AppCompatDelegate.setDefaultNightMode(mode);
             ThemeManager.setNightMode(itemView.getContext(), mode);
+            ThemeManager.applyNightMode(itemView.getContext());
             bindOptions(mode);
         }
     }

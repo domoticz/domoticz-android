@@ -58,6 +58,7 @@ import de.duenndns.ssl.MemorizingTrustManager;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.containers.BeaconInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
@@ -132,6 +133,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         // This must happen before FirebaseInstanceIdService tries to get the default instance
         mInstance = this;
         mSharedPrefs = new SharedPrefUtil(this);
+        ThemeManager.applyNightMode(this);
         initializeUserFirebase();
 
         registerActivityLifecycleCallbacks(new AppLifecycleTracker());
