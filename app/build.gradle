@@ -83,7 +83,6 @@ android {
 
     // Keys shared by all flavors (values are empty when the environment variables are not set)
     defaultConfig {
-        resValue "string", "APK_LICENSE_PREMIUM", "$System.env.APK_LICENSE_PREMIUM"
 
         resValue "string", "ADMOB_COMP_KEY", "$System.env.ADMOB_COMP_KEY"
         resValue "string", "ADMOB_APP_KEY", "$System.env.ADMOBAPPKEY"
