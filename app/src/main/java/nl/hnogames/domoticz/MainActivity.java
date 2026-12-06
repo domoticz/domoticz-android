@@ -36,7 +36,6 @@ import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionHelper;
 import com.github.zagum.speechrecognitionview.RecognitionProgressView;
 import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapter;
 import com.google.android.gms.ads.AdRequest;
@@ -138,7 +137,6 @@ public class MainActivity extends AppCompatPermissionsActivity {
     private RecognitionProgressView recognitionProgressView;
     private RecognitionListenerAdapter recognitionListener;
     private boolean listeningSpeechRecognition = false;
-    private PermissionHelper permissionHelper;
     private boolean fromShortcut = false;
     private ConfigInfo mConfigInfo;
     private BiometricPrompt biometricPrompt;
@@ -162,7 +160,6 @@ public class MainActivity extends AppCompatPermissionsActivity {
 
         InitBiometric();
         mSharedPrefs = new SharedPrefUtil(this);
-        permissionHelper = PermissionHelper.getInstance(this);
 
         setContentView(R.layout.activity_newmain_paid);
 
@@ -693,7 +690,6 @@ public class MainActivity extends AppCompatPermissionsActivity {
             }
         }
 
-        permissionHelper.onActivityForResult(requestCode);
         super.onActivityResult(requestCode, resultCode, data);
     }
 
@@ -899,7 +895,6 @@ public class MainActivity extends AppCompatPermissionsActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        permissionHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     @Override

@@ -17,7 +17,7 @@ import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.utils.PermissionsUtil;
 
 public class AppCompatPermissionsActivity extends AppCompatAssistActivity implements OnPermissionCallback {
-    private PermissionHelper permissionHelper;
+    protected PermissionHelper permissionHelper;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,11 +76,13 @@ public class AppCompatPermissionsActivity extends AppCompatAssistActivity implem
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
         permissionHelper.onActivityForResult(requestCode);
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         permissionHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
