@@ -217,7 +217,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/set_ssid"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentRight="true"
@@ -359,7 +359,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/save_server"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_alignParentRight="true"

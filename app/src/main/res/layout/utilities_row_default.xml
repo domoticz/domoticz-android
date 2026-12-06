@@ -106,7 +106,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/on_button"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="60dp"
                         android:layout_height="wrap_content"
                         android:layout_alignParentRight="true"

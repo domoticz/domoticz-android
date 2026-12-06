@@ -125,7 +125,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/full_button"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentRight="true"
@@ -136,7 +136,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/night_button"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentRight="true"

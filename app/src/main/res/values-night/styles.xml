@@ -1,5 +1,5 @@
 <resources>
-    <style name="AppThemeMain" parent="Base.AppTheme.Dark">
+    <style name="AppThemeMain" parent="Base.AppTheme.M3.Dark">
         <item name="colorPrimary">@color/secondary_accent</item>
         <item name="colorPrimaryDark">@color/secondary_dark</item>
         <item name="colorAccent">@color/secondary_accent</item>
@@ -23,5 +23,30 @@
         <item name="highlightColor">@color/secondary_accent</item>
         <item name="incomingDefaultBubbleColor">@color/secondary</item>
         <item name="outcomingDefaultBubbleColor">@color/secondary_accent</item>
+        <item name="android:colorBackground">@color/secondary_dark</item>
+        <item name="colorSurface">@color/secondary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/m3_main_night_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/m3_main_night_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/m3_main_night_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/m3_main_night_on_secondary_container</item>
+        <item name="colorTertiary">@color/m3_main_night_tertiary</item>
+        <item name="colorOnTertiary">@color/m3_main_night_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/m3_main_night_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/m3_main_night_on_tertiary_container</item>
+        <item name="colorSurfaceVariant">@color/m3_main_night_surface_variant</item>
+        <item name="colorOutline">@color/m3_main_night_outline</item>
+        <item name="colorOutlineVariant">@color/m3_main_night_outline_variant</item>
+        <item name="colorSurfaceInverse">@color/m3_main_night_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/m3_main_night_inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/m3_main_night_inverse_primary</item>
+        <item name="colorSurfaceDim">@color/secondary</item>
+        <item name="colorSurfaceBright">@color/secondary</item>
+        <item name="colorSurfaceContainerLowest">@color/secondary</item>
+        <item name="colorSurfaceContainerLow">@color/secondary</item>
+        <item name="colorSurfaceContainer">@color/secondary</item>
+        <item name="colorSurfaceContainerHigh">@color/secondary</item>
+        <item name="colorSurfaceContainerHighest">@color/secondary</item>
     </style>
 </resources>

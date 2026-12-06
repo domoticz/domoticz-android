@@ -35,4 +35,42 @@
     <color name="alt3_background">#F8F9FB</color>
 
     <color name="background_grey">#EDEDED</color>
+
+    <!-- Material 3 text roles shared by all themes -->
+    <color name="m3_on_surface_light">#DE000000</color>
+    <color name="m3_on_surface_variant_light">#8A000000</color>
+    <color name="m3_on_surface_dark">#FFFFFF</color>
+    <color name="m3_on_surface_variant_dark">#B3FFFFFF</color>
+
+    <!-- Material 3 tonal roles per theme. Generated once with material-color-utilities (SchemeTonalSpot, seed = the theme's primary colour; see the commit message), not computed at runtime. -->
+    <!-- main: seed #2196F3 light -->
+    <color name="m3_main_primary_container">#D1E4FF</color>
+    <color name="m3_main_on_primary_container">#001D36</color>
+    <color name="m3_main_secondary_container">#D7E3F7</color>
+    <color name="m3_main_on_secondary_container">#101C2B</color>
+    <color name="m3_main_tertiary">#6B5778</color>
+    <color name="m3_main_on_tertiary">#FFFFFF</color>
+    <color name="m3_main_tertiary_container">#F2DAFF</color>
+    <color name="m3_main_on_tertiary_container">#251431</color>
+    <color name="m3_main_outline">#73777F</color>
+    <color name="m3_main_outline_variant">#C3C7CF</color>
+    <color name="m3_main_surface_variant">#DFE2EB</color>
+    <color name="m3_main_inverse_surface">#2E3135</color>
+    <color name="m3_main_inverse_on_surface">#EFF0F7</color>
+    <color name="m3_main_inverse_primary">#A0CAFD</color>
+    <!-- main_night: seed #2196F3 dark -->
+    <color name="m3_main_night_primary_container">#194975</color>
+    <color name="m3_main_night_on_primary_container">#D1E4FF</color>
+    <color name="m3_main_night_secondary_container">#3B4858</color>
+    <color name="m3_main_night_on_secondary_container">#D7E3F7</color>
+    <color name="m3_main_night_tertiary">#D6BEE4</color>
+    <color name="m3_main_night_on_tertiary">#3B2948</color>
+    <color name="m3_main_night_tertiary_container">#523F5F</color>
+    <color name="m3_main_night_on_tertiary_container">#F2DAFF</color>
+    <color name="m3_main_night_outline">#8D9199</color>
+    <color name="m3_main_night_outline_variant">#43474E</color>
+    <color name="m3_main_night_surface_variant">#43474E</color>
+    <color name="m3_main_night_inverse_surface">#E1E2E8</color>
+    <color name="m3_main_night_inverse_on_surface">#2E3135</color>
+    <color name="m3_main_night_inverse_primary">#36618E</color>
 </resources>

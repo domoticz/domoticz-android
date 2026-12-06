@@ -31,7 +31,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSortAll"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
@@ -47,7 +47,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSortOn"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
@@ -63,7 +63,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSortOff"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
@@ -79,7 +79,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSortStatic"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
@@ -97,7 +97,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSortLogsAll"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
@@ -113,7 +113,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSortLogsNormal"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
@@ -129,7 +129,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSortLogsStatus"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
@@ -145,7 +145,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSortLogsError"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_vertical"
@@ -248,7 +248,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnCheckSettings"
-                                style="@style/Widget.MaterialComponents.Button.TextButton"
+                                style="?attr/borderlessButtonStyle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_below="@id/errorTextMessage"

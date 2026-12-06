@@ -137,7 +137,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/on_button"
-                                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                    style="?attr/materialButtonOutlinedStyle"
                                     android:layout_width="60dp"
                                     android:layout_height="wrap_content"
                                     android:layout_gravity="right"
@@ -151,7 +151,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/off_button"
-                                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                    style="?attr/materialButtonOutlinedStyle"
                                     android:layout_width="60dp"
                                     android:layout_height="wrap_content"
                                     android:layout_gravity="right"
@@ -165,7 +165,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/set_button"
-                                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                    style="?attr/materialButtonOutlinedStyle"
                                     android:layout_width="56dp"
                                     android:layout_height="wrap_content"
                                     android:layout_gravity="right"
@@ -244,7 +244,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/color_button"
-                                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                    style="?attr/materialButtonOutlinedStyle"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_gravity="right|bottom"
