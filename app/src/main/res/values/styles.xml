@@ -3,14 +3,18 @@
 
     <!-- Shared items of the light/dark app themes. Only the colour items live in the themes themselves. -->
     <style name="Base.AppTheme.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogButton</item>
+        <item name="md_positive_color">?attr/buttonTextColor</item>
+        <item name="md_negative_color">?attr/buttonTextColor</item>
+        <item name="md_neutral_color">?attr/buttonTextColor</item>
         <item name="md_background_color">@color/white</item>
         <item name="actionMenuTextColor">@android:color/white</item>
         <item name="android:actionMenuTextColor">@color/white</item>
         <item name="android:windowBackground">@color/white</item>
-        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
-        <item name="buttonBarNeutralButtonStyle">@style/DialogButton</item>
-        <item name="buttonBarNegativeButtonStyle">@style/DialogButton</item>
-        <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
         <item name="android:actionBarStyle">@style/AppThemeActionBar</item>
         <item name="actionBarStyle">@style/AppThemeActionBar</item>
         <item name="materialAlertDialogTheme">@style/AlertDialogTheme</item>
@@ -23,9 +27,6 @@
         <item name="material_drawer_divider">@color/material_drawer_divider</item>
         <item name="material_drawer_selected">@color/material_drawer_selected</item>
         <item name="material_drawer_header_selection_text">@color/material_drawer_header_selection_text</item>
-        <item name="snackbarStyle">@style/snackbarStyle</item>
-        <item name="snackbarButtonStyle">@style/snackbarButton</item>
-        <item name="snackbarTextViewStyle">@style/snackbarText</item>
         <item name="toolbarTextColor">@color/white</item>
         <item name="listviewRowBackground">@color/white</item>
         <item name="listviewRowTintBackground">@color/white60</item>
@@ -42,12 +43,16 @@
 
     <style name="Base.AppTheme.Dark" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
-        <item name="buttonBarNeutralButtonStyle">@style/DialogButton</item>
-        <item name="buttonBarNegativeButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarButtonStyle">@style/DialogButton</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
-        <item name="materialAlertDialogTheme">@style/AlertDialogDarkTheme</item>
-        <item name="android:alertDialogTheme">@style/AlertDialogDarkTheme</item>
-        <item name="alertDialogTheme">@style/AlertDialogDarkTheme</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogButton</item>
+        <item name="md_positive_color">?attr/buttonTextColor</item>
+        <item name="md_negative_color">?attr/buttonTextColor</item>
+        <item name="md_neutral_color">?attr/buttonTextColor</item>
+        <item name="materialAlertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="android:actionBarStyle">@style/AppThemeDarkActionBar</item>
         <item name="actionBarStyle">@style/AppThemeDarkActionBar</item>
         <item name="material_drawer_primary_text">@color/white</item>
@@ -55,9 +60,6 @@
         <item name="material_drawer_secondary_text">@color/white</item>
         <item name="material_drawer_hint_text">@color/white</item>
         <item name="material_drawer_header_selection_text">@color/white</item>
-        <item name="snackbarStyle">@style/snackbarDarkStyle</item>
-        <item name="snackbarButtonStyle">@style/snackbarDarkButton</item>
-        <item name="snackbarTextViewStyle">@style/snackbarDarkText</item>
         <item name="toolbarTextColor">@color/white</item>
         <item name="graphTextColor">@color/white</item>
         <item name="temperatureTextColor">@color/white</item>
@@ -232,14 +234,14 @@
         <item name="preferenceIconColor">@color/white</item>
         <item name="editTextBackgroundColor">@color/secondary</item>
         <item name="floatingActionBar">@color/alt1_accent</item>
-        <item name="floatingActionBarText">@color/white</item>
+        <item name="floatingActionBarText">@color/alt1_dark</item>
         <item name="highlightColor">@color/alt1_accent</item>
         <item name="incomingDefaultBubbleColor">@color/grey_900</item>
         <item name="outcomingDefaultBubbleColor">@color/alt1_accent</item>
         <item name="android:colorBackground">@color/secondary_dark</item>
         <item name="colorSurface">@color/secondary</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorOnPrimary">@color/alt1_dark</item>
+        <item name="colorOnSecondary">@color/alt1_dark</item>
         <item name="colorPrimaryContainer">@color/m3_alt1_primary_container</item>
         <item name="colorOnPrimaryContainer">@color/m3_alt1_on_primary_container</item>
         <item name="colorSecondaryContainer">@color/m3_alt1_secondary_container</item>
@@ -464,44 +466,14 @@
         <item name="colorSurfaceContainerHighest">@color/alt5_dark</item>
     </style>
 
-    <!-- Dialog themes -->
-    <style name="AlertDialogTheme" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
-        <item name="colorSurface">@color/white</item>
-        <item name="android:background">@color/white</item>
-        <item name="buttonBarPositiveButtonStyle">@style/PositiveButtonStyle</item>
-        <item name="buttonBarNegativeButtonStyle">@style/NegativeButtonStyle</item>
-        <item name="buttonBarNeutralButtonStyle">@style/NegativeButtonStyle</item>
+    <!-- Dialogs: one Material 3 overlay for all themes. The dialog surface is the theme's window background (as before), the buttons use the theme's accent (buttonTextColor). -->
+    <style name="AlertDialogTheme" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurfaceContainerHigh">?android:attr/colorBackground</item>
     </style>
 
-    <style name="PositiveButtonStyle" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
-        <item name="android:textColor">@color/primary_accent</item>
-        <item name="rippleColor">@color/primary_accent</item>
+    <style name="DialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">?attr/buttonTextColor</item>
     </style>
-
-    <style name="NegativeButtonStyle" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
-        <item name="android:textColor">@color/primary_accent</item>
-        <item name="rippleColor">@color/primary_accent</item>
-    </style>
-
-    <style name="AlertDialogDarkTheme" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
-        <item name="colorSurface">@color/secondary_dark</item>
-        <item name="android:background">@color/secondary_dark</item>
-        <item name="buttonBarPositiveButtonStyle">@style/PositiveButtonDarkStyle</item>
-        <item name="buttonBarNegativeButtonStyle">@style/NegativeButtonDarkStyle</item>
-        <item name="buttonBarNeutralButtonStyle">@style/NegativeButtonDarkStyle</item>
-    </style>
-
-    <style name="PositiveButtonDarkStyle" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
-        <item name="android:textColor">@color/secondary_accent</item>
-        <item name="rippleColor">@color/secondary_accent</item>
-    </style>
-
-    <style name="NegativeButtonDarkStyle" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
-        <item name="android:textColor">@color/secondary_accent</item>
-        <item name="rippleColor">@color/secondary_accent</item>
-    </style>
-
-    <style name="DialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog" />
 
     <!-- Custom filter chip that uses the app's colorAccent for the checked indicator and stroke -->
     <style name="AppTheme.FilterChip" parent="Widget.Material3.Chip.Filter">
@@ -510,36 +482,7 @@
         <item name="chipStrokeWidth">1dp</item>
     </style>
 
-    <!-- Snackbar styles -->
-    <style name="snackbarStyle" parent="@style/Widget.MaterialComponents.Snackbar">
-        <item name="android:layout_margin">16dp</item>
-        <item name="android:background">@color/white</item>
-        <item name="animationMode">slide</item>
-    </style>
-
-    <style name="snackbarButton" parent="@style/Widget.MaterialComponents.Button">
-        <item name="backgroundTint">@color/white</item>
-        <item name="android:textColor">@color/grey_900</item>
-    </style>
-
-    <style name="snackbarText" parent="@style/Widget.MaterialComponents.Snackbar.TextView">
-        <item name="android:textColor">@color/grey_900</item>
-    </style>
-
-    <style name="snackbarDarkStyle" parent="@style/Widget.MaterialComponents.Snackbar">
-        <item name="android:layout_margin">16dp</item>
-        <item name="android:background">@color/grey_900</item>
-        <item name="animationMode">slide</item>
-    </style>
-
-    <style name="snackbarDarkButton" parent="@style/Widget.MaterialComponents.Button">
-        <item name="backgroundTint">@color/grey_900</item>
-        <item name="android:textColor">@color/white</item>
-    </style>
-
-    <style name="snackbarDarkText" parent="@style/Widget.MaterialComponents.Snackbar.TextView">
-        <item name="android:textColor">@color/white</item>
-    </style>
+    <!-- Snackbars use the Material 3 defaults (colorSurfaceInverse / colorOnSurfaceInverse / colorPrimaryInverse, set per theme). -->
 
     <!-- Toolbar style -->
     <style name="AppThemeToolbarStyle" parent="ThemeOverlay.Material3.Dark.ActionBar">
