@@ -770,4 +770,8 @@
                                                                 <string name="wizard_graph">Grafieken</string>
                                                                                         <string name="speech_not_available">Spraakherkenning is niet beschikbaar op dit apparaat</string>
     <string name="speech_no_result">Geen spraak herkend, probeer het opnieuw</string>
+    <string name="activity_settings">@string/config_theme</string>
+    <string name="daynight_off">@string/button_status_day</string>
+    <string name="daynight_on">Nacht</string>
+    <string name="daynight_system">Systeem</string>
 </resources>

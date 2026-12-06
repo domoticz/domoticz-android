@@ -708,4 +708,8 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
         <string name="wizard_welcome">Välkommen</string>
                                                                 <string name="wizard_graph">Grafer</string>
+    <string name="activity_settings">@string/config_theme</string>
+    <string name="daynight_off">@string/button_status_day</string>
+    <string name="daynight_on">Natt</string>
+    <string name="daynight_system">System</string>
                                                                                     </resources>

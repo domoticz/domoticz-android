@@ -770,4 +770,8 @@ Benachrichtigungen können an jedes Mobilgerät gesendet werden.</string>
     <!-- only temporarily to suppress the missing translations errors for now!! -->
         <string name="wizard_welcome">Willkommen</string>
                                                                 <string name="wizard_graph">Grafik</string>
+    <string name="activity_settings">@string/config_theme</string>
+    <string name="daynight_off">@string/button_status_day</string>
+    <string name="daynight_on">Nacht</string>
+    <string name="daynight_system">System</string>
                                                                                     </resources>

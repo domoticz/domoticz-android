@@ -768,4 +768,8 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
         <string name="wizard_welcome">Bienvenido/a</string>
                                                                 <string name="wizard_graph">Gráficos</string>
+    <string name="activity_settings">@string/config_theme</string>
+    <string name="daynight_off">@string/button_status_day</string>
+    <string name="daynight_on">Noche</string>
+    <string name="daynight_system">Sistema</string>
                                                                                     </resources>

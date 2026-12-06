@@ -713,4 +713,8 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
         <string name="wizard_welcome">Dobrodošli</string>
                                                                 <string name="wizard_graph">Grafi</string>
+    <string name="activity_settings">@string/config_theme</string>
+    <string name="daynight_off">@string/button_status_day</string>
+    <string name="daynight_on">Noč</string>
+    <string name="daynight_system">Sistem</string>
                                                                                     </resources>

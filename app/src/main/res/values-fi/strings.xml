@@ -735,4 +735,8 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <!-- only temporarily to suppress the missing translations errors for now!! -->
         <string name="wizard_welcome">Tervetuloa</string>
                                                                 <string name="wizard_graph">Kuvaajat</string>
+    <string name="activity_settings">@string/config_theme</string>
+    <string name="daynight_off">@string/button_status_day</string>
+    <string name="daynight_on">Yö</string>
+    <string name="daynight_system">Järjestelmä</string>
                                                                                     </resources>
