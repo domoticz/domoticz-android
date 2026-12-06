@@ -13,9 +13,8 @@ import androidx.annotation.StringRes;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
+import com.google.android.material.appbar.AppBarLayout;
+import nl.hnogames.domoticz.utils.InsetsUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -72,22 +71,14 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
     }
 
     private void applyWindowInsets() {
-        View appBar = findViewById(R.id.appBar);
+        AppBarLayout appBar = findViewById(R.id.appBar);
         if (appBar != null) {
-            ViewCompat.setOnApplyWindowInsetsListener(appBar, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-                v.setPadding(insets.left, insets.top, insets.right, 0);
-                return windowInsets;
-            });
+            InsetsUtil.applyTopToAppBar(appBar);
+            InsetsUtil.padHorizontalCutout(findViewById(R.id.toolbar));
         }
-
         View recycler = findViewById(R.id.recycler);
         if (recycler != null) {
-            ViewCompat.setOnApplyWindowInsetsListener(recycler, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), insets.bottom);
-                return WindowInsetsCompat.CONSUMED;
-            });
+            InsetsUtil.padScrollingContent(recycler);
         }
     }
 

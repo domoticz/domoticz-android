@@ -4,5 +4,7 @@
     <item type="id" name="messageUserAvatar" />
     <item type="id" name="messageText" />
     <item type="id" name="messageTime" />
+    <!-- Tag key used by InsetsUtil to remember a view's layout padding -->
+    <item type="id" name="tag_insets_initial" />
 </resources>
 

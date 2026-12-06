@@ -1,0 +1,200 @@
+package nl.hnogames.domoticz.utils
+
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.AbsListView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.AppBarLayout
+import nl.hnogames.domoticz.R
+
+/**
+ * Per-view window inset helpers for edge-to-edge screens. Each helper records the padding/margin the
+ * view had in its layout and adds the inset on top of it, so calling it twice or re-dispatching insets
+ * never accumulates. The helpers install an OnApplyWindowInsetsListener on the given view and return
+ * the insets unchanged (never consumed), so siblings and children still receive them.
+ *
+ * Do not call them on an AppBarLayout (use [applyTopToAppBar]) or on views whose own insets handling
+ * must stay intact (CoordinatorLayout with fitsSystemWindows, DrawerLayout, CollapsingToolbarLayout).
+ *
+ * The "horizontal" insets are systemBars + displayCutout left/right, so they cover a landscape
+ * cutout and a 3-button navigation bar on the side.
+ */
+object InsetsUtil {
+    private val BARS_AND_CUTOUT =
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+    private val BARS_AND_IME =
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+            WindowInsetsCompat.Type.ime()
+
+    private class Initial(val l: Int, val t: Int, val r: Int, val b: Int, val minHeight: Int, val height: Int)
+
+    private fun initialOf(view: View): Initial {
+        (view.getTag(R.id.tag_insets_initial) as? Initial)?.let { return it }
+        val lp = view.layoutParams
+        val initial = Initial(
+            view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom,
+            view.minimumHeight, lp?.height ?: 0
+        )
+        view.setTag(R.id.tag_insets_initial, initial)
+        return initial
+    }
+
+    private fun install(view: View, listener: (View, WindowInsetsCompat, Initial) -> Unit) {
+        val initial = initialOf(view)
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            listener(v, insets, initial)
+            insets
+        }
+        ViewCompat.requestApplyInsets(view)
+    }
+
+    private fun setClipToPaddingFalse(view: View) {
+        when (view) {
+            is ViewGroup -> view.clipToPadding = false
+        }
+    }
+
+    /**
+     * The AppBarLayout draws under the status bar and applies the top inset itself when
+     * fitsSystemWindows is set; this only makes sure the flag is on and leaves its listener alone.
+     */
+    @JvmStatic
+    fun applyTopToAppBar(appBar: AppBarLayout) {
+        appBar.fitsSystemWindows = true
+    }
+
+    /**
+     * Top inset for a toolbar that is not inside an AppBarLayout: grows its fixed height by the
+     * status bar / cutout height and pads its content down, the background stays edge to edge.
+     */
+    @JvmStatic
+    fun applyTopToStandaloneToolbar(toolbar: View) {
+        install(toolbar) { v, insets, initial ->
+            val top = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top
+            v.setPadding(v.paddingLeft, initial.t + top, v.paddingRight, v.paddingBottom)
+            val lp = v.layoutParams
+            if (lp != null && initial.height > 0) {
+                lp.height = initial.height + top
+                v.layoutParams = lp
+            }
+        }
+    }
+
+    /** Left/right padding for system bars and display cutout (landscape), content keeps its own padding. */
+    @JvmStatic
+    fun padHorizontalCutout(view: View) {
+        install(view) { v, insets, initial ->
+            val i = insets.getInsets(BARS_AND_CUTOUT)
+            v.setPadding(initial.l + i.left, v.paddingTop, initial.r + i.right, v.paddingBottom)
+        }
+    }
+
+    /**
+     * Bottom padding for a list/scroll view so the last item can scroll above the navigation bar
+     * and the keyboard. clipToPadding is turned off so content scrolls behind the transparent bars.
+     * [withHorizontal] also adds the left/right cutout/side-bar insets.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun padBottomForScrollingContent(view: View, withHorizontal: Boolean = false) {
+        setClipToPaddingFalse(view)
+        if (view is AbsListView) view.clipToPadding = false
+        if (view is RecyclerView) view.clipToPadding = false
+        install(view) { v, insets, initial ->
+            val i = insets.getInsets(BARS_AND_IME)
+            val l = if (withHorizontal) initial.l + i.left else v.paddingLeft
+            val r = if (withHorizontal) initial.r + i.right else v.paddingRight
+            v.setPadding(l, v.paddingTop, r, initial.b + i.bottom)
+        }
+    }
+
+    /** Scrolling content that also needs the landscape left/right insets. */
+    @JvmStatic
+    fun padScrollingContent(view: View) = padBottomForScrollingContent(view, true)
+
+    /** Plain (non scrolling) container: horizontal insets plus bottom for the navigation bar. */
+    @JvmStatic
+    fun padContainer(view: View) {
+        install(view) { v, insets, initial ->
+            val i = insets.getInsets(BARS_AND_CUTOUT)
+            v.setPadding(initial.l + i.left, v.paddingTop, initial.r + i.right, initial.b + i.bottom)
+        }
+    }
+
+    /**
+     * Form / dialog content: padded for the horizontal and bottom insets and for the keyboard, so the
+     * focused field stays above the IME. Pass a scrolling container (ScrollView) where possible so the
+     * focused field can scroll into view. Needs android:windowSoftInputMode="adjustResize" on the
+     * activity for API < 30.
+     */
+    @JvmStatic
+    fun padFormForIme(view: View) {
+        install(view) { v, insets, initial ->
+            val i = insets.getInsets(BARS_AND_IME)
+            v.setPadding(initial.l + i.left, v.paddingTop, initial.r + i.right, initial.b + i.bottom)
+        }
+    }
+
+    /** Lifts a FAB (or any bottom anchored view) above the navigation bar. */
+    @JvmStatic
+    fun marginBottomForFab(fab: View) {
+        val lp = fab.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        val baseBottom = lp.bottomMargin
+        val baseRight = lp.rightMargin
+        ViewCompat.setOnApplyWindowInsetsListener(fab) { v, insets ->
+            val i = insets.getInsets(BARS_AND_CUTOUT)
+            val p = v.layoutParams as ViewGroup.MarginLayoutParams
+            p.bottomMargin = baseBottom + i.bottom
+            p.rightMargin = baseRight + i.right
+            v.layoutParams = p
+            insets
+        }
+        ViewCompat.requestApplyInsets(fab)
+    }
+
+    /**
+     * Bottom bar that extends under the navigation bar: its bottom padding and minimum height grow
+     * by the inset once, so the menu items keep their size instead of being squashed.
+     */
+    @JvmStatic
+    fun padBottomForBottomBar(bar: View) {
+        install(bar) { v, insets, initial ->
+            val i = insets.getInsets(BARS_AND_CUTOUT)
+            v.setPadding(initial.l + i.left, v.paddingTop, initial.r + i.right, initial.b + i.bottom)
+            v.minimumHeight = initial.minHeight + i.bottom
+        }
+    }
+
+    /** Reads the current systemBars+cutout insets of a laid out view, or NONE. */
+    @JvmStatic
+    fun currentBars(view: View): Insets =
+        ViewCompat.getRootWindowInsets(view)?.getInsets(BARS_AND_CUTOUT) ?: Insets.NONE
+
+    // ---- fullscreen -------------------------------------------------------------------------
+
+    /** Hide status and navigation bars; they reappear transiently on a swipe from the edge. */
+    @JvmStatic
+    fun hideSystemBars(window: Window, anchor: View) {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, anchor).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    @JvmStatic
+    fun showSystemBars(window: Window, anchor: View) {
+        WindowInsetsControllerCompat(window, anchor).show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    @JvmStatic
+    fun setSystemBarsHidden(window: Window, anchor: View, hidden: Boolean) {
+        if (hidden) hideSystemBars(window, anchor) else showSystemBars(window, anchor)
+    }
+}
