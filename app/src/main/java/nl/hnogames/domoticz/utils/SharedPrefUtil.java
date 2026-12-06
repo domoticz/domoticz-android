@@ -124,7 +124,6 @@ public class SharedPrefUtil {
     private static final String PREF_FCM_API_KEY = "fcm_api_key";
     private static final String PREF_FCM_SENDER_ID = "fcm_sender_id";
 
-    private static final int DEFAULT_STARTUP_SCREEN = 1;
     private static final String PREF_WIZARD_REMOVED_MIGRATED = "wizard_removed_migrated";
     // Every localized value the (removed) wizard drawer item has ever been stored under.
     private static final String[] LEGACY_WIZARD_TITLES = {
@@ -723,74 +722,61 @@ public class SharedPrefUtil {
         }
     }
 
+    private static int indexOfIgnoreCase(String[] values, String value) {
+        if (values == null || value == null)
+            return -1;
+        for (int i = 0; i < values.length; i++) {
+            if (value.equalsIgnoreCase(values[i]))
+                return i;
+        }
+        return -1;
+    }
+
+    private String getDefaultStartupScreen() {
+        return mContext.getString(R.string.title_dashboard);
+    }
+
+    /**
+     * Index of the saved start screen in R.array.startup_actions (the list shown in settings).
+     */
     public int getActualStartupScreenIndex() {
-        String startupScreenSelectedValue = prefs.getString(PREF_STARTUP_SCREEN, null);
-        if (startupScreenSelectedValue == null)
-            return DEFAULT_STARTUP_SCREEN;
-        else {
-            String[] startupScreenValues = mContext.getResources().getStringArray(R.array.startup_actions);
-            int i = 0;
-            for (String screen : startupScreenValues) {
-                if (screen.equalsIgnoreCase(startupScreenSelectedValue)) {
-                    return i;
-                }
-                i++;
-            }
-            //else, could not find startup screen
-            setStartupScreenIndex(DEFAULT_STARTUP_SCREEN);
-            return DEFAULT_STARTUP_SCREEN;
-        }
+        String[] startupScreenValues = mContext.getResources().getStringArray(R.array.startup_actions);
+        int index = indexOfIgnoreCase(startupScreenValues, prefs.getString(PREF_STARTUP_SCREEN, null));
+        if (index < 0)
+            index = Math.max(0, indexOfIgnoreCase(startupScreenValues, getDefaultStartupScreen()));
+        return index;
     }
 
-    public int getStartupScreenIndex() {
-        String startupScreenSelectedValue = prefs.getString(PREF_STARTUP_SCREEN, null);
-        if (startupScreenSelectedValue == null)
-            return DEFAULT_STARTUP_SCREEN;
-        else {
-            String[] startupScreenValues = mContext.getResources().getStringArray(R.array.drawer_actions);
-            int i = 0;
-            for (String screen : startupScreenValues) {
-                if (screen.equalsIgnoreCase(startupScreenSelectedValue)) {
-                    return i;
-                }
-                i++;
-            }
+    /**
+     * Fully qualified fragment name of the saved start screen, looked up by title.
+     * Unknown, stale or missing values fall back to the dashboard.
+     */
+    public String getStartupScreenFragment() {
+        String saved = prefs.getString(PREF_STARTUP_SCREEN, null);
+        String[] titles = mContext.getResources().getStringArray(R.array.drawer_actions);
+        String[] fragments = mContext.getResources().getStringArray(R.array.drawer_fragments);
 
-            // Check for dashboard actions
-            startupScreenValues = mContext.getResources().getStringArray(R.array.dashboard_actions);
-            for (String screen : startupScreenValues) {
-                if (screen.equalsIgnoreCase(startupScreenSelectedValue)) {
-                    return 1;
-                }
-            }
+        if (saved != null) {
+            int index = indexOfIgnoreCase(titles, saved);
+            if (index >= 0 && index < fragments.length)
+                return fragments[index];
 
-            // Check for temperature actions
-            startupScreenValues = mContext.getResources().getStringArray(R.array.temperature_actions);
-            for (String screen : startupScreenValues) {
-                if (screen.equalsIgnoreCase(startupScreenSelectedValue)) {
-                    return 2;
-                }
-            }
+            // Titles of the dashboard/temperature pager pages open their parent screen
+            String parent = null;
+            if (indexOfIgnoreCase(mContext.getResources().getStringArray(R.array.dashboard_actions), saved) >= 0)
+                parent = getDefaultStartupScreen();
+            else if (indexOfIgnoreCase(mContext.getResources().getStringArray(R.array.temperature_actions), saved) >= 0)
+                parent = mContext.getString(R.string.title_temperature);
+            index = indexOfIgnoreCase(titles, parent);
+            if (index >= 0 && index < fragments.length)
+                return fragments[index];
 
-            //else, could not find startup screen
-            setStartupScreenIndex(DEFAULT_STARTUP_SCREEN);
-            return DEFAULT_STARTUP_SCREEN;
-        }
-    }
-
-    public void setStartupScreenIndex(int position) {
-        String[] startupScreenValues =
-                mContext.getResources().getStringArray(R.array.startup_actions);
-        String startupScreenValue;
-
-        try {
-            startupScreenValue = startupScreenValues[position];
-        } catch (IndexOutOfBoundsException e) {
-            e.printStackTrace();
-            startupScreenValue = startupScreenValues[DEFAULT_STARTUP_SCREEN];
+            // could not find startup screen
+            editor.putString(PREF_STARTUP_SCREEN, getDefaultStartupScreen()).apply();
         }
 
-        editor.putString(PREF_STARTUP_SCREEN, startupScreenValue).apply();
+        int index = indexOfIgnoreCase(titles, getDefaultStartupScreen());
+        return (index >= 0 && index < fragments.length) ? fragments[index] : "nl.hnogames.domoticz.fragments.Dashboard";
     }
 
     public String getStartupScreen() {
@@ -911,70 +897,63 @@ public class SharedPrefUtil {
         } else return null;
     }
 
+    /**
+     * Stored navigation selection restricted to titles that still exist in drawer_actions.
+     * Returns null when nothing is stored.
+     */
+    private Set<String> getValidNavigationSelections(String[] allNames) {
+        Set<String> selections = prefs.getStringSet(PREF_NAVIGATION_ITEMS, null);
+        if (selections == null)
+            return null;
+        Set<String> valid = new HashSet<>();
+        List<String> known = Arrays.asList(allNames);
+        for (String s : selections) {
+            if (known.contains(s))
+                valid.add(s);
+        }
+        if (valid.isEmpty() && !selections.isEmpty()) {
+            // nothing usable left (e.g. restored from an old backup), start over with all items
+            setNavigationDefaults();
+            return new HashSet<>(known);
+        }
+        return valid;
+    }
+
     public String[] getNavigationFragments() {
         if (!prefs.contains(PREF_NAVIGATION_ITEMS))
             setNavigationDefaults();
 
-        Set<String> selections = prefs.getStringSet(PREF_NAVIGATION_ITEMS, null);
         String[] allValues = mContext.getResources().getStringArray(R.array.drawer_fragments);
         String[] allNames = mContext.getResources().getStringArray(R.array.drawer_actions);
+        Set<String> selections = getValidNavigationSelections(allNames);
 
         if (selections == null)
             return allValues;
-        else {
-            String[] selectionValues = new String[selections.size()];
-            int i = 0;
-            int index = 0;
 
-            for (String v : allNames) {
-                for (String s : selections) {
-                    if (s.equals(v)) {
-                        selectionValues[i] = allValues[index];
-                        i++;
-                    }
-                }
-                index++;
-            }
-
-            return selectionValues;
+        List<String> result = new ArrayList<>();
+        for (int i = 0; i < allNames.length && i < allValues.length; i++) {
+            if (selections.contains(allNames[i]))
+                result.add(allValues[i]);
         }
+        return result.toArray(new String[0]);
     }
 
     public String[] getNavigationActions() {
         if (!prefs.contains(PREF_NAVIGATION_ITEMS))
             setNavigationDefaults();
 
-        try {
-            Set<String> selections = prefs.getStringSet(PREF_NAVIGATION_ITEMS, null);
-            String[] allNames = mContext.getResources().getStringArray(R.array.drawer_actions);
+        String[] allNames = mContext.getResources().getStringArray(R.array.drawer_actions);
+        Set<String> selections = getValidNavigationSelections(allNames);
 
-            if (selections == null) //default
-                return allNames;
-            else {
-                int i = 0;
-                String[] selectionValues = new String[selections.size()];
-                for (String v : allNames) {
-                    for (String s : selections) {
-                        if (s.equals(v)) {
-                            selectionValues[i] = v;
-                            i++;
-                        }
-                    }
-                }
+        if (selections == null) //default
+            return allNames;
 
-                if (i < selections.size()) {
-                    setNavigationDefaults();
-                    return getNavigationActions();
-                } else
-                    return selectionValues;
-            }
-        } catch (Exception ex) {
-            if (!UsefulBits.isEmpty(ex.getMessage()))
-                Log.e(TAG, ex.getMessage());
-            setNavigationDefaults();//try to correct the issue
+        List<String> result = new ArrayList<>();
+        for (String name : allNames) {
+            if (selections.contains(name))
+                result.add(name);
         }
-
-        return null; //failed, can't show the menu (can be a translation issue if this happens!!)
+        return result.toArray(new String[0]);
     }
 
     public void setNavigationDefaults() {
@@ -986,27 +965,20 @@ public class SharedPrefUtil {
     public String[] getNavigationIcons() {
         if (!prefs.contains(PREF_NAVIGATION_ITEMS)) setNavigationDefaults();
         TypedArray icons = mContext.getResources().obtainTypedArray(R.array.drawer_icons);
-        Set<String> selections = prefs.getStringSet(PREF_NAVIGATION_ITEMS, null);
         String[] allNames = mContext.getResources().getStringArray(R.array.drawer_actions);
+        Set<String> selections = getValidNavigationSelections(allNames);
 
-        if (selections != null) {
-            String[] selectedICONS = new String[selections.size()];
-            int iconIndex = 0;
-            int index = 0;
-            for (String v : allNames) {
-                for (String s : selections) {
-                    if (s.equals(v)) {
-                        selectedICONS[iconIndex] = icons.getString(index);
-                        iconIndex++;
-                    }
-                }
-                index++;
+        try {
+            if (selections == null)
+                return null;
+            List<String> result = new ArrayList<>();
+            for (int i = 0; i < allNames.length && i < icons.length(); i++) {
+                if (selections.contains(allNames[i]))
+                    result.add(icons.getString(i));
             }
+            return result.toArray(new String[0]);
+        } finally {
             icons.recycle();
-            return selectedICONS;
-        } else {
-            icons.recycle();
-            return null;
         }
     }
 

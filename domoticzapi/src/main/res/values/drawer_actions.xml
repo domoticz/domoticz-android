@@ -3,7 +3,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation"><!-- only temporarily to suppress the missing translations errors for now!! -->
 
     <string-array name="drawer_actions" translatable="false">
-        <item>@string/title_wizard</item>
         <item>@string/title_dashboard</item>
         <item>@string/title_scenes</item>
         <item>@string/title_switches</item>
@@ -21,7 +20,6 @@
     <string-array name="empty_array" translatable="false"></string-array>
 
     <string-array name="drawer_fragments" translatable="false">
-        <item>nl.hnogames.domoticz.fragments.Wizard</item>
         <item>nl.hnogames.domoticz.fragments.Dashboard</item>
         <item>nl.hnogames.domoticz.fragments.Scenes</item>
         <item>nl.hnogames.domoticz.fragments.Switches</item>
@@ -36,7 +34,6 @@
     </string-array>
 
     <array name="drawer_icons" translatable="false">
-        <item>gmd_build</item>
         <item>gmd_dashboard</item>
         <item>gmd_view_carousel</item>
         <item>gmd_lightbulb_outline</item>

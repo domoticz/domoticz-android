@@ -776,8 +776,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
 
 
     public void addFragmentStack(String fragment) {
-        int screenIndex = mSharedPrefs.getStartupScreenIndex();
-        if (fragment.equals(getResources().getStringArray(R.array.drawer_fragments)[screenIndex])) {
+        if (fragment.equals(mSharedPrefs.getStartupScreenFragment())) {
             stackFragments = new ArrayList<>();
             stackFragments.add(fragment);
         } else {
@@ -836,12 +835,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
     private void addFragment(boolean exception) {
         if (!exception) {
             if (!isFinishing()) {
-                try {
-                    changeFragment(getResources().getStringArray(R.array.drawer_fragments)[mSharedPrefs.getStartupScreenIndex()], true);
-                } catch (Exception ignored) {
-                    //get default screen (dashboard)
-                    changeFragment(getResources().getStringArray(R.array.drawer_fragments)[1], true);
-                }
+                changeFragment(mSharedPrefs.getStartupScreenFragment(), true);
             }
         } else {
             changeFragment("nl.hnogames.domoticz.fragments.Error", false);
@@ -1081,43 +1075,50 @@ public class MainActivity extends AppCompatPermissionsActivity {
         } catch (Exception ignored) {
         }
 
-        for (int i = 0; i < drawerActions.length; i++)
-            if (fragments[i].contains("fragments.Wizard"))
-                drawerItems.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
-        if (drawerItems.size() > 0)
-            drawerItems.add(new DividerDrawerItem());
+        // Groups are separated by dividers, but only between groups that actually have items
+        List<List<IDrawerItem>> groups = new ArrayList<>();
 
+        List<IDrawerItem> group = new ArrayList<>();
         for (int i = 0; i < drawerActions.length; i++)
             if (fragments[i].contains("fragments.Dashboard") ||
                     (fragments[i].contains("fragments.Switch") && (mConfigInfo != null && mConfigInfo.isEnableTabLights())) ||
                     (fragments[i].contains("fragments.Scene") && (mConfigInfo != null && mConfigInfo.isEnableTabScenes())))
-                drawerItems.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
-        drawerItems.add(new DividerDrawerItem());
+                group.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
+        groups.add(group);
 
+        group = new ArrayList<>();
         for (int i = 0; i < drawerActions.length; i++)
             if ((fragments[i].contains("fragments.Temperature") && (mConfigInfo != null && mConfigInfo.isEnableTabTemp())) ||
                     (fragments[i].contains("fragments.Weather") && (mConfigInfo != null && mConfigInfo.isEnableTabWeather())))
-                drawerItems.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
-        drawerItems.add(new DividerDrawerItem());
+                group.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
+        groups.add(group);
 
+        group = new ArrayList<>();
         for (int i = 0; i < drawerActions.length; i++) {
             if ((fragments[i].contains("fragments.Plans")) ||
                     (fragments[i].contains("fragments.Utilities") && (mConfigInfo != null && mConfigInfo.isEnableTabUtility())))
-                drawerItems.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
+                group.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
         }
+        groups.add(group);
 
+        group = new ArrayList<>();
         try {
             if (user != null && user.getRights() >= 2) {
                 for (int i = 0; i < drawerActions.length; i++) {
                     if (fragments[i].contains("fragments.Camera"))
-                        drawerItems.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
+                        group.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
                 }
-                //drawerItems.add(new DividerDrawerItem());
-                //for (int i = 0; i < drawerActions.length; i++)
-                //    if (fragments[i].contains("fragments.Logs") || fragments[i].contains("fragments.Events") || fragments[i].contains("fragments.UserVariables"))
-                //        drawerItems.add(createSecondaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
             }
         } catch (Exception ex) {
+        }
+        groups.add(group);
+
+        for (List<IDrawerItem> g : groups) {
+            if (g.isEmpty())
+                continue;
+            if (!drawerItems.isEmpty())
+                drawerItems.add(new DividerDrawerItem());
+            drawerItems.addAll(g);
         }
         return drawerItems;
     }

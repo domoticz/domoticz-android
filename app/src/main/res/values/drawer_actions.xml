@@ -38,7 +38,6 @@
     <string-array name="empty_array" translatable="false"></string-array>
 
     <string-array name="drawer_actions" translatable="false">
-        <item>@string/title_wizard</item>
         <item>@string/title_dashboard</item>
         <item>@string/title_switches</item>
         <item>@string/title_scenes</item>
@@ -50,7 +49,6 @@
     </string-array>
 
     <string-array name="drawer_fragments" translatable="false">
-        <item>nl.hnogames.domoticz.fragments.Wizard</item>
         <item>nl.hnogames.domoticz.fragments.Dashboard</item>
         <item>nl.hnogames.domoticz.fragments.Switches</item>
         <item>nl.hnogames.domoticz.fragments.Scenes</item>
@@ -62,7 +60,6 @@
     </string-array>
 
     <array name="drawer_icons" translatable="false">
-        <item>gmd_build</item>
         <item>gmd_dashboard</item>
         <item>gmd_lightbulb_outline</item>
         <item>gmd_view_carousel</item>
@@ -71,8 +68,5 @@
         <item>gmd_dvr</item>
         <item>gmd_location_city</item>
         <item>gmd_camera</item>
-        <item>gmd_bug_report</item>
-        <item>gmd_event</item>
-        <item>gmd_assignment</item>
     </array>
 </resources>
