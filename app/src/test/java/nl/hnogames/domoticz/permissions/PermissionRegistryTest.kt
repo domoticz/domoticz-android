@@ -1,0 +1,109 @@
+package nl.hnogames.domoticz.permissions
+
+import nl.hnogames.domoticz.permissions.PermissionRegistry.AUDIO
+import nl.hnogames.domoticz.permissions.PermissionRegistry.BACKGROUND
+import nl.hnogames.domoticz.permissions.PermissionRegistry.BT_CONNECT
+import nl.hnogames.domoticz.permissions.PermissionRegistry.BT_SCAN
+import nl.hnogames.domoticz.permissions.PermissionRegistry.CAMERA
+import nl.hnogames.domoticz.permissions.PermissionRegistry.COARSE
+import nl.hnogames.domoticz.permissions.PermissionRegistry.FINE
+import nl.hnogames.domoticz.permissions.PermissionRegistry.LOCAL_NETWORK
+import nl.hnogames.domoticz.permissions.PermissionRegistry.NOTIFICATIONS
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PermissionRegistryTest {
+    private fun spec(f: Feature, sdk: Int) = PermissionRegistry.specFor(f, sdk)
+
+    private fun eval(f: Feature, sdk: Int, granted: Set<String>, denied: Set<String> = emptySet()) =
+        PermissionRegistry.evaluate(spec(f, sdk), { it in granted }, { it in denied })
+
+    @Test
+    fun geofence_hasBackgroundFrom29() {
+        assertNull(spec(Feature.GEOFENCE, 26).background)
+        assertNull(spec(Feature.GEOFENCE, 28).background)
+        for (sdk in listOf(29, 30, 31, 33, 34, 37)) assertEquals(BACKGROUND, spec(Feature.GEOFENCE, sdk).background)
+        assertEquals(listOf(FINE, COARSE), spec(Feature.GEOFENCE, 26).foreground)
+        assertTrue(spec(Feature.GEOFENCE, 34).backgroundRequired)
+    }
+
+    @Test
+    fun bluetoothTrigger_needsConnectOnlyFrom31() {
+        for (sdk in listOf(26, 29, 30)) {
+            assertTrue(spec(Feature.BLUETOOTH_TRIGGER, sdk).foreground.isEmpty())
+            assertEquals(FeatureStatus.NOT_APPLICABLE, eval(Feature.BLUETOOTH_TRIGGER, sdk, emptySet()))
+        }
+        for (sdk in listOf(31, 33, 34, 37)) assertEquals(listOf(BT_CONNECT), spec(Feature.BLUETOOTH_TRIGGER, sdk).foreground)
+    }
+
+    @Test
+    fun beacon_scanAndLocationFrom31_locationBelow() {
+        assertEquals(listOf(FINE, COARSE), spec(Feature.BEACON, 30).foreground)
+        assertEquals(listOf(BT_SCAN, FINE, COARSE), spec(Feature.BEACON, 31).foreground)
+        assertTrue(spec(Feature.BEACON, 33).extras.contains(NOTIFICATIONS))
+        assertTrue(spec(Feature.BEACON, 32).extras.isEmpty())
+        assertFalse(spec(Feature.BEACON, 34).backgroundRequired)
+    }
+
+    @Test
+    fun notificationsAndLocalNetwork_onlyOnNewEnoughApi() {
+        assertEquals(FeatureStatus.NOT_APPLICABLE, eval(Feature.NOTIFICATIONS, 32, emptySet()))
+        assertEquals(listOf(NOTIFICATIONS), spec(Feature.NOTIFICATIONS, 33).foreground)
+        assertEquals(FeatureStatus.NOT_APPLICABLE, eval(Feature.LOCAL_NETWORK, 36, emptySet()))
+        assertEquals(listOf(LOCAL_NETWORK), spec(Feature.LOCAL_NETWORK, 37).foreground)
+    }
+
+    @Test
+    fun cameraAndSpeech_sameOnAllVersions() {
+        for (sdk in listOf(26, 29, 30, 31, 33, 34, 37)) {
+            assertEquals(listOf(CAMERA), spec(Feature.QR_SCAN, sdk).foreground)
+            assertEquals(listOf(AUDIO), spec(Feature.SPEECH, sdk).foreground)
+        }
+    }
+
+    @Test
+    fun status_askableThenPermanentlyDenied() {
+        assertEquals(FeatureStatus.ASKABLE, eval(Feature.QR_SCAN, 34, emptySet()))
+        assertEquals(FeatureStatus.PERMANENTLY_DENIED, eval(Feature.QR_SCAN, 34, emptySet(), setOf(CAMERA)))
+        assertEquals(FeatureStatus.GRANTED, eval(Feature.QR_SCAN, 34, setOf(CAMERA)))
+    }
+
+    @Test
+    fun status_approximateLocationIsPartial() {
+        assertEquals(FeatureStatus.PARTIAL, eval(Feature.GEOFENCE, 34, setOf(COARSE)))
+        assertFalse(FeatureStatus.PARTIAL.isUsable)
+    }
+
+    @Test
+    fun status_geofenceNeedsBackgroundOn29Plus_notBelow() {
+        val fg = setOf(FINE, COARSE)
+        assertEquals(FeatureStatus.GRANTED, eval(Feature.GEOFENCE, 28, fg))
+        assertEquals(FeatureStatus.PARTIAL, eval(Feature.GEOFENCE, 29, fg))
+        assertEquals(FeatureStatus.GRANTED, eval(Feature.GEOFENCE, 29, fg + BACKGROUND))
+    }
+
+    @Test
+    fun status_optionalBackgroundDoesNotBlock() {
+        val granted = setOf(FINE, COARSE)
+        assertEquals(FeatureStatus.GRANTED, eval(Feature.LOCAL_SSID, 34, granted))
+        assertTrue(PermissionRegistry.backgroundMissing(spec(Feature.LOCAL_SSID, 34)) { it in granted })
+        assertFalse(PermissionRegistry.backgroundMissing(spec(Feature.LOCAL_SSID, 28)) { it in granted })
+    }
+
+    @Test
+    fun status_fineOnlyIsEnoughWithoutCoarse() {
+        assertEquals(FeatureStatus.GRANTED, eval(Feature.LOCAL_SSID, 34, setOf(FINE)))
+    }
+
+    @Test
+    fun everyFeatureHasSpecOnEveryApi() {
+        for (f in Feature.values()) for (sdk in listOf(26, 29, 30, 31, 33, 34, 37)) {
+            val s = spec(f, sdk)
+            assertEquals(f, s.feature)
+            if (s.background != null) assertTrue(s.disclosure != 0)
+        }
+    }
+}
