@@ -22,6 +22,8 @@ import nl.hnogames.domoticz.service.GeofenceBroadcastReceiver;
 
 public class GeoUtils {
     public static boolean geofencesAlreadyRegistered = false;
+    /** Last geofence registration error (null when the last attempt succeeded); readable by the UI. */
+    public static volatile String lastGeofenceError = null;
     private final Context mContext;
     private final Activity mActivity;
 
@@ -57,10 +59,22 @@ public class GeoUtils {
                 if (mGeofenceList != null && mGeofenceList.size() > 0) {
                     if (ActivityCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
                         return;
+                    if (!PermissionsUtil.canAccessBackgroundLocation(mContext))
+                        Log.w("GeoUtils", "Background location not granted; geofence events may not be delivered");
                     Log.i("GeoUtils", "Starting Geofences");
                     if (mGeofencingClient != null) {
                         RemoveGeofences();//clear existing ones
-                        mGeofencingClient.addGeofences(getGeofencingRequest(mGeofenceList), getGeofencePendingIntent());
+                        try {
+                            mGeofencingClient.addGeofences(getGeofencingRequest(mGeofenceList), getGeofencePendingIntent())
+                                    .addOnSuccessListener(v -> lastGeofenceError = null)
+                                    .addOnFailureListener(e -> {
+                                        lastGeofenceError = String.valueOf(e.getMessage());
+                                        Log.e("GeoUtils", "Adding geofences failed: " + e.getMessage());
+                                    });
+                        } catch (SecurityException e) {
+                            lastGeofenceError = String.valueOf(e.getMessage());
+                            Log.e("GeoUtils", "Adding geofences not permitted: " + e.getMessage());
+                        }
                     }
                 }
             }
