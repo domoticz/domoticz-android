@@ -806,4 +806,15 @@
     <string name="perm_local_network_title">Lokaal netwerk</string>
     <string name="perm_local_network_why">Nodig om verbinding te maken met een Domoticz-server op je lokale netwerk.</string>
     <string name="perm_local_network_denied">Zonder dit kan de app servers op je lokale netwerk niet bereiken.</string>
+    <string name="perm_continue">Doorgaan</string>
+    <string name="perm_not_now">Niet nu</string>
+    <string name="perm_no_thanks">Nee, bedankt</string>
+    <string name="perm_open_settings">Instellingen openen</string>
+    <string name="perm_precise_title">Nauwkeurige locatie nodig</string>
+    <string name="perm_precise_note">Je hebt alleen geschatte locatie toegestaan. Deze functie heeft nauwkeurige locatie nodig, sta dit toe in de volgende stap.</string>
+    <string name="perm_settings_note">Je hebt deze toestemming eerder geweigerd, daarom vraagt Android er niet opnieuw naar. Je kunt het toestaan in de app-instellingen.</string>
+    <string name="perm_bg_title">Locatietoegang altijd</string>
+    <string name="perm_bg_settings_note">Hierna worden de instellingen geopend. Open Rechten, dan Locatie en kies \"%1$s\".</string>
+    <string name="perm_bg_denied_required">Als je nee kiest, blijft deze functie uit.</string>
+    <string name="perm_bg_denied_optional">Als je nee kiest, werkt dit alleen terwijl de app open is.</string>
 </resources>

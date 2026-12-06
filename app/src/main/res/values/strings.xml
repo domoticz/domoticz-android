@@ -921,4 +921,15 @@
     <string name="perm_local_network_title">Local network</string>
     <string name="perm_local_network_why">Needed to connect to a Domoticz server on your local network.</string>
     <string name="perm_local_network_denied">Without it the app cannot reach servers on your local network.</string>
+    <string name="perm_continue">Continue</string>
+    <string name="perm_not_now">Not now</string>
+    <string name="perm_no_thanks">No thanks</string>
+    <string name="perm_open_settings">Open settings</string>
+    <string name="perm_precise_title">Precise location needed</string>
+    <string name="perm_precise_note">You only allowed approximate location. This feature needs precise location, please allow it in the next step.</string>
+    <string name="perm_settings_note">You denied this permission before, so Android will not ask again. You can allow it in the app settings.</string>
+    <string name="perm_bg_title">Location access all the time</string>
+    <string name="perm_bg_settings_note">Settings opens next. Open Permissions, then Location, and choose \"%1$s\".</string>
+    <string name="perm_bg_denied_required">If you choose no, this feature stays off.</string>
+    <string name="perm_bg_denied_optional">If you choose no, this only works while the app is open.</string>
 </resources>
