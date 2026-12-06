@@ -9,6 +9,8 @@ buildscript {
     //noinspection GroovyAssignabilityCheck
     dependencies {
         classpath 'com.android.tools.build:gradle:9.2.1'
+        // Overrides the Kotlin Gradle plugin version bundled with AGP 9 (deps ship Kotlin 2.4 metadata)
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20'
         classpath 'com.google.gms:google-services:4.4.4'
         classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.7'
     }

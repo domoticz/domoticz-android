@@ -110,6 +110,13 @@ android {
     }
 }
 
+// Kotlin support comes from AGP 9's built-in Kotlin (no kotlin-android plugin needed)
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 repositories {
     // Ensure common repositories are available at module level as well
     google()
