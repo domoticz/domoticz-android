@@ -989,12 +989,11 @@ public class MainActivity extends AppCompatPermissionsActivity {
     }
 
     private void setupMobileDevice() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (!PermissionsUtil.canAccessDeviceState(this))
-                permissionHelper.request(PermissionsUtil.INITIAL_DEVICE_PERMS);
-            else if (mSharedPrefs.hasFirebaseConfig())
-                GetFirebaseToken();
-        }
+        // READ_PHONE_STATE is only needed for the legacy device id (API <= 28); never gate push on it
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && !PermissionsUtil.canAccessDeviceState(this))
+            permissionHelper.request(PermissionsUtil.INITIAL_DEVICE_PERMS);
+        if (mSharedPrefs.hasFirebaseConfig())
+            GetFirebaseToken();
     }
 
     private void GetFirebaseToken() {
