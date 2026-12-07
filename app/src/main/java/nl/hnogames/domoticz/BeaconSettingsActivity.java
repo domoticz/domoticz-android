@@ -2,12 +2,9 @@
 package nl.hnogames.domoticz;
 
 import nl.hnogames.domoticz.utils.InsetsUtil;
-import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.text.InputType;
-import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -20,35 +17,35 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.afollestad.materialdialogs.DialogAction;
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionHelper;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 
 import nl.hnogames.domoticz.adapters.BeaconAdapter;
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.containers.BeaconInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.BeaconClickListener;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.ui.AddBeaconDialog;
 import nl.hnogames.domoticz.ui.SwitchDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 
-public class BeaconSettingsActivity extends AppCompatPermissionsActivity implements BeaconClickListener {
+public class BeaconSettingsActivity extends AppCompatAssistActivity implements BeaconClickListener {
     boolean result = false;
     private SharedPrefUtil mSharedPrefs;
     private CoordinatorLayout coordinatorLayout;
     private ArrayList<BeaconInfo> beaconList;
     private nl.hnogames.domoticz.adapters.BeaconAdapter adapter;
-    private PermissionHelper permissionHelper;
+    private PermissionManager permissionManager;
     private BeaconAdapter mBeaconAdapter;
     private Toolbar toolbar;
 
@@ -58,8 +55,11 @@ public class BeaconSettingsActivity extends AppCompatPermissionsActivity impleme
 
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
-        permissionHelper = PermissionHelper.getInstance(this);
         super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forActivity(this, (feature, granted) -> {
+            if (granted && feature == Feature.BEACON)
+                showBeacons();
+        });
 
         setContentView(R.layout.activity_beacon_settings);
 
@@ -324,16 +324,11 @@ public class BeaconSettingsActivity extends AppCompatPermissionsActivity impleme
             finish();
             return true;
         } else if (itemId == R.id.action_beacon_show) {
-            if (PermissionsUtil.canAccessBluetooth(this) && PermissionsUtil.canAccessLocation(this)) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    if (PermissionsUtil.canAccessBackgroundLocation(this))
-                        showBeacons();
-                    else
-                        permissionHelper.request(PermissionsUtil.BACKGROUND_LOCATION_PERMS);
-                } else
-                    showBeacons();
-            } else
-                permissionHelper.request(PermissionsUtil.INITIAL_BEACON_PERMS);
+            // Showing the nearby beacons is a foreground scan: no background location needed
+            if (PermissionGate.hasForeground(this, Feature.BEACON))
+                showBeacons();
+            else
+                permissionManager.request(Feature.BEACON, false);
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -344,25 +339,5 @@ public class BeaconSettingsActivity extends AppCompatPermissionsActivity impleme
         mSharedPrefs.saveBeaconList(beaconList);
         adapter.data = beaconList;
         adapter.notifyDataSetChanged();
-    }
-
-    /* Called when the second activity's finishes */
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        permissionHelper.onActivityForResult(requestCode);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (PermissionsUtil.canAccessBluetooth(this) && PermissionsUtil.canAccessLocation(this)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                if (PermissionsUtil.canAccessBackgroundLocation(this))
-                    showBeacons();
-                else
-                    permissionHelper.request(PermissionsUtil.BACKGROUND_LOCATION_PERMS);
-            } else
-                showBeacons();
-        }
     }
 }

@@ -44,7 +44,6 @@ import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionHelper;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.HashSet;
@@ -71,7 +70,9 @@ import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.service.WifiReceiver;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.ui.SimpleTextDialog;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
@@ -90,7 +91,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
     private SharedPrefUtil mSharedPrefs;
     private Context mContext;
     private ConfigInfo mConfigInfo;
-    private PermissionHelper permissionHelper;
+    private PermissionManager permissionManager;
     private String filter;
     private SearchView searchViewAction;
 
@@ -122,7 +123,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         // Load the preferences from an XML resource
         setHasOptionsMenu(true);
         addPreferencesFromResource(R.xml.preferences);
-        permissionHelper = PermissionHelper.getInstance(getActivity());
+        permissionManager = PermissionManager.forFragment(this, this::onPermissionResult);
 
         mContext = getActivity();
         mSharedPrefs = new SharedPrefUtil(mContext);
@@ -451,7 +452,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (PermissionsSettings != null)
             PermissionsSettings.setOnPreferenceClickListener(preference -> {
-                permissionHelper.openSettingsScreen();
+                PermissionManager.openAppSettings(mContext);
                 return true;
             });
 
@@ -608,6 +609,10 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_bluetooth));
                     return false;
                 }
+                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.BLUETOOTH_TRIGGER)) {
+                    permissionManager.request(Feature.BLUETOOTH_TRIGGER);
+                    return false;
+                }
                 return true;
             });
 
@@ -618,14 +623,12 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     return false;
                 }
 
-                WorkManager.getInstance(mContext).cancelAllWorkByTag(WifiReceiver.workTag);
-                WorkManager.getInstance(mContext).cancelAllWorkByTag(WifiReceiverManager.workTag);
-                if (((boolean) newValue)) {
-                    WorkManager.getInstance(mContext).enqueue(new OneTimeWorkRequest
-                            .Builder(WifiReceiverManager.class)
-                            .addTag(WifiReceiverManager.workTag)
-                            .build());
+                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.WIFI_TRIGGER)) {
+                    // Switched on once the permissions are granted (see onPermissionResult)
+                    permissionManager.request(Feature.WIFI_TRIGGER);
+                    return false;
                 }
+                applyWifiTrigger((boolean) newValue);
                 return true;
             });
 
@@ -636,18 +639,11 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     return false;
                 }
 
-                if (!((boolean) newValue))
-                    AppController.getInstance().StopBeaconScanning();
-                else if (!PermissionsUtil.canStartBeaconScanning(getActivity())) {
-                    // scanning starts on the next resume once the permissions are granted
-                    permissionHelper.request(PermissionsUtil.INITIAL_BEACON_PERMS);
-                } else {
-                    try {
-                        AppController.getInstance().StartBeaconScanning();
-                    } catch (RemoteException e) {
-                        e.printStackTrace();
-                    }
+                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.BEACON)) {
+                    permissionManager.request(Feature.BEACON, false);
+                    return false;
                 }
+                applyBeacon((boolean) newValue);
                 return true;
             });
 
@@ -870,9 +866,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                         return false;
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        if (!PermissionsUtil.canAccessFingerprint(mContext)) {
-                            permissionHelper.request(PermissionsUtil.INITIAL_FINGERPRINT_PERMS);
-                        } else {
+                        {
                             BiometricManager biometricManager = BiometricManager.from(mContext);
                             if (biometricManager.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS) {
                                 new MaterialDialog.Builder(mContext)
@@ -896,6 +890,68 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 }
                 return false;
             });
+    }
+
+    private void applyWifiTrigger(boolean enabled) {
+        WorkManager.getInstance(mContext).cancelAllWorkByTag(WifiReceiver.workTag);
+        WorkManager.getInstance(mContext).cancelAllWorkByTag(WifiReceiverManager.workTag);
+        if (enabled) {
+            WorkManager.getInstance(mContext).enqueue(new OneTimeWorkRequest
+                    .Builder(WifiReceiverManager.class)
+                    .addTag(WifiReceiverManager.workTag)
+                    .build());
+        }
+    }
+
+    private void applyBeacon(boolean enabled) {
+        if (!enabled) {
+            AppController.getInstance().StopBeaconScanning();
+            return;
+        }
+        try {
+            AppController.getInstance().StartBeaconScanning();
+        } catch (RemoteException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /** Result of the permission flow started from a switch: the switch is turned on only when granted. */
+    private void onPermissionResult(Feature feature, boolean granted) {
+        String key = null;
+        switch (feature) {
+            case WIFI_TRIGGER:
+                key = "enableWifi";
+                break;
+            case BLUETOOTH_TRIGGER:
+                key = "enableBluetooth";
+                break;
+            case BEACON:
+                key = "enableBeacon";
+                break;
+            default:
+                break;
+        }
+        if (key == null)
+            return;
+        SwitchPreference pref = findPreference(key);
+        if (!granted) {
+            if (pref != null)
+                pref.setChecked(false);
+            showSnackbar(getString(PermissionGate.spec(feature).getIfDenied()));
+            return;
+        }
+        if (pref != null)
+            pref.setChecked(true);
+        switch (feature) {
+            case WIFI_TRIGGER:
+                applyWifiTrigger(true);
+                break;
+            case BEACON:
+                applyBeacon(true);
+                break;
+            default:
+                break;
+        }
     }
 
     private void GetVersion() {
@@ -989,35 +1045,16 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         androidx.preference.Preference exportButton = findPreference("export_settings");
         androidx.preference.Preference importButton = findPreference("import_settings");
 
+        // Both use the system file picker, no storage permission needed
         if (exportButton != null)
             exportButton.setOnPreferenceClickListener(preference -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    ((SettingsActivity) getActivity()).exportSettings();
-                } else {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        if (!PermissionsUtil.canAccessStorage(mContext)) {
-                            permissionHelper.request(PermissionsUtil.INITIAL_STORAGE_PERMS);
-                        } else
-                            ((SettingsActivity) getActivity()).exportSettings();
-                    } else
-                        ((SettingsActivity) getActivity()).exportSettings();
-                }
+                ((SettingsActivity) getActivity()).exportSettings();
                 return false;
             });
 
         if (importButton != null)
             importButton.setOnPreferenceClickListener(preference -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    ((SettingsActivity) getActivity()).importSettings();
-                } else {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        if (!PermissionsUtil.canAccessStorage(mContext)) {
-                            permissionHelper.request(PermissionsUtil.INITIAL_STORAGE_PERMS);
-                        } else
-                            ((SettingsActivity) getActivity()).importSettings();
-                    } else
-                        ((SettingsActivity) getActivity()).importSettings();
-                }
+                ((SettingsActivity) getActivity()).importSettings();
                 return false;
             });
     }

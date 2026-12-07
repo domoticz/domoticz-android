@@ -6,6 +6,8 @@ import android.service.quicksettings.TileService;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.app.AppController;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.TilePermissions;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -26,6 +28,9 @@ public class BeaconTileService extends TileService {
                 return;
             }
         }
+
+        if (isEnabled && !TilePermissions.ensure(this, Feature.BEACON))
+            return;
 
         mSharedPrefUtil.setBeaconEnabled(isEnabled);
         if (!isEnabled)

@@ -1,19 +1,18 @@
 package nl.hnogames.domoticz.service;
 
-import android.Manifest;
 import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 
-import androidx.core.app.ActivityCompat;
 
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.BluetoothInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
@@ -40,10 +39,9 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
         if (!mSharedPrefs.isBluetoothEnabled())
             return;
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-                && ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+        // Permission revoked while the feature is on: paused, resumes once granted again
+        if (!PermissionGate.isUsable(context, Feature.BLUETOOTH_TRIGGER))
             return;
-        }
 
         List<BluetoothInfo> connectedDevices = mSharedPrefs.getBluetoothList();
         if (connectedDevices == null)

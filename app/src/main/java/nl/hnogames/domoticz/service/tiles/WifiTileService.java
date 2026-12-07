@@ -8,6 +8,8 @@ import androidx.work.WorkManager;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.app.AppController;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.TilePermissions;
 import nl.hnogames.domoticz.service.WifiReceiver;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -30,6 +32,9 @@ public class WifiTileService extends TileService {
                 return;
             }
         }
+
+        if (isEnabled && !TilePermissions.ensure(this, Feature.WIFI_TRIGGER))
+            return;
 
         mSharedPrefUtil.setWifiEnabled(isEnabled);
         WorkManager.getInstance(this).cancelAllWorkByTag(WifiReceiver.workTag);

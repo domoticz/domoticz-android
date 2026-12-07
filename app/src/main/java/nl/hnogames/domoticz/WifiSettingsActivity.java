@@ -1,40 +1,34 @@
 
 package nl.hnogames.domoticz;
 
-import android.Manifest;
 import android.app.AlertDialog;
-import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.ListView;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
-import androidx.core.app.ActivityCompat;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionHelper;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import nl.hnogames.domoticz.adapters.WifiAdapter;
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.containers.WifiInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.WifiClickListener;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.ui.SwitchDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -42,13 +36,13 @@ import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 
 
-public class WifiSettingsActivity extends AppCompatPermissionsActivity implements WifiClickListener {
+public class WifiSettingsActivity extends AppCompatAssistActivity implements WifiClickListener {
     boolean result = false;
     private SharedPrefUtil mSharedPrefs;
     private CoordinatorLayout coordinatorLayout;
     private ArrayList<WifiInfo> WifiList;
     private WifiManager wifiManager;
-    private PermissionHelper permissionHelper;
+    private PermissionManager permissionManager;
     private WifiAdapter adapter;
     private Toolbar toolbar;
     private SwitchMaterial notificationSwitch;
@@ -59,8 +53,11 @@ public class WifiSettingsActivity extends AppCompatPermissionsActivity implement
 
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
-        permissionHelper = PermissionHelper.getInstance(this);
         super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forActivity(this, (feature, granted) -> {
+            if (granted && feature == Feature.WIFI_TRIGGER)
+                showWifiList();
+        });
 
         setContentView(R.layout.activity_wifi_settings);
 
@@ -87,8 +84,10 @@ public class WifiSettingsActivity extends AppCompatPermissionsActivity implement
     }
 
     private void showWifiList() {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-            permissionHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
+        // Listing the nearby networks only needs location while the app is open; background access is
+        // asked separately (and optionally) when the Wi-Fi trigger is switched on.
+        if (!PermissionGate.hasForeground(this, Feature.WIFI_TRIGGER))
+            permissionManager.request(Feature.WIFI_TRIGGER, false);
         else {
             if (wifiManager == null) {
                 return;
@@ -334,11 +333,7 @@ public class WifiSettingsActivity extends AppCompatPermissionsActivity implement
             finish();
             return true;
         } else if (itemId == R.id.action_bluetooth_show) {
-            if (PermissionsUtil.canAccessLocation(this)) {
-                showWifiList();
-            } else {
-                permissionHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
-            }
+            showWifiList();
             return true;
         }
 
@@ -350,19 +345,5 @@ public class WifiSettingsActivity extends AppCompatPermissionsActivity implement
         mSharedPrefs.saveWifiList(WifiList);
         adapter.data = WifiList;
         adapter.notifyDataSetChanged();
-    }
-
-    /* Called when the second activity's finishes */
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        permissionHelper.onActivityForResult(requestCode);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (PermissionsUtil.canAccessLocation(this)) {
-            showWifiList();
-        }
     }
 }

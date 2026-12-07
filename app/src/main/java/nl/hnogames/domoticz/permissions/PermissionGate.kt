@@ -38,6 +38,11 @@ object PermissionGate {
     @JvmStatic
     fun isUsable(context: Context, feature: Feature): Boolean = status(context, feature).isUsable
 
+    /** True when every required foreground permission of the feature is granted (background is not looked at). */
+    @JvmStatic
+    fun hasForeground(context: Context, feature: Feature): Boolean =
+        spec(feature).requiredForeground.all { isGranted(context, it) }
+
     /** True when background location applies to the feature and is not granted (yet). */
     @JvmStatic
     fun isBackgroundMissing(context: Context, feature: Feature): Boolean =

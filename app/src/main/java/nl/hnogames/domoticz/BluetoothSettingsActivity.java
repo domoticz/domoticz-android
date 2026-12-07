@@ -4,34 +4,31 @@ package nl.hnogames.domoticz;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
-import android.content.Intent;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.ListView;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionHelper;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.containers.BluetoothInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.BluetoothClickListener;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.ui.SwitchDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -39,13 +36,13 @@ import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 
 
-public class BluetoothSettingsActivity extends AppCompatPermissionsActivity implements BluetoothClickListener {
+public class BluetoothSettingsActivity extends AppCompatAssistActivity implements BluetoothClickListener {
     boolean result = false;
     private SharedPrefUtil mSharedPrefs;
     private CoordinatorLayout coordinatorLayout;
     private ArrayList<BluetoothInfo> BluetoothList;
     private nl.hnogames.domoticz.adapters.BluetoothAdapter adapter;
-    private PermissionHelper permissionHelper;
+    private PermissionManager permissionManager;
     private BluetoothAdapter mBluetoothAdapter;
     private SwitchMaterial switch_notifications_button;
     private Toolbar toolbar;
@@ -56,8 +53,11 @@ public class BluetoothSettingsActivity extends AppCompatPermissionsActivity impl
 
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
-        permissionHelper = PermissionHelper.getInstance(this);
         super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forActivity(this, (feature, granted) -> {
+            if (granted && feature == Feature.BLUETOOTH_TRIGGER)
+                showPairedDevices();
+        });
 
         setContentView(R.layout.activity_bluetooth_settings);
 
@@ -311,10 +311,10 @@ public class BluetoothSettingsActivity extends AppCompatPermissionsActivity impl
             finish();
             return true;
         } else if (itemId == R.id.action_bluetooth_show) {
-            if (PermissionsUtil.canAccessBluetooth(this)) {
+            if (PermissionGate.isUsable(this, Feature.BLUETOOTH_TRIGGER)) {
                 showPairedDevices();
             } else {
-                permissionHelper.request(PermissionsUtil.INITIAL_BLUETOOTH_PERMS);
+                permissionManager.request(Feature.BLUETOOTH_TRIGGER);
             }
             return true;
         }
@@ -327,19 +327,5 @@ public class BluetoothSettingsActivity extends AppCompatPermissionsActivity impl
         mSharedPrefs.saveBluetoothList(BluetoothList);
         adapter.data = BluetoothList;
         adapter.notifyDataSetChanged();
-    }
-
-    /* Called when the second activity's finishes */
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        permissionHelper.onActivityForResult(requestCode);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (PermissionsUtil.canAccessBluetooth(this)) {
-            showPairedDevices();
-        }
     }
 }

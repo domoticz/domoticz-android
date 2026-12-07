@@ -65,7 +65,8 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -196,7 +197,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     }
 
     public void StartBeaconScanning() throws RemoteException {
-        if (!PermissionsUtil.canStartBeaconScanning(this)) {
+        if (!PermissionGate.isUsable(this, Feature.BEACON)) {
             Log.w("BeaconManager", "Missing location/bluetooth scan permission, not starting beacon scanning");
             return;
         }
@@ -559,7 +560,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         public void onActivityResumed(@NonNull Activity activity) {
             // A resumed activity means the app is in the foreground and may start the foreground service
             if (!beaconScanningStarted && mSharedPrefs != null && mSharedPrefs.isBeaconEnabled()
-                    && PermissionsUtil.canStartBeaconScanning(AppController.this)) {
+                    && PermissionGate.isUsable(AppController.this, Feature.BEACON)) {
                 try {
                     StartBeaconScanning();
                 } catch (RemoteException e) {

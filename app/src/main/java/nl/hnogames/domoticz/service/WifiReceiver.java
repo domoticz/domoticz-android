@@ -1,12 +1,9 @@
 package nl.hnogames.domoticz.service;
 
-import android.Manifest;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
-import androidx.core.app.ActivityCompat;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
@@ -17,6 +14,8 @@ import java.util.Date;
 import java.util.List;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.containers.WifiInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
@@ -59,7 +58,9 @@ public class WifiReceiver extends Worker {
             return Result.success();
         }
 
-        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        // Permission revoked while the feature is on: paused, resumes once granted again
+        if (!PermissionGate.isUsable(context, Feature.WIFI_TRIGGER)) {
+            Log.i("WiseFyReceiver", "Wi-Fi trigger paused: location permission missing");
             return Result.success();
         }
 
