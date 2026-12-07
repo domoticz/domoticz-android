@@ -19,8 +19,6 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 
 import com.afollestad.materialdialogs.DialogAction;
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionFragmentHelper;
-import com.fastaccess.permission.base.callback.OnPermissionCallback;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.common.reflect.TypeToken;
 import com.rubengees.easyheaderfooteradapter.EasyHeaderFooterAdapter;
@@ -52,7 +50,6 @@ import nl.hnogames.domoticz.ui.SunriseInfoDialog;
 import nl.hnogames.domoticz.ui.TemperatureDialog;
 import nl.hnogames.domoticz.ui.WWColorPickerDialog;
 import nl.hnogames.domoticz.utils.CameraUtil;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -67,7 +64,7 @@ import nl.hnogames.domoticzapi.Interfaces.SunRiseReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Dashboard extends DomoticzDashboardFragment implements DomoticzFragmentListener,
-        switchesClickListener, OnPermissionCallback {
+        switchesClickListener {
 
     public static final String PERMANENT_OVERRIDE = "PermanentOverride";
     public static final String AUTO = "Auto";
@@ -83,7 +80,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     private String filter = "";
     private ItemTouchHelper mItemTouchHelper;
     private boolean itemDecorationAdded = false;
-    private PermissionFragmentHelper permissionFragmentHelper;
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
@@ -96,7 +92,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         super.onAttach(context);
         onAttachFragment(this);
         mContext = context;
-        permissionFragmentHelper = PermissionFragmentHelper.getInstance(this);
         setActionbar(getString(R.string.title_dashboard));
         setSortFab(true);
     }
@@ -1287,56 +1282,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
-    @Override
-    public void onPermissionDeclined(@NonNull String[] permissionName) {
-        Log.i("onPermissionDeclined", "Permission(s) " + Arrays.toString(permissionName) + " Declined");
-        String[] neededPermission = PermissionFragmentHelper.declinedPermissions(this, PermissionsUtil.INITIAL_STORAGE_PERMS);
-        StringBuilder builder = new StringBuilder(neededPermission.length);
-        for (String permission : neededPermission) {
-            builder.append(permission).append("\n");
-        }
-        AlertDialog alert = PermissionsUtil.getAlertDialog(getActivity(), permissionFragmentHelper, getActivity().getString(R.string.permission_title),
-                getActivity().getString(R.string.permission_desc_storage), neededPermission);
-        if (!alert.isShowing()) {
-            alert.show();
-        }
-    }
-
-    @Override
-    public void onPermissionPreGranted(@NonNull String permissionsName) {
-        Log.i("onPermissionPreGranted", "Permission( " + permissionsName + " ) preGranted");
-    }
-
-    @Override
-    public void onPermissionNeedExplanation(@NonNull String permissionName) {
-        Log.i("NeedExplanation", "Permission( " + permissionName + " ) needs Explanation");
-    }
-
-    @Override
-    public void onPermissionReallyDeclined(@NonNull String permissionName) {
-        Log.i("ReallyDeclined", "Permission " + permissionName + " can only be granted from settingsScreen");
-    }
-
-    @Override
-    public void onNoPermissionNeeded() {
-        Log.i("onNoPermissionNeeded", "Permission(s) not needed");
-    }
-
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        permissionFragmentHelper.onActivityForResult(requestCode);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        permissionFragmentHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-    }
-
     private void processPlans(ArrayList<PlanInfo> plans) {
         if (plans == null)
             return;

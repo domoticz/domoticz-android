@@ -6,12 +6,12 @@ import android.os.Bundle;
 import androidx.appcompat.widget.Toolbar;
 
 
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.fragments.UserVariables;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
-public class UserVariablesActivity extends AppCompatPermissionsActivity {
+public class UserVariablesActivity extends AppCompatAssistActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

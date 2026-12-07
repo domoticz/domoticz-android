@@ -22,8 +22,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.ItemTouchHelper;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionFragmentHelper;
-import com.fastaccess.permission.base.callback.OnPermissionCallback;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.common.reflect.TypeToken;
 import com.skydoves.colorpickerview.ColorPickerDialog;
@@ -52,7 +50,6 @@ import nl.hnogames.domoticz.ui.SwitchLogInfoDialog;
 import nl.hnogames.domoticz.ui.SwitchTimerInfoDialog;
 import nl.hnogames.domoticz.ui.WWColorPickerDialog;
 import nl.hnogames.domoticz.utils.CameraUtil;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -69,7 +66,7 @@ import nl.hnogames.domoticzapi.Interfaces.SwitchTimerReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Switches extends DomoticzRecyclerFragment implements DomoticzFragmentListener,
-        switchesClickListener, OnPermissionCallback {
+        switchesClickListener {
 
     @SuppressWarnings("unused")
     private static final String TAG = Switches.class.getSimpleName();
@@ -83,7 +80,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     private LinearLayout lExtraPanel = null;
     private Animation animShow, animHide;
     private ItemTouchHelper mItemTouchHelper;
-    private PermissionFragmentHelper permissionFragmentHelper;
 
     @Override
     public void onConnectionFailed() {
@@ -110,7 +106,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         mContext = context;
         initAnimation();
         setActionbar(getString(R.string.title_switches));
-        permissionFragmentHelper = PermissionFragmentHelper.getInstance(this);
         setSortFab(true);
     }
 
@@ -1204,56 +1199,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
-    @Override
-    public void onPermissionDeclined(@NonNull String[] permissionName) {
-        Log.i("onPermissionDeclined", "Permission(s) " + Arrays.toString(permissionName) + " Declined");
-        String[] neededPermission = PermissionFragmentHelper.declinedPermissions(this, PermissionsUtil.INITIAL_STORAGE_PERMS);
-        StringBuilder builder = new StringBuilder(neededPermission.length);
-        for (String permission : neededPermission) {
-            builder.append(permission).append("\n");
-        }
-        AlertDialog alert = PermissionsUtil.getAlertDialog(getActivity(), permissionFragmentHelper, getActivity().getString(R.string.permission_title),
-                getActivity().getString(R.string.permission_desc_storage), neededPermission);
-        if (!alert.isShowing()) {
-            alert.show();
-        }
-    }
-
-    @Override
-    public void onPermissionPreGranted(@NonNull String permissionsName) {
-        Log.i("onPermissionPreGranted", "Permission( " + permissionsName + " ) preGranted");
-    }
-
-    @Override
-    public void onPermissionNeedExplanation(@NonNull String permissionName) {
-        Log.i("NeedExplanation", "Permission( " + permissionName + " ) needs Explanation");
-    }
-
-    @Override
-    public void onPermissionReallyDeclined(@NonNull String permissionName) {
-        Log.i("ReallyDeclined", "Permission " + permissionName + " can only be granted from settingsScreen");
-    }
-
-    @Override
-    public void onNoPermissionNeeded() {
-        Log.i("onNoPermissionNeeded", "Permission(s) not needed");
-    }
-
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        permissionFragmentHelper.onActivityForResult(requestCode);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        permissionFragmentHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-    }
-
     public void GetSwitches() {
         SerializableManager.readSerializedObject(mContext, "Switches", new TypeToken<ArrayList<DevicesInfo>>() {
         }.getType(), (SerializableManager.JsonCacheCallback<ArrayList<DevicesInfo>>) switches -> {

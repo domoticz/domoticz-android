@@ -9,13 +9,13 @@ import android.view.MenuItem;
 import androidx.appcompat.widget.Toolbar;
 
 
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.preference.PreferenceFragment;
 import nl.hnogames.domoticz.ui.ScoopSettingsActivity;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
-public class SettingsActivity extends AppCompatPermissionsActivity {
+public class SettingsActivity extends AppCompatAssistActivity {
     private final int THEME_CHANGED = 555;
     private final int EXPORT_SETTINGS = 666;
     private final int IMPORT_SETTINGS = 777;

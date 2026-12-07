@@ -6,12 +6,12 @@ import android.os.Bundle;
 import androidx.appcompat.widget.Toolbar;
 
 
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.fragments.NotificationHistory;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
-public class NotificationHistoryActivity extends AppCompatPermissionsActivity {
+public class NotificationHistoryActivity extends AppCompatAssistActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

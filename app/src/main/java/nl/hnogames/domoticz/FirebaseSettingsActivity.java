@@ -23,13 +23,13 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
-public class FirebaseSettingsActivity extends AppCompatPermissionsActivity {
+public class FirebaseSettingsActivity extends AppCompatAssistActivity {
     private static final String TAG = "FirebaseSettings";
     private static final int PICK_JSON_FILE = 1001;
 

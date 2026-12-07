@@ -9,13 +9,13 @@ import android.view.MenuItem;
 import androidx.appcompat.widget.Toolbar;
 
 
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.ui.SortDialog;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
-public class LogsActivity extends AppCompatPermissionsActivity {
+public class LogsActivity extends AppCompatAssistActivity {
     private Logs fragment;
 
     @Override

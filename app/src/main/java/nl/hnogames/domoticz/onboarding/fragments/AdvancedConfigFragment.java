@@ -15,13 +15,12 @@ import android.widget.AutoCompleteTextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.app.ActivityCompat;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 
-import com.fastaccess.permission.base.PermissionFragmentHelper;
-import com.fastaccess.permission.base.callback.OnPermissionCallback;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputEditText;
@@ -37,10 +36,9 @@ import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
 import nl.hnogames.domoticz.onboarding.OnboardingViewModel;
 import nl.hnogames.domoticz.ui.MultiSelectionSpinner;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
-public class AdvancedConfigFragment extends Fragment implements OnPermissionCallback {
+public class AdvancedConfigFragment extends Fragment {
 
     private OnboardingViewModel viewModel;
     private SwitchMaterial switchAdvanced;
@@ -51,7 +49,14 @@ public class AdvancedConfigFragment extends Fragment implements OnPermissionCall
     private TextInputEditText editLocalUsername;
     private TextInputEditText editLocalPassword;
     private AutoCompleteTextView spinnerLocalProtocol;
-    private PermissionFragmentHelper permissionFragmentHelper;
+    private final ActivityResultLauncher<String[]> locationLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                if (hasLocationPermission()) {
+                    scanWifiNetworks();
+                } else if (getActivity() != null) {
+                    android.widget.Toast.makeText(getActivity(), R.string.permission_desc_location, android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
 
     @Nullable
     @Override
@@ -66,7 +71,6 @@ public class AdvancedConfigFragment extends Fragment implements OnPermissionCall
         InsetsUtil.padFullScreenForm(view);
 
         viewModel = ((OnboardingActivity) requireActivity()).getViewModel();
-        permissionFragmentHelper = PermissionFragmentHelper.getInstance(this);
 
         switchAdvanced = view.findViewById(R.id.switch_advanced);
         advancedSettingsLayout = view.findViewById(R.id.advanced_settings_layout);
@@ -127,11 +131,16 @@ public class AdvancedConfigFragment extends Fragment implements OnPermissionCall
     }
 
     private void loadWifiNetworks() {
-        if (!PermissionsUtil.canAccessLocation(getActivity())) {
-            permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
+        if (!hasLocationPermission()) {
+            locationLauncher.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
         } else {
             scanWifiNetworks();
         }
+    }
+
+    private boolean hasLocationPermission() {
+        return ActivityCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
     }
 
     private void scanWifiNetworks() {
@@ -242,51 +251,4 @@ public class AdvancedConfigFragment extends Fragment implements OnPermissionCall
         super.onPause();
         saveToViewModel();
     }
-
-    // Permission callbacks
-    @Override
-    public void onPermissionDeclined(@NonNull String[] permissionName) {
-        Log.i("onPermissionDeclined", "Permission(s) " + Arrays.toString(permissionName) + " Declined");
-        String[] neededPermission = PermissionFragmentHelper.declinedPermissions(this, PermissionsUtil.INITIAL_LOCATION_PERMS);
-        AlertDialog alert = PermissionsUtil.getAlertDialog(getActivity(), permissionFragmentHelper,
-                getString(R.string.permission_title),
-                getString(R.string.permission_desc_location), neededPermission);
-        if (alert != null && !alert.isShowing()) {
-            alert.show();
-        }
-    }
-
-    @Override
-    public void onPermissionPreGranted(@NonNull String permissionsName) {
-        Log.i("onPermissionPreGranted", "Permission( " + permissionsName + " ) preGranted");
-    }
-
-    @Override
-    public void onPermissionNeedExplanation(@NonNull String permissionName) {
-        Log.i("NeedExplanation", "Permission( " + permissionName + " ) needs Explanation");
-    }
-
-    @Override
-    public void onPermissionReallyDeclined(@NonNull String permissionName) {
-        Log.i("ReallyDeclined", "Permission " + permissionName + " can only be granted from settingsScreen");
-    }
-
-    @Override
-    public void onNoPermissionNeeded() {
-        Log.i("onNoPermissionNeeded", "Permission(s) not needed");
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (PermissionsUtil.canAccessLocation(getActivity())) {
-            scanWifiNetworks();
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        permissionFragmentHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
 }
-

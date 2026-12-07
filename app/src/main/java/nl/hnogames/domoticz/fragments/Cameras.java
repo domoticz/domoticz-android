@@ -19,8 +19,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.StaggeredGridLayoutManager;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
-import com.fastaccess.permission.base.PermissionFragmentHelper;
-import com.fastaccess.permission.base.callback.OnPermissionCallback;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,7 +32,6 @@ import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.utils.CameraUtil;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.ViewUtils;
@@ -43,7 +40,7 @@ import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Interfaces.CameraReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
 
-public class Cameras extends DomoticzCardFragment implements DomoticzFragmentListener, OnPermissionCallback {
+public class Cameras extends DomoticzCardFragment implements DomoticzFragmentListener {
 
     @SuppressWarnings("unused")
     private static final String TAG = Cameras.class.getSimpleName();
@@ -54,7 +51,6 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
     private SwipeRefreshLayout mSwipeRefreshLayout;
     private boolean refreshTimer = false;
     private SharedPrefUtil mSharedPrefs;
-    private PermissionFragmentHelper permissionFragmentHelper;
     private ItemTouchHelper mItemTouchHelper;
     private ArrayList<CameraInfo> Cameras;
 
@@ -112,7 +108,6 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
     public void getCameras() {
         if (mSwipeRefreshLayout != null)
             mSwipeRefreshLayout.setRefreshing(true);
-        permissionFragmentHelper = PermissionFragmentHelper.getInstance(this);
         GetCameras();
     }
 
@@ -205,56 +200,6 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
 
         mSwipeRefreshLayout.setRefreshing(false);
         mSwipeRefreshLayout.setOnRefreshListener(() -> getCameras());
-    }
-
-    @Override
-    public void onPermissionDeclined(@NonNull String[] permissionName) {
-        Log.i("onPermissionDeclined", "Permission(s) " + Arrays.toString(permissionName) + " Declined");
-        String[] neededPermission = PermissionFragmentHelper.declinedPermissions(this, PermissionsUtil.INITIAL_STORAGE_PERMS);
-        StringBuilder builder = new StringBuilder(neededPermission.length);
-        for (String permission : neededPermission) {
-            builder.append(permission).append("\n");
-        }
-        AlertDialog alert = PermissionsUtil.getAlertDialog(getActivity(), permissionFragmentHelper, getActivity().getString(R.string.permission_title),
-                getActivity().getString(R.string.permission_desc_storage), neededPermission);
-        if (!alert.isShowing()) {
-            alert.show();
-        }
-    }
-
-    @Override
-    public void onPermissionPreGranted(@NonNull String permissionsName) {
-        Log.i("onPermissionPreGranted", "Permission( " + permissionsName + " ) preGranted");
-    }
-
-    @Override
-    public void onPermissionNeedExplanation(@NonNull String permissionName) {
-        Log.i("NeedExplanation", "Permission( " + permissionName + " ) needs Explanation");
-    }
-
-    @Override
-    public void onPermissionReallyDeclined(@NonNull String permissionName) {
-        Log.i("ReallyDeclined", "Permission " + permissionName + " can only be granted from settingsScreen");
-    }
-
-    @Override
-    public void onNoPermissionNeeded() {
-        Log.i("onNoPermissionNeeded", "Permission(s) not needed");
-    }
-
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        permissionFragmentHelper.onActivityForResult(requestCode);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        permissionFragmentHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
     }
 
     public void GetCameras() {

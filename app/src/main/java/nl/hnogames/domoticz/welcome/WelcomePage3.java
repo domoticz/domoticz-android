@@ -26,8 +26,6 @@ import androidx.core.app.ActivityCompat;
 import androidx.fragment.app.Fragment;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionFragmentHelper;
-import com.fastaccess.permission.base.callback.OnPermissionCallback;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.isupatches.wisefy.WiseFy;
 
@@ -39,12 +37,13 @@ import java.util.Set;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.ui.MultiSelectionSpinner;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.DomoticzValues;
 
-public class WelcomePage3 extends Fragment implements OnPermissionCallback {
+public class WelcomePage3 extends Fragment {
 
     private static final String INSTANCE = "INSTANCE";
     private static final int WELCOME_WIZARD = 1;
@@ -63,7 +62,14 @@ public class WelcomePage3 extends Fragment implements OnPermissionCallback {
     private boolean hasBeenVisibleToUser = false;
     private MultiSelectionSpinner local_wifi_spinner;
     private int callingInstance;
-    private PermissionFragmentHelper permissionFragmentHelper;
+    private final ActivityResultLauncher<String[]> locationLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                if (getActivity() == null) return;
+                if (ActivityCompat.checkSelfPermission(getActivity(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+                    setSsid_spinner();
+                else
+                    android.widget.Toast.makeText(getActivity(), R.string.permission_desc_location, android.widget.Toast.LENGTH_LONG).show();
+            });
 
     public static WelcomePage3 newInstance(int instance) {
         WelcomePage3 f = new WelcomePage3();
@@ -82,7 +88,6 @@ public class WelcomePage3 extends Fragment implements OnPermissionCallback {
             callingInstance = WELCOME_WIZARD;
         }
         mSharedPrefs = new SharedPrefUtil(getActivity());
-        permissionFragmentHelper = PermissionFragmentHelper.getInstance(this);
         v = inflater.inflate(R.layout.fragment_welcome3, container, false);
 
         getLayoutReferences();
@@ -187,8 +192,8 @@ public class WelcomePage3 extends Fragment implements OnPermissionCallback {
 
         setProtocol_spinner();
 
-        if (!PermissionsUtil.canAccessLocation(getActivity())) {
-            permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
+        if (ActivityCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            locationLauncher.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
         } else
             setSsid_spinner();
     }
@@ -214,7 +219,7 @@ public class WelcomePage3 extends Fragment implements OnPermissionCallback {
             }
 
             if (ActivityCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-                permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
+                locationLauncher.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
             else {
                 WiseFy wisefy = new WiseFy.Brains(getActivity()).getSmarts();
                 List<ScanResult> nearbyAccessPoints = wisefy.getNearbyAccessPoints(true);
@@ -360,54 +365,5 @@ public class WelcomePage3 extends Fragment implements OnPermissionCallback {
         if (callingInstance == SETTINGS) {
             writePreferenceValues();   // Only when used by settings
         }
-    }
-
-    @Override
-    public void onPermissionDeclined(@NonNull String[] permissionName) {
-        Log.i("onPermissionDeclined", "Permission(s) " + Arrays.toString(permissionName) + " Declined");
-        String[] neededPermission = PermissionFragmentHelper.declinedPermissions(this, PermissionsUtil.INITIAL_LOCATION_PERMS);
-        AlertDialog alert = PermissionsUtil.getAlertDialog(getActivity(), permissionFragmentHelper, getActivity().getString(R.string.permission_title),
-                getActivity().getString(R.string.permission_desc_location), neededPermission, (dialog, which) -> {
-                });
-        if (!alert.isShowing()) {
-            alert.show();
-        }
-    }
-
-    @Override
-    public void onPermissionPreGranted(@NonNull String permissionsName) {
-        Log.i("onPermissionPreGranted", "Permission( " + permissionsName + " ) preGranted");
-    }
-
-    @Override
-    public void onPermissionNeedExplanation(@NonNull String permissionName) {
-        Log.i("NeedExplanation", "Permission( " + permissionName + " ) needs Explanation");
-    }
-
-    @Override
-    public void onPermissionReallyDeclined(@NonNull String permissionName) {
-        Log.i("ReallyDeclined", "Permission " + permissionName + " can only be granted from settingsScreen");
-    }
-
-    @Override
-    public void onNoPermissionNeeded() {
-        Log.i("onNoPermissionNeeded", "Permission(s) not needed");
-    }
-
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        permissionFragmentHelper.onActivityForResult(requestCode);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        permissionFragmentHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (PermissionsUtil.canAccessLocation(getActivity()))
-            setSsid_spinner();
     }
 }
