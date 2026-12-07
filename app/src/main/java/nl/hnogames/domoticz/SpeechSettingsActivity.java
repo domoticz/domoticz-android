@@ -22,23 +22,23 @@ import androidx.core.content.ContextCompat;
 
 import com.afollestad.materialdialogs.DialogAction;
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionHelper;
 import com.github.zagum.speechrecognitionview.RecognitionProgressView;
 import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapter;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Locale;
 
 import nl.hnogames.domoticz.adapters.SpeechAdapter;
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.containers.SpeechInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SpeechClickListener;
 import nl.hnogames.domoticz.ui.SwitchDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -46,7 +46,7 @@ import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 
 
-public class SpeechSettingsActivity extends AppCompatPermissionsActivity implements SpeechClickListener {
+public class SpeechSettingsActivity extends AppCompatAssistActivity implements SpeechClickListener {
 
     boolean result = false;
     private SharedPrefUtil mSharedPrefs;
@@ -60,7 +60,7 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
     private boolean listeningSpeechRecognition = false;
     private Toolbar toolbar;
 
-    private PermissionHelper permissionHelper;
+    private PermissionManager permissionManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -68,8 +68,11 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
 
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
-        permissionHelper = PermissionHelper.getInstance(this);
         super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forActivity(this, (feature, granted) -> {
+            if (granted && feature == Feature.SPEECH)
+                startRecognition();
+        });
         setContentView(R.layout.activity_speech_settings);
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
@@ -393,7 +396,7 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
     }
 
     private void startRecognition() {
-        if (PermissionsUtil.canAccessAudioState(this)) {
+        if (PermissionGate.isUsable(this, Feature.SPEECH)) {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -403,7 +406,7 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
             listeningSpeechRecognition = true;
             playRecognitionAnimation();
         } else {
-            permissionHelper.request(PermissionsUtil.INITIAL_AUDIO_PERMS);
+            permissionManager.request(Feature.SPEECH);
         }
     }
 
@@ -456,14 +459,6 @@ public class SpeechSettingsActivity extends AppCompatPermissionsActivity impleme
             stopRecognition();
         } else {
             super.onBackPressed();
-        }
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (PermissionsUtil.canAccessAudioState(this)) {
-            startRecognition();
         }
     }
 }

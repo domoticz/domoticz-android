@@ -74,7 +74,11 @@ public class WifiSettingsActivity extends AppCompatAssistActivity implements Wif
 
         notificationSwitch = findViewById(R.id.switch_notifications_button);
         notificationSwitch.setChecked(mSharedPrefs.isWifiNotificationsEnabled());
-        notificationSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> mSharedPrefs.setWifiNotificationsEnabled(isChecked));
+        notificationSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            mSharedPrefs.setWifiNotificationsEnabled(isChecked);
+            if (isChecked)
+                permissionManager.request(Feature.NOTIFICATIONS);
+        });
 
         createListView();
 

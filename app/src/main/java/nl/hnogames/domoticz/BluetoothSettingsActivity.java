@@ -75,7 +75,11 @@ public class BluetoothSettingsActivity extends AppCompatAssistActivity implement
 
         switch_notifications_button = findViewById(R.id.switch_notifications_button);
         switch_notifications_button.setChecked(mSharedPrefs.isBluetoothNotificationsEnabled());
-        switch_notifications_button.setOnCheckedChangeListener((buttonView, isChecked) -> mSharedPrefs.setBluetoothNotificationsEnabled(isChecked));
+        switch_notifications_button.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            mSharedPrefs.setBluetoothNotificationsEnabled(isChecked);
+            if (isChecked)
+                permissionManager.request(Feature.NOTIFICATIONS);
+        });
 
         createListView();
     }

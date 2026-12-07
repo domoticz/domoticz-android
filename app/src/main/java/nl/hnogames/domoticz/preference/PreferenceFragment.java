@@ -647,13 +647,23 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 return true;
             });
 
+        if (EnableBeaconNotificationsPreference != null)
+            EnableBeaconNotificationsPreference.setOnPreferenceChangeListener((preference, newValue) -> {
+                if ((boolean) newValue)
+                    permissionManager.request(Feature.NOTIFICATIONS);
+                return true;
+            });
+
         if (EnableQRCodePreference != null)
             EnableQRCodePreference.setOnPreferenceChangeListener((preference, newValue) -> {
                 if (!AppController.IsPremiumEnabled) {
                     showPremiumSnackbar(getString(R.string.category_QRCode));
                     return false;
                 }
-
+                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.QR_SCAN)) {
+                    permissionManager.request(Feature.QR_SCAN);
+                    return false;
+                }
                 return true;
             });
 
@@ -661,6 +671,10 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
             EnableSpeechPreference.setOnPreferenceChangeListener((preference, newValue) -> {
                 if (!AppController.IsPremiumEnabled) {
                     showPremiumSnackbar(getString(R.string.category_Speech));
+                    return false;
+                }
+                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.SPEECH)) {
+                    permissionManager.request(Feature.SPEECH);
                     return false;
                 }
                 return true;
@@ -927,6 +941,12 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 break;
             case BEACON:
                 key = "enableBeacon";
+                break;
+            case QR_SCAN:
+                key = "enableQRCode";
+                break;
+            case SPEECH:
+                key = "enableSpeech";
                 break;
             default:
                 break;

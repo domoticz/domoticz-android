@@ -68,7 +68,10 @@ import java.util.TimerTask;
 import java.util.concurrent.Executors;
 
 import hotchemi.android.rate.AppRate;
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.app.DomoticzCardFragment;
 import nl.hnogames.domoticz.app.DomoticzDashboardFragment;
@@ -88,7 +91,6 @@ import nl.hnogames.domoticz.utils.GCMUtils;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.InsetsUtil;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.TalkBackUtil;
@@ -108,7 +110,8 @@ import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
-public class MainActivity extends AppCompatPermissionsActivity {
+public class MainActivity extends AppCompatAssistActivity {
+    private PermissionManager permissionManager;
     public static final int ADS_IDX = -9998;
     public static boolean fromSettings = false;
     private static TalkBackUtil oTalkBackUtil;
@@ -149,6 +152,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
 
         configException = null;
         try {
@@ -893,11 +897,6 @@ public class MainActivity extends AppCompatPermissionsActivity {
     }
 
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
-
-    @Override
 
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -1381,12 +1380,10 @@ public class MainActivity extends AppCompatPermissionsActivity {
                 invalidateOptionsMenu();//set pause button
                 return true;
             } else if (itemId == R.id.action_scan_qrcode) {
-                    if (PermissionsUtil.canAccessCamera(this)) {
-                        Intent iQRCodeScannerActivity = new Intent(this, QRCodeCaptureActivity.class);
-                        startActivityForResult(iQRCodeScannerActivity, iQRResultCode);
-                    } else {
-                        permissionHelper.request(PermissionsUtil.INITIAL_CAMERA_PERMS);
-                    }
+                    if (PermissionGate.isUsable(this, Feature.QR_SCAN))
+                        startQrScanner();
+                    else
+                        permissionManager.request(Feature.QR_SCAN);
                 return true;
             } else if (itemId == R.id.action_camera_pause) {
                 stopCameraTimer();
@@ -1490,7 +1487,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
     }
 
     private void startRecognition() {
-        if (PermissionsUtil.canAccessAudioState(this)) {
+        if (PermissionGate.isUsable(this, Feature.SPEECH)) {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -1500,7 +1497,7 @@ public class MainActivity extends AppCompatPermissionsActivity {
             listeningSpeechRecognition = true;
             playRecognitionAnimation();
         } else {
-            permissionHelper.request(PermissionsUtil.INITIAL_AUDIO_PERMS);
+            permissionManager.request(Feature.SPEECH);
         }
     }
 
@@ -1666,24 +1663,16 @@ public class MainActivity extends AppCompatPermissionsActivity {
         }
     }
 
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        StringBuilder builder = new StringBuilder(permissionName.length);
-        for (String permission : permissionName) {
-            builder.append(permission).append("\n");
-        }
-        if (builder.toString().contains("android.permission.CAMERA")) {
-            if (PermissionsUtil.canAccessStorage(this)) {
-                Intent iQRCodeScannerActivity = new Intent(this, QRCodeCaptureActivity.class);
-                startActivityForResult(iQRCodeScannerActivity, iQRResultCode);
-            }
-        }
-        if (builder.toString().contains("android.permission.RECORD_AUDIO")) {
-            if (PermissionsUtil.canAccessAudioState(this)) {
-                startRecognition();
-            }
-        }
-        super.onPermissionGranted(permissionName);
+    private void startQrScanner() {
+        startActivityForResult(new Intent(this, QRCodeCaptureActivity.class), iQRResultCode);
+    }
+
+    private void onPermissionResult(Feature feature, boolean granted) {
+        if (!granted)
+            return;
+        if (feature == Feature.QR_SCAN)
+            startQrScanner();
+        else if (feature == Feature.SPEECH)
+            startRecognition();
     }
 }

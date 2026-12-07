@@ -17,7 +17,6 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 
-import com.fastaccess.permission.base.PermissionHelper;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
@@ -25,10 +24,12 @@ import java.util.List;
 import nl.hnogames.domoticz.NotificationHistoryActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Interfaces.MobileDeviceReceiver;
@@ -41,7 +42,7 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
     private SharedPrefUtil mSharedPrefs;
     private Context mContext;
     private ConfigInfo mConfigInfo;
-    private PermissionHelper permissionHelper;
+    private PermissionManager permissionManager;
 
     private static void tintIcons(Preference preference, int color) {
         if (preference instanceof PreferenceGroup) {
@@ -72,7 +73,11 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
         addPreferencesFromResource(R.xml.notificationpreferences);
 
         mContext = getActivity();
-        permissionHelper = PermissionHelper.getInstance(getActivity());
+        // Notifications (Android 13+) are asked in context: when push or alarms are switched on
+        permissionManager = PermissionManager.forFragment(this, (feature, granted) -> {
+            if (feature == Feature.NOTIFICATIONS && !granted && isAdded())
+                showSnack(getString(R.string.perm_notifications_denied));
+        });
         mSharedPrefs = new SharedPrefUtil(mContext);
         mConfigInfo = StaticHelper.getServerUtil(getActivity()).getActiveServer().getConfigInfo(mContext);
 
@@ -133,7 +138,25 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
 
         if (registrationId != null)
             registrationId.setOnPreferenceClickListener(preference -> {
+                // Registering for push works without the notification permission, showing them does not
+                if (!PermissionGate.isUsable(mContext, Feature.NOTIFICATIONS))
+                    permissionManager.request(Feature.NOTIFICATIONS);
                 pushGCMRegistrationIds();
+                return true;
+            });
+
+        androidx.preference.Preference enableNotifications = findPreference("enableNotifications");
+        if (enableNotifications != null)
+            enableNotifications.setOnPreferenceChangeListener((preference, newValue) -> {
+                if ((boolean) newValue)
+                    permissionManager.request(Feature.NOTIFICATIONS);
+                return true;
+            });
+
+        if (alarmMultiSelectListPreference != null)
+            alarmMultiSelectListPreference.setOnPreferenceChangeListener((preference, newValue) -> {
+                if (newValue instanceof java.util.Collection && !((java.util.Collection<?>) newValue).isEmpty())
+                    permissionManager.request(Feature.NOTIFICATIONS);
                 return true;
             });
 

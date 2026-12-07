@@ -109,7 +109,11 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
             }
         });
 
-        geoNotificationSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> mSharedPrefs.setGeofenceNotificationsEnabled(isChecked));
+        geoNotificationSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            mSharedPrefs.setGeofenceNotificationsEnabled(isChecked);
+            if (isChecked)
+                permissionManager.request(Feature.NOTIFICATIONS);
+        });
     }
 
     @Override

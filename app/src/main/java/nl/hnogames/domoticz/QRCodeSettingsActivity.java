@@ -5,7 +5,6 @@ import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
-import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -18,20 +17,20 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.afollestad.materialdialogs.DialogAction;
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionHelper;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 
 import nl.hnogames.domoticz.adapters.QRCodeAdapter;
-import nl.hnogames.domoticz.app.AppCompatPermissionsActivity;
+import nl.hnogames.domoticz.app.AppCompatAssistActivity;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.containers.QRCodeInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.QRCodeClickListener;
 import nl.hnogames.domoticz.ui.SwitchDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -39,14 +38,14 @@ import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 
 
-public class QRCodeSettingsActivity extends AppCompatPermissionsActivity implements QRCodeClickListener {
+public class QRCodeSettingsActivity extends AppCompatAssistActivity implements QRCodeClickListener {
 
     boolean result = false;
     private SharedPrefUtil mSharedPrefs;
     private CoordinatorLayout coordinatorLayout;
     private ArrayList<QRCodeInfo> qrcodeList;
     private QRCodeAdapter adapter;
-    private PermissionHelper permissionHelper;
+    private PermissionManager permissionManager;
     private Toolbar toolbar;
 
     @Override
@@ -55,8 +54,11 @@ public class QRCodeSettingsActivity extends AppCompatPermissionsActivity impleme
 
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
-        permissionHelper = PermissionHelper.getInstance(this);
         super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forActivity(this, (feature, granted) -> {
+            if (granted && feature == Feature.QR_SCAN)
+                startQrScanner();
+        });
         setContentView(R.layout.activity_qrcode_settings);
 
         toolbar = findViewById(R.id.toolbar);
@@ -311,16 +313,18 @@ public class QRCodeSettingsActivity extends AppCompatPermissionsActivity impleme
             finish();
             return true;
         } else if (itemId == R.id.action_scan_qrcode) {
-            if (PermissionsUtil.canAccessCamera(this)) {
-                Intent iQRCodeScannerActivity = new Intent(this, QRCodeCaptureActivity.class);
-                startActivityForResult(iQRCodeScannerActivity, 998);
-            } else {
-                permissionHelper.request(PermissionsUtil.INITIAL_CAMERA_PERMS);
-            }
+            if (PermissionGate.isUsable(this, Feature.QR_SCAN))
+                startQrScanner();
+            else
+                permissionManager.request(Feature.QR_SCAN);
             return true;
         }
 
         return super.onOptionsItemSelected(item);
+    }
+
+    private void startQrScanner() {
+        startActivityForResult(new Intent(this, QRCodeCaptureActivity.class), 998);
     }
 
     private void removeQRCodeFromListView(QRCodeInfo qrcodeInfo) {
@@ -368,16 +372,6 @@ public class QRCodeSettingsActivity extends AppCompatPermissionsActivity impleme
             } else {
                 UsefulBits.showSnackbar(this, coordinatorLayout, R.string.qrcode_exists, Snackbar.LENGTH_SHORT);
             }
-        }
-        permissionHelper.onActivityForResult(requestCode);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (PermissionsUtil.canAccessStorage(this)) {
-            Intent iQRCodeScannerActivity = new Intent(this, QRCodeCaptureActivity.class);
-            startActivityForResult(iQRCodeScannerActivity, 998);
         }
     }
 }

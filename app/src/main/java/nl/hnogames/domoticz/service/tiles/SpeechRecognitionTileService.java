@@ -5,6 +5,8 @@ import android.service.quicksettings.TileService;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.app.AppController;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.TilePermissions;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -25,6 +27,9 @@ public class SpeechRecognitionTileService extends TileService {
                 return;
             }
         }
+
+        if (isSpeechRecognitionEnabled && !TilePermissions.ensure(this, Feature.SPEECH))
+            return;
 
         mSharedPrefUtil.setSpeechEnabled(isSpeechRecognitionEnabled);
         updateTile(isSpeechRecognitionEnabled);
