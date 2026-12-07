@@ -70,6 +70,7 @@ import java.util.concurrent.Executors;
 import hotchemi.android.rate.AppRate;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.LocalNetwork;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.app.AppController;
@@ -1591,6 +1592,7 @@ public class MainActivity extends AppCompatAssistActivity {
             startRecognition();
         }
         setupAutoRefresh();
+        checkLocalNetworkPermission();
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.
@@ -1661,6 +1663,14 @@ public class MainActivity extends AppCompatAssistActivity {
                 invalidateOptionsMenu();
             }
         }
+    }
+
+    /** A local (LAN) server is configured but the local network permission (Android 17+) is missing. */
+    private void checkLocalNetworkPermission() {
+        if (LocalNetwork.askedThisSession || !LocalNetwork.isMissing(this))
+            return;
+        LocalNetwork.askedThisSession = true;
+        permissionManager.request(Feature.LOCAL_NETWORK);
     }
 
     private void startQrScanner() {

@@ -2,13 +2,10 @@
 package nl.hnogames.domoticz.welcome;
 
 import nl.hnogames.domoticz.utils.InsetsUtil;
-import android.Manifest;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
 import android.os.Bundle;
 import android.text.InputType;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,34 +16,32 @@ import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatEditText;
-import androidx.core.app.ActivityCompat;
 import androidx.fragment.app.Fragment;
 
 import com.afollestad.materialdialogs.MaterialDialog;
-import com.fastaccess.permission.base.PermissionFragmentHelper;
-import com.fastaccess.permission.base.callback.OnPermissionCallback;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.isupatches.wisefy.WiseFy;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ServerSettingsActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.LocalNetwork;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.ui.MultiSelectionSpinner;
-import nl.hnogames.domoticz.utils.PermissionsUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 
-public class SetupServerSettings extends Fragment implements OnPermissionCallback {
+public class SetupServerSettings extends Fragment {
 
     private static final String INSTANCE = "INSTANCE";
     boolean activeServerChanged = false;
@@ -66,7 +61,9 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
     private ServerInfo newServer;
     private boolean isUpdateRequest = false;
 
-    private PermissionFragmentHelper permissionFragmentHelper;
+    private PermissionManager permissionManager;
+    private boolean ssidBackgroundAsked = false;
+    private boolean localNetworkAsked = false;
 
     public static SetupServerSettings newInstance(int instance) {
         SetupServerSettings f = new SetupServerSettings();
@@ -95,10 +92,15 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
     }
 
     @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forFragment(this, this::onPermissionResult);
+    }
+
+    @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
                              Bundle savedInstanceState) {
         v = inflater.inflate(R.layout.fragment_add_server, container, false);
-        permissionFragmentHelper = PermissionFragmentHelper.getInstance(this);
         getLayoutReferences();
         setPreferenceValues();
         return v;
@@ -162,6 +164,8 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
         localServer_switch.setOnCheckedChangeListener((compoundButton, checked) -> {
             if (checked) localServerSettingsLayout.setVisibility(View.VISIBLE);
             else localServerSettingsLayout.setVisibility(View.GONE);
+            if (checked && compoundButton.isPressed() && !PermissionGate.hasForeground(requireContext(), Feature.LOCAL_SSID))
+                permissionManager.request(Feature.LOCAL_SSID, false);
         });
         cbShowPassword.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (!isChecked) {
@@ -236,9 +240,8 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
         }
 
         setProtocol_spinner();
-        if (!PermissionsUtil.canAccessLocation(getActivity())) {
-            permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
-        } else
+        // Location is asked when the user turns the local server on, not when this screen opens
+        if (PermissionGate.hasForeground(requireContext(), Feature.LOCAL_SSID))
             setSsid_spinner();
     }
 
@@ -264,9 +267,7 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
                 }
             }
 
-            if (ActivityCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-                permissionFragmentHelper.request(PermissionsUtil.INITIAL_LOCATION_PERMS);
-            else {
+            if (PermissionGate.hasForeground(requireContext(), Feature.LOCAL_SSID)) {
                 WiseFy wisefy = new WiseFy.Brains(getActivity()).getSmarts();
                 List<ScanResult> nearbyAccessPoints = wisefy.getNearbyAccessPoints(true);
                 if (nearbyAccessPoints == null || nearbyAccessPoints.size() < 1) {
@@ -369,17 +370,50 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
         buildServerInfo();
         if (!isUpdateRequest) {
             if (StaticHelper.getServerUtil(getContext()).addDomoticzServer(newServer)) {
-                ((ServerSettingsActivity) getActivity()).ServerAdded(true);
+                finishSave();
             } else {
                 showErrorPopup("Server name must be unique!");
             }
         } else {
             StaticHelper.getServerUtil(getContext()).putServerInList(updateServerName, newServer);
             StaticHelper.getServerUtil(getContext()).saveDomoticzServers(false);
-            ((ServerSettingsActivity) getActivity()).ServerAdded(true);
             if (activeServerChanged)
                 StaticHelper.getServerUtil(getContext()).setActiveServer(newServer);
+            finishSave();
         }
+    }
+
+    /**
+     * The server is stored. Before closing the screen: optionally allow detecting the local server in the
+     * background (only when SSIDs were chosen) and, on Android 17+, allow access to the local network.
+     */
+    private void finishSave() {
+        Context context = getContext();
+        if (context == null || getActivity() == null)
+            return;
+        if (!ssidBackgroundAsked && newServer.getLocalServerSsid() != null && !newServer.getLocalServerSsid().isEmpty()
+                && PermissionGate.hasForeground(context, Feature.LOCAL_SSID)
+                && PermissionGate.isBackgroundMissing(context, Feature.LOCAL_SSID)) {
+            ssidBackgroundAsked = true;
+            permissionManager.request(Feature.LOCAL_SSID);
+            return;
+        }
+        if (!localNetworkAsked && LocalNetwork.usesLocalNetwork(newServer)
+                && !PermissionGate.isUsable(context, Feature.LOCAL_NETWORK)) {
+            localNetworkAsked = true;
+            permissionManager.request(Feature.LOCAL_NETWORK);
+            return;
+        }
+        ((ServerSettingsActivity) getActivity()).ServerAdded(true);
+    }
+
+    private void onPermissionResult(Feature feature, boolean granted) {
+        if (feature == Feature.LOCAL_SSID && granted && getView() != null && !ssidBackgroundAsked)
+            setSsid_spinner();
+        else if (feature == Feature.LOCAL_SSID && ssidBackgroundAsked)
+            finishSave();
+        else if (feature == Feature.LOCAL_NETWORK)
+            finishSave();
     }
 
     private boolean getSpinnerDomoticzRemoteSecureBoolean() {
@@ -433,49 +467,5 @@ public class SetupServerSettings extends Fragment implements OnPermissionCallbac
     @Override
     public void onPause() {
         super.onPause();
-    }
-
-    @Override
-    public void onPermissionDeclined(@NonNull String[] permissionName) {
-        Log.i("onPermissionDeclined", "Permission(s) " + Arrays.toString(permissionName) + " Declined");
-        String[] neededPermission = PermissionFragmentHelper.declinedPermissions(this, PermissionsUtil.INITIAL_LOCATION_PERMS);
-        AlertDialog alert = PermissionsUtil.getAlertDialog(getActivity(), permissionFragmentHelper, getActivity().getString(R.string.permission_title),
-                getActivity().getString(R.string.permission_desc_location), neededPermission, (dialog, which) -> {
-                });
-        if (!alert.isShowing()) {
-            alert.show();
-        }
-    }
-
-    @Override
-    public void onPermissionPreGranted(@NonNull String permissionsName) {
-        Log.i("onPermissionPreGranted", "Permission( " + permissionsName + " ) preGranted");
-    }
-
-    @Override
-    public void onPermissionNeedExplanation(@NonNull String permissionName) {
-        Log.i("NeedExplanation", "Permission( " + permissionName + " ) needs Explanation");
-    }
-
-    @Override
-    public void onPermissionReallyDeclined(@NonNull String permissionName) {
-        Log.i("ReallyDeclined", "Permission " + permissionName + " can only be granted from settingsScreen");
-    }
-
-    @Override
-    public void onNoPermissionNeeded() {
-        Log.i("onNoPermissionNeeded", "Permission(s) not needed");
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        permissionFragmentHelper.onRequestPermissionsResult(requestCode, permissions, grantResults);
-    }
-
-    @Override
-    public void onPermissionGranted(@NonNull String[] permissionName) {
-        Log.i("onPermissionGranted", "Permission(s) " + Arrays.toString(permissionName) + " Granted");
-        if (PermissionsUtil.canAccessLocation(getActivity()))
-            setSsid_spinner();
     }
 }

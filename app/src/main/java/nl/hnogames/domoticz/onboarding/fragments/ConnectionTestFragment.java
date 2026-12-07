@@ -2,10 +2,7 @@
 package nl.hnogames.domoticz.onboarding.fragments;
 
 import nl.hnogames.domoticz.utils.InsetsUtil;
-import android.Manifest;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.os.Build;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,7 +10,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.button.MaterialButton;
@@ -24,6 +20,10 @@ import java.util.Set;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.LocalNetwork;
+import nl.hnogames.domoticz.permissions.PermissionGate;
+import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.onboarding.OnboardingViewModel;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -33,9 +33,7 @@ import nl.hnogames.domoticzapi.Interfaces.VersionReceiver;
 
 public class ConnectionTestFragment extends Fragment {
 
-    private static final int REQUEST_LOCAL_NETWORK_PERMISSION = 4017;
-    private static final String LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK";
-
+    private PermissionManager permissionManager;
     private OnboardingViewModel viewModel;
     private View progressLayout;
     private View successLayout;
@@ -46,6 +44,12 @@ public class ConnectionTestFragment extends Fragment {
     private MaterialButton btnRetry;
     private MaterialButton btnEditSettings;
     private SharedPrefUtil sharedPrefs;
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        permissionManager = PermissionManager.forFragment(this, this::onPermissionResult);
+    }
 
     @Nullable
     @Override
@@ -103,10 +107,10 @@ public class ConnectionTestFragment extends Fragment {
     }
 
     private void startConnectionTest() {
-        if (Build.VERSION.SDK_INT >= 37
-                && ContextCompat.checkSelfPermission(requireContext(), LOCAL_NETWORK_PERMISSION)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{LOCAL_NETWORK_PERMISSION}, REQUEST_LOCAL_NETWORK_PERMISSION);
+        // Android 17+: a server on the local network needs the local network permission
+        if (LocalNetwork.usesLocalNetwork(StaticHelper.getServerUtil(requireContext()).getActiveServer())
+                && !PermissionGate.isUsable(requireContext(), Feature.LOCAL_NETWORK)) {
+            permissionManager.request(Feature.LOCAL_NETWORK);
             return;
         }
 
@@ -237,16 +241,10 @@ public class ConnectionTestFragment extends Fragment {
         ((OnboardingActivity) requireActivity()).finishOnboarding(success);
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
-                                           @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-
-        if (requestCode != REQUEST_LOCAL_NETWORK_PERMISSION) {
+    private void onPermissionResult(Feature feature, boolean granted) {
+        if (feature != Feature.LOCAL_NETWORK)
             return;
-        }
-
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+        if (granted) {
             testConnection();
             return;
         }
