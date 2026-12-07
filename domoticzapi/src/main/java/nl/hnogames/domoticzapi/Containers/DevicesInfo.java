@@ -348,7 +348,7 @@ public class DevicesInfo implements Comparable, Serializable {
         if (row.has("min")) {
             hasMin = true;
             try {
-                Min = row.getDouble("Min");
+                Min = row.getDouble("min");
             } catch (Exception ignored) {
                 Min = 0;
             }
