@@ -17,7 +17,7 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil
  * granted again (see [onResume]).
  */
 object PermissionReconciler {
-    private val lastUsable = HashMap<Feature, Boolean>()
+    private const val STATE_PREFS = "permission_reconciler_state"
     private var noticeShown = false
 
     /** Whether the user switched the feature on (or, for [Feature.LOCAL_NETWORK], a LAN server is configured). */
@@ -85,12 +85,16 @@ object PermissionReconciler {
      */
     @JvmStatic
     fun onResume(context: Context) {
+        // Persisted, because revoking a permission kills the process: the last state must survive a cold start
+        val state = context.applicationContext.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
         for (feature in arrayOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER)) {
+            val key = "usable_" + feature.name
             val usable = PermissionGate.isUsable(context, feature)
-            val was = lastUsable.put(feature, usable)
-            // First run in this process: only seed the state, nothing changed that needs restarting
+            val was = if (state.contains(key)) state.getBoolean(key, false) else null
+            if (was != usable) state.edit().putBoolean(key, usable).apply()
+            // Unknown (first run after install/update): only seed the state, nothing to restart
             if (was == null) continue
-            if (!usable || was == true || !isEnabled(context, feature)) continue
+            if (!usable || was || !isEnabled(context, feature)) continue
             when (feature) {
                 Feature.GEOFENCE -> GeoUtils(context.applicationContext, null).AddGeofences()
                 Feature.WIFI_TRIGGER -> {
