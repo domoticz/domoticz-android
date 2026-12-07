@@ -1,10 +1,10 @@
 package nl.hnogames.domoticz.service;
 
+import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -31,6 +31,8 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
     public BluetoothConnectionReceiver() {
     }
 
+    // guarded by PermissionGate
+    @SuppressLint("MissingPermission")
     @Override
     public void onReceive(Context context, Intent intent) {
         if (mSharedPrefs == null)

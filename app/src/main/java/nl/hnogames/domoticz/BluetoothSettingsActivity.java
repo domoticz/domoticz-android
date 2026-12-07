@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -84,6 +85,8 @@ public class BluetoothSettingsActivity extends AppCompatAssistActivity implement
         createListView();
     }
 
+    // guarded by PermissionGate
+    @SuppressLint("MissingPermission")
     private void showPairedDevices() {
         Set<BluetoothDevice> pairedDevices = mBluetoothAdapter.getBondedDevices();
         final List<String> bluetoothDevices = new ArrayList<>();

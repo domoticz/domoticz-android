@@ -88,6 +88,8 @@ object PermissionReconciler {
         for (feature in arrayOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER)) {
             val usable = PermissionGate.isUsable(context, feature)
             val was = lastUsable.put(feature, usable)
+            // First run in this process: only seed the state, nothing changed that needs restarting
+            if (was == null) continue
             if (!usable || was == true || !isEnabled(context, feature)) continue
             when (feature) {
                 Feature.GEOFENCE -> GeoUtils(context.applicationContext, null).AddGeofences()

@@ -183,6 +183,13 @@ class PermissionManager private constructor(
         private const val KEY_BACKGROUND = "background"
         private const val KEY_PHASE = "phase"
 
+        /** A key not used by another manager on the same registry; stable across recreation (same order). */
+        private fun uniqueKey(registry: SavedStateRegistry): String {
+            var i = 0
+            while (registry.getSavedStateProvider("permission_manager_$i") != null) i++
+            return "permission_manager_$i"
+        }
+
         @JvmStatic
         fun forActivity(activity: FragmentActivity, listener: Listener): PermissionManager =
             PermissionManager(object : Host {
@@ -191,8 +198,8 @@ class PermissionManager private constructor(
                 override val caller: ActivityResultCaller get() = activity
                 override val fragmentManager: FragmentManager get() = activity.supportFragmentManager
                 override val activity: FragmentActivity get() = activity
-                override val registry: SavedStateRegistry get() = activity.savedStateRegistry
-                override val stateKey: String get() = "permission_manager"
+                override val registry: SavedStateRegistry = activity.savedStateRegistry
+                override val stateKey: String = uniqueKey(registry)
             }, listener)
 
         @JvmStatic
@@ -203,8 +210,8 @@ class PermissionManager private constructor(
                 override val caller: ActivityResultCaller get() = fragment
                 override val fragmentManager: FragmentManager get() = fragment.childFragmentManager
                 override val activity: FragmentActivity? get() = fragment.activity
-                override val registry: SavedStateRegistry get() = fragment.savedStateRegistry
-                override val stateKey: String get() = "permission_manager"
+                override val registry: SavedStateRegistry = fragment.savedStateRegistry
+                override val stateKey: String = uniqueKey(registry)
             }, listener)
 
         @JvmStatic

@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
@@ -87,6 +88,8 @@ public class WifiSettingsActivity extends AppCompatAssistActivity implements Wif
         }
     }
 
+    // guarded by PermissionGate
+    @SuppressLint("MissingPermission")
     private void showWifiList() {
         // Listing the nearby networks only needs location while the app is open; background access is
         // asked separately (and optionally) when the Wi-Fi trigger is switched on.

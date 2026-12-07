@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.welcome;
 
+import android.annotation.SuppressLint;
 import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Context;
 import android.net.wifi.ScanResult;
@@ -245,6 +246,8 @@ public class SetupServerSettings extends Fragment {
             setSsid_spinner();
     }
 
+    // guarded by PermissionGate
+    @SuppressLint("MissingPermission")
     private void setSsid_spinner() {
         try {
             final ArrayList<String> ssidListFromPrefs = new ArrayList<>();

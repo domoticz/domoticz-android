@@ -153,6 +153,17 @@ public class DeviceUtils {
                 .edit().putString(KEY_REGISTERED_DEVICE_ID, id).apply();
     }
 
+    /** Whether the stale registration of [id] was already removed from the server. */
+    public static boolean isPreviousDeviceIdCleaned(Context context, String id) {
+        return id != null && id.equals(context.getApplicationContext().getSharedPreferences(DEVICE_ID_PREFS, Context.MODE_PRIVATE)
+                .getString("previous_device_id_cleaned", null));
+    }
+
+    public static void setPreviousDeviceIdCleaned(Context context, String id) {
+        context.getApplicationContext().getSharedPreferences(DEVICE_ID_PREFS, Context.MODE_PRIVATE)
+                .edit().putString("previous_device_id_cleaned", id).apply();
+    }
+
     /**
      * Device id older app versions registered on Android 9 and below (IMEI/SIM based). It is only readable
      * when the phone permission was granted earlier (it is never requested any more) and is only used to

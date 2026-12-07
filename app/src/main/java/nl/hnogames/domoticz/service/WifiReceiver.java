@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.service;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.Log;
 
@@ -41,6 +42,8 @@ public class WifiReceiver extends Worker {
     }
 
     @NonNull
+    // guarded by PermissionGate
+    @SuppressLint("MissingPermission")
     @Override
     public Result doWork() {
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(context);

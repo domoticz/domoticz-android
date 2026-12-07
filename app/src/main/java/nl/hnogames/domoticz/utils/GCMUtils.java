@@ -18,13 +18,16 @@ public class GCMUtils {
 
         // The device id changed since the last registration (e.g. the switch to ANDROID_ID): remove the old
         // registration once, otherwise the server would push every message twice to this device.
-        String previous = DeviceUtils.getRegisteredDeviceId(context);
-        if (UsefulBits.isEmpty(previous))
-            previous = DeviceUtils.getLegacyDeviceId(context);
-        if (!UsefulBits.isEmpty(previous) && !previous.equals(UUID)) {
+        String found = DeviceUtils.getRegisteredDeviceId(context);
+        if (UsefulBits.isEmpty(found))
+            found = DeviceUtils.getLegacyDeviceId(context);
+        final String previous = found;
+        if (!UsefulBits.isEmpty(previous) && !previous.equals(UUID) && !DeviceUtils.isPreviousDeviceIdCleaned(context, previous)) {
             StaticHelper.getDomoticz(context).CleanMobileDevice(previous, new MobileDeviceReceiver() {
                 @Override
                 public void onSuccess() {
+                    // Done once: not repeated on later registration attempts
+                    DeviceUtils.setPreviousDeviceIdCleaned(context, previous);
                     cleanAndRegister(context, UUID, sender_id);
                 }
 
