@@ -1593,6 +1593,13 @@ public class MainActivity extends AppCompatAssistActivity {
         }
         setupAutoRefresh();
         checkLocalNetworkPermission();
+        nl.hnogames.domoticz.permissions.PermissionReconciler.onResume(this);
+        String pausedNotice = nl.hnogames.domoticz.permissions.PermissionReconciler.consumePausedNotice(this);
+        if (pausedNotice != null && frameLayout != null) {
+            Snackbar.make(frameLayout, pausedNotice, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.perm_fix, v -> startActivity(new Intent(this, nl.hnogames.domoticz.permissions.PermissionsSettingsActivity.class)))
+                    .show();
+        }
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.

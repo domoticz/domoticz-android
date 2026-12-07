@@ -23,6 +23,12 @@ public class SettingsActivity extends AppCompatPermissionsActivity {
     private PreferenceFragment fragment;
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        nl.hnogames.domoticz.permissions.PermissionReconciler.onResume(this);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(this);
 
