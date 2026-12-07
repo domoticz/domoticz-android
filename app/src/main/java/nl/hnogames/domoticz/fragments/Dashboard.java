@@ -956,11 +956,8 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                             public void onCancel() {
                             }
                         });
-                    } else {
-                        UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_no_rights, Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
-                    }
+                    } else
+                        setState(device, stateIds[which], null);
                 })
                 .show();
     }
