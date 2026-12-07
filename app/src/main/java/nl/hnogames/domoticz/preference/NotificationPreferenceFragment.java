@@ -133,11 +133,7 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
 
         if (registrationId != null)
             registrationId.setOnPreferenceClickListener(preference -> {
-                if (!PermissionsUtil.canAccessDeviceState(mContext)) {
-                    permissionHelper.request(PermissionsUtil.INITIAL_DEVICE_PERMS);
-                } else {
-                    pushGCMRegistrationIds();
-                }
+                pushGCMRegistrationIds();
                 return true;
             });
 
@@ -205,6 +201,7 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
         StaticHelper.getDomoticz(mContext).AddMobileDevice(uuid, token, new MobileDeviceReceiver() {
             @Override
             public void onSuccess() {
+                DeviceUtils.setRegisteredDeviceId(mContext, uuid);
                 if (isAdded())
                     showSnack(mContext.getString(R.string.notification_settings_pushed));
             }

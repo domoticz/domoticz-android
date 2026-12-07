@@ -16,6 +16,28 @@ public class GCMUtils {
         if (UsefulBits.isEmpty(sender_id) || UsefulBits.isEmpty(UUID))
             return;
 
+        // The device id changed since the last registration (e.g. the switch to ANDROID_ID): remove the old
+        // registration once, otherwise the server would push every message twice to this device.
+        String previous = DeviceUtils.getRegisteredDeviceId(context);
+        if (UsefulBits.isEmpty(previous))
+            previous = DeviceUtils.getLegacyDeviceId(context);
+        if (!UsefulBits.isEmpty(previous) && !previous.equals(UUID)) {
+            StaticHelper.getDomoticz(context).CleanMobileDevice(previous, new MobileDeviceReceiver() {
+                @Override
+                public void onSuccess() {
+                    cleanAndRegister(context, UUID, sender_id);
+                }
+
+                @Override
+                public void onError(Exception error) {
+                    cleanAndRegister(context, UUID, sender_id);
+                }
+            });
+        } else
+            cleanAndRegister(context, UUID, sender_id);
+    }
+
+    private static void cleanAndRegister(final Context context, final String UUID, final String sender_id) {
         StaticHelper.getDomoticz(context).CleanMobileDevice(UUID, new MobileDeviceReceiver() {
             @Override
             public void onSuccess() {
@@ -36,6 +58,7 @@ public class GCMUtils {
             @Override
             public void onSuccess() {
                 Log.i("GCM", "Device registered on Domoticz");
+                DeviceUtils.setRegisteredDeviceId(context, UUID);
             }
 
             @Override

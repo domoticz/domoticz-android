@@ -125,40 +125,61 @@ public class DeviceUtils {
         }
     }
 
+    private static final String DEVICE_ID_PREFS = "device_id_state";
+    private static final String KEY_REGISTERED_DEVICE_ID = "registered_device_id";
+
     /**
-     * get Unique ID for this device
+     * get Unique ID for this device (ANDROID_ID on every Android version, no permission needed)
      *
      * @param context
-     * @return UUID (unique device id)
+     * @return unique device id, null when unavailable
+     */
+    @SuppressLint("HardwareIds")
+    public static String getUniqueID(Context context) {
+        String androidId = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
+        return UsefulBits.isEmpty(androidId) ? null : androidId;
+    }
+
+    /**
+     * The id this app registered for push on the Domoticz server the last time, null when unknown.
+     */
+    public static String getRegisteredDeviceId(Context context) {
+        return context.getApplicationContext().getSharedPreferences(DEVICE_ID_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_REGISTERED_DEVICE_ID, null);
+    }
+
+    public static void setRegisteredDeviceId(Context context, String id) {
+        context.getApplicationContext().getSharedPreferences(DEVICE_ID_PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_REGISTERED_DEVICE_ID, id).apply();
+    }
+
+    /**
+     * Device id older app versions registered on Android 9 and below (IMEI/SIM based). It is only readable
+     * when the phone permission was granted earlier (it is never requested any more) and is only used to
+     * remove the stale registration once after the switch to ANDROID_ID.
+     *
+     * @return the legacy id, or null when not available
      */
     @SuppressLint({"HardwareIds", "MissingPermission"})
-    public static String getUniqueID(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // We cant use the TelephonyManager anymore for getting a device id
-            return Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
-        } else {
-            if (PermissionsUtil.canAccessDeviceState(context)) {
-                final TelephonyManager tm = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
-
-                String tmDevice = null, tmSerial = null;
-                try {
-                    if (tm != null) {
-                        tmDevice = tm.getDeviceId();
-                        tmSerial = tm.getSimSerialNumber();
-                    }
-                } catch (SecurityException ignored) {
-                    // permission revoked or not allowed: fall back to empty values
-                }
-                String androidId = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
-
-                // null (e.g. no SIM) hashes as 0; non-null values keep the previous result
-                int deviceHash = tmDevice != null ? tmDevice.hashCode() : 0;
-                int serialHash = tmSerial != null ? tmSerial.hashCode() : 0;
-                int idHash = androidId != null ? androidId.hashCode() : 0;
-                UUID deviceUuid = new UUID(idHash, ((long) deviceHash << 32) | serialHash);
-                return deviceUuid.toString();
-            } else
-                return null;
+    public static String getLegacyDeviceId(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                || androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_PHONE_STATE)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return null;
+        try {
+            final TelephonyManager tm = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
+            String tmDevice = null, tmSerial = null;
+            if (tm != null) {
+                tmDevice = tm.getDeviceId();
+                tmSerial = tm.getSimSerialNumber();
+            }
+            String androidId = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
+            int deviceHash = tmDevice != null ? tmDevice.hashCode() : 0;
+            int serialHash = tmSerial != null ? tmSerial.hashCode() : 0;
+            int idHash = androidId != null ? androidId.hashCode() : 0;
+            return new UUID(idHash, ((long) deviceHash << 32) | serialHash).toString();
+        } catch (SecurityException e) {
+            return null;
         }
     }
 }

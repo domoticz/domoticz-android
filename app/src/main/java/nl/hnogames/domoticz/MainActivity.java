@@ -992,9 +992,6 @@ public class MainActivity extends AppCompatPermissionsActivity {
     }
 
     private void setupMobileDevice() {
-        // READ_PHONE_STATE is only needed for the legacy device id (API <= 28); never gate push on it
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && !PermissionsUtil.canAccessDeviceState(this))
-            permissionHelper.request(PermissionsUtil.INITIAL_DEVICE_PERMS);
         if (mSharedPrefs.hasFirebaseConfig())
             GetFirebaseToken();
     }
@@ -1675,11 +1672,6 @@ public class MainActivity extends AppCompatPermissionsActivity {
         StringBuilder builder = new StringBuilder(permissionName.length);
         for (String permission : permissionName) {
             builder.append(permission).append("\n");
-        }
-        if (builder.toString().contains("android.permission.READ_PHONE_STATE")) {
-            if (PermissionsUtil.canAccessDeviceState(this)) {
-                setupMobileDevice();
-            }
         }
         if (builder.toString().contains("android.permission.CAMERA")) {
             if (PermissionsUtil.canAccessStorage(this)) {

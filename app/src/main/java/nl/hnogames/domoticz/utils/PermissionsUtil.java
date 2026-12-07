@@ -31,11 +31,6 @@ public class PermissionsUtil {
     public static final String[] INITIAL_STORAGE_PERMS = {
     };
 
-    //these permissions are needed for getting device id / notifications
-    public static final String[] INITIAL_DEVICE_PERMS = {
-            Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.POST_NOTIFICATIONS
-    };
     //these permissions are needed for scanning qrcodes
     public static final String[] INITIAL_CAMERA_PERMS = {
             Manifest.permission.CAMERA
@@ -70,7 +65,6 @@ public class PermissionsUtil {
     public static final int INITIAL_IMPORT_SETTINGS_REQUEST = 122;
     public static final int INITIAL_EXPORT_SETTINGS_REQUEST = 133;
     public static final int INITIAL_CAMERA_REQUEST = 144;
-    public static final int INITIAL_DEVICE_REQUEST = 155;
     public static final int INITIAL_AUDIO_REQUEST = 166;
     public static final int INITIAL_FINGERPRINT_REQUEST = 177;
 
@@ -114,10 +108,6 @@ public class PermissionsUtil {
             return false;
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                 || hasPermission(Manifest.permission.BLUETOOTH_SCAN, context);
-    }
-
-    public static boolean canAccessDeviceState(Context context) {
-        return (hasPermission(Manifest.permission.READ_PHONE_STATE, context));
     }
 
     public static boolean canAccessAudioState(Context context) {
