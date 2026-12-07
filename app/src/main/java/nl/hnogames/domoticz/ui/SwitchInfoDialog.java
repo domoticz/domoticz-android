@@ -171,7 +171,7 @@ public class SwitchInfoDialog implements DialogInterface.OnDismissListener {
                         @Override
                         public void onDismiss(String password) {
                             setAction(DomoticzValues.Json.Url.Set.NIGHTLIGHT, DomoticzValues.Device.Switch.Action.ON, password);
-                            Toast.makeText(mContext, mContext.getString(R.string.switch_night) + ": " + mSwitch.getName(), Toast.LENGTH_SHORT);
+                            Toast.makeText(mContext, mContext.getString(R.string.switch_night) + ": " + mSwitch.getName(), Toast.LENGTH_SHORT).show();
                         }
 
                         @Override
@@ -180,7 +180,7 @@ public class SwitchInfoDialog implements DialogInterface.OnDismissListener {
                     });
                 } else {
                     setAction(DomoticzValues.Json.Url.Set.NIGHTLIGHT, DomoticzValues.Device.Switch.Action.ON, null);
-                    Toast.makeText(mContext, mContext.getString(R.string.switch_night) + ": " + mSwitch.getName(), Toast.LENGTH_SHORT);
+                    Toast.makeText(mContext, mContext.getString(R.string.switch_night) + ": " + mSwitch.getName(), Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -195,7 +195,7 @@ public class SwitchInfoDialog implements DialogInterface.OnDismissListener {
                         @Override
                         public void onDismiss(String password) {
                             setAction(DomoticzValues.Json.Url.Set.FULLLIGHT, DomoticzValues.Device.Switch.Action.ON, password);
-                            Toast.makeText(mContext, mContext.getString(R.string.switch_full) + ": " + mSwitch.getName(), Toast.LENGTH_SHORT);
+                            Toast.makeText(mContext, mContext.getString(R.string.switch_full) + ": " + mSwitch.getName(), Toast.LENGTH_SHORT).show();
                         }
 
                         @Override
@@ -204,7 +204,7 @@ public class SwitchInfoDialog implements DialogInterface.OnDismissListener {
                     });
                 } else {
                     setAction(DomoticzValues.Json.Url.Set.FULLLIGHT, DomoticzValues.Device.Switch.Action.ON, null);
-                    Toast.makeText(mContext, mContext.getString(R.string.switch_full) + ": " + mSwitch.getName(), Toast.LENGTH_SHORT);
+                    Toast.makeText(mContext, mContext.getString(R.string.switch_full) + ": " + mSwitch.getName(), Toast.LENGTH_SHORT).show();
                 }
             }
         });
