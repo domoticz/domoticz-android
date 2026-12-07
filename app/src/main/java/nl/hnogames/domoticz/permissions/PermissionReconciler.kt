@@ -1,0 +1,125 @@
+package nl.hnogames.domoticz.permissions
+
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.service.WifiReceiver
+import nl.hnogames.domoticz.service.WifiReceiverManager
+import nl.hnogames.domoticz.utils.GeoUtils
+import nl.hnogames.domoticz.utils.SharedPrefUtil
+
+/**
+ * Keeps features and permissions in line. A feature whose switch is on but whose permission was revoked is
+ * "paused": the switch stays on, the feature does not run, and it resumes by itself once the permission is
+ * granted again (see [onResume]).
+ */
+object PermissionReconciler {
+    private val lastUsable = HashMap<Feature, Boolean>()
+    private var noticeShown = false
+
+    /** Whether the user switched the feature on (or, for [Feature.LOCAL_NETWORK], a LAN server is configured). */
+    @JvmStatic
+    fun isEnabled(context: Context, feature: Feature): Boolean {
+        val prefs = SharedPrefUtil(context)
+        return when (feature) {
+            Feature.GEOFENCE -> prefs.isGeofenceEnabled
+            Feature.WIFI_TRIGGER -> prefs.isWifiEnabled
+            Feature.BLUETOOTH_TRIGGER -> prefs.isBluetoothEnabled
+            Feature.BEACON -> prefs.isBeaconEnabled
+            Feature.QR_SCAN -> prefs.isQRCodeEnabled
+            Feature.SPEECH -> prefs.isSpeechEnabled
+            Feature.NOTIFICATIONS -> prefs.isNotificationsEnabled
+            Feature.LOCAL_SSID -> runCatching {
+                StaticHelper.getServerUtil(context).getEnabledServerList().any {
+                    it.getIsLocalServerAddressDifferent() && !it.getLocalServerSsid().isNullOrEmpty()
+                }
+            }.getOrDefault(false)
+            Feature.LOCAL_NETWORK -> LocalNetwork.isNeeded(context)
+        }
+    }
+
+    /** Features that are switched on but cannot run because a permission is missing. */
+    @JvmStatic
+    fun pausedFeatures(context: Context): List<Feature> =
+        Feature.values().filter { isEnabled(context, it) && !PermissionGate.isUsable(context, it) }
+
+    /** What is missing for [feature], for "Paused - needs ...". */
+    @JvmStatic
+    @StringRes
+    fun missingLabel(context: Context, feature: Feature): Int {
+        val spec = PermissionGate.spec(feature)
+        val missing = spec.requiredForeground.filter { !PermissionGate.isGranted(context, it) }
+        return when {
+            missing.isEmpty() -> R.string.perm_need_background
+            PermissionRegistry.FINE in missing && PermissionGate.isGranted(context, PermissionRegistry.COARSE) -> R.string.perm_need_precise
+            PermissionRegistry.FINE in missing || PermissionRegistry.COARSE in missing -> R.string.perm_need_location
+            PermissionRegistry.BT_SCAN in missing || PermissionRegistry.BT_CONNECT in missing -> R.string.perm_need_nearby
+            PermissionRegistry.CAMERA in missing -> R.string.perm_need_camera
+            PermissionRegistry.AUDIO in missing -> R.string.perm_need_microphone
+            PermissionRegistry.NOTIFICATIONS in missing -> R.string.perm_need_notifications
+            else -> R.string.perm_need_local_network
+        }
+    }
+
+    @JvmStatic
+    @StringRes
+    fun nameOf(feature: Feature): Int = when (feature) {
+        Feature.GEOFENCE -> R.string.perm_name_geofence
+        Feature.WIFI_TRIGGER -> R.string.perm_name_wifi
+        Feature.LOCAL_SSID -> R.string.perm_name_local_ssid
+        Feature.BLUETOOTH_TRIGGER -> R.string.perm_name_bluetooth
+        Feature.BEACON -> R.string.perm_name_beacon
+        Feature.QR_SCAN -> R.string.perm_name_qr
+        Feature.SPEECH -> R.string.perm_name_speech
+        Feature.NOTIFICATIONS -> R.string.perm_name_notifications
+        Feature.LOCAL_NETWORK -> R.string.perm_name_local_network
+    }
+
+    /**
+     * Call when an activity is resumed (the user may have changed permissions in the system settings).
+     * Features that became usable again are restarted: geofences are registered again, the Wi-Fi trigger is
+     * scheduled again. Beacon scanning restarts from the lifecycle callback of the application class.
+     */
+    @JvmStatic
+    fun onResume(context: Context) {
+        for (feature in arrayOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER)) {
+            val usable = PermissionGate.isUsable(context, feature)
+            val was = lastUsable.put(feature, usable)
+            if (!usable || was == true || !isEnabled(context, feature)) continue
+            when (feature) {
+                Feature.GEOFENCE -> GeoUtils(context.applicationContext, null).AddGeofences()
+                Feature.WIFI_TRIGGER -> {
+                    val work = WorkManager.getInstance(context.applicationContext)
+                    work.cancelAllWorkByTag(WifiReceiver.workTag)
+                    work.cancelAllWorkByTag(WifiReceiverManager.workTag)
+                    work.enqueue(OneTimeWorkRequest.Builder(WifiReceiverManager::class.java).addTag(WifiReceiverManager.workTag).build())
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    /**
+     * The non-intrusive notice for paused features, at most once per app session.
+     * @return the text for a snackbar, or null when nothing is paused or it was shown already
+     */
+    @JvmStatic
+    fun consumePausedNotice(context: Context): String? {
+        if (noticeShown) return null
+        val paused = pausedFeatures(context)
+        if (paused.isEmpty()) return null
+        noticeShown = true
+        return if (paused.size == 1) {
+            context.getString(
+                R.string.perm_paused_notice_one,
+                context.getString(nameOf(paused[0])),
+                context.getString(missingLabel(context, paused[0]))
+            )
+        } else {
+            context.getString(R.string.perm_paused_notice_many, paused.size)
+        }
+    }
+}

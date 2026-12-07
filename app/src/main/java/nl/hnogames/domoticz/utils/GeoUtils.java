@@ -18,6 +18,8 @@ import com.google.android.gms.location.LocationServices;
 
 import java.util.List;
 
+import nl.hnogames.domoticz.permissions.Feature;
+import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.service.GeofenceBroadcastReceiver;
 
 public class GeoUtils {
@@ -54,13 +56,11 @@ public class GeoUtils {
     public void AddGeofences() {
         if (this.mSharedPrefs.isGeofenceEnabled()) {
             //only continue when we have the correct permissions!
-            if (PermissionsUtil.canAccessLocation(mContext)) {
+            if (PermissionGate.isUsable(mContext, Feature.GEOFENCE)) {
                 final List<Geofence> mGeofenceList = this.mSharedPrefs.getEnabledGeofences();
                 if (mGeofenceList != null && mGeofenceList.size() > 0) {
                     if (ActivityCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
                         return;
-                    if (!PermissionsUtil.canAccessBackgroundLocation(mContext))
-                        Log.w("GeoUtils", "Background location not granted; geofence events may not be delivered");
                     Log.i("GeoUtils", "Starting Geofences");
                     if (mGeofencingClient != null) {
                         RemoveGeofences();//clear existing ones

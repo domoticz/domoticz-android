@@ -452,7 +452,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (PermissionsSettings != null)
             PermissionsSettings.setOnPreferenceClickListener(preference -> {
-                PermissionManager.openAppSettings(mContext);
+                startActivity(new Intent(mContext, nl.hnogames.domoticz.permissions.PermissionsSettingsActivity.class));
                 return true;
             });
 
