@@ -391,7 +391,7 @@ public class DomoticzValues {
         interface Category {
             String ALLDEVICES = "/json.htm?type=command&param=getdevices";
             String DEVICES = "/json.htm?type=command&param=getdevices&filter=all&used=true";
-            String FAVORITES = "/json.htm?typecommand&param=get=devices&filter=all&used=true&favorite=1";
+            String FAVORITES = "/json.htm?type=command&param=getdevices&filter=all&used=true&favorite=1";
             String VERSION = "/json.htm?type=command&param=getversion";
             String DASHBOARD = ALLDEVICES + "&filter=all";
             String SCENES = "/json.htm?type=command&param=getscenes";
