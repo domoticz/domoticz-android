@@ -747,13 +747,18 @@ public class MainActivity extends AppCompatAssistActivity {
         // A shortcut launch keeps its target fragment: FinishedGettingConfig/the error path do not add a
         // fragment when fromShortcut, so showing Loading here would never be replaced. The fragment was
         // created before the grant and is stuck in its failed state, so create it again.
-        if (fromShortcut) {
-            if (latestFragment != null)
-                changeFragment(latestFragment.getClass().getName(), false);
-        } else {
+        if (!recreateShortcutFragment())
             ShowLoading();
-        }
         GetDomoticzAuthAndConfig();
+    }
+
+    /** Shortcut launch: recreate the target fragment (made before the grant). False when not a shortcut launch. */
+    private boolean recreateShortcutFragment() {
+        if (!fromShortcut)
+            return false;
+        if (latestFragment != null)
+            changeFragment(latestFragment.getClass().getName(), false);
+        return true;
     }
 
     private void showPausedNotice() {
@@ -1807,6 +1812,8 @@ public class MainActivity extends AppCompatAssistActivity {
             // Pending with nothing in flight (a result got lost): never stay stuck, load now
             localNetworkStartPending = false;
             localNetworkWasUsable = nl.hnogames.domoticz.permissions.PermissionGate.isUsable(this, Feature.LOCAL_NETWORK);
+            if (!fromShortcut)
+                ShowLoading();
             GetDomoticzAuthAndConfig();
         }
         if (!localNetworkStartPending) {
@@ -1909,6 +1916,8 @@ public class MainActivity extends AppCompatAssistActivity {
             if (localNetworkStartPending) {
                 localNetworkStartPending = false;
                 localNetworkWasUsable = granted;
+                if (granted)
+                    recreateShortcutFragment(); // before FinishedGettingConfig consumes fromShortcut
                 GetDomoticzAuthAndConfig();
             } else if (granted) {
                 onLocalNetworkUsable();
