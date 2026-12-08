@@ -32,18 +32,20 @@ public final class DeviceIconBinder {
     /**
      * Shows the filled (on) or outlined/idle (off) variant of the icon and remembers the pair on the view,
      * so {@link #setOn(ImageView, boolean)} can switch it later without recomputing the mapping.
+     * On uses the row's own tint; off uses colorOnSurfaceVariant (grey), because several pairs have the same
+     * outline and fill glyph and the tint is then the only difference.
      */
     public static void bind(@NonNull ImageView view, @NonNull DomoticzIcons.DeviceIcon icon, boolean on) {
         view.setTag(R.id.device_icon_pair, icon);
-        show(view, icon.forState(on));
+        show(view, icon.forState(on), on);
     }
 
     /**
-     * Shows a fixed icon that has no on/off state.
+     * Shows a fixed icon that has no on/off state (always the on tint).
      */
     public static void bind(@NonNull ImageView view, @DrawableRes int res) {
         view.setTag(R.id.device_icon_pair, null);
-        show(view, res);
+        show(view, res, true);
     }
 
     /**
@@ -52,14 +54,22 @@ public final class DeviceIconBinder {
     public static void setOn(@NonNull ImageView view, boolean on) {
         Object pair = view.getTag(R.id.device_icon_pair);
         if (pair instanceof DomoticzIcons.DeviceIcon)
-            show(view, ((DomoticzIcons.DeviceIcon) pair).forState(on));
+            show(view, ((DomoticzIcons.DeviceIcon) pair).forState(on), on);
     }
 
-    private static void show(ImageView view, @DrawableRes int res) {
-        if (ImageViewCompat.getImageTintList(view) == null) {
-            int color = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlNormal);
-            ImageViewCompat.setImageTintList(view, ColorStateList.valueOf(color));
+    private static void show(ImageView view, @DrawableRes int res, boolean on) {
+        // The row's layout tint (app:tint, normally colorAccent) is the "on" tint. It is read once, before the
+        // first off bind replaces it, and kept on the view so recycled rows always start from the same colour.
+        ColorStateList onTint = (ColorStateList) view.getTag(R.id.device_icon_on_tint);
+        if (onTint == null) {
+            onTint = ImageViewCompat.getImageTintList(view);
+            if (onTint == null)
+                onTint = ColorStateList.valueOf(MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlNormal));
+            view.setTag(R.id.device_icon_on_tint, onTint);
         }
+        ColorStateList tint = on ? onTint
+                : ColorStateList.valueOf(MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurfaceVariant));
+        ImageViewCompat.setImageTintList(view, tint);
         view.setImageResource(res);
     }
 
