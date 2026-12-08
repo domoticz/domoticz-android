@@ -10,6 +10,7 @@ import androidx.core.view.WindowCompat
 import androidx.preference.PreferenceManager
 import com.google.android.material.color.DynamicColors
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.DeviceColors
 
 /**
  * Stores and applies the user selected [AppTheme].
@@ -35,6 +36,7 @@ object ThemeManager {
     @JvmOverloads
     fun setTheme(context: Context, theme: AppTheme, applyNightMode: Boolean = true) {
         prefs(context).edit().putInt(KEY_THEME, theme.index).apply()
+        DeviceColors.clear()
         // With applyNightMode = false the caller restarts the UI itself; the night mode is then
         // picked up by [apply] in the next activity, so a theme switch causes exactly one restart.
         if (applyNightMode) applyNightMode(context)
@@ -54,6 +56,7 @@ object ThemeManager {
     @JvmStatic
     fun setNightMode(context: Context, mode: Int) {
         prefs(context).edit().putInt(KEY_NIGHT_MODE, mode).apply()
+        DeviceColors.clear()
     }
 
     /** The night mode a theme runs in: the fixed themes force light/dark, [AppTheme.MAIN] uses the stored choice. */

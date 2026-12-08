@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Spacing scale -->
-    <dimen name="space_xs">4dp</dimen>
-    <dimen name="space_s">8dp</dimen>
-    <dimen name="space_m">12dp</dimen>
-    <dimen name="space_l">16dp</dimen>
-    <dimen name="space_xl">24dp</dimen>
+    <dimen name="dz_space_xs">4dp</dimen>
+    <dimen name="dz_space_s">8dp</dimen>
+    <dimen name="dz_space_m">12dp</dimen>
+    <dimen name="dz_space_l">16dp</dimen>
+    <dimen name="dz_space_xl">24dp</dimen>
 
     <!-- Device card geometry -->
     <dimen name="device_tile_height">112dp</dimen>
