@@ -8,13 +8,6 @@
     android:layout_margin="8dp"
     android:orientation="vertical">
 
-    <nl.hnogames.domoticz.ads.TemplateView
-        android:id="@+id/adview"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:visibility="gone"
-        app:gnt_template_type="@layout/gnt_square_template_view" />
-
     <RelativeLayout
         android:id="@+id/contentWrapper"
         android:layout_width="match_parent"

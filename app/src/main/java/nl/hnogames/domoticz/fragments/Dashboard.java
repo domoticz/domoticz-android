@@ -113,8 +113,14 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
     @Override
     public void onDestroyView() {
+        if (mItemTouchHelper != null)
+            mItemTouchHelper.attachToRecyclerView(null);
         if (adapter != null)
             adapter.onDestroy();
+        // The view is recreated with a new RecyclerView: adapter, touch helper and decoration must be rebuilt for it.
+        adapter = null;
+        mItemTouchHelper = null;
+        itemDecorationAdded = false;
         super.onDestroyView();
     }
 
@@ -1139,6 +1145,8 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     private void changeAdapterData(DevicesInfo clickedSwitch) {
         // Only when not showing the extra data on dashboard
         // When extra data is on, more info has to be changed other than the status
+        if (adapter == null)
+            return;
         try {
             // Let's find out where the clicked switch is in the list
             int index = extendedStatusSwitches.indexOf(clickedSwitch);

@@ -1746,7 +1746,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         int SELECTOR = 12;
         int SELECTOR_BUTTONS = 13;
         int CLOCK = 14;
-        int ADS = 17;
     }
 
     public static class DataObjectHolder extends RecyclerView.ViewHolder {
