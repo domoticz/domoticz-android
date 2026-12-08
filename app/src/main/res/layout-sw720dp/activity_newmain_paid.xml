@@ -48,6 +48,18 @@
                     app:layout_collapseMode="pin" />
             </com.google.android.material.appbar.CollapsingToolbarLayout>
 
+            <!-- Pinned below the collapsing title (no scroll flags); filled by MainActivity.showTopSwitcher -->
+            <FrameLayout
+                android:id="@+id/appbar_switcher_slot"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/toolbarBackground"
+                android:paddingStart="@dimen/dz_space_l"
+                android:paddingTop="@dimen/dz_space_s"
+                android:paddingEnd="@dimen/dz_space_l"
+                android:paddingBottom="@dimen/dz_space_s"
+                android:visibility="gone" />
+
         </com.google.android.material.appbar.AppBarLayout>
 
         <FrameLayout

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <bool name="isTablet">false</bool>
+    <!-- Wide and tall screens (tablet, unfolded foldable) switch pages with a toggle group in the app bar instead of the bottom bar -->
+    <bool name="use_top_switcher">false</bool>
 </resources>

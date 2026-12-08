@@ -10,6 +10,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RelativeLayout;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
@@ -38,6 +41,7 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
     private SharedPrefUtil mSharedPrefs;
     private RelativeLayout root;
     private int startupScreen = 0;
+    private boolean useTopSwitcher;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -110,8 +114,10 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
 
     @Override
     public void onDestroyView() {
-        if (getActivity() instanceof MainActivity)
+        if (getActivity() instanceof MainActivity) {
             ((MainActivity) getActivity()).clearBottomBarOwner(this);
+            ((MainActivity) getActivity()).hideTopSwitcher(this);
+        }
         super.onDestroyView();
     }
 
@@ -119,10 +125,20 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
     private void initViews() {
         vpPager = root.findViewById(R.id.vpPager);
         bottomNavigation = root.findViewById(R.id.BottomNavigation);
-        // The bar extends under the navigation bar; the activity then skips its own bottom inset
-        InsetsUtil.padBottomForBottomBar(bottomNavigation);
-        if (getActivity() instanceof MainActivity)
-            ((MainActivity) getActivity()).setBottomBarOwner(this);
+        useTopSwitcher = getActivity() instanceof MainActivity && getResources().getBoolean(R.bool.use_top_switcher);
+        if (useTopSwitcher) {
+            // Wide screen: the switcher lives in the app bar; the pager fills to the bottom and the list applies the bottom inset
+            bottomNavigation.setVisibility(View.GONE);
+            RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) vpPager.getLayoutParams();
+            lp.removeRule(RelativeLayout.ABOVE);
+            lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+            vpPager.setLayoutParams(lp);
+        } else {
+            // The bar extends under the navigation bar; the activity then skips its own bottom inset
+            InsetsUtil.padBottomForBottomBar(bottomNavigation);
+            if (getActivity() instanceof MainActivity)
+                ((MainActivity) getActivity()).setBottomBarOwner(this);
+        }
         adapterViewPager = new MainPagerAdapter(((AppCompatActivity) context), 2);
         vpPager.setAdapter(adapterViewPager);
         vpPager.addOnPageChangeListener(new ViewPager.OnPageChangeListener() {
@@ -133,6 +149,8 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
             @Override
             public void onPageSelected(int position) {
                 bottomNavigation.getMenu().getItem(position).setChecked(true);
+                if (useTopSwitcher)
+                    ((MainActivity) getActivity()).selectTopSwitcher(position);
                 SetTitle(GetTitle(position));
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).clearSearch();
@@ -146,6 +164,14 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
 
         vpPager.setCurrentItem(startupScreen);
         SetTitle(GetTitle(startupScreen));
+        if (useTopSwitcher) {
+            List<MainActivity.SwitcherItem> items = new ArrayList<>();
+            for (int i = 0; i < bottomNavigation.getMenu().size(); i++) {
+                MenuItem mi = bottomNavigation.getMenu().getItem(i);
+                items.add(new MainActivity.SwitcherItem(mi.getTitle(), mi.getIcon()));
+            }
+            ((MainActivity) getActivity()).showTopSwitcher(this, items, vpPager.getCurrentItem(), position -> vpPager.setCurrentItem(position)); // onPageSelected updates title, search and refresh
+        }
         bottomNavigation.setOnNavigationItemSelectedListener(new BottomNavigationView.OnNavigationItemSelectedListener() {
             @Override
             public boolean onNavigationItemSelected(@NonNull MenuItem item) {

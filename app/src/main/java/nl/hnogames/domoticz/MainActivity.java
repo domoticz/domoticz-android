@@ -241,6 +241,11 @@ public class MainActivity extends AppCompatAssistActivity {
             lastBarInsets = sides;
             ((ViewGroup) v).setClipToPadding(false);
             v.setPadding(sides.left, v.getPaddingTop(), sides.right, 0);
+            View switcherSlot = findViewById(R.id.appbar_switcher_slot);
+            if (switcherSlot != null) {
+                int pad = getResources().getDimensionPixelSize(R.dimen.dz_space_l);
+                switcherSlot.setPadding(sides.left + pad, switcherSlot.getPaddingTop(), sides.right + pad, switcherSlot.getPaddingBottom());
+            }
             if (toolbar != null) {
                 toolbar.setPadding(sides.left, toolbar.getPaddingTop(), sides.right, toolbar.getPaddingBottom());
             }
@@ -262,6 +267,115 @@ public class MainActivity extends AppCompatAssistActivity {
 
     public boolean hasBottomBarOwner() {
         return bottomBarOwner != null;
+    }
+
+    /** One entry of the top switcher: label plus icon (taken from the bottom navigation menu). */
+    public static class SwitcherItem {
+        public final CharSequence title;
+        public final android.graphics.drawable.Drawable icon;
+
+        public SwitcherItem(CharSequence title, android.graphics.drawable.Drawable icon) {
+            this.title = title;
+            this.icon = icon;
+        }
+    }
+
+    private Object topSwitcherOwner;
+    private com.google.android.material.button.MaterialButtonToggleGroup topSwitcherGroup;
+    private boolean topSwitcherSyncing;
+
+    /**
+     * Shows a single-selection segmented toggle group pinned below the collapsing title (wide screens
+     * use it instead of the bottom bar). [cb] receives the position of a user selection.
+     */
+    public void showTopSwitcher(List<SwitcherItem> items, int selected, java.util.function.IntConsumer cb) {
+        showTopSwitcher(null, items, selected, cb);
+    }
+
+    /** Same, remembering the [owner] so that its onDestroyView only hides its own switcher. */
+    public void showTopSwitcher(Object owner, List<SwitcherItem> items, int selected, java.util.function.IntConsumer cb) {
+        ViewGroup slot = findViewById(R.id.appbar_switcher_slot);
+        if (slot == null || items == null || items.isEmpty()) return;
+        slot.removeAllViews();
+        topSwitcherOwner = owner;
+
+        android.content.Context ctx = slot.getContext();
+        com.google.android.material.button.MaterialButtonToggleGroup group =
+                new com.google.android.material.button.MaterialButtonToggleGroup(ctx);
+        group.setSingleSelection(true);
+        group.setSelectionRequired(true);
+
+        int onSecondary = com.google.android.material.color.MaterialColors.getColor(slot,
+                com.google.android.material.R.attr.colorOnSecondaryContainer);
+        int onSurface = com.google.android.material.color.MaterialColors.getColor(slot,
+                com.google.android.material.R.attr.colorOnSurface);
+        int secondary = com.google.android.material.color.MaterialColors.getColor(slot,
+                com.google.android.material.R.attr.colorSecondaryContainer);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        android.content.res.ColorStateList content = new android.content.res.ColorStateList(states, new int[]{onSecondary, onSurface});
+        android.content.res.ColorStateList fill = new android.content.res.ColorStateList(states, new int[]{secondary, android.graphics.Color.TRANSPARENT});
+        int hPad = getResources().getDimensionPixelSize(R.dimen.dz_space_l);
+
+        for (int i = 0; i < items.size(); i++) {
+            SwitcherItem item = items.get(i);
+            com.google.android.material.button.MaterialButton b = new com.google.android.material.button.MaterialButton(
+                    ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            b.setId(View.generateViewId());
+            b.setText(item.title);
+            b.setAllCaps(false);
+            b.setCheckable(true);
+            if (item.icon != null) {
+                android.graphics.drawable.Drawable icon = item.icon.getConstantState() != null
+                        ? item.icon.getConstantState().newDrawable().mutate() : item.icon;
+                b.setIcon(icon);
+                b.setIconTint(content);
+                b.setIconPadding(getResources().getDimensionPixelSize(R.dimen.dz_space_s));
+            }
+            b.setTextColor(content);
+            b.setBackgroundTintList(fill);
+            b.setPadding(hPad, b.getPaddingTop(), hPad, b.getPaddingBottom());
+            group.addView(b, new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        group.addOnButtonCheckedListener((g, checkedId, isChecked) -> {
+            if (!isChecked || topSwitcherSyncing) return;
+            int pos = g.indexOfChild(g.findViewById(checkedId));
+            if (pos >= 0 && cb != null) cb.accept(pos);
+        });
+
+        android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(ctx);
+        scroller.setHorizontalScrollBarEnabled(false);
+        scroller.addView(group, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        slot.addView(scroller, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        topSwitcherGroup = group;
+        selectTopSwitcher(selected);
+        slot.setVisibility(View.VISIBLE);
+    }
+
+    /** Moves the selection (e.g. when the pager was swiped) without calling the callback. */
+    public void selectTopSwitcher(int position) {
+        if (topSwitcherGroup == null) return;
+        View child = topSwitcherGroup.getChildAt(position);
+        if (child == null || topSwitcherGroup.getCheckedButtonId() == child.getId()) return;
+        topSwitcherSyncing = true;
+        topSwitcherGroup.check(child.getId());
+        topSwitcherSyncing = false;
+    }
+
+    public void hideTopSwitcher() {
+        topSwitcherOwner = null;
+        topSwitcherGroup = null;
+        ViewGroup slot = findViewById(R.id.appbar_switcher_slot);
+        if (slot != null) {
+            slot.removeAllViews();
+            slot.setVisibility(View.GONE);
+        }
+    }
+
+    /** Hides the switcher only if it still belongs to [owner] (a new pager may already have replaced it). */
+    public void hideTopSwitcher(Object owner) {
+        if (topSwitcherOwner == owner) hideTopSwitcher();
     }
 
     public void clearBottomBarOwner(Fragment owner) {
