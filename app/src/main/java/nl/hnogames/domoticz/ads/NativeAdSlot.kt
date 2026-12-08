@@ -82,7 +82,12 @@ class NativeAdSlot<A : Any>(
                     loadedAt = clock.now()
                     state = State.LOADED
                     reloading = false
-                    if (old != null && old !== loaded) retired.add(old)
+                    if (old != null && old !== loaded) {
+                        // Bounded: at most one retired ad is kept; anything older is no longer on screen.
+                        retired.forEach { destroyAd(it) }
+                        retired.clear()
+                        retired.add(old)
+                    }
                     onChanged()
                 }
             },

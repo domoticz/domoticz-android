@@ -136,6 +136,8 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     private void bindAd(NativeAdViewHolder holder) {
+        if (destroyed)
+            return;
         if (adSlot == null) {
             adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
         }
@@ -153,6 +155,15 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 return;
             }
         }
+    }
+
+    @Override
+    public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, int position, java.util.List<Object> payloads) {
+        if (viewHolder instanceof NativeAdViewHolder && payloads.contains(AdSlot.PAYLOAD_AD_CHANGED)) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        super.onBindViewHolder(viewHolder, position, payloads);
     }
 
     @Override
@@ -469,7 +480,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             SceneInfo filterableObject;
             for (int i = 0; i < count; i++) {
                 filterableObject = list.get(i);
-                if (filterableObject.getName().toLowerCase().contains(filterString) || (filterableObject.getType() != null && filterableObject.getType().equals("advertisement"))) {
+                if (filterableObject.getName().toLowerCase().contains(filterString) || AdSlot.isAd(filterableObject.getIdx())) {
                     devicesInfos.add(filterableObject);
                 }
             }

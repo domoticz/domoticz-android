@@ -77,6 +77,26 @@ class NativeAdSlotTest {
     }
 
     @Test
+    fun retiredAds_areBounded_toOne() {
+        slot.onBind()
+        val a = Ad("a")
+        source.succeed(0, a)
+        now += NativeAdSlot.MAX_AGE_MS + 1
+        slot.onBind()
+        val b = Ad("b")
+        source.succeed(1, b) // a retired, no rebind
+        now += NativeAdSlot.MAX_AGE_MS + 1
+        slot.onBind()
+        val c = Ad("c")
+        source.succeed(2, c) // b retired, a destroyed now
+        assertEquals(true, a.destroyed)
+        assertEquals(false, b.destroyed)
+        slot.onBound()
+        assertEquals(true, b.destroyed)
+        assertEquals(false, c.destroyed)
+    }
+
+    @Test
     fun destroy_releasesRetiredAdsToo() {
         slot.onBind()
         val a = Ad("a")

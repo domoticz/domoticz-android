@@ -172,6 +172,8 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     private void bindAd(NativeAdViewHolder holder) {
+        if (destroyed)
+            return;
         if (adSlot == null) {
             adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
         }
@@ -222,6 +224,15 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     @Override
+    public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, int position, java.util.List<Object> payloads) {
+        if (viewHolder instanceof NativeAdViewHolder && payloads.contains(AdSlot.PAYLOAD_AD_CHANGED)) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        super.onBindViewHolder(viewHolder, position, payloads);
+    }
+
+    @Override
     public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, final int position) {
         if (viewHolder instanceof NativeAdViewHolder) {
             bindAd((NativeAdViewHolder) viewHolder);
@@ -232,7 +243,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             DevicesInfo extendedStatusInfo = filteredData.get(position);
             setSwitchRowData(extendedStatusInfo, holder);
 
-            if (extendedStatusInfo.getType() == null || !extendedStatusInfo.getType().equals("advertisement")) {
+            if (!AdSlot.isAd(extendedStatusInfo.getIdx())) {
                 holder.buttonLog.setTag(extendedStatusInfo);
                 holder.buttonLog.setOnClickListener(v -> handleLogButtonClick((DevicesInfo) v.getTag()));
                 holder.infoIcon.setTag(extendedStatusInfo);
@@ -281,29 +292,27 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         holder.itemView.setVisibility(View.VISIBLE);
         if (mDeviceInfo.getSwitchTypeVal() == 0 &&
                 (mDeviceInfo.getSwitchType() == null)) {
-            {
-                switch (mDeviceInfo.getType()) {
-                    case DomoticzValues.Scene.Type.GROUP:
-                        setButtons(holder, Buttons.BUTTONS);
-                        setOnOffButtonRowData(mDeviceInfo, holder);
-                        break;
-                    case DomoticzValues.Scene.Type.SCENE:
-                        setButtons(holder, Buttons.BUTTON_ON);
-                        setPushOnOffSwitchRowData(mDeviceInfo, holder, true);
-                        break;
-                    case DomoticzValues.Device.Utility.Type.THERMOSTAT:
-                        setButtons(holder, Buttons.BUTTON_ON);
-                        setThermostatRowData(mDeviceInfo, holder);
-                        break;
-                    case DomoticzValues.Device.Utility.Type.HEATING:
-                        setButtons(holder, Buttons.SET);
-                        setTemperatureRowData(mDeviceInfo, holder);
-                        break;
-                    default:
-                        setButtons(holder, Buttons.NOTHING);
-                        setDefaultRowData(mDeviceInfo, holder);
-                        break;
-                }
+            switch (mDeviceInfo.getType()) {
+                case DomoticzValues.Scene.Type.GROUP:
+                    setButtons(holder, Buttons.BUTTONS);
+                    setOnOffButtonRowData(mDeviceInfo, holder);
+                    break;
+                case DomoticzValues.Scene.Type.SCENE:
+                    setButtons(holder, Buttons.BUTTON_ON);
+                    setPushOnOffSwitchRowData(mDeviceInfo, holder, true);
+                    break;
+                case DomoticzValues.Device.Utility.Type.THERMOSTAT:
+                    setButtons(holder, Buttons.BUTTON_ON);
+                    setThermostatRowData(mDeviceInfo, holder);
+                    break;
+                case DomoticzValues.Device.Utility.Type.HEATING:
+                    setButtons(holder, Buttons.SET);
+                    setTemperatureRowData(mDeviceInfo, holder);
+                    break;
+                default:
+                    setButtons(holder, Buttons.NOTHING);
+                    setDefaultRowData(mDeviceInfo, holder);
+                    break;
             }
         } else if ((mDeviceInfo.getSwitchType() == null)) {
             setButtons(holder, Buttons.NOTHING);
@@ -1815,7 +1824,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             DevicesInfo filterableObject;
             for (int i = 0; i < count; i++) {
                 filterableObject = list.get(i);
-                if (filterableObject.getName().toLowerCase().contains(filterString) || (filterableObject.getType() != null && filterableObject.getType().equals("advertisement"))) {
+                if (filterableObject.getName().toLowerCase().contains(filterString) || AdSlot.isAd(filterableObject.getIdx())) {
                     devicesInfos.add(filterableObject);
                 }
             }
