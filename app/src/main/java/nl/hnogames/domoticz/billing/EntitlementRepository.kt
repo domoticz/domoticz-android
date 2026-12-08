@@ -1,6 +1,5 @@
 package nl.hnogames.domoticz.billing
 
-import nl.hnogames.domoticz.billing.EntitlementRepository;
 import com.revenuecat.purchases.CustomerInfo
 import nl.hnogames.domoticz.BuildConfig
 
@@ -19,19 +18,31 @@ object EntitlementRepository {
 
     @JvmStatic
     fun onCustomerInfo(info: CustomerInfo) {
-        update(EntitlementRules.afterCustomerInfo(premium, !BuildConfig.NEW_VERSION, isActive(info)))
+        applyCustomerInfo(!BuildConfig.NEW_VERSION, isActive(info))
     }
 
     @JvmStatic
     fun onPurchaseCompleted(info: CustomerInfo) {
-        update(EntitlementRules.afterPurchase(premium, isActive(info)))
+        applyPurchase(isActive(info))
+    }
+
+    // Atomic read-compute-write: a true can never be overwritten by a concurrent update.
+    @Synchronized
+    internal fun applyCustomerInfo(isPaidFlavor: Boolean, premiumActive: Boolean) {
+        premium = EntitlementRules.afterCustomerInfo(premium, isPaidFlavor, premiumActive)
+    }
+
+    @Synchronized
+    internal fun applyPurchase(premiumActive: Boolean) {
+        premium = EntitlementRules.afterPurchase(premium, premiumActive)
+    }
+
+    @Synchronized
+    internal fun resetForTest() {
+        premium = false
     }
 
     // A missing entitlement means "not active".
     private fun isActive(info: CustomerInfo): Boolean =
         info.entitlements.get(ENTITLEMENT_ID)?.isActive == true
-
-    private fun update(value: Boolean) {
-        premium = value
-    }
 }

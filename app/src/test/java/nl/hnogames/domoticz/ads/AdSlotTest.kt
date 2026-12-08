@@ -40,6 +40,18 @@ class AdSlotTest {
     }
 
     @Test
+    fun onlyAdItem_returnsJustTheAd() {
+        assertEquals(listOf(ADS_IDX), with(arrayListOf(ADS_IDX)))
+    }
+
+    @Test
+    fun nullElement_returnsOriginalList() {
+        val list = arrayListOf<String?>("a", null, "b")
+        val result = AdSlot.withAd(list, true, { it!!.isEmpty() }, { "ad" })
+        assertSame(list, result)
+    }
+
+    @Test
     fun nItems_adAtIndexOne() {
         assertEquals(listOf(1, ADS_IDX, 2, 3, 4), with(arrayListOf(1, 2, 3, 4)))
     }

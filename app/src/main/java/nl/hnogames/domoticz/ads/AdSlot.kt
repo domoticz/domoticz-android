@@ -15,8 +15,9 @@ object AdSlot {
     fun isAd(idx: Int): Boolean = idx == ADS_IDX
 
     /**
-     * Returns the list with exactly one ad at index 1 (appended for a 1-item list) when [showAds] is set.
+     * Returns the list with exactly one ad at index 1 (a list of one item gets the ad appended) when [showAds] is set.
      * Null or empty lists, and lists when ads are not shown, are returned unchanged (same instance).
+     * If anything throws (e.g. a null element), the original list is returned.
      * Otherwise a new list is returned and [list] is not modified.
      */
     @JvmStatic
@@ -27,10 +28,14 @@ object AdSlot {
         makeAd: () -> T,
     ): ArrayList<T>? {
         if (list == null || list.isEmpty() || !showAds) return list
-        val result = ArrayList<T>(list.size + 1)
-        for (item in list) if (!isAd(item)) result.add(item)
-        result.add(minOf(AD_POSITION, result.size), makeAd())
-        return result
+        return try {
+            val result = ArrayList<T>(list.size + 1)
+            for (item in list) if (!isAd(item)) result.add(item)
+            result.add(minOf(AD_POSITION, result.size), makeAd())
+            result
+        } catch (e: Exception) {
+            list
+        }
     }
 
     /**
