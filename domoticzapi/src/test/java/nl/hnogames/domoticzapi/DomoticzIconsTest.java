@@ -104,4 +104,22 @@ public class DomoticzIconsTest {
         assertEquals(R.drawable.dz_lightbulb_fill, DomoticzIcons.getDrawableIcon("lightbulb", "Light/Switch", "On/Off", false));
         assertEquals(R.drawable.dz_tv_fill, DomoticzIcons.getDrawableIcon("lightbulb", "Light/Switch", "On/Off", false, true, "TV"));
     }
+
+    @Test
+    public void switchTypeDrivesLockDuskAndPercentageBlinds() {
+        // Callers must pass the device's switch type (not its sub type) for these to match.
+        assertEquals(R.drawable.dz_lock_fill, icon("Door", "Light/Switch", "Door Lock").onRes);
+        assertEquals(R.drawable.dz_door_open_fill, icon("Door", "Light/Switch", "Switch").onRes);
+        assertEquals(R.drawable.dz_roller_shades_fill, icon("Blinds", "Light/Switch", "Blinds Percentage").onRes);
+    }
+
+    @Test
+    public void securityArmedFromStatusText() {
+        assertEquals(true, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Arm Home"));
+        assertEquals(true, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Arm Away"));
+        assertEquals(true, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Armed Away"));
+        assertEquals(false, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Normal"));
+        assertEquals(false, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Disarm"));
+        assertEquals(false, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed(null));
+    }
 }

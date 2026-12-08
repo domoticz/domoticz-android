@@ -590,6 +590,18 @@ public class DevicesInfo implements Comparable, Serializable {
         Type = type;
     }
 
+    /**
+     * Security panel state from the status text: Domoticz reports "Normal" when disarmed and
+     * "Arm Home" / "Arm Away" when armed (the same check the security rows use for the arm/disarm button).
+     */
+    public boolean isSecurityArmed() {
+        return isSecurityArmed(Data);
+    }
+
+    public static boolean isSecurityArmed(String securityData) {
+        return securityData != null && securityData.trim().toLowerCase(java.util.Locale.ROOT).startsWith("arm");
+    }
+
     public String getData() {
         return Data;
     }
