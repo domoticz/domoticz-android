@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.service.tiles;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.os.RemoteException;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
@@ -23,7 +24,7 @@ public class BeaconTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isBeaconEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled) {
+            if (!EntitlementRepository.isPremium()) {
                 UsefulBits.showPremiumToast(this, getString(R.string.beacon));
                 return;
             }

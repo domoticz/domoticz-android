@@ -1,10 +1,10 @@
 package nl.hnogames.domoticz.service.tiles;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.TilePermissions;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -22,7 +22,7 @@ public class BluetoothTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isBluetoothEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled) {
+            if (!EntitlementRepository.isPremium()) {
                 UsefulBits.showPremiumToast(this, getString(R.string.category_bluetooth));
                 return;
             }

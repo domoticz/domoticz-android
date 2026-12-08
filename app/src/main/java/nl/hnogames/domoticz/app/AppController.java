@@ -82,7 +82,6 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     private static final String EDDYSTONE3_LAYOUT = "s:0-1=feaa,m:2-2=10,p:3-3:-41,i:4-20v";
 
     private static final String BACKGROUND_NOTIFICATION_CHANNEL_ID = "6516581";
-    public static boolean IsPremiumEnabled = false;
     public static com.revenuecat.purchases.Package premiumPackage;
     public static CustomerInfo customer;
     private static AppController mInstance;
@@ -104,7 +103,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             public void onReceived(@NonNull CustomerInfo customerInfo) {
                 HandleCustomerInfo(customerInfo);
                 if (listener != null)
-                    listener.OnDone(IsPremiumEnabled);
+                    listener.OnDone(EntitlementRepository.isPremium());
             }
 
             @Override

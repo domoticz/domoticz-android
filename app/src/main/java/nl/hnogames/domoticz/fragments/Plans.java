@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -24,7 +25,6 @@ import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.PlanActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.PlansAdapter;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.app.DomoticzCardFragment;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
@@ -185,7 +185,7 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled) {
+            if (!EntitlementRepository.isPremium()) {
                 ArrayList<PlanInfo> filteredList = new ArrayList<>();
                 for (PlanInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)

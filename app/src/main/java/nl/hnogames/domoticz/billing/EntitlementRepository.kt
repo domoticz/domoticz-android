@@ -1,8 +1,8 @@
 package nl.hnogames.domoticz.billing
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import com.revenuecat.purchases.CustomerInfo
 import nl.hnogames.domoticz.BuildConfig
-import nl.hnogames.domoticz.app.AppController
 
 /** Single holder of the premium state. */
 object EntitlementRepository {
@@ -33,7 +33,5 @@ object EntitlementRepository {
 
     private fun update(value: Boolean) {
         premium = value
-        @Suppress("DEPRECATION")
-        AppController.IsPremiumEnabled = value // legacy mirror, removed with the reader migration
     }
 }

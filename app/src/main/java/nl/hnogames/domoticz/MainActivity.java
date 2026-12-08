@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.app.AppController;
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -73,7 +75,6 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.LocalNetwork;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.app.DomoticzCardFragment;
 import nl.hnogames.domoticz.app.DomoticzDashboardFragment;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
@@ -1275,10 +1276,10 @@ public class MainActivity extends AppCompatAssistActivity {
                 .withOnlyMainProfileImageVisible(true)
                 .withOnAccountHeaderListener((view, profile, current) -> {
                     if (!current) {
-                        if (!AppController.IsPremiumEnabled) {
+                        if (!EntitlementRepository.isPremium()) {
                             if (frameLayout != null) {
                                 Snackbar.make(frameLayout, getString(R.string.category_account) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
-                                        .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, IsPremiumEnabled -> recreate()))
+                                        .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> recreate()))
                                         .show();
                             }
                             return false;

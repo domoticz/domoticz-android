@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.service.tiles;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
@@ -7,7 +8,6 @@ import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.TilePermissions;
 import nl.hnogames.domoticz.service.WifiReceiver;
@@ -27,7 +27,7 @@ public class WifiTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isWifiEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled) {
+            if (!EntitlementRepository.isPremium()) {
                 UsefulBits.showPremiumToast(this, getString(R.string.beacon));
                 return;
             }

@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.service;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -30,7 +31,6 @@ import java.util.function.Consumer;
 import io.reactivex.processors.ReplayProcessor;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.adapters.DashboardAdapter;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -67,7 +67,7 @@ public class CustomControlService extends ControlsProviderService {
             pi = PendingIntent.getActivity(context, 101, intent, PendingIntent.FLAG_IMMUTABLE);
         }
 
-        if (AppController.IsPremiumEnabled) {
+        if (EntitlementRepository.isPremium()) {
             StaticHelper.getDomoticz(getApplicationContext()).getDevices(new DevicesReceiver() {
                 @Override
                 public void onReceiveDevices(ArrayList<DevicesInfo> mDevicesInfo) {

@@ -1,11 +1,11 @@
 package nl.hnogames.domoticz.service.tiles;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.nfc.NfcAdapter;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -21,7 +21,7 @@ public class NFCTileService extends TileService {
 
         boolean isEnabled = !mSharedPrefUtil.isNFCEnabled();
         if (isEnabled) {
-            if (!AppController.IsPremiumEnabled) {
+            if (!EntitlementRepository.isPremium()) {
                 UsefulBits.showPremiumToast(this, getString(R.string.category_nfc));
                 return;
             }

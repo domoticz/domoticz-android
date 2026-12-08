@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.preference;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import static android.content.Context.KEYGUARD_SERVICE;
 
 import android.Manifest;
@@ -485,7 +486,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (customSortProperty != null)
             customSortProperty.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.sort_custom_on));
                     return false;
                 } else {
@@ -496,7 +497,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (ThemePreference != null)
             ThemePreference.setOnPreferenceClickListener(preference -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_theme));
                     return false;
                 } else {
@@ -507,7 +508,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (ClockPreference != null)
             ClockPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_clock));
                     return false;
                 }
@@ -516,7 +517,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (CameraPreference != null)
             CameraPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.dashboard_camera));
                     return false;
                 }
@@ -525,7 +526,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (MultiServerPreference != null)
             MultiServerPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.multi_server));
                     return false;
                 }
@@ -584,7 +585,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (GeoSettings != null)
             GeoSettings.setOnPreferenceClickListener(preference -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.geofence));
                     return false;
                 } else {
@@ -596,7 +597,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableNFCPreference != null)
             EnableNFCPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_nfc));
                     return false;
                 }
@@ -610,7 +611,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableBluetoothPreference != null)
             EnableBluetoothPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_bluetooth));
                     return false;
                 }
@@ -623,7 +624,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableWifiPreference != null)
             EnableWifiPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_wifi));
                     return false;
                 }
@@ -639,7 +640,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableBeaconPreference != null)
             EnableBeaconPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.beacon));
                     return false;
                 }
@@ -661,7 +662,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableQRCodePreference != null)
             EnableQRCodePreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_QRCode));
                     return false;
                 }
@@ -674,7 +675,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableSpeechPreference != null)
             EnableSpeechPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_Speech));
                     return false;
                 }
@@ -687,7 +688,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableTalkBackPreference != null)
             EnableTalkBackPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_talk_back));
                     return false;
                 }
@@ -696,7 +697,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (NFCPreference != null)
             NFCPreference.setOnPreferenceClickListener(preference -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_nfc));
                     return false;
                 } else {
@@ -708,7 +709,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (QRCodePreference != null)
             QRCodePreference.setOnPreferenceClickListener(preference -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_QRCode));
                     return false;
                 } else {
@@ -720,7 +721,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (WifiPreference != null)
             WifiPreference.setOnPreferenceClickListener(preference -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_wifi));
                     return false;
                 } else {
@@ -732,7 +733,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (BluetoothPreference != null)
             BluetoothPreference.setOnPreferenceClickListener(preference -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_bluetooth));
                     return false;
                 } else {
@@ -744,7 +745,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (BeaconPreference != null)
             BeaconPreference.setOnPreferenceClickListener(preference -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.beacon));
                     return false;
                 } else {
@@ -756,7 +757,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (SpeechPreference != null)
             SpeechPreference.setOnPreferenceClickListener(preference -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_Speech));
                     return false;
                 } else {
@@ -768,7 +769,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (WearPreference != null)
             WearPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_wear));
                     return false;
                 }
@@ -777,7 +778,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (AlwaysOnPreference != null)
             AlwaysOnPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.always_on_title));
                     return false;
                 }
@@ -786,14 +787,14 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (RefreshScreenPreference != null)
             RefreshScreenPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.always_auto_refresh));
                     return false;
                 }
                 return true;
             });
 
-        if (AppController.IsPremiumEnabled) {
+        if (EntitlementRepository.isPremium()) {
             if (preferenceScreen != null && premiumCategory != null) {
                 preferenceScreen.removePreference(premiumCategory);
             }
@@ -872,7 +873,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
             FingerPrintPreference.setOnPreferenceChangeListener((preference, newValue) -> {
                 if (mSharedPrefs.isStartupSecurityEnabled())
                     return true;
-                if (!AppController.IsPremiumEnabled) {
+                if (!EntitlementRepository.isPremium()) {
                     showPremiumSnackbar(getString(R.string.category_startup_security));
                     return false;
                 } else {

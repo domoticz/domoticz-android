@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -21,7 +22,6 @@ import nl.hnogames.domoticz.GraphActivity;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.WeatherAdapter;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.helpers.MarginItemDecoration;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
@@ -87,7 +87,7 @@ public class Weather extends DomoticzRecyclerFragment implements DomoticzFragmen
             if (supportedSwitches == null || supportedSwitches.size() <= 0)
                 return supportedSwitches;
 
-            if (!AppController.IsPremiumEnabled) {
+            if (!EntitlementRepository.isPremium()) {
                 ArrayList<WeatherInfo> filteredList = new ArrayList<>();
                 for (WeatherInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)

@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -32,7 +33,6 @@ import nl.hnogames.domoticz.PlanActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.DashboardAdapter;
 import nl.hnogames.domoticz.adapters.SmallPlansAdapter;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.app.DomoticzPlansFragment;
 import nl.hnogames.domoticz.helpers.MarginItemDecoration;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
@@ -238,7 +238,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                 return supportedSwitches;
 
             ArrayList<DevicesInfo> filteredList = new ArrayList<>();
-            if (!AppController.IsPremiumEnabled) {
+            if (!EntitlementRepository.isPremium()) {
                 for (DevicesInfo d : supportedSwitches) {
                     if (d.getIdx() != MainActivity.ADS_IDX)
                         filteredList.add(d);
