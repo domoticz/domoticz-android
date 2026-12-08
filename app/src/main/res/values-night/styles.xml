@@ -62,8 +62,8 @@
         <item name="colorSurfaceBright">@color/secondary</item>
         <item name="colorSurfaceContainerLowest">@color/secondary</item>
         <item name="colorSurfaceContainerLow">@color/secondary</item>
-        <item name="colorSurfaceContainer">@color/secondary</item>
-        <item name="colorSurfaceContainerHigh">@color/secondary</item>
-        <item name="colorSurfaceContainerHighest">@color/secondary</item>
+        <item name="colorSurfaceContainer">@color/m3_main_night_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_main_night_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_main_night_surface_container_highest</item>
     </style>
 </resources>

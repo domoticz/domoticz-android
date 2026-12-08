@@ -148,4 +148,27 @@
     <color name="m3_alt5_inverse_surface">#DEE3E5</color>
     <color name="m3_alt5_inverse_on_surface">#2C3133</color>
     <color name="m3_alt5_inverse_primary">#00687B</color>
+
+    <!-- Surface container ladder per theme (Lowest and Low are the identity card colour, set in styles.xml). Light: neutral palette of the primary at tone 94/92/90. Dark: the card colour hue and chroma at card tone +2/+7/+12 (the M3 steps). -->
+    <color name="m3_alt1_surface_container">#292A30</color>
+    <color name="m3_alt1_surface_container_high">#33343B</color>
+    <color name="m3_alt1_surface_container_highest">#3F3F46</color>
+    <color name="m3_alt2_surface_container">#293644</color>
+    <color name="m3_alt2_surface_container_high">#344150</color>
+    <color name="m3_alt2_surface_container_highest">#404D5B</color>
+    <color name="m3_alt3_surface_container">#EEEDF4</color>
+    <color name="m3_alt3_surface_container_high">#E8E7EF</color>
+    <color name="m3_alt3_surface_container_highest">#E2E2E9</color>
+    <color name="m3_alt4_surface_container">#2B2E37</color>
+    <color name="m3_alt4_surface_container_high">#363942</color>
+    <color name="m3_alt4_surface_container_highest">#41444E</color>
+    <color name="m3_alt5_surface_container">#303938</color>
+    <color name="m3_alt5_surface_container_high">#3B4443</color>
+    <color name="m3_alt5_surface_container_highest">#46504E</color>
+    <color name="m3_main_night_surface_container">#292A30</color>
+    <color name="m3_main_night_surface_container_high">#33343B</color>
+    <color name="m3_main_night_surface_container_highest">#3F3F46</color>
+    <color name="m3_main_surface_container">#ECEEF4</color>
+    <color name="m3_main_surface_container_high">#E6E8EE</color>
+    <color name="m3_main_surface_container_highest">#E1E2E8</color>
 </resources>

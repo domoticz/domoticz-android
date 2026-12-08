@@ -326,9 +326,9 @@
         <item name="colorSurfaceBright">@color/white</item>
         <item name="colorSurfaceContainerLowest">@color/white</item>
         <item name="colorSurfaceContainerLow">@color/white</item>
-        <item name="colorSurfaceContainer">@color/white</item>
-        <item name="colorSurfaceContainerHigh">@color/white</item>
-        <item name="colorSurfaceContainerHighest">@color/white</item>
+        <item name="colorSurfaceContainer">@color/m3_main_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_main_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_main_surface_container_highest</item>
     </style>
 
     <style name="AppThemeMain" parent="Base.AppTheme.Light">
@@ -374,9 +374,9 @@
         <item name="colorSurfaceBright">@color/white</item>
         <item name="colorSurfaceContainerLowest">@color/white</item>
         <item name="colorSurfaceContainerLow">@color/white</item>
-        <item name="colorSurfaceContainer">@color/white</item>
-        <item name="colorSurfaceContainerHigh">@color/white</item>
-        <item name="colorSurfaceContainerHighest">@color/white</item>
+        <item name="colorSurfaceContainer">@color/m3_main_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_main_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_main_surface_container_highest</item>
     </style>
 
     <style name="AppThemeAlt1Main" parent="Base.AppTheme.Dark">
@@ -425,9 +425,9 @@
         <item name="colorSurfaceBright">@color/secondary</item>
         <item name="colorSurfaceContainerLowest">@color/secondary</item>
         <item name="colorSurfaceContainerLow">@color/secondary</item>
-        <item name="colorSurfaceContainer">@color/secondary</item>
-        <item name="colorSurfaceContainerHigh">@color/secondary</item>
-        <item name="colorSurfaceContainerHighest">@color/secondary</item>
+        <item name="colorSurfaceContainer">@color/m3_alt1_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_alt1_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_alt1_surface_container_highest</item>
     </style>
 
     <style name="AppThemeAlt2Main" parent="Base.AppTheme.Dark">
@@ -476,9 +476,9 @@
         <item name="colorSurfaceBright">@color/alt2</item>
         <item name="colorSurfaceContainerLowest">@color/alt2</item>
         <item name="colorSurfaceContainerLow">@color/alt2</item>
-        <item name="colorSurfaceContainer">@color/alt2</item>
-        <item name="colorSurfaceContainerHigh">@color/alt2</item>
-        <item name="colorSurfaceContainerHighest">@color/alt2</item>
+        <item name="colorSurfaceContainer">@color/m3_alt2_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_alt2_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_alt2_surface_container_highest</item>
     </style>
 
     <style name="AppThemeAlt3Main" parent="Base.AppTheme.Light">
@@ -524,9 +524,9 @@
         <item name="colorSurfaceBright">@color/white</item>
         <item name="colorSurfaceContainerLowest">@color/white</item>
         <item name="colorSurfaceContainerLow">@color/white</item>
-        <item name="colorSurfaceContainer">@color/white</item>
-        <item name="colorSurfaceContainerHigh">@color/white</item>
-        <item name="colorSurfaceContainerHighest">@color/white</item>
+        <item name="colorSurfaceContainer">@color/m3_alt3_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_alt3_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_alt3_surface_container_highest</item>
     </style>
 
     <style name="AppThemeAlt4Main" parent="Base.AppTheme.Dark">
@@ -575,9 +575,9 @@
         <item name="colorSurfaceBright">@color/alt4</item>
         <item name="colorSurfaceContainerLowest">@color/alt4</item>
         <item name="colorSurfaceContainerLow">@color/alt4</item>
-        <item name="colorSurfaceContainer">@color/alt4</item>
-        <item name="colorSurfaceContainerHigh">@color/alt4</item>
-        <item name="colorSurfaceContainerHighest">@color/alt4</item>
+        <item name="colorSurfaceContainer">@color/m3_alt4_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_alt4_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_alt4_surface_container_highest</item>
     </style>
 
     <style name="AppThemeAlt5Main" parent="Base.AppTheme.Dark">
@@ -626,9 +626,9 @@
         <item name="colorSurfaceBright">@color/alt5_dark</item>
         <item name="colorSurfaceContainerLowest">@color/alt5_dark</item>
         <item name="colorSurfaceContainerLow">@color/alt5_dark</item>
-        <item name="colorSurfaceContainer">@color/alt5_dark</item>
-        <item name="colorSurfaceContainerHigh">@color/alt5_dark</item>
-        <item name="colorSurfaceContainerHighest">@color/alt5_dark</item>
+        <item name="colorSurfaceContainer">@color/m3_alt5_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_alt5_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_alt5_surface_container_highest</item>
     </style>
 
     <!-- Dialogs: one Material 3 overlay for all themes. The dialog surface is the theme's window background (as before), the buttons use the theme's accent (buttonTextColor). -->
