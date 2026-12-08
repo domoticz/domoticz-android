@@ -73,8 +73,8 @@ public class AppCompatAssistActivity extends AppCompatActivity {
                 CoordinatorLayout.LayoutParams lp = (CoordinatorLayout.LayoutParams) child.getLayoutParams();
                 if (lp.getBehavior() instanceof AppBarLayout.ScrollingViewBehavior) {
                     if (child.getId() == R.id.main && child instanceof ViewGroup) {
-                        // Fragment host: the hosted list (if any) pads its own bottom, see InsetsUtil.padHostedContent
-                        InsetsUtil.padHostedContent((ViewGroup) child, this);
+                        // Fragment host: a hosted list may take over the bottom inset, see InsetsUtil.padBottomForHostedList
+                        InsetsUtil.padHostedContent((ViewGroup) child);
                     } else if (child instanceof NestedScrollView || child instanceof AbsListView || child instanceof RecyclerView) {
                         InsetsUtil.padScrollingContent(child);
                     } else {

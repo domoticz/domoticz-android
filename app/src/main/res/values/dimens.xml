@@ -1,6 +1,7 @@
 
 <resources>
     <!-- Default screen margins, per the Android Design guidelines. -->
+    <dimen name="top_switcher_end_padding">76dp</dimen>
     <dimen name="activity_horizontal_margin">16dp</dimen>
     <dimen name="activity_vertical_margin">16dp</dimen>
     <!-- Material 3 large (152dp) / medium (112dp, landscape) top app bar container height -->

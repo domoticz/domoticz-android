@@ -10,8 +10,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RelativeLayout;
 
-import java.util.ArrayList;
-import java.util.List;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
@@ -116,8 +114,8 @@ public class MainPager extends RefreshFragment implements DomoticzFragmentListen
     public void onDestroyView() {
         if (getActivity() instanceof MainActivity) {
             ((MainActivity) getActivity()).clearBottomBarOwner(this);
-            TopSwitcherBinder.hide(this);
         }
+        TopSwitcherBinder.hide(this);
         super.onDestroyView();
     }
 

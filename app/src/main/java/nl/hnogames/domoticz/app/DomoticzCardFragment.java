@@ -83,7 +83,7 @@ public class DomoticzCardFragment extends Fragment {
                              ViewGroup container,
                              Bundle savedInstanceState) {
         root = (ViewGroup) inflater.inflate(R.layout.fragment_cameras, null);
-        nl.hnogames.domoticz.utils.InsetsUtil.padBottomForMainContent(root.findViewById(R.id.my_recycler_view), getActivity());
+        nl.hnogames.domoticz.utils.InsetsUtil.padBottomForHostedList(root.findViewById(R.id.my_recycler_view));
         if (getActivity() instanceof MainActivity)
             frameLayout = ((MainActivity) getActivity()).frameLayout;
         mSwipeRefreshLayout = root.findViewById(R.id.swipe_refresh_layout);

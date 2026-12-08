@@ -125,68 +125,103 @@ object InsetsUtil {
         }
     }
 
-    /**
-     * Bottom inset for a list or scroll view hosted in [nl.hnogames.domoticz.MainActivity] (which does not
-     * pad its content area at the bottom): navigation bar plus keyboard as bottom padding with
-     * clipToPadding=false, so rows scroll behind the transparent nav bar and the last row ends above it.
-     * Skipped (0) while a fragment owns a bottom bar, which then applies the inset itself. For any other
-     * host activity nothing is done, because its content area already pads the bottom.
-     */
-    @JvmStatic
-    fun padBottomForMainContent(view: View?, activity: android.app.Activity?) {
-        if (view == null || activity !is nl.hnogames.domoticz.MainActivity) return
-        setClipToPaddingFalse(view)
-        install(view) { v, insets, initial ->
-            val bottom = if (activity.hasBottomBarOwner()) 0 else insets.getInsets(BARS_AND_IME).bottom
-            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, initial.b + bottom)
+    /** State of a content host (R.id.main): which hosted list, if any, currently owns the bottom inset. */
+    private class HostState {
+        var owner: java.lang.ref.WeakReference<View>? = null
+    }
+
+    private fun activityOf(context: android.content.Context): android.app.Activity? {
+        var c: android.content.Context? = context
+        while (c is android.content.ContextWrapper) {
+            if (c is android.app.Activity) return c
+            c = c.baseContext
         }
+        return null
+    }
+
+    /** Nearest ancestor with id R.id.main, or null. */
+    private fun hostOf(view: View): View? {
+        var p = view.parent
+        while (p is View) {
+            if (p.id == R.id.main) return p
+            p = p.parent
+        }
+        return null
     }
 
     /**
-     * Content host (R.id.main of a toolbar screen) whose fragments are not hosted by MainActivity. The host
-     * always gets the left/right insets. When the hosted fragment's view contains a list (RecyclerView or
-     * AbsListView, also inside PreferenceFragmentCompat), that list gets the bottom inset instead, so rows
-     * scroll behind the transparent navigation bar; otherwise (charts, camera) the host keeps the bottom padding.
+     * Content host (R.id.main of a toolbar screen whose fragments are not hosted by MainActivity). The host
+     * always gets the left/right insets and, unless a hosted list owns the bottom (see
+     * [padBottomForHostedList]), the bottom bars + keyboard inset too (charts, camera, forms).
+     * Installed once per host view.
      */
     @JvmStatic
-    fun padHostedContent(host: ViewGroup, activity: androidx.fragment.app.FragmentActivity) {
+    fun padHostedContent(host: ViewGroup) {
+        if (host.getTag(R.id.tag_hosted_list) != null) return
+        val state = HostState()
+        host.setTag(R.id.tag_hosted_list, state)
         setClipToPaddingFalse(host)
         install(host) { v, insets, initial ->
             val i = insets.getInsets(BARS_AND_IME)
-            val bottom = if (v.getTag(R.id.tag_hosted_list) != null) 0 else i.bottom
+            val bottom = if (state.owner?.get() != null) 0 else i.bottom
             v.setPadding(initial.l + i.left, v.paddingTop, initial.r + i.right, initial.b + bottom)
         }
-        activity.supportFragmentManager.registerFragmentLifecycleCallbacks(
-            object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
-                override fun onFragmentViewCreated(
-                    fm: androidx.fragment.app.FragmentManager,
-                    f: androidx.fragment.app.Fragment,
-                    v: View,
-                    savedInstanceState: android.os.Bundle?
-                ) {
-                    if (f.id != host.id) return
-                    val list = findList(v)
-                    host.setTag(R.id.tag_hosted_list, list)
-                    if (list != null) padBottomForScrollingContent(list)
-                    ViewCompat.requestApplyInsets(host)
-                }
-
-                override fun onFragmentViewDestroyed(
-                    fm: androidx.fragment.app.FragmentManager,
-                    f: androidx.fragment.app.Fragment
-                ) {
-                    if (f.id == host.id) host.setTag(R.id.tag_hosted_list, null)
-                }
-            }, false
-        )
     }
 
-    private fun findList(v: View): View? {
-        if (v is RecyclerView || v is AbsListView) return v
-        if (v is ViewGroup) {
-            for (i in 0 until v.childCount) findList(v.getChildAt(i))?.let { return it }
+    /**
+     * A hosted fragment's main scrolling view (RecyclerView, ListView, ScrollView) opts in here to take
+     * over the bottom inset: bars + keyboard as bottom padding with clipToPadding=false, so rows scroll
+     * behind the transparent navigation bar. While the list is attached it is registered as the owner
+     * on its host (nearest ancestor with id R.id.main), which then does not pad the bottom itself; when
+     * the list detaches it releases ownership, only if it is still the registered owner (a replacing
+     * fragment may already have taken over), and the host re-applies its insets.
+     *
+     * In MainActivity the host never pads the bottom; the list is padded except while a fragment owns a
+     * bottom bar (which applies the inset itself). Hosts that did not install [padHostedContent] and are
+     * not MainActivity already pad their own bottom, so nothing is added.
+     */
+    @JvmStatic
+    fun padBottomForHostedList(list: View?) {
+        if (list == null) return
+        setClipToPaddingFalse(list)
+        install(list) { v, insets, initial ->
+            val bottom = if (isOwner(v)) {
+                val a = activityOf(v.context)
+                if (a is nl.hnogames.domoticz.MainActivity && a.hasBottomBarOwner()) 0
+                else insets.getInsets(BARS_AND_IME).bottom
+            } else 0
+            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, initial.b + bottom)
         }
-        return null
+        if (list.getTag(R.id.tag_hosted_list) != null) return
+        val listener = object : View.OnAttachStateChangeListener {
+            var host: java.lang.ref.WeakReference<View>? = null
+            override fun onViewAttachedToWindow(v: View) {
+                val h = hostOf(v) ?: activityOf(v.context)?.findViewById<View>(R.id.main)
+                host = h?.let { java.lang.ref.WeakReference(it) }
+                (h?.getTag(R.id.tag_hosted_list) as? HostState)?.owner = java.lang.ref.WeakReference(v)
+                ViewCompat.requestApplyInsets(v)
+                h?.let { ViewCompat.requestApplyInsets(it) }
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                val h = host?.get()
+                host = null
+                val state = h?.getTag(R.id.tag_hosted_list) as? HostState
+                if (state != null && state.owner?.get() === v) state.owner = null
+                h?.let { ViewCompat.requestApplyInsets(it) }
+            }
+        }
+        list.setTag(R.id.tag_hosted_list, listener)
+        list.addOnAttachStateChangeListener(listener)
+        if (list.isAttachedToWindow) listener.onViewAttachedToWindow(list)
+    }
+
+    private fun isOwner(list: View): Boolean {
+        val host = hostOf(list) ?: return false
+        val state = host.getTag(R.id.tag_hosted_list) as? HostState
+        if (state != null) return state.owner?.get() === list
+        // MainActivity's own host listener never pads the bottom
+        return activityOf(list.context) is nl.hnogames.domoticz.MainActivity
     }
 
     /** Scrolling content that also needs the landscape left/right insets. */

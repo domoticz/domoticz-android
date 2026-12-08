@@ -221,7 +221,7 @@ public class MainActivity extends AppCompatAssistActivity {
      * a FrameLayout (R.id.main) holding the fragments, which scroll themselves, a FAB anchored to the app bar, plus the materialdrawer.
      * <ul>
      * <li>Content gets the left/right cutout inset; the bottom inset is applied exactly once: by the list
-     * (see {@link InsetsUtil#padBottomForMainContent}) when the fragment has no bottom bar, otherwise by the fragment's BottomNavigationView
+     * (see {@link InsetsUtil#padBottomForHostedList}) when the fragment has no bottom bar, otherwise by the fragment's BottomNavigationView
      * (see {@link #setBottomBarOwner}).</li>
      * <li>The toolbar gets the side inset as well (its parent CollapsingToolbarLayout consumes insets).</li>
      * <li>The drawer header and list get the real status bar / navigation bar insets instead of the
@@ -351,7 +351,7 @@ public class MainActivity extends AppCompatAssistActivity {
         scroller.setHorizontalScrollBarEnabled(false);
         // fabSort is anchored to the bottom end of the app bar and overlaps this strip: keep the buttons clear of it
         scroller.setClipToPadding(false);
-        scroller.setPaddingRelative(0, 0, (int) (76 * getResources().getDisplayMetrics().density), 0);
+        scroller.setPaddingRelative(0, 0, getResources().getDimensionPixelSize(R.dimen.top_switcher_end_padding), 0);
         scroller.addView(group, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         slot.addView(scroller, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         topSwitcherGroup = group;

@@ -121,7 +121,7 @@ public class DomoticzDashboardFragment extends Fragment {
 
     public void initViews(View root) {
         gridView = root.findViewById(R.id.my_recycler_view);
-        nl.hnogames.domoticz.utils.InsetsUtil.padBottomForMainContent(gridView, getActivity());
+        nl.hnogames.domoticz.utils.InsetsUtil.padBottomForHostedList(gridView);
         if (mSharedPrefs == null)
             mSharedPrefs = new SharedPrefUtil(getContext());
 

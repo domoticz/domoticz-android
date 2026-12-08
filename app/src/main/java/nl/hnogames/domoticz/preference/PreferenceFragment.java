@@ -119,6 +119,12 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
     }
 
     @Override
+    public void onViewCreated(@androidx.annotation.NonNull android.view.View view, @androidx.annotation.Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        nl.hnogames.domoticz.utils.InsetsUtil.padBottomForHostedList(getListView());
+    }
+
+    @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         // Load the preferences from an XML resource
         setHasOptionsMenu(true);

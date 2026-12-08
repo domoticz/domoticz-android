@@ -90,6 +90,7 @@ public class NotificationHistory extends Fragment {
                         R.layout.item_custom_outcoming_text_message);
 
         MessagesList messagesList = root.findViewById(R.id.messagesList);
+        nl.hnogames.domoticz.utils.InsetsUtil.padBottomForHostedList(messagesList);
         adapter = new com.stfalcon.chatkit.messages.MessagesListAdapter(DeviceUtils.getUniqueID(context), holdersConfig, null);
         if (n != null && n.size() > 0)
             adapter.addToEnd(n, true);
