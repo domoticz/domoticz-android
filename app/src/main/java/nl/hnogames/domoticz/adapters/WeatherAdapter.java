@@ -11,19 +11,12 @@ import android.view.ViewGroup;
 import android.widget.Filter;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.AdLoader;
-import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.RequestConfiguration;
-import com.google.android.gms.ads.nativead.NativeAdOptions;
+import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.material.chip.Chip;
 import com.like.LikeButton;
 import com.like.OnLikeListener;
@@ -37,10 +30,10 @@ import java.util.List;
 
 import az.plainpie.PieView;
 import az.plainpie.animation.PieAngleAnimation;
-import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.ads.NativeTemplateStyle;
-import nl.hnogames.domoticz.ads.TemplateView;
+import nl.hnogames.domoticz.ads.AdSlot;
+import nl.hnogames.domoticz.ads.NativeAdSlot;
+import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.interfaces.WeatherClickListener;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -54,7 +47,7 @@ import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 @SuppressWarnings("unused")
-public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObjectHolder> implements ItemMoveAdapter {
+public class WeatherAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
 
     @SuppressWarnings("unused")
     private static final String TAG = WeatherAdapter.class.getSimpleName();
@@ -67,7 +60,8 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
     private final SharedPrefUtil mSharedPrefs;
     public ArrayList<WeatherInfo> filteredData = null;
     private ArrayList<WeatherInfo> data = null;
-    private boolean adLoaded = false;
+    private NativeAdSlot<NativeAd> adSlot;
+    private boolean destroyed = false;
 
     public WeatherAdapter(Context context,
                           Domoticz mDomoticz,
@@ -99,20 +93,21 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
         ArrayList<WeatherInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             WeatherInfo adView = null;
+            for (WeatherInfo d : data) {
+                if (AdSlot.isAd(d.getIdx()))
+                    adView = d;
+            }
             for (String s : mCustomSorting) {
                 for (WeatherInfo d : data) {
-                    if (s.equals(String.valueOf(d.getIdx())) && d.getIdx() != MainActivity.ADS_IDX)
+                    if (s.equals(String.valueOf(d.getIdx())) && !AdSlot.isAd(d.getIdx()))
                         customdata.add(d);
-                    if (d.getIdx() == MainActivity.ADS_IDX)
-                        adView = d;
                 }
             }
             for (WeatherInfo d : data) {
-                if (!customdata.contains(d) && d.getIdx() != MainActivity.ADS_IDX)
+                if (!customdata.contains(d) && !AdSlot.isAd(d.getIdx()))
                     customdata.add(d);
             }
-            if (adView != null && customdata != null && customdata.size() > 0)
-                customdata.add(1, adView);
+            customdata = AdSlot.reinsertAfterSort(customdata, adView);
         } else
             customdata = data;
         return customdata;
@@ -123,7 +118,32 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
     }
 
     public void onDestroy() {
+        destroyed = true;
         SaveSorting();
+        if (adSlot != null)
+            adSlot.destroy();
+    }
+
+    private void bindAd(NativeAdViewHolder holder) {
+        if (destroyed)
+            return;
+        if (adSlot == null) {
+            adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
+        }
+        adSlot.onBind();
+        holder.bind(adSlot.getAd());
+        adSlot.onBound();
+    }
+
+    private void notifyAdChanged() {
+        if (destroyed || filteredData == null)
+            return;
+        for (int i = 0; i < filteredData.size(); i++) {
+            if (AdSlot.isAd(filteredData.get(i).getIdx())) {
+                notifyItemChanged(i, AdSlot.PAYLOAD_AD_CHANGED);
+                return;
+            }
+        }
     }
 
     public Filter getFilter() {
@@ -131,7 +151,18 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
     }
 
     @Override
-    public DataObjectHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+    public int getItemViewType(int position) {
+        if (filteredData != null && position < filteredData.size()
+                && AdSlot.isAd(filteredData.get(position).getIdx()))
+            return AdSlot.VIEW_TYPE_AD;
+        return super.getItemViewType(position);
+    }
+
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        if (viewType == AdSlot.VIEW_TYPE_AD)
+            return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_native_ad, parent, false));
         View view;
         view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.weather_row_default, parent, false);
@@ -149,72 +180,26 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
         remove(position);
     }
 
-    /**
-     * Set the data for the ads row
-     *
-     * @param holder Holder to use
-     */
-    private void setAdsLayout(DataObjectHolder holder) {
-        try {
-            if (holder.adview == null)
-                return;
-            if (!adLoaded)
-                holder.adview.setVisibility(View.GONE);
-
-            List<String> testDevices = new ArrayList<>();
-            testDevices.add(AdRequest.DEVICE_ID_EMULATOR);
-            testDevices.add("0095CAF9DD12F33E5417335E1EC5FCAD");
-            RequestConfiguration requestConfiguration
-                    = new RequestConfiguration.Builder()
-                    .setTestDeviceIds(testDevices)
-                    .build();
-
-            MobileAds.initialize(context);
-            AdRequest adRequest = new AdRequest.Builder()
-                    .build();
-
-            AdLoader adLoader = new AdLoader.Builder(context, context.getString(R.string.ad_unit_id))
-                    .forNativeAd(unifiedNativeAd -> {
-                        NativeTemplateStyle styles = new NativeTemplateStyle.Builder().build();
-                        if (holder.adview != null) {
-                            holder.adview.setStyles(styles);
-                            holder.adview.setNativeAd(unifiedNativeAd);
-                            holder.adview.setVisibility(View.VISIBLE);
-                            adLoaded = true;
-                        }
-                    })
-                    .withAdListener(new AdListener() {
-                        @Override
-                        public void onAdFailedToLoad(LoadAdError errorCode) {
-                            if (holder.adview != null)
-                                holder.adview.setVisibility(View.GONE);
-                        }
-                    })
-                    .withNativeAdOptions(new NativeAdOptions.Builder().build())
-                    .build();
-            adLoader.loadAd(adRequest);
-        } catch (Exception ignored) {
+    @Override
+    public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, int position, List<Object> payloads) {
+        if (viewHolder instanceof NativeAdViewHolder && payloads.contains(AdSlot.PAYLOAD_AD_CHANGED)) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
         }
+        super.onBindViewHolder(viewHolder, position, payloads);
     }
 
     @Override
-    public void onBindViewHolder(final DataObjectHolder holder, final int position) {
-        if (filteredData != null && filteredData.size() > 0) {
+    public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, final int position) {
+        if (viewHolder instanceof NativeAdViewHolder) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        final DataObjectHolder holder = (DataObjectHolder) viewHolder;
+        if (filteredData != null && position < filteredData.size()) {
             final WeatherInfo mWeatherInfo = filteredData.get(position);
 
-            if (holder.contentWrapper != null)
-                holder.contentWrapper.setVisibility(View.VISIBLE);
-            if (holder.adview != null)
-                holder.adview.setVisibility(View.GONE);
-            holder.itemView.setVisibility(View.VISIBLE);
-
-            if (mWeatherInfo.getIdx() == MainActivity.ADS_IDX) {
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.GONE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.VISIBLE);
-                setAdsLayout(holder);
-            } else {
+            if (!AdSlot.isAd(mWeatherInfo.getIdx())) {
                 JSONObject language = null;
                 Language languageObj = new SharedPrefUtil(context).getSavedLanguage();
                 if (languageObj != null) language = languageObj.getJsonObject();
@@ -364,12 +349,7 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
             }
         }
 
-        List<String> ids = new ArrayList<>();
-        for (WeatherInfo d : filteredData) {
-            if (d.getIdx() != -9998)
-                ids.add(String.valueOf(d.getIdx()));
-        }
-        mCustomSorting = ids;
+        mCustomSorting = AdSlot.sortIds(filteredData, d -> d.getIdx());
     }
 
     public static class DataObjectHolder extends RecyclerView.ViewHolder {
@@ -383,13 +363,9 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
         LinearLayout extraPanel;
         PieView pieView;
         ImageView infoIcon;
-        TemplateView adview;
-        RelativeLayout contentWrapper;
 
         public DataObjectHolder(View itemView) {
             super(itemView);
-            contentWrapper = itemView.findViewById(R.id.contentWrapper);
-            adview = itemView.findViewById(R.id.adview);
             pieView = itemView.findViewById(R.id.pieView);
             infoIcon = itemView.findViewById(R.id.widget_info_icon);
             pieView.setVisibility(View.GONE);
@@ -421,7 +397,7 @@ public class WeatherAdapter extends RecyclerView.Adapter<WeatherAdapter.DataObje
             WeatherInfo filterableObject;
             for (int i = 0; i < count; i++) {
                 filterableObject = list.get(i);
-                if (filterableObject.getName().toLowerCase().contains(filterString) || (filterableObject.getType() != null && filterableObject.getType().equals("advertisement"))) {
+                if (filterableObject.getName().toLowerCase().contains(filterString) || AdSlot.isAd(filterableObject.getIdx())) {
                     devicesInfos.add(filterableObject);
                 }
             }

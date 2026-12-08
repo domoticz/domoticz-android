@@ -70,8 +70,14 @@ public class Temperature extends DomoticzRecyclerFragment implements DomoticzFra
 
     @Override
     public void onDestroyView() {
+        if (mItemTouchHelper != null)
+            mItemTouchHelper.attachToRecyclerView(null);
         if (adapter != null)
             adapter.onDestroy();
+        // The view is recreated with a new RecyclerView: adapter, touch helper and decoration must be rebuilt for it.
+        adapter = null;
+        mItemTouchHelper = null;
+        itemDecorationAdded = false;
         super.onDestroyView();
     }
 

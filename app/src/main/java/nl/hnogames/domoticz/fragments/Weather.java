@@ -68,8 +68,14 @@ public class Weather extends DomoticzRecyclerFragment implements DomoticzFragmen
 
     @Override
     public void onDestroyView() {
+        if (mItemTouchHelper != null)
+            mItemTouchHelper.attachToRecyclerView(null);
         if (adapter != null)
             adapter.onDestroy();
+        // The view is recreated with a new RecyclerView: adapter, touch helper and decoration must be rebuilt for it.
+        adapter = null;
+        mItemTouchHelper = null;
+        itemDecorationAdded = false;
         super.onDestroyView();
     }
 
@@ -153,6 +159,9 @@ public class Weather extends DomoticzRecyclerFragment implements DomoticzFragmen
     }
 
     private void createListView(ArrayList<WeatherInfo> mWeatherInfos) {
+        // Async callbacks can arrive after onDestroyView released the adapter and the RecyclerView.
+        if (getView() == null)
+            return;
         if (adapter == null) {
             adapter = new WeatherAdapter(mContext, StaticHelper.getDomoticz(mContext), getServerUtil(), AddAdsDevice(mWeatherInfos), this);
             gridView.setAdapter(adapter);
