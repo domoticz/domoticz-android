@@ -194,7 +194,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 holder.signal_level.setText(text);
                 holder.switch_battery_level.setText(DomoticzValues.Scene.Type.SCENE);
 
-                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(DomoticzValues.Scene.Type.SCENE.toLowerCase(), null, null, false, false, null), true);
+                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(DomoticzValues.Scene.Type.SCENE.toLowerCase(), null, null, null, false, false, null), true);
 
                 if (holder.buttonOn != null) {
                     holder.buttonOn.setId(mSceneInfo.getIdx());
@@ -263,7 +263,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                     holder.buttonTimer.setVisibility(View.VISIBLE);
                 }
 
-                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(DomoticzValues.Scene.Type.GROUP.toLowerCase(), null, null, mSceneInfo.getStatusInBoolean(), false, null), mSceneInfo.getStatusInBoolean());
+                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(DomoticzValues.Scene.Type.GROUP.toLowerCase(), null, null, null, mSceneInfo.getStatusInBoolean(), false, null), mSceneInfo.getStatusInBoolean());
 
                 if (holder.likeButton != null) {
                     holder.likeButton.setId(mSceneInfo.getIdx());

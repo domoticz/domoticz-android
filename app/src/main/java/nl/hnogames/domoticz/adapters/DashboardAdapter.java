@@ -843,7 +843,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             }
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getSubType(), false, false, null), true);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo, false), true);
     }
 
     private void handleModeSelectorChange(DevicesInfo device, int id, String mode) {

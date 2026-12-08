@@ -735,7 +735,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             holder.switch_battery_level.setText(setPointText);
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getSubType(), false, false, null), true);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo, false), true);
     }
 
     /**
@@ -804,7 +804,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getSubType(), false, false, null), true);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo, false), true);
     }
 
     /**

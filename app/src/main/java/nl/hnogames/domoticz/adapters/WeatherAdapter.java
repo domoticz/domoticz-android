@@ -304,7 +304,7 @@ public class WeatherAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
                 holder.itemView.setOnClickListener(v -> listener.onItemClicked(v, position));
 
-                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mWeatherInfo.getTypeImg(), mWeatherInfo.getType(), null, false, false, null), true);
+                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mWeatherInfo.getTypeImg(), mWeatherInfo.getType(), null, null, false, false, null), true);
             }
         }
     }

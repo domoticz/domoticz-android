@@ -8,7 +8,7 @@ import org.junit.Test;
 public class DomoticzIconsTest {
 
     private static DomoticzIcons.DeviceIcon icon(String imgType, String type, String switchType) {
-        return DomoticzIcons.getDeviceIcon(imgType, type, switchType, true, false, null);
+        return DomoticzIcons.getDeviceIcon(imgType, type, switchType, null, true, false, null);
     }
 
     @Test
@@ -66,22 +66,22 @@ public class DomoticzIconsTest {
 
     @Test
     public void customImageOverridesStandardIcon() {
-        DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon("lightbulb", "Light/Switch", "On/Off", false, true, "TV");
+        DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon("lightbulb", "Light/Switch", "On/Off", null, false, true, "TV");
         assertEquals(R.drawable.dz_tv_fill, i.onRes);
         assertEquals(R.drawable.dz_tv_off, i.offRes);
     }
 
     @Test
     public void customImageIgnoredWhenNotEnabledOrUnknown() {
-        DomoticzIcons.DeviceIcon disabled = DomoticzIcons.getDeviceIcon("lightbulb", "Light/Switch", "On/Off", true, false, "TV");
+        DomoticzIcons.DeviceIcon disabled = DomoticzIcons.getDeviceIcon("lightbulb", "Light/Switch", "On/Off", null, true, false, "TV");
         assertEquals(R.drawable.dz_lightbulb_fill, disabled.onRes);
-        DomoticzIcons.DeviceIcon unknown = DomoticzIcons.getDeviceIcon("lightbulb", "Light/Switch", "On/Off", true, true, "NoSuchImage");
+        DomoticzIcons.DeviceIcon unknown = DomoticzIcons.getDeviceIcon("lightbulb", "Light/Switch", "On/Off", null, true, true, "NoSuchImage");
         assertEquals(R.drawable.dz_lightbulb_fill, unknown.onRes);
     }
 
     @Test
     public void robotVacuumCustomImage() {
-        DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon("", "", "", true, true, "my-robot-vacuum");
+        DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon("", "", "", null, true, true, "my-robot-vacuum");
         assertEquals(R.drawable.dz_vacuum_fill, i.onRes);
     }
 
@@ -95,11 +95,12 @@ public class DomoticzIconsTest {
 
     @Test
     public void nullsDoNotThrow() {
-        DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon(null, null, null, false, true, null);
+        DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon(null, null, null, null, false, true, null);
         assertEquals(R.drawable.dz_category_fill, i.onRes);
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     public void getDrawableIconReturnsFilledVariant() {
         assertEquals(R.drawable.dz_lightbulb_fill, DomoticzIcons.getDrawableIcon("lightbulb", "Light/Switch", "On/Off", false));
         assertEquals(R.drawable.dz_tv_fill, DomoticzIcons.getDrawableIcon("lightbulb", "Light/Switch", "On/Off", false, true, "TV"));
@@ -123,10 +124,19 @@ public class DomoticzIconsTest {
 
     @Test
     public void p1GasMeterShowsGasIcon() throws Exception {
-        // Domoticz reports the P1 gas meter with SubType "Gas"; its SwitchType is not "Gas".
+        // Domoticz reports the P1 gas meter with SubType "Gas" (it may also report SwitchType "Gas"). The fixture
+        // deliberately uses a SwitchType other than Gas, to prove that detection uses SubType.
         DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon(device("P1 Smart Meter", "Gas", "Energy", "", "Counter", 0, "counter"));
         assertEquals(R.drawable.dz_gas_meter_fill, i.onRes);
         assertEquals(R.drawable.dz_gas_meter, i.offRes);
+    }
+
+    @Test
+    public void deviceOverloadWithUseCustomChoosesCustomImage() throws Exception {
+        nl.hnogames.domoticzapi.Containers.DevicesInfo d = device("Light/Switch", "Switch", "On/Off", "On", "TV", 1, "lightbulb");
+        assertEquals(R.drawable.dz_tv_fill, DomoticzIcons.getDeviceIcon(d, true).onRes);
+        assertEquals(R.drawable.dz_lightbulb_fill, DomoticzIcons.getDeviceIcon(d, false).onRes);
+        assertEquals(DomoticzIcons.getDeviceIcon(d).onRes, DomoticzIcons.getDeviceIcon(d, d.getUseCustomImage()).onRes);
     }
 
     @Test

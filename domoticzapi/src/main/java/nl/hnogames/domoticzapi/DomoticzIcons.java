@@ -40,7 +40,10 @@ public class DomoticzIcons {
      * Returns the on/off icon pair for a device. The pair covers both states, so the caller picks
      * {@link DeviceIcon#onRes} or {@link DeviceIcon#offRes} from the device state; {@code state} is accepted for
      * signature parity with {@link #getDrawableIcon} and is not needed to choose the pair.
+     *
+     * @deprecated drops subType: a P1 gas meter shows as electric; use the 7-arg overload or getDeviceIcon(DevicesInfo)
      */
+    @Deprecated
     @SuppressWarnings({"SpellCheckingInspection", "unused"})
     public static DeviceIcon getDeviceIcon(String imgType, String Type, String switchType, boolean state, boolean useCustomImage, String customImage) {
         return getDeviceIcon(imgType, Type, switchType, null, state, useCustomImage, customImage);
@@ -49,6 +52,7 @@ public class DomoticzIcons {
     /**
      * As above, with the device's sub type. The switch type drives Door Lock, Dusk Sensor and Percentage blinds;
      * the sub type drives the P1 gas meter ("Gas"). Pass the matching getters of the device, never one for the other.
+     * The {@code state} parameter is ignored; the pair covers both states.
      */
     @SuppressWarnings({"SpellCheckingInspection", "unused"})
     public static DeviceIcon getDeviceIcon(String imgType, String Type, String switchType, String subType, boolean state, boolean useCustomImage, String customImage) {
@@ -66,6 +70,15 @@ public class DomoticzIcons {
     public static DeviceIcon getDeviceIcon(DevicesInfo device) {
         return getDeviceIcon(device.getTypeImg(), device.getType(), device.getSwitchType(), device.getSubType(),
                 device.getStatusBoolean(), device.getUseCustomImage(), device.getImage());
+    }
+
+    /**
+     * As {@link #getDeviceIcon(DevicesInfo)}, but {@code useCustom} decides whether the device's custom image is
+     * used instead of the standard icon.
+     */
+    public static DeviceIcon getDeviceIcon(DevicesInfo device, boolean useCustom) {
+        return getDeviceIcon(device.getTypeImg(), device.getType(), device.getSwitchType(), device.getSubType(),
+                device.getStatusBoolean(), useCustom, device.getImage());
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -228,13 +241,20 @@ public class DomoticzIcons {
     /**
      * The filled (on) icon for a device, for places that show a single static icon (widgets, notifications).
      * Use {@link #getDeviceIcon} to get both states.
+     *
+     * @deprecated drops subType: a P1 gas meter shows as electric; use the 7-arg overload or getDeviceIcon(DevicesInfo)
      */
+    @Deprecated
     public static int getDrawableIcon(String imgType, String Type, String switchType, boolean State, boolean useCustomImage, String CustomImage) {
-        return getDeviceIcon(imgType, Type, switchType, State, useCustomImage, CustomImage).onRes;
+        return getDeviceIcon(imgType, Type, switchType, null, State, useCustomImage, CustomImage).onRes;
     }
 
+    /**
+     * @deprecated drops subType: a P1 gas meter shows as electric; use the 7-arg overload or getDeviceIcon(DevicesInfo)
+     */
+    @Deprecated
     public static int getDrawableIcon(String imgType, String Type, String switchType, boolean State) {
-        return getDeviceIcon(imgType, Type, switchType, State, false, null).onRes;
+        return getDeviceIcon(imgType, Type, switchType, null, State, false, null).onRes;
     }
 
     @RequiresApi(api = Build.VERSION_CODES.R)

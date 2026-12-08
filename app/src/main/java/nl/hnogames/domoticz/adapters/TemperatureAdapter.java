@@ -196,9 +196,9 @@ public class TemperatureAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 int modeIconRes = 0;
                 if ((!UsefulBits.isEmpty(sign) && sign.equals("C") && mTemperatureInfo.getTemperature() < 0) ||
                         (!UsefulBits.isEmpty(sign) && sign.equals("F") && mTemperatureInfo.getTemperature() < 30)) {
-                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mTemperatureInfo.getTypeImg(), mTemperatureInfo.getType(), null, mConfigInfo != null && mTemperatureInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), true, "Freezing"), true);
+                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mTemperatureInfo.getTypeImg(), mTemperatureInfo.getType(), null, null, mConfigInfo != null && mTemperatureInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), true, "Freezing"), true);
                 } else {
-                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mTemperatureInfo.getTypeImg(), mTemperatureInfo.getType(), null, mConfigInfo != null && mTemperatureInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), false, null), true);
+                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mTemperatureInfo.getTypeImg(), mTemperatureInfo.getType(), null, null, mConfigInfo != null && mTemperatureInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), false, null), true);
                 }
 
                 TypedValue pieBackgroundValue = new TypedValue();
