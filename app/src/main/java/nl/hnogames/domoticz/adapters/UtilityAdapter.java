@@ -21,12 +21,12 @@ import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.material.chip.Chip;
 import com.like.LikeButton;
 import com.like.OnLikeListener;
-import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
@@ -264,12 +264,7 @@ public class UtilityAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         holder.buttonLog.setId(mUtilitiesInfo.getIdx());
         holder.buttonLog.setOnClickListener(v -> handleLogButtonClick(v.getId()));
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mUtilitiesInfo.getTypeImg(),
-                mUtilitiesInfo.getType(),
-                mUtilitiesInfo.getSubType(),
-                false,
-                mUtilitiesInfo.getUseCustomImage(),
-                mUtilitiesInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
     }
 
     private void handleLogButtonClick(int idx) {
@@ -335,12 +330,7 @@ public class UtilityAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             });
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mUtilitiesInfo.getTypeImg(),
-                mUtilitiesInfo.getType(),
-                mUtilitiesInfo.getSubType(),
-                false,
-                mUtilitiesInfo.getUseCustomImage(),
-                mUtilitiesInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
     }
 
     private void CreateThermostatRow(DataObjectHolder holder, UtilitiesInfo mUtilitiesInfo, final double setPoint) {
@@ -360,12 +350,7 @@ public class UtilityAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         holder.name.setText(mUtilitiesInfo.getName());
         holder.hardware.setText(mUtilitiesInfo.getLastUpdate());
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mUtilitiesInfo.getTypeImg(),
-                mUtilitiesInfo.getType(),
-                mUtilitiesInfo.getSubType(),
-                false,
-                mUtilitiesInfo.getUseCustomImage(),
-                mUtilitiesInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
 
         int loadMode = mUtilitiesInfo.getModeId();
         final ArrayList<String> modes = mUtilitiesInfo.getModes();

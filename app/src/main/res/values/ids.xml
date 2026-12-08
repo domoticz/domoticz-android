@@ -8,5 +8,6 @@
     <item type="id" name="tag_insets_initial" />
     <item type="id" name="tag_hosted_list" />
     <item type="id" name="tag_fab_initial_margins" />
+    <item type="id" name="device_icon_pair" />
 </resources>
 

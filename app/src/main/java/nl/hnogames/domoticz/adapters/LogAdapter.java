@@ -11,11 +11,11 @@ import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
 import java.util.Collections;
 
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.LogInfo;
@@ -89,11 +89,11 @@ public class LogAdapter extends RecyclerView.Adapter<LogAdapter.DataObjectHolder
             holder.message.setText(message);
 
             if (mLogInfo.getLevel() == 4)
-                Picasso.get().load(nl.hnogames.domoticzapi.R.drawable.power).into(holder.iconRow);
+                DeviceIconBinder.bind(holder.iconRow, nl.hnogames.domoticzapi.R.drawable.dz_electric_meter_fill);
             else if (mLogInfo.getLevel() == 2)
-                Picasso.get().load(nl.hnogames.domoticzapi.R.drawable.power).into(holder.iconRow);
+                DeviceIconBinder.bind(holder.iconRow, nl.hnogames.domoticzapi.R.drawable.dz_electric_meter_fill);
             else
-                Picasso.get().load(nl.hnogames.domoticzapi.R.drawable.power).into(holder.iconRow);
+                DeviceIconBinder.bind(holder.iconRow, nl.hnogames.domoticzapi.R.drawable.dz_electric_meter_fill);
         }
     }
 

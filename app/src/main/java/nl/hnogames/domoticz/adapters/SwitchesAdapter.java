@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
@@ -553,18 +554,8 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 holder.switch_battery_level.append(", " + context.getString(R.string.humidity) + ": " + mDeviceInfo.getHumidityStatus());
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
-        holder.iconRow.setAlpha(1f);
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
     }
 
     /**
@@ -601,17 +592,8 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             });
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSwitchType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
     }
 
     /**
@@ -641,12 +623,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             holder.switch_battery_level.setText(text);
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
         if (holder.buttonOn != null) {
             if (mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.GROUP) || mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
@@ -663,11 +640,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 holder.buttonOff.setTag(mDeviceInfo);
             holder.buttonOff.setOnClickListener(v -> handleOnOffSwitchClick((DevicesInfo) v.getTag(), false));
         }
-
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
 
         if (holder.buttonLog != null) {
             if (mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.GROUP) || mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
@@ -705,17 +677,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (holder.switch_battery_level != null)
             holder.switch_battery_level.setText(text);
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
-
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
         if (holder.onOffSwitch != null) {
             if (mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.GROUP) || mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
@@ -728,10 +690,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             holder.onOffSwitch.setOnCheckedChangeListener((compoundButton, checked) -> {
                 handleOnOffSwitchClick((DevicesInfo) compoundButton.getTag(), checked);
                 mDeviceInfo.setStatusBoolean(checked);
-                if (!checked)
-                    holder.iconRow.setAlpha(0.5f);
-                else
-                    holder.iconRow.setAlpha(1f);
+                DeviceIconBinder.setOn(holder.iconRow, checked);
             });
         }
 
@@ -775,13 +734,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             holder.switch_battery_level.setText(setPointText);
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(
-                mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
-                false,
-                false,
-                null)).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), false, false, null), true);
     }
 
     /**
@@ -850,7 +803,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), false, false, null)).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), false, false, null), true);
     }
 
     /**
@@ -911,17 +864,8 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDevicesInfo.getTypeImg(),
-                mDevicesInfo.getType(),
-                mDevicesInfo.getSwitchType(),
-                mDevicesInfo.getStatusBoolean(),
-                mDevicesInfo.getUseCustomImage(),
-                mDevicesInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDevicesInfo.getTypeImg(), mDevicesInfo.getType(), mDevicesInfo.getSwitchType(), mDevicesInfo.getStatusBoolean(), mDevicesInfo.getUseCustomImage(), mDevicesInfo.getImage()), mDevicesInfo.getStatusBoolean());
 
-        if (!mDevicesInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
     }
 
 
@@ -947,17 +891,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (holder.switch_battery_level != null)
             holder.switch_battery_level.setText(text);
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
-
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
         holder.buttonOn.setTag(mDeviceInfo);
 
@@ -1046,17 +980,8 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             holder.dimmer.clearOnSliderTouchListeners();
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
     }
 
     /**
@@ -1123,17 +1048,8 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
         });
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSwitchType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
     }
 
     /**
@@ -1166,17 +1082,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             holder.switch_battery_level.setText(text);
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
-
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
         holder.dimmerOnOffSwitch.setTag(mDeviceInfo);
         holder.dimmerOnOffSwitch.setOnCheckedChangeListener(null);
@@ -1197,10 +1103,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 if (isRGB)
                     holder.buttonColor.setVisibility(View.GONE);
             }
-            if (!checked)
-                holder.iconRow.setAlpha(0.5f);
-            else
-                holder.iconRow.setAlpha(1f);
+            DeviceIconBinder.setOn(holder.iconRow, checked);
         });
 
         configureDimmerSlider(holder.dimmer, mDeviceInfo);
@@ -1272,23 +1175,13 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         String percentage = calculateDimPercentage(
                 mDeviceInfo.getMaxDimLevel(), mDeviceInfo.getLevel());
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
-
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
 
         if (holder.buttonOn != null) {
             holder.buttonOn.setTag(mDeviceInfo);
             holder.buttonOn.setOnClickListener(v -> {
                 handleOnOffSwitchClick((DevicesInfo) v.getTag(), true);
-                holder.iconRow.setAlpha(1f);
+                DeviceIconBinder.setOn(holder.iconRow, true);
                 holder.dimmer.setVisibility(View.VISIBLE);
                 if (holder.dimmer.getValue() <= 10) {
                     //dimmer turned on with default progress value
@@ -1303,7 +1196,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             holder.buttonOff.setTag(mDeviceInfo);
             holder.buttonOff.setOnClickListener(v -> {
                 handleOnOffSwitchClick((DevicesInfo) v.getTag(), false);
-                holder.iconRow.setAlpha(0.5f);
+                DeviceIconBinder.setOn(holder.iconRow, false);
                 holder.dimmer.setVisibility(View.GONE);
                 if (isRGB)
                     holder.buttonColor.setVisibility(View.GONE);
@@ -1379,12 +1272,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             });
         }
 
-        Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                mDeviceInfo.getType(),
-                mDeviceInfo.getSwitchType(),
-                mDeviceInfo.getStatusBoolean(),
-                mDeviceInfo.getUseCustomImage(),
-                mDeviceInfo.getImage())).into(holder.iconRow);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
     }
 
     /**

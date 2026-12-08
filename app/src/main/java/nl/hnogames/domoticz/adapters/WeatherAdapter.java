@@ -20,7 +20,6 @@ import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.material.chip.Chip;
 import com.like.LikeButton;
 import com.like.OnLikeListener;
-import com.squareup.picasso.Picasso;
 
 import org.json.JSONObject;
 
@@ -30,6 +29,7 @@ import java.util.List;
 
 import az.plainpie.PieView;
 import az.plainpie.animation.PieAngleAnimation;
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
@@ -304,7 +304,7 @@ public class WeatherAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
                 holder.itemView.setOnClickListener(v -> listener.onItemClicked(v, position));
 
-                Picasso.get().load(DomoticzIcons.getDrawableIcon(mWeatherInfo.getTypeImg(), mWeatherInfo.getType(), null, false, false, null)).into(holder.iconRow);
+                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mWeatherInfo.getTypeImg(), mWeatherInfo.getType(), null, false, false, null), true);
             }
         }
     }

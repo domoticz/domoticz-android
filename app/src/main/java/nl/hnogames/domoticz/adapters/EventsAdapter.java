@@ -12,11 +12,11 @@ import android.widget.TextView;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.switchmaterial.SwitchMaterial;
-import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
 import java.util.Collections;
 
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.interfaces.EventsClickListener;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -101,7 +101,7 @@ public class EventsAdapter extends RecyclerView.Adapter<EventsAdapter.DataObject
                 }
             }
 
-            Picasso.get().load(nl.hnogames.domoticzapi.R.drawable.power).into(holder.iconRow);
+            DeviceIconBinder.bind(holder.iconRow, nl.hnogames.domoticzapi.R.drawable.dz_electric_meter_fill);
         }
     }
 

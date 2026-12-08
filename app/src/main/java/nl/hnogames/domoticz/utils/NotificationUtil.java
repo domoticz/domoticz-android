@@ -237,8 +237,8 @@ public class NotificationUtil {
                                                                                 List<String> alarmNot,
                                                                                 int notificationId,
                                                                                 DevicesInfo device) {
-        // Get device-specific icon
-        int deviceIconRes = nl.hnogames.domoticzapi.DomoticzIcons.getDrawableIcon(
+        // Get device-specific icon (filled when on, outlined when off)
+        nl.hnogames.domoticzapi.DomoticzIcons.DeviceIcon deviceIcon = nl.hnogames.domoticzapi.DomoticzIcons.getDeviceIcon(
                 device.getTypeImg(),
                 device.getType(),
                 device.getSwitchType(),
@@ -246,36 +246,22 @@ public class NotificationUtil {
                 device.getUseCustomImage(),
                 device.getImage()
         );
+        int deviceIconRes = deviceIcon.forState(device.getStatusBoolean());
 
-        // Create large icon from device icon (scaled to 70% with padding for visual balance)
+        // Create large icon from the device icon (scaled to 70% with padding for visual balance).
+        // Tinted like the notification accent colour (green on, grey off); the vector's own tint is a theme attribute.
         android.graphics.Bitmap deviceIconBitmap = null;
         try {
-            android.graphics.drawable.Drawable drawable = context.getResources().getDrawable(deviceIconRes, null);
-
-            int originalWidth = drawable.getIntrinsicWidth();
-            int originalHeight = drawable.getIntrinsicHeight();
-
-            // Calculate scaled dimensions (70% of original)
-            int scaledWidth = (int) (originalWidth * 0.7f);
-            int scaledHeight = (int) (originalHeight * 0.7f);
-
-            // Create bitmap at original size to maintain notification icon space
-            // but draw the icon scaled down and centered
-            deviceIconBitmap = android.graphics.Bitmap.createBitmap(
-                    originalWidth,
-                    originalHeight,
-                    android.graphics.Bitmap.Config.ARGB_8888
-            );
-
-            android.graphics.Canvas canvas = new android.graphics.Canvas(deviceIconBitmap);
-
-            // Calculate position to center the scaled icon
-            int left = (originalWidth - scaledWidth) / 2;
-            int top = (originalHeight - scaledHeight) / 2;
-
-            // Draw the icon scaled and centered
-            drawable.setBounds(left, top, left + scaledWidth, top + scaledHeight);
-            drawable.draw(canvas);
+            int size = Math.round(64 * context.getResources().getDisplayMetrics().density);
+            int scaledSize = (int) (size * 0.7f);
+            android.graphics.Bitmap glyph = DeviceIconBinder.renderTinted(context, deviceIconRes,
+                    device.getStatusBoolean() ? 0xFF4CAF50 : 0xFF9E9E9E, scaledSize);
+            if (glyph != null) {
+                deviceIconBitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+                android.graphics.Canvas canvas = new android.graphics.Canvas(deviceIconBitmap);
+                int offset = (size - scaledSize) / 2;
+                canvas.drawBitmap(glyph, offset, offset, null);
+            }
         } catch (Exception e) {
             Log.e("NotificationUtil", "Error creating device icon bitmap", e);
         }

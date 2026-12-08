@@ -10,6 +10,7 @@ import android.util.Log;
 import android.widget.RemoteViews;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.widgets.data.WidgetRepository;
 import nl.hnogames.domoticz.widgets.database.WidgetDatabase;
 
@@ -218,17 +219,17 @@ public class DomoticzWidget extends AppWidgetProvider {
 
             views.setTextViewText(R.id.widget_title, deviceName);
             views.setTextViewText(R.id.widget_status, deviceStatus);
-            views.setImageViewResource(R.id.widget_icon, deviceIcon);
+            // The widget background is dark and translucent in every theme, so the icon is always white.
+            // Rendered here because the host process cannot resolve the vector's theme-attribute tint.
+            android.graphics.Bitmap iconBitmap = DeviceIconBinder.renderTinted(context, deviceIcon,
+                0xFFFFFFFF, Math.round(48 * context.getResources().getDisplayMetrics().density));
+            if (iconBitmap != null)
+                views.setImageViewBitmap(R.id.widget_icon, iconBitmap);
+            else
+                views.setImageViewResource(R.id.widget_icon, R.mipmap.ic_launcher);
 
             // Populate extra info for larger widgets
             populateExtraInfo(views, data.deviceInfo);
-
-            // Dim icon when device is off (like DashboardAdapter does)
-            if (!data.deviceInfo.getStatusBoolean()) {
-                views.setInt(R.id.widget_icon, "setImageAlpha", 128); // 0.5 alpha = 128/255
-            } else {
-                views.setInt(R.id.widget_icon, "setImageAlpha", 255); // Full alpha
-            }
 
             int buttonType = getButtonType(data.deviceInfo);
 
@@ -583,14 +584,14 @@ public class DomoticzWidget extends AppWidgetProvider {
     }
 
     private static int getDeviceIcon(nl.hnogames.domoticzapi.Containers.DevicesInfo device) {
-        return nl.hnogames.domoticzapi.DomoticzIcons.getDrawableIcon(
+        return nl.hnogames.domoticzapi.DomoticzIcons.getDeviceIcon(
             device.getTypeImg(),
             device.getType(),
             device.getSwitchType(),
-            true,
+            device.getStatusBoolean(),
             device.getUseCustomImage(),
             device.getImage()
-        );
+        ).forState(device.getStatusBoolean());
     }
 
     /**

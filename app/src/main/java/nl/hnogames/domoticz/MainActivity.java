@@ -1324,7 +1324,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 if (!allUsers.contains(user.getUsername())) {
                     ProfileDrawerItem profile = new ProfileDrawerItem().withName(user.getRightsValue(this)
                             ).withEmail(user.getUsername())
-                            .withIcon(nl.hnogames.domoticzapi.R.drawable.users)
+                            .withIcon(nl.hnogames.domoticzapi.R.drawable.dz_group_fill)
                             .withEnabled(user.isEnabled());
                     allUsers.add(user.getUsername());
                     headerResult.addProfiles(profile);

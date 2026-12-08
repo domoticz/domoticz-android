@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Aliases for the former raster pictograms, now Material Symbols vectors (filled variant).
+    Energy resolves server-supplied icon names with Resources.getIdentifier(name, "drawable"),
+    and layouts/code refer to a few of these names, so the old names keep resolving.
+-->
+<resources>
+    <drawable name="air_conditioning_indoor">@drawable/dz_mode_cool_fill</drawable>
+    <drawable name="air_conditioning_outdoor">@drawable/dz_heat_pump_fill</drawable>
+    <drawable name="alarm">@drawable/dz_notifications_active_fill</drawable>
+    <drawable name="bulb">@drawable/dz_lightbulb_fill</drawable>
+    <drawable name="christmas">@drawable/dz_park_fill</drawable>
+    <drawable name="clock48">@drawable/dz_schedule_fill</drawable>
+    <drawable name="clock_b">@drawable/dz_schedule_fill</drawable>
+    <drawable name="cold">@drawable/dz_ac_unit_fill</drawable>
+    <drawable name="computer">@drawable/dz_computer_fill</drawable>
+    <drawable name="defaultimage">@drawable/dz_category_fill</drawable>
+    <drawable name="door_handle">@drawable/dz_door_open_fill</drawable>
+    <drawable name="doorbell">@drawable/dz_doorbell_fill</drawable>
+    <drawable name="down">@drawable/dz_blinds_fill</drawable>
+    <drawable name="drop">@drawable/dz_water_drop_fill</drawable>
+    <drawable name="electric_range">@drawable/dz_gas_meter_fill</drawable>
+    <drawable name="eye">@drawable/dz_visibility_fill</drawable>
+    <drawable name="flame">@drawable/dz_fireplace_fill</drawable>
+    <drawable name="generic">@drawable/dz_toggle_on_fill</drawable>
+    <drawable name="google_home">@drawable/dz_speaker_fill</drawable>
+    <drawable name="harddisk">@drawable/dz_hard_drive_fill</drawable>
+    <drawable name="heater">@drawable/dz_mode_heat_fill</drawable>
+    <drawable name="houseplant">@drawable/dz_potted_plant_fill</drawable>
+    <drawable name="key">@drawable/dz_shield_lock_fill</drawable>
+    <drawable name="loudspeakers">@drawable/dz_campaign_fill</drawable>
+    <drawable name="media">@drawable/dz_play_circle_fill</drawable>
+    <drawable name="mic">@drawable/dz_mic_fill</drawable>
+    <drawable name="plug">@drawable/dz_outlet_fill</drawable>
+    <drawable name="pool">@drawable/dz_pool_fill</drawable>
+    <drawable name="power">@drawable/dz_electric_meter_fill</drawable>
+    <drawable name="power_button">@drawable/dz_auto_awesome_fill</drawable>
+    <drawable name="printer">@drawable/dz_print_fill</drawable>
+    <drawable name="qrcode">@drawable/dz_qr_code_fill</drawable>
+    <drawable name="smartphone">@drawable/dz_smartphone_fill</drawable>
+    <drawable name="smoke">@drawable/dz_detector_smoke_fill</drawable>
+    <drawable name="socket_f">@drawable/dz_outlet_fill</drawable>
+    <drawable name="solar_panel">@drawable/dz_monitoring_fill</drawable>
+    <drawable name="sun">@drawable/dz_light_mode_fill</drawable>
+    <drawable name="temperature">@drawable/dz_device_thermostat_fill</drawable>
+    <drawable name="thermostat">@drawable/dz_thermostat_fill</drawable>
+    <drawable name="tv">@drawable/dz_tv_fill</drawable>
+    <drawable name="up">@drawable/dz_speed_fill</drawable>
+    <drawable name="users">@drawable/dz_group_fill</drawable>
+    <drawable name="vacuum_robot">@drawable/dz_vacuum_fill</drawable>
+    <drawable name="ventilation">@drawable/dz_mode_fan_fill</drawable>
+    <drawable name="washer">@drawable/dz_local_laundry_service_fill</drawable>
+    <drawable name="weather">@drawable/dz_air_fill</drawable>
+</resources>

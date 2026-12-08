@@ -21,7 +21,6 @@ import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.material.chip.Chip;
 import com.like.LikeButton;
 import com.like.OnLikeListener;
-import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,6 +28,7 @@ import java.util.List;
 
 import az.plainpie.PieView;
 import az.plainpie.animation.PieAngleAnimation;
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
@@ -196,19 +196,9 @@ public class TemperatureAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 int modeIconRes = 0;
                 if ((!UsefulBits.isEmpty(sign) && sign.equals("C") && mTemperatureInfo.getTemperature() < 0) ||
                         (!UsefulBits.isEmpty(sign) && sign.equals("F") && mTemperatureInfo.getTemperature() < 30)) {
-                    Picasso.get().load(DomoticzIcons.getDrawableIcon(mTemperatureInfo.getTypeImg(),
-                            mTemperatureInfo.getType(),
-                            null,
-                            mConfigInfo != null && mTemperatureInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(),
-                            true,
-                            "Freezing")).into(holder.iconRow);
+                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mTemperatureInfo.getTypeImg(), mTemperatureInfo.getType(), null, mConfigInfo != null && mTemperatureInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), true, "Freezing"), true);
                 } else {
-                    Picasso.get().load(DomoticzIcons.getDrawableIcon(mTemperatureInfo.getTypeImg(),
-                            mTemperatureInfo.getType(),
-                            null,
-                            mConfigInfo != null && mTemperatureInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(),
-                            false,
-                            null)).into(holder.iconRow);
+                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mTemperatureInfo.getTypeImg(), mTemperatureInfo.getType(), null, mConfigInfo != null && mTemperatureInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), false, null), true);
                 }
 
                 TypedValue pieBackgroundValue = new TypedValue();

@@ -12,12 +12,12 @@ import android.widget.Filterable;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -129,23 +129,13 @@ public class WidgetsAdapter extends BaseAdapter implements Filterable {
         }
 
         if (mDeviceInfo.getIdx() == iVoiceAction) {
-            Picasso.get().load(nl.hnogames.domoticzapi.R.drawable.mic).into(holder.iconRow);
+            DeviceIconBinder.bind(holder.iconRow, nl.hnogames.domoticzapi.R.drawable.dz_mic_fill);
         } else if (mDeviceInfo.getIdx() == iQRCodeAction) {
-            Picasso.get().load(nl.hnogames.domoticzapi.R.drawable.qrcode).into(holder.iconRow);
+            DeviceIconBinder.bind(holder.iconRow, nl.hnogames.domoticzapi.R.drawable.dz_qr_code_fill);
         } else {
-            Picasso.get().load(DomoticzIcons.getDrawableIcon(mDeviceInfo.getTypeImg(),
-                    mDeviceInfo.getType(),
-                    mDeviceInfo.getSubType(),
-                    mDeviceInfo.getStatusBoolean(),
-                    mDeviceInfo.getUseCustomImage(),
-                    mDeviceInfo.getImage())).into(holder.iconRow);
+            DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
         }
 
-        holder.iconRow.setAlpha(1f);
-        if (!mDeviceInfo.getStatusBoolean())
-            holder.iconRow.setAlpha(0.5f);
-        else
-            holder.iconRow.setAlpha(1f);
     }
 
     static class ViewHolder {

@@ -98,4 +98,10 @@ public class DomoticzIconsTest {
         DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon(null, null, null, false, true, null);
         assertEquals(R.drawable.dz_category_fill, i.onRes);
     }
+
+    @Test
+    public void getDrawableIconReturnsFilledVariant() {
+        assertEquals(R.drawable.dz_lightbulb_fill, DomoticzIcons.getDrawableIcon("lightbulb", "Light/Switch", "On/Off", false));
+        assertEquals(R.drawable.dz_tv_fill, DomoticzIcons.getDrawableIcon("lightbulb", "Light/Switch", "On/Off", false, true, "TV"));
+    }
 }

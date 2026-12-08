@@ -18,12 +18,12 @@ import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.material.chip.Chip;
 import com.like.LikeButton;
 import com.like.OnLikeListener;
-import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
@@ -194,13 +194,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 holder.signal_level.setText(text);
                 holder.switch_battery_level.setText(DomoticzValues.Scene.Type.SCENE);
 
-                Picasso.get().load(DomoticzIcons.getDrawableIcon(
-                        DomoticzValues.Scene.Type.SCENE.toLowerCase(),
-                        null,
-                        null,
-                        false,
-                        false,
-                        null)).into(holder.iconRow);
+                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(DomoticzValues.Scene.Type.SCENE.toLowerCase(), null, null, false, false, null), true);
 
                 if (holder.buttonOn != null) {
                     holder.buttonOn.setId(mSceneInfo.getIdx());
@@ -269,18 +263,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                     holder.buttonTimer.setVisibility(View.VISIBLE);
                 }
 
-                Picasso.get().load(DomoticzIcons.getDrawableIcon(
-                        DomoticzValues.Scene.Type.GROUP.toLowerCase(),
-                        null,
-                        null,
-                        mSceneInfo.getStatusInBoolean(),
-                        false,
-                        null)).into(holder.iconRow);
-
-                if (!mSceneInfo.getStatusInBoolean())
-                    holder.iconRow.setAlpha(0.5f);
-                else
-                    holder.iconRow.setAlpha(1f);
+                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(DomoticzValues.Scene.Type.GROUP.toLowerCase(), null, null, mSceneInfo.getStatusInBoolean(), false, null), mSceneInfo.getStatusInBoolean());
 
                 if (holder.likeButton != null) {
                     holder.likeButton.setId(mSceneInfo.getIdx());
