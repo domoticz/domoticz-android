@@ -13,6 +13,7 @@ import nl.hnogames.domoticz.R;
 /** Holder of the native ad item. The item takes no space until an ad is available. */
 public class NativeAdViewHolder extends RecyclerView.ViewHolder {
     private final TemplateView adView;
+    private Boolean shown = null; // null until the first bind
     private final int marginLeft, marginTop, marginRight, marginBottom;
 
     public NativeAdViewHolder(View itemView) {
@@ -27,18 +28,22 @@ public class NativeAdViewHolder extends RecyclerView.ViewHolder {
 
     /** Shows [ad], or hides the whole item (gone, zero height, no margins) when it is null. */
     public void bind(@Nullable NativeAd ad) {
-        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) itemView.getLayoutParams();
-        if (ad == null) {
-            lp.height = 0;
-            lp.setMargins(0, 0, 0, 0);
+        boolean show = ad != null;
+        if (shown == null || shown != show) {
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) itemView.getLayoutParams();
+            if (show) {
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                lp.setMargins(marginLeft, marginTop, marginRight, marginBottom);
+            } else {
+                lp.height = 0;
+                lp.setMargins(0, 0, 0, 0);
+            }
             itemView.setLayoutParams(lp);
-            itemView.setVisibility(View.GONE);
-            return;
+            itemView.setVisibility(show ? View.VISIBLE : View.GONE);
+            shown = show;
         }
-        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-        lp.setMargins(marginLeft, marginTop, marginRight, marginBottom);
-        itemView.setLayoutParams(lp);
-        itemView.setVisibility(View.VISIBLE);
+        if (!show)
+            return;
         adView.setStyles(new NativeTemplateStyle.Builder().build());
         adView.setNativeAd(ad);
         adView.setVisibility(View.VISIBLE);

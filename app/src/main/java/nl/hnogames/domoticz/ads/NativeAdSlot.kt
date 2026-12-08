@@ -1,6 +1,9 @@
 package nl.hnogames.domoticz.ads
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
@@ -45,6 +48,9 @@ class NativeAdSlot<A : Any>(
     private var reloading = false
     private var generation = 0
 
+    // Replaced ads stay alive until the view showing them has rebound; see onBound().
+    private val retired = ArrayList<A>()
+
     /** Call whenever the ad row is bound: starts the first load, or a refresh when the ad has expired. */
     fun onBind() {
         when (state) {
@@ -52,6 +58,14 @@ class NativeAdSlot<A : Any>(
             State.LOADED -> if (!reloading && clock.now() - loadedAt > MAX_AGE_MS) startLoad()
             State.LOADING, State.FAILED -> Unit
         }
+    }
+
+    /** Call after the holder has been bound to [ad]: only now are replaced ads released. */
+    fun onBound() {
+        if (retired.isEmpty()) return
+        val old = ArrayList(retired)
+        retired.clear()
+        old.forEach { destroyAd(it) }
     }
 
     private fun startLoad() {
@@ -68,8 +82,8 @@ class NativeAdSlot<A : Any>(
                     loadedAt = clock.now()
                     state = State.LOADED
                     reloading = false
+                    if (old != null && old !== loaded) retired.add(old)
                     onChanged()
-                    if (old != null && old !== loaded) destroyAd(old)
                 }
             },
             onFailed = {
@@ -96,14 +110,25 @@ class NativeAdSlot<A : Any>(
         reloading = false
         state = State.IDLE
         if (old != null) destroyAd(old)
+        val r = ArrayList(retired)
+        retired.clear()
+        r.forEach { destroyAd(it) }
     }
 
     companion object {
         const val MAX_AGE_MS = 60L * 60L * 1000L
 
         @JvmStatic
-        fun create(context: Context, onChanged: () -> Unit): NativeAdSlot<NativeAd> =
-            NativeAdSlot(AdMobNativeAdSource(context.applicationContext), AdClock { System.currentTimeMillis() }, { it.destroy() }, onChanged)
+        fun create(context: Context, onChanged: Runnable): NativeAdSlot<NativeAd> {
+            val handler = Handler(Looper.getMainLooper())
+            // Posted so a load that fails synchronously never notifies the adapter from inside a bind.
+            return NativeAdSlot(
+                AdMobNativeAdSource(context.applicationContext),
+                AdClock { System.currentTimeMillis() },
+                { it.destroy() },
+                { handler.post(onChanged) },
+            )
+        }
     }
 }
 
@@ -121,6 +146,7 @@ class AdMobNativeAdSource(private val context: Context) : NativeAdSource<NativeA
                 .build()
                 .loadAd(AdRequest.Builder().build())
         } catch (e: Exception) {
+            Log.w("AdMobNativeAdSource", "Ad load failed to start", e)
             onFailed()
         }
     }

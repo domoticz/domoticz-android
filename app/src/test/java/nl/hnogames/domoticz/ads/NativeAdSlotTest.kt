@@ -70,8 +70,24 @@ class NativeAdSlotTest {
         val b = Ad("b")
         source.succeed(1, b)
         assertSame(b, slot.ad)
+        assertEquals(false, a.destroyed) // kept until the view has rebound
+        slot.onBound()
         assertEquals(true, a.destroyed)
         assertEquals(false, b.destroyed)
+    }
+
+    @Test
+    fun destroy_releasesRetiredAdsToo() {
+        slot.onBind()
+        val a = Ad("a")
+        source.succeed(0, a)
+        now += NativeAdSlot.MAX_AGE_MS + 1
+        slot.onBind()
+        val b = Ad("b")
+        source.succeed(1, b)
+        slot.destroy()
+        assertEquals(true, a.destroyed)
+        assertEquals(true, b.destroyed)
     }
 
     @Test

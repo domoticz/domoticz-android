@@ -37,10 +37,8 @@ import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.DomoticzIcons;
 import nl.hnogames.domoticzapi.DomoticzValues;
 
-@SuppressWarnings("unused")
 public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
 
-    @SuppressWarnings("unused")
     private static final String TAG = SceneAdapter.class.getSimpleName();
     public static List<String> mCustomSorting;
     private final ScenesClickListener listener;
@@ -51,6 +49,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     public ArrayList<SceneInfo> filteredData = null;
     private ArrayList<SceneInfo> data = null;
     private NativeAdSlot<NativeAd> adSlot;
+    private boolean destroyed = false;
 
     public SceneAdapter(Context context,
                         Domoticz mDomoticz,
@@ -130,6 +129,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     public void onDestroy() {
+        destroyed = true;
         SaveSorting();
         if (adSlot != null)
             adSlot.destroy();
@@ -137,21 +137,19 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     private void bindAd(NativeAdViewHolder holder) {
         if (adSlot == null) {
-            adSlot = NativeAdSlot.create(context, () -> {
-                notifyAdChanged();
-                return kotlin.Unit.INSTANCE;
-            });
+            adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
         }
         adSlot.onBind();
         holder.bind(adSlot.getAd());
+        adSlot.onBound();
     }
 
     private void notifyAdChanged() {
-        if (filteredData == null)
+        if (destroyed || filteredData == null)
             return;
         for (int i = 0; i < filteredData.size(); i++) {
             if (AdSlot.isAd(filteredData.get(i).getIdx())) {
-                notifyItemChanged(i);
+                notifyItemChanged(i, AdSlot.PAYLOAD_AD_CHANGED);
                 return;
             }
         }

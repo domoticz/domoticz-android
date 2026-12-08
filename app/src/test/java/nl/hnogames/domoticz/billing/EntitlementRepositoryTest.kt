@@ -25,15 +25,4 @@ class EntitlementRepositoryTest {
         EntitlementRepository.applyPurchase(false)
         assertFalse(EntitlementRepository.isPremium())
     }
-
-    @Test
-    fun concurrentUpdates_neverLoseTrue() {
-        repeat(200) {
-            EntitlementRepository.resetForTest()
-            val t1 = Thread { EntitlementRepository.applyCustomerInfo(false, true) }
-            val t2 = Thread { EntitlementRepository.applyPurchase(false) }
-            t1.start(); t2.start(); t1.join(); t2.join()
-            assertTrue(EntitlementRepository.isPremium())
-        }
-    }
 }

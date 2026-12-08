@@ -8,6 +8,9 @@ object AdSlot {
     /** Adapter view type reserved for the ad item (distinct from the existing row types). */
     const val VIEW_TYPE_AD = 1000
 
+    /** Payload for notifyItemChanged on the ad row: reuses the holder, so no change animation. */
+    const val PAYLOAD_AD_CHANGED = "ad_changed"
+
     /** The ad always sits at this position. */
     private const val AD_POSITION = 1
 
