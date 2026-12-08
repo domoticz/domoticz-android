@@ -88,13 +88,12 @@ object PermissionReconciler {
         // Persisted, because revoking a permission kills the process: the last state must survive a cold start
         val state = context.applicationContext.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
         for (feature in arrayOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER)) {
-            val key = "usable_" + feature.name
+            val key = "usable_${feature.name}"
             val usable = PermissionGate.isUsable(context, feature)
             val was = if (state.contains(key)) state.getBoolean(key, false) else null
             if (was != usable) state.edit().putBoolean(key, usable).apply()
             // Unknown (first run after install/update): only seed the state, nothing to restart
-            if (was == null) continue
-            if (!usable || was || !isEnabled(context, feature)) continue
+            if (!shouldRestart(was, usable, isEnabled(context, feature))) continue
             when (feature) {
                 Feature.GEOFENCE -> GeoUtils(context.applicationContext, null).AddGeofences()
                 Feature.WIFI_TRIGGER -> {
@@ -129,3 +128,7 @@ object PermissionReconciler {
         }
     }
 }
+
+/** Restart only on a false -> true transition of an enabled feature; an unknown previous state just seeds. */
+internal fun shouldRestart(was: Boolean?, usable: Boolean, enabled: Boolean): Boolean =
+    was == false && usable && enabled
