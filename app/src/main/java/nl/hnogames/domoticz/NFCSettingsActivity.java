@@ -134,7 +134,7 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
                         updateNFC(mNFCInfo);
                     }
                     busyWithTag = false;
-                });
+                }, null, android.text.InputType.TYPE_CLASS_TEXT, () -> busyWithTag = false);
     }
 
     private void getSwitchesAndShowSwitchesDialog(final NFCInfo nfcInfo) {
@@ -330,7 +330,7 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
                                 updateNFC(newNFC);
                             }
                             busyWithTag = false;
-                        });
+                        }, null, android.text.InputType.TYPE_CLASS_TEXT, () -> busyWithTag = false);
             } else {
                 UsefulBits.showSnackbar(NFCSettingsActivity.this, coordinatorLayout, R.string.nfc_exists, Snackbar.LENGTH_SHORT);
                 busyWithTag = false;
