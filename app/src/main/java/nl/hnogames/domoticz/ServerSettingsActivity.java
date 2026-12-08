@@ -110,8 +110,8 @@ public class ServerSettingsActivity extends AppCompatAssistActivity {
     @Override
     public void onBackPressed() {
         if (addNew) {
-            DialogFactory.confirm(this, getString(R.string.dont_save_new_server), getString(R.string.are_you_sure),
-                    getString(R.string.yes), getString(R.string.cancel), this::ServerCancel);
+            DialogFactory.confirm(this, R.string.dont_save_new_server, R.string.are_you_sure,
+                    R.string.yes, R.string.cancel, this::ServerCancel, null, true, android.R.drawable.ic_dialog_alert);
         } else
             super.onBackPressed();
     }

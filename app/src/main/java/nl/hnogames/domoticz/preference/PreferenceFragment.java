@@ -862,7 +862,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (resetApplication != null)
             resetApplication.setOnPreferenceClickListener(preference -> {
-                DialogFactory.confirm(mContext, R.string.category_Reset, mContext.getString(R.string.are_you_sure_clear_settings),
+                DialogFactory.confirm(mContext, R.string.category_Reset, R.string.are_you_sure_clear_settings,
                         R.string.ok, R.string.cancel,
                         () -> ((ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE))
                                 .clearApplicationUserData());
@@ -885,7 +885,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                         {
                             BiometricManager biometricManager = BiometricManager.from(mContext);
                             if (biometricManager.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS) {
-                                DialogFactory.confirm(mContext, R.string.category_startup_security, mContext.getString(R.string.fingerprint_sure),
+                                DialogFactory.confirm(mContext, R.string.category_startup_security, R.string.fingerprint_sure,
                                         R.string.ok, R.string.cancel, () -> {
                                             mSharedPrefs.setStartupSecurityEnabled(true);
                                             if (getActivity() != null)
@@ -1018,7 +1018,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         androidx.preference.Preference about = findPreference("info_about");
         if (about != null)
             about.setOnPreferenceClickListener(preference -> {
-                DialogFactory.message(mContext, R.string.info_about, mContext.getString(R.string.welcome_info_domoticz),
+                DialogFactory.message(mContext, R.string.info_about, R.string.welcome_info_domoticz,
                         android.R.string.ok, null, true);
                 return true;
             });

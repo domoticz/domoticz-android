@@ -210,7 +210,7 @@ public class SetupServerSettings extends Fragment {
     }
 
     private void showErrorPopup(String error) {
-        DialogFactory.message(requireActivity(), "Failed", error, getString(R.string.yes));
+        DialogFactory.message(requireActivity(), "Failed", error, getString(R.string.ok), null, false, android.R.drawable.ic_dialog_info);
     }
 
     private void setPreferenceValues() {

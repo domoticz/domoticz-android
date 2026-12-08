@@ -115,7 +115,7 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
         showSnackbar(getString(R.string.firebase_config_saved));
 
         // Restart the app to apply changes
-        DialogFactory.confirm(this, R.string.firebase_config_saved, getString(R.string.firebase_restart_required),
+        DialogFactory.confirm(this, R.string.firebase_config_saved, R.string.firebase_restart_required,
                 R.string.restart_now, R.string.firebase_restart_later,
                 () -> AppController.getInstance().restartApp());
     }
@@ -128,7 +128,7 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
     }
 
     private void clearConfiguration() {
-        DialogFactory.confirm(this, R.string.firebase_clear_config, getString(R.string.firebase_clear_config_confirm),
+        DialogFactory.confirm(this, R.string.firebase_clear_config, R.string.firebase_clear_config_confirm,
                 R.string.yes, R.string.no, () -> {
                     mSharedPrefs.clearFirebaseConfig();
                     editProjectId.setText("");

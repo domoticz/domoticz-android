@@ -1,14 +1,23 @@
 package nl.hnogames.domoticz.ui.dialog
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -22,20 +31,76 @@ import java.util.function.Predicate
 /**
  * The one place that builds the app's dialogs: Material 3 ([MaterialAlertDialogBuilder]), styled by the
  * theme's AlertDialogTheme. All methods are static for Java callers, callbacks are [Runnable] / java.util.function
- * types, and every dialog is cancelable unless stated otherwise. Methods return the (already shown) dialog.
+ * types, and every dialog is cancelable unless stated otherwise.
+ *
+ * Every method returns the dialog **already shown**, except when the host activity is finishing or
+ * destroyed (or the window token is gone): then nothing is shown and the dialog is returned unshown, so
+ * check [AlertDialog.isShowing] if it matters. A shown dialog is dismissed automatically when the
+ * host activity (if it is a LifecycleOwner) is destroyed.
  *
  * `negative = null` (or 0 for the @StringRes overloads) leaves out the negative button.
+ * [icon] (optional, @DrawableRes) is shown in the title area; 0 = none.
  */
 object DialogFactory {
 
-    /** Handle for a blocking progress dialog. */
-    class ProgressHandle internal constructor(private val dialog: AlertDialog, private val text: TextView) {
-        fun setMessage(message: CharSequence?) {
-            text.text = message
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun activityOf(context: Context): Activity? {
+        var c: Context? = context
+        while (c is ContextWrapper) {
+            if (c is Activity) return c
+            c = c.baseContext
+        }
+        return null
+    }
+
+    private fun isGone(activity: Activity?) = activity != null && (activity.isFinishing || activity.isDestroyed)
+
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
+    }
+
+    /**
+     * Shows [dialog] unless the activity behind [context] is finishing/destroyed; swallows a BadTokenException
+     * (window gone). While shown, an activity that is a LifecycleOwner dismisses it on ON_DESTROY.
+     * [onShow] runs once the dialog is shown. Returns the dialog (unshown on failure).
+     */
+    private fun safeShow(dialog: AlertDialog, context: Context, onShow: (() -> Unit)? = null): AlertDialog {
+        val activity = activityOf(context)
+        if (isGone(activity)) return dialog
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY && dialog.isShowing) dialog.dismiss()
+        }
+        dialog.setOnShowListener { onShow?.invoke() }
+        dialog.setOnDismissListener { lifecycle?.removeObserver(observer) }
+        try {
+            lifecycle?.addObserver(observer)
+            dialog.show()
+        } catch (e: WindowManager.BadTokenException) {
+            lifecycle?.removeObserver(observer)
+        }
+        return dialog
+    }
+
+    /** Handle for a blocking progress dialog; safe to use from any thread and after the activity is gone. */
+    class ProgressHandle internal constructor(
+        private val dialog: AlertDialog,
+        private val text: TextView,
+        private val activity: Activity?,
+    ) {
+        fun setMessage(message: CharSequence?) = onMain {
+            if (!isGone(activity)) text.text = message
         }
 
-        fun dismiss() {
-            if (dialog.isShowing) dialog.dismiss()
+        fun dismiss() = onMain {
+            if (dialog.isShowing && !isGone(activity)) {
+                try {
+                    dialog.dismiss()
+                } catch (e: IllegalArgumentException) {
+                    // the window is already detached
+                }
+            }
         }
     }
 
@@ -53,15 +118,17 @@ object DialogFactory {
         onConfirm: Runnable?,
         onCancel: Runnable? = null,
         cancelable: Boolean = true,
+        @DrawableRes icon: Int = 0,
     ): AlertDialog {
         val builder = MaterialAlertDialogBuilder(context)
             .setTitle(title)
             .setMessage(message)
             .setCancelable(cancelable)
             .setPositiveButton(positive) { _, _ -> onConfirm?.run() }
+        if (icon != 0) builder.setIcon(icon)
         if (negative != null) builder.setNegativeButton(negative) { _, _ -> onCancel?.run() }
         if (onCancel != null) builder.setOnCancelListener { onCancel.run() }
-        return builder.show()
+        return safeShow(builder.create(), context)
     }
 
     @JvmStatic
@@ -75,16 +142,34 @@ object DialogFactory {
         onConfirm: Runnable?,
         onCancel: Runnable? = null,
         cancelable: Boolean = true,
+        @DrawableRes icon: Int = 0,
     ): AlertDialog = confirm(
         context, context.getString(title), message, context.getString(positive),
-        if (negative != 0) context.getString(negative) else null, onConfirm, onCancel, cancelable,
+        if (negative != 0) context.getString(negative) else null, onConfirm, onCancel, cancelable, icon,
+    )
+
+    @JvmStatic
+    @JvmOverloads
+    fun confirm(
+        context: Context,
+        @StringRes title: Int,
+        @StringRes message: Int,
+        @StringRes positive: Int,
+        @StringRes negative: Int,
+        onConfirm: Runnable?,
+        onCancel: Runnable? = null,
+        cancelable: Boolean = true,
+        @DrawableRes icon: Int = 0,
+    ): AlertDialog = confirm(
+        context, title, context.getString(message), positive, negative, onConfirm, onCancel, cancelable, icon,
     )
 
     // ---- message ----------------------------------------------------------------------------------
 
     /**
      * Title, message and one button. With [scrollable] the message is a scrolling, auto-linked text
-     * (long info texts); otherwise it is the standard dialog message.
+     * (long info texts); otherwise it is the standard dialog message. [onClose] runs when the dialog is
+     * closed by the positive button or cancelled (back / outside tap); it runs once, never both.
      */
     @JvmStatic
     @JvmOverloads
@@ -93,13 +178,15 @@ object DialogFactory {
         title: CharSequence?,
         message: CharSequence?,
         positive: CharSequence,
-        onDismiss: Runnable? = null,
+        onClose: Runnable? = null,
         scrollable: Boolean = false,
+        @DrawableRes icon: Int = 0,
     ): AlertDialog {
         val builder = MaterialAlertDialogBuilder(context)
             .setTitle(title)
-            .setPositiveButton(positive) { _, _ -> onDismiss?.run() }
-        if (onDismiss != null) builder.setOnCancelListener { onDismiss.run() }
+            .setPositiveButton(positive) { _, _ -> onClose?.run() }
+        if (icon != 0) builder.setIcon(icon)
+        if (onClose != null) builder.setOnCancelListener { onClose.run() }
         if (scrollable) {
             val view = LayoutInflater.from(builder.context).inflate(R.layout.dialog_message, null)
             view.findViewById<TextView>(R.id.dialog_message_text).text = message
@@ -107,7 +194,7 @@ object DialogFactory {
         } else {
             builder.setMessage(message)
         }
-        return builder.show()
+        return safeShow(builder.create(), context)
     }
 
     @JvmStatic
@@ -117,19 +204,35 @@ object DialogFactory {
         @StringRes title: Int,
         message: CharSequence?,
         @StringRes positive: Int,
-        onDismiss: Runnable? = null,
+        onClose: Runnable? = null,
         scrollable: Boolean = false,
-    ): AlertDialog = message(context, context.getString(title), message, context.getString(positive), onDismiss, scrollable)
+        @DrawableRes icon: Int = 0,
+    ): AlertDialog = message(context, context.getString(title), message, context.getString(positive), onClose, scrollable, icon)
+
+    @JvmStatic
+    @JvmOverloads
+    fun message(
+        context: Context,
+        @StringRes title: Int,
+        @StringRes message: Int,
+        @StringRes positive: Int,
+        onClose: Runnable? = null,
+        scrollable: Boolean = false,
+        @DrawableRes icon: Int = 0,
+    ): AlertDialog = message(context, title, context.getString(message), positive, onClose, scrollable, icon)
 
     // ---- lists ------------------------------------------------------------------------------------
 
     /** Plain list: tapping an entry reports its index and closes the dialog. */
     @JvmStatic
     fun list(context: Context, title: CharSequence?, items: List<CharSequence>, onSelect: IntConsumer): AlertDialog =
-        MaterialAlertDialogBuilder(context)
-            .setTitle(title)
-            .setItems(items.toTypedArray()) { _, which -> onSelect.accept(which) }
-            .show()
+        safeShow(
+            MaterialAlertDialogBuilder(context)
+                .setTitle(title)
+                .setItems(items.toTypedArray()) { _, which -> onSelect.accept(which) }
+                .create(),
+            context,
+        )
 
     /** Radio list ([checked] = -1 for none); the choice is reported when the positive button is pressed. */
     @JvmStatic
@@ -155,9 +258,7 @@ object DialogFactory {
         if (negative != null) builder.setNegativeButton(negative) { _, _ -> onCancel?.run() }
         if (onCancel != null) builder.setOnCancelListener { onCancel.run() }
         val dialog = builder.create()
-        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = selected >= 0 }
-        dialog.show()
-        return dialog
+        return safeShow(dialog, context) { dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = selected >= 0 }
     }
 
     /** Checkbox list; [checked] is the initial state, the final state is reported on positive. */
@@ -180,14 +281,16 @@ object DialogFactory {
             .setPositiveButton(positive) { _, _ -> onConfirm.accept(state.copyOf()) }
         if (negative != null) builder.setNegativeButton(negative) { _, _ -> onCancel?.run() }
         if (onCancel != null) builder.setOnCancelListener { onCancel.run() }
-        return builder.show()
+        return safeShow(builder.create(), context)
     }
 
     // ---- input ------------------------------------------------------------------------------------
 
     /**
      * One outlined text field. The keyboard opens automatically. With a [validator] the positive button
-     * stays disabled until it accepts the current text. [inputType] is an android.text.InputType mask.
+     * stays disabled until it accepts the current text; the IME Done key submits like the positive button
+     * (when the validator passes). [inputType] is an android.text.InputType mask. [onCancel] runs on the
+     * negative button or back/outside dismissal.
      */
     @JvmStatic
     @JvmOverloads
@@ -201,7 +304,8 @@ object DialogFactory {
         onResult: Consumer<String>,
         validator: Predicate<CharSequence>? = null,
         inputType: Int = InputType.TYPE_CLASS_TEXT,
-    ): AlertDialog = showInput(context, title, hint, prefill, positive, negative, onResult, validator, inputType, false)
+        onCancel: Runnable? = null,
+    ): AlertDialog = showInput(context, title, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel)
 
     /** Like [input] for a password: masked text with a show/hide toggle. */
     @JvmStatic
@@ -214,9 +318,10 @@ object DialogFactory {
         negative: CharSequence?,
         onResult: Consumer<String>,
         validator: Predicate<CharSequence>? = null,
+        onCancel: Runnable? = null,
     ): AlertDialog = showInput(
         context, title, hint, null, positive, negative, onResult, validator,
-        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, true,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, true, onCancel,
     )
 
     private fun showInput(
@@ -230,6 +335,7 @@ object DialogFactory {
         validator: Predicate<CharSequence>?,
         inputType: Int,
         password: Boolean,
+        onCancel: Runnable?,
     ): AlertDialog {
         val builder = MaterialAlertDialogBuilder(context).setTitle(title)
         val view = LayoutInflater.from(builder.context).inflate(R.layout.dialog_input, null)
@@ -242,9 +348,11 @@ object DialogFactory {
             edit.setText(prefill)
             edit.setSelection(edit.length())
         }
+        edit.imeOptions = EditorInfo.IME_ACTION_DONE
         builder.setView(view)
             .setPositiveButton(positive) { _, _ -> onResult.accept(edit.text?.toString().orEmpty()) }
-        if (negative != null) builder.setNegativeButton(negative, null)
+        if (negative != null) builder.setNegativeButton(negative) { _, _ -> onCancel?.run() }
+        if (onCancel != null) builder.setOnCancelListener { onCancel.run() }
         val dialog = builder.create()
 
         fun validate() {
@@ -255,17 +363,25 @@ object DialogFactory {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) = validate()
         })
-        dialog.setOnShowListener {
-            dialog.window?.let { w ->
-                // shrink above the keyboard instead of being covered by it
-                w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-                edit.requestFocus()
-                WindowInsetsControllerCompat(w, edit).show(WindowInsetsCompat.Type.ime())
-            }
+        edit.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                if (validator?.test(edit.text ?: "") ?: true) {
+                    onResult.accept(edit.text?.toString().orEmpty())
+                    dialog.dismiss()
+                }
+                true
+            } else false
+        }
+        // keyboard up on show, and the dialog shrinks above it instead of being covered
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
+        return safeShow(dialog, context) {
+            edit.requestFocus()
+            dialog.window?.let { w -> WindowInsetsControllerCompat(w, edit).show(WindowInsetsCompat.Type.ime()) }
             validate()
         }
-        dialog.show()
-        return dialog
     }
 
     // ---- progress ---------------------------------------------------------------------------------
@@ -278,7 +394,7 @@ object DialogFactory {
         val view = LayoutInflater.from(builder.context).inflate(R.layout.dialog_progress, null)
         val text = view.findViewById<TextView>(R.id.dialog_progress_text)
         text.text = message
-        val dialog = builder.setView(view).show()
-        return ProgressHandle(dialog, text)
+        val dialog = safeShow(builder.setView(view).create(), context)
+        return ProgressHandle(dialog, text, activityOf(context))
     }
 }

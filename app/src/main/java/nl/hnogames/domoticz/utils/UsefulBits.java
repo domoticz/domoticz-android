@@ -594,7 +594,7 @@ public class UsefulBits {
     }
 
     public static void ShowOldVersionDialog(Context context) {
-        DialogFactory.confirm(context, R.string.old_version, context.getString(R.string.old_version_description),
+        DialogFactory.confirm(context, R.string.old_version, R.string.old_version_description,
                 R.string.ok, R.string.cancel,
                 () -> context.startActivity(
                         new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=nl.hnogames.domoticz"))));
