@@ -56,4 +56,43 @@ class LocalNetworkTest {
         assertFalse(LocalNetwork.isLocalHostResolved("8.8.8.8"))
         assertFalse(LocalNetwork.isLocalHostResolved("[2001:db8::1]"))
     }
+
+    @Test
+    fun trailingDotIsStripped() {
+        assertEquals("nas.local", LocalNetwork.hostOf("nas.local."))
+        assertEquals("nas.local", LocalNetwork.hostOf("http://nas.local.:8080/x"))
+        assertTrue(local("nas.local."))
+    }
+
+    @Test
+    fun ipv6GuardRegex() {
+        for (h in listOf("::1", "fd00::1", "fe80::1", "::ffff:1.2.3.4")) assertTrue(h, LocalNetwork.IPV6_LITERAL.matches(h))
+        for (h in listOf("", "host:name", "fe80::1 x", "a:b/c", "g::1", "[::1]")) assertFalse(h, LocalNetwork.IPV6_LITERAL.matches(h))
+        // Malformed strings with a colon are never treated as local (and never reach DNS)
+        assertFalse(LocalNetwork.isLocalLiteralOrName("evil.example.com:x:y"))
+        assertFalse(LocalNetwork.isLocalLiteralOrName("zz::1"))
+    }
+
+    @Test
+    fun failureCacheUsesShortTtl() {
+        var now = 1_000_000L
+        val old = LocalNetwork.clock
+        LocalNetwork.clock = { now }
+        try {
+            LocalNetwork.clearCache()
+            LocalNetwork.cachePut("ok.example", local = true, success = true)
+            LocalNetwork.cachePut("bad.example", local = false, success = false)
+            assertEquals(true, LocalNetwork.cached("ok.example"))
+            assertEquals(false, LocalNetwork.cached("bad.example"))
+            now += LocalNetwork.FAILURE_TTL_MS + 1
+            assertNull(LocalNetwork.cached("bad.example"))
+            assertEquals(true, LocalNetwork.cached("ok.example"))
+            now += 5 * 60 * 1000L
+            assertNull(LocalNetwork.cached("ok.example"))
+            assertTrue(!LocalNetwork.isLocalHost("ok.example"))
+        } finally {
+            LocalNetwork.clock = old
+            LocalNetwork.clearCache()
+        }
+    }
 }

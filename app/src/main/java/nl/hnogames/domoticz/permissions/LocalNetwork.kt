@@ -6,9 +6,14 @@ import android.os.Looper
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import java.net.InetAddress
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Decides whether a configured server is a LAN server, which needs the local network permission on Android 17+. */
 object LocalNetwork {
@@ -26,18 +31,27 @@ object LocalNetwork {
     }
 
     /**
-     * Like [usesLocalNetwork] but also resolves host names (off the main thread, short timeout, cached).
-     * [callback] is always called on the main thread.
+     * Like [usesLocalNetwork] but also resolves host names (off the main thread, one shared deadline, cached).
+     * [callback] is always called on the main thread, exactly once.
      */
     @JvmStatic
     fun usesLocalNetworkAsync(server: ServerInfo?, callback: java.util.function.Consumer<Boolean>) {
-        val main = Handler(Looper.getMainLooper())
         if (server == null) return callback.accept(false)
         if (usesLocalNetwork(server)) return callback.accept(true)
-        val urls = listOf(server.getLocalServerUrl(), server.getRemoteServerUrl())
-        resolver.execute {
-            val result = urls.any { isLocalHostResolved(it) }
-            main.post { callback.accept(result) }
+        val hosts = listOf(server.getLocalServerUrl(), server.getRemoteServerUrl()).mapNotNull { hostOf(it) }.distinct()
+        val main = Handler(Looper.getMainLooper())
+        val done = AtomicBoolean(false)
+        val finish = { result: Boolean -> if (done.compareAndSet(false, true)) callback.accept(result) }
+        if (hosts.isEmpty()) return finish(false)
+        val remaining = AtomicInteger(hosts.size)
+        main.postDelayed({ finish(false) }, RESOLVE_TIMEOUT_MS)
+        for (host in hosts) {
+            lookup(host).whenComplete { local, _ ->
+                main.post {
+                    if (local == true) finish(true)
+                    else if (remaining.decrementAndGet() == 0) finish(false)
+                }
+            }
         }
     }
 
@@ -54,15 +68,68 @@ object LocalNetwork {
 
     private const val RESOLVE_TIMEOUT_MS = 2000L
     private const val CACHE_TTL_MS = 5 * 60 * 1000L
-    private val resolver = Executors.newCachedThreadPool { r -> Thread(r, "localnet-resolve").apply { isDaemon = true } }
-    private val resolveCache = ConcurrentHashMap<String, Pair<Boolean, Long>>()
+    internal const val FAILURE_TTL_MS = 15 * 1000L
+    private val resolver = ThreadPoolExecutor(0, 4, 10, TimeUnit.SECONDS, LinkedBlockingQueue(16)) { r ->
+        Thread(r, "localnet-resolve").apply { isDaemon = true }
+    }
+    private class Entry(val local: Boolean, val expiresAt: Long)
+
+    private val resolveCache = ConcurrentHashMap<String, Entry>()
+    private val inFlight = ConcurrentHashMap<String, CompletableFuture<Boolean>>()
+
+    /** Injectable for tests. */
+    @JvmField
+    @Volatile
+    internal var clock: () -> Long = System::currentTimeMillis
+
+    /** A cached answer that has not expired, or null. */
+    internal fun cached(host: String): Boolean? {
+        val e = resolveCache[host] ?: return null
+        return if (clock() < e.expiresAt) e.local else null
+    }
+
+    /** Successful lookups are cached for [CACHE_TTL_MS], failures (timeout, unknown host) only for [FAILURE_TTL_MS]. */
+    internal fun cachePut(host: String, local: Boolean, success: Boolean) {
+        resolveCache[host] = Entry(local, clock() + if (success) CACHE_TTL_MS else FAILURE_TTL_MS)
+    }
+
+    internal fun clearCache() {
+        resolveCache.clear()
+    }
+
+    /** One shared in-flight lookup per host; completes with false on failure. Never throws. */
+    private fun lookup(host: String): CompletableFuture<Boolean> {
+        if (isIpLiteral(host)) return CompletableFuture.completedFuture(false)
+        cached(host)?.let { return CompletableFuture.completedFuture(it) }
+        val mine = CompletableFuture<Boolean>()
+        val existing = inFlight.putIfAbsent(host, mine)
+        if (existing != null) return existing
+        try {
+            resolver.execute {
+                var local = false
+                try {
+                    local = InetAddress.getAllByName(host).any { isLocalAddress(it.address) }
+                    cachePut(host, local, success = true)
+                } catch (e: Exception) {
+                    cachePut(host, false, success = false)
+                } finally {
+                    inFlight.remove(host, mine)
+                    mine.complete(local)
+                }
+            }
+        } catch (e: RejectedExecutionException) {
+            inFlight.remove(host, mine)
+            mine.complete(false)
+        }
+        return mine
+    }
 
     /** Sync fast path only: literals, local suffixes, single labels, and a cached earlier resolution. Never blocks. */
     @JvmStatic
     fun isLocalHost(url: String?): Boolean {
         val host = hostOf(url) ?: return false
         if (isLocalLiteralOrName(host)) return true
-        return resolveCache[host]?.takeIf { System.currentTimeMillis() - it.second < CACHE_TTL_MS }?.first == true
+        return cached(host) == true
     }
 
     /** [isLocalHost] plus a DNS lookup for other host names. Blocks (up to a short timeout): call off the main thread. */
@@ -71,17 +138,11 @@ object LocalNetwork {
         val host = hostOf(url) ?: return false
         if (isLocalLiteralOrName(host)) return true
         if (isIpLiteral(host)) return false
-        val cached = resolveCache[host]
-        if (cached != null && System.currentTimeMillis() - cached.second < CACHE_TTL_MS) return cached.first
-        val future = resolver.submit<Boolean> { InetAddress.getAllByName(host).any { isLocalAddress(it.address) } }
-        val result = try {
-            future.get(RESOLVE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        return try {
+            lookup(host).get(RESOLVE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         } catch (e: Exception) {
-            future.cancel(true)
             false
         }
-        resolveCache[host] = result to System.currentTimeMillis()
-        return result
     }
 
     /** The lower-case host of a URL or `host[:port]`, without scheme, credentials, port, brackets and IPv6 zone id. */
@@ -94,9 +155,12 @@ object LocalNetwork {
             rest.startsWith("[") -> rest.substring(1).substringBefore(']')
             rest.count { it == ':' } > 1 -> rest // bare IPv6 literal
             else -> rest.substringBefore(':')
-        }.substringBefore('%').lowercase()
+        }.substringBefore('%').lowercase().trimEnd('.')
         return host.ifEmpty { null }
     }
+
+    /** What is left of an IPv6 literal after brackets and zone id are stripped. */
+    internal val IPV6_LITERAL = Regex("^[0-9a-fA-F:.%]+$")
 
     private fun parseIpv4(host: String): ByteArray? {
         val parts = host.split('.')
@@ -118,7 +182,8 @@ object LocalNetwork {
         if (host == "localhost" || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home") || host.endsWith(".internal")) return true
         parseIpv4(host)?.let { return isLocalAddress(it) }
         if (host.contains(':')) {
-            // Only ever a literal here, so this does not do a lookup
+            // Only hex digits, colons, dots: a literal, so getByName cannot do a lookup
+            if (!IPV6_LITERAL.matches(host)) return false
             val bytes = runCatching { InetAddress.getByName(host).address }.getOrNull() ?: return false
             return isLocalAddress(bytes)
         }
