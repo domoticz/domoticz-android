@@ -2,7 +2,6 @@
 package nl.hnogames.domoticz.welcome;
 
 import android.annotation.SuppressLint;
-import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Context;
 import android.net.wifi.ScanResult;
 import android.os.Bundle;
@@ -20,7 +19,6 @@ import android.widget.Spinner;
 import androidx.appcompat.widget.AppCompatEditText;
 import androidx.fragment.app.Fragment;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.isupatches.wisefy.WiseFy;
 
@@ -136,12 +134,9 @@ public class SetupServerSettings extends Fragment {
         CheckBox cbShowPasswordLocal = v.findViewById(R.id.showpasswordlocal);
         Button btnManualSSID = v.findViewById(R.id.set_ssid);
 
-        btnManualSSID.setOnClickListener(v -> new MaterialDialog.Builder(getContext())
-                .title(R.string.welcome_ssid_button_prompt)
-                .content(R.string.welcome_msg_no_ssid_found)
-                .inputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
-                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(null, null, (dialog, input) -> {
+        btnManualSSID.setOnClickListener(v -> DialogFactory.password(requireContext(),
+                getString(R.string.welcome_ssid_button_prompt), getString(R.string.welcome_msg_no_ssid_found),
+                null, getString(R.string.ok), null, input -> {
                     Set<String> ssidFromPrefs = newServer.getLocalServerSsid();
                     final ArrayList<String> ssidListFromPrefs = new ArrayList<>();
                     if (ssidFromPrefs != null) {
@@ -152,10 +147,10 @@ public class SetupServerSettings extends Fragment {
                         }
                     }
 
-                    ssidListFromPrefs.add(String.valueOf(input));
+                    ssidListFromPrefs.add(input);
                     newServer.setLocalServerSsid(ssidListFromPrefs);
                     setSsid_spinner();
-                }).show());
+                }));
 
         v.findViewById(R.id.server_settings_title).setVisibility(View.GONE);
 

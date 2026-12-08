@@ -1,12 +1,10 @@
 
 package nl.hnogames.domoticz;
 
-import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.os.Bundle;
-import android.text.InputType;
 import android.util.Log;
 import android.view.MenuItem;
 import android.widget.ListView;
@@ -14,7 +12,6 @@ import android.widget.ListView;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
@@ -129,19 +126,15 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
 
     private void showEditDialog(final NFCInfo mNFCInfo) {
         busyWithTag = true;
-        new MaterialDialog.Builder(this)
-                .title(R.string.nfc_tag_edit)
-                .content(R.string.nfc_tag_name)
-                .inputType(InputType.TYPE_CLASS_TEXT)
-                .negativeText(R.string.cancel)
-                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(this.getString(R.string.category_nfc), mNFCInfo.getName(), (dialog, input) -> {
-                    if (!UsefulBits.isEmpty(String.valueOf(input))) {
-                        mNFCInfo.setName(String.valueOf(input));
+        DialogFactory.input(this, getString(R.string.nfc_tag_edit), getString(R.string.nfc_tag_name),
+                getString(R.string.category_nfc), mNFCInfo.getName(),
+                getString(R.string.ok), getString(R.string.cancel), input -> {
+                    if (!UsefulBits.isEmpty(input)) {
+                        mNFCInfo.setName(input);
                         updateNFC(mNFCInfo);
                     }
                     busyWithTag = false;
-                }).show();
+                });
     }
 
     private void getSwitchesAndShowSwitchesDialog(final NFCInfo nfcInfo) {
@@ -326,21 +319,18 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
 
             if (newTagFound) {
                 UsefulBits.showSnackbar(this, coordinatorLayout, getString(R.string.nfc_tag_found) + ": " + tagID, Snackbar.LENGTH_SHORT);
-                new MaterialDialog.Builder(this)
-                        .title(R.string.nfc_tag_found)
-                        .content(R.string.nfc_tag_name)
-                        .inputType(InputType.TYPE_CLASS_TEXT)
-                        .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(R.string.category_nfc, 0, (dialog, input) -> {
-                            if (!UsefulBits.isEmpty(String.valueOf(input))) {
+                DialogFactory.input(this, getString(R.string.nfc_tag_found), getString(R.string.nfc_tag_name),
+                        getString(R.string.category_nfc), null,
+                        getString(R.string.ok), null, input -> {
+                            if (!UsefulBits.isEmpty(input)) {
                                 UsefulBits.showSnackbar(NFCSettingsActivity.this, coordinatorLayout, getString(R.string.nfc_saved) + ": " + input, Snackbar.LENGTH_SHORT);
                                 NFCInfo newNFC = new NFCInfo();
                                 newNFC.setId(tagID);
-                                newNFC.setName(String.valueOf(input));
+                                newNFC.setName(input);
                                 updateNFC(newNFC);
                             }
                             busyWithTag = false;
-                        }).show();
+                        });
             } else {
                 UsefulBits.showSnackbar(NFCSettingsActivity.this, coordinatorLayout, R.string.nfc_exists, Snackbar.LENGTH_SHORT);
                 busyWithTag = false;

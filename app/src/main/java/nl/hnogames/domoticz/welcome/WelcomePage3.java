@@ -1,14 +1,12 @@
 
 package nl.hnogames.domoticz.welcome;
 
-import nl.hnogames.domoticz.utils.InsetsUtil;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import android.Manifest;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
 import android.os.Bundle;
 import android.text.InputType;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,18 +17,14 @@ import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 
-import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatEditText;
 import androidx.core.app.ActivityCompat;
 import androidx.fragment.app.Fragment;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.isupatches.wisefy.WiseFy;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -123,12 +117,9 @@ public class WelcomePage3 extends Fragment {
         CheckBox cbShowPasswordLocal = v.findViewById(R.id.showpasswordlocal);
         Button btnManualSSID = v.findViewById(R.id.set_ssid);
 
-        btnManualSSID.setOnClickListener(v -> new MaterialDialog.Builder(getContext())
-                .title(R.string.welcome_ssid_button_prompt)
-                .content(R.string.welcome_msg_no_ssid_found)
-                .inputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
-                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(null, null, (dialog, input) -> {
+        btnManualSSID.setOnClickListener(v -> DialogFactory.password(requireContext(),
+                getString(R.string.welcome_ssid_button_prompt), getString(R.string.welcome_msg_no_ssid_found),
+                null, getString(R.string.ok), null, input -> {
                     Set<String> ssidFromPrefs = StaticHelper.getServerUtil(getContext()).getActiveServer().getLocalServerSsid();
                     final ArrayList<String> ssidListFromPrefs = new ArrayList<>();
                     if (ssidFromPrefs != null) {
@@ -138,11 +129,11 @@ public class WelcomePage3 extends Fragment {
                             }
                         }
                     }
-                    ssidListFromPrefs.add(String.valueOf(input));
+                    ssidListFromPrefs.add(input);
                     StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalServerSsid(ssidListFromPrefs);
 
                     setSsid_spinner();
-                }).show());
+                }));
 
         if (callingInstance == SETTINGS) {
             v.findViewById(R.id.server_settings_title).setVisibility(View.GONE);

@@ -1,14 +1,12 @@
 
 package nl.hnogames.domoticz.fragments;
 
-import nl.hnogames.domoticz.utils.InsetsUtil;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import android.content.Context;
 import android.os.Bundle;
-import android.text.InputType;
 
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.text.SimpleDateFormat;
@@ -139,21 +137,15 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
             refreshFragment();
             return;
         }
-        new MaterialDialog.Builder(mContext)
-                .title(R.string.title_vars)
-                .content(clickedVar.getName() + " -> " + clickedVar.getTypeValue())
-                .inputType(InputType.TYPE_CLASS_TEXT)
-                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(null, clickedVar.getValue(), new MaterialDialog.InputCallback() {
-                    @Override
-                    public void onInput(MaterialDialog dialog, CharSequence input) {
-                        if (validateInput(String.valueOf(input), clickedVar.getType())) {
-                            updateUserVariable(String.valueOf(input), clickedVar);
-                        } else {
-                            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.var_input), Snackbar.LENGTH_SHORT);
-                        }
+        DialogFactory.input(mContext, getString(R.string.title_vars),
+                clickedVar.getName() + " -> " + clickedVar.getTypeValue(),
+                null, clickedVar.getValue(), getString(R.string.ok), null, input -> {
+                    if (validateInput(input, clickedVar.getType())) {
+                        updateUserVariable(input, clickedVar);
+                    } else {
+                        UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.var_input), Snackbar.LENGTH_SHORT);
                     }
-                }).show();
+                });
     }
 
     private boolean validateInput(String input, String type) {

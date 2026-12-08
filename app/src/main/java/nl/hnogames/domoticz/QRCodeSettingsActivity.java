@@ -1,21 +1,17 @@
 
 package nl.hnogames.domoticz;
 
-import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ListView;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
@@ -107,21 +103,14 @@ public class QRCodeSettingsActivity extends AppCompatAssistActivity implements Q
     }
 
     private void showEditDialog(final QRCodeInfo mQRCodeInfo) {
-        new MaterialDialog.Builder(this)
-                .title(R.string.qrcode_edit)
-                .content(R.string.qrcode_name)
-                .inputType(InputType.TYPE_CLASS_TEXT)
-                .negativeText(R.string.cancel)
-                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(this.getString(R.string.category_QRCode), mQRCodeInfo.getName(), new MaterialDialog.InputCallback() {
-                    @Override
-                    public void onInput(@NonNull MaterialDialog dialog, CharSequence input) {
-                        if (!UsefulBits.isEmpty(String.valueOf(input))) {
-                            mQRCodeInfo.setName(String.valueOf(input));
-                            updateQRCode(mQRCodeInfo);
-                        }
+        DialogFactory.input(this, getString(R.string.qrcode_edit), getString(R.string.qrcode_name),
+                getString(R.string.category_QRCode), mQRCodeInfo.getName(),
+                getString(R.string.ok), getString(R.string.cancel), input -> {
+                    if (!UsefulBits.isEmpty(input)) {
+                        mQRCodeInfo.setName(input);
+                        updateQRCode(mQRCodeInfo);
                     }
-                }).show();
+                });
     }
 
     private void getSwitchesAndShowSwitchesDialog(final QRCodeInfo qrInfo) {
@@ -338,23 +327,17 @@ public class QRCodeSettingsActivity extends AppCompatAssistActivity implements Q
 
             if (newTagFound) {
                 UsefulBits.showSnackbar(this, coordinatorLayout, getString(R.string.qrcode_found) + ": " + QR_Code_ID, Snackbar.LENGTH_SHORT);
-                new MaterialDialog.Builder(this)
-                        .title(R.string.qrcode_found)
-                        .content(R.string.qrcode_name)
-                        .inputType(InputType.TYPE_CLASS_TEXT)
-                        .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(R.string.category_QRCode, 0, new MaterialDialog.InputCallback() {
-                            @Override
-                            public void onInput(@NonNull MaterialDialog dialog, CharSequence input) {
-                                if (!UsefulBits.isEmpty(String.valueOf(input))) {
-                                    UsefulBits.showSnackbar(QRCodeSettingsActivity.this, coordinatorLayout, getString(R.string.qrcode_saved) + ": " + input, Snackbar.LENGTH_SHORT);
-                                    QRCodeInfo qrCodeInfo = new QRCodeInfo();
-                                    qrCodeInfo.setId(QR_Code_ID);
-                                    qrCodeInfo.setName(String.valueOf(input));
-                                    updateQRCode(qrCodeInfo);
-                                }
+                DialogFactory.input(this, getString(R.string.qrcode_found), getString(R.string.qrcode_name),
+                        getString(R.string.category_QRCode), null,
+                        getString(R.string.ok), null, input -> {
+                            if (!UsefulBits.isEmpty(input)) {
+                                UsefulBits.showSnackbar(QRCodeSettingsActivity.this, coordinatorLayout, getString(R.string.qrcode_saved) + ": " + input, Snackbar.LENGTH_SHORT);
+                                QRCodeInfo qrCodeInfo = new QRCodeInfo();
+                                qrCodeInfo.setId(QR_Code_ID);
+                                qrCodeInfo.setName(input);
+                                updateQRCode(qrCodeInfo);
                             }
-                        }).show();
+                        });
             } else {
                 UsefulBits.showSnackbar(this, coordinatorLayout, R.string.qrcode_exists, Snackbar.LENGTH_SHORT);
             }

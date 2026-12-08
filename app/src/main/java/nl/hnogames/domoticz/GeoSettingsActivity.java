@@ -1,7 +1,6 @@
 
 package nl.hnogames.domoticz;
 
-import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
@@ -13,7 +12,6 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.adevinta.leku.LocationPickerActivity;
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
@@ -352,16 +350,11 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
 
             String name = data.getStringExtra(LOCATION_ADDRESS);
             if (nl.hnogames.domoticzapi.Utils.UsefulBits.isEmpty(name)) {
-                new MaterialDialog.Builder(this)
-                        .title(R.string.title_edit_location)
-                        .content(R.string.Location_name)
-                        .inputType(InputType.TYPE_CLASS_TEXT)
-                        .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(null, prefillEditedName, (dialog, input) -> {
-                            String name1 = String.valueOf(input);
+                DialogFactory.input(this, getString(R.string.title_edit_location), getString(R.string.Location_name),
+                        null, prefillEditedName, getString(R.string.ok), null, name1 -> {
                             if (!nl.hnogames.domoticzapi.Utils.UsefulBits.isEmpty(name1))
                                 showRadiusEditor(editedID, name1, latLng);
-                        }).show();
+                        });
             } else
                 showRadiusEditor(editedID, name, latLng);
         }
@@ -385,14 +378,10 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
             location = new LocationInfo(new Random().nextInt(999999), name, latlng, 500);
 
         final LocationInfo finalLocation = location;
-        new MaterialDialog.Builder(GeoSettingsActivity.this)
-                .title(R.string.radius)
-                .content(R.string.radius)
-                .inputType(InputType.TYPE_CLASS_NUMBER)
-                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input("500", String.valueOf(location.getRadius()), (dialog, input) -> {
+        DialogFactory.input(GeoSettingsActivity.this, getString(R.string.radius), getString(R.string.radius),
+                null, String.valueOf(location.getRadius()), getString(R.string.ok), null, input -> {
                     try {
-                        finalLocation.setRadius(Integer.parseInt(String.valueOf(input)));
+                        finalLocation.setRadius(Integer.parseInt(input));
                     } catch (Exception ex) {
                     }
 
@@ -413,7 +402,7 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
                         oGeoUtils.AddGeofences();
                     }
                     adapter.notifyDataSetChanged();
-                }).show();
+                }, null, InputType.TYPE_CLASS_NUMBER);
     }
 
     private void showEditLocationDialog(LocationInfo location) {

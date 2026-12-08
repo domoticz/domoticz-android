@@ -367,7 +367,7 @@ object DialogFactory {
     // ---- input ------------------------------------------------------------------------------------
 
     /**
-     * One outlined text field. The keyboard opens automatically. With a [validator] the positive button
+     * One outlined text field with an optional [message] above it. The keyboard opens automatically. With a [validator] the positive button
      * stays disabled until it accepts the current text; the IME Done key submits like the positive button
      * (when the validator passes). [inputType] is an android.text.InputType mask. [onCancel] runs on the
      * negative button or back/outside dismissal.
@@ -377,6 +377,7 @@ object DialogFactory {
     fun input(
         context: Context,
         title: CharSequence?,
+        message: CharSequence?,
         hint: CharSequence?,
         prefill: CharSequence?,
         positive: CharSequence,
@@ -385,7 +386,7 @@ object DialogFactory {
         validator: Predicate<CharSequence>? = null,
         inputType: Int = InputType.TYPE_CLASS_TEXT,
         onCancel: Runnable? = null,
-    ): AlertDialog = showInput(context, title, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel)
+    ): AlertDialog = showInput(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel)
 
     /** Like [input] for a password: masked text with a show/hide toggle. */
     @JvmStatic
@@ -393,6 +394,7 @@ object DialogFactory {
     fun password(
         context: Context,
         title: CharSequence?,
+        message: CharSequence?,
         hint: CharSequence?,
         positive: CharSequence,
         negative: CharSequence?,
@@ -400,13 +402,14 @@ object DialogFactory {
         validator: Predicate<CharSequence>? = null,
         onCancel: Runnable? = null,
     ): AlertDialog = showInput(
-        context, title, hint, null, positive, negative, onResult, validator,
+        context, title, message, hint, null, positive, negative, onResult, validator,
         InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, true, onCancel,
     )
 
     private fun showInput(
         context: Context,
         title: CharSequence?,
+        message: CharSequence?,
         hint: CharSequence?,
         prefill: CharSequence?,
         positive: CharSequence,
@@ -418,6 +421,7 @@ object DialogFactory {
         onCancel: Runnable?,
     ): AlertDialog {
         val builder = MaterialAlertDialogBuilder(context).setTitle(title)
+        if (message != null) builder.setMessage(message)
         val view = LayoutInflater.from(builder.context).inflate(R.layout.dialog_input, null)
         val layout = view.findViewById<TextInputLayout>(R.id.dialog_input_layout)
         val edit = view.findViewById<TextInputEditText>(R.id.dialog_input_edit)

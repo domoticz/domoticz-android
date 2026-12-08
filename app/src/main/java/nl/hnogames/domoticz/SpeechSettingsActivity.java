@@ -1,12 +1,10 @@
 
 package nl.hnogames.domoticz;
 
-import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.content.Intent;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
-import android.text.InputType;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -14,12 +12,10 @@ import android.widget.AdapterView;
 import android.widget.ListView;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.ContextCompat;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.github.zagum.speechrecognitionview.RecognitionProgressView;
 import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapter;
 import com.google.android.material.snackbar.Snackbar;
@@ -118,21 +114,14 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
     }
 
     private void showEditDialog(final SpeechInfo mSpeechInfo) {
-        new MaterialDialog.Builder(this)
-                .title(R.string.Speech_edit)
-                .content(R.string.Speech_name)
-                .inputType(InputType.TYPE_CLASS_TEXT)
-                .negativeText(R.string.cancel)
-                .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(this.getString(R.string.category_Speech), mSpeechInfo.getName(), new MaterialDialog.InputCallback() {
-                    @Override
-                    public void onInput(@NonNull MaterialDialog dialog, CharSequence input) {
-                        if (!UsefulBits.isEmpty(String.valueOf(input))) {
-                            mSpeechInfo.setName(String.valueOf(input));
-                            updateSpeech(mSpeechInfo);
-                        }
+        DialogFactory.input(this, getString(R.string.Speech_edit), getString(R.string.Speech_name),
+                getString(R.string.category_Speech), mSpeechInfo.getName(),
+                getString(R.string.ok), getString(R.string.cancel), input -> {
+                    if (!UsefulBits.isEmpty(input)) {
+                        mSpeechInfo.setName(input);
+                        updateSpeech(mSpeechInfo);
                     }
-                }).show();
+                });
     }
 
     private void getSwitchesAndShowSwitchesDialog(final SpeechInfo qrInfo) {

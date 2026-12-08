@@ -1,21 +1,17 @@
 
 package nl.hnogames.domoticz;
 
-import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.os.Bundle;
 import android.os.RemoteException;
-import android.text.InputType;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ListView;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
@@ -81,21 +77,15 @@ public class BeaconSettingsActivity extends AppCompatAssistActivity implements B
                 this, new AddBeaconDialog.OnDoneListener() {
             @Override
             public void onAdded(final BeaconInfo beacon) {
-                new MaterialDialog.Builder(BeaconSettingsActivity.this)
-                        .title(R.string.beacon_found)
-                        .content(R.string.beacon_name)
-                        .inputType(InputType.TYPE_CLASS_TEXT)
-                        .showListener(InsetsUtil.IME_RESIZE_ON_SHOW)
-                .input(R.string.beacon, 0, new MaterialDialog.InputCallback() {
-                            @Override
-                            public void onInput(@NonNull MaterialDialog dialog, CharSequence input) {
-                                if (!UsefulBits.isEmpty(String.valueOf(input))) {
-                                    UsefulBits.showSnackbar(BeaconSettingsActivity.this, coordinatorLayout, getString(R.string.beacon_saved) + ": " + input, Snackbar.LENGTH_SHORT);
-                                    beacon.setName(String.valueOf(input));
-                                    updateBeacon(beacon);
-                                }
+                DialogFactory.input(BeaconSettingsActivity.this, getString(R.string.beacon_found),
+                        getString(R.string.beacon_name), getString(R.string.beacon), null,
+                        getString(R.string.ok), null, input -> {
+                            if (!UsefulBits.isEmpty(input)) {
+                                UsefulBits.showSnackbar(BeaconSettingsActivity.this, coordinatorLayout, getString(R.string.beacon_saved) + ": " + input, Snackbar.LENGTH_SHORT);
+                                beacon.setName(input);
+                                updateBeacon(beacon);
                             }
-                        }).show();
+                        });
             }
         });
         dialog.show();
