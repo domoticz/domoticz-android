@@ -74,6 +74,7 @@ public class Energy extends DomoticzCardFragment implements DomoticzFragmentList
         View view = inflater.inflate(R.layout.fragment_energy, container, false);
 
         layout = view.findViewById(R.id.energy_scroll);
+        nl.hnogames.domoticz.utils.InsetsUtil.padBottomForMainContent(layout, getActivity());
         txtLoading = view.findViewById(R.id.energy_loading);
 
         energyFlowView = view.findViewById(R.id.energy_flow_view);

@@ -280,7 +280,7 @@
                     <LinearLayout
                         android:id="@+id/clockLayoutWrapper"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:visibility="gone"
                         android:layout_gravity="center"
                         android:gravity="center"
@@ -451,8 +451,7 @@
                         android:layout_height="match_parent"
                         android:nestedScrollingEnabled="true"
                         android:background="?attr/recyclerBackground"
-                        android:scrollbars="vertical"
-                        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+                        android:scrollbars="vertical" />
                 </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
             </LinearLayout>

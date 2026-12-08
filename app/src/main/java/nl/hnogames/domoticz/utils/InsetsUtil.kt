@@ -125,6 +125,23 @@ object InsetsUtil {
         }
     }
 
+    /**
+     * Bottom inset for a list or scroll view hosted in [nl.hnogames.domoticz.MainActivity] (which does not
+     * pad its content area at the bottom): navigation bar plus keyboard as bottom padding with
+     * clipToPadding=false, so rows scroll behind the transparent nav bar and the last row ends above it.
+     * Skipped (0) while a fragment owns a bottom bar, which then applies the inset itself. For any other
+     * host activity nothing is done, because its content area already pads the bottom.
+     */
+    @JvmStatic
+    fun padBottomForMainContent(view: View?, activity: android.app.Activity?) {
+        if (view == null || activity !is nl.hnogames.domoticz.MainActivity) return
+        setClipToPaddingFalse(view)
+        install(view) { v, insets, initial ->
+            val bottom = if (activity.hasBottomBarOwner()) 0 else insets.getInsets(BARS_AND_IME).bottom
+            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, initial.b + bottom)
+        }
+    }
+
     /** Scrolling content that also needs the landscape left/right insets. */
     @JvmStatic
     fun padScrollingContent(view: View) = padBottomForScrollingContent(view, true)

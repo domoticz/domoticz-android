@@ -71,7 +71,7 @@ public class AppCompatAssistActivity extends AppCompatActivity {
                 if (child == appBar) continue;
                 CoordinatorLayout.LayoutParams lp = (CoordinatorLayout.LayoutParams) child.getLayoutParams();
                 if (lp.getBehavior() instanceof AppBarLayout.ScrollingViewBehavior) {
-                    if (child instanceof NestedScrollView || child instanceof AbsListView || child instanceof RecyclerView) {
+                    if (child.getId() == R.id.main || child instanceof NestedScrollView || child instanceof AbsListView || child instanceof RecyclerView) {
                         InsetsUtil.padScrollingContent(child);
                     } else {
                         InsetsUtil.padContainer(child);

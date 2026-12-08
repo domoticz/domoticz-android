@@ -220,8 +220,8 @@ public class MainActivity extends AppCompatAssistActivity {
      * MainActivity layout: CoordinatorLayout with a collapsing AppBarLayout (handles the top inset itself),
      * a FrameLayout (R.id.main) holding the fragments, which scroll themselves, a FAB anchored to the app bar, plus the materialdrawer.
      * <ul>
-     * <li>Content gets the left/right cutout inset; the bottom inset is applied exactly once: by the
-     * content when the fragment has no bottom bar, otherwise by the fragment's BottomNavigationView
+     * <li>Content gets the left/right cutout inset; the bottom inset is applied exactly once: by the list
+     * (see {@link InsetsUtil#padBottomForMainContent}) when the fragment has no bottom bar, otherwise by the fragment's BottomNavigationView
      * (see {@link #setBottomBarOwner}).</li>
      * <li>The toolbar gets the side inset as well (its parent CollapsingToolbarLayout consumes insets).</li>
      * <li>The drawer header and list get the real status bar / navigation bar insets instead of the
@@ -238,10 +238,9 @@ public class MainActivity extends AppCompatAssistActivity {
         ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
             int bars = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
             Insets sides = insets.getInsets(bars);
-            Insets withIme = insets.getInsets(bars | WindowInsetsCompat.Type.ime());
             lastBarInsets = sides;
             ((ViewGroup) v).setClipToPadding(false);
-            v.setPadding(sides.left, v.getPaddingTop(), sides.right, bottomBarOwner != null ? 0 : withIme.bottom);
+            v.setPadding(sides.left, v.getPaddingTop(), sides.right, 0);
             if (toolbar != null) {
                 toolbar.setPadding(sides.left, toolbar.getPaddingTop(), sides.right, toolbar.getPaddingBottom());
             }
@@ -259,6 +258,10 @@ public class MainActivity extends AppCompatAssistActivity {
         bottomBarOwner = owner;
         View content = findViewById(R.id.main);
         if (content != null) ViewCompat.requestApplyInsets(content);
+    }
+
+    public boolean hasBottomBarOwner() {
+        return bottomBarOwner != null;
     }
 
     public void clearBottomBarOwner(Fragment owner) {
