@@ -23,13 +23,7 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.AdLoader;
-import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.RequestConfiguration;
-import com.google.android.gms.ads.nativead.NativeAdOptions;
+import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
@@ -44,10 +38,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.ads.NativeTemplateStyle;
-import nl.hnogames.domoticz.ads.TemplateView;
+import nl.hnogames.domoticz.ads.AdSlot;
+import nl.hnogames.domoticz.ads.NativeAdSlot;
+import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
@@ -62,7 +56,7 @@ import nl.hnogames.domoticzapi.DomoticzIcons;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
-public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataObjectHolder> implements ItemMoveAdapter {
+public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
     public static List<String> mCustomSorting;
     private final int ID_TEXTVIEW = 1000;
     private final int[] EVOHOME_STATE_IDS = {
@@ -87,7 +81,8 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
     public ArrayList<DevicesInfo> filteredData = null;
     private int layoutResourceId;
     private int previousDimmerValue;
-    private boolean adLoaded = false;
+    private NativeAdSlot<NativeAd> adSlot;
+    private boolean destroyed = false;
 
     public SwitchesAdapter(Context context,
                            ServerUtil serverUtil,
@@ -145,20 +140,21 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
         ArrayList<DevicesInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             DevicesInfo adView = null;
+            for (DevicesInfo d : data) {
+                if (AdSlot.isAd(d.getIdx()))
+                    adView = d;
+            }
             for (String s : mCustomSorting) {
                 for (DevicesInfo d : data) {
-                    if (s.equals(String.valueOf(d.getIdx())) && d.getIdx() != MainActivity.ADS_IDX)
+                    if (s.equals(String.valueOf(d.getIdx())) && !AdSlot.isAd(d.getIdx()))
                         customdata.add(d);
-                    if (d.getIdx() == MainActivity.ADS_IDX)
-                        adView = d;
                 }
             }
             for (DevicesInfo d : data) {
-                if (!customdata.contains(d) && d.getIdx() != MainActivity.ADS_IDX)
+                if (!customdata.contains(d) && !AdSlot.isAd(d.getIdx()))
                     customdata.add(d);
             }
-            if (adView != null && customdata.size() > 0)
-                customdata.add(1, adView);
+            customdata = AdSlot.reinsertAfterSort(customdata, adView);
         } else
             customdata = data;
         return customdata;
@@ -169,7 +165,30 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
     }
 
     public void onDestroy() {
+        destroyed = true;
         SaveSorting();
+        if (adSlot != null)
+            adSlot.destroy();
+    }
+
+    private void bindAd(NativeAdViewHolder holder) {
+        if (adSlot == null) {
+            adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
+        }
+        adSlot.onBind();
+        holder.bind(adSlot.getAd());
+        adSlot.onBound();
+    }
+
+    private void notifyAdChanged() {
+        if (destroyed || filteredData == null)
+            return;
+        for (int i = 0; i < filteredData.size(); i++) {
+            if (AdSlot.isAd(filteredData.get(i).getIdx())) {
+                notifyItemChanged(i, AdSlot.PAYLOAD_AD_CHANGED);
+                return;
+            }
+        }
     }
 
     private void handleLikeButtonClick(DevicesInfo device, boolean checked) {
@@ -186,13 +205,29 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
     }
 
     @Override
-    public DataObjectHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+    public int getItemViewType(int position) {
+        if (filteredData != null && position < filteredData.size()
+                && AdSlot.isAd(filteredData.get(position).getIdx()))
+            return AdSlot.VIEW_TYPE_AD;
+        return super.getItemViewType(position);
+    }
+
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        if (viewType == AdSlot.VIEW_TYPE_AD)
+            return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_native_ad, parent, false));
         return new DataObjectHolder(LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.switch_row_list, parent, false));
     }
 
     @Override
-    public void onBindViewHolder(DataObjectHolder holder, final int position) {
+    public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, final int position) {
+        if (viewHolder instanceof NativeAdViewHolder) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        final DataObjectHolder holder = (DataObjectHolder) viewHolder;
         if (filteredData != null && filteredData.size() >= position) {
             DevicesInfo extendedStatusInfo = filteredData.get(position);
             setSwitchRowData(extendedStatusInfo, holder);
@@ -246,10 +281,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
         holder.itemView.setVisibility(View.VISIBLE);
         if (mDeviceInfo.getSwitchTypeVal() == 0 &&
                 (mDeviceInfo.getSwitchType() == null)) {
-            if (mDeviceInfo.getIdx() == MainActivity.ADS_IDX) {
-                setButtons(holder, Buttons.ADS);
-                setAdsLayout(holder);
-            } else {
+            {
                 switch (mDeviceInfo.getType()) {
                     case DomoticzValues.Scene.Type.GROUP:
                         setButtons(holder, Buttons.BUTTONS);
@@ -571,54 +603,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
             holder.iconRow.setAlpha(0.5f);
         else
             holder.iconRow.setAlpha(1f);
-    }
-
-    /**
-     * Set the data for the ads row
-     *
-     * @param holder Holder to use
-     */
-    private void setAdsLayout(DataObjectHolder holder) {
-        try {
-            if (holder.adview == null)
-                return;
-            if (!adLoaded)
-                holder.adview.setVisibility(View.GONE);
-
-            List<String> testDevices = new ArrayList<>();
-            testDevices.add(AdRequest.DEVICE_ID_EMULATOR);
-            testDevices.add("0095CAF9DD12F33E5417335E1EC5FCAD");
-            RequestConfiguration requestConfiguration
-                    = new RequestConfiguration.Builder()
-                    .setTestDeviceIds(testDevices)
-                    .build();
-
-            MobileAds.initialize(context);
-            AdRequest adRequest = new AdRequest.Builder()
-                    .build();
-
-            AdLoader adLoader = new AdLoader.Builder(context, context.getString(R.string.ad_unit_id))
-                    .forNativeAd(unifiedNativeAd -> {
-                        NativeTemplateStyle styles = new NativeTemplateStyle.Builder().build();
-                        if (holder.adview != null) {
-                            holder.adview.setStyles(styles);
-                            holder.adview.setNativeAd(unifiedNativeAd);
-                            holder.adview.setVisibility(View.VISIBLE);
-                            adLoaded = true;
-                        }
-                    })
-                    .withAdListener(new AdListener() {
-                        @Override
-                        public void onAdFailedToLoad(LoadAdError errorCode) {
-                            if (holder.adview != null)
-                                holder.adview.setVisibility(View.GONE);
-                        }
-                    })
-                    .withNativeAdOptions(new NativeAdOptions.Builder().build())
-                    .build();
-            adLoader.loadAd(adRequest);
-        } catch (Exception ignored) {
-        }
     }
 
     /**
@@ -1492,16 +1476,11 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
         holder.itemView.setVisibility(View.VISIBLE);
         if (holder.contentWrapper != null)
             holder.contentWrapper.setVisibility(View.VISIBLE);
-        if (holder.adview != null)
-            holder.adview.setVisibility(View.GONE);
         if (holder.dimmerOnOffSwitch != null) {
             holder.dimmerOnOffSwitch.setVisibility(View.GONE);
         }
         if (holder.dimmer != null) {
             holder.dimmer.setVisibility(View.GONE);
-        }
-        if (holder.adview != null) {
-            holder.adview.setVisibility(View.GONE);
         }
         if (holder.buttonColor != null) {
             holder.buttonColor.setVisibility(View.GONE);
@@ -1551,14 +1530,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.contentWrapper.setVisibility(View.VISIBLE);
                 if (holder.onOffSwitch != null)
                     holder.onOffSwitch.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
-                break;
-            case Buttons.ADS:
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.VISIBLE);
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.GONE);
                 break;
             case Buttons.BUTTONS:
                 if (holder.contentWrapper != null)
@@ -1567,40 +1538,30 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.buttonOn.setVisibility(View.VISIBLE);
                 if (holder.buttonOff != null)
                     holder.buttonOff.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.SET:
                 if (holder.contentWrapper != null)
                     holder.contentWrapper.setVisibility(View.VISIBLE);
                 if (holder.buttonSet != null)
                     holder.buttonSet.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.MODAL:
                 if (holder.contentWrapper != null)
                     holder.contentWrapper.setVisibility(View.VISIBLE);
                 if (holder.buttonSetStatus != null)
                     holder.buttonSetStatus.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.BUTTON_ON:
                 if (holder.contentWrapper != null)
                     holder.contentWrapper.setVisibility(View.VISIBLE);
                 if (holder.buttonOn != null)
                     holder.buttonOn.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.BUTTON_OFF:
                 if (holder.contentWrapper != null)
                     holder.contentWrapper.setVisibility(View.VISIBLE);
                 if (holder.buttonOff != null)
                     holder.buttonOff.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.BLINDS:
                 if (holder.contentWrapper != null)
@@ -1613,8 +1574,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.buttonStop.setVisibility(View.VISIBLE);
                 if (holder.dimmer != null)
                     holder.dimmer.setVisibility(View.GONE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.BLINDS_NOSTOP:
                 if (holder.contentWrapper != null)
@@ -1625,8 +1584,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.buttonUp.setVisibility(View.VISIBLE);
                 if (holder.dimmer != null)
                     holder.dimmer.setVisibility(View.GONE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.BLINDS_DIMMER:
                 if (holder.contentWrapper != null)
@@ -1639,8 +1596,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.buttonStop.setVisibility(View.VISIBLE);
                 if (holder.dimmer != null)
                     holder.dimmer.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.BLINDS_DIMMER_NOSTOP:
                 if (holder.contentWrapper != null)
@@ -1651,8 +1606,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.buttonUp.setVisibility(View.VISIBLE);
                 if (holder.dimmer != null)
                     holder.dimmer.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.DIMMER_RGB:
                 if (holder.contentWrapper != null)
@@ -1663,8 +1616,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.dimmer.setVisibility(View.VISIBLE);
                 if (holder.buttonColor != null)
                     holder.buttonColor.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.DIMMER:
                 if (holder.contentWrapper != null)
@@ -1673,8 +1624,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.dimmerOnOffSwitch.setVisibility(View.VISIBLE);
                 if (holder.dimmer != null)
                     holder.dimmer.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.DIMMER_BUTTONS:
                 if (holder.contentWrapper != null)
@@ -1685,8 +1634,6 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.buttonOff.setVisibility(View.VISIBLE);
                 if (holder.dimmer != null)
                     holder.dimmer.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.SELECTOR:
                 if (holder.contentWrapper != null)
@@ -1705,15 +1652,11 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
                     holder.buttonOff.setVisibility(View.GONE);
                 if (holder.spSelector != null)
                     holder.spSelector.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             default:
                 if (holder.contentWrapper != null)
                     holder.contentWrapper.setVisibility(View.VISIBLE);
                 holder.switch_battery_level.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
         }
     }
@@ -1768,12 +1711,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
             }
         }
 
-        List<String> ids = new ArrayList<>();
-        for (DevicesInfo d : filteredData) {
-            if (d.getIdx() != -9998)
-                ids.add(String.valueOf(d.getIdx()));
-        }
-        mCustomSorting = ids;
+        mCustomSorting = AdSlot.sortIds(filteredData, d -> d.getIdx());
     }
 
     @Override
@@ -1816,14 +1754,12 @@ public class SwitchesAdapter extends RecyclerView.Adapter<SwitchesAdapter.DataOb
         LinearLayout extraPanel, row_wrapper;
         ImageView infoIcon;
         ImageView dummyImg;
-        TemplateView adview;
         RelativeLayout contentWrapper;
 
         public DataObjectHolder(View itemView) {
             super(itemView);
 
             contentWrapper = itemView.findViewById(R.id.contentWrapper);
-            adview = itemView.findViewById(R.id.adview);
             buttonOn = itemView.findViewById(R.id.on_button);
             buttonOff = itemView.findViewById(R.id.off_button);
             buttonSetStatus = itemView.findViewById(R.id.set_button);
