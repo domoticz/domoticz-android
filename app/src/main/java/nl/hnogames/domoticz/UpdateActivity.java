@@ -44,6 +44,8 @@ public class UpdateActivity extends AppCompatAssistActivity {
     private TextView updateSummary;
     private SharedPrefUtil mSharedPrefs;
     private Toolbar toolbar;
+    private long updateStartMillis = 0; // 0 = no update in progress
+    private static final String STATE_UPDATE_START = "update_start_millis";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,7 +64,31 @@ public class UpdateActivity extends AppCompatAssistActivity {
             getSupportActionBar().setHomeButtonEnabled(true);
         }
 
+        if (savedInstanceState != null)
+            updateStartMillis = savedInstanceState.getLong(STATE_UPDATE_START, 0);
+
         initViews();
+        if (updateStartMillis > 0)
+            resumeUpdateProgress();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putLong(STATE_UPDATE_START, updateStartMillis);
+    }
+
+    private void resumeUpdateProgress() {
+        long total = SERVER_UPDATE_TIME * 60 * 1000L;
+        long elapsed = System.currentTimeMillis() - updateStartMillis;
+        if (elapsed < 0) elapsed = 0;
+        if (elapsed >= total) {
+            updateStartMillis = 0;
+            showMessageUpdateSuccess();
+            refreshData();
+            return;
+        }
+        startUpdateTimer(total - elapsed, elapsed);
     }
 
     private void initViews() {
@@ -111,6 +137,8 @@ public class UpdateActivity extends AppCompatAssistActivity {
                     if (!StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(UpdateActivity.this).isUpdateAvailable()
                             && !mSharedPrefs.isDebugEnabled())
                         buttonUpdateServer.setEnabled(false);
+                    if (updateStartMillis > 0)
+                        buttonUpdateServer.setEnabled(false);
                 }
             }
 
@@ -145,32 +173,10 @@ public class UpdateActivity extends AppCompatAssistActivity {
     }
 
     private void updateServer() {
-        // inline progress instead of a blocking dialog; the update button is already disabled
-        ((TextView) findViewById(R.id.updateProgressText)).setText(getString(R.string.msg_please_wait)
-                + UsefulBits.newLine()
-                + getString(R.string.please_wait_while_server_updated)
-                + UsefulBits.newLine()
-                + getString(R.string.this_take_minutes));
-        updateProgress.setIndeterminate(false);
-        updateProgress.setMax(SERVER_UPDATE_TIME * 60);
-        updateProgress.setProgress(0);
-        updateProgressPanel.setVisibility(View.VISIBLE);
-
-        updateTimer = new CountDownTimer(SERVER_UPDATE_TIME * 60 * 1000, 1000) {
-
-            @Override
-            public void onTick(long millisUntilFinished) {
-                updateProgress.incrementProgressBy(1);
-            }
-
-            @Override
-            public void onFinish() {
-                hideUpdateProgress();
-                showMessageUpdateSuccess();
-                refreshData();
-            }
-        };
-        updateTimer.start();
+        // inline progress instead of a blocking dialog
+        updateStartMillis = System.currentTimeMillis();
+        if (buttonUpdateServer != null) buttonUpdateServer.setEnabled(false);
+        startUpdateTimer(SERVER_UPDATE_TIME * 60 * 1000L, 0);
 
         if (mSharedPrefs.isDebugEnabled() || StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this).isUpdateAvailable()) {
             StaticHelper.getDomoticz(UpdateActivity.this).getDownloadUpdate(new DownloadUpdateServerReceiver() {
@@ -236,7 +242,38 @@ public class UpdateActivity extends AppCompatAssistActivity {
         }
     }
 
+    private void startUpdateTimer(long remainingMillis, long elapsedMillis) {
+        if (updateTimer != null) updateTimer.cancel();
+        updateProgress.setIndeterminate(false);
+        updateProgress.setMax(SERVER_UPDATE_TIME * 60);
+        updateProgress.setProgress((int) (elapsedMillis / 1000));
+        updateProgressPanel.setVisibility(View.VISIBLE);
+        ((TextView) findViewById(R.id.updateProgressText)).setText(getString(R.string.msg_please_wait)
+                + UsefulBits.newLine()
+                + getString(R.string.please_wait_while_server_updated)
+                + UsefulBits.newLine()
+                + getString(R.string.this_take_minutes));
+        if (buttonUpdateServer != null) buttonUpdateServer.setEnabled(false);
+
+        updateTimer = new CountDownTimer(remainingMillis, 1000) {
+
+            @Override
+            public void onTick(long millisUntilFinished) {
+                updateProgress.setProgress((int) ((System.currentTimeMillis() - updateStartMillis) / 1000));
+            }
+
+            @Override
+            public void onFinish() {
+                hideUpdateProgress();
+                showMessageUpdateSuccess();
+                refreshData();
+            }
+        };
+        updateTimer.start();
+    }
+
     private void hideUpdateProgress() {
+        updateStartMillis = 0;
         if (updateTimer != null) {
             updateTimer.cancel();
             updateTimer = null;
@@ -283,7 +320,8 @@ public class UpdateActivity extends AppCompatAssistActivity {
 
                 StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().setServerUpdateInfo(UpdateActivity.this, serverUpdateInfo);
                 StaticHelper.getServerUtil(getApplicationContext()).saveDomoticzServers(false);
-                if (!mSharedPrefs.isDebugEnabled()) buttonUpdateServer.setEnabled(haveUpdate);
+                if (updateStartMillis > 0) buttonUpdateServer.setEnabled(false);
+                else if (!mSharedPrefs.isDebugEnabled()) buttonUpdateServer.setEnabled(haveUpdate);
 
                 if (haveUpdate) {
                     updateServerVersionValue.setText(serverUpdateInfo.getUpdateRevisionNumber());
