@@ -12,8 +12,7 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
-import com.afollestad.materialdialogs.DialogAction;
-import com.afollestad.materialdialogs.MaterialDialog;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
@@ -36,7 +35,9 @@ public class UpdateActivity extends AppCompatAssistActivity {
     @SuppressWarnings("unused")
     private final String TAG = UpdateActivity.class.getSimpleName();
     private SwipeRefreshLayout mSwipeRefreshLayout;
-    private MaterialDialog progressDialog;
+    private View updateProgressPanel;
+    private LinearProgressIndicator updateProgress;
+    private CountDownTimer updateTimer;
     private Button buttonUpdateServer;
     private TextView currentServerVersionValue;
     private TextView updateServerVersionValue;
@@ -68,6 +69,8 @@ public class UpdateActivity extends AppCompatAssistActivity {
         currentServerVersionValue = findViewById(R.id.currentServerVersion_value);
         updateServerVersionValue = findViewById(R.id.updateServerVersion_value);
         updateSummary = findViewById(R.id.updateSummary);
+        updateProgressPanel = findViewById(R.id.updateProgressPanel);
+        updateProgress = findViewById(R.id.updateProgress);
 
         mSwipeRefreshLayout = findViewById(R.id.swipe_refresh_layout);
         mSwipeRefreshLayout.setOnRefreshListener(new SwipeRefreshLayout.OnRefreshListener() {
@@ -142,35 +145,32 @@ public class UpdateActivity extends AppCompatAssistActivity {
     }
 
     private void updateServer() {
-        // Cancel the check prerequisites dialog
-        if (progressDialog != null)
-            progressDialog.cancel();
+        // inline progress instead of a blocking dialog; the update button is already disabled
+        ((TextView) findViewById(R.id.updateProgressText)).setText(getString(R.string.msg_please_wait)
+                + UsefulBits.newLine()
+                + getString(R.string.please_wait_while_server_updated)
+                + UsefulBits.newLine()
+                + getString(R.string.this_take_minutes));
+        updateProgress.setIndeterminate(false);
+        updateProgress.setMax(SERVER_UPDATE_TIME * 60);
+        updateProgress.setProgress(0);
+        updateProgressPanel.setVisibility(View.VISIBLE);
 
-        final boolean showMinMax = false;
-        final MaterialDialog dialog = new MaterialDialog.Builder(this)
-                .title(R.string.msg_please_wait)
-                .content(getString(R.string.please_wait_while_server_updated)
-                        + UsefulBits.newLine()
-                        + getString(R.string.this_take_minutes))
-                .cancelable(false)
-                .progress(false, SERVER_UPDATE_TIME * 60, showMinMax)
-                .show();
-
-        CountDownTimer mCountDownTimer = new CountDownTimer(SERVER_UPDATE_TIME * 60 * 1000, 1000) {
+        updateTimer = new CountDownTimer(SERVER_UPDATE_TIME * 60 * 1000, 1000) {
 
             @Override
             public void onTick(long millisUntilFinished) {
-                dialog.incrementProgress(1);
+                updateProgress.incrementProgressBy(1);
             }
 
             @Override
             public void onFinish() {
-                dialog.cancel();
+                hideUpdateProgress();
                 showMessageUpdateSuccess();
                 refreshData();
             }
         };
-        mCountDownTimer.start();
+        updateTimer.start();
 
         if (mSharedPrefs.isDebugEnabled() || StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this).isUpdateAvailable()) {
             StaticHelper.getDomoticz(UpdateActivity.this).getDownloadUpdate(new DownloadUpdateServerReceiver() {
@@ -189,7 +189,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
                                             showSnackbar("Your system is updating at this moment");
                                         else {
                                             showSnackbar(getString(R.string.update_not_started_unknown_error));
-                                            dialog.cancel();
+                                            hideUpdateProgress();
                                             showMessageUpdateFailed();
                                             refreshData();
                                         }
@@ -201,7 +201,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
                                             showSnackbar("Your system is updating at this moment");
                                         else {
                                             showSnackbar("Could not update the domoticz server via the script " + error.getMessage());
-                                            dialog.cancel();
+                                            hideUpdateProgress();
                                             showMessageUpdateFailed();
                                             refreshData();
                                         }
@@ -212,14 +212,14 @@ public class UpdateActivity extends AppCompatAssistActivity {
                             @Override
                             public void onError(Exception error) {
                                 showSnackbar(getString(R.string.update_server_downloadNotReady1));
-                                dialog.cancel();
+                                hideUpdateProgress();
                                 showMessageUpdateFailed();
                                 refreshData();
                             }
                         });
                     } else {
                         showSnackbar(getString(R.string.update_not_started_unknown_error));
-                        dialog.cancel();
+                        hideUpdateProgress();
                         showMessageUpdateFailed();
                         refreshData();
                     }
@@ -228,12 +228,27 @@ public class UpdateActivity extends AppCompatAssistActivity {
                 @Override
                 public void onError(Exception error) {
                     showSnackbar("Could not download the update " + error.getMessage());
-                    dialog.cancel();
+                    hideUpdateProgress();
                     showMessageUpdateFailed();
                     refreshData();
                 }
             });
         }
+    }
+
+    private void hideUpdateProgress() {
+        if (updateTimer != null) {
+            updateTimer.cancel();
+            updateTimer = null;
+        }
+        updateProgressPanel.setVisibility(View.GONE);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (updateTimer != null)
+            updateTimer.cancel();
+        super.onDestroy();
     }
 
     private void showMessageUpdateSuccess() {
