@@ -90,7 +90,7 @@ public class BluetoothSettingsActivity extends AppCompatAssistActivity implement
         Set<BluetoothDevice> pairedDevices = mBluetoothAdapter.getBondedDevices();
         final List<String> bluetoothDevices = new ArrayList<>();
         for (BluetoothDevice bt : pairedDevices)
-            bluetoothDevices.add(bt.getName());
+            bluetoothDevices.add(bt.getName() != null ? bt.getName() : bt.getAddress());
         if (bluetoothDevices.isEmpty()) {
             UsefulBits.showSnackbar(BluetoothSettingsActivity.this, coordinatorLayout, R.string.bluetooth_turned_off, Snackbar.LENGTH_SHORT);
             return;

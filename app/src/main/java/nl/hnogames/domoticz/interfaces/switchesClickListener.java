@@ -33,8 +33,6 @@ public interface switchesClickListener {
 
     void onStateButtonClick(DevicesInfo device, int itemsRes, int[] itemIds);
 
-    void onSelectorDimmerClick(DevicesInfo device, String[] levelNames);
-
     void onSelectorChange(DevicesInfo device, int l);
 
     void onItemClicked(View v, int position);

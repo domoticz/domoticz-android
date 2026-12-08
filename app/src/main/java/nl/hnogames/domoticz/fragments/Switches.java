@@ -2,7 +2,6 @@
 package nl.hnogames.domoticz.fragments;
 
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,9 +15,7 @@ import android.view.animation.AnimationUtils;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
-import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.ItemTouchHelper;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -684,21 +681,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                         });
                     } else
                         setState(device, stateIds[which], null);
-                });
-    }
-
-    @Override
-    public void onSelectorDimmerClick(final DevicesInfo device, final String[] levelNames) {
-        int current = device.getLevel() / 10;
-        DialogFactory.singleChoiceImmediate(mContext, getString(R.string.choose_status),
-                java.util.Arrays.<CharSequence>asList(levelNames),
-                current >= 0 && current < levelNames.length ? current : -1, which -> {
-                    String text = levelNames[which];
-                    for (int i = 0; i < levelNames.length; i++) {
-                        if (levelNames[i].equals(text)) {
-                            onDimmerChange(device, i * 10, true);
-                        }
-                    }
                 });
     }
 

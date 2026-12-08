@@ -12,9 +12,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
-import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.ItemTouchHelper;
 
 import com.afollestad.materialdialogs.DialogAction;
@@ -956,22 +954,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                         });
                     } else
                         setState(device, stateIds[which], null);
-                });
-    }
-
-    @Override
-
-    public void onSelectorDimmerClick(final DevicesInfo device, final String[] levelNames) {
-        int current = device.getLevel() / 10;
-        DialogFactory.singleChoiceImmediate(mContext, getString(R.string.choose_status),
-                java.util.Arrays.<CharSequence>asList(levelNames),
-                current >= 0 && current < levelNames.length ? current : -1, which -> {
-                    String text = levelNames[which];
-                    for (int i = 0; i < levelNames.length; i++) {
-                        if (levelNames[i].contentEquals(text)) {
-                            onDimmerChange(device, i * 10, true);
-                        }
-                    }
                 });
     }
 

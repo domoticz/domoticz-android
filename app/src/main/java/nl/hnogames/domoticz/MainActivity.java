@@ -1706,7 +1706,7 @@ public class MainActivity extends AppCompatAssistActivity {
         //show dialog with servers
         final java.util.List<CharSequence> serverItems = new java.util.ArrayList<>();
         for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList())
-            serverItems.add(s.getServerName());
+            serverItems.add(s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
         DialogFactory.singleChoice(this, getString(R.string.choose_server), serverItems, selectionId,
                 getString(R.string.ok), null, which -> {
                     try {
