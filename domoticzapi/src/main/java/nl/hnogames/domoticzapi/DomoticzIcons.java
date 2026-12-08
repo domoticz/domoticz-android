@@ -6,6 +6,8 @@ import android.service.controls.DeviceTypes;
 
 import androidx.annotation.RequiresApi;
 
+import nl.hnogames.domoticzapi.Containers.DevicesInfo;
+
 /**
  * Created by m.heinis on 8/5/2016.
  */
@@ -41,11 +43,29 @@ public class DomoticzIcons {
      */
     @SuppressWarnings({"SpellCheckingInspection", "unused"})
     public static DeviceIcon getDeviceIcon(String imgType, String Type, String switchType, boolean state, boolean useCustomImage, String customImage) {
+        return getDeviceIcon(imgType, Type, switchType, null, state, useCustomImage, customImage);
+    }
+
+    /**
+     * As above, with the device's sub type. The switch type drives Door Lock, Dusk Sensor and Percentage blinds;
+     * the sub type drives the P1 gas meter ("Gas"). Pass the matching getters of the device, never one for the other.
+     */
+    @SuppressWarnings({"SpellCheckingInspection", "unused"})
+    public static DeviceIcon getDeviceIcon(String imgType, String Type, String switchType, String subType, boolean state, boolean useCustomImage, String customImage) {
         if (useCustomImage && customImage != null && customImage.length() > 0) {
             DeviceIcon custom = getCustomDeviceIcon(customImage);
             if (custom != null) return custom;
         }
-        return getStandardDeviceIcon(imgType, Type, switchType);
+        return getStandardDeviceIcon(imgType, Type, switchType, subType);
+    }
+
+    /**
+     * The icon pair for a device, choosing the right fields (Type, SwitchType, SubType, TypeImg, CustomImage, Image)
+     * so every screen shows the same icon for the same device.
+     */
+    public static DeviceIcon getDeviceIcon(DevicesInfo device) {
+        return getDeviceIcon(device.getTypeImg(), device.getType(), device.getSwitchType(), device.getSubType(),
+                device.getStatusBoolean(), device.getUseCustomImage(), device.getImage());
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -101,10 +121,11 @@ public class DomoticzIcons {
     }
 
     @SuppressWarnings("SpellCheckingInspection")
-    private static DeviceIcon getStandardDeviceIcon(String imgType, String Type, String switchType) {
+    private static DeviceIcon getStandardDeviceIcon(String imgType, String Type, String switchType, String subType) {
         if (imgType == null) imgType = "";
         if (Type == null) Type = "";
         if (switchType == null) switchType = "";
+        if (subType == null) subType = "";
 
         if (switchType.equals(DomoticzValues.Device.Type.Name.DOORLOCK) || switchType.equals(DomoticzValues.Device.Type.Name.DOORLOCKINVERTED))
             return same(R.drawable.dz_lock_fill, R.drawable.dz_lock_open);
@@ -161,7 +182,7 @@ public class DomoticzIcons {
                 return same(R.drawable.dz_device_thermostat_fill, R.drawable.dz_device_thermostat);
             case "counter":
                 if (Type.contains("Smart Meter")) {
-                    if (switchType.contains("Gas"))
+                    if (subType.contains("Gas"))
                         return same(R.drawable.dz_gas_meter_fill, R.drawable.dz_gas_meter);
                     return same(R.drawable.dz_electric_meter_fill, R.drawable.dz_electric_meter);
                 }

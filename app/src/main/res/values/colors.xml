@@ -86,5 +86,5 @@
     <color name="notification_state_off">#9E9E9E</color>
     <!-- Widget icon tint on the translucent dark widget background: device on / off -->
     <color name="widget_icon_on">#FFFFFF</color>
-    <color name="widget_icon_off">#99FFFFFF</color>
+    <color name="widget_icon_off">#CCFFFFFF</color>
 </resources>

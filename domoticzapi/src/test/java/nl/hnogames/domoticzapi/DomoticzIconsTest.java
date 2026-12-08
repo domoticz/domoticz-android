@@ -105,21 +105,63 @@ public class DomoticzIconsTest {
         assertEquals(R.drawable.dz_tv_fill, DomoticzIcons.getDrawableIcon("lightbulb", "Light/Switch", "On/Off", false, true, "TV"));
     }
 
-    @Test
-    public void switchTypeDrivesLockDuskAndPercentageBlinds() {
-        // Callers must pass the device's switch type (not its sub type) for these to match.
-        assertEquals(R.drawable.dz_lock_fill, icon("Door", "Light/Switch", "Door Lock").onRes);
-        assertEquals(R.drawable.dz_door_open_fill, icon("Door", "Light/Switch", "Switch").onRes);
-        assertEquals(R.drawable.dz_roller_shades_fill, icon("Blinds", "Light/Switch", "Blinds Percentage").onRes);
+    private static nl.hnogames.domoticzapi.Containers.DevicesInfo device(String type, String subType, String switchType,
+                                                                          String status, String image, int customImage, String typeImg) throws Exception {
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("idx", "1");
+        o.put("Name", "Test");
+        o.put("Type", type);
+        o.put("SubType", subType);
+        o.put("SwitchType", switchType);
+        o.put("Status", status);
+        o.put("Data", status);
+        o.put("Image", image);
+        o.put("CustomImage", customImage);
+        o.put("TypeImg", typeImg);
+        return new nl.hnogames.domoticzapi.Containers.DevicesInfo(o);
     }
 
     @Test
-    public void securityArmedFromStatusText() {
+    public void p1GasMeterShowsGasIcon() throws Exception {
+        // Domoticz reports the P1 gas meter with SubType "Gas"; its SwitchType is not "Gas".
+        DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon(device("P1 Smart Meter", "Gas", "Energy", "", "Counter", 0, "counter"));
+        assertEquals(R.drawable.dz_gas_meter_fill, i.onRes);
+        assertEquals(R.drawable.dz_gas_meter, i.offRes);
+    }
+
+    @Test
+    public void p1ElectricMeterShowsElectricIcon() throws Exception {
+        DomoticzIcons.DeviceIcon i = DomoticzIcons.getDeviceIcon(device("P1 Smart Meter", "Energy", "Energy", "", "Counter", 0, "counter"));
+        assertEquals(R.drawable.dz_electric_meter_fill, i.onRes);
+        assertEquals(R.drawable.dz_electric_meter, i.offRes);
+    }
+
+    @Test
+    public void subTypeOverloadUsesSubTypeForGasAndSwitchTypeForLock() {
+        assertEquals(R.drawable.dz_gas_meter_fill, DomoticzIcons.getDeviceIcon("counter", "P1 Smart Meter", "Energy", "Gas", true, false, null).onRes);
+        // A "Gas" switch type must not make an electric meter a gas meter.
+        assertEquals(R.drawable.dz_electric_meter_fill, DomoticzIcons.getDeviceIcon("counter", "P1 Smart Meter", "Gas", "Energy", true, false, null).onRes);
+        assertEquals(R.drawable.dz_lock_fill, DomoticzIcons.getDeviceIcon("Door", "Light/Switch", "Door Lock", "Switch", true, false, null).onRes);
+        assertEquals(R.drawable.dz_door_open_fill, DomoticzIcons.getDeviceIcon("Door", "Light/Switch", "Switch", "Door Lock", true, false, null).onRes);
+    }
+
+    @Test
+    public void deviceHelperReadsSwitchTypeAndCustomImage() throws Exception {
+        assertEquals(R.drawable.dz_lock_fill, DomoticzIcons.getDeviceIcon(device("Light/Switch", "Switch", "Door Lock", "Locked", "Door", 0, "door")).onRes);
+        assertEquals(R.drawable.dz_roller_shades_fill, DomoticzIcons.getDeviceIcon(device("Light/Switch", "Switch", "Blinds Percentage", "Open", "Blinds", 0, "blinds")).onRes);
+        assertEquals(R.drawable.dz_wb_twilight_fill, DomoticzIcons.getDeviceIcon(device("Light/Switch", "Switch", "Dusk Sensor", "On", "Light", 0, "lightbulb")).onRes);
+        assertEquals(R.drawable.dz_tv_fill, DomoticzIcons.getDeviceIcon(device("Light/Switch", "Switch", "On/Off", "On", "TV", 1, "lightbulb")).onRes);
+    }
+
+    @Test
+    public void securityArmedFromStatusText() throws Exception {
         assertEquals(true, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Arm Home"));
         assertEquals(true, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Arm Away"));
         assertEquals(true, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Armed Away"));
         assertEquals(false, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Normal"));
         assertEquals(false, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed("Disarm"));
         assertEquals(false, nl.hnogames.domoticzapi.Containers.DevicesInfo.isSecurityArmed(null));
+        assertEquals(true, device("Security", "Domoticz Security Panel", "", "Arm Home", "", 0, "security").isSecurityArmed());
+        assertEquals(false, device("Security", "Domoticz Security Panel", "", "Normal", "", 0, "security").isSecurityArmed());
     }
 }

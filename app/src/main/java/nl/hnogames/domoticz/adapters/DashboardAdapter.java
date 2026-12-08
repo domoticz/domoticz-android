@@ -575,12 +575,12 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
                 setAlphaIcon = false;
                 if ((!UsefulBits.isEmpty(tempSign) && tempSign.equals("C") && mDeviceInfo.getTemperature() < 0) ||
                         (!UsefulBits.isEmpty(tempSign) && tempSign.equals("F") && mDeviceInfo.getTemperature() < 30)) {
-                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), null, mDeviceInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), true, "Freezing"), true);
+                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), null, mDeviceInfo.getSubType(), mDeviceInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), true, "Freezing"), true);
                 } else {
-                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), null, mConfigInfo != null && mDeviceInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), false, null), true);
+                    DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), null, mDeviceInfo.getSubType(), mConfigInfo != null && mDeviceInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), false, null), true);
                 }
             } else {
-                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean() || !setAlphaIcon);
+                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean() || !setAlphaIcon);
             }
         } catch (Exception ex) {
             Log.e("ADAPTER", ex.getMessage());
@@ -609,7 +609,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
         if (holder.buttonOn != null) {
             holder.buttonOn.setTag(mDeviceInfo);
-            if (mDeviceInfo.getData().startsWith("Arm"))
+            if (mDeviceInfo.isSecurityArmed())
                 holder.buttonOn.setText(context.getString(R.string.button_disarm));
             else
                 holder.buttonOn.setText(context.getString(R.string.button_arm));
@@ -621,7 +621,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
         }
 
         boolean armed = mDeviceInfo.isSecurityArmed();
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), armed, mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), armed);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), armed);
 
     }
 
@@ -651,7 +651,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             holder.switch_battery_level.setText(text);
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
 
         if (holder.buttonOn != null) {
             holder.buttonOn.setTag(mDeviceInfo);
@@ -752,7 +752,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
         if (holder.switch_battery_level != null)
             holder.switch_battery_level.setText(text);
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
 
         if (holder.onOffSwitch != null) {
             holder.onOffSwitch.setTag(mDeviceInfo);
@@ -843,7 +843,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             }
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), false, false, null), true);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getSubType(), false, false, null), true);
     }
 
     private void handleModeSelectorChange(DevicesInfo device, int id, String mode) {
@@ -941,9 +941,9 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
         if ((!UsefulBits.isEmpty(sign) && sign.equals("C") && mDeviceInfo.getTemperature() < 0) ||
                 (!UsefulBits.isEmpty(sign) && sign.equals("F") && mDeviceInfo.getTemperature() < 30)) {
-            DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), null, mConfigInfo != null && mDeviceInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), true, "Freezing"), true);
+            DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), null, mDeviceInfo.getSubType(), mConfigInfo != null && mDeviceInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), true, "Freezing"), true);
         } else {
-            DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), null, mConfigInfo != null && mDeviceInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), false, null), true);
+            DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), null, mDeviceInfo.getSubType(), mConfigInfo != null && mDeviceInfo.getTemperature() > mConfigInfo.getDegreeDaysBaseTemperature(), false, null), true);
         }
     }
 
@@ -1003,7 +1003,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             }
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDevicesInfo.getTypeImg(), mDevicesInfo.getType(), mDevicesInfo.getSwitchType(), mDevicesInfo.getStatusBoolean(), mDevicesInfo.getUseCustomImage(), mDevicesInfo.getImage()), mDevicesInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDevicesInfo), mDevicesInfo.getStatusBoolean());
 
     }
 
@@ -1028,7 +1028,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
         if (holder.switch_battery_level != null)
             holder.switch_battery_level.setText(text);
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
 
         holder.buttonOn.setTag(mDeviceInfo);
 
@@ -1114,7 +1114,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             holder.dimmer.clearOnSliderTouchListeners();
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
 
     }
 
@@ -1181,7 +1181,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             }
         });
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
 
     }
 
@@ -1214,7 +1214,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             holder.switch_battery_level.setText(text);
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
 
         holder.dimmerOnOffSwitch.setTag(mDeviceInfo);
         holder.dimmerOnOffSwitch.setOnCheckedChangeListener(null);
@@ -1316,7 +1316,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             holder.switch_battery_level.setText(text);
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
 
         if (holder.buttonOn != null) {
             holder.buttonOn.setTag(mDeviceInfo);
@@ -1412,7 +1412,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             });
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSwitchType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
     }
 
     /**

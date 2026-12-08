@@ -264,7 +264,7 @@ public class UtilityAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         holder.buttonLog.setId(mUtilitiesInfo.getIdx());
         holder.buttonLog.setOnClickListener(v -> handleLogButtonClick(v.getId()));
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), null, mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
     }
 
     private void handleLogButtonClick(int idx) {
@@ -330,7 +330,7 @@ public class UtilityAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             });
         }
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), null, mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
     }
 
     private void CreateThermostatRow(DataObjectHolder holder, UtilitiesInfo mUtilitiesInfo, final double setPoint) {
@@ -350,7 +350,7 @@ public class UtilityAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         holder.name.setText(mUtilitiesInfo.getName());
         holder.hardware.setText(mUtilitiesInfo.getLastUpdate());
 
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
+        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mUtilitiesInfo.getTypeImg(), mUtilitiesInfo.getType(), null, mUtilitiesInfo.getSubType(), false, mUtilitiesInfo.getUseCustomImage(), mUtilitiesInfo.getImage()), true);
 
         int loadMode = mUtilitiesInfo.getModeId();
         final ArrayList<String> modes = mUtilitiesInfo.getModes();

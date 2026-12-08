@@ -224,7 +224,7 @@ public class CustomControlService extends ControlsProviderService {
     public int getDeviceType(DevicesInfo mDeviceInfo) {
         return DomoticzIcons.getDrawableIconForGoogle(mDeviceInfo.getTypeImg(),
                 mDeviceInfo.getType(),
-                mDeviceInfo.getSubType(),
+                mDeviceInfo.getSwitchType(),
                 mDeviceInfo.getStatusBoolean(),
                 mDeviceInfo.getUseCustomImage(),
                 mDeviceInfo.getImage());

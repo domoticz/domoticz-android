@@ -590,14 +590,7 @@ public class DomoticzWidget extends AppWidgetProvider {
     }
 
     private static int getDeviceIcon(nl.hnogames.domoticzapi.Containers.DevicesInfo device) {
-        return nl.hnogames.domoticzapi.DomoticzIcons.getDeviceIcon(
-            device.getTypeImg(),
-            device.getType(),
-            device.getSwitchType(),
-            device.getStatusBoolean(),
-            device.getUseCustomImage(),
-            device.getImage()
-        ).forState(device.getStatusBoolean());
+        return nl.hnogames.domoticzapi.DomoticzIcons.getDeviceIcon(device).forState(device.getStatusBoolean());
     }
 
     /**

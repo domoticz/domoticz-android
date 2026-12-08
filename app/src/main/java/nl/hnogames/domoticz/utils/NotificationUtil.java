@@ -238,14 +238,7 @@ public class NotificationUtil {
                                                                                 int notificationId,
                                                                                 DevicesInfo device) {
         // Get device-specific icon (filled when on, outlined when off)
-        nl.hnogames.domoticzapi.DomoticzIcons.DeviceIcon deviceIcon = nl.hnogames.domoticzapi.DomoticzIcons.getDeviceIcon(
-                device.getTypeImg(),
-                device.getType(),
-                device.getSwitchType(),
-                device.getStatusBoolean(),
-                device.getUseCustomImage(),
-                device.getImage()
-        );
+        nl.hnogames.domoticzapi.DomoticzIcons.DeviceIcon deviceIcon = nl.hnogames.domoticzapi.DomoticzIcons.getDeviceIcon(device);
         int deviceIconRes = deviceIcon.forState(device.getStatusBoolean());
 
         // Create large icon from the device icon (scaled to 70% with padding for visual balance).

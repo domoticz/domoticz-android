@@ -133,7 +133,7 @@ public class WidgetsAdapter extends BaseAdapter implements Filterable {
         } else if (mDeviceInfo.getIdx() == iQRCodeAction) {
             DeviceIconBinder.bind(holder.iconRow, nl.hnogames.domoticzapi.R.drawable.dz_qr_code_fill);
         } else {
-            DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo.getTypeImg(), mDeviceInfo.getType(), mDeviceInfo.getSubType(), mDeviceInfo.getStatusBoolean(), mDeviceInfo.getUseCustomImage(), mDeviceInfo.getImage()), mDeviceInfo.getStatusBoolean());
+            DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
         }
 
     }

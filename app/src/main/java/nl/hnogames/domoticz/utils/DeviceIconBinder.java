@@ -5,6 +5,7 @@ import android.content.res.ColorStateList;
 import android.view.ContextThemeWrapper;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.widget.ImageView;
 
@@ -24,6 +25,7 @@ import nl.hnogames.domoticzapi.DomoticzIcons;
 /**
  * Binds device icons (local vector resources) synchronously: no Picasso, no flicker on recycled rows.
  * Rows keep the tint from their layout ({@code app:tint}); an ImageView without one gets colorControlNormal.
+ * The tint behaviour (on/off colours, recycling) has no unit test because it needs Robolectric.
  */
 public final class DeviceIconBinder {
     private DeviceIconBinder() {
@@ -64,11 +66,11 @@ public final class DeviceIconBinder {
         if (onTint == null) {
             onTint = ImageViewCompat.getImageTintList(view);
             if (onTint == null)
-                onTint = ColorStateList.valueOf(MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlNormal));
+                onTint = ColorStateList.valueOf(MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlNormal, Color.GRAY));
             view.setTag(R.id.device_icon_on_tint, onTint);
         }
         ColorStateList tint = on ? onTint
-                : ColorStateList.valueOf(MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurfaceVariant));
+                : ColorStateList.valueOf(MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY));
         ImageViewCompat.setImageTintList(view, tint);
         view.setImageResource(res);
     }
