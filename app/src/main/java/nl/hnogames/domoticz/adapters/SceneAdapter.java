@@ -14,13 +14,7 @@ import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.AdLoader;
-import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.RequestConfiguration;
-import com.google.android.gms.ads.nativead.NativeAdOptions;
+import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.material.chip.Chip;
 import com.like.LikeButton;
 import com.like.OnLikeListener;
@@ -30,10 +24,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.ads.NativeTemplateStyle;
-import nl.hnogames.domoticz.ads.TemplateView;
+import nl.hnogames.domoticz.ads.AdSlot;
+import nl.hnogames.domoticz.ads.NativeAdSlot;
+import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.interfaces.ScenesClickListener;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -44,7 +38,7 @@ import nl.hnogames.domoticzapi.DomoticzIcons;
 import nl.hnogames.domoticzapi.DomoticzValues;
 
 @SuppressWarnings("unused")
-public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHolder> implements ItemMoveAdapter {
+public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
 
     @SuppressWarnings("unused")
     private static final String TAG = SceneAdapter.class.getSimpleName();
@@ -56,7 +50,7 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
     private final ItemFilter mFilter = new ItemFilter();
     public ArrayList<SceneInfo> filteredData = null;
     private ArrayList<SceneInfo> data = null;
-    private boolean adLoaded = false;
+    private NativeAdSlot<NativeAd> adSlot;
 
     public SceneAdapter(Context context,
                         Domoticz mDomoticz,
@@ -87,7 +81,18 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
     }
 
     @Override
-    public DataObjectHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+    public int getItemViewType(int position) {
+        if (filteredData != null && position < filteredData.size()
+                && AdSlot.isAd(filteredData.get(position).getIdx()))
+            return AdSlot.VIEW_TYPE_AD;
+        return super.getItemViewType(position);
+    }
+
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        if (viewType == AdSlot.VIEW_TYPE_AD)
+            return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_native_ad, parent, false));
         View view;
         // Check if we're running on Android 5.0 or higher
         view = LayoutInflater.from(parent.getContext())
@@ -100,20 +105,21 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
         ArrayList<SceneInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             SceneInfo adView = null;
+            for (SceneInfo d : data) {
+                if (AdSlot.isAd(d.getIdx()))
+                    adView = d;
+            }
             for (String s : mCustomSorting) {
                 for (SceneInfo d : data) {
-                    if (s.equals(String.valueOf(d.getIdx())) && d.getIdx() != MainActivity.ADS_IDX)
+                    if (s.equals(String.valueOf(d.getIdx())) && !AdSlot.isAd(d.getIdx()))
                         customdata.add(d);
-                    if (d.getIdx() == MainActivity.ADS_IDX)
-                        adView = d;
                 }
             }
             for (SceneInfo d : data) {
-                if (!customdata.contains(d) && d.getIdx() != MainActivity.ADS_IDX)
+                if (!customdata.contains(d) && !AdSlot.isAd(d.getIdx()))
                     customdata.add(d);
             }
-            if (adView != null && customdata != null && customdata.size() > 0)
-                customdata.add(1, adView);
+            customdata = AdSlot.reinsertAfterSort(customdata, adView);
         } else
             customdata = data;
         return customdata;
@@ -125,20 +131,46 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
 
     public void onDestroy() {
         SaveSorting();
+        if (adSlot != null)
+            adSlot.destroy();
+    }
+
+    private void bindAd(NativeAdViewHolder holder) {
+        if (adSlot == null) {
+            adSlot = NativeAdSlot.create(context, () -> {
+                notifyAdChanged();
+                return kotlin.Unit.INSTANCE;
+            });
+        }
+        adSlot.onBind();
+        holder.bind(adSlot.getAd());
+    }
+
+    private void notifyAdChanged() {
+        if (filteredData == null)
+            return;
+        for (int i = 0; i < filteredData.size(); i++) {
+            if (AdSlot.isAd(filteredData.get(i).getIdx())) {
+                notifyItemChanged(i);
+                return;
+            }
+        }
     }
 
     @Override
-    public void onBindViewHolder(final DataObjectHolder holder, final int position) {
+    public void onBindViewHolder(final RecyclerView.ViewHolder viewHolder, final int position) {
+        if (viewHolder instanceof NativeAdViewHolder) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        final DataObjectHolder holder = (DataObjectHolder) viewHolder;
         if (filteredData != null && filteredData.size() > 0) {
             final SceneInfo mSceneInfo = filteredData.get(position);
 
             holder.infoIcon.setTag(mSceneInfo.getIdx());
             holder.infoIcon.setOnClickListener(v -> listener.onItemLongClicked((int) v.getTag()));
 
-            if (mSceneInfo.getIdx() == MainActivity.ADS_IDX) {
-                setButtons(holder, Buttons.ADS);
-                setAdsLayout(holder);
-            } else if (DomoticzValues.Scene.Type.SCENE.equalsIgnoreCase(mSceneInfo.getType())) {
+            if (DomoticzValues.Scene.Type.SCENE.equalsIgnoreCase(mSceneInfo.getType())) {
                 holder.isProtected = mSceneInfo.isProtected();
                 setButtons(holder, Buttons.SCENE);
 
@@ -266,54 +298,6 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
         }
     }
 
-    /**
-     * Set the data for the ads row
-     *
-     * @param holder Holder to use
-     */
-    private void setAdsLayout(DataObjectHolder holder) {
-        try {
-            if (holder.adview == null)
-                return;
-            if (!adLoaded)
-                holder.adview.setVisibility(View.GONE);
-
-            List<String> testDevices = new ArrayList<>();
-            testDevices.add(AdRequest.DEVICE_ID_EMULATOR);
-            testDevices.add("0095CAF9DD12F33E5417335E1EC5FCAD");
-            RequestConfiguration requestConfiguration
-                    = new RequestConfiguration.Builder()
-                    .setTestDeviceIds(testDevices)
-                    .build();
-
-            MobileAds.initialize(context);
-            AdRequest adRequest = new AdRequest.Builder()
-                    .build();
-
-            AdLoader adLoader = new AdLoader.Builder(context, context.getString(R.string.ad_unit_id))
-                    .forNativeAd(unifiedNativeAd -> {
-                        NativeTemplateStyle styles = new NativeTemplateStyle.Builder().build();
-                        if (holder.adview != null) {
-                            holder.adview.setStyles(styles);
-                            holder.adview.setNativeAd(unifiedNativeAd);
-                            holder.adview.setVisibility(View.VISIBLE);
-                            adLoaded = true;
-                        }
-                    })
-                    .withAdListener(new AdListener() {
-                        @Override
-                        public void onAdFailedToLoad(LoadAdError errorCode) {
-                            if (holder.adview != null)
-                                holder.adview.setVisibility(View.GONE);
-                        }
-                    })
-                    .withNativeAdOptions(new NativeAdOptions.Builder().build())
-                    .build();
-            adLoader.loadAd(adRequest);
-        } catch (Exception ignored) {
-        }
-    }
-
     @Override
     public int getItemCount() {
         return filteredData != null ? filteredData.size() : 0;
@@ -328,8 +312,6 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
     }
 
     public void setButtons(DataObjectHolder holder, int button) {
-        if (holder.adview != null)
-            holder.adview.setVisibility(View.GONE);
         if (holder.contentWrapper != null)
             holder.contentWrapper.setVisibility(View.VISIBLE);
         if (holder.buttonLog != null) {
@@ -354,19 +336,11 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
             holder.iconRow.setVisibility(View.VISIBLE);
 
         switch (button) {
-            case Buttons.ADS:
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.VISIBLE);
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.GONE);
-                break;
             case Buttons.SCENE:
                 if (holder.contentWrapper != null)
                     holder.contentWrapper.setVisibility(View.VISIBLE);
                 holder.buttonOn.setVisibility(View.VISIBLE);
                 holder.buttonLog.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
             case Buttons.GROUP:
                 if (holder.contentWrapper != null)
@@ -374,8 +348,6 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
                 holder.buttonOn.setVisibility(View.VISIBLE);
                 holder.buttonOff.setVisibility(View.VISIBLE);
                 holder.buttonLog.setVisibility(View.VISIBLE);
-                if (holder.adview != null)
-                    holder.adview.setVisibility(View.GONE);
                 break;
         }
     }
@@ -430,18 +402,12 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
             }
         }
 
-        List<String> ids = new ArrayList<>();
-        for (SceneInfo d : filteredData) {
-            if (d.getIdx() != -9998)
-                ids.add(String.valueOf(d.getIdx()));
-        }
-        mCustomSorting = ids;
+        mCustomSorting = AdSlot.sortIds(filteredData, d -> d.getIdx());
     }
 
     interface Buttons {
         int SCENE = 0;
         int GROUP = 1;
-        int ADS = 2;
     }
 
     public static class DataObjectHolder extends RecyclerView.ViewHolder {
@@ -453,14 +419,12 @@ public class SceneAdapter extends RecyclerView.Adapter<SceneAdapter.DataObjectHo
         Button buttonOn, buttonOff;
         Chip buttonLog, buttonTimer, buttonNotifications;
         ImageView infoIcon;
-        TemplateView adview;
         RelativeLayout contentWrapper;
 
         public DataObjectHolder(View itemView) {
             super(itemView);
 
             contentWrapper = itemView.findViewById(R.id.contentWrapper);
-            adview = itemView.findViewById(R.id.adview);
             buttonOn = itemView.findViewById(R.id.on_button);
             signal_level = itemView.findViewById(R.id.switch_signal_level);
             iconRow = itemView.findViewById(R.id.rowIcon);

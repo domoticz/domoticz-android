@@ -10,6 +10,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.jetbrains.annotations.NotNull;
 
+import nl.hnogames.domoticz.ads.AdSlot;
+
 public class SimpleItemTouchHelperCallback extends Callback {
     private final ItemMoveAdapter mAdapter;
     private final boolean isGrid;
@@ -25,6 +27,8 @@ public class SimpleItemTouchHelperCallback extends Callback {
 
     @Override
     public int getMovementFlags(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
+        if (viewHolder.getItemViewType() == AdSlot.VIEW_TYPE_AD)
+            return 0;
         if (this.isGrid)
             return makeFlag(ItemTouchHelper.ACTION_STATE_DRAG,
                     ItemTouchHelper.DOWN | ItemTouchHelper.UP | ItemTouchHelper.START | ItemTouchHelper.END);
