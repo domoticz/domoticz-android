@@ -6,7 +6,8 @@ import com.rubengees.easyheaderfooteradapter.EasyHeaderFooterAdapter
 
 /**
  * Gives the ad item the full row in a [GridLayoutManager], but only while the ad is shown. A hidden ad (0 height)
- * gets span 1 so that the next item fills its cell; a hidden full-span item would leave a blank cell/row.
+ * gets span 1. It still occupies one grid cell (at zero size), so the next item does not move up into that
+ * cell; the row may look like it has a gap. A hidden full-span item would instead leave a whole empty row.
  * The span changes when the adapter rebinds the ad item (notifyItemChanged), which also relays out the grid.
  * Span index caching is not enabled on our layout managers, so no invalidation is needed.
  *

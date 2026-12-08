@@ -14,9 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.PlanInfo;
@@ -27,7 +25,6 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
     private static onClickListener onClickListener;
     private final Context mContext;
     private final SharedPrefUtil mSharedPrefs;
-    private final boolean adLoaded = false;
     private ArrayList<PlanInfo> mDataset;
 
     public SmallPlansAdapter(ArrayList<PlanInfo> data, Context mContext) {
@@ -63,21 +60,16 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
         ArrayList<PlanInfo> data = dat;
         ArrayList<PlanInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
-            PlanInfo adView = null;
             for (String s : mCustomSorting) {
                 for (PlanInfo d : data) {
-                    if (s.equals(String.valueOf(d.getIdx())) && d.getIdx() != MainActivity.ADS_IDX)
+                    if (s.equals(String.valueOf(d.getIdx())))
                         customdata.add(d);
-                    if (d.getIdx() == MainActivity.ADS_IDX)
-                        adView = d;
                 }
             }
             for (PlanInfo d : data) {
-                if (!customdata.contains(d) && d.getIdx() != MainActivity.ADS_IDX)
+                if (!customdata.contains(d))
                     customdata.add(d);
             }
-            if (adView != null && customdata != null && customdata.size() > 0)
-                customdata.add(1, adView);
         } else
             customdata = data;
         return customdata;
@@ -150,8 +142,7 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
 
         List<String> ids = new ArrayList<>();
         for (PlanInfo d : mDataset) {
-            if (!AdSlot.isAd(d.getIdx()))
-                ids.add(String.valueOf(d.getIdx()));
+            ids.add(String.valueOf(d.getIdx()));
         }
         mCustomSorting = ids;
     }
