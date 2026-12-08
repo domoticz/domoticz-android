@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz;
 
 import nl.hnogames.domoticz.app.AppController;
+import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -114,7 +115,7 @@ import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class MainActivity extends AppCompatAssistActivity {
     private PermissionManager permissionManager;
-    public static final int ADS_IDX = -9998;
+    public static final int ADS_IDX = AdSlot.ADS_IDX;
     public static boolean fromSettings = false;
     private static TalkBackUtil oTalkBackUtil;
     private final int iQRResultCode = 775;

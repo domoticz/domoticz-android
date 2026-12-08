@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
 import android.content.Intent;
@@ -85,27 +86,17 @@ public class Temperature extends DomoticzRecyclerFragment implements DomoticzFra
     }
 
     private ArrayList<TemperatureInfo> AddAdsDevice(ArrayList<TemperatureInfo> supportedSwitches) {
-        try {
-            if (supportedSwitches == null || supportedSwitches.size() <= 0)
-                return supportedSwitches;
-
-            if (!EntitlementRepository.isPremium()) {
-                ArrayList<TemperatureInfo> filteredList = new ArrayList<>();
-                for (TemperatureInfo d : supportedSwitches) {
-                    if (d.getIdx() != MainActivity.ADS_IDX)
-                        filteredList.add(d);
-                }
-                TemperatureInfo adView = new TemperatureInfo();
-                adView.setIdx(MainActivity.ADS_IDX);
-                adView.setName("Ads");
-                adView.setType("advertisement");
-                adView.setFavoriteBoolean(true);
-                filteredList.add(1, adView);
-                return filteredList;
-            }
-        } catch (Exception ex) {
-        }
-        return supportedSwitches;
+        ArrayList<TemperatureInfo> result = AdSlot.withAd(supportedSwitches, EntitlementRepository.showAds(),
+                d -> AdSlot.isAd(d.getIdx()),
+                () -> {
+                    TemperatureInfo adView = new TemperatureInfo();
+                    adView.setIdx(AdSlot.ADS_IDX);
+                    adView.setName("Ads");
+                    adView.setType("advertisement");
+                    adView.setFavoriteBoolean(true);
+                    return adView;
+                });
+        return result;
     }
 
     @Override

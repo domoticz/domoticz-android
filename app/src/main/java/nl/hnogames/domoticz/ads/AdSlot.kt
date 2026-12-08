@@ -1,0 +1,56 @@
+package nl.hnogames.domoticz.ads
+
+/** Pure logic for the advertisement placeholder item that is mixed into device lists. */
+object AdSlot {
+    /** Idx of the fake item that stands for the ad. */
+    const val ADS_IDX = -9998
+
+    /** Adapter view type reserved for the ad item (distinct from the existing row types). */
+    const val VIEW_TYPE_AD = 1000
+
+    /** The ad always sits at this position. */
+    private const val AD_POSITION = 1
+
+    @JvmStatic
+    fun isAd(idx: Int): Boolean = idx == ADS_IDX
+
+    /**
+     * Returns the list with exactly one ad at index 1 (appended for a 1-item list) when [showAds] is set.
+     * Null or empty lists, and lists when ads are not shown, are returned unchanged (same instance).
+     * Otherwise a new list is returned and [list] is not modified.
+     */
+    @JvmStatic
+    fun <T> withAd(
+        list: ArrayList<T>?,
+        showAds: Boolean,
+        isAd: (T) -> Boolean,
+        makeAd: () -> T,
+    ): ArrayList<T>? {
+        if (list == null || list.isEmpty() || !showAds) return list
+        val result = ArrayList<T>(list.size + 1)
+        for (item in list) if (!isAd(item)) result.add(item)
+        result.add(minOf(AD_POSITION, result.size), makeAd())
+        return result
+    }
+
+    /**
+     * After a custom sort (which was done without the ad), puts [ad] back at index 1.
+     * Nothing is inserted when there is no ad or the list is empty.
+     */
+    @JvmStatic
+    fun <T> reinsertAfterSort(sorted: ArrayList<T>, ad: T?): ArrayList<T> {
+        if (ad != null && sorted.isNotEmpty()) sorted.add(minOf(AD_POSITION, sorted.size), ad)
+        return sorted
+    }
+
+    /** The ids that are saved as custom sort order: the ad is never part of it. */
+    @JvmStatic
+    fun <T> sortIds(items: List<T>, idxOf: (T) -> Int): List<String> {
+        val ids = ArrayList<String>()
+        for (item in items) {
+            val idx = idxOf(item)
+            if (!isAd(idx)) ids.add(idx.toString())
+        }
+        return ids
+    }
+}

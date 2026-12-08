@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
 import android.content.Intent;
@@ -77,26 +78,17 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
     }
 
     private ArrayList<CameraInfo> AddAdsDevice(ArrayList<CameraInfo> supportedSwitches) {
-        try {
-            if (supportedSwitches == null || supportedSwitches.size() <= 0)
-                return supportedSwitches;
-
-            if (!EntitlementRepository.isPremium()) {
-                ArrayList<CameraInfo> filteredList = new ArrayList<>();
-                for (CameraInfo d : supportedSwitches) {
-                    if (d.getIdx() != MainActivity.ADS_IDX)
-                        filteredList.add(d);
-                }
-                CameraInfo adView = new CameraInfo();
-                adView.setIdx(MainActivity.ADS_IDX);
-                adView.setName("Ads");
-                filteredList.add(1, adView);
-                Cameras = filteredList;
-                return filteredList;
-            }
-        } catch (Exception ex) {
-        }
-        return supportedSwitches;
+        ArrayList<CameraInfo> result = AdSlot.withAd(supportedSwitches, EntitlementRepository.showAds(),
+                d -> AdSlot.isAd(d.getIdx()),
+                () -> {
+                    CameraInfo adView = new CameraInfo();
+                    adView.setIdx(AdSlot.ADS_IDX);
+                    adView.setName("Ads");
+                    return adView;
+                });
+        if (result != supportedSwitches)
+            Cameras = result;
+        return result;
     }
 
     @Override

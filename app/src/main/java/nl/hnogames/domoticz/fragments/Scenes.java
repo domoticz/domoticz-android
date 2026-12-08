@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
 import android.os.Bundle;
@@ -124,28 +125,18 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
     }
 
     private ArrayList<SceneInfo> AddAdsDevice(ArrayList<SceneInfo> supportedSwitches) {
-        try {
-            if (supportedSwitches == null || supportedSwitches.size() <= 0)
-                return supportedSwitches;
-
-            if (!EntitlementRepository.isPremium()) {
-                ArrayList<SceneInfo> filteredList = new ArrayList<>();
-                for (SceneInfo d : supportedSwitches) {
-                    if (d.getIdx() != MainActivity.ADS_IDX)
-                        filteredList.add(d);
-                }
-                SceneInfo adView = new SceneInfo();
-                adView.setIdx(MainActivity.ADS_IDX);
-                adView.setName("Ads");
-                adView.setType("advertisement");
-                adView.setDescription("Advertisement");
-                adView.setFavoriteBoolean(true);
-                filteredList.add(1, adView);
-                return filteredList;
-            }
-        } catch (Exception ex) {
-        }
-        return supportedSwitches;
+        ArrayList<SceneInfo> result = AdSlot.withAd(supportedSwitches, EntitlementRepository.showAds(),
+                d -> AdSlot.isAd(d.getIdx()),
+                () -> {
+                    SceneInfo adView = new SceneInfo();
+                    adView.setIdx(AdSlot.ADS_IDX);
+                    adView.setName("Ads");
+                    adView.setType("advertisement");
+                    adView.setDescription("Advertisement");
+                    adView.setFavoriteBoolean(true);
+                    return adView;
+                });
+        return result;
     }
 
     private void initAnimation() {

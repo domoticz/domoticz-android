@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
 import android.graphics.Color;
@@ -251,30 +252,20 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     }
 
     private ArrayList<DevicesInfo> AddAdsDevice(ArrayList<DevicesInfo> supportedSwitches) {
-        try {
-            if (supportedSwitches == null || supportedSwitches.size() <= 0)
-                return supportedSwitches;
-
-            if (!EntitlementRepository.isPremium()) {
-                ArrayList<DevicesInfo> filteredList = new ArrayList<>();
-                for (DevicesInfo d : supportedSwitches) {
-                    if (d.getIdx() != MainActivity.ADS_IDX)
-                        filteredList.add(d);
-                }
-                DevicesInfo adView = new DevicesInfo();
-                adView.setIdx(MainActivity.ADS_IDX);
-                adView.setName("Ads");
-                adView.setType("advertisement");
-                adView.setDescription("Advertisement");
-                adView.setFavoriteBoolean(true);
-                adView.setIsProtected(false);
-                adView.setStatusBoolean(false);
-                filteredList.add(1, adView);
-                return filteredList;
-            }
-        } catch (Exception ex) {
-        }
-        return supportedSwitches;
+        ArrayList<DevicesInfo> result = AdSlot.withAd(supportedSwitches, EntitlementRepository.showAds(),
+                d -> AdSlot.isAd(d.getIdx()),
+                () -> {
+                    DevicesInfo adView = new DevicesInfo();
+                    adView.setIdx(AdSlot.ADS_IDX);
+                    adView.setName("Ads");
+                    adView.setType("advertisement");
+                    adView.setDescription("Advertisement");
+                    adView.setFavoriteBoolean(true);
+                    adView.setIsProtected(false);
+                    adView.setStatusBoolean(false);
+                    return adView;
+                });
+        return result;
     }
 
     private void showInfoDialog(final DevicesInfo mSwitch) {

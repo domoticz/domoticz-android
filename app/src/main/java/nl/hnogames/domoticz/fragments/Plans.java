@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
 import android.content.Intent;
@@ -181,26 +182,17 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
     }
 
     private ArrayList<PlanInfo> AddAdsDevice(ArrayList<PlanInfo> supportedSwitches) {
-        try {
-            if (supportedSwitches == null || supportedSwitches.size() <= 0)
-                return supportedSwitches;
-
-            if (!EntitlementRepository.isPremium()) {
-                ArrayList<PlanInfo> filteredList = new ArrayList<>();
-                for (PlanInfo d : supportedSwitches) {
-                    if (d.getIdx() != MainActivity.ADS_IDX)
-                        filteredList.add(d);
-                }
-                PlanInfo adView = new PlanInfo();
-                adView.setIdx(MainActivity.ADS_IDX);
-                adView.setName("Ads");
-                filteredList.add(1, adView);
-                this.mPlans = filteredList;
-                return filteredList;
-            }
-        } catch (Exception ex) {
-        }
-        return supportedSwitches;
+        ArrayList<PlanInfo> result = AdSlot.withAd(supportedSwitches, EntitlementRepository.showAds(),
+                d -> AdSlot.isAd(d.getIdx()),
+                () -> {
+                    PlanInfo adView = new PlanInfo();
+                    adView.setIdx(AdSlot.ADS_IDX);
+                    adView.setName("Ads");
+                    return adView;
+                });
+        if (result != supportedSwitches)
+            this.mPlans = result;
+        return result;
     }
 
     public void GetPlans() {
