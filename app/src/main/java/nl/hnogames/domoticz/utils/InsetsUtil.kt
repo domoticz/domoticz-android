@@ -142,6 +142,53 @@ object InsetsUtil {
         }
     }
 
+    /**
+     * Content host (R.id.main of a toolbar screen) whose fragments are not hosted by MainActivity. The host
+     * always gets the left/right insets. When the hosted fragment's view contains a list (RecyclerView or
+     * AbsListView, also inside PreferenceFragmentCompat), that list gets the bottom inset instead, so rows
+     * scroll behind the transparent navigation bar; otherwise (charts, camera) the host keeps the bottom padding.
+     */
+    @JvmStatic
+    fun padHostedContent(host: ViewGroup, activity: androidx.fragment.app.FragmentActivity) {
+        setClipToPaddingFalse(host)
+        install(host) { v, insets, initial ->
+            val i = insets.getInsets(BARS_AND_IME)
+            val bottom = if (v.getTag(R.id.tag_hosted_list) != null) 0 else i.bottom
+            v.setPadding(initial.l + i.left, v.paddingTop, initial.r + i.right, initial.b + bottom)
+        }
+        activity.supportFragmentManager.registerFragmentLifecycleCallbacks(
+            object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewCreated(
+                    fm: androidx.fragment.app.FragmentManager,
+                    f: androidx.fragment.app.Fragment,
+                    v: View,
+                    savedInstanceState: android.os.Bundle?
+                ) {
+                    if (f.id != host.id) return
+                    val list = findList(v)
+                    host.setTag(R.id.tag_hosted_list, list)
+                    if (list != null) padBottomForScrollingContent(list)
+                    ViewCompat.requestApplyInsets(host)
+                }
+
+                override fun onFragmentViewDestroyed(
+                    fm: androidx.fragment.app.FragmentManager,
+                    f: androidx.fragment.app.Fragment
+                ) {
+                    if (f.id == host.id) host.setTag(R.id.tag_hosted_list, null)
+                }
+            }, false
+        )
+    }
+
+    private fun findList(v: View): View? {
+        if (v is RecyclerView || v is AbsListView) return v
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) findList(v.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
     /** Scrolling content that also needs the landscape left/right insets. */
     @JvmStatic
     fun padScrollingContent(view: View) = padBottomForScrollingContent(view, true)

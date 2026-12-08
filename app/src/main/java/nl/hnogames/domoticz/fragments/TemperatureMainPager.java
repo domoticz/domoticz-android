@@ -116,7 +116,7 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
     public void onDestroyView() {
         if (getActivity() instanceof MainActivity) {
             ((MainActivity) getActivity()).clearBottomBarOwner(this);
-            ((MainActivity) getActivity()).hideTopSwitcher(this);
+            TopSwitcherBinder.hide(this);
         }
         super.onDestroyView();
     }
@@ -150,7 +150,7 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
             public void onPageSelected(int position) {
                 bottomNavigation.getMenu().getItem(position).setChecked(true);
                 if (useTopSwitcher)
-                    ((MainActivity) getActivity()).selectTopSwitcher(position);
+                    TopSwitcherBinder.select(TemperatureMainPager.this, position);
                 SetTitle(GetTitle(position));
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).clearSearch();
@@ -164,14 +164,8 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
 
         vpPager.setCurrentItem(startupScreen);
         SetTitle(GetTitle(startupScreen));
-        if (useTopSwitcher) {
-            List<MainActivity.SwitcherItem> items = new ArrayList<>();
-            for (int i = 0; i < bottomNavigation.getMenu().size(); i++) {
-                MenuItem mi = bottomNavigation.getMenu().getItem(i);
-                items.add(new MainActivity.SwitcherItem(mi.getTitle(), mi.getIcon()));
-            }
-            ((MainActivity) getActivity()).showTopSwitcher(this, items, vpPager.getCurrentItem(), position -> vpPager.setCurrentItem(position)); // onPageSelected updates title, search and refresh
-        }
+        if (useTopSwitcher)
+            TopSwitcherBinder.show(this, vpPager, bottomNavigation);
         bottomNavigation.setOnNavigationItemSelectedListener(new BottomNavigationView.OnNavigationItemSelectedListener() {
             @Override
             public boolean onNavigationItemSelected(@NonNull MenuItem item) {

@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.appbar.AppBarLayout;
 
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.AbsListView;
 
 import nl.hnogames.domoticz.R;
@@ -71,7 +72,10 @@ public class AppCompatAssistActivity extends AppCompatActivity {
                 if (child == appBar) continue;
                 CoordinatorLayout.LayoutParams lp = (CoordinatorLayout.LayoutParams) child.getLayoutParams();
                 if (lp.getBehavior() instanceof AppBarLayout.ScrollingViewBehavior) {
-                    if (child.getId() == R.id.main || child instanceof NestedScrollView || child instanceof AbsListView || child instanceof RecyclerView) {
+                    if (child.getId() == R.id.main && child instanceof ViewGroup) {
+                        // Fragment host: the hosted list (if any) pads its own bottom, see InsetsUtil.padHostedContent
+                        InsetsUtil.padHostedContent((ViewGroup) child, this);
+                    } else if (child instanceof NestedScrollView || child instanceof AbsListView || child instanceof RecyclerView) {
                         InsetsUtil.padScrollingContent(child);
                     } else {
                         InsetsUtil.padContainer(child);

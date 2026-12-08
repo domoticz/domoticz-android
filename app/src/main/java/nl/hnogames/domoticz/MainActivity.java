@@ -304,6 +304,8 @@ public class MainActivity extends AppCompatAssistActivity {
                 new com.google.android.material.button.MaterialButtonToggleGroup(ctx);
         group.setSingleSelection(true);
         group.setSelectionRequired(true);
+        group.setSaveEnabled(false); // the ViewPager restore drives the selection, not stale view state on generated ids
+        group.setContentDescription(getString(R.string.view_switcher));
 
         int onSecondary = com.google.android.material.color.MaterialColors.getColor(slot,
                 com.google.android.material.R.attr.colorOnSecondaryContainer);
@@ -324,6 +326,7 @@ public class MainActivity extends AppCompatAssistActivity {
             b.setText(item.title);
             b.setAllCaps(false);
             b.setCheckable(true);
+            b.setSaveEnabled(false);
             if (item.icon != null) {
                 android.graphics.drawable.Drawable icon = item.icon.getConstantState() != null
                         ? item.icon.getConstantState().newDrawable().mutate() : item.icon;
@@ -346,16 +349,19 @@ public class MainActivity extends AppCompatAssistActivity {
 
         android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
+        // fabSort is anchored to the bottom end of the app bar and overlaps this strip: keep the buttons clear of it
+        scroller.setClipToPadding(false);
+        scroller.setPaddingRelative(0, 0, (int) (76 * getResources().getDisplayMetrics().density), 0);
         scroller.addView(group, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         slot.addView(scroller, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         topSwitcherGroup = group;
-        selectTopSwitcher(selected);
+        selectTopSwitcher(owner, selected);
         slot.setVisibility(View.VISIBLE);
     }
 
-    /** Moves the selection (e.g. when the pager was swiped) without calling the callback. */
-    public void selectTopSwitcher(int position) {
-        if (topSwitcherGroup == null) return;
+    /** Moves the selection (e.g. when the pager was swiped) without calling the callback. Ignored unless [owner] owns the switcher. */
+    public void selectTopSwitcher(Object owner, int position) {
+        if (topSwitcherGroup == null || topSwitcherOwner != owner) return;
         View child = topSwitcherGroup.getChildAt(position);
         if (child == null || topSwitcherGroup.getCheckedButtonId() == child.getId()) return;
         topSwitcherSyncing = true;
