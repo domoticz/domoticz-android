@@ -42,6 +42,7 @@ import az.plainpie.PieView;
 import az.plainpie.animation.PieAngleAnimation;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
+import nl.hnogames.domoticz.ads.AdVisibility;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
 import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
@@ -58,7 +59,7 @@ import nl.hnogames.domoticzapi.DomoticzIcons;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
-public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
+public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter, AdVisibility {
     public static final int ID_SCENE_SWITCH = 3000;
     public static List<String> mCustomSorting;
     private final int[] EVOHOME_STATE_IDS = {
@@ -131,6 +132,11 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
         SaveSorting();
         if (adSlot != null)
             adSlot.destroy();
+    }
+
+    @Override
+    public boolean isAdShown() {
+        return adSlot != null && adSlot.getAd() != null;
     }
 
     private void bindAd(NativeAdViewHolder holder) {

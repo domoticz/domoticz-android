@@ -21,16 +21,17 @@ public class NativeAdViewHolder extends RecyclerView.ViewHolder {
         super(itemView);
         adView = itemView.findViewById(R.id.adview);
         ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) itemView.getLayoutParams();
-        // In a StaggeredGridLayoutManager the ad takes the whole row too (grid managers use AdSpanSizeLookup).
-        if (lp instanceof StaggeredGridLayoutManager.LayoutParams)
-            ((StaggeredGridLayoutManager.LayoutParams) lp).setFullSpan(true);
         marginLeft = lp.leftMargin;
         marginTop = lp.topMargin;
         marginRight = lp.rightMargin;
         marginBottom = lp.bottomMargin;
     }
 
-    /** Shows [ad], or hides the whole item (gone, zero height, no margins) when it is null. */
+    /**
+     * Shows [ad], or hides the whole item (gone, zero height, no margins) when it is null.
+     * In a StaggeredGridLayoutManager the shown ad takes the whole row; a hidden one must not be full span (it
+     * would act as a barrier and leave a blank half row). GridLayoutManagers use AdSpanSizeLookup instead.
+     */
     public void bind(@Nullable NativeAd ad) {
         boolean show = ad != null;
         if (shown == null || shown != show) {
@@ -42,6 +43,8 @@ public class NativeAdViewHolder extends RecyclerView.ViewHolder {
                 lp.height = 0;
                 lp.setMargins(0, 0, 0, 0);
             }
+            if (lp instanceof StaggeredGridLayoutManager.LayoutParams)
+                ((StaggeredGridLayoutManager.LayoutParams) lp).setFullSpan(show);
             itemView.setLayoutParams(lp);
             itemView.setVisibility(show ? View.VISIBLE : View.GONE);
             shown = show;
