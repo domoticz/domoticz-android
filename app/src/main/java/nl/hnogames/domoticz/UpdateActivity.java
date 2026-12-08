@@ -47,17 +47,39 @@ public class UpdateActivity extends AppCompatAssistActivity {
     private SharedPrefUtil mSharedPrefs;
     private Toolbar toolbar;
     private static final String STATE_UPDATE_START = "update_start_millis";
+    private static final String STATE_UPDATE_ATTEMPT = "update_attempt_id";
+    private static final String STATE_UPDATE_SERVER = "update_server_id";
 
     /**
      * Update state that outlives the Activity instance, so callbacks that fire after a
      * rotation are seen by the recreated activity. All access is on the main thread.
      * Limitation: after process death only the start time (saved instance state) is
      * restored; an earlier failure is unknown then and a success dialog may follow.
+     * The state is cleared when the user really leaves the screen and discarded when the
+     * active server differs from the one the update was started on.
      */
     private static final class UpdateState {
+        static long lastAttemptId = 0; // never reset, so attempt ids stay unique
+        static long attemptId = 0; // 0 = no attempt whose callbacks are still relevant
+        static String serverId = null; // server the attempt was started on
         static long startMillis = 0; // 0 = no update in progress
         static boolean failed = false;
         static WeakReference<UpdateActivity> current = null;
+
+        static void clear() {
+            attemptId = 0;
+            serverId = null;
+            startMillis = 0;
+            failed = false;
+        }
+    }
+
+    private String activeServerId() {
+        if (StaticHelper.getServerUtil(getApplicationContext()) == null
+                || StaticHelper.getServerUtil(getApplicationContext()).getActiveServer() == null)
+            return "";
+        String id = StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUniqueId();
+        return id != null ? id : "";
     }
 
     @Override
@@ -78,9 +100,21 @@ public class UpdateActivity extends AppCompatAssistActivity {
         }
 
         UpdateState.current = new WeakReference<>(this);
+        String serverId = activeServerId();
+        // Discard state that belongs to another server.
+        if (UpdateState.serverId != null && !UpdateState.serverId.equals(serverId))
+            UpdateState.clear();
         // A failure known in this process takes priority over a restored start time.
-        if (!UpdateState.failed && UpdateState.startMillis == 0 && savedInstanceState != null)
-            UpdateState.startMillis = savedInstanceState.getLong(STATE_UPDATE_START, 0);
+        if (!UpdateState.failed && UpdateState.startMillis == 0 && savedInstanceState != null) {
+            long start = savedInstanceState.getLong(STATE_UPDATE_START, 0);
+            String savedServer = savedInstanceState.getString(STATE_UPDATE_SERVER);
+            if (start > 0 && serverId.equals(savedServer)) {
+                UpdateState.startMillis = start;
+                UpdateState.serverId = savedServer;
+                UpdateState.attemptId = savedInstanceState.getLong(STATE_UPDATE_ATTEMPT, 0);
+                UpdateState.lastAttemptId = Math.max(UpdateState.lastAttemptId, UpdateState.attemptId);
+            }
+        }
 
         initViews();
         if (UpdateState.failed)
@@ -93,6 +127,8 @@ public class UpdateActivity extends AppCompatAssistActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putLong(STATE_UPDATE_START, UpdateState.startMillis);
+        outState.putLong(STATE_UPDATE_ATTEMPT, UpdateState.attemptId);
+        outState.putString(STATE_UPDATE_SERVER, UpdateState.serverId);
     }
 
     private void resumeUpdateProgress() {
@@ -101,6 +137,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
         if (elapsed < 0) elapsed = 0;
         if (elapsed >= total) {
             UpdateState.startMillis = 0;
+            UpdateState.attemptId = 0;
             showMessageUpdateSuccess();
             refreshData();
             return;
@@ -186,58 +223,69 @@ public class UpdateActivity extends AppCompatAssistActivity {
     }
 
     private void updateServer() {
+        if (!mSharedPrefs.isDebugEnabled() && !StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this).isUpdateAvailable())
+            return; // no request is sent, so no progress either
+
         // inline progress instead of a blocking dialog
+        final long attempt = ++UpdateState.lastAttemptId;
+        UpdateState.attemptId = attempt;
+        UpdateState.serverId = activeServerId();
         UpdateState.failed = false;
         UpdateState.startMillis = System.currentTimeMillis();
         startUpdateTimer(SERVER_UPDATE_TIME * 60 * 1000L, 0);
 
-        if (mSharedPrefs.isDebugEnabled() || StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this).isUpdateAvailable()) {
-            StaticHelper.getDomoticz(UpdateActivity.this).getDownloadUpdate(new DownloadUpdateServerReceiver() {
-                @Override
-                public void onDownloadStarted(boolean updateSuccess) {
-                    if (updateSuccess) {
-                        showSnackbar("Downloading the new update for the server");
-                        StaticHelper.getDomoticz(UpdateActivity.this).getUpdateDownloadReady(new UpdateDownloadReadyReceiver() {
-                            @Override
-                            public void onUpdateDownloadReady(boolean downloadOk) {
-                                showSnackbar("Download finished, starting to update Domoticz");
-                                StaticHelper.getDomoticz(UpdateActivity.this).updateDomoticzServer(new UpdateDomoticzServerReceiver() {
-                                    @Override
-                                    public void onUpdateFinish(boolean updateSuccess) {
-                                        if (updateSuccess)
-                                            showSnackbar("Your system is updating at this moment");
-                                        else {
-                                            onUpdateFailed(getString(R.string.update_not_started_unknown_error));
-                                        }
-                                    }
+        StaticHelper.getDomoticz(UpdateActivity.this).getDownloadUpdate(new DownloadUpdateServerReceiver() {
+            @Override
+            public void onDownloadStarted(boolean updateSuccess) {
+                if (!isCurrentAttempt(attempt)) return;
+                if (updateSuccess) {
+                    showSnackbar("Downloading the new update for the server");
+                    StaticHelper.getDomoticz(UpdateActivity.this).getUpdateDownloadReady(new UpdateDownloadReadyReceiver() {
+                        @Override
+                        public void onUpdateDownloadReady(boolean downloadOk) {
+                            if (!isCurrentAttempt(attempt)) return;
+                            showSnackbar("Download finished, starting to update Domoticz");
+                            StaticHelper.getDomoticz(UpdateActivity.this).updateDomoticzServer(new UpdateDomoticzServerReceiver() {
+                                @Override
+                                public void onUpdateFinish(boolean updateSuccess) {
+                                    if (!isCurrentAttempt(attempt)) return;
+                                    if (updateSuccess)
+                                        showSnackbar("Your system is updating at this moment");
+                                    else
+                                        onUpdateFailed(attempt, getString(R.string.update_not_started_unknown_error));
+                                }
 
-                                    @Override
-                                    public void onError(Exception error) {
-                                        if (error.getMessage().contains("Time"))
-                                            showSnackbar("Your system is updating at this moment");
-                                        else {
-                                            onUpdateFailed("Could not update the domoticz server via the script " + error.getMessage());
-                                        }
-                                    }
-                                });
-                            }
+                                @Override
+                                public void onError(Exception error) {
+                                    if (!isCurrentAttempt(attempt)) return;
+                                    String msg = error != null ? error.getMessage() : null;
+                                    if (msg != null && msg.contains("Time"))
+                                        showSnackbar("Your system is updating at this moment");
+                                    else
+                                        onUpdateFailed(attempt, "Could not update the domoticz server via the script " + msg);
+                                }
+                            });
+                        }
 
-                            @Override
-                            public void onError(Exception error) {
-                                onUpdateFailed(getString(R.string.update_server_downloadNotReady1));
-                            }
-                        });
-                    } else {
-                        onUpdateFailed(getString(R.string.update_not_started_unknown_error));
-                    }
+                        @Override
+                        public void onError(Exception error) {
+                            onUpdateFailed(attempt, getString(R.string.update_server_downloadNotReady1));
+                        }
+                    });
+                } else {
+                    onUpdateFailed(attempt, getString(R.string.update_not_started_unknown_error));
                 }
+            }
 
-                @Override
-                public void onError(Exception error) {
-                    onUpdateFailed("Could not download the update " + error.getMessage());
-                }
-            });
-        }
+            @Override
+            public void onError(Exception error) {
+                onUpdateFailed(attempt, "Could not download the update " + (error != null ? error.getMessage() : null));
+            }
+        });
+    }
+
+    private static boolean isCurrentAttempt(long attempt) {
+        return attempt != 0 && attempt == UpdateState.attemptId;
     }
 
     private void startUpdateTimer(long remainingMillis, long elapsedMillis) {
@@ -275,7 +323,9 @@ public class UpdateActivity extends AppCompatAssistActivity {
      * Called from the update callbacks, which may belong to a destroyed activity instance.
      * Records the failure in the shared state and notifies the live activity, if any.
      */
-    private void onUpdateFailed(String errorMessage) {
+    private void onUpdateFailed(long attempt, String errorMessage) {
+        if (!isCurrentAttempt(attempt)) return; // callback of an earlier or abandoned attempt
+        UpdateState.attemptId = 0; // later callbacks of this attempt are ignored
         UpdateState.failed = true;
         UpdateState.startMillis = 0;
         UpdateActivity live = UpdateState.current != null ? UpdateState.current.get() : null;
@@ -286,6 +336,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
 
     private void handleUpdateFailed(String errorMessage) {
         UpdateState.failed = false; // consumed
+        UpdateState.serverId = null;
         if (errorMessage != null) showSnackbar(errorMessage);
         hideUpdateProgress();
         showMessageUpdateFailed();
@@ -305,6 +356,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
 
     private void hideUpdateProgress() {
         UpdateState.startMillis = 0;
+        UpdateState.attemptId = 0;
         if (updateTimer != null) {
             updateTimer.cancel();
             updateTimer = null;
@@ -319,6 +371,9 @@ public class UpdateActivity extends AppCompatAssistActivity {
             updateTimer.cancel();
         if (UpdateState.current != null && UpdateState.current.get() == this)
             UpdateState.current = null;
+        // Really leaving: forget the attempt. A configuration change keeps it (and any pending failure).
+        if (isFinishing() && !isChangingConfigurations())
+            UpdateState.clear();
         super.onDestroy();
     }
 
