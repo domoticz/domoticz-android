@@ -38,6 +38,7 @@ import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class BeaconSettingsActivity extends AppCompatAssistActivity implements BeaconClickListener {
     boolean result = false;
@@ -240,22 +241,15 @@ public class BeaconSettingsActivity extends AppCompatAssistActivity implements B
     }
 
     private boolean showNoDeviceAttachedDialog(final BeaconInfo BeaconInfo) {
-        new MaterialDialog.Builder(this)
-                .title(R.string.noSwitchSelected_title)
-                .content(getString(R.string.noSwitchSelected_explanation_beacon)
+        DialogFactory.confirm(this, R.string.noSwitchSelected_title,
+                getString(R.string.noSwitchSelected_explanation_beacon)
                         + UsefulBits.newLine()
                         + UsefulBits.newLine()
-                        + getString(R.string.noSwitchSelected_connectOneNow))
-                .positiveText(R.string.yes)
-                .negativeText(R.string.no)
-                .onPositive(new MaterialDialog.SingleButtonCallback() {
-                    @Override
-                    public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
-                        getSwitchesAndShowSwitchesDialog(BeaconInfo);
-                        result = true;
-                    }
-                })
-                .show();
+                        + getString(R.string.noSwitchSelected_connectOneNow),
+                R.string.yes, R.string.no, () -> {
+            getSwitchesAndShowSwitchesDialog(BeaconInfo);
+            result = true;
+                });
         return result;
     }
 

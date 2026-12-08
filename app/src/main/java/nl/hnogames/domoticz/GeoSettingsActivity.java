@@ -38,6 +38,7 @@ import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class GeoSettingsActivity extends AppCompatAssistActivity {
 
@@ -318,19 +319,15 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
     }
 
     private boolean showNoDeviceAttachedDialog(final LocationInfo locationInfo) {
-        new MaterialDialog.Builder(this)
-                .title(R.string.noSwitchSelected_title)
-                .content(getString(R.string.noSwitchSelected_explanation)
+        DialogFactory.confirm(this, R.string.noSwitchSelected_title,
+                getString(R.string.noSwitchSelected_explanation)
                         + UsefulBits.newLine()
                         + UsefulBits.newLine()
-                        + getString(R.string.noSwitchSelected_connectOneNow))
-                .positiveText(R.string.yes)
-                .negativeText(R.string.no)
-                .onPositive((dialog, which) -> {
-                    getSwitchesAndShowSwitchesDialog(locationInfo);
-                    result = true;
-                })
-                .show();
+                        + getString(R.string.noSwitchSelected_connectOneNow),
+                R.string.yes, R.string.no, () -> {
+            getSwitchesAndShowSwitchesDialog(locationInfo);
+            result = true;
+                });
         return result;
     }
 

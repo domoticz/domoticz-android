@@ -17,7 +17,6 @@ import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatEditText;
 import androidx.fragment.app.Fragment;
 
@@ -41,6 +40,7 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class SetupServerSettings extends Fragment {
 
@@ -210,13 +210,7 @@ public class SetupServerSettings extends Fragment {
     }
 
     private void showErrorPopup(String error) {
-        new AlertDialog.Builder(getActivity())
-                .setIcon(android.R.drawable.ic_dialog_info)
-                .setTitle("Failed")
-                .setMessage(error)
-                .setPositiveButton(this.getString(R.string.yes), (dialog, which) -> {
-                })
-                .show();
+        DialogFactory.message(requireActivity(), "Failed", error, getString(R.string.yes));
     }
 
     private void setPreferenceValues() {

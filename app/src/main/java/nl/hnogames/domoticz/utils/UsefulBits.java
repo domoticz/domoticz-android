@@ -18,7 +18,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.gcm.GcmNetworkManager;
@@ -55,6 +54,7 @@ import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
 import nl.hnogames.domoticzapi.Interfaces.UsersReceiver;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class UsefulBits {
     public static final String TASK_TAG_PERIODIC = "taskPeriodic";
@@ -594,14 +594,10 @@ public class UsefulBits {
     }
 
     public static void ShowOldVersionDialog(Context context) {
-        new MaterialDialog.Builder(context)
-                .title(R.string.old_version)
-                .content(R.string.old_version_description)
-                .negativeText(R.string.cancel)
-                .positiveText(R.string.ok)
-                .onPositive((dialog, which) -> context.startActivity(
-                        new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=nl.hnogames.domoticz"))))
-                .show();
+        DialogFactory.confirm(context, R.string.old_version, context.getString(R.string.old_version_description),
+                R.string.ok, R.string.cancel,
+                () -> context.startActivity(
+                        new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=nl.hnogames.domoticz"))));
     }
 
     public static void RestoreSubscriptions(Context context, SubscriptionsListener listener) {

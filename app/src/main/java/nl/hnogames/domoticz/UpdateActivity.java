@@ -27,6 +27,7 @@ import nl.hnogames.domoticzapi.Interfaces.UpdateDomoticzServerReceiver;
 import nl.hnogames.domoticzapi.Interfaces.UpdateDownloadReadyReceiver;
 import nl.hnogames.domoticzapi.Interfaces.UpdateVersionReceiver;
 import nl.hnogames.domoticzapi.Interfaces.VersionReceiver;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class UpdateActivity extends AppCompatAssistActivity {
 
@@ -132,21 +133,12 @@ public class UpdateActivity extends AppCompatAssistActivity {
     }
 
     private void showServerUpdateWarningDialog() {
-        new MaterialDialog.Builder(this)
-                .title(R.string.server_update)
-                .content(getString(R.string.update_server_warning)
+        DialogFactory.confirm(this, R.string.server_update,
+                getString(R.string.update_server_warning)
                         + UsefulBits.newLine()
                         + UsefulBits.newLine()
-                        + getString(R.string.continue_question))
-                .positiveText(R.string.yes)
-                .negativeText(R.string.no)
-                .onPositive(new MaterialDialog.SingleButtonCallback() {
-                    @Override
-                    public void onClick(@NonNull MaterialDialog dialog, @NonNull DialogAction which) {
-                        updateServer();
-                    }
-                })
-                .show();
+                        + getString(R.string.continue_question),
+                R.string.yes, R.string.no, this::updateServer);
     }
 
     private void updateServer() {
@@ -341,10 +333,6 @@ public class UpdateActivity extends AppCompatAssistActivity {
     }
 
     private void showSimpleDialog(String title, String message) {
-        new MaterialDialog.Builder(this)
-                .title(title)
-                .content(message)
-                .positiveText(R.string.ok)
-                .show();
+        DialogFactory.message(this, title, message, getString(R.string.ok));
     }
 }

@@ -13,7 +13,6 @@ import android.widget.LinearLayout;
 
 import androidx.appcompat.widget.Toolbar;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.textfield.TextInputEditText;
 
 import org.json.JSONArray;
@@ -28,6 +27,7 @@ import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class FirebaseSettingsActivity extends AppCompatAssistActivity {
     private static final String TAG = "FirebaseSettings";
@@ -115,15 +115,9 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
         showSnackbar(getString(R.string.firebase_config_saved));
 
         // Restart the app to apply changes
-        new MaterialDialog.Builder(this)
-                .title(R.string.firebase_config_saved)
-                .content(R.string.firebase_restart_required)
-                .positiveText(R.string.restart_now)
-                .negativeText(R.string.firebase_restart_later)
-                .onPositive((dialog, which) -> {
-                    AppController.getInstance().restartApp();
-                })
-                .show();
+        DialogFactory.confirm(this, R.string.firebase_config_saved, getString(R.string.firebase_restart_required),
+                R.string.restart_now, R.string.firebase_restart_later,
+                () -> AppController.getInstance().restartApp());
     }
 
     private void openJsonFilePicker() {
@@ -134,20 +128,15 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
     }
 
     private void clearConfiguration() {
-        new MaterialDialog.Builder(this)
-                .title(R.string.firebase_clear_config)
-                .content(R.string.firebase_clear_config_confirm)
-                .positiveText(R.string.yes)
-                .negativeText(R.string.no)
-                .onPositive((dialog, which) -> {
+        DialogFactory.confirm(this, R.string.firebase_clear_config, getString(R.string.firebase_clear_config_confirm),
+                R.string.yes, R.string.no, () -> {
                     mSharedPrefs.clearFirebaseConfig();
                     editProjectId.setText("");
                     editAppId.setText("");
                     editApiKey.setText("");
                     editSenderId.setText("");
                     showSnackbar(getString(R.string.firebase_config_cleared));
-                })
-                .show();
+                });
     }
 
     private void testConfiguration() {

@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.view.MenuItem;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.NavUtils;
 import androidx.fragment.app.Fragment;
@@ -17,6 +16,7 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.welcome.SetupServerSettings;
 import nl.hnogames.domoticz.welcome.WelcomePage3;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class ServerSettingsActivity extends AppCompatAssistActivity {
 
@@ -110,13 +110,8 @@ public class ServerSettingsActivity extends AppCompatAssistActivity {
     @Override
     public void onBackPressed() {
         if (addNew) {
-            new AlertDialog.Builder(this)
-                    .setIcon(android.R.drawable.ic_dialog_alert)
-                    .setTitle(getString(R.string.dont_save_new_server))
-                    .setMessage(R.string.are_you_sure)
-                    .setPositiveButton(R.string.yes, (dialog, which) -> ServerCancel())
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
+            DialogFactory.confirm(this, getString(R.string.dont_save_new_server), getString(R.string.are_you_sure),
+                    getString(R.string.yes), getString(R.string.cancel), this::ServerCancel);
         } else
             super.onBackPressed();
     }

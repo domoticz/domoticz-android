@@ -69,7 +69,6 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.service.WifiReceiver;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
-import nl.hnogames.domoticz.ui.SimpleTextDialog;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
@@ -79,6 +78,7 @@ import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class PreferenceFragment extends PreferenceFragmentCompat implements SubscriptionsListener {
     @SuppressWarnings({"unused", "FieldCanBeLocal"})
@@ -856,14 +856,10 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (resetApplication != null)
             resetApplication.setOnPreferenceClickListener(preference -> {
-                new MaterialDialog.Builder(mContext)
-                        .title(R.string.category_Reset)
-                        .content(R.string.are_you_sure_clear_settings)
-                        .positiveText(R.string.ok)
-                        .negativeText(R.string.cancel)
-                        .onPositive((dialog, which) -> ((ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE))
-                                .clearApplicationUserData())
-                        .show();
+                DialogFactory.confirm(mContext, R.string.category_Reset, mContext.getString(R.string.are_you_sure_clear_settings),
+                        R.string.ok, R.string.cancel,
+                        () -> ((ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE))
+                                .clearApplicationUserData());
                 return true;
             });
 
@@ -883,17 +879,12 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                         {
                             BiometricManager biometricManager = BiometricManager.from(mContext);
                             if (biometricManager.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS) {
-                                new MaterialDialog.Builder(mContext)
-                                        .title(R.string.category_startup_security)
-                                        .content(R.string.fingerprint_sure)
-                                        .positiveText(R.string.ok)
-                                        .negativeText(R.string.cancel)
-                                        .onPositive((dialog, which) -> {
+                                DialogFactory.confirm(mContext, R.string.category_startup_security, mContext.getString(R.string.fingerprint_sure),
+                                        R.string.ok, R.string.cancel, () -> {
                                             mSharedPrefs.setStartupSecurityEnabled(true);
                                             if (getActivity() != null)
                                                 ((SettingsActivity) getActivity()).reloadSettings();
-                                        })
-                                        .show();
+                                        });
                                 return false;
                             } else {
 
@@ -1009,26 +1000,20 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
     }
 
     private void showRestartMessage() {
-        new MaterialDialog.Builder(mContext)
-                .title(R.string.restart_required_title)
-                .content(mContext.getString(R.string.restart_required_msg)
+        DialogFactory.confirm(mContext, R.string.restart_required_title,
+                mContext.getString(R.string.restart_required_msg)
                         + UsefulBits.newLine()
                         + UsefulBits.newLine()
-                        + mContext.getString(R.string.restart_now))
-                .positiveText(R.string.yes)
-                .negativeText(R.string.no)
-                .onPositive((dialog, which) -> UsefulBits.restartApplication(getActivity()))
-                .show();
+                        + mContext.getString(R.string.restart_now),
+                R.string.yes, R.string.no, () -> UsefulBits.restartApplication(getActivity()));
     }
 
     private void handleInfoAndAbout() {
         androidx.preference.Preference about = findPreference("info_about");
         if (about != null)
             about.setOnPreferenceClickListener(preference -> {
-                SimpleTextDialog td = new SimpleTextDialog(mContext);
-                td.setTitle(R.string.info_about);
-                td.setText(R.string.welcome_info_domoticz);
-                td.show();
+                DialogFactory.message(mContext, R.string.info_about, mContext.getString(R.string.welcome_info_domoticz),
+                        android.R.string.ok, null, true);
                 return true;
             });
     }

@@ -35,6 +35,7 @@
         <item name="materialAlertDialogTheme">@style/AlertDialogTheme</item>
         <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="alertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="bottomSheetDialogTheme">@style/AppTheme.BottomSheetDialog</item>
         <item name="material_drawer_background">@color/material_drawer_background</item>
         <item name="material_drawer_primary_text">@color/material_drawer_primary_text</item>
         <item name="material_drawer_secondary_text">@color/material_drawer_primary_text</item>
@@ -84,6 +85,7 @@
         <item name="materialAlertDialogTheme">@style/AlertDialogTheme</item>
         <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="alertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="bottomSheetDialogTheme">@style/AppTheme.BottomSheetDialog</item>
         <item name="android:actionBarStyle">@style/AppThemeDarkActionBar</item>
         <item name="actionBarStyle">@style/AppThemeDarkActionBar</item>
         <item name="material_drawer_primary_text">@color/white</item>
@@ -166,6 +168,7 @@
         <item name="materialAlertDialogTheme">@style/AlertDialogTheme</item>
         <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="alertDialogTheme">@style/AlertDialogTheme</item>
+        <item name="bottomSheetDialogTheme">@style/AppTheme.BottomSheetDialog</item>
         <item name="appBarLayoutStyle">@style/AppTheme.AppBarLayout</item>
         <item name="collapsingToolbarLayoutStyle">@style/AppTheme.CollapsingToolbar</item>
         <item name="bottomNavigationStyle">@style/AppTheme.BottomNavigationView</item>
@@ -768,18 +771,14 @@
 
     <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.Material3" />
 
-    <!-- Permission sheets: Material 3 modal bottom sheet with 28dp top corners -->
-    <style name="AppTheme.ShapeAppearance.BottomSheet" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">28dp</item>
-        <item name="cornerSizeTopRight">28dp</item>
-        <item name="cornerSizeBottomLeft">0dp</item>
-        <item name="cornerSizeBottomRight">0dp</item>
-    </style>
+    <!-- Modal bottom sheets (bottomSheetDialogTheme of every base theme): 28dp top corners, surface container low background.
+         The drag handle is not a theme attribute in this Material version: sheet layouts add a BottomSheetDragHandleView. -->
+    <style name="AppTheme.ShapeAppearance.BottomSheet" parent="ShapeAppearance.Dz.BottomSheet" />
 
     <style name="AppTheme.BottomSheet.Modal" parent="Widget.Material3.BottomSheet.Modal">
-        <item name="shapeAppearance">@style/AppTheme.ShapeAppearance.BottomSheet</item>
-        <item name="shapeAppearanceOverlay">@style/AppTheme.ShapeAppearance.BottomSheet</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Dz.BottomSheet</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Dz.BottomSheet</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainerLow</item>
     </style>
 
     <style name="AppTheme.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
