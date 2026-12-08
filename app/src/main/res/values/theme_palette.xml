@@ -38,7 +38,7 @@
 
     <!-- Material 3 text roles shared by all themes -->
     <color name="m3_on_surface_light">#DE000000</color>
-    <color name="m3_on_surface_variant_light">#8A000000</color>
+    <color name="m3_on_surface_variant_light">#99000000</color>
     <color name="m3_on_surface_dark">#FFFFFF</color>
     <color name="m3_on_surface_variant_dark">#B3FFFFFF</color>
 
@@ -149,7 +149,7 @@
     <color name="m3_alt5_inverse_on_surface">#2C3133</color>
     <color name="m3_alt5_inverse_primary">#00687B</color>
 
-    <!-- Surface container ladder per theme (Lowest and Low are the identity card colour, set in styles.xml). Light: neutral palette of the primary at tone 94/92/90. Dark: the card colour hue and chroma at card tone +2/+7/+12 (the M3 steps). -->
+    <!-- Surface container ladder per theme (Lowest and Low are the identity card colour, set in styles.xml). Light: neutral palette of the primary at tone 94/92/90 (seeds: Main #2196F3, Alt3 #1E2E52). Dark: the card colour's own hue and chroma at card tone +2/+7/+12 (the M3 steps). -->
     <color name="m3_alt1_surface_container">#292A30</color>
     <color name="m3_alt1_surface_container_high">#33343B</color>
     <color name="m3_alt1_surface_container_highest">#3F3F46</color>

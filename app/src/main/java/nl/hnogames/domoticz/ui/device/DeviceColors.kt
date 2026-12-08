@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** The colour roles a device card can take. [NEUTRAL] is the theme's primary container. */
 enum class DeviceHue(@AttrRes internal val containerAttr: Int, @AttrRes internal val onContainerAttr: Int, internal val harmonize: Boolean) {
-    LIGHT(R.attr.dzLightContainer, R.attr.dzOnLightContainer, true),
+    LIGHT(R.attr.dzLightContainer, R.attr.dzOnLightContainer, false),
     HEAT(R.attr.dzHeatContainer, R.attr.dzOnHeatContainer, false),
     COOL(R.attr.dzCoolContainer, R.attr.dzOnCoolContainer, true),
     WATER(R.attr.dzWaterContainer, R.attr.dzOnWaterContainer, true),
@@ -25,8 +25,9 @@ enum class DeviceHue(@AttrRes internal val containerAttr: Int, @AttrRes internal
 data class DeviceColorPair(@ColorInt val container: Int, @ColorInt val onContainer: Int)
 
 /**
- * Device hue colours resolved from the theme attributes and (for the category hues except heat) harmonized with the
- * theme's primary colour. Results are cached per theme, night mode and primary colour; call [clear] when the
+ * Device hue colours resolved from the theme attributes and (only COOL, WATER and OK) harmonized with the
+ * theme's primary colour. LIGHT (amber) and HEAT stay unharmonized: harmonizing pulls amber toward the primary's hue and makes it
+ * look like heat. Results are cached per theme, night mode and primary colour; call [clear] when the
  * theme or dynamic colours change.
  */
 object DeviceColors {
@@ -47,7 +48,7 @@ object DeviceColors {
     /**
      * Fill and text for a lamp with an arbitrary RGB colour: the colour at 35% alpha over the card surface, with
      * onSurface as text unless that is hard to read on the fill, then whichever of black or white has the
-     * higher contrast. The alpha of [color] is discarded (the fill always uses a fixed 35%).
+     * higher contrast. "Hard to read" means a contrast below 4.5:1 between onSurface and the composited fill. The alpha of [color] is discarded (the fill always uses a fixed 35%).
      */
     @JvmStatic
     fun forRgb(context: Context, @ColorInt color: Int): DeviceColorPair {
