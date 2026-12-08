@@ -16,6 +16,7 @@ import java.util.List;
 
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.PlanInfo;
@@ -149,7 +150,7 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
 
         List<String> ids = new ArrayList<>();
         for (PlanInfo d : mDataset) {
-            if (d.getIdx() != -9998)
+            if (!AdSlot.isAd(d.getIdx()))
                 ids.add(String.valueOf(d.getIdx()));
         }
         mCustomSorting = ids;

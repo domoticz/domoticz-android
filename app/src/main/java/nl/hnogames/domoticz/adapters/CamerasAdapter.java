@@ -8,19 +8,12 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.AdLoader;
-import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.RequestConfiguration;
-import com.google.android.gms.ads.nativead.NativeAdOptions;
+import com.google.android.gms.ads.nativead.NativeAd;
 import com.squareup.picasso.Callback;
 import com.squareup.picasso.MemoryPolicy;
 import com.squareup.picasso.NetworkPolicy;
@@ -30,10 +23,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.ads.NativeTemplateStyle;
-import nl.hnogames.domoticz.ads.TemplateView;
+import nl.hnogames.domoticz.ads.AdSlot;
+import nl.hnogames.domoticz.ads.NativeAdSlot;
+import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.utils.CameraUtil;
 import nl.hnogames.domoticz.utils.PicassoUtil;
@@ -42,7 +35,7 @@ import nl.hnogames.domoticzapi.Containers.CameraInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 
 @SuppressWarnings("unused")
-public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObjectHolder> implements ItemMoveAdapter {
+public class CamerasAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
     public static List<String> mCustomSorting;
     private static onClickListener onClickListener;
     private final Context mContext;
@@ -51,7 +44,8 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
     private final Picasso picasso;
     private ArrayList<CameraInfo> mDataset;
     private boolean refreshTimer;
-    private boolean adLoaded = false;
+    private NativeAdSlot<NativeAd> adSlot;
+    private boolean destroyed = false;
 
     public CamerasAdapter(ArrayList<CameraInfo> data, Context mContext, final Domoticz domoticz, boolean refreshTimer) {
         super();
@@ -76,7 +70,49 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
     }
 
     public void onDestroy() {
+        destroyed = true;
         SaveSorting();
+        if (adSlot != null)
+            adSlot.destroy();
+    }
+
+    private void bindAd(NativeAdViewHolder holder) {
+        if (destroyed)
+            return;
+        if (adSlot == null) {
+            adSlot = NativeAdSlot.create(mContext, this::notifyAdChanged);
+        }
+        adSlot.onBind();
+        holder.bind(adSlot.getAd());
+        adSlot.onBound();
+    }
+
+    private void notifyAdChanged() {
+        if (destroyed || mDataset == null)
+            return;
+        for (int i = 0; i < mDataset.size(); i++) {
+            if (AdSlot.isAd(mDataset.get(i).getIdx())) {
+                notifyItemChanged(i, AdSlot.PAYLOAD_AD_CHANGED);
+                return;
+            }
+        }
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        if (mDataset != null && position < mDataset.size()
+                && AdSlot.isAd(mDataset.get(position).getIdx()))
+            return AdSlot.VIEW_TYPE_AD;
+        return super.getItemViewType(position);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder viewHolder, int position, @NonNull List<Object> payloads) {
+        if (viewHolder instanceof NativeAdViewHolder && payloads.contains(AdSlot.PAYLOAD_AD_CHANGED)) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        super.onBindViewHolder(viewHolder, position, payloads);
     }
 
     public void setOnItemClickListener(onClickListener onClickListener) {
@@ -88,20 +124,21 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
         ArrayList<CameraInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             CameraInfo adView = null;
+            for (CameraInfo d : data) {
+                if (AdSlot.isAd(d.getIdx()))
+                    adView = d;
+            }
             for (String s : mCustomSorting) {
                 for (CameraInfo d : data) {
-                    if (s.equals(String.valueOf(d.getIdx())) && d.getIdx() != MainActivity.ADS_IDX)
+                    if (s.equals(String.valueOf(d.getIdx())) && !AdSlot.isAd(d.getIdx()))
                         customdata.add(d);
-                    if (d.getIdx() == MainActivity.ADS_IDX)
-                        adView = d;
                 }
             }
             for (CameraInfo d : data) {
-                if (!customdata.contains(d) && d.getIdx() != MainActivity.ADS_IDX)
+                if (!customdata.contains(d) && !AdSlot.isAd(d.getIdx()))
                     customdata.add(d);
             }
-            if (adView != null && customdata != null && customdata.size() > 0)
-                customdata.add(1, adView);
+            customdata = AdSlot.reinsertAfterSort(customdata, adView);
         } else
             customdata = data;
         return customdata;
@@ -113,7 +150,10 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
 
     @NonNull
     @Override
-    public DataObjectHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        if (viewType == AdSlot.VIEW_TYPE_AD)
+            return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_native_ad, parent, false));
         View view;
         view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.camera_row, parent, false);
@@ -121,19 +161,16 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
     }
 
     @Override
-    public void onBindViewHolder(@NonNull final DataObjectHolder holder, int position) {
-        if (mDataset != null && mDataset.size() > 0) {
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder viewHolder, int position) {
+        if (viewHolder instanceof NativeAdViewHolder) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        final DataObjectHolder holder = (DataObjectHolder) viewHolder;
+        if (mDataset != null && position < mDataset.size()) {
             CameraInfo cameraInfo = mDataset.get(position);
 
-            holder.itemView.setVisibility(View.VISIBLE);
-            if (holder.contentWrapper != null)
-                holder.contentWrapper.setVisibility(View.VISIBLE);
-            if (holder.adview != null)
-                holder.adview.setVisibility(View.GONE);
-
-            if (cameraInfo.getIdx() == MainActivity.ADS_IDX) {
-                setAdsLayout(holder);
-            } else {
+            if (!AdSlot.isAd(cameraInfo.getIdx())) {
                 String name = cameraInfo.getName();
                 String address = cameraInfo.getAddress();
                 final String imageUrl = cameraInfo.getSnapShotURL();
@@ -181,55 +218,6 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
         }
     }
 
-    /**
-     * Set the data for the ads row
-     *
-     * @param holder Holder to use
-     */
-    private void setAdsLayout(DataObjectHolder holder) {
-        try {
-            if (holder.adview == null)
-                return;
-            if (!adLoaded)
-                holder.adview.setVisibility(View.GONE);
-
-            List<String> testDevices = new ArrayList<>();
-            testDevices.add(AdRequest.DEVICE_ID_EMULATOR);
-            testDevices.add("0095CAF9DD12F33E5417335E1EC5FCAD");
-            RequestConfiguration requestConfiguration
-                    = new RequestConfiguration.Builder()
-                    .setTestDeviceIds(testDevices)
-                    .build();
-
-            MobileAds.initialize(mContext);
-            MobileAds.setRequestConfiguration(requestConfiguration);
-            AdRequest adRequest = new AdRequest.Builder()
-                    .build();
-
-            AdLoader adLoader = new AdLoader.Builder(mContext, mContext.getString(R.string.ad_unit_id))
-                    .forNativeAd(unifiedNativeAd -> {
-                        NativeTemplateStyle styles = new NativeTemplateStyle.Builder().build();
-                        if (holder.adview != null) {
-                            holder.adview.setStyles(styles);
-                            holder.adview.setNativeAd(unifiedNativeAd);
-                            holder.adview.setVisibility(View.VISIBLE);
-                            adLoaded = true;
-                        }
-                    })
-                    .withAdListener(new AdListener() {
-                        @Override
-                        public void onAdFailedToLoad(LoadAdError errorCode) {
-                            if (holder.adview != null)
-                                holder.adview.setVisibility(View.GONE);
-                        }
-                    })
-                    .withNativeAdOptions(new NativeAdOptions.Builder().build())
-                    .build();
-            adLoader.loadAd(adRequest);
-        } catch (Exception ignored) {
-        }
-    }
-
     @Override
     public boolean onItemMove(int fromPosition, int toPosition) {
         swap(fromPosition, toPosition);
@@ -264,12 +252,7 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
             }
         }
 
-        List<String> ids = new ArrayList<>();
-        for (CameraInfo d : mDataset) {
-            if (d.getIdx() != -9998)
-                ids.add(String.valueOf(d.getIdx()));
-        }
-        mCustomSorting = ids;
+        mCustomSorting = AdSlot.sortIds(mDataset, d -> d.getIdx());
     }
 
     @Override
@@ -297,13 +280,9 @@ public class CamerasAdapter extends RecyclerView.Adapter<CamerasAdapter.DataObje
             implements View.OnClickListener {
         TextView name;
         ImageView camera;
-        TemplateView adview;
-        RelativeLayout contentWrapper;
 
         public DataObjectHolder(View itemView) {
             super(itemView);
-            contentWrapper = itemView.findViewById(R.id.contentWrapper);
-            adview = itemView.findViewById(R.id.adview);
             name = itemView.findViewById(R.id.name);
             camera = itemView.findViewById(R.id.image);
             itemView.setOnClickListener(this);

@@ -63,8 +63,15 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
 
     @Override
     public void onDestroyView() {
+        if (mItemTouchHelper != null)
+            mItemTouchHelper.attachToRecyclerView(null);
         if (mAdapter != null)
             mAdapter.onDestroy();
+        // The view is recreated with a new RecyclerView: adapter, touch helper and views must be rebuilt for it.
+        mAdapter = null;
+        mItemTouchHelper = null;
+        mRecyclerView = null;
+        mSwipeRefreshLayout = null;
         super.onDestroyView();
     }
 

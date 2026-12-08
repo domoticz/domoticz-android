@@ -6,39 +6,34 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.AdLoader;
-import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.RequestConfiguration;
-import com.google.android.gms.ads.nativead.NativeAdOptions;
+import com.google.android.gms.ads.nativead.NativeAd;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.ads.NativeTemplateStyle;
-import nl.hnogames.domoticz.ads.TemplateView;
+import nl.hnogames.domoticz.ads.AdSlot;
+import nl.hnogames.domoticz.ads.NativeAdSlot;
+import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.PlanInfo;
 
 @SuppressWarnings("unused")
-public class PlansAdapter extends RecyclerView.Adapter<PlansAdapter.DataObjectHolder> implements ItemMoveAdapter {
+public class PlansAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
     public static List<String> mCustomSorting;
     private static onClickListener onClickListener;
     private final Context mContext;
     private final SharedPrefUtil mSharedPrefs;
     private ArrayList<PlanInfo> mDataset;
-    private boolean adLoaded = false;
+    private NativeAdSlot<NativeAd> adSlot;
+    private boolean destroyed = false;
 
     public PlansAdapter(ArrayList<PlanInfo> data, Context mContext) {
         super();
@@ -67,20 +62,21 @@ public class PlansAdapter extends RecyclerView.Adapter<PlansAdapter.DataObjectHo
         ArrayList<PlanInfo> customdata = new ArrayList<>();
         if (mSharedPrefs.enableCustomSorting() && mCustomSorting != null) {
             PlanInfo adView = null;
+            for (PlanInfo d : data) {
+                if (AdSlot.isAd(d.getIdx()))
+                    adView = d;
+            }
             for (String s : mCustomSorting) {
                 for (PlanInfo d : data) {
-                    if (s.equals(String.valueOf(d.getIdx())) && d.getIdx() != MainActivity.ADS_IDX)
+                    if (s.equals(String.valueOf(d.getIdx())) && !AdSlot.isAd(d.getIdx()))
                         customdata.add(d);
-                    if (d.getIdx() == MainActivity.ADS_IDX)
-                        adView = d;
                 }
             }
             for (PlanInfo d : data) {
-                if (!customdata.contains(d) && d.getIdx() != MainActivity.ADS_IDX)
+                if (!customdata.contains(d) && !AdSlot.isAd(d.getIdx()))
                     customdata.add(d);
             }
-            if (adView != null && customdata != null && customdata.size() > 0)
-                customdata.add(1, adView);
+            customdata = AdSlot.reinsertAfterSort(customdata, adView);
         } else
             customdata = data;
         return customdata;
@@ -91,11 +87,56 @@ public class PlansAdapter extends RecyclerView.Adapter<PlansAdapter.DataObjectHo
     }
 
     public void onDestroy() {
+        destroyed = true;
         SaveSorting();
+        if (adSlot != null)
+            adSlot.destroy();
+    }
+
+    private void bindAd(NativeAdViewHolder holder) {
+        if (destroyed)
+            return;
+        if (adSlot == null) {
+            adSlot = NativeAdSlot.create(mContext, this::notifyAdChanged);
+        }
+        adSlot.onBind();
+        holder.bind(adSlot.getAd());
+        adSlot.onBound();
+    }
+
+    private void notifyAdChanged() {
+        if (destroyed || mDataset == null)
+            return;
+        for (int i = 0; i < mDataset.size(); i++) {
+            if (AdSlot.isAd(mDataset.get(i).getIdx())) {
+                notifyItemChanged(i, AdSlot.PAYLOAD_AD_CHANGED);
+                return;
+            }
+        }
     }
 
     @Override
-    public DataObjectHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+    public int getItemViewType(int position) {
+        if (mDataset != null && position < mDataset.size()
+                && AdSlot.isAd(mDataset.get(position).getIdx()))
+            return AdSlot.VIEW_TYPE_AD;
+        return super.getItemViewType(position);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder viewHolder, int position, @NonNull List<Object> payloads) {
+        if (viewHolder instanceof NativeAdViewHolder && payloads.contains(AdSlot.PAYLOAD_AD_CHANGED)) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        super.onBindViewHolder(viewHolder, position, payloads);
+    }
+
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        if (viewType == AdSlot.VIEW_TYPE_AD)
+            return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_native_ad, parent, false));
         View view;
         view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.plan_row, parent, false);
@@ -103,23 +144,16 @@ public class PlansAdapter extends RecyclerView.Adapter<PlansAdapter.DataObjectHo
     }
 
     @Override
-    public void onBindViewHolder(DataObjectHolder holder, int position) {
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder viewHolder, int position) {
+        if (viewHolder instanceof NativeAdViewHolder) {
+            bindAd((NativeAdViewHolder) viewHolder);
+            return;
+        }
+        final DataObjectHolder holder = (DataObjectHolder) viewHolder;
         try {
-            if (mDataset != null && mDataset.size() > 0) {
+            if (mDataset != null && position < mDataset.size()) {
                 PlanInfo plan = mDataset.get(position);
-                if (plan.getIdx() == MainActivity.ADS_IDX) {
-                    holder.contentWrapper.setVisibility(View.GONE);
-                    holder.iconRow.setVisibility(View.GONE);
-                    holder.name.setVisibility(View.GONE);
-                    holder.devices.setVisibility(View.GONE);
-                    setAdsLayout(holder);
-                } else {
-                    holder.itemView.setVisibility(View.VISIBLE);
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                    holder.adview.setVisibility(View.GONE);
-                    holder.iconRow.setVisibility(View.VISIBLE);
-                    holder.name.setVisibility(View.VISIBLE);
-                    holder.devices.setVisibility(View.VISIBLE);
+                if (!AdSlot.isAd(plan.getIdx())) {
                     String name = plan.getName();
                     holder.name.setText(name);
                     holder.iconRow.setAlpha(0.5f);
@@ -129,54 +163,6 @@ public class PlansAdapter extends RecyclerView.Adapter<PlansAdapter.DataObjectHo
                 }
             }
         } catch (Exception ex) {
-        }
-    }
-
-    /**
-     * Set the data for the ads row
-     *
-     * @param holder Holder to use
-     */
-    private void setAdsLayout(DataObjectHolder holder) {
-        try {
-            if (holder.adview == null)
-                return;
-            if (!adLoaded)
-                holder.adview.setVisibility(View.GONE);
-
-            List<String> testDevices = new ArrayList<>();
-            testDevices.add(AdRequest.DEVICE_ID_EMULATOR);
-            testDevices.add("0095CAF9DD12F33E5417335E1EC5FCAD");
-            RequestConfiguration requestConfiguration
-                    = new RequestConfiguration.Builder()
-                    .setTestDeviceIds(testDevices)
-                    .build();
-
-            MobileAds.initialize(mContext);
-            AdRequest adRequest = new AdRequest.Builder()
-                    .build();
-
-            AdLoader adLoader = new AdLoader.Builder(mContext, mContext.getString(R.string.ad_unit_id))
-                    .forNativeAd(unifiedNativeAd -> {
-                        NativeTemplateStyle styles = new NativeTemplateStyle.Builder().build();
-                        if (holder.adview != null) {
-                            holder.adview.setStyles(styles);
-                            holder.adview.setNativeAd(unifiedNativeAd);
-                            holder.adview.setVisibility(View.VISIBLE);
-                            adLoaded = true;
-                        }
-                    })
-                    .withAdListener(new AdListener() {
-                        @Override
-                        public void onAdFailedToLoad(LoadAdError errorCode) {
-                            if (holder.adview != null)
-                                holder.adview.setVisibility(View.GONE);
-                        }
-                    })
-                    .withNativeAdOptions(new NativeAdOptions.Builder().build())
-                    .build();
-            adLoader.loadAd(adRequest);
-        } catch (Exception ignored) {
         }
     }
 
@@ -214,12 +200,7 @@ public class PlansAdapter extends RecyclerView.Adapter<PlansAdapter.DataObjectHo
             }
         }
 
-        List<String> ids = new ArrayList<>();
-        for (PlanInfo d : mDataset) {
-            if (d.getIdx() != -9998)
-                ids.add(String.valueOf(d.getIdx()));
-        }
-        mCustomSorting = ids;
+        mCustomSorting = AdSlot.sortIds(mDataset, d -> d.getIdx());
     }
 
     @Override
@@ -243,13 +224,9 @@ public class PlansAdapter extends RecyclerView.Adapter<PlansAdapter.DataObjectHo
         TextView name;
         TextView devices;
         ImageView iconRow;
-        TemplateView adview;
-        RelativeLayout contentWrapper;
 
         public DataObjectHolder(View itemView) {
             super(itemView);
-            contentWrapper = itemView.findViewById(R.id.contentWrapper);
-            adview = itemView.findViewById(R.id.adview);
             name = itemView.findViewById(R.id.name);
             devices = itemView.findViewById(R.id.devices);
             iconRow = itemView.findViewById(R.id.rowIcon);
