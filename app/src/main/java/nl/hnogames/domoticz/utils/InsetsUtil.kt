@@ -179,6 +179,8 @@ object InsetsUtil {
      * In MainActivity the host never pads the bottom; the list is padded except while a fragment owns a
      * bottom bar (which applies the inset itself). Hosts that did not install [padHostedContent] and are
      * not MainActivity already pad their own bottom, so nothing is added.
+     *
+     * With several lists attached in a non-Main host, the last attached list wins the ownership.
      */
     @JvmStatic
     fun padBottomForHostedList(list: View?) {

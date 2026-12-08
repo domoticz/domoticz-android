@@ -111,7 +111,7 @@ public class ServerSettingsActivity extends AppCompatAssistActivity {
     public void onBackPressed() {
         if (addNew) {
             DialogFactory.confirm(this, R.string.dont_save_new_server, R.string.are_you_sure,
-                    R.string.yes, R.string.cancel, this::ServerCancel, null, true, android.R.drawable.ic_dialog_alert);
+                    R.string.yes, R.string.cancel, this::ServerCancel, null, true, R.drawable.error_outline_24px);
         } else
             super.onBackPressed();
     }

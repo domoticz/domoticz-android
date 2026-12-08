@@ -3,11 +3,13 @@ package nl.hnogames.domoticz.ui.dialog
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -15,6 +17,9 @@ import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -38,6 +43,14 @@ import java.util.function.Predicate
  * check [AlertDialog.isShowing] if it matters. A shown dialog is dismissed automatically when the
  * host activity (if it is a LifecycleOwner) is destroyed.
  *
+ * Threading: every method here (including the private safeShow) must be called on the main thread.
+ * Only [ProgressHandle] is thread-safe.
+ *
+ * The factory owns the dialog's OnShow and OnDismiss listeners (OnShow for button state, OnDismiss to
+ * unregister the lifecycle observer). Do not set your own on the returned dialog: it would replace ours
+ * (harmless for the lifecycle observer, which only acts on a showing dialog, but the factory's
+ * show-time setup would be lost); use the onCancel/onClose parameters instead.
+ *
  * `negative = null` (or 0 for the @StringRes overloads) leaves out the negative button.
  * [icon] (optional, @DrawableRes) is shown in the title area; 0 = none.
  */
@@ -56,6 +69,17 @@ object DialogFactory {
 
     private fun isGone(activity: Activity?) = activity != null && (activity.isFinishing || activity.isDestroyed)
 
+    /** Icon drawable tinted with colorOnSurfaceVariant of the dialog context, so it reads on any dialog surface. */
+    private fun tintedIcon(context: Context, @DrawableRes icon: Int): Drawable? {
+        val d = AppCompatResources.getDrawable(context, icon)?.mutate() ?: return null
+        val tv = TypedValue()
+        if (!context.theme.resolveAttribute(com.google.android.material.R.attr.colorOnSurfaceVariant, tv, true)) return d
+        val color = if (tv.resourceId != 0) ContextCompat.getColor(context, tv.resourceId) else tv.data
+        val wrapped = DrawableCompat.wrap(d).mutate()
+        DrawableCompat.setTint(wrapped, color)
+        return wrapped
+    }
+
     private fun onMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
     }
@@ -64,6 +88,7 @@ object DialogFactory {
      * Shows [dialog] unless the activity behind [context] is finishing/destroyed; swallows a BadTokenException
      * (window gone). While shown, an activity that is a LifecycleOwner dismisses it on ON_DESTROY.
      * [onShow] runs once the dialog is shown. Returns the dialog (unshown on failure).
+     * Main thread only. Overwrites the dialog's OnShow/OnDismiss listeners (see class docs).
      */
     private fun safeShow(dialog: AlertDialog, context: Context, onShow: (() -> Unit)? = null): AlertDialog {
         val activity = activityOf(context)
@@ -94,7 +119,7 @@ object DialogFactory {
         }
 
         fun dismiss() = onMain {
-            if (dialog.isShowing && !isGone(activity)) {
+            if (dialog.isShowing && activity?.isDestroyed != true) {
                 try {
                     dialog.dismiss()
                 } catch (e: IllegalArgumentException) {
@@ -125,7 +150,7 @@ object DialogFactory {
             .setMessage(message)
             .setCancelable(cancelable)
             .setPositiveButton(positive) { _, _ -> onConfirm?.run() }
-        if (icon != 0) builder.setIcon(icon)
+        if (icon != 0) builder.setIcon(tintedIcon(builder.context, icon))
         if (negative != null) builder.setNegativeButton(negative) { _, _ -> onCancel?.run() }
         if (onCancel != null) builder.setOnCancelListener { onCancel.run() }
         return safeShow(builder.create(), context)
@@ -185,7 +210,7 @@ object DialogFactory {
         val builder = MaterialAlertDialogBuilder(context)
             .setTitle(title)
             .setPositiveButton(positive) { _, _ -> onClose?.run() }
-        if (icon != 0) builder.setIcon(icon)
+        if (icon != 0) builder.setIcon(tintedIcon(builder.context, icon))
         if (onClose != null) builder.setOnCancelListener { onClose.run() }
         if (scrollable) {
             val view = LayoutInflater.from(builder.context).inflate(R.layout.dialog_message, null)
