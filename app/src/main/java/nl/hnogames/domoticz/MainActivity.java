@@ -211,14 +211,14 @@ public class MainActivity extends AppCompatAssistActivity {
         fromSettings = false;
 
         // applyWindowInsets ran inside setContentView, before toolbar and drawer existed: dispatch again
-        View insetsContent = findViewById(R.id.nested_scroll_view);
+        View insetsContent = findViewById(R.id.main);
         if (insetsContent != null) ViewCompat.requestApplyInsets(insetsContent);
     }
 
 
     /**
      * MainActivity layout: CoordinatorLayout with a collapsing AppBarLayout (handles the top inset itself),
-     * a NestedScrollView holding the fragments, a FAB anchored to the app bar, plus the materialdrawer.
+     * a FrameLayout (R.id.main) holding the fragments, which scroll themselves, a FAB anchored to the app bar, plus the materialdrawer.
      * <ul>
      * <li>Content gets the left/right cutout inset; the bottom inset is applied exactly once: by the
      * content when the fragment has no bottom bar, otherwise by the fragment's BottomNavigationView
@@ -234,13 +234,13 @@ public class MainActivity extends AppCompatAssistActivity {
         InsetsUtil.applyTopToAppBar(appBar);
         InsetsUtil.marginBottomForFab(findViewById(R.id.fabSort), false);
 
-        View content = findViewById(R.id.nested_scroll_view);
+        View content = findViewById(R.id.main);
         ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
             int bars = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
             Insets sides = insets.getInsets(bars);
             Insets withIme = insets.getInsets(bars | WindowInsetsCompat.Type.ime());
             lastBarInsets = sides;
-            ((androidx.core.widget.NestedScrollView) v).setClipToPadding(false);
+            ((ViewGroup) v).setClipToPadding(false);
             v.setPadding(sides.left, v.getPaddingTop(), sides.right, bottomBarOwner != null ? 0 : withIme.bottom);
             if (toolbar != null) {
                 toolbar.setPadding(sides.left, toolbar.getPaddingTop(), sides.right, toolbar.getPaddingBottom());
@@ -257,7 +257,7 @@ public class MainActivity extends AppCompatAssistActivity {
      */
     public void setBottomBarOwner(Fragment owner) {
         bottomBarOwner = owner;
-        View content = findViewById(R.id.nested_scroll_view);
+        View content = findViewById(R.id.main);
         if (content != null) ViewCompat.requestApplyInsets(content);
     }
 
