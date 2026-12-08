@@ -204,6 +204,9 @@ public class DomoticzWidget extends AppWidgetProvider {
 
     private static void populateWidgetData(Context context, RemoteViews views,
                                           WidgetRepository.WidgetData data, int widgetId) {
+        // Earlier builds dimmed off icons with setImageAlpha(128) and the host keeps that value on the
+        // view, so always reset it to opaque (device and scene widgets).
+        views.setInt(R.id.widget_icon, "setImageAlpha", 255);
         Log.d(TAG, "Populating widget data - Device: " + (data.deviceInfo != null) +
             ", IsScene: " + (data.config != null && data.config.isScene) +
             ", Config: " + (data.config != null ? data.config.entityName : "null"));
@@ -219,10 +222,13 @@ public class DomoticzWidget extends AppWidgetProvider {
 
             views.setTextViewText(R.id.widget_title, deviceName);
             views.setTextViewText(R.id.widget_status, deviceStatus);
-            // The widget background is dark and translucent in every theme, so the icon is always white.
-            // Rendered here because the host process cannot resolve the vector's theme-attribute tint.
+            // The widget background (widget_background.xml) is a 30-40% translucent black gradient, so the icon is
+            // always light: white when on, translucent white when off. Rendered here because the host process
+            // cannot resolve the vector's theme-attribute tint.
             android.graphics.Bitmap iconBitmap = DeviceIconBinder.renderTinted(context, deviceIcon,
-                0xFFFFFFFF, Math.round(48 * context.getResources().getDisplayMetrics().density));
+                androidx.core.content.ContextCompat.getColor(context,
+                    data.deviceInfo.getStatusBoolean() ? R.color.widget_icon_on : R.color.widget_icon_off),
+                Math.round(48 * context.getResources().getDisplayMetrics().density));
             if (iconBitmap != null)
                 views.setImageViewBitmap(R.id.widget_icon, iconBitmap);
             else

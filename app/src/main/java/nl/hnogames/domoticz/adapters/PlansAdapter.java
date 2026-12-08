@@ -156,7 +156,6 @@ public class PlansAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 if (!AdSlot.isAd(plan.getIdx())) {
                     String name = plan.getName();
                     holder.name.setText(name);
-                    holder.iconRow.setAlpha(0.5f);
                     int numberOfDevices = plan.getDevices();
                     String text = mContext.getResources().getQuantityString(R.plurals.devices, numberOfDevices, numberOfDevices);
                     holder.devices.setText(text);

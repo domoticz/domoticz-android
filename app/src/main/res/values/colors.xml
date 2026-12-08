@@ -81,4 +81,10 @@
 
     <color name="green_500">#259b24</color>
     <color name="grey_900">#212121</color>
+    <!-- Notification accent and large icon: device on / off -->
+    <color name="notification_state_on">#4CAF50</color>
+    <color name="notification_state_off">#9E9E9E</color>
+    <!-- Widget icon tint on the translucent dark widget background: device on / off -->
+    <color name="widget_icon_on">#FFFFFF</color>
+    <color name="widget_icon_off">#99FFFFFF</color>
 </resources>

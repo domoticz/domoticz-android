@@ -255,7 +255,7 @@ public class NotificationUtil {
             int size = Math.round(64 * context.getResources().getDisplayMetrics().density);
             int scaledSize = (int) (size * 0.7f);
             android.graphics.Bitmap glyph = DeviceIconBinder.renderTinted(context, deviceIconRes,
-                    device.getStatusBoolean() ? 0xFF4CAF50 : 0xFF9E9E9E, scaledSize);
+                    androidx.core.content.ContextCompat.getColor(context, device.getStatusBoolean() ? R.color.notification_state_on : R.color.notification_state_off), scaledSize);
             if (glyph != null) {
                 deviceIconBitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
                 android.graphics.Canvas canvas = new android.graphics.Canvas(deviceIconBitmap);
@@ -319,9 +319,9 @@ public class NotificationUtil {
 
         // Set color based on device state
         if (device.getStatusBoolean()) {
-            builder.setColor(0xFF4CAF50);  // Green for ON
+            builder.setColor(androidx.core.content.ContextCompat.getColor(context, R.color.notification_state_on));  // Green for ON
         } else {
-            builder.setColor(0xFF9E9E9E);  // Grey for OFF
+            builder.setColor(androidx.core.content.ContextCompat.getColor(context, R.color.notification_state_off));  // Grey for OFF
         }
 
         // Update channel to device-specific channel
