@@ -137,6 +137,8 @@ public class SetupServerSettings extends Fragment {
         btnManualSSID.setOnClickListener(v -> DialogFactory.input(requireContext(),
                 getString(R.string.welcome_ssid_button_prompt), getString(R.string.welcome_msg_no_ssid_found),
                 null, null, getString(R.string.ok), null, input -> {
+                    if (input == null || input.trim().isEmpty())
+                        return;
                     Set<String> ssidFromPrefs = newServer.getLocalServerSsid();
                     final ArrayList<String> ssidListFromPrefs = new ArrayList<>();
                     if (ssidFromPrefs != null) {

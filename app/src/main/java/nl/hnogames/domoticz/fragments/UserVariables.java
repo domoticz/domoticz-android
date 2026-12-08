@@ -137,7 +137,7 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
             refreshFragment();
             return;
         }
-        DialogFactory.input(mContext, getString(R.string.title_vars),
+        DialogFactory.input(mContext, mContext.getString(R.string.title_vars),
                 clickedVar.getName() + " -> " + clickedVar.getTypeValue(),
                 null, clickedVar.getValue(), getString(R.string.ok), null, input -> {
                     if (validateInput(input, clickedVar.getType())) {

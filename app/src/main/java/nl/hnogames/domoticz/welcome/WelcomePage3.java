@@ -120,6 +120,8 @@ public class WelcomePage3 extends Fragment {
         btnManualSSID.setOnClickListener(v -> DialogFactory.input(requireContext(),
                 getString(R.string.welcome_ssid_button_prompt), getString(R.string.welcome_msg_no_ssid_found),
                 null, null, getString(R.string.ok), null, input -> {
+                    if (input == null || input.trim().isEmpty())
+                        return;
                     Set<String> ssidFromPrefs = StaticHelper.getServerUtil(getContext()).getActiveServer().getLocalServerSsid();
                     final ArrayList<String> ssidListFromPrefs = new ArrayList<>();
                     if (ssidFromPrefs != null) {
