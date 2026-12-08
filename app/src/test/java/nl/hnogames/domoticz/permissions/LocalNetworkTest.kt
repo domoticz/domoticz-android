@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.permissions
 
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -94,5 +95,51 @@ class LocalNetworkTest {
             LocalNetwork.clock = old
             LocalNetwork.clearCache()
         }
+    }
+}
+
+class LocalNetworkResolveTest {
+    private val lan = InetAddress.getByAddress(byteArrayOf(192.toByte(), 168.toByte(), 1, 5))
+    private val pub = InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8))
+
+    @org.junit.Before
+    fun setUp() = LocalNetwork.clearCache()
+
+    @org.junit.After
+    fun tearDown() {
+        LocalNetwork.resolveHost = { InetAddress.getAllByName(it) }
+        LocalNetwork.clearCache()
+    }
+
+    @Test
+    fun resolvesAndCaches() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        LocalNetwork.resolveHost = { calls.incrementAndGet(); arrayOf(lan) }
+        assertTrue(LocalNetwork.isLocalHostResolved("https://nas.example.com"))
+        assertTrue(LocalNetwork.isLocalHostResolved("https://nas.example.com"))
+        assertEquals(1, calls.get())
+        assertTrue(LocalNetwork.isLocalHost("https://nas.example.com"))
+    }
+
+    @Test
+    fun publicAndFailure() {
+        LocalNetwork.resolveHost = { arrayOf(pub) }
+        assertFalse(LocalNetwork.isLocalHostResolved("a.example.com"))
+        LocalNetwork.resolveHost = { throw java.net.UnknownHostException() }
+        assertFalse(LocalNetwork.isLocalHostResolved("b.example.com"))
+    }
+
+    @Test
+    fun concurrentLookupsShareOneResolution() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val gate = java.util.concurrent.CountDownLatch(1)
+        LocalNetwork.resolveHost = { calls.incrementAndGet(); gate.await(); arrayOf(lan) }
+        val results = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val threads = (1..3).map { Thread { results.add(LocalNetwork.isLocalHostResolved("c.example.com")) }.apply { start() } }
+        Thread.sleep(300)
+        gate.countDown()
+        threads.forEach { it.join(3000) }
+        assertEquals(1, calls.get())
+        assertEquals(listOf(true, true, true), results.toList())
     }
 }

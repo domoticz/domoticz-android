@@ -41,10 +41,17 @@ object LocalNetwork {
         val hosts = listOf(server.getLocalServerUrl(), server.getRemoteServerUrl()).mapNotNull { hostOf(it) }.distinct()
         val main = Handler(Looper.getMainLooper())
         val done = AtomicBoolean(false)
-        val finish = { result: Boolean -> if (done.compareAndSet(false, true)) callback.accept(result) }
+        var timeout: Runnable? = null
+        val finish = { result: Boolean ->
+            if (done.compareAndSet(false, true)) {
+                timeout?.let { main.removeCallbacks(it) }
+                callback.accept(result)
+            }
+        }
         if (hosts.isEmpty()) return finish(false)
         val remaining = AtomicInteger(hosts.size)
-        main.postDelayed({ finish(false) }, RESOLVE_TIMEOUT_MS)
+        timeout = Runnable { finish(false) }
+        main.postDelayed(timeout, RESOLVE_TIMEOUT_MS)
         for (host in hosts) {
             lookup(host).whenComplete { local, _ ->
                 main.post {
@@ -82,6 +89,11 @@ object LocalNetwork {
     @Volatile
     internal var clock: () -> Long = System::currentTimeMillis
 
+    /** Injectable for tests. */
+    @JvmField
+    @Volatile
+    internal var resolveHost: (String) -> Array<InetAddress> = { InetAddress.getAllByName(it) }
+
     /** A cached answer that has not expired, or null. */
     internal fun cached(host: String): Boolean? {
         val e = resolveCache[host] ?: return null
@@ -108,7 +120,7 @@ object LocalNetwork {
             resolver.execute {
                 var local = false
                 try {
-                    local = InetAddress.getAllByName(host).any { isLocalAddress(it.address) }
+                    local = resolveHost(host).any { isLocalAddress(it.address) }
                     cachePut(host, local, success = true)
                 } catch (e: Exception) {
                     cachePut(host, false, success = false)
