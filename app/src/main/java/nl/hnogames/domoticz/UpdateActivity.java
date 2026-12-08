@@ -223,7 +223,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
     }
 
     private void updateServer() {
-        if (!mSharedPrefs.isDebugEnabled() && !StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this).isUpdateAvailable())
+        if (!mSharedPrefs.isDebugEnabled() && !isUpdateAvailable())
             return; // no request is sent, so no progress either
 
         // inline progress instead of a blocking dialog
@@ -262,7 +262,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
                                     if (msg != null && msg.contains("Time"))
                                         showSnackbar("Your system is updating at this moment");
                                     else
-                                        onUpdateFailed(attempt, "Could not update the domoticz server via the script " + msg);
+                                        onUpdateFailed(attempt, "Could not update the domoticz server via the script " + (msg != null ? msg : getString(R.string.update_not_started_unknown_error)));
                                 }
                             });
                         }
@@ -279,7 +279,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
 
             @Override
             public void onError(Exception error) {
-                onUpdateFailed(attempt, "Could not download the update " + (error != null ? error.getMessage() : null));
+                onUpdateFailed(attempt, "Could not download the update " + (error != null && error.getMessage() != null ? error.getMessage() : getString(R.string.update_not_started_unknown_error)));
             }
         });
     }
@@ -343,14 +343,17 @@ public class UpdateActivity extends AppCompatAssistActivity {
         refreshData();
     }
 
+    private boolean isUpdateAvailable() {
+        if (StaticHelper.getServerUtil(getApplicationContext()) == null
+                || StaticHelper.getServerUtil(getApplicationContext()).getActiveServer() == null)
+            return false;
+        ServerUpdateInfo info = StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this);
+        return info != null && info.isUpdateAvailable();
+    }
+
     private void applyButtonState() {
         if (buttonUpdateServer == null) return;
-        boolean available = false;
-        if (StaticHelper.getServerUtil(getApplicationContext()) != null
-                && StaticHelper.getServerUtil(getApplicationContext()).getActiveServer() != null) {
-            ServerUpdateInfo info = StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this);
-            available = info != null && info.isUpdateAvailable();
-        }
+        boolean available = isUpdateAvailable();
         buttonUpdateServer.setEnabled(UpdateState.startMillis == 0 && (available || mSharedPrefs.isDebugEnabled()));
     }
 
@@ -369,10 +372,12 @@ public class UpdateActivity extends AppCompatAssistActivity {
     protected void onDestroy() {
         if (updateTimer != null)
             updateTimer.cancel();
-        if (UpdateState.current != null && UpdateState.current.get() == this)
+        boolean wasLive = UpdateState.current != null && UpdateState.current.get() == this;
+        if (wasLive)
             UpdateState.current = null;
-        // Really leaving: forget the attempt. A configuration change keeps it (and any pending failure).
-        if (isFinishing() && !isChangingConfigurations())
+        // Really leaving: forget the attempt, but only if this is still the live instance.
+        // A configuration change keeps it (and any pending failure).
+        if (wasLive && isFinishing() && !isChangingConfigurations())
             UpdateState.clear();
         super.onDestroy();
     }
