@@ -15,6 +15,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.lang.ref.WeakReference;
+
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -44,8 +46,19 @@ public class UpdateActivity extends AppCompatAssistActivity {
     private TextView updateSummary;
     private SharedPrefUtil mSharedPrefs;
     private Toolbar toolbar;
-    private long updateStartMillis = 0; // 0 = no update in progress
     private static final String STATE_UPDATE_START = "update_start_millis";
+
+    /**
+     * Update state that outlives the Activity instance, so callbacks that fire after a
+     * rotation are seen by the recreated activity. All access is on the main thread.
+     * Limitation: after process death only the start time (saved instance state) is
+     * restored; an earlier failure is unknown then and a success dialog may follow.
+     */
+    private static final class UpdateState {
+        static long startMillis = 0; // 0 = no update in progress
+        static boolean failed = false;
+        static WeakReference<UpdateActivity> current = null;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,26 +77,30 @@ public class UpdateActivity extends AppCompatAssistActivity {
             getSupportActionBar().setHomeButtonEnabled(true);
         }
 
-        if (savedInstanceState != null)
-            updateStartMillis = savedInstanceState.getLong(STATE_UPDATE_START, 0);
+        UpdateState.current = new WeakReference<>(this);
+        // A failure known in this process takes priority over a restored start time.
+        if (!UpdateState.failed && UpdateState.startMillis == 0 && savedInstanceState != null)
+            UpdateState.startMillis = savedInstanceState.getLong(STATE_UPDATE_START, 0);
 
         initViews();
-        if (updateStartMillis > 0)
+        if (UpdateState.failed)
+            handleUpdateFailed(null);
+        else if (UpdateState.startMillis > 0)
             resumeUpdateProgress();
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putLong(STATE_UPDATE_START, updateStartMillis);
+        outState.putLong(STATE_UPDATE_START, UpdateState.startMillis);
     }
 
     private void resumeUpdateProgress() {
         long total = SERVER_UPDATE_TIME * 60 * 1000L;
-        long elapsed = System.currentTimeMillis() - updateStartMillis;
+        long elapsed = System.currentTimeMillis() - UpdateState.startMillis;
         if (elapsed < 0) elapsed = 0;
         if (elapsed >= total) {
-            updateStartMillis = 0;
+            UpdateState.startMillis = 0;
             showMessageUpdateSuccess();
             refreshData();
             return;
@@ -134,11 +151,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
                             showServerUpdateWarningDialog();
                         }
                     });
-                    if (!StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(UpdateActivity.this).isUpdateAvailable()
-                            && !mSharedPrefs.isDebugEnabled())
-                        buttonUpdateServer.setEnabled(false);
-                    if (updateStartMillis > 0)
-                        buttonUpdateServer.setEnabled(false);
+                    applyButtonState();
                 }
             }
 
@@ -174,8 +187,8 @@ public class UpdateActivity extends AppCompatAssistActivity {
 
     private void updateServer() {
         // inline progress instead of a blocking dialog
-        updateStartMillis = System.currentTimeMillis();
-        if (buttonUpdateServer != null) buttonUpdateServer.setEnabled(false);
+        UpdateState.failed = false;
+        UpdateState.startMillis = System.currentTimeMillis();
         startUpdateTimer(SERVER_UPDATE_TIME * 60 * 1000L, 0);
 
         if (mSharedPrefs.isDebugEnabled() || StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this).isUpdateAvailable()) {
@@ -194,10 +207,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
                                         if (updateSuccess)
                                             showSnackbar("Your system is updating at this moment");
                                         else {
-                                            showSnackbar(getString(R.string.update_not_started_unknown_error));
-                                            hideUpdateProgress();
-                                            showMessageUpdateFailed();
-                                            refreshData();
+                                            onUpdateFailed(getString(R.string.update_not_started_unknown_error));
                                         }
                                     }
 
@@ -206,10 +216,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
                                         if (error.getMessage().contains("Time"))
                                             showSnackbar("Your system is updating at this moment");
                                         else {
-                                            showSnackbar("Could not update the domoticz server via the script " + error.getMessage());
-                                            hideUpdateProgress();
-                                            showMessageUpdateFailed();
-                                            refreshData();
+                                            onUpdateFailed("Could not update the domoticz server via the script " + error.getMessage());
                                         }
                                     }
                                 });
@@ -217,26 +224,17 @@ public class UpdateActivity extends AppCompatAssistActivity {
 
                             @Override
                             public void onError(Exception error) {
-                                showSnackbar(getString(R.string.update_server_downloadNotReady1));
-                                hideUpdateProgress();
-                                showMessageUpdateFailed();
-                                refreshData();
+                                onUpdateFailed(getString(R.string.update_server_downloadNotReady1));
                             }
                         });
                     } else {
-                        showSnackbar(getString(R.string.update_not_started_unknown_error));
-                        hideUpdateProgress();
-                        showMessageUpdateFailed();
-                        refreshData();
+                        onUpdateFailed(getString(R.string.update_not_started_unknown_error));
                     }
                 }
 
                 @Override
                 public void onError(Exception error) {
-                    showSnackbar("Could not download the update " + error.getMessage());
-                    hideUpdateProgress();
-                    showMessageUpdateFailed();
-                    refreshData();
+                    onUpdateFailed("Could not download the update " + error.getMessage());
                 }
             });
         }
@@ -253,17 +251,18 @@ public class UpdateActivity extends AppCompatAssistActivity {
                 + getString(R.string.please_wait_while_server_updated)
                 + UsefulBits.newLine()
                 + getString(R.string.this_take_minutes));
-        if (buttonUpdateServer != null) buttonUpdateServer.setEnabled(false);
+        applyButtonState();
 
         updateTimer = new CountDownTimer(remainingMillis, 1000) {
 
             @Override
             public void onTick(long millisUntilFinished) {
-                updateProgress.setProgress((int) ((System.currentTimeMillis() - updateStartMillis) / 1000));
+                updateProgress.setProgress((int) ((System.currentTimeMillis() - UpdateState.startMillis) / 1000));
             }
 
             @Override
             public void onFinish() {
+                if (UpdateState.failed) return; // failure takes priority
                 hideUpdateProgress();
                 showMessageUpdateSuccess();
                 refreshData();
@@ -272,19 +271,54 @@ public class UpdateActivity extends AppCompatAssistActivity {
         updateTimer.start();
     }
 
+    /**
+     * Called from the update callbacks, which may belong to a destroyed activity instance.
+     * Records the failure in the shared state and notifies the live activity, if any.
+     */
+    private void onUpdateFailed(String errorMessage) {
+        UpdateState.failed = true;
+        UpdateState.startMillis = 0;
+        UpdateActivity live = UpdateState.current != null ? UpdateState.current.get() : null;
+        // If no live activity exists, the next onCreate picks up the pending failure.
+        if (live != null && !live.isFinishing() && !live.isDestroyed())
+            live.handleUpdateFailed(errorMessage);
+    }
+
+    private void handleUpdateFailed(String errorMessage) {
+        UpdateState.failed = false; // consumed
+        if (errorMessage != null) showSnackbar(errorMessage);
+        hideUpdateProgress();
+        showMessageUpdateFailed();
+        refreshData();
+    }
+
+    private void applyButtonState() {
+        if (buttonUpdateServer == null) return;
+        boolean available = false;
+        if (StaticHelper.getServerUtil(getApplicationContext()) != null
+                && StaticHelper.getServerUtil(getApplicationContext()).getActiveServer() != null) {
+            ServerUpdateInfo info = StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerUpdateInfo(this);
+            available = info != null && info.isUpdateAvailable();
+        }
+        buttonUpdateServer.setEnabled(UpdateState.startMillis == 0 && (available || mSharedPrefs.isDebugEnabled()));
+    }
+
     private void hideUpdateProgress() {
-        updateStartMillis = 0;
+        UpdateState.startMillis = 0;
         if (updateTimer != null) {
             updateTimer.cancel();
             updateTimer = null;
         }
         updateProgressPanel.setVisibility(View.GONE);
+        applyButtonState();
     }
 
     @Override
     protected void onDestroy() {
         if (updateTimer != null)
             updateTimer.cancel();
+        if (UpdateState.current != null && UpdateState.current.get() == this)
+            UpdateState.current = null;
         super.onDestroy();
     }
 
@@ -320,8 +354,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
 
                 StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().setServerUpdateInfo(UpdateActivity.this, serverUpdateInfo);
                 StaticHelper.getServerUtil(getApplicationContext()).saveDomoticzServers(false);
-                if (updateStartMillis > 0) buttonUpdateServer.setEnabled(false);
-                else if (!mSharedPrefs.isDebugEnabled()) buttonUpdateServer.setEnabled(haveUpdate);
+                applyButtonState();
 
                 if (haveUpdate) {
                     updateServerVersionValue.setText(serverUpdateInfo.getUpdateRevisionNumber());
@@ -379,6 +412,7 @@ public class UpdateActivity extends AppCompatAssistActivity {
     }
 
     private void showSnackbar(String message) {
+        if (isFinishing() || isDestroyed()) return;
         CoordinatorLayout fragmentCoordinatorLayout = findViewById(R.id.coordinatorLayout);
         if (fragmentCoordinatorLayout != null) {
             UsefulBits.showSnackbar(this, fragmentCoordinatorLayout, message, Snackbar.LENGTH_LONG);
