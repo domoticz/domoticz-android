@@ -676,7 +676,7 @@ public class MainActivity extends AppCompatAssistActivity {
             initTalkBack();
             applyLanguage();
 
-            GetDomoticzAuthAndConfig();
+            startAuthAndConfig();
             if (!fromSettings && mSharedPrefs.isStartupSecurityEnabled()) {
                 biometricPrompt.authenticate(promptInfo);
             }
@@ -686,6 +686,57 @@ public class MainActivity extends AppCompatAssistActivity {
             startActivityForResult(welcomeWizard, iWelcomeResultCode);
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         }
+    }
+
+    private boolean localNetworkStartPending = false;
+    private Boolean localNetworkWasUsable = null;
+
+    /** On Android 17+ a LAN server needs the local network permission before the first request. */
+    private void startAuthAndConfig() {
+        localNetworkWasUsable = nl.hnogames.domoticz.permissions.PermissionGate.isUsable(this, Feature.LOCAL_NETWORK);
+        if (Build.VERSION.SDK_INT < 37 || localNetworkWasUsable || LocalNetwork.askedThisSession) {
+            GetDomoticzAuthAndConfig();
+            return;
+        }
+        localNetworkStartPending = true;
+        LocalNetwork.usesLocalNetworkAsync(StaticHelper.getServerUtil(this).getActiveServer(), needed -> {
+            if (isFinishing() || isDestroyed())
+                return;
+            if (needed && !LocalNetwork.askedThisSession) {
+                LocalNetwork.askedThisSession = true;
+                permissionManager.request(Feature.LOCAL_NETWORK);
+            } else {
+                localNetworkStartPending = false;
+                GetDomoticzAuthAndConfig();
+            }
+        });
+    }
+
+    /** The local network permission became usable after the first requests may have failed: load again. */
+    private void onLocalNetworkUsable() {
+        if (Boolean.TRUE.equals(localNetworkWasUsable))
+            return;
+        localNetworkWasUsable = true;
+        if (!mSharedPrefs.isWelcomeWizardSuccess())
+            return;
+        configException = null;
+        mConfigInfo = null;
+        ShowLoading();
+        GetDomoticzAuthAndConfig();
+    }
+
+    private void showPausedNotice() {
+        String pausedNotice = nl.hnogames.domoticz.permissions.PermissionReconciler.consumePausedNotice(this);
+        if (pausedNotice == null || frameLayout == null)
+            return;
+        // Post: the drawer and the fragment transaction have to be done, or the snackbar is detached again
+        frameLayout.post(() -> {
+            if (isFinishing() || isDestroyed())
+                return;
+            Snackbar.make(frameLayout, pausedNotice, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.perm_fix, v -> startActivity(new Intent(this, nl.hnogames.domoticz.permissions.PermissionsSettingsActivity.class)))
+                    .show();
+        });
     }
 
     private void GetDomoticzAuthAndConfig() {
@@ -703,6 +754,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     public void onError(Exception error) {
                         configException = error;
                         addFragment(true);
+                        showPausedNotice();
                     }
                 });
             }
@@ -711,6 +763,7 @@ public class MainActivity extends AppCompatAssistActivity {
             public void onError(Exception error) {
                 configException = error;
                 addFragment(true);
+                showPausedNotice();
             }
         });
     }
@@ -719,6 +772,7 @@ public class MainActivity extends AppCompatAssistActivity {
         drawNavigationMenu(mConfigInfo);
         if (!fromShortcut)
             addFragment(false);
+        showPausedNotice();
         setupMobileDevice();
         setScheduledTasks();
 
@@ -753,6 +807,7 @@ public class MainActivity extends AppCompatAssistActivity {
                         configException = error;
                         if (!fromShortcut)
                             addFragment(true);
+                        showPausedNotice();
                     }
                 }, mConfigInfo);
             }
@@ -1712,14 +1767,12 @@ public class MainActivity extends AppCompatAssistActivity {
             startRecognition();
         }
         setupAutoRefresh();
-        checkLocalNetworkPermission();
-        nl.hnogames.domoticz.permissions.PermissionReconciler.onResume(this);
-        String pausedNotice = nl.hnogames.domoticz.permissions.PermissionReconciler.consumePausedNotice(this);
-        if (pausedNotice != null && frameLayout != null) {
-            Snackbar.make(frameLayout, pausedNotice, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.perm_fix, v -> startActivity(new Intent(this, nl.hnogames.domoticz.permissions.PermissionsSettingsActivity.class)))
-                    .show();
+        if (!localNetworkStartPending) {
+            checkLocalNetworkPermission();
+            if (localNetworkWasUsable != null && nl.hnogames.domoticz.permissions.PermissionGate.isUsable(this, Feature.LOCAL_NETWORK))
+                onLocalNetworkUsable();
         }
+        nl.hnogames.domoticz.permissions.PermissionReconciler.onResume(this);
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.
@@ -1805,6 +1858,16 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void onPermissionResult(Feature feature, boolean granted) {
+        if (feature == Feature.LOCAL_NETWORK) {
+            if (localNetworkStartPending) {
+                localNetworkStartPending = false;
+                localNetworkWasUsable = granted;
+                GetDomoticzAuthAndConfig();
+            } else if (granted) {
+                onLocalNetworkUsable();
+            }
+            return;
+        }
         if (!granted)
             return;
         if (feature == Feature.QR_SCAN)
