@@ -807,6 +807,7 @@
         and configure various devices like: Lights, Switches, various sensors/meters like
         Temperature, Rain, Wind, UV, Electra, Gas, Water and much more. Notifications/Alerts can
         be sent to any mobile device.</string>
+    <string name="credits_material_symbols">Icons: Material Symbols by Google, licensed under the Apache License, Version 2.0 (https://github.com/google/material-design-icons).</string>
     <string name="welcome_msg_connectionDataIncomplete">Connection data incomplete or empty</string>
     <string name="welcome_msg_connectionDataIncompleteName">Please fill in a name.</string>
     <string name="welcome_msg_connectionDataInvalid">URL should not start with http</string>

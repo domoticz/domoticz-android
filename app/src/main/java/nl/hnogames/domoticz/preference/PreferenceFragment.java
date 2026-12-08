@@ -1018,7 +1018,9 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         androidx.preference.Preference about = findPreference("info_about");
         if (about != null)
             about.setOnPreferenceClickListener(preference -> {
-                DialogFactory.message(mContext, R.string.info_about, R.string.welcome_info_domoticz,
+                DialogFactory.message(mContext, R.string.info_about,
+                        mContext.getString(R.string.welcome_info_domoticz) + UsefulBits.newLine() + UsefulBits.newLine()
+                                + mContext.getString(R.string.credits_material_symbols),
                         android.R.string.ok, null, true);
                 return true;
             });
