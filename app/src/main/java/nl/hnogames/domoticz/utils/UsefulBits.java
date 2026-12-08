@@ -44,6 +44,7 @@ import java.util.Locale;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.app.AppController;
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.service.TaskService;
@@ -582,12 +583,10 @@ public class UsefulBits {
 
                     @Override
                     public void onCompleted(@NonNull StoreTransaction storeTransaction, @NonNull CustomerInfo customerInfo) {
-                        if (customerInfo.getEntitlements().get("premium").isActive()) {
-                            AppController.IsPremiumEnabled = true;
-                        }
+                        EntitlementRepository.onPurchaseCompleted(customerInfo);
 
                         if (listener != null)
-                            listener.OnDone(AppController.IsPremiumEnabled);
+                            listener.OnDone(EntitlementRepository.isPremium());
                     }
                 }
         );

@@ -26,8 +26,6 @@ import com.android.volley.toolbox.Volley;
 import com.google.android.gms.analytics.GoogleAnalytics;
 import com.google.android.gms.analytics.Tracker;
 import com.revenuecat.purchases.CustomerInfo;
-import com.revenuecat.purchases.EntitlementInfo;
-import com.revenuecat.purchases.EntitlementInfos;
 import com.revenuecat.purchases.Offerings;
 import com.revenuecat.purchases.Purchases;
 import com.revenuecat.purchases.PurchasesConfiguration;
@@ -58,6 +56,7 @@ import de.duenndns.ssl.MemorizingTrustManager;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.containers.BeaconInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
@@ -116,16 +115,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     private static void HandleCustomerInfo(@NonNull CustomerInfo customerInfo) {
         customer = customerInfo;
-        EntitlementInfos entitlements = customerInfo.getEntitlements();
-
-        if (!BuildConfig.NEW_VERSION)
-            IsPremiumEnabled = true;
-        else {
-            EntitlementInfo premium = entitlements.get("premium");
-            if (premium != null && premium.isActive()) {
-                IsPremiumEnabled = true;
-            }
-        }
+        EntitlementRepository.onCustomerInfo(customerInfo);
     }
 
     @Override
