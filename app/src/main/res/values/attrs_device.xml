@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Device hue roles, resolved per theme. Alert maps to colorErrorContainer / colorOnErrorContainer, neutral to colorPrimaryContainer. -->
+    <attr name="dzLightContainer" format="color" />
+    <attr name="dzOnLightContainer" format="color" />
+    <attr name="dzHeatContainer" format="color" />
+    <attr name="dzOnHeatContainer" format="color" />
+    <attr name="dzCoolContainer" format="color" />
+    <attr name="dzOnCoolContainer" format="color" />
+    <attr name="dzWaterContainer" format="color" />
+    <attr name="dzOnWaterContainer" format="color" />
+    <attr name="dzOkContainer" format="color" />
+    <attr name="dzOnOkContainer" format="color" />
+    <attr name="dzAlertContainer" format="color" />
+    <attr name="dzOnAlertContainer" format="color" />
+</resources>

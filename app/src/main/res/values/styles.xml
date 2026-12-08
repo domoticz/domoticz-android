@@ -3,6 +3,18 @@
 
     <!-- Shared items of the light/dark app themes. Only the colour items live in the themes themselves. -->
     <style name="Base.AppTheme.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="dzLightContainer">@color/dz_tone_light_light_container</item>
+        <item name="dzOnLightContainer">@color/dz_tone_light_light_on_container</item>
+        <item name="dzHeatContainer">@color/dz_tone_light_heat_container</item>
+        <item name="dzOnHeatContainer">@color/dz_tone_light_heat_on_container</item>
+        <item name="dzCoolContainer">@color/dz_tone_light_cool_container</item>
+        <item name="dzOnCoolContainer">@color/dz_tone_light_cool_on_container</item>
+        <item name="dzWaterContainer">@color/dz_tone_light_water_container</item>
+        <item name="dzOnWaterContainer">@color/dz_tone_light_water_on_container</item>
+        <item name="dzOkContainer">@color/dz_tone_light_ok_container</item>
+        <item name="dzOnOkContainer">@color/dz_tone_light_ok_on_container</item>
+        <item name="dzAlertContainer">?attr/colorErrorContainer</item>
+        <item name="dzOnAlertContainer">?attr/colorOnErrorContainer</item>
         <item name="elevationOverlayEnabled">false</item>
         <item name="materialCardViewStyle">@style/AppTheme.Card</item>
         <item name="sliderStyle">@style/AppTheme.Slider</item>
@@ -46,6 +58,18 @@
     </style>
 
     <style name="Base.AppTheme.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="dzLightContainer">@color/dz_tone_night_light_container</item>
+        <item name="dzOnLightContainer">@color/dz_tone_night_light_on_container</item>
+        <item name="dzHeatContainer">@color/dz_tone_night_heat_container</item>
+        <item name="dzOnHeatContainer">@color/dz_tone_night_heat_on_container</item>
+        <item name="dzCoolContainer">@color/dz_tone_night_cool_container</item>
+        <item name="dzOnCoolContainer">@color/dz_tone_night_cool_on_container</item>
+        <item name="dzWaterContainer">@color/dz_tone_night_water_container</item>
+        <item name="dzOnWaterContainer">@color/dz_tone_night_water_on_container</item>
+        <item name="dzOkContainer">@color/dz_tone_night_ok_container</item>
+        <item name="dzOnOkContainer">@color/dz_tone_night_ok_on_container</item>
+        <item name="dzAlertContainer">?attr/colorErrorContainer</item>
+        <item name="dzOnAlertContainer">?attr/colorOnErrorContainer</item>
         <item name="elevationOverlayEnabled">false</item>
         <item name="materialCardViewStyle">@style/AppTheme.Card</item>
         <item name="sliderStyle">@style/AppTheme.Slider</item>
@@ -85,6 +109,18 @@
 
     <!-- Card and screen tones of the day/night base (light here, dark in values-night): card = colorSurfaceContainerLowest (light) / colorSurfaceContainerHigh (dark), screen = colorSurfaceContainer (light) / colorSurface (dark) -->
     <style name="Base.AppTheme.DayNightTones" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="dzLightContainer">@color/dz_light_container</item>
+        <item name="dzOnLightContainer">@color/dz_light_on_container</item>
+        <item name="dzHeatContainer">@color/dz_heat_container</item>
+        <item name="dzOnHeatContainer">@color/dz_heat_on_container</item>
+        <item name="dzCoolContainer">@color/dz_cool_container</item>
+        <item name="dzOnCoolContainer">@color/dz_cool_on_container</item>
+        <item name="dzWaterContainer">@color/dz_water_container</item>
+        <item name="dzOnWaterContainer">@color/dz_water_on_container</item>
+        <item name="dzOkContainer">@color/dz_ok_container</item>
+        <item name="dzOnOkContainer">@color/dz_ok_on_container</item>
+        <item name="dzAlertContainer">?attr/colorErrorContainer</item>
+        <item name="dzOnAlertContainer">?attr/colorOnErrorContainer</item>
         <item name="recyclerBackground">?attr/colorSurfaceContainer</item>
         <item name="listviewRowBackground">?attr/colorSurfaceContainerLowest</item>
     </style>

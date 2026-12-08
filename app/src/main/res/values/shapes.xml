@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Device card -->
+    <style name="ShapeAppearance.Dz.Card" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/device_card_corner</item>
+    </style>
+
+    <!-- Device icon cell: circle -->
+    <style name="ShapeAppearance.Dz.IconCell" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!-- Bottom sheet: 28dp top corners (same geometry as AppTheme.ShapeAppearance.BottomSheet) -->
+    <style name="ShapeAppearance.Dz.BottomSheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+</resources>

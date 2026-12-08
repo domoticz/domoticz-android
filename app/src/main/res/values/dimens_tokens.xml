@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing scale -->
+    <dimen name="space_xs">4dp</dimen>
+    <dimen name="space_s">8dp</dimen>
+    <dimen name="space_m">12dp</dimen>
+    <dimen name="space_l">16dp</dimen>
+    <dimen name="space_xl">24dp</dimen>
+
+    <!-- Device card geometry -->
+    <dimen name="device_tile_height">112dp</dimen>
+    <dimen name="device_tile_min_width">168dp</dimen>
+    <dimen name="device_row_min_height">72dp</dimen>
+    <dimen name="device_icon_cell">40dp</dimen>
+    <dimen name="device_badge">16dp</dimen>
+    <dimen name="device_card_corner">24dp</dimen>
+    <dimen name="device_card_padding">16dp</dimen>
+</resources>

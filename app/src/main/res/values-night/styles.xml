@@ -1,5 +1,17 @@
 <resources>
     <style name="Base.AppTheme.DayNightTones" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="dzLightContainer">@color/dz_light_container</item>
+        <item name="dzOnLightContainer">@color/dz_light_on_container</item>
+        <item name="dzHeatContainer">@color/dz_heat_container</item>
+        <item name="dzOnHeatContainer">@color/dz_heat_on_container</item>
+        <item name="dzCoolContainer">@color/dz_cool_container</item>
+        <item name="dzOnCoolContainer">@color/dz_cool_on_container</item>
+        <item name="dzWaterContainer">@color/dz_water_container</item>
+        <item name="dzOnWaterContainer">@color/dz_water_on_container</item>
+        <item name="dzOkContainer">@color/dz_ok_container</item>
+        <item name="dzOnOkContainer">@color/dz_ok_on_container</item>
+        <item name="dzAlertContainer">?attr/colorErrorContainer</item>
+        <item name="dzOnAlertContainer">?attr/colorOnErrorContainer</item>
         <item name="recyclerBackground">?attr/colorSurface</item>
         <item name="listviewRowBackground">?attr/colorSurfaceContainerHigh</item>
     </style>

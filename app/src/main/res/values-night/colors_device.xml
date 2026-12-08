@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Night tones for the day/night base theme (container tone 30, on-container tone 90) -->
+    <color name="dz_light_container">@color/dz_tone_night_light_container</color>
+    <color name="dz_light_on_container">@color/dz_tone_night_light_on_container</color>
+    <color name="dz_heat_container">@color/dz_tone_night_heat_container</color>
+    <color name="dz_heat_on_container">@color/dz_tone_night_heat_on_container</color>
+    <color name="dz_cool_container">@color/dz_tone_night_cool_container</color>
+    <color name="dz_cool_on_container">@color/dz_tone_night_cool_on_container</color>
+    <color name="dz_water_container">@color/dz_tone_night_water_container</color>
+    <color name="dz_water_on_container">@color/dz_tone_night_water_on_container</color>
+    <color name="dz_ok_container">@color/dz_tone_night_ok_container</color>
+    <color name="dz_ok_on_container">@color/dz_tone_night_ok_on_container</color>
+</resources>

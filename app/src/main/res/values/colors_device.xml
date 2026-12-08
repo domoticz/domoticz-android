@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Device hue roles (container / on-container). Tones precomputed offline with material-color-utilities
+         (HCT, hue of the seed, chroma min(seed, 48)): light = tone 90 / tone 10, night = tone 30 / tone 90.
+         Seeds: amber FFC107, deep orange FF5722, light blue 03A9F4, blue 2196F3, green 4CAF50. -->
+
+    <!-- Fixed light tones: used by the light base theme -->
+    <color name="dz_tone_light_light_container">#FFDF9E</color>
+    <color name="dz_tone_light_light_on_container">#261A00</color>
+    <color name="dz_tone_light_heat_container">#FFDBD1</color>
+    <color name="dz_tone_light_heat_on_container">#3B0900</color>
+    <color name="dz_tone_light_cool_container">#CAE6FF</color>
+    <color name="dz_tone_light_cool_on_container">#001E30</color>
+    <color name="dz_tone_light_water_container">#D1E4FF</color>
+    <color name="dz_tone_light_water_on_container">#001D36</color>
+    <color name="dz_tone_light_ok_container">#AAF5A3</color>
+    <color name="dz_tone_light_ok_on_container">#002204</color>
+
+    <!-- Fixed night tones: used by the dark base theme -->
+    <color name="dz_tone_night_light_container">#5B4300</color>
+    <color name="dz_tone_night_light_on_container">#FFDF9E</color>
+    <color name="dz_tone_night_heat_container">#7C2D15</color>
+    <color name="dz_tone_night_heat_on_container">#FFDBD1</color>
+    <color name="dz_tone_night_cool_container">#004B70</color>
+    <color name="dz_tone_night_cool_on_container">#CAE6FF</color>
+    <color name="dz_tone_night_water_container">#00497D</color>
+    <color name="dz_tone_night_water_on_container">#D1E4FF</color>
+    <color name="dz_tone_night_ok_container">#065315</color>
+    <color name="dz_tone_night_ok_on_container">#AAF5A3</color>
+
+    <!-- Follow the system day/night: light here, night in values-night. Used by the day/night base theme. -->
+    <color name="dz_light_container">@color/dz_tone_light_light_container</color>
+    <color name="dz_light_on_container">@color/dz_tone_light_light_on_container</color>
+    <color name="dz_heat_container">@color/dz_tone_light_heat_container</color>
+    <color name="dz_heat_on_container">@color/dz_tone_light_heat_on_container</color>
+    <color name="dz_cool_container">@color/dz_tone_light_cool_container</color>
+    <color name="dz_cool_on_container">@color/dz_tone_light_cool_on_container</color>
+    <color name="dz_water_container">@color/dz_tone_light_water_container</color>
+    <color name="dz_water_on_container">@color/dz_tone_light_water_on_container</color>
+    <color name="dz_ok_container">@color/dz_tone_light_ok_container</color>
+    <color name="dz_ok_on_container">@color/dz_tone_light_ok_on_container</color>
+</resources>
