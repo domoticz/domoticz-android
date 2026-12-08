@@ -204,14 +204,10 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
 
     private void showSelectorDialog(final NFCInfo nfcInfo, DevicesInfo selector) {
         final ArrayList<String> levelNames = selector.getLevelNames();
-        new MaterialDialog.Builder(this)
-                .title(R.string.selector_value)
-                .items(levelNames)
-                .itemsCallback((dialog, view, which, text) -> {
-                    nfcInfo.setValue(String.valueOf(text));
-                    updateNFC(nfcInfo);
-                })
-                .show();
+        DialogFactory.list(this, getString(R.string.selector_value), new ArrayList<CharSequence>(levelNames), which -> {
+            nfcInfo.setValue(String.valueOf(levelNames.get(which)));
+            updateNFC(nfcInfo);
+        });
     }
 
     public void updateNFC(NFCInfo nfcInfo) {

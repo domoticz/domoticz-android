@@ -2,7 +2,6 @@
 package nl.hnogames.domoticz;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -13,7 +12,6 @@ import android.widget.ListView;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
@@ -119,12 +117,8 @@ public class WifiSettingsActivity extends AppCompatAssistActivity implements Wif
                     return;
                 }
 
-                CharSequence[] items = wifiDevices.toArray(new CharSequence[wifiDevices.size()]);
-                new AlertDialog.Builder(this)
-                        .setSingleChoiceItems(items, 0, null)
-                        .setPositiveButton(R.string.ok, (dialog, whichButton) -> {
-                            dialog.dismiss();
-                            int position = ((AlertDialog) dialog).getListView().getCheckedItemPosition();
+                DialogFactory.singleChoice(this, null, new ArrayList<CharSequence>(wifiDevices), 0,
+                        getString(R.string.ok), null, position -> {
                             final String SSID = wifiDevices.get(position);
                             boolean newTagFound = true;
                             if (WifiList != null && WifiList.size() > 0) {
@@ -145,8 +139,7 @@ public class WifiSettingsActivity extends AppCompatAssistActivity implements Wif
                             } else {
                                 UsefulBits.showSnackbar(WifiSettingsActivity.this, coordinatorLayout, R.string.wifi_exists, Snackbar.LENGTH_SHORT);
                             }
-                        })
-                        .show();
+                        });
         }
     }
 
@@ -231,14 +224,10 @@ public class WifiSettingsActivity extends AppCompatAssistActivity implements Wif
 
     private void showSelectorDialog(final WifiInfo WifiInfo, DevicesInfo selector) {
         final ArrayList<String> levelNames = selector.getLevelNames();
-        new MaterialDialog.Builder(this)
-                .title(R.string.selector_value)
-                .items(levelNames)
-                .itemsCallback((dialog, view, which, text) -> {
-                    WifiInfo.setValue(String.valueOf(text));
-                    updateWifi(WifiInfo);
-                })
-                .show();
+        DialogFactory.list(this, getString(R.string.selector_value), new ArrayList<CharSequence>(levelNames), which -> {
+            WifiInfo.setValue(String.valueOf(levelNames.get(which)));
+            updateWifi(WifiInfo);
+        });
     }
 
     public void updateWifi(WifiInfo WifiInfo) {

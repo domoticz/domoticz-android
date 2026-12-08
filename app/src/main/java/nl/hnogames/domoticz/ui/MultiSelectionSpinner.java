@@ -1,7 +1,6 @@
 
 package nl.hnogames.domoticz.ui;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnMultiChoiceClickListener;
@@ -9,6 +8,8 @@ import android.util.AttributeSet;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
 import android.widget.SpinnerAdapter;
+
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -67,10 +68,9 @@ public class MultiSelectionSpinner extends Spinner implements OnMultiChoiceClick
 
     @Override
     public boolean performClick() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-        builder.setMultiChoiceItems(_items, mSelection, this);
-        builder.setTitle(title);
-        builder.show();
+        if (_items == null || mSelection == null) return true;
+        DialogFactory.multiChoiceLive(getContext(), title, java.util.Arrays.<CharSequence>asList(_items), mSelection,
+                (which, isChecked) -> onClick(null, which, isChecked));
         return true;
     }
 

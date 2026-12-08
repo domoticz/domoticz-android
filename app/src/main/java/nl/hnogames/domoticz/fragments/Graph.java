@@ -27,7 +27,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.github.mikephil.charting.charts.LineChart;
 import com.github.mikephil.charting.components.LimitLine;
 import com.github.mikephil.charting.components.XAxis;
@@ -50,6 +49,7 @@ import java.util.List;
 import java.util.Locale;
 
 import nl.hnogames.domoticz.GraphActivity;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.ui.GraphMarkerView;
@@ -1302,17 +1302,18 @@ public class Graph extends BaseGraphFragment {
             String[] items = new String[lineLabels.size()];
             lineLabels.toArray(items);
 
-            new MaterialDialog.Builder(context)
-                    .title(context.getString(R.string.filter))
-                    .items(items)
-                    .itemsCallbackMultiChoice(selectedFilters, (dialog, which, text) -> {
+            DialogFactory.multiChoice(context, context.getString(R.string.filter),
+                    java.util.Arrays.<CharSequence>asList(items),
+                    DialogFactory.toChecked(items.length, selectedFilters),
+                    context.getString(R.string.ok), context.getString(R.string.cancel), checked -> {
+                        Integer[] which = DialogFactory.checkedIndices(checked);
                         selectedFilters = which;
                         enableFilters = true;
 
-                        if (text != null && text.length > 0) {
+                        if (which.length > 0) {
                             filterLabels = new ArrayList<>();
-                            for (CharSequence c : text)
-                                filterLabels.add((String) c);
+                            for (Integer w : which)
+                                filterLabels.add(items[w]);
 
                             LineData columnData = generateData(root);
                             if (columnData != null) {
@@ -1327,11 +1328,7 @@ public class Graph extends BaseGraphFragment {
                             enableFilters = false;
                             Toast.makeText(context, context.getString(R.string.filter_graph_empty), Toast.LENGTH_SHORT).show();
                         }
-                        return true;
-                    })
-                    .positiveText(R.string.ok)
-                    .negativeText(R.string.cancel)
-                    .show();
+                    });
             return true;
         }
         /*

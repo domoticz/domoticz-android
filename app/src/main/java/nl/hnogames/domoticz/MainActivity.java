@@ -35,7 +35,6 @@ import androidx.fragment.app.FragmentTransaction;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.github.zagum.speechrecognitionview.RecognitionProgressView;
 import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapter;
 import com.google.android.gms.ads.AdRequest;
@@ -69,6 +68,7 @@ import java.util.concurrent.Executors;
 
 import hotchemi.android.rate.AppRate;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.LocalNetwork;
 import nl.hnogames.domoticz.permissions.PermissionGate;
@@ -1638,12 +1638,10 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     public void showServerDialog() {
-        String[] serverNames = new String[StaticHelper.getServerUtil(this).getServerList().size()];
         int count = 0;
         int selectionId = -1;
 
         for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList()) {
-            serverNames[count] = s.getServerName();
             if (StaticHelper.getServerUtil(this).getActiveServer() != null &&
                     StaticHelper.getServerUtil(this).getActiveServer().getServerName().equals(s.getServerName()))
                 selectionId = count;
@@ -1651,11 +1649,13 @@ public class MainActivity extends AppCompatAssistActivity {
         }
 
         //show dialog with servers
-        new MaterialDialog.Builder(this)
-                .title(R.string.choose_server)
-                .items(serverNames)
-                .itemsCallbackSingleChoice(selectionId, (dialog, itemView, which, text) -> {
+        final java.util.List<CharSequence> serverItems = new java.util.ArrayList<>();
+        for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList())
+            serverItems.add(s.getServerName());
+        DialogFactory.singleChoice(this, getString(R.string.choose_server), serverItems, selectionId,
+                getString(R.string.ok), null, which -> {
                     try {
+                        CharSequence text = serverItems.get(which);
                         for (ServerInfo s : StaticHelper.getServerUtil(MainActivity.this).getEnabledServerList()) {
                             if (s.getServerName() != null && s.getServerName().contentEquals(text)) {
                                 String message = String.format(getString(R.string.switch_to_server), s.getServerName());
@@ -1667,12 +1667,9 @@ public class MainActivity extends AppCompatAssistActivity {
                                 MainActivity.this.recreate();
                             }
                         }
-                        return false;
                     } catch (Exception ex) {
-                        return false;
                     }
-                })
-                .show();
+                });
     }
 
     /**

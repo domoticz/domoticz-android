@@ -29,6 +29,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
+import java.util.function.BiConsumer
 import java.util.function.Consumer
 import java.util.function.IntConsumer
 import java.util.function.Predicate
@@ -285,6 +286,60 @@ object DialogFactory {
         val dialog = builder.create()
         return safeShow(dialog, context) { dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = selected >= 0 }
     }
+
+    /**
+     * Radio list with an immediate pick: tapping an entry reports its index and closes the dialog, no
+     * buttons. [checked] (-1 for none) only marks the current entry.
+     */
+    @JvmStatic
+    fun singleChoiceImmediate(
+        context: Context,
+        title: CharSequence?,
+        items: List<CharSequence>,
+        checked: Int,
+        onSelect: IntConsumer,
+    ): AlertDialog = safeShow(
+        MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setSingleChoiceItems(items.toTypedArray(), checked) { dialog, which ->
+                dialog.dismiss()
+                onSelect.accept(which)
+            }
+            .create(),
+        context,
+    )
+
+    /**
+     * Checkbox list without buttons: every toggle is reported at once through [onToggle] (index, checked);
+     * the dialog closes on back / outside tap. [checked] is the initial state.
+     */
+    @JvmStatic
+    fun multiChoiceLive(
+        context: Context,
+        title: CharSequence?,
+        items: List<CharSequence>,
+        checked: BooleanArray,
+        onToggle: BiConsumer<Int, Boolean>,
+    ): AlertDialog = safeShow(
+        MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setMultiChoiceItems(items.toTypedArray(), checked.copyOf()) { _, which, isChecked -> onToggle.accept(which, isChecked) }
+            .create(),
+        context,
+    )
+
+    /** [size] flags with the given [indices] set (null = none); out-of-range indices are ignored. */
+    @JvmStatic
+    fun toChecked(size: Int, indices: Array<Int>?): BooleanArray {
+        val checked = BooleanArray(size)
+        indices?.forEach { if (it in 0 until size) checked[it] = true }
+        return checked
+    }
+
+    /** Indices of the set flags, in ascending order (empty array if none). */
+    @JvmStatic
+    fun checkedIndices(checked: BooleanArray): Array<Int> =
+        checked.indices.filter { checked[it] }.toTypedArray()
 
     /** Checkbox list; [checked] is the initial state, the final state is reported on positive. */
     @JvmStatic

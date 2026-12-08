@@ -194,17 +194,10 @@ public class QRCodeSettingsActivity extends AppCompatAssistActivity implements Q
 
     private void showSelectorDialog(final QRCodeInfo qrcodeInfo, DevicesInfo selector) {
         final ArrayList<String> levelNames = selector.getLevelNames();
-        new MaterialDialog.Builder(this)
-                .title(R.string.selector_value)
-                .items(levelNames)
-                .itemsCallback(new MaterialDialog.ListCallback() {
-                    @Override
-                    public void onSelection(MaterialDialog dialog, View view, int which, CharSequence text) {
-                        qrcodeInfo.setValue(String.valueOf(text));
-                        updateQRCode(qrcodeInfo);
-                    }
-                })
-                .show();
+        DialogFactory.list(this, getString(R.string.selector_value), new ArrayList<CharSequence>(levelNames), which -> {
+            qrcodeInfo.setValue(String.valueOf(levelNames.get(which)));
+            updateQRCode(qrcodeInfo);
+        });
     }
 
     public void updateQRCode(QRCodeInfo qrcodeInfo) {

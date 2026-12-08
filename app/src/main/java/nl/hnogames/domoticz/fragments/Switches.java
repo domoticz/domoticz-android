@@ -21,7 +21,6 @@ import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.ItemTouchHelper;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.common.reflect.TypeToken;
 import com.skydoves.colorpickerview.ColorPickerDialog;
@@ -32,6 +31,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import nl.hnogames.domoticz.MainActivity;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.SwitchesAdapter;
 import nl.hnogames.domoticz.app.AppController;
@@ -666,10 +666,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onStateButtonClick(final DevicesInfo device, int itemsRes, final int[] stateIds) {
-        new MaterialDialog.Builder(mContext)
-                .title(R.string.choose_status)
-                .items(itemsRes)
-                .itemsCallback((dialog, view, which, text) -> {
+        DialogFactory.list(mContext, getString(R.string.choose_status),
+                java.util.Arrays.<CharSequence>asList(mContext.getResources().getStringArray(itemsRes)), which -> {
                     if (device.isProtected()) {
                         PasswordDialog passwordDialog = new PasswordDialog(
                                 mContext, StaticHelper.getDomoticz(mContext));
@@ -686,23 +684,22 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                         });
                     } else
                         setState(device, stateIds[which], null);
-                })
-                .show();
+                });
     }
 
     @Override
     public void onSelectorDimmerClick(final DevicesInfo device, final String[] levelNames) {
-        new MaterialDialog.Builder(mContext)
-                .title(R.string.choose_status)
-                .items(levelNames)
-                .itemsCallback((dialog, view, which, text) -> {
+        int current = device.getLevel() / 10;
+        DialogFactory.singleChoiceImmediate(mContext, getString(R.string.choose_status),
+                java.util.Arrays.<CharSequence>asList(levelNames),
+                current >= 0 && current < levelNames.length ? current : -1, which -> {
+                    String text = levelNames[which];
                     for (int i = 0; i < levelNames.length; i++) {
                         if (levelNames[i].equals(text)) {
                             onDimmerChange(device, i * 10, true);
                         }
                     }
-                })
-                .show();
+                });
     }
 
     @Override

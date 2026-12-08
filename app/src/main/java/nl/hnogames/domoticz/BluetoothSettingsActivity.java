@@ -2,7 +2,6 @@
 package nl.hnogames.domoticz;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.os.Bundle;
@@ -13,7 +12,6 @@ import android.widget.ListView;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
@@ -93,16 +91,12 @@ public class BluetoothSettingsActivity extends AppCompatAssistActivity implement
         final List<String> bluetoothDevices = new ArrayList<>();
         for (BluetoothDevice bt : pairedDevices)
             bluetoothDevices.add(bt.getName());
-        CharSequence[] items = bluetoothDevices.toArray(new CharSequence[bluetoothDevices.size()]);
-        if (items == null || items.length <= 0) {
+        if (bluetoothDevices.isEmpty()) {
             UsefulBits.showSnackbar(BluetoothSettingsActivity.this, coordinatorLayout, R.string.bluetooth_turned_off, Snackbar.LENGTH_SHORT);
             return;
         }
-        new AlertDialog.Builder(this)
-                .setSingleChoiceItems(items, 0, null)
-                .setPositiveButton(R.string.ok, (dialog, whichButton) -> {
-                    dialog.dismiss();
-                    int position = ((AlertDialog) dialog).getListView().getCheckedItemPosition();
+        DialogFactory.singleChoice(this, null, new ArrayList<CharSequence>(bluetoothDevices), 0,
+                getString(R.string.ok), null, position -> {
                     final String Bluetooth_ID = bluetoothDevices.get(position);
 
                     boolean newTagFound = true;
@@ -124,8 +118,7 @@ public class BluetoothSettingsActivity extends AppCompatAssistActivity implement
                     } else {
                         UsefulBits.showSnackbar(BluetoothSettingsActivity.this, coordinatorLayout, R.string.bluetooth_exists, Snackbar.LENGTH_SHORT);
                     }
-                })
-                .show();
+                });
     }
 
     private void createListView() {
@@ -209,14 +202,10 @@ public class BluetoothSettingsActivity extends AppCompatAssistActivity implement
 
     private void showSelectorDialog(final BluetoothInfo BluetoothInfo, DevicesInfo selector) {
         final ArrayList<String> levelNames = selector.getLevelNames();
-        new MaterialDialog.Builder(this)
-                .title(R.string.selector_value)
-                .items(levelNames)
-                .itemsCallback((dialog, view, which, text) -> {
-                    BluetoothInfo.setValue(String.valueOf(text));
-                    updateBluetooth(BluetoothInfo);
-                })
-                .show();
+        DialogFactory.list(this, getString(R.string.selector_value), new ArrayList<CharSequence>(levelNames), which -> {
+            BluetoothInfo.setValue(String.valueOf(levelNames.get(which)));
+            updateBluetooth(BluetoothInfo);
+        });
     }
 
     public void updateBluetooth(BluetoothInfo BluetoothInfo) {

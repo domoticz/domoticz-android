@@ -199,17 +199,10 @@ public class BeaconSettingsActivity extends AppCompatAssistActivity implements B
 
     private void showSelectorDialog(final BeaconInfo BeaconInfo, DevicesInfo selector) {
         final ArrayList<String> levelNames = selector.getLevelNames();
-        new MaterialDialog.Builder(this)
-                .title(R.string.selector_value)
-                .items(levelNames)
-                .itemsCallback(new MaterialDialog.ListCallback() {
-                    @Override
-                    public void onSelection(MaterialDialog dialog, View view, int which, CharSequence text) {
-                        BeaconInfo.setValue(String.valueOf(text));
-                        updateBeacon(BeaconInfo);
-                    }
-                })
-                .show();
+        DialogFactory.list(this, getString(R.string.selector_value), new ArrayList<CharSequence>(levelNames), which -> {
+            BeaconInfo.setValue(String.valueOf(levelNames.get(which)));
+            updateBeacon(BeaconInfo);
+        });
     }
 
     public void updateBeacon(BeaconInfo BeaconInfo) {

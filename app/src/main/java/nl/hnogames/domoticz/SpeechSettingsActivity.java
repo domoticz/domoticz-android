@@ -204,17 +204,10 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
 
     private void showSelectorDialog(final SpeechInfo SpeechInfo, DevicesInfo selector) {
         final ArrayList<String> levelNames = selector.getLevelNames();
-        new MaterialDialog.Builder(this)
-                .title(R.string.selector_value)
-                .items(levelNames)
-                .itemsCallback(new MaterialDialog.ListCallback() {
-                    @Override
-                    public void onSelection(MaterialDialog dialog, View view, int which, CharSequence text) {
-                        SpeechInfo.setValue(String.valueOf(text));
-                        updateSpeech(SpeechInfo);
-                    }
-                })
-                .show();
+        DialogFactory.list(this, getString(R.string.selector_value), new ArrayList<CharSequence>(levelNames), which -> {
+            SpeechInfo.setValue(String.valueOf(levelNames.get(which)));
+            updateSpeech(SpeechInfo);
+        });
     }
 
     public void updateSpeech(SpeechInfo SpeechInfo) {

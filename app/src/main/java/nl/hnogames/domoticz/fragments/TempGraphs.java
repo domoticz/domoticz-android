@@ -16,7 +16,6 @@ import android.widget.Toast;
 
 import androidx.core.util.Pair;
 
-import com.afollestad.materialdialogs.MaterialDialog;
 import com.github.mikephil.charting.charts.LineChart;
 import com.github.mikephil.charting.components.XAxis;
 import com.github.mikephil.charting.data.Entry;
@@ -37,6 +36,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.ui.GraphMarkerView;
 import nl.hnogames.domoticz.utils.MaterialColorPalette;
@@ -125,15 +125,16 @@ public class TempGraphs extends BaseGraphFragment {
             items[1] = getString(R.string.set_point);
             items[2] = getString(R.string.humidity);
             items[3] = getString(R.string.barometer);
-            new MaterialDialog.Builder(context)
-                    .title(context.getString(R.string.filter))
-                    .items(items)
-                    .itemsCallbackMultiChoice(selectedFilters, (dialog, which, text) -> {
+            DialogFactory.multiChoice(context, context.getString(R.string.filter),
+                    java.util.Arrays.<CharSequence>asList(items),
+                    DialogFactory.toChecked(items.length, selectedFilters),
+                    context.getString(R.string.ok), context.getString(R.string.cancel), checked -> {
+                        Integer[] which = DialogFactory.checkedIndices(checked);
                         selectedFilters = which;
-                        if (text != null && text.length > 0) {
+                        if (which.length > 0) {
                             graphTemp = false;
-                            for (CharSequence c : text) {
-                                String name = String.valueOf(c);
+                            for (Integer w : which) {
+                                String name = items[w];
                                 if (name.equals(getString(R.string.temperature)))
                                     graphTemp = true;
                                 if (name.equals(getString(R.string.set_point)))
@@ -146,11 +147,7 @@ public class TempGraphs extends BaseGraphFragment {
                             LoadData();
                         } else
                             Toast.makeText(context, context.getString(R.string.filter_graph_empty), Toast.LENGTH_SHORT).show();
-                        return true;
-                    })
-                    .positiveText(R.string.ok)
-                    .negativeText(R.string.cancel)
-                    .show();
+                    });
         } catch (Exception ex) {
         }
     }
@@ -167,19 +164,15 @@ public class TempGraphs extends BaseGraphFragment {
                 for (int i = 0; i < mTempInfos.size(); i++)
                     items[i] = mTempInfos.get(i).getName();
 
-                new MaterialDialog.Builder(context)
-                        .title(context.getString(R.string.filter_devices))
-                        .items(items)
-                        .itemsCallbackMultiChoice(selectedDevices, (dialog, which, text) -> {
-                            selectedDevices = which;
+                DialogFactory.multiChoice(context, context.getString(R.string.filter_devices),
+                        java.util.Arrays.<CharSequence>asList(items),
+                        DialogFactory.toChecked(items.length, selectedDevices),
+                        context.getString(R.string.ok), context.getString(R.string.cancel), checked -> {
+                            selectedDevices = DialogFactory.checkedIndices(checked);
                             LoadData();
                             if (selectedFilters == null)
                                 GetTypes();
-                            return true;
-                        })
-                        .positiveText(R.string.ok)
-                        .negativeText(R.string.cancel)
-                        .show();
+                        });
             }
 
             @Override

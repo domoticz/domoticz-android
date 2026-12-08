@@ -200,16 +200,12 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
 
     private void showSelectorDialog(final LocationInfo selectedLocation, DevicesInfo selector) {
         final ArrayList<String> levelNames = selector.getLevelNames();
-        new MaterialDialog.Builder(this)
-                .title(R.string.selector_value)
-                .items(levelNames)
-                .itemsCallback((dialog, view, which, text) -> {
-                    selectedLocation.setValue(String.valueOf(text));
-                    mSharedPrefs.updateLocation(selectedLocation);
-                    adapter.data = mSharedPrefs.getLocations();
-                    adapter.notifyDataSetChanged();
-                })
-                .show();
+        DialogFactory.list(this, getString(R.string.selector_value), new ArrayList<CharSequence>(levelNames), which -> {
+            selectedLocation.setValue(String.valueOf(levelNames.get(which)));
+            mSharedPrefs.updateLocation(selectedLocation);
+            adapter.data = mSharedPrefs.getLocations();
+            adapter.notifyDataSetChanged();
+        });
     }
 
     private void createListView() {
