@@ -29,6 +29,7 @@ import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
 
+import nl.hnogames.domoticz.ads.AdSpanSizeLookup;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.PlanActivity;
 import nl.hnogames.domoticz.R;
@@ -200,6 +201,7 @@ public class DomoticzDashboardFragment extends Fragment {
                 mLayoutManager = new GridLayoutManager(getContext(), showAsList ? 1 : 2);
                 Log.d("orientationchanged", "Event: GridLayoutManager span 2");
             }
+            AdSpanSizeLookup.install(mLayoutManager, gridView);
             gridView.setLayoutManager(mLayoutManager);
         } catch (Exception ignored) {
         }

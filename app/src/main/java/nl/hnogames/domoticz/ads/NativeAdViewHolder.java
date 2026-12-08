@@ -5,6 +5,7 @@ import android.view.ViewGroup;
 
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.StaggeredGridLayoutManager;
 
 import com.google.android.gms.ads.nativead.NativeAd;
 
@@ -20,6 +21,9 @@ public class NativeAdViewHolder extends RecyclerView.ViewHolder {
         super(itemView);
         adView = itemView.findViewById(R.id.adview);
         ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) itemView.getLayoutParams();
+        // In a StaggeredGridLayoutManager the ad takes the whole row too (grid managers use AdSpanSizeLookup).
+        if (lp instanceof StaggeredGridLayoutManager.LayoutParams)
+            ((StaggeredGridLayoutManager.LayoutParams) lp).setFullSpan(true);
         marginLeft = lp.leftMargin;
         marginTop = lp.topMargin;
         marginRight = lp.rightMargin;

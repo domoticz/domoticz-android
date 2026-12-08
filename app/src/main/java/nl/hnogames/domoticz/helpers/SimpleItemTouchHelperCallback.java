@@ -43,6 +43,13 @@ public class SimpleItemTouchHelperCallback extends Callback {
     }
 
     @Override
+    public boolean canDropOver(@NotNull RecyclerView recyclerView, @NotNull RecyclerView.ViewHolder current,
+                               @NotNull RecyclerView.ViewHolder target) {
+        // Dragging over the ad must not displace it.
+        return target.getItemViewType() != AdSlot.VIEW_TYPE_AD;
+    }
+
+    @Override
     public boolean onMove(RecyclerView recyclerView, RecyclerView.ViewHolder source,
                           RecyclerView.ViewHolder target) {
         dragFrom = source.getAdapterPosition();

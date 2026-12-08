@@ -5,7 +5,11 @@ object AdSlot {
     /** Idx of the fake item that stands for the ad. */
     const val ADS_IDX = -9998
 
-    /** Adapter view type reserved for the ad item (distinct from the existing row types). */
+    /**
+     * Adapter view type reserved for the ad item (distinct from the existing row types).
+     * No collision with EasyHeaderFooterAdapter 3.0.0: it uses Integer.MIN_VALUE and MIN_VALUE+1 for header and
+     * footer and passes every other inner view type through unchanged.
+     */
     const val VIEW_TYPE_AD = 1000
 
     /** Payload for notifyItemChanged on the ad row: reuses the holder, so no change animation. */
