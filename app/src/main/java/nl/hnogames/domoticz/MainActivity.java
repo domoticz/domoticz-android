@@ -154,6 +154,7 @@ public class MainActivity extends AppCompatAssistActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
+        localNetworkStartPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LOCAL_NETWORK_PENDING, false);
 
         configException = null;
         try {
@@ -690,10 +691,24 @@ public class MainActivity extends AppCompatAssistActivity {
 
     private boolean localNetworkStartPending = false;
     private Boolean localNetworkWasUsable = null;
+    private static final String STATE_LOCAL_NETWORK_PENDING = "localNetworkStartPending";
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
+        outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);
+    }
 
     /** On Android 17+ a LAN server needs the local network permission before the first request. */
     private void startAuthAndConfig() {
         localNetworkWasUsable = nl.hnogames.domoticz.permissions.PermissionGate.isUsable(this, Feature.LOCAL_NETWORK);
+        if (localNetworkStartPending) {
+            // Recreated while the permission sheet is showing: its result listener starts the load, once
+            if (!localNetworkWasUsable)
+                return;
+            localNetworkStartPending = false;
+        }
         if (Build.VERSION.SDK_INT < 37 || localNetworkWasUsable || LocalNetwork.askedThisSession) {
             GetDomoticzAuthAndConfig();
             return;
@@ -721,17 +736,23 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         configException = null;
         mConfigInfo = null;
-        ShowLoading();
+        // A shortcut launch keeps its target fragment: FinishedGettingConfig/the error path do not add a
+        // fragment when fromShortcut, so showing Loading here would never be replaced.
+        if (!fromShortcut)
+            ShowLoading();
         GetDomoticzAuthAndConfig();
     }
 
     private void showPausedNotice() {
-        String pausedNotice = nl.hnogames.domoticz.permissions.PermissionReconciler.consumePausedNotice(this);
-        if (pausedNotice == null || frameLayout == null)
+        if (frameLayout == null)
             return;
         // Post: the drawer and the fragment transaction have to be done, or the snackbar is detached again
         frameLayout.post(() -> {
             if (isFinishing() || isDestroyed())
+                return;
+            // Consume only now, so a notice that could not be shown is kept for the next screen
+            String pausedNotice = nl.hnogames.domoticz.permissions.PermissionReconciler.consumePausedNotice(this);
+            if (pausedNotice == null)
                 return;
             Snackbar.make(frameLayout, pausedNotice, Snackbar.LENGTH_LONG)
                     .setAction(R.string.perm_fix, v -> startActivity(new Intent(this, nl.hnogames.domoticz.permissions.PermissionsSettingsActivity.class)))
@@ -1769,8 +1790,13 @@ public class MainActivity extends AppCompatAssistActivity {
         setupAutoRefresh();
         if (!localNetworkStartPending) {
             checkLocalNetworkPermission();
-            if (localNetworkWasUsable != null && nl.hnogames.domoticz.permissions.PermissionGate.isUsable(this, Feature.LOCAL_NETWORK))
-                onLocalNetworkUsable();
+            if (localNetworkWasUsable != null) {
+                // Track revokes too, so a re-grant reloads. A reload does not pause this activity, so no loop.
+                if (nl.hnogames.domoticz.permissions.PermissionGate.isUsable(this, Feature.LOCAL_NETWORK))
+                    onLocalNetworkUsable();
+                else
+                    localNetworkWasUsable = false;
+            }
         }
         nl.hnogames.domoticz.permissions.PermissionReconciler.onResume(this);
 

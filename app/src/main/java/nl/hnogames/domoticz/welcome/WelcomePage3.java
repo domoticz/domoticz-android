@@ -117,9 +117,9 @@ public class WelcomePage3 extends Fragment {
         CheckBox cbShowPasswordLocal = v.findViewById(R.id.showpasswordlocal);
         Button btnManualSSID = v.findViewById(R.id.set_ssid);
 
-        btnManualSSID.setOnClickListener(v -> DialogFactory.password(requireContext(),
+        btnManualSSID.setOnClickListener(v -> DialogFactory.input(requireContext(),
                 getString(R.string.welcome_ssid_button_prompt), getString(R.string.welcome_msg_no_ssid_found),
-                null, getString(R.string.ok), null, input -> {
+                null, null, getString(R.string.ok), null, input -> {
                     Set<String> ssidFromPrefs = StaticHelper.getServerUtil(getContext()).getActiveServer().getLocalServerSsid();
                     final ArrayList<String> ssidListFromPrefs = new ArrayList<>();
                     if (ssidFromPrefs != null) {
