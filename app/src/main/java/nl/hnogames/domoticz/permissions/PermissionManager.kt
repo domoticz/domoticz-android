@@ -90,6 +90,9 @@ class PermissionManager private constructor(
         advance(afterSystem = false)
     }
 
+    /** True when no sheet or system dialog of this manager is outstanding. */
+    fun isIdle(): Boolean = phase == Phase.IDLE
+
     // ---- state machine -------------------------------------------------------------------------------------
 
     private fun missingForeground(spec: PermissionSpec) =

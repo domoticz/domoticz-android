@@ -154,7 +154,9 @@ public class MainActivity extends AppCompatAssistActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
-        localNetworkStartPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LOCAL_NETWORK_PENDING, false);
+        // Only honoured in the same process: after process death askedThisSession is false and no request is in flight
+        localNetworkStartPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LOCAL_NETWORK_PENDING, false)
+                && LocalNetwork.askedThisSession;
 
         configException = null;
         try {
@@ -690,6 +692,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private boolean localNetworkStartPending = false;
+    private boolean localNetworkLookupRunning = false;
     private Boolean localNetworkWasUsable = null;
     private static final String STATE_LOCAL_NETWORK_PENDING = "localNetworkStartPending";
 
@@ -704,8 +707,9 @@ public class MainActivity extends AppCompatAssistActivity {
     private void startAuthAndConfig() {
         localNetworkWasUsable = nl.hnogames.domoticz.permissions.PermissionGate.isUsable(this, Feature.LOCAL_NETWORK);
         if (localNetworkStartPending) {
-            // Recreated while the permission sheet is showing: its result listener starts the load, once
-            if (!localNetworkWasUsable)
+            // Recreated while the permission flow is running: its result listener starts the load, once.
+            // If the flow is gone (nothing in flight) fall through and load, pending must never hang.
+            if (!localNetworkWasUsable && !permissionManager.isIdle())
                 return;
             localNetworkStartPending = false;
         }
@@ -714,7 +718,11 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         }
         localNetworkStartPending = true;
+        localNetworkLookupRunning = true;
+        // A lookup that times out counts as "not needed": the load proceeds without a prompt. The worker still
+        // caches the late answer, so if the host turns out to be local, onResume's check asks then.
         LocalNetwork.usesLocalNetworkAsync(StaticHelper.getServerUtil(this).getActiveServer(), needed -> {
+            localNetworkLookupRunning = false;
             if (isFinishing() || isDestroyed())
                 return;
             if (needed && !LocalNetwork.askedThisSession) {
@@ -737,9 +745,14 @@ public class MainActivity extends AppCompatAssistActivity {
         configException = null;
         mConfigInfo = null;
         // A shortcut launch keeps its target fragment: FinishedGettingConfig/the error path do not add a
-        // fragment when fromShortcut, so showing Loading here would never be replaced.
-        if (!fromShortcut)
+        // fragment when fromShortcut, so showing Loading here would never be replaced. The fragment was
+        // created before the grant and is stuck in its failed state, so create it again.
+        if (fromShortcut) {
+            if (latestFragment != null)
+                changeFragment(latestFragment.getClass().getName(), false);
+        } else {
             ShowLoading();
+        }
         GetDomoticzAuthAndConfig();
     }
 
@@ -793,6 +806,8 @@ public class MainActivity extends AppCompatAssistActivity {
         drawNavigationMenu(mConfigInfo);
         if (!fromShortcut)
             addFragment(false);
+        else
+            fromShortcut = false; // shortcut consumed: later reloads (server switch) behave normally
         showPausedNotice();
         setupMobileDevice();
         setScheduledTasks();
@@ -1788,6 +1803,12 @@ public class MainActivity extends AppCompatAssistActivity {
             startRecognition();
         }
         setupAutoRefresh();
+        if (localNetworkStartPending && !localNetworkLookupRunning && permissionManager.isIdle()) {
+            // Pending with nothing in flight (a result got lost): never stay stuck, load now
+            localNetworkStartPending = false;
+            localNetworkWasUsable = nl.hnogames.domoticz.permissions.PermissionGate.isUsable(this, Feature.LOCAL_NETWORK);
+            GetDomoticzAuthAndConfig();
+        }
         if (!localNetworkStartPending) {
             checkLocalNetworkPermission();
             if (localNetworkWasUsable != null) {
