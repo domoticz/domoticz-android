@@ -52,7 +52,12 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
         BluetoothDevice bluetoothDevice = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
         BluetoothInfo connectedDevice = null;
         for (BluetoothInfo b : connectedDevices) {
-            if (b.getName() != null && b.getName().equals(bluetoothDevice.getName()))
+            if (bluetoothDevice == null)
+                break;
+            String devName = bluetoothDevice.getName();
+            String devAddress = bluetoothDevice.getAddress();
+            if ((b.getName() != null && (b.getName().equals(devName) || b.getName().equals(devAddress)))
+                    || (b.getId() != null && (b.getId().equals(devName) || b.getId().equals(devAddress))))
                 connectedDevice = b;
         }
 
