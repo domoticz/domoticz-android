@@ -136,6 +136,26 @@ class DeviceCardView @JvmOverloads constructor(
         requestLayout()
     }
 
+    /** Empties the card, for a row that has no model: no text, badges, controls or clicks, so no stale content stays. */
+    fun clear() {
+        model = null
+        state = null
+        callbacks = null
+        nameView.text = ""
+        statusView.text = ""
+        metaView.visibility = View.GONE
+        badgeLock.visibility = View.GONE
+        badgeStar.visibility = View.GONE
+        badgeBattery.visibility = View.GONE
+        controlsView.visibility = View.GONE
+        fillView.visibility = View.GONE
+        fillView.setFraction(0f, false)
+        isClickable = false
+        isLongClickable = false
+        setOnLongClickListener(null)
+        contentDescription = null
+    }
+
     /** Sets the level fill directly (also used by the drag gesture of a later step). Gone when the card has no level. */
     fun setFillFraction(f: Float, animate: Boolean) {
         fillView.setFraction(f, animate)
@@ -242,6 +262,8 @@ class DeviceCardView @JvmOverloads constructor(
 
         var description = model.name + ", " + model.status.resolve(context)
         if (s.isProtected) description += ", " + context.getString(R.string.device_protected)
+        if (s.showFavorite) description += ", " + context.getString(R.string.favorite)
+        if (s.showLowBattery) description += ", " + context.getString(R.string.low_battery)
         contentDescription = description
         ViewCompat.setStateDescription(
             this,

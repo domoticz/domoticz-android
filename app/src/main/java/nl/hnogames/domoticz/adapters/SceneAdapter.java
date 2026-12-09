@@ -2,12 +2,11 @@
 package nl.hnogames.domoticz.adapters;
 
 import android.content.Context;
+import android.util.Log;
 import android.view.LayoutInflater;
-import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Filter;
-import android.widget.PopupMenu;
 
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -35,6 +34,7 @@ import nl.hnogames.domoticz.ui.device.card.SceneCardActions;
 import nl.hnogames.domoticz.ui.device.card.SceneCardEvent;
 import nl.hnogames.domoticz.ui.device.card.SceneCommand;
 import nl.hnogames.domoticz.ui.device.card.SceneMenuItem;
+import nl.hnogames.domoticz.ui.device.card.SceneMenuPopup;
 import nl.hnogames.domoticz.ui.device.card.SceneModels;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;
@@ -45,6 +45,8 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private static final String TAG = SceneAdapter.class.getSimpleName();
     /** View type of a scene or group card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
     static final int VIEW_TYPE_CARD_ROW = 1;
+    /** Payload of a favourite change: the card is rebound in place, without the default change animation. */
+    private static final String PAYLOAD_FAVORITE = "favorite";
     public static List<String> mCustomSorting;
     private final ScenesClickListener listener;
     private final Context context;
@@ -111,7 +113,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             return;
         for (int i = 0; i < filteredData.size(); i++) {
             if (filteredData.get(i).getIdx() == idx) {
-                notifyItemChanged(i);
+                notifyItemChanged(i, PAYLOAD_FAVORITE);
                 return;
             }
         }
@@ -172,15 +174,9 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     private void showMenu(final DeviceUiModel model, View anchor) {
-        PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
         final List<SceneMenuItem> items = SceneCardActions.menu(model);
-        for (int i = 0; i < items.size(); i++)
-            popup.getMenu().add(Menu.NONE, i, i, SceneCardActions.labelRes(items.get(i), model));
-        popup.setOnMenuItemClickListener(menuItem -> {
-            dispatch(SceneCardActions.route(model, new SceneCardEvent.Menu(items.get(menuItem.getItemId())), dragEnabled));
-            return true;
-        });
-        popup.show();
+        SceneMenuPopup.show(anchor, model, items, item ->
+                dispatch(SceneCardActions.route(model, new SceneCardEvent.Menu(item), dragEnabled)));
     }
 
     private class CardHolder extends RecyclerView.ViewHolder implements DeviceCardCallbacks {
@@ -284,6 +280,11 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             bindAd((NativeAdViewHolder) viewHolder);
             return;
         }
+        if (viewHolder instanceof CardHolder && payloads.contains(PAYLOAD_FAVORITE)) {
+            // rebind the same holder in place, without the change animation of a full item change
+            bindCard((CardHolder) viewHolder, position);
+            return;
+        }
         super.onBindViewHolder(viewHolder, position, payloads);
     }
 
@@ -293,12 +294,21 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             bindAd((NativeAdViewHolder) viewHolder);
             return;
         }
-        final CardHolder holder = (CardHolder) viewHolder;
+        bindCard((CardHolder) viewHolder, position);
+    }
+
+    private void bindCard(CardHolder holder, int position) {
         if (filteredData == null || position >= filteredData.size())
             return;
-        DeviceUiModel model = models.get(filteredData.get(position).getIdx());
-        if (model != null)
-            holder.card.bind(model, holder, dragEnabled);
+        int idx = filteredData.get(position).getIdx();
+        DeviceUiModel model = models.get(idx);
+        if (model == null) {
+            // a row without a model has nothing to show: log it and blank the card instead of keeping stale content
+            Log.e(TAG, "No UI model for scene " + idx);
+            holder.card.clear();
+            return;
+        }
+        holder.card.bind(model, holder, dragEnabled);
     }
 
     @Override

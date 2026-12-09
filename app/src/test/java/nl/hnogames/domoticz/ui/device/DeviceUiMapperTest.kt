@@ -406,6 +406,15 @@ class DeviceUiMapperTest {
     }
 
     @Test
+    fun onlyAMixedGroupIsFlaggedMixed() {
+        assertTrue(m.fromScene(scene(type = "Group", status = "Mixed")).isMixed)
+        assertFalse(m.fromScene(scene(type = "Group", status = "On")).isMixed)
+        assertFalse(m.fromScene(scene(type = "Scene", status = "Mixed")).isMixed)
+        assertTrue(m.fromDevice(device(type = "Group", subType = "Group", switchType = null, status = "Mixed", data = "Mixed")).isMixed)
+        assertFalse(m.fromDevice(device(type = "Group", subType = "Group", switchType = null, status = "Off", data = "Off")).isMixed)
+    }
+
+    @Test
     fun sceneAndGroupDevicesUseTheSceneKeySource() {
         val scene = m.fromDevice(device(type = "Scene", subType = "Scene", switchType = null, status = "Off", data = "Activate", typeImg = "scene", idx = 8))
         assertEquals(DeviceFamily.SCENE, scene.family)

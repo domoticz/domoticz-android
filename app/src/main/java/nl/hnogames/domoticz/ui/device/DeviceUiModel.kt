@@ -121,7 +121,9 @@ data class DeviceUiModel(
     /** Camera to show as the card background; null unless cameras are enabled and the device has one. */
     val cameraIdx: Int?,
     /** Raw evohome zone state ("Auto", "PermanentOverride", ...) for evohome heating zones. */
-    val evohomeZoneState: String?
+    val evohomeZoneState: String?,
+    /** A group that is neither fully on nor fully off (status "Mixed"); false for everything else. */
+    val isMixed: Boolean = false
 ) {
     val isOn: Boolean get() = cellState.isOn
 

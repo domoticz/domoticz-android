@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.device.card
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceControl
@@ -79,4 +80,17 @@ object SceneCardActions {
         SceneMenuItem.TIMERS -> R.string.timers
         SceneMenuItem.FAVORITE -> if (model.isFavorite) R.string.remove_from_dashboard else R.string.add_to_dashboard
     }
+
+    @JvmStatic
+    @DrawableRes
+    fun iconRes(item: SceneMenuItem, model: DeviceUiModel): Int = when (item) {
+        SceneMenuItem.INFO -> nl.hnogames.domoticzapi.R.drawable.dz_info
+        SceneMenuItem.LOG -> nl.hnogames.domoticzapi.R.drawable.dz_history
+        SceneMenuItem.TIMERS -> nl.hnogames.domoticzapi.R.drawable.dz_schedule
+        SceneMenuItem.FAVORITE -> if (model.isFavorite) nl.hnogames.domoticzapi.R.drawable.dz_star_fill else nl.hnogames.domoticzapi.R.drawable.dz_star
+    }
+
+    /** Only the remove-from-dashboard star is tinted primary; the other icons are on-surface-variant. */
+    @JvmStatic
+    fun isHighlighted(item: SceneMenuItem, model: DeviceUiModel): Boolean = item == SceneMenuItem.FAVORITE && model.isFavorite
 }

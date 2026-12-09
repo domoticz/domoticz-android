@@ -25,11 +25,8 @@ class DeviceCardStateTest {
     private fun sceneModel(type: String = "Scene", status: String = "Off", protected: Boolean = false, favorite: Int = 0) =
         m.fromScene(scene(type = type, status = status, protected = protected, favorite = favorite))
 
-    /** A group row; "Mixed" carries the status text the mapper gives it. */
-    private fun group(status: String): DeviceUiModel {
-        val model = sceneModel("Group", status)
-        return if (status == "Mixed") model.copy(status = UiText.Res(R.string.group_mixed)) else model
-    }
+    /** A group row, built through the mapper like the screen does. */
+    private fun group(status: String): DeviceUiModel = sceneModel("Group", status)
 
     @Test
     fun cellRoleFollowsTheCellState() {

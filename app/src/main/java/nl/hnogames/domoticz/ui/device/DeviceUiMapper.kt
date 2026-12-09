@@ -40,7 +40,8 @@ class DeviceUiMapper @JvmOverloads constructor(
         val level: Level? = null,
         val lampColor: Int? = null,
         val spark: SparkKey? = null,
-        val evohomeZoneState: String? = null
+        val evohomeZoneState: String? = null,
+        val isMixed: Boolean = false
     )
 
     fun fromDevice(d: DevicesInfo): DeviceUiModel {
@@ -80,7 +81,8 @@ class DeviceUiMapper @JvmOverloads constructor(
             hasTimers = core.family in TIMER_FAMILIES && hasTimers(d.timers),
             hasNotifications = d.hasNotifications(),
             cameraIdx = if (config.showCameras && d.usedByCamera && d.cameraIdx >= 0) d.cameraIdx else null,
-            evohomeZoneState = core.evohomeZoneState
+            evohomeZoneState = core.evohomeZoneState,
+            isMixed = core.isMixed
         )
     }
 
@@ -110,7 +112,8 @@ class DeviceUiMapper @JvmOverloads constructor(
             hasTimers = s.hasTimers(),
             hasNotifications = false,
             cameraIdx = null,
-            evohomeZoneState = null
+            evohomeZoneState = null,
+            isMixed = isGroup && status.equals(MIXED, ignoreCase = true)
         )
     }
 
@@ -257,7 +260,7 @@ class DeviceUiMapper @JvmOverloads constructor(
         val mixed = text.equals(MIXED, ignoreCase = true) || d.status.equals(MIXED, ignoreCase = true)
         return Core(
             family = DeviceFamily.GROUP, tap = TapAction.OPEN_SHEET, status = UiText.Raw(text), icon = sceneIcon(true),
-            cell = cell(!mixed && d.statusBoolean), controls = listOf(DeviceControl.OnOff)
+            cell = cell(!mixed && d.statusBoolean), controls = listOf(DeviceControl.OnOff), isMixed = mixed
         )
     }
 

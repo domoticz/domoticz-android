@@ -1,6 +1,5 @@
 package nl.hnogames.domoticz.ui.device.card
 
-import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.Badge
 import nl.hnogames.domoticz.ui.device.CellState
 import nl.hnogames.domoticz.ui.device.DeviceControl
@@ -8,7 +7,6 @@ import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceHue
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.TapAction
-import nl.hnogames.domoticz.ui.device.UiText
 
 /** Card layout. Only [ROW] is implemented; [TILE] is for the grid screens. */
 enum class Density { ROW, TILE }
@@ -122,11 +120,7 @@ data class DeviceCardState(
         }
 
         /** A group that is neither fully on nor fully off: Off in the cell, "Mixed" as status. */
-        fun isMixedGroup(model: DeviceUiModel): Boolean {
-            if (model.family != DeviceFamily.GROUP || model.cellState == CellState.ON) return false
-            val status = model.status
-            return (status is UiText.Res && status.id == R.string.group_mixed) ||
-                (status is UiText.Raw && status.text.equals("mixed", ignoreCase = true))
-        }
+        fun isMixedGroup(model: DeviceUiModel): Boolean =
+            model.family == DeviceFamily.GROUP && model.isMixed && model.cellState != CellState.ON
     }
 }
