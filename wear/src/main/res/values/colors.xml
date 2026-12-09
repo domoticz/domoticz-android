@@ -8,6 +8,9 @@
     <color name="blue">#0a5ae1</color>
     <color name="blue_dark">#0846af</color>
 
+    <color name="device_icon_on">@color/blue_light</color>
+    <color name="device_icon_off">#C4C7C5</color>
+
     <color name="dot_color">@color/white</color>
     <color name="dot_color_selected">@color/gray</color>
 </resources>

@@ -2,6 +2,7 @@
 package nl.hnogames.domoticz.Adapter;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,8 +12,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.wear.widget.WearableRecyclerView;
-
-import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -97,20 +96,10 @@ public class ListAdapter extends WearableRecyclerView.Adapter {
         if (!WearUsefulBits.isEmpty(mDeviceInfo.getHumidityStatus()))
             status.append(", " + mContext.getString(R.string.humidity) + ": " + mDeviceInfo.getHumidityStatus());
 
-        String imageType = mDataset.get(position).getTypeImg();
-        if (imageType != null && imageType.length() > 0) {
-            Picasso.get().load(Domoticz.getDrawableIcon(mDataset.get(position).getTypeImg(),
-                    mDataset.get(position).getType(),
-                    mDataset.get(position).getSwitchType(),
-                    mDataset.get(position).getStatusBoolean(),
-                    mDataset.get(position).getUseCustomImage(),
-                    mDataset.get(position).getImage())).into(itemHolder.imageView);
-
-            if (!mDataset.get(position).getStatusBoolean())
-                itemHolder.imageView.setAlpha(0.5f);
-            else
-                itemHolder.imageView.setAlpha(1f);
-        }
+        boolean on = Domoticz.isIconOn(mDeviceInfo);
+        itemHolder.imageView.setImageResource(Domoticz.getDeviceIcon(mDeviceInfo).forState(on));
+        itemHolder.imageView.setImageTintList(ColorStateList.valueOf(
+                mContext.getColor(on ? R.color.device_icon_on : R.color.device_icon_off)));
 
         // replace list item's metadata
         holder.itemView.setTag(position);

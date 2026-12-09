@@ -16,7 +16,7 @@
         android:foregroundGravity="center_vertical"
         android:layout_marginBottom="10dp"
         android:contentDescription="@string/app_name"
-        android:src="@drawable/defaultimage" />
+        android:src="@drawable/dz_category" />
 
     <LinearLayout
         android:layout_width="match_parent"

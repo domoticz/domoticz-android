@@ -15,7 +15,7 @@
         android:layout_marginEnd="10dp"
         android:layout_marginBottom="10dp"
         android:contentDescription="@string/app_name"
-        android:src="@drawable/defaultimage" />
+        android:src="@drawable/dz_category" />
 
     <LinearLayout
         android:layout_width="match_parent"
