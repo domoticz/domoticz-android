@@ -131,7 +131,7 @@ data class DeviceUiModel(
      */
     val fillFraction: Float get() = when (family) {
         DeviceFamily.BLINDS_PERCENT -> level?.fraction ?: 0f
-        DeviceFamily.DIMMER, DeviceFamily.COLOR_LIGHT -> if (isOn) level?.fraction ?: 0f else 0f
+        // dimmers and colour lights (and every other family with a level) fill only when on
         else -> if (isOn) level?.fraction ?: 0f else 0f
     }
 

@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.Domoticz;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.json.JSONObject;
@@ -244,4 +245,21 @@ public class WearIconsTest {
             {"ChristmasTree", R.drawable.dz_park_fill, R.drawable.dz_park},
             {"my-robot-vacuum", R.drawable.dz_vacuum_fill, R.drawable.dz_vacuum}
     };
+
+    @Test
+    public void equalResourcePairsAreEqual() {
+        Domoticz.DeviceIcon a = new Domoticz.DeviceIcon(1, 2);
+        Domoticz.DeviceIcon b = new Domoticz.DeviceIcon(1, 2);
+        assertEquals(a, b);
+        assertEquals(a.hashCode(), b.hashCode());
+    }
+
+    @Test
+    public void differentResourcePairsAreNotEqual() {
+        Domoticz.DeviceIcon a = new Domoticz.DeviceIcon(1, 2);
+        assertNotEquals(a, new Domoticz.DeviceIcon(2, 1));
+        assertNotEquals(a, new Domoticz.DeviceIcon(1, 3));
+        assertNotEquals(a, null);
+        assertNotEquals(a, "x");
+    }
 }

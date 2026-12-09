@@ -119,12 +119,17 @@ class DeviceUiMapperSensorTest {
     }
 
     @Test
-    fun unknownDegreeDaysBaseIsSafe() {
-        assertNull(MapperConfig().degreeDaysBase)
-        val d = sensor(data = "12.0 C") { put("Temp", 12.0) }
-        assertEquals(celsius.fromDevice(d), mapper(MapperConfig(tempSign = "C", degreeDaysBase = null)).fromDevice(d))
-        mapper(MapperConfig(tempSign = "C", degreeDaysBase = 18.0)).fromDevice(d)
+    fun setpointIsDisabledOnlyWhenProtected() {
+        assertTrue(thermostat().setpointEnabled)
+        assertFalse(thermostat { put("Protected", true) }.setpointEnabled)
+        assertTrue(heating("evohome").setpointEnabled)
+        assertFalse(heatingProtected("evohome").setpointEnabled)
     }
+
+    private fun heatingProtected(hardware: String) =
+        celsius.fromDevice(sensor(type = "Heating", subType = "Zone", data = "20.5 C, 21.0", typeImg = "override_mini") {
+            put("Temp", 20.5); put("SetPoint", "21.0"); put("HardwareName", hardware); put("Status", "TemporaryOverride"); put("Protected", true)
+        })
 
     @Test
     fun otherHeatingIsAReadOnlySensor() {

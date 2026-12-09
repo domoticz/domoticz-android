@@ -14,8 +14,6 @@ import nl.hnogames.domoticzapi.DomoticzValues
 data class MapperConfig(
     val tempSign: String = "",
     val windSign: String = "",
-    /** Null when the server config is unknown; the degree-days icon is then never used. */
-    val degreeDaysBase: Double? = null,
     val showCameras: Boolean = false
 )
 
@@ -357,7 +355,7 @@ class DeviceUiMapper(
 
     private fun temperatureIcon(d: DevicesInfo, freezing: Boolean): DomoticzIcons.DeviceIcon =
         DomoticzIcons.getDeviceIcon(
-            d.typeImg, d.type, null, d.subType, config.degreeDaysBase.let { it != null && d.temperature > it },
+            d.typeImg, d.type, null, d.subType, false,
             freezing, if (freezing) "Freezing" else null
         )
 
