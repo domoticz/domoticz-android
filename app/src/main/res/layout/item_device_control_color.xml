@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 48dp touch target around a 28dp swatch -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dz_color_target"
+    android:layout_width="@dimen/device_touch_target"
+    android:layout_height="@dimen/device_touch_target"
+    android:background="?attr/selectableItemBackgroundBorderless"
+    android:clickable="true"
+    android:contentDescription="@string/button_color"
+    android:focusable="true">
+
+    <ImageView
+        android:id="@+id/dz_color_swatch"
+        android:layout_width="@dimen/device_swatch"
+        android:layout_height="@dimen/device_swatch"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no" />
+</FrameLayout>

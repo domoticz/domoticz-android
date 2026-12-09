@@ -18,6 +18,7 @@
     <dimen name="device_row_padding_v">12dp</dimen>
     <dimen name="device_touch_target">48dp</dimen>
     <dimen name="device_min_name_width">120dp</dimen>
+    <dimen name="device_swatch">28dp</dimen>
 
     <!-- Overflow menu popup -->
     <dimen name="device_menu_corner">12dp</dimen>

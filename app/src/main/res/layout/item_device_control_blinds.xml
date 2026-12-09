@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Up, stop and down as a joined group; the buttons are not checkable, so nothing is ever selected -->
+<com.google.android.material.button.MaterialButtonToggleGroup xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/dz_blinds"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:selectionRequired="false"
+    app:singleSelection="false">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/dz_btn_up"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="@dimen/device_touch_target"
+        android:layout_height="@dimen/device_touch_target"
+        android:contentDescription="@string/blind_up"
+        android:minWidth="@dimen/device_touch_target"
+        android:minHeight="@dimen/device_touch_target"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        app:icon="@drawable/dz_keyboard_arrow_up"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/dz_btn_stop"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="@dimen/device_touch_target"
+        android:layout_height="@dimen/device_touch_target"
+        android:contentDescription="@string/blind_stop"
+        android:minWidth="@dimen/device_touch_target"
+        android:minHeight="@dimen/device_touch_target"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        app:icon="@drawable/dz_stop"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/dz_btn_down"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="@dimen/device_touch_target"
+        android:layout_height="@dimen/device_touch_target"
+        android:contentDescription="@string/blind_down"
+        android:minWidth="@dimen/device_touch_target"
+        android:minHeight="@dimen/device_touch_target"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        app:icon="@drawable/dz_keyboard_arrow_down"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp" />
+</com.google.android.material.button.MaterialButtonToggleGroup>

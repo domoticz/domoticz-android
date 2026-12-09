@@ -10,6 +10,12 @@ object ControlBinders {
     fun forControl(control: DeviceControl): ControlBinder<DeviceControl>? = when (control) {
         is DeviceControl.Activate -> ActivateBinder
         is DeviceControl.OnOff -> OnOffBinder
+        is DeviceControl.Switch -> SwitchBinder
+        is DeviceControl.Push -> PushBinder
+        is DeviceControl.ColorSwatch -> ColorSwatchBinder
+        is DeviceControl.SecurityArm -> SecurityArmBinder
+        is DeviceControl.EvohomeMode -> EvohomeModeBinder
+        is DeviceControl.Blinds -> BlindsBinder
         else -> null
     } as ControlBinder<DeviceControl>?
 
