@@ -118,4 +118,31 @@ class SceneCardActionsTest {
         assertEquals(model.copy(isFavorite = true), fav)
         assertSame(model, model.withFavorite(false))
     }
+
+    @Test
+    fun menuIconFollowsTheFavouriteState() {
+        val dz = nl.hnogames.domoticzapi.R.drawable.dz_star
+        val fill = nl.hnogames.domoticzapi.R.drawable.dz_star_fill
+        assertEquals(dz, SceneCardActions.iconRes(SceneMenuItem.FAVORITE, sceneModel(favorite = 0)))
+        assertEquals(fill, SceneCardActions.iconRes(SceneMenuItem.FAVORITE, sceneModel(favorite = 1)))
+        assertEquals(nl.hnogames.domoticzapi.R.drawable.dz_info, SceneCardActions.iconRes(SceneMenuItem.INFO, sceneModel(favorite = 1)))
+        assertEquals(nl.hnogames.domoticzapi.R.drawable.dz_schedule, SceneCardActions.iconRes(SceneMenuItem.TIMERS, sceneModel()))
+    }
+
+    @Test
+    fun onlyAFavouritedFavouriteItemIsHighlighted() {
+        for (item in SceneMenuItem.values()) {
+            assertEquals("$item", item == SceneMenuItem.FAVORITE, SceneCardActions.isHighlighted(item, sceneModel(favorite = 1)))
+            assertEquals("$item", false, SceneCardActions.isHighlighted(item, sceneModel(favorite = 0)))
+        }
+    }
+
+    @Test
+    fun rowsAreBuiltFromTheSceneMenu() {
+        val model = groupModel(timers = true, favorite = 1)
+        val rows = SceneCardActions.menu(model).map { SceneCardActions.row(it, model) }
+        assertEquals(listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.TIMERS, DeviceMenuItem.FAVORITE), rows.map { it.item })
+        assertEquals(true, rows.last().highlighted)
+        assertEquals(R.string.remove_from_dashboard, rows.last().label)
+    }
 }

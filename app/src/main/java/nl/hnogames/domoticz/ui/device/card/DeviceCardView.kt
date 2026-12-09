@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.device.card
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Color
 import android.content.res.ColorStateList
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -126,6 +127,8 @@ class DeviceCardView @JvmOverloads constructor(
         nameView.text = model.name
         statusView.text = model.status.resolve(context)
         bindMeta(s)
+        iconCell.visibility = View.VISIBLE
+        overflowButton.visibility = View.VISIBLE
         badgeLock.visibility = visible(s.showLock)
         badgeStar.visibility = visible(s.showFavorite)
         badgeBattery.visibility = visible(s.showLowBattery)
@@ -150,10 +153,18 @@ class DeviceCardView @JvmOverloads constructor(
         controlsView.visibility = View.GONE
         fillView.visibility = View.GONE
         fillView.setFraction(0f, false)
-        isClickable = false
-        isLongClickable = false
+        // the listener first: setting one makes the view long-clickable again
         setOnLongClickListener(null)
+        isLongClickable = false
+        isClickable = false
+        icon.setImageDrawable(null)
+        cellBackground.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
+        iconCell.visibility = View.GONE
+        overflowButton.visibility = View.GONE
         contentDescription = null
+        ViewCompat.setStateDescription(this, null)
+        setActionLabel(AccessibilityActionCompat.ACTION_CLICK, null)
+        setActionLabel(AccessibilityActionCompat.ACTION_LONG_CLICK, null)
     }
 
     /** Sets the level fill directly (also used by the drag gesture of a later step). Gone when the card has no level. */

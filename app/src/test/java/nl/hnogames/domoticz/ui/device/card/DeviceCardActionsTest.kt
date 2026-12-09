@@ -1,0 +1,310 @@
+package nl.hnogames.domoticz.ui.device.card
+
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.DeviceControl
+import nl.hnogames.domoticz.ui.device.DeviceFamily
+import nl.hnogames.domoticz.ui.device.DeviceFixtures.device
+import nl.hnogames.domoticz.ui.device.DeviceFixtures.mapper
+import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.MapperConfig
+import nl.hnogames.domoticz.ui.device.TapAction
+import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks.Companion.ARG_OFF
+import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks.Companion.ARG_ON
+import nl.hnogames.domoticz.ui.device.card.DeviceCommand.Kind
+import nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.Action
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DeviceCardActionsTest {
+    private val m = mapper()
+
+    private fun route(model: DeviceUiModel, event: DeviceCardEvent, drag: Boolean = false) = DeviceCardActions.route(model, event, drag)
+
+    private fun toggle(status: String = "On", idx: Int = 3) = m.fromDevice(device(idx = idx, status = status))
+    private fun push(on: Boolean) = m.fromDevice(device(switchTypeVal = if (on) 9 else 10, status = "Off"))
+    private fun dimmer(status: String = "On", level: Int = 40, max: Int = 100) =
+        m.fromDevice(device(switchTypeVal = 7, status = status) { put("LevelInt", level); put("MaxDimLevel", max) })
+    private fun colour() = m.fromDevice(device(subType = "RGB", switchTypeVal = 7) { put("LevelInt", 40); put("MaxDimLevel", 100) })
+    private fun blinds(sv: Int = 3, status: String = "Closed") = m.fromDevice(device(switchTypeVal = sv, status = status))
+    private fun blindsPercent(status: String) =
+        m.fromDevice(device(switchTypeVal = 13, status = status) { put("LevelInt", 30); put("MaxDimLevel", 100) })
+    private fun selector(names: String, hidden: Boolean, level: Int = 20) = m.fromDevice(device(switchTypeVal = 18) {
+        put("LevelNames", names); put("LevelInt", level); put("LevelOffHidden", hidden)
+    })
+    private fun security() = m.fromDevice(
+        device(type = "Security", subType = "Security Panel", switchTypeVal = 0, switchType = "Security", status = "Normal", typeImg = "security")
+    )
+    private fun evohome() = m.fromDevice(
+        device(type = "Heating", subType = "Evohome", switchTypeVal = 0, switchType = "evohome", status = "Auto", typeImg = "override_mini")
+    )
+    private fun sensor() = m.fromDevice(nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor())
+    private fun siren() = m.fromDevice(device(switchTypeVal = 4))
+
+    private fun withDragBoth(model: DeviceUiModel, event: DeviceCardEvent) = listOf(route(model, event, false), route(model, event, true))
+
+    // region body
+
+    @Test
+    fun toggleBodyFlipsTheSwitch() {
+        assertEquals(DeviceCommand(Kind.SWITCH, 3, flag = false), route(toggle("On"), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.SWITCH, 3, flag = true), route(toggle("Off"), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.SWITCH, 1, flag = false), route(dimmer("On"), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.SWITCH, 1, flag = true), route(colour().copy(cellState = nl.hnogames.domoticz.ui.device.CellState.OFF), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun percentBlindBodyOpensAClosedBlindAndClosesAnOpenOne() {
+        // an open blind is "on", a closed one is off: the tap sends the opposite
+        assertEquals(DeviceCommand(Kind.BLIND, 1, Action.OPEN), route(blindsPercent("Closed"), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.BLIND, 1, Action.CLOSE), route(blindsPercent("Open"), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun pushBodyPresses() {
+        assertEquals(DeviceCommand(Kind.BUTTON, 1, flag = true), route(push(true), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.BUTTON, 1, flag = false), route(push(false), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun sheetFamiliesOpenInfoOnTap() {
+        for (model in listOf(blinds(), selector("Off|A|B", false), security(), evohome(), siren())) {
+            assertEquals("${model.family}", DeviceCommand(Kind.INFO, model.key.idx), route(model, DeviceCardEvent.Body))
+        }
+    }
+
+    @Test
+    fun noTapMeansNoCommand() {
+        val unknown = m.fromDevice(device(switchTypeVal = 6))
+        assertEquals(TapAction.NONE, unknown.tap)
+        assertEquals(DeviceCommand.NONE, route(unknown, DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun bodyIsTheSameWithDragOnAndOff() {
+        for (model in listOf(toggle(), dimmer(), colour(), push(true), blinds(), blindsPercent("Open"), security(), sensor())) {
+            val (off, on) = withDragBoth(model, DeviceCardEvent.Body)
+            assertEquals("${model.family}", off, on)
+        }
+    }
+
+    @Test
+    fun longPressOpensInfoOnlyWhenDragIsOff() {
+        val all = listOf(toggle(), dimmer(), colour(), push(true), blinds(), blindsPercent("Open"), selector("Off|A", false), security(), evohome(), sensor())
+        for (model in all) {
+            assertEquals("${model.family}", DeviceCommand(Kind.INFO, model.key.idx), route(model, DeviceCardEvent.LongPress, false))
+            assertEquals("${model.family}", DeviceCommand.NONE, route(model, DeviceCardEvent.LongPress, true))
+        }
+    }
+
+    // endregion
+
+    // region controls
+
+    @Test
+    fun switchControl() {
+        val ctl = DeviceControl.Switch(false)
+        assertEquals(DeviceCommand(Kind.SWITCH, 3, flag = true), route(toggle(), DeviceCardEvent.Control(ctl, ARG_ON)))
+        assertEquals(DeviceCommand(Kind.SWITCH, 3, flag = false), route(toggle(), DeviceCardEvent.Control(ctl, ARG_OFF)))
+    }
+
+    @Test
+    fun pushControlSendsItsOwnDirection() {
+        assertEquals(DeviceCommand(Kind.BUTTON, 1, flag = true), route(push(true), DeviceCardEvent.Control(DeviceControl.Push(true), 0)))
+        assertEquals(DeviceCommand(Kind.BUTTON, 1, flag = false), route(push(false), DeviceCardEvent.Control(DeviceControl.Push(false), 0)))
+    }
+
+    @Test
+    fun blindsControlPassesTheAction() {
+        for (a in listOf(Action.OPEN, Action.STOP, Action.CLOSE)) {
+            assertEquals(DeviceCommand(Kind.BLIND, 1, a), route(blinds(), DeviceCardEvent.Control(DeviceControl.Blinds(true), a)))
+        }
+    }
+
+    @Test
+    fun colourSecurityAndEvohomeControls() {
+        assertEquals(DeviceCommand(Kind.COLOR, 1), route(colour(), DeviceCardEvent.Control(DeviceControl.ColorSwatch(null), 0)))
+        assertEquals(DeviceCommand(Kind.SECURITY, 1), route(security(), DeviceCardEvent.Control(DeviceControl.SecurityArm(false), 0)))
+        assertEquals(DeviceCommand(Kind.EVOHOME_STATE, 1), route(evohome(), DeviceCardEvent.Control(DeviceControl.EvohomeMode("Auto"), 0)))
+    }
+
+    @Test
+    fun controlsNotHandledYetDoNothing() {
+        val ignored = listOf(
+            DeviceControl.Activate, DeviceControl.OnOff, DeviceControl.Setpoint(20.0, 0.5, null, null, null),
+            DeviceControl.ModeSelector(listOf("A"), 0)
+        )
+        for (c in ignored) assertEquals("$c", DeviceCommand.NONE, route(toggle(), DeviceCardEvent.Control(c, ARG_ON)))
+    }
+
+    @Test
+    fun everyFamilyIgnoresTheControlsOfOthers() {
+        // a Switch event on a model of any family is routed by control type, not family; the card only sends what it renders
+        for (model in listOf(sensor(), siren())) {
+            assertEquals(DeviceCommand.NONE, route(model, DeviceCardEvent.Control(DeviceControl.Activate, ARG_ON)))
+        }
+    }
+
+    // endregion
+
+    // region level
+
+    @Test
+    fun levelIsSentOnTheDeviceScale() {
+        assertEquals(DeviceCommand(Kind.DIMMER, 1, 7), route(dimmer(max = 15), DeviceCardEvent.Level(7)))
+        assertEquals(DeviceCommand(Kind.DIMMER, 1, 0), route(dimmer(), DeviceCardEvent.Level(0)))
+        assertEquals(DeviceCommand(Kind.DIMMER, 1, 55), route(colour(), DeviceCardEvent.Level(55)))
+        assertEquals(DeviceCommand(Kind.DIMMER, 1, 30), route(blindsPercent("Open"), DeviceCardEvent.Level(30)))
+    }
+
+    @Test
+    fun levelIsCappedAtOneHundredAndNeverNegative() {
+        assertEquals(100, route(dimmer(), DeviceCardEvent.Level(140)).arg)
+        assertEquals(0, route(dimmer(), DeviceCardEvent.Level(-3)).arg)
+    }
+
+    @Test
+    fun levelWithoutALevelDoesNothing() {
+        for (model in listOf(toggle(), push(true), blinds(), security(), sensor())) {
+            assertEquals("${model.family}", DeviceCommand.NONE, route(model, DeviceCardEvent.Level(50)))
+        }
+    }
+
+    @Test
+    fun levelIsTheSameWithDragOnAndOff() {
+        val (off, on) = withDragBoth(dimmer(), DeviceCardEvent.Level(40))
+        assertEquals(off, on)
+    }
+
+    // endregion
+
+    // region selector
+
+    private fun pick(model: DeviceUiModel, index: Int) =
+        route(model, DeviceCardEvent.Control(model.controls.single(), index))
+
+    @Test
+    fun selectorSendsTheOptionLevelMinusTen() {
+        // Off shown: option i has level i*10, the fragment gets i*10-10 and adds 10 back (Switches.java setDimmerState)
+        val shown = selector("Off|Low|Mid|High", hidden = false)
+        assertEquals(listOf(0, 10, 20, 30), (shown.controls.single() as DeviceControl.Selector).options.map { it.level })
+        assertEquals(DeviceCommand(Kind.SELECTOR, 1, -10), pick(shown, 0))
+        assertEquals(DeviceCommand(Kind.SELECTOR, 1, 0), pick(shown, 1))
+        assertEquals(DeviceCommand(Kind.SELECTOR, 1, 20), pick(shown, 3))
+    }
+
+    @Test
+    fun selectorWithHiddenOffKeepsTheRealLevels() {
+        // Off hidden: option i is list index i+1, level (i+1)*10; the adapter sent i*10 for the same pick
+        val hidden = selector("Off|Low|Mid|High", hidden = true)
+        assertEquals(listOf(10, 20, 30), (hidden.controls.single() as DeviceControl.Selector).options.map { it.level })
+        assertEquals(DeviceCommand(Kind.SELECTOR, 1, 0), pick(hidden, 0))
+        assertEquals(DeviceCommand(Kind.SELECTOR, 1, 10), pick(hidden, 1))
+        assertEquals(DeviceCommand(Kind.SELECTOR, 1, 20), pick(hidden, 2))
+    }
+
+    @Test
+    fun selectorOutOfRangeDoesNothing() {
+        val s = selector("Off|Low", hidden = false)
+        assertEquals(DeviceCommand.NONE, pick(s, 2))
+        assertEquals(DeviceCommand.NONE, pick(s, -1))
+    }
+
+    // endregion
+
+    // region menu
+
+    private fun items(model: DeviceUiModel) = DeviceCardActions.menu(model)
+
+    @Test
+    fun menuAlwaysHasInfoLogAndFavorite() {
+        val bare = sensor().copy(hasTimers = false, hasNotifications = false, cameraIdx = null)
+        assertEquals(listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.FAVORITE), items(bare))
+    }
+
+    @Test
+    fun menuItemsAppearOnlyWhenTheDeviceHasThem() {
+        val base = toggle().copy(hasTimers = false, hasNotifications = false, cameraIdx = null)
+        assertEquals(
+            listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.TIMERS, DeviceMenuItem.FAVORITE),
+            items(base.copy(hasTimers = true))
+        )
+        assertEquals(
+            listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.NOTIFICATIONS, DeviceMenuItem.FAVORITE),
+            items(base.copy(hasNotifications = true))
+        )
+        assertEquals(
+            listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.CAMERA, DeviceMenuItem.FAVORITE),
+            items(base.copy(cameraIdx = 0))
+        )
+        assertEquals(
+            listOf(
+                DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.TIMERS, DeviceMenuItem.NOTIFICATIONS,
+                DeviceMenuItem.CAMERA, DeviceMenuItem.FAVORITE
+            ),
+            items(base.copy(hasTimers = true, hasNotifications = true, cameraIdx = 5))
+        )
+    }
+
+    @Test
+    fun menuItemsRoute() {
+        val full = toggle().copy(hasTimers = true, hasNotifications = true, cameraIdx = 5, isFavorite = false)
+        fun menu(i: DeviceMenuItem) = route(full, DeviceCardEvent.Menu(i))
+        assertEquals(DeviceCommand(Kind.INFO, 3), menu(DeviceMenuItem.INFO))
+        assertEquals(DeviceCommand(Kind.LOG, 3), menu(DeviceMenuItem.LOG))
+        assertEquals(DeviceCommand(Kind.TIMERS, 3), menu(DeviceMenuItem.TIMERS))
+        assertEquals(DeviceCommand(Kind.NOTIFICATIONS, 3), menu(DeviceMenuItem.NOTIFICATIONS))
+        assertEquals(DeviceCommand(Kind.CAMERA, 3, 5), menu(DeviceMenuItem.CAMERA))
+        assertEquals(DeviceCommand(Kind.LIKE, 3, flag = true), menu(DeviceMenuItem.FAVORITE))
+        assertEquals(DeviceCommand(Kind.LIKE, 3, flag = false), route(full.copy(isFavorite = true), DeviceCardEvent.Menu(DeviceMenuItem.FAVORITE)))
+    }
+
+    @Test
+    fun menuItemsTheDeviceLacksDoNothing() {
+        val bare = toggle().copy(hasTimers = false, hasNotifications = false, cameraIdx = null)
+        for (i in listOf(DeviceMenuItem.TIMERS, DeviceMenuItem.NOTIFICATIONS, DeviceMenuItem.CAMERA)) {
+            assertEquals("$i", DeviceCommand.NONE, route(bare, DeviceCardEvent.Menu(i)))
+        }
+    }
+
+    @Test
+    fun cameraIdxZeroIsACamera() {
+        val model = mapper(MapperConfig(showCameras = true)).fromDevice(device { put("UsedByCamera", true); put("CameraIdx", "0") })
+        assertEquals(DeviceCommand(Kind.CAMERA, model.key.idx, 0), route(model, DeviceCardEvent.Menu(DeviceMenuItem.CAMERA)))
+        assert(DeviceMenuItem.CAMERA in items(model))
+    }
+
+    @Test
+    fun rowsFollowTheMenu() {
+        val model = toggle().copy(hasNotifications = true, isFavorite = true, cameraIdx = null, hasTimers = false)
+        val rows = DeviceCardActions.rows(model)
+        assertEquals(items(model), rows.map { it.item })
+        assertEquals(R.string.button_status_notifications, rows.first { it.item == DeviceMenuItem.NOTIFICATIONS }.label)
+        val fav = rows.last()
+        assertEquals(R.string.remove_from_dashboard, fav.label)
+        assertEquals(true, fav.highlighted)
+        assertEquals(false, rows.first().highlighted)
+    }
+
+    // endregion
+
+    @Test
+    fun everyFamilyHasABodyCommandConsistentWithItsTap() {
+        // the family x event matrix: a body event never produces a kind that its tap action does not allow
+        val models = listOf(toggle(), dimmer(), colour(), push(true), push(false), blinds(), blindsPercent("Open"), selector("Off|A", false), security(), evohome(), sensor(), siren())
+        val seen = models.map { it.family }.toSet()
+        assertEquals(true, seen.containsAll(listOf(
+            DeviceFamily.TOGGLE, DeviceFamily.DIMMER, DeviceFamily.COLOR_LIGHT, DeviceFamily.PUSH, DeviceFamily.BLINDS,
+            DeviceFamily.BLINDS_PERCENT, DeviceFamily.SELECTOR, DeviceFamily.SECURITY, DeviceFamily.EVOHOME_CONTROLLER
+        )))
+        for (model in models) {
+            val kind = route(model, DeviceCardEvent.Body).kind
+            val allowed = when (model.tap) {
+                TapAction.TOGGLE -> setOf(Kind.SWITCH, Kind.BLIND)
+                TapAction.PRESS_ON, TapAction.PRESS_OFF -> setOf(Kind.BUTTON)
+                TapAction.OPEN_SHEET -> setOf(Kind.INFO)
+                TapAction.NONE -> setOf(Kind.NONE)
+            }
+            assertEquals("${model.family}", true, kind in allowed)
+        }
+    }
+}
