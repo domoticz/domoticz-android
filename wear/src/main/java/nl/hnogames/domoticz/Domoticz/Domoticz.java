@@ -38,7 +38,7 @@ public class Domoticz {
     }
 
     /**
-     * As above, with the device's sub type. The switch type drives Door Lock, Dusk Sensor and Percentage blinds;
+     * The icon pair from the raw fields, including the device's sub type. The switch type drives Door Lock, Dusk Sensor and Percentage blinds;
      * the sub type drives the P1 gas meter ("Gas"). Pass the matching getters of the device, never one for the other.
      * The {@code state} parameter is ignored; the pair covers both states.
      */
