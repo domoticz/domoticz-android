@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.button.MaterialButtonToggleGroup xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/dz_onoff"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:selectionRequired="false"
+    app:singleSelection="true">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/dz_btn_on"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minWidth="@dimen/device_touch_target"
+        android:minHeight="@dimen/device_touch_target"
+        android:text="@string/button_state_on" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/dz_btn_off"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minWidth="@dimen/device_touch_target"
+        android:minHeight="@dimen/device_touch_target"
+        android:text="@string/button_state_off" />
+</com.google.android.material.button.MaterialButtonToggleGroup>

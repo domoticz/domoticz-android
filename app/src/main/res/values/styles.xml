@@ -147,6 +147,11 @@
         <item name="strokeWidth">0dp</item>
     </style>
 
+    <!-- Device card: AppTheme.Card with the device card shape (see shapes.xml) -->
+    <style name="Widget.Dz.DeviceCard" parent="AppTheme.Card">
+        <item name="shapeAppearance">@style/ShapeAppearance.Dz.Card</item>
+    </style>
+
     <!-- Day/night base for themes without pinned colours (launch theme, dynamic theme): every custom attribute maps to a Material 3 role, so it follows light/dark and any dynamic colour overlay. -->
     <style name="Base.AppTheme.DayNight" parent="Base.AppTheme.DayNightTones">
         <item name="elevationOverlayEnabled">false</item>

@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device card, list row density. No padding on the root: MarginItemDecoration reads the item view's padding as offsets. -->
+<nl.hnogames.domoticz.ui.device.card.DeviceCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/dz_card"
+    style="@style/Widget.Dz.DeviceCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="8dp"
+    app:dzDensity="row">
+
+    <!-- Behind everything; the card's rounded content clipping gives it the card shape -->
+    <nl.hnogames.domoticz.ui.device.card.LevelFillView
+        android:id="@+id/dz_fill"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/dz_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/device_row_min_height"
+        android:paddingHorizontal="@dimen/dz_space_l"
+        android:paddingVertical="@dimen/device_row_padding_v">
+
+        <FrameLayout
+            android:id="@+id/dz_icon_cell"
+            android:layout_width="@dimen/device_icon_cell"
+            android:layout_height="@dimen/device_icon_cell"
+            android:importantForAccessibility="no"
+            app:layout_constraintBottom_toBottomOf="@id/dz_text"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/dz_text">
+
+            <ImageView
+                android:id="@+id/dz_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/dz_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/dz_space_l"
+            android:layout_marginEnd="@dimen/dz_space_s"
+            android:gravity="center_vertical"
+            android:minHeight="@dimen/device_touch_target"
+            android:orientation="vertical"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/dz_controls"
+            app:layout_constraintStart_toEndOf="@id/dz_icon_cell"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <!-- Name followed by the badge strip; the name ellipsizes before the badges are pushed out -->
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/dz_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    android:id="@+id/dz_name"
+                    android:textAppearance="@style/TextAppearance.Domoticz.RowName"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    app:layout_constrainedWidth="true"
+                    app:layout_constraintEnd_toStartOf="@id/dz_badges"
+                    app:layout_constraintHorizontal_bias="0"
+                    app:layout_constraintHorizontal_chainStyle="packed"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <LinearLayout
+                    android:id="@+id/dz_badges"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/dz_space_xs"
+                    android:orientation="horizontal"
+                    app:layout_constraintBottom_toBottomOf="@id/dz_name"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/dz_name"
+                    app:layout_constraintTop_toTopOf="@id/dz_name">
+
+                    <ImageView
+                        android:id="@+id/dz_badge_lock"
+                        android:layout_width="@dimen/device_badge"
+                        android:layout_height="@dimen/device_badge"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/dz_lock_fill"
+                        android:visibility="gone"
+                        app:tint="?android:attr/textColorSecondary" />
+
+                    <ImageView
+                        android:id="@+id/dz_badge_star"
+                        android:layout_width="@dimen/device_badge"
+                        android:layout_height="@dimen/device_badge"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/dz_star_fill"
+                        android:visibility="gone"
+                        app:tint="?android:attr/textColorSecondary" />
+
+                    <ImageView
+                        android:id="@+id/dz_badge_battery"
+                        android:layout_width="@dimen/device_badge"
+                        android:layout_height="@dimen/device_badge"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/dz_battery_alert_fill"
+                        android:visibility="gone"
+                        app:tint="?attr/colorError" />
+                </LinearLayout>
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+            <TextView
+                android:id="@+id/dz_status"
+                android:textAppearance="@style/TextAppearance.Domoticz.Status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2" />
+
+            <TextView
+                android:id="@+id/dz_meta"
+                android:textAppearance="@style/TextAppearance.Domoticz.Meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Inline here; DeviceCardView moves it under the text column when it does not fit -->
+        <LinearLayout
+            android:id="@+id/dz_controls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/dz_text"
+            app:layout_constraintEnd_toStartOf="@id/dz_overflow"
+            app:layout_constraintStart_toEndOf="@id/dz_text"
+            app:layout_constraintTop_toTopOf="@id/dz_text" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/dz_overflow"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="@dimen/device_touch_target"
+            android:layout_height="@dimen/device_touch_target"
+            android:contentDescription="@string/more_options"
+            android:minWidth="@dimen/device_touch_target"
+            android:minHeight="@dimen/device_touch_target"
+            app:icon="@drawable/dz_more_vert"
+            app:iconTint="?attr/colorOnSurfaceVariant"
+            app:layout_constraintBottom_toBottomOf="@id/dz_text"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@id/dz_text" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</nl.hnogames.domoticz.ui.device.card.DeviceCardView>

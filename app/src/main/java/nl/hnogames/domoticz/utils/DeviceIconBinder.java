@@ -43,6 +43,16 @@ public final class DeviceIconBinder {
     }
 
     /**
+     * Shows the filled (on) or outlined (off) variant with an explicit tint. Used by the device card, which colours
+     * the glyph from its icon-cell role. The view is not remembered for {@link #setOn(ImageView, boolean)}.
+     */
+    public static void bind(@NonNull ImageView view, @NonNull DomoticzIcons.DeviceIcon icon, boolean on, @ColorInt int tint) {
+        view.setTag(R.id.device_icon_pair, null);
+        ImageViewCompat.setImageTintList(view, ColorStateList.valueOf(tint));
+        view.setImageResource(icon.forState(on));
+    }
+
+    /**
      * Shows a fixed icon that has no on/off state (always the on tint).
      */
     public static void bind(@NonNull ImageView view, @DrawableRes int res) {
