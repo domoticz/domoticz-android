@@ -355,7 +355,7 @@ class DeviceUiMapper(
 
     private fun temperatureIcon(d: DevicesInfo, freezing: Boolean): DomoticzIcons.DeviceIcon =
         DomoticzIcons.getDeviceIcon(
-            d.typeImg, d.type, null, d.subType, false,
+            d.typeImg, d.type, null, d.subType, false /* state: ignored */,
             freezing, if (freezing) "Freezing" else null
         )
 

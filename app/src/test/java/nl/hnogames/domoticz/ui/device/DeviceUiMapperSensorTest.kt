@@ -89,9 +89,10 @@ class DeviceUiMapperSensorTest {
 
     // region heating and evohome
 
-    private fun heating(hardware: String, temp: Double = 20.5, mapper: DeviceUiMapper = celsius, status: String = "TemporaryOverride") =
+    private fun heating(hardware: String, temp: Double = 20.5, mapper: DeviceUiMapper = celsius, status: String = "TemporaryOverride", extra: org.json.JSONObject.() -> Unit = {}) =
         mapper.fromDevice(sensor(type = "Heating", subType = "Zone", data = "$temp C, 21.0", typeImg = "override_mini") {
             put("Temp", temp); put("SetPoint", "21.0"); put("HardwareName", hardware); put("Status", status)
+            extra()
         })
 
     @Test
@@ -123,13 +124,16 @@ class DeviceUiMapperSensorTest {
         assertTrue(thermostat().setpointEnabled)
         assertFalse(thermostat { put("Protected", true) }.setpointEnabled)
         assertTrue(heating("evohome").setpointEnabled)
-        assertFalse(heatingProtected("evohome").setpointEnabled)
+        assertFalse(heating("evohome") { put("Protected", true) }.setpointEnabled)
     }
 
-    private fun heatingProtected(hardware: String) =
-        celsius.fromDevice(sensor(type = "Heating", subType = "Zone", data = "20.5 C, 21.0", typeImg = "override_mini") {
-            put("Temp", 20.5); put("SetPoint", "21.0"); put("HardwareName", hardware); put("Status", "TemporaryOverride"); put("Protected", true)
-        })
+    @Test
+    fun protectedDeviceWithoutASetpointKeepsSetpointEnabled() {
+        val sensor = heating("RFXCom") { put("Protected", true) }
+        assertTrue(sensor.isProtected)
+        assertTrue(sensor.controls.none { it is DeviceControl.Setpoint })
+        assertTrue(sensor.setpointEnabled)
+    }
 
     @Test
     fun otherHeatingIsAReadOnlySensor() {

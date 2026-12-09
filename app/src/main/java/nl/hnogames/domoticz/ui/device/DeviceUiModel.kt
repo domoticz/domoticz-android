@@ -126,8 +126,9 @@ data class DeviceUiModel(
     val isOn: Boolean get() = cellState.isOn
 
     /**
-     * Part of the card to fill. Dimmers and colour lights fill with their level only when on; a % blind fills with its
-     * level whatever its state, because "Closed" is also on (a closed blind at 100 is full). Others never fill.
+     * Part of the card to fill. Dimmers and colour lights fill with their level only when on; a % blind always fills
+     * with its level, whatever its state, because "Closed" is also on (a closed blind at 100 is full). Families
+     * without a level never fill.
      */
     val fillFraction: Float get() = when (family) {
         DeviceFamily.BLINDS_PERCENT -> level?.fraction ?: 0f
