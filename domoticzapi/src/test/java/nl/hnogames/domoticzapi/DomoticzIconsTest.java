@@ -137,6 +137,11 @@ public class DomoticzIconsTest {
         assertEquals(R.drawable.dz_tv_fill, DomoticzIcons.getDeviceIcon(d, true).onRes);
         assertEquals(R.drawable.dz_lightbulb_fill, DomoticzIcons.getDeviceIcon(d, false).onRes);
         assertEquals(DomoticzIcons.getDeviceIcon(d).onRes, DomoticzIcons.getDeviceIcon(d, d.getUseCustomImage()).onRes);
+
+        nl.hnogames.domoticzapi.Containers.DevicesInfo gas = device("P1 Smart Meter", "Gas", "Energy", "", "Counter", 1, "counter");
+        DomoticzIcons.DeviceIcon g = DomoticzIcons.getDeviceIcon(gas, false);
+        assertEquals(R.drawable.dz_gas_meter_fill, g.onRes);
+        assertEquals(R.drawable.dz_gas_meter, g.offRes);
     }
 
     @Test

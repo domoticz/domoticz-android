@@ -38,8 +38,8 @@ public class DomoticzIcons {
 
     /**
      * Returns the on/off icon pair for a device. The pair covers both states, so the caller picks
-     * {@link DeviceIcon#onRes} or {@link DeviceIcon#offRes} from the device state; {@code state} is accepted for
-     * signature parity with {@link #getDrawableIcon} and is not needed to choose the pair.
+     * {@link DeviceIcon#onRes} or {@link DeviceIcon#offRes} from the device state; {@code state} is unused and only
+     * kept so existing callers of this deprecated overload still compile.
      *
      * @deprecated drops subType: a P1 gas meter shows as electric; use the 7-arg overload or getDeviceIcon(DevicesInfo)
      */
@@ -240,7 +240,7 @@ public class DomoticzIcons {
 
     /**
      * The filled (on) icon for a device, for places that show a single static icon (widgets, notifications).
-     * Use {@link #getDeviceIcon} to get both states.
+     * Use {@link #getDeviceIcon(DevicesInfo)} to get both states.
      *
      * @deprecated drops subType: a P1 gas meter shows as electric; use the 7-arg overload or getDeviceIcon(DevicesInfo)
      */
