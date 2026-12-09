@@ -75,15 +75,17 @@ class DeviceCardStateTest {
     }
 
     @Test
-    fun otherControlTypesRenderNothing() {
+    fun allControlsOfTheModelAreEmitted() {
         val toggle = m.fromDevice(device())
         assertTrue(toggle.controls.isNotEmpty())
         val s = state(toggle)
-        assertTrue(s.controls.isEmpty())
+        assertEquals(toggle.controls, s.controls)
         assertFalse(s.hasActivate)
         assertFalse(s.hasOnOff)
         val sensor = state(m.fromDevice(nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor()))
         assertTrue(sensor.controls.isEmpty())
+        val colour = m.fromDevice(device(subType = "RGB", switchTypeVal = 7) { put("LevelInt", 40) })
+        assertEquals(2, state(colour).controls.size)
     }
 
     @Test

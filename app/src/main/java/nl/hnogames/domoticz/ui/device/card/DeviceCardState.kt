@@ -56,7 +56,7 @@ data class DeviceCardState(
     /** Null when the device has no level; the fill view is then gone. */
     val fillSource: FillSource?,
     val fillFraction: Float,
-    /** The controls this card renders; other control types render nothing. */
+    /** Every control of the model; a control type without a binder renders nothing. */
     val controls: List<DeviceControl>,
     val onOffSelection: OnOffSelection,
     val clickable: Boolean,
@@ -95,12 +95,8 @@ data class DeviceCardState(
                     else -> FillSource.Hue(model.category.hue)
                 },
                 fillFraction = if (level == null) 0f else LevelFillMath.clamp(model.fillFraction),
-                controls = model.controls.filter { it is DeviceControl.Activate || it is DeviceControl.OnOff },
-                onOffSelection = when {
-                    mixed || model.cellState == CellState.STATELESS -> OnOffSelection.NEITHER
-                    model.cellState == CellState.ON -> OnOffSelection.ON
-                    else -> OnOffSelection.OFF
-                },
+                controls = model.controls,
+                onOffSelection = onOffSelection(model),
                 clickable = model.tap != TapAction.NONE,
                 clickLabel = when (model.tap) {
                     TapAction.PRESS_ON -> ClickLabel.ACTIVATE
@@ -117,6 +113,13 @@ data class DeviceCardState(
                 isProtected = model.isProtected,
                 metaMillis = model.meta.lastUpdateMillis
             )
+        }
+
+        /** Which button of the On/Off group is checked: neither for a scene and for a Mixed group. */
+        fun onOffSelection(model: DeviceUiModel): OnOffSelection = when {
+            isMixedGroup(model) || model.cellState == CellState.STATELESS -> OnOffSelection.NEITHER
+            model.cellState == CellState.ON -> OnOffSelection.ON
+            else -> OnOffSelection.OFF
         }
 
         /** A group that is neither fully on nor fully off: Off in the cell, "Mixed" as status. */

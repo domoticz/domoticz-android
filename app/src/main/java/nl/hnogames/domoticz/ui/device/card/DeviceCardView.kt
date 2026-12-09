@@ -17,8 +17,6 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -28,6 +26,7 @@ import nl.hnogames.domoticz.ui.device.DeviceColors
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.card.controls.ControlBinders
 import nl.hnogames.domoticz.ui.device.resolve
 import nl.hnogames.domoticz.utils.DeviceIconBinder
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -58,8 +57,8 @@ class DeviceCardView @JvmOverloads constructor(
     private lateinit var overflowButton: View
     private lateinit var cellBackground: MaterialShapeDrawable
 
-    private var activateButton: MaterialButton? = null
-    private var onOffGroup: MaterialButtonToggleGroup? = null
+    private var controlKinds: List<Any> = emptyList()
+    private var controlViews: List<View> = emptyList()
 
     private var inlineSet: ConstraintSet? = null
     private var belowSet: ConstraintSet? = null
@@ -133,7 +132,7 @@ class DeviceCardView @JvmOverloads constructor(
         badgeStar.visibility = visible(s.showFavorite)
         badgeBattery.visibility = visible(s.showLowBattery)
         bindIcon(model, s)
-        bindControls(s)
+        bindControls(model)
         bindFill(model, s, prevKey)
         bindInteraction(model, s)
         requestLayout()
@@ -151,6 +150,9 @@ class DeviceCardView @JvmOverloads constructor(
         badgeStar.visibility = View.GONE
         badgeBattery.visibility = View.GONE
         controlsView.visibility = View.GONE
+        controlsView.removeAllViews()
+        controlKinds = emptyList()
+        controlViews = emptyList()
         fillView.visibility = View.GONE
         fillView.setFraction(0f, false)
         // the listener first: setting one makes the view long-clickable again
@@ -223,42 +225,24 @@ class DeviceCardView @JvmOverloads constructor(
         setFillFraction(s.fillFraction, animate)
     }
 
-    private fun bindControls(s: DeviceCardState) {
-        val inflater = LayoutInflater.from(context)
-        if (s.hasActivate && activateButton == null) {
-            activateButton = (inflater.inflate(R.layout.item_device_control_activate, controlsView, false) as MaterialButton).also {
-                controlsView.addView(it)
-                it.setOnClickListener { _ -> send(DeviceControl.Activate, DeviceCardCallbacks.ARG_ON) }
-            }
+    /**
+     * One view per rendered control, made by its [ControlBinder] and kept while the control types stay the same
+     * (a recycled card of the same kind only re-binds). A control without a binder renders nothing.
+     */
+    private fun bindControls(model: DeviceUiModel) {
+        val rendered = model.controls.filter { ControlBinders.forControl(it) != null }
+        val kinds = rendered.map { ControlBinders.kindOf(it) }
+        if (kinds != controlKinds) {
+            controlsView.removeAllViews()
+            controlViews = rendered.map { c -> ControlBinders.forControl(c)!!.create(controlsView).also { controlsView.addView(it) } }
+            controlKinds = kinds
         }
-        if (s.hasOnOff && onOffGroup == null) {
-            onOffGroup = (inflater.inflate(R.layout.item_device_control_onoff, controlsView, false) as MaterialButtonToggleGroup).also { g ->
-                controlsView.addView(g)
-                g.findViewById<View>(R.id.dz_btn_on).setOnClickListener { send(DeviceControl.OnOff, DeviceCardCallbacks.ARG_ON) }
-                g.findViewById<View>(R.id.dz_btn_off).setOnClickListener { send(DeviceControl.OnOff, DeviceCardCallbacks.ARG_OFF) }
-            }
-        }
-        activateButton?.visibility = visible(s.hasActivate)
-        onOffGroup?.visibility = visible(s.hasOnOff)
-        controlsView.visibility = visible(s.hasActivate || s.hasOnOff)
-        if (s.hasOnOff) applyOnOff(s)
+        rendered.forEachIndexed { i, c -> ControlBinders.forControl(c)!!.bind(controlViews[i], c, model, sendControl) }
+        controlsView.visibility = visible(rendered.isNotEmpty())
     }
 
-    /** The buttons toggle themselves on a tap, so the bound state is applied again after the callback. */
-    private fun send(control: DeviceControl, arg: Int) {
-        val m = model ?: return
-        callbacks?.onControl(m, control, arg)
-        state?.let { if (it.hasOnOff) applyOnOff(it) }
-    }
-
-    private fun applyOnOff(s: DeviceCardState) {
-        val group = onOffGroup ?: return
-        // no checked listener is registered on the group, so this cannot send anything
-        when (s.onOffSelection) {
-            OnOffSelection.ON -> group.check(R.id.dz_btn_on)
-            OnOffSelection.OFF -> group.check(R.id.dz_btn_off)
-            OnOffSelection.NEITHER -> group.clearChecked()
-        }
+    private val sendControl: (DeviceControl, Int) -> Unit = { control, arg ->
+        model?.let { m -> callbacks?.onControl(m, control, arg) }
     }
 
     private fun bindInteraction(model: DeviceUiModel, s: DeviceCardState) {
@@ -310,11 +294,16 @@ class DeviceCardView @JvmOverloads constructor(
 
     private fun wantsInline(widthMeasureSpec: Int): Boolean {
         val s = state ?: return true
-        if (!(s.hasActivate || s.hasOnOff)) return false // no controls: the text column runs to the overflow button
+        val placement = CardLayoutMath.placement(s.controls.filter { ControlBinders.forControl(it) != null })
+        if (placement == CardLayoutMath.Placement.NONE) return false // the text column runs to the overflow button
         if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) return true
-        val available = MeasureSpec.getSize(widthMeasureSpec) - content.paddingLeft - content.paddingRight
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val available = width - content.paddingLeft - content.paddingRight
         controlsView.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-        return CardLayoutMath.controlsInline(
+        return CardLayoutMath.wantsInline(
+            placement = placement,
+            cardWidthPx = width,
+            phoneMaxWidthPx = dp(CardLayoutMath.PHONE_MAX_WIDTH_DP),
             availablePx = available,
             cellPlusGapPx = resources.getDimensionPixelSize(R.dimen.device_icon_cell) + resources.getDimensionPixelSize(R.dimen.dz_space_l),
             controlsPx = controlsView.measuredWidth + resources.getDimensionPixelSize(R.dimen.dz_space_s),
