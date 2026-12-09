@@ -12,7 +12,7 @@
         android:layout_alignParentBottom="true"
         app:menu="@menu/menu_bottom" />
 
-    <androidx.viewpager.widget.ViewPager
+    <nl.hnogames.domoticz.ui.NonSwipeViewPager
         android:id="@+id/vpPager"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
