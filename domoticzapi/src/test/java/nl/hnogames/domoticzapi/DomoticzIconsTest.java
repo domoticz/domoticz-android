@@ -207,7 +207,7 @@ public class DomoticzIconsTest {
     }
 
 
-    /** imgType (TypeImg) rows; must stay identical to the phone table in DomoticzIconsTest. */
+    /** imgType (TypeImg) rows; must stay identical to the wear table in WearIconsTest. */
     private static final Object[][] IMG_TYPE_ICONS = {
             {"scene", R.drawable.dz_auto_awesome_fill, R.drawable.dz_auto_awesome},
             {"group", R.drawable.dz_light_group_fill, R.drawable.dz_light_group},
@@ -250,7 +250,7 @@ public class DomoticzIconsTest {
             {"scale", R.drawable.dz_scale_fill, R.drawable.dz_scale}
     };
 
-    /** CustomImage rows; must stay identical to the phone table in DomoticzIconsTest. */
+    /** CustomImage rows; must stay identical to the wear table in WearIconsTest. */
     private static final Object[][] CUSTOM_IMAGE_ICONS = {
             {"Irrigation", R.drawable.dz_sprinkler_fill, R.drawable.dz_sprinkler},
             {"Alarm", R.drawable.dz_notifications_active_fill, R.drawable.dz_notifications_off},

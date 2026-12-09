@@ -27,7 +27,7 @@ class DeviceUiMapperTest {
             Row(17, DeviceFamily.TOGGLE, TapAction.TOGGLE),
             Row(19, DeviceFamily.TOGGLE, TapAction.TOGGLE),
             Row(20, DeviceFamily.TOGGLE, TapAction.TOGGLE),
-            Row(4, DeviceFamily.TOGGLE, TapAction.OPEN_SHEET),
+            Row(4, DeviceFamily.BINARY_SENSOR, TapAction.OPEN_SHEET),
             Row(1, DeviceFamily.BINARY_SENSOR, TapAction.OPEN_SHEET),
             Row(2, DeviceFamily.BINARY_SENSOR, TapAction.OPEN_SHEET),
             Row(5, DeviceFamily.BINARY_SENSOR, TapAction.OPEN_SHEET),
@@ -63,10 +63,25 @@ class DeviceUiMapperTest {
     }
 
     @Test
+    fun equalInputsGiveEqualModels() {
+        val x = device(switchTypeVal = 7) { put("LevelInt", 40) }
+        assertEquals(m.fromDevice(x), m.fromDevice(x))
+        assertEquals(m.fromDevice(x).hashCode(), m.fromDevice(x).hashCode())
+        val s = scene()
+        assertEquals(m.fromScene(s), m.fromScene(s))
+        val g = scene(type = "Group", status = "On")
+        assertEquals(m.fromScene(g), m.fromScene(g))
+    }
+
+    @Test
     fun nullTypeAndSubTypeAreSafe() {
-        for (sv in listOf(0, 7, 9, 13, 18, 22)) {
+        val expected = mapOf(
+            0 to DeviceFamily.TOGGLE, 7 to DeviceFamily.DIMMER, 9 to DeviceFamily.PUSH,
+            13 to DeviceFamily.BLINDS_PERCENT, 18 to DeviceFamily.SELECTOR, 22 to DeviceFamily.BLINDS
+        )
+        for ((sv, family) in expected) {
             val model = m.fromDevice(device(type = null, subType = null, switchTypeVal = sv))
-            assertTrue("sv $sv", model.family != DeviceFamily.UNKNOWN || sv == 0)
+            assertEquals("sv $sv", family, model.family)
         }
         val noSwitchType = m.fromDevice(device(type = null, subType = null, switchType = null, switchTypeVal = 0, typeImg = null, image = null))
         assertEquals(DeviceFamily.SENSOR, noSwitchType.family)
@@ -128,7 +143,7 @@ class DeviceUiMapperTest {
     @Test
     fun x10SirenIsAnAlertThatDoesNotToggle() {
         val model = map(4)
-        assertEquals(DeviceFamily.TOGGLE, model.family)
+        assertEquals(DeviceFamily.BINARY_SENSOR, model.family)
         assertEquals(DeviceCategory.ALERT, model.category)
         assertEquals(TapAction.OPEN_SHEET, model.tap)
         assertTrue(model.controls.isEmpty())
@@ -219,6 +234,20 @@ class DeviceUiMapperTest {
     }
 
     @Test
+    fun percentBlindFillFollowsLevelWhateverTheState() {
+        // "Closed" is not on, but a blind closed at 100 is full
+        assertEquals(1f, map(13, status = "Closed") { put("LevelInt", 100) }.fillFraction, 0f)
+        assertEquals(0f, map(13, status = "Open") { put("LevelInt", 0) }.fillFraction, 0f)
+        assertEquals(0.3f, map(13, status = "Open") { put("LevelInt", 30) }.fillFraction, 0.0001f)
+    }
+
+    @Test
+    fun colorLightFillIsZeroWhenOff() {
+        val off = m.fromDevice(device(subType = "RGB", switchTypeVal = 7, status = "Off") { put("LevelInt", 60); put("Color", "{\"m\":3,\"t\":0,\"r\":255,\"g\":0,\"b\":0,\"cw\":0,\"ww\":0}") })
+        assertEquals(0f, off.fillFraction, 0f)
+    }
+
+    @Test
     fun blindsStopVariants() {
         assertEquals(DeviceControl.Blinds(false), map(3).controls.single())
         assertEquals(DeviceControl.Blinds(true), map(22).controls.single())
@@ -293,6 +322,28 @@ class DeviceUiMapperTest {
     }
 
     @Test
+    fun selectorLevelBeyondOptionsHasNoSelection() {
+        val s = selector("Off|Low|Mid", level = 90)
+        assertNull(s.sel().selectedIndex)
+        assertEquals(3, s.sel().options.size)
+        assertNull(selector("Off|Low|Mid", hidden = true, level = 90).sel().selectedIndex)
+    }
+
+    @Test
+    fun selectorWithHiddenOffAndNoLevelNames() {
+        val s = m.fromDevice(device(switchTypeVal = 18) { put("LevelOffHidden", true); put("LevelInt", 10) }).sel()
+        assertTrue(s.options.isEmpty())
+        assertNull(s.selectedIndex)
+    }
+
+    @Test
+    fun selectorOfOnlyOffWithOffHiddenHasNoOptions() {
+        val s = selector("Off", hidden = true, level = 0).sel()
+        assertTrue(s.options.isEmpty())
+        assertNull(s.selectedIndex)
+    }
+
+    @Test
     fun selectorWithoutLevelNamesHasNoOptions() {
         val s = m.fromDevice(device(switchTypeVal = 18)).sel()
         assertTrue(s.options.isEmpty())
@@ -317,14 +368,19 @@ class DeviceUiMapperTest {
     }
 
     @Test
-    fun protectedSceneKeepsItsButtonEnabled() {
+    fun protectedDevicesRequirePasswordForEveryFamily() {
         val scene = m.fromScene(scene(protected = true))
         assertTrue(scene.isProtected)
-        assertTrue(scene.controlsEnabled)
-        val group = m.fromScene(scene(type = "Group", protected = true))
-        assertFalse(group.controlsEnabled)
-        assertFalse(m.fromDevice(device(switchTypeVal = 0) { put("Protected", true) }).controlsEnabled)
-        assertTrue(m.fromDevice(device(switchTypeVal = 0)).controlsEnabled)
+        assertTrue(scene.requiresPassword)
+        assertTrue(m.fromScene(scene(type = "Group", protected = true)).requiresPassword)
+        assertTrue(map(0) { put("Protected", true) }.requiresPassword)
+        assertTrue(map(7) { put("Protected", true) }.requiresPassword)
+        assertTrue(map(18) { put("Protected", true) }.requiresPassword)
+        assertFalse(map(0).requiresPassword)
+        assertFalse(m.fromScene(scene()).requiresPassword)
+        // only setpoints are disabled
+        assertTrue(map(0) { put("Protected", true) }.setpointEnabled)
+        assertTrue(m.fromScene(scene(protected = true)).setpointEnabled)
     }
 
     @Test

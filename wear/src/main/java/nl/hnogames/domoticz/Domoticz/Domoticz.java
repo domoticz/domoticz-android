@@ -30,6 +30,19 @@ public class Domoticz {
         public int forState(boolean on) {
             return on ? onRes : offRes;
         }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof DeviceIcon)) return false;
+            DeviceIcon other = (DeviceIcon) o;
+            return onRes == other.onRes && offRes == other.offRes;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * onRes + offRes;
+        }
     }
 
     /** Same glyph, filled for on and outlined for off. */

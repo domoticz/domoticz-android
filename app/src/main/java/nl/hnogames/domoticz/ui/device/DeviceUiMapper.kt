@@ -14,7 +14,8 @@ import nl.hnogames.domoticzapi.DomoticzValues
 data class MapperConfig(
     val tempSign: String = "",
     val windSign: String = "",
-    val degreeDaysBase: Double = 0.0,
+    /** Null when the server config is unknown; the degree-days icon is then never used. */
+    val degreeDaysBase: Double? = null,
     val showCameras: Boolean = false
 )
 
@@ -59,7 +60,7 @@ class DeviceUiMapper(
             name = d.name.orEmpty(),
             status = core.status,
             secondary = core.secondary,
-            icon = intern(core.icon),
+            icon = core.icon,
             cellState = core.cell,
             category = core.category,
             lampColor = core.lampColor,
@@ -78,7 +79,7 @@ class DeviceUiMapper(
                 signal = DeviceJson.signal(json),
                 hardwareName = d.hardwareName.orEmpty()
             ),
-            hasTimers = hasTimers(d.timers),
+            hasTimers = core.family in TIMER_FAMILIES && hasTimers(d.timers),
             hasNotifications = d.hasNotifications(),
             cameraIdx = if (config.showCameras && d.usedByCamera && d.cameraIdx >= 0) d.cameraIdx else null,
             evohomeZoneState = core.evohomeZoneState
@@ -89,17 +90,12 @@ class DeviceUiMapper(
         val isGroup = DomoticzValues.Scene.Type.GROUP.equals(s.type, ignoreCase = true)
         val status = s.statusInString.orEmpty()
         val on = isGroup && status.equals("on", ignoreCase = true)
-        val timers = try {
-            s.hasTimers()
-        } catch (e: NullPointerException) {
-            false
-        }
         return DeviceUiModel(
             key = DeviceKey(KeySource.SCENE, s.idx),
             name = s.name.orEmpty(),
             status = UiText.Raw(if (isGroup) DomoticzValues.Scene.Type.GROUP else DomoticzValues.Scene.Type.SCENE),
             secondary = emptyList(),
-            icon = intern(sceneIcon(isGroup)),
+            icon = sceneIcon(isGroup),
             cellState = if (isGroup) (if (on) CellState.ON else CellState.OFF) else CellState.STATELESS,
             category = DeviceCategory.NEUTRAL,
             lampColor = null,
@@ -113,7 +109,7 @@ class DeviceUiMapper(
             isFavorite = s.favoriteBoolean,
             isProtected = s.isProtected,
             meta = Meta(DeviceJson.lastUpdateMillis(s.lastUpdate), null, null, ""),
-            hasTimers = timers,
+            hasTimers = s.hasTimers(),
             hasNotifications = false,
             cameraIdx = null,
             evohomeZoneState = null
@@ -189,9 +185,9 @@ class DeviceUiMapper(
         )
     }
 
-    /** Kept non-toggling as it is today: the siren shows its state and opens the sheet. */
+    /** Read-only as it is today: the siren shows its state and opens the sheet. */
     private fun x10Siren(d: DevicesInfo) = Core(
-        family = DeviceFamily.TOGGLE, tap = TapAction.OPEN_SHEET, status = data(d), icon = DomoticzIcons.getDeviceIcon(d),
+        family = DeviceFamily.BINARY_SENSOR, tap = TapAction.OPEN_SHEET, status = data(d), icon = DomoticzIcons.getDeviceIcon(d),
         cell = cell(d.statusBoolean), category = DeviceCategory.ALERT
     )
 
@@ -338,9 +334,11 @@ class DeviceUiMapper(
         val status = UiText.Labeled(UiText.Res(R.string.temperature), UiText.Raw(if (known) "$t $sign" else d.data.orEmpty()))
         val secondary = if (known) listOf(UiText.Labeled(UiText.Res(R.string.set_point), UiText.Raw("$sp $sign"))) else emptyList()
         if ("evohome" == d.hardwareName) {
+            val evoFreezing = isFreezing(d, sign)
             return Core(
                 family = DeviceFamily.THERMOSTAT, tap = TapAction.OPEN_SHEET, status = status, secondary = secondary,
-                icon = temperatureIcon(d, false), cell = CellState.ON, category = DeviceCategory.HEAT,
+                icon = temperatureIcon(d, evoFreezing), cell = CellState.ON,
+                category = if (evoFreezing) DeviceCategory.COOL else DeviceCategory.HEAT,
                 controls = listOf(setpoint(d)), span = 2, evohomeZoneState = d.status
             )
         }
@@ -359,7 +357,7 @@ class DeviceUiMapper(
 
     private fun temperatureIcon(d: DevicesInfo, freezing: Boolean): DomoticzIcons.DeviceIcon =
         DomoticzIcons.getDeviceIcon(
-            d.typeImg, d.type, null, d.subType, d.temperature > config.degreeDaysBase,
+            d.typeImg, d.type, null, d.subType, config.degreeDaysBase.let { it != null && d.temperature > it },
             freezing, if (freezing) "Freezing" else null
         )
 
@@ -494,14 +492,11 @@ class DeviceUiMapper(
     // endregion
 
     private companion object {
-        /**
-         * DomoticzIcons.DeviceIcon has no equals, and the data class equality DiffUtil relies on would then treat every
-         * rebuilt model as changed. Handing out one instance per resource pair makes reference equality work.
-         */
-        private val icons = java.util.concurrent.ConcurrentHashMap<Long, DomoticzIcons.DeviceIcon>()
-
-        fun intern(icon: DomoticzIcons.DeviceIcon): DomoticzIcons.DeviceIcon =
-            icons.getOrPut((icon.onRes.toLong() shl 32) or (icon.offRes.toLong() and 0xFFFFFFFFL)) { icon }
+        /** Only switch-like families honour the Timers field. */
+        val TIMER_FAMILIES = setOf(
+            DeviceFamily.TOGGLE, DeviceFamily.PUSH, DeviceFamily.DIMMER, DeviceFamily.COLOR_LIGHT, DeviceFamily.BLINDS,
+            DeviceFamily.BLINDS_PERCENT, DeviceFamily.SELECTOR, DeviceFamily.SCENE, DeviceFamily.GROUP
+        )
 
         const val MIXED = "Mixed"
         const val SEGMENTED_MAX = 4

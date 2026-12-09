@@ -109,6 +109,24 @@ class DeviceUiMapperSensorTest {
     }
 
     @Test
+    fun freezingEvohomeZoneIsCoolWithTheFreezingIcon() {
+        val frozen = heating("evohome", temp = -1.0)
+        assertEquals(DeviceFamily.THERMOSTAT, frozen.family)
+        assertEquals(DeviceCategory.COOL, frozen.category)
+        assertEquals(ApiR.drawable.dz_ac_unit_fill, frozen.icon.onRes)
+        assertEquals(DeviceCategory.HEAT, heating("evohome", temp = 5.0).category)
+        assertEquals(DeviceCategory.COOL, heating("evohome", temp = 25.0, mapper = fahrenheit).category)
+    }
+
+    @Test
+    fun unknownDegreeDaysBaseIsSafe() {
+        assertNull(MapperConfig().degreeDaysBase)
+        val d = sensor(data = "12.0 C") { put("Temp", 12.0) }
+        assertEquals(celsius.fromDevice(d), mapper(MapperConfig(tempSign = "C", degreeDaysBase = null)).fromDevice(d))
+        mapper(MapperConfig(tempSign = "C", degreeDaysBase = 18.0)).fromDevice(d)
+    }
+
+    @Test
     fun otherHeatingIsAReadOnlySensor() {
         val model = heating("RFXCom")
         assertEquals(DeviceFamily.SENSOR, model.family)
@@ -374,7 +392,7 @@ class DeviceUiMapperSensorTest {
         val model = m.fromDevice(device { put("Protected", true) })
         assertTrue(Badge.PROTECTED in model.badges)
         assertTrue(model.isProtected)
-        assertFalse(model.controlsEnabled)
+        assertTrue(model.requiresPassword)
         assertTrue(Badge.PROTECTED in m.fromScene(scene(protected = true)).badges)
         assertFalse(Badge.PROTECTED in m.fromDevice(device()).badges)
     }
@@ -409,6 +427,16 @@ class DeviceUiMapperSensorTest {
         assertFalse(m.fromDevice(device { put("Timers", "False") }).hasTimers)
         assertTrue(m.fromDevice(device { put("Timers", "true") }).hasTimers)
         assertTrue(m.fromDevice(device()).hasTimers)
+        // only switch-like families honour the field
+        assertFalse(m.fromDevice(sensor { put("Timers", "true") }).hasTimers)
+        assertFalse(m.fromDevice(sensor()).hasTimers)
+        assertFalse(m.fromDevice(sensor(type = "General", subType = "Text", data = "x", typeImg = "text")).hasTimers)
+        assertFalse(m.fromDevice(sensor(type = "Thermostat", subType = "SetPoint", typeImg = "override_mini") { put("SetPoint", "21.5") }).hasTimers)
+        assertFalse(m.fromDevice(device(switchTypeVal = 8)).hasTimers)
+        assertTrue(m.fromDevice(device(switchTypeVal = 7)).hasTimers)
+        assertTrue(m.fromDevice(device(switchTypeVal = 18)).hasTimers)
+        assertTrue(m.fromScene(scene(timers = true)).hasTimers)
+        assertFalse(m.fromScene(scene(timers = false)).hasTimers)
         assertTrue(m.fromDevice(device { put("Favorite", 1) }).isFavorite)
         assertFalse(m.fromDevice(device { put("Favorite", 0) }).isFavorite)
         assertTrue(m.fromDevice(device { put("Notifications", "true") }).hasNotifications)

@@ -125,9 +125,20 @@ data class DeviceUiModel(
 ) {
     val isOn: Boolean get() = cellState.isOn
 
-    /** Part of the card to fill: the level when on, otherwise empty. Devices without a level never fill. */
-    val fillFraction: Float get() = if (isOn) level?.fraction ?: 0f else 0f
+    /**
+     * Part of the card to fill. Dimmers and colour lights fill with their level only when on; a % blind fills with its
+     * level whatever its state, because "Closed" is also on (a closed blind at 100 is full). Others never fill.
+     */
+    val fillFraction: Float get() = when (family) {
+        DeviceFamily.BLINDS_PERCENT -> level?.fraction ?: 0f
+        DeviceFamily.DIMMER, DeviceFamily.COLOR_LIGHT -> if (isOn) level?.fraction ?: 0f else 0f
+        else -> if (isOn) level?.fraction ?: 0f else 0f
+    }
 
-    /** Protected devices cannot be controlled from the card; a scene button stays enabled. */
-    val controlsEnabled: Boolean get() = !isProtected || family == DeviceFamily.SCENE
+    /** Whether tapping a control must first ask for the device password. True for every protected device, scenes included. */
+    val requiresPassword: Boolean get() = isProtected
+
+    /** Thermostat and evohome setpoint controls are disabled on protected devices; all other controls prompt instead. */
+    val setpointEnabled: Boolean
+        get() = !(isProtected && controls.any { it is DeviceControl.Setpoint })
 }
