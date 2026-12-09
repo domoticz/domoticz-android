@@ -11,7 +11,7 @@ import nl.hnogames.domoticzapi.DomoticzValues
  * Settings the mapper needs from the server config and the preferences.
  * [tempSign] and [windSign] are the units from the Domoticz config ("C", "F", "m/s", ...), empty when unknown.
  */
-data class MapperConfig(
+data class MapperConfig @JvmOverloads constructor(
     val tempSign: String = "",
     val windSign: String = "",
     val showCameras: Boolean = false
@@ -22,7 +22,7 @@ data class MapperConfig(
  * as a plain JVM test. The dispatch follows SwitchesAdapter/DashboardAdapter.setSwitchRowData; where the two differ the
  * Dashboard behaviour is used (it knows more devices).
  */
-class DeviceUiMapper(
+class DeviceUiMapper @JvmOverloads constructor(
     private val config: MapperConfig,
     private val labels: LabelSource = AndroidLabelSource
 ) {
@@ -91,7 +91,7 @@ class DeviceUiMapper(
         return DeviceUiModel(
             key = DeviceKey(KeySource.SCENE, s.idx),
             name = s.name.orEmpty(),
-            status = UiText.Raw(if (isGroup) DomoticzValues.Scene.Type.GROUP else DomoticzValues.Scene.Type.SCENE),
+            status = if (isGroup) groupStatus(status) else UiText.Raw(DomoticzValues.Scene.Type.SCENE),
             secondary = emptyList(),
             icon = sceneIcon(isGroup),
             cellState = if (isGroup) (if (on) CellState.ON else CellState.OFF) else CellState.STATELESS,
@@ -112,6 +112,15 @@ class DeviceUiMapper(
             cameraIdx = null,
             evohomeZoneState = null
         )
+    }
+
+    /** "On", "Off" and "Mixed" are shown translated; anything else as the server reported it, "Group" when empty. */
+    private fun groupStatus(status: String): UiText = when {
+        status.equals("on", ignoreCase = true) -> UiText.Res(R.string.button_state_on)
+        status.equals("off", ignoreCase = true) -> UiText.Res(R.string.button_state_off)
+        status.equals("mixed", ignoreCase = true) -> UiText.Res(R.string.group_mixed)
+        status.isEmpty() -> UiText.Raw(DomoticzValues.Scene.Type.GROUP)
+        else -> UiText.Raw(status)
     }
 
     // region dispatch

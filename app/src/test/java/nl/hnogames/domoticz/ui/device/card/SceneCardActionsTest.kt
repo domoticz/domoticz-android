@@ -1,0 +1,121 @@
+package nl.hnogames.domoticz.ui.device.card
+
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.DeviceControl
+import nl.hnogames.domoticz.ui.device.DeviceFixtures.mapper
+import nl.hnogames.domoticz.ui.device.DeviceFixtures.scene
+import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks.Companion.ARG_OFF
+import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks.Companion.ARG_ON
+import nl.hnogames.domoticz.ui.device.card.SceneCommand.Kind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class SceneCardActionsTest {
+    private val m = mapper()
+
+    private fun sceneModel(protected: Boolean = false, timers: Boolean = false, favorite: Int = 0) =
+        m.fromScene(scene(type = "Scene", protected = protected, timers = timers, favorite = favorite, idx = 7))
+
+    private fun groupModel(status: String = "On", timers: Boolean = false, favorite: Int = 0) =
+        m.fromScene(scene(type = "Group", status = status, timers = timers, favorite = favorite, idx = 9))
+
+    private fun route(model: DeviceUiModel, event: SceneCardEvent, drag: Boolean = false) = SceneCardActions.route(model, event, drag)
+
+    @Test
+    fun sceneTapActivates() {
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 7, true), route(sceneModel(), SceneCardEvent.Body))
+    }
+
+    @Test
+    fun protectedSceneTapStillGoesThroughOnSceneClick() {
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 7, true), route(sceneModel(protected = true), SceneCardEvent.Body))
+        assertEquals(
+            SceneCommand(Kind.SCENE_CLICK, 7, true),
+            route(sceneModel(protected = true), SceneCardEvent.Control(DeviceControl.Activate, ARG_ON))
+        )
+    }
+
+    @Test
+    fun activateButtonActivates() {
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 7, true), route(sceneModel(), SceneCardEvent.Control(DeviceControl.Activate, ARG_ON)))
+    }
+
+    @Test
+    fun groupTapOpensInfo() {
+        assertEquals(SceneCommand(Kind.INFO, 9), route(groupModel(), SceneCardEvent.Body))
+    }
+
+    @Test
+    fun groupOnAndOff() {
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 9, true), route(groupModel(), SceneCardEvent.Control(DeviceControl.OnOff, ARG_ON)))
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 9, false), route(groupModel(), SceneCardEvent.Control(DeviceControl.OnOff, ARG_OFF)))
+    }
+
+    @Test
+    fun controlsOfTheWrongFamilyDoNothing() {
+        assertEquals(SceneCommand.NONE, route(groupModel(), SceneCardEvent.Control(DeviceControl.Activate, ARG_ON)))
+        assertEquals(SceneCommand.NONE, route(sceneModel(), SceneCardEvent.Control(DeviceControl.OnOff, ARG_OFF)))
+        assertEquals(SceneCommand.NONE, route(sceneModel(), SceneCardEvent.Control(DeviceControl.Switch(true), 1)))
+    }
+
+    @Test
+    fun longPressOpensInfoWhenDragIsOff() {
+        assertEquals(SceneCommand(Kind.INFO, 7), route(sceneModel(), SceneCardEvent.LongPress, drag = false))
+        assertEquals(SceneCommand(Kind.INFO, 9), route(groupModel(), SceneCardEvent.LongPress, drag = false))
+    }
+
+    @Test
+    fun longPressWithDragOnDoesNothing() {
+        assertEquals(SceneCommand.NONE, route(sceneModel(), SceneCardEvent.LongPress, drag = true))
+        assertEquals(SceneCommand.NONE, route(groupModel(), SceneCardEvent.LongPress, drag = true))
+    }
+
+    @Test
+    fun overflowMenuWithoutTimers() {
+        assertEquals(listOf(SceneMenuItem.INFO, SceneMenuItem.LOG, SceneMenuItem.FAVORITE), SceneCardActions.menu(sceneModel()))
+        assertEquals(listOf(SceneMenuItem.INFO, SceneMenuItem.LOG, SceneMenuItem.FAVORITE), SceneCardActions.menu(groupModel()))
+    }
+
+    @Test
+    fun overflowMenuWithTimers() {
+        val expected = listOf(SceneMenuItem.INFO, SceneMenuItem.LOG, SceneMenuItem.TIMERS, SceneMenuItem.FAVORITE)
+        assertEquals(expected, SceneCardActions.menu(sceneModel(timers = true)))
+        assertEquals(expected, SceneCardActions.menu(groupModel(timers = true)))
+    }
+
+    @Test
+    fun menuItemsRoute() {
+        val model = sceneModel(timers = true)
+        assertEquals(SceneCommand(Kind.INFO, 7), route(model, SceneCardEvent.Menu(SceneMenuItem.INFO)))
+        assertEquals(SceneCommand(Kind.LOG, 7), route(model, SceneCardEvent.Menu(SceneMenuItem.LOG)))
+        assertEquals(SceneCommand(Kind.TIMERS, 7), route(model, SceneCardEvent.Menu(SceneMenuItem.TIMERS)))
+        assertEquals(SceneCommand.NONE, route(sceneModel(), SceneCardEvent.Menu(SceneMenuItem.TIMERS)))
+        // the menu works with drag on as well
+        assertEquals(SceneCommand(Kind.LOG, 9), route(groupModel(), SceneCardEvent.Menu(SceneMenuItem.LOG), drag = true))
+    }
+
+    @Test
+    fun favouriteTogglesTheCurrentState() {
+        assertEquals(SceneCommand(Kind.LIKE, 7, true), route(sceneModel(favorite = 0), SceneCardEvent.Menu(SceneMenuItem.FAVORITE)))
+        assertEquals(SceneCommand(Kind.LIKE, 9, false), route(groupModel(favorite = 1), SceneCardEvent.Menu(SceneMenuItem.FAVORITE)))
+    }
+
+    @Test
+    fun favouriteLabelFollowsTheState() {
+        assertEquals(R.string.add_to_dashboard, SceneCardActions.labelRes(SceneMenuItem.FAVORITE, sceneModel(favorite = 0)))
+        assertEquals(R.string.remove_from_dashboard, SceneCardActions.labelRes(SceneMenuItem.FAVORITE, sceneModel(favorite = 1)))
+        assertEquals(R.string.timers, SceneCardActions.labelRes(SceneMenuItem.TIMERS, sceneModel()))
+        assertEquals(R.string.details, SceneCardActions.labelRes(SceneMenuItem.INFO, sceneModel()))
+    }
+
+    @Test
+    fun withFavoriteUpdatesTheFlagOnly() {
+        val model = sceneModel(favorite = 0)
+        val fav = model.withFavorite(true)
+        assertEquals(true, fav.isFavorite)
+        assertEquals(model.copy(isFavorite = true), fav)
+        assertSame(model, model.withFavorite(false))
+    }
+}

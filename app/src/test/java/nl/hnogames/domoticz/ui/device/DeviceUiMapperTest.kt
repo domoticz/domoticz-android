@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.device
 
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.device
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.mapper
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.scene
@@ -392,6 +393,16 @@ class DeviceUiMapperTest {
         assertEquals(CellState.ON, on.cellState)
         assertEquals(CellState.OFF, m.fromScene(scene(type = "Group", status = "Off")).cellState)
         assertEquals(CellState.OFF, m.fromScene(scene(type = "Group", status = "Mixed")).cellState)
+    }
+
+    @Test
+    fun groupStatusShowsOnOffOrMixedInsteadOfGroup() {
+        assertEquals(UiText.Res(R.string.button_state_on), m.fromScene(scene(type = "Group", status = "On")).status)
+        assertEquals(UiText.Res(R.string.button_state_off), m.fromScene(scene(type = "Group", status = "Off")).status)
+        assertEquals(UiText.Res(R.string.group_mixed), m.fromScene(scene(type = "Group", status = "Mixed")).status)
+        assertEquals(UiText.Res(R.string.button_state_on), m.fromScene(scene(type = "Group", status = "on")).status)
+        assertEquals(UiText.Raw("Group"), m.fromScene(scene(type = "Group", status = "")).status)
+        assertEquals(UiText.Raw("Scene"), m.fromScene(scene(type = "Scene", status = "On")).status)
     }
 
     @Test

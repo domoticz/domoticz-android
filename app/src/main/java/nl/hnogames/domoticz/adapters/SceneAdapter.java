@@ -3,43 +3,48 @@ package nl.hnogames.domoticz.adapters;
 
 import android.content.Context;
 import android.view.LayoutInflater;
+import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.Filter;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
-import android.widget.TextView;
+import android.widget.PopupMenu;
 
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.gms.ads.nativead.NativeAd;
-import com.google.android.material.chip.Chip;
-import com.like.LikeButton;
-import com.like.OnLikeListener;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 
-import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
 import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.interfaces.ScenesClickListener;
+import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
+import nl.hnogames.domoticz.ui.device.DeviceControl;
+import nl.hnogames.domoticz.ui.device.DeviceUiMapper;
+import nl.hnogames.domoticz.ui.device.DeviceUiModel;
+import nl.hnogames.domoticz.ui.device.MapperConfig;
+import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
+import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
+import nl.hnogames.domoticz.ui.device.card.SceneCardActions;
+import nl.hnogames.domoticz.ui.device.card.SceneCardEvent;
+import nl.hnogames.domoticz.ui.device.card.SceneCommand;
+import nl.hnogames.domoticz.ui.device.card.SceneMenuItem;
+import nl.hnogames.domoticz.ui.device.card.SceneModels;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
-import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;
 import nl.hnogames.domoticzapi.Domoticz;
-import nl.hnogames.domoticzapi.DomoticzIcons;
-import nl.hnogames.domoticzapi.DomoticzValues;
 
 public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
 
     private static final String TAG = SceneAdapter.class.getSimpleName();
+    /** View type of a scene or group card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
+    static final int VIEW_TYPE_CARD_ROW = 1;
     public static List<String> mCustomSorting;
     private final ScenesClickListener listener;
     private final Context context;
@@ -47,7 +52,11 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private final SharedPrefUtil mSharedPrefs;
     private final ItemFilter mFilter = new ItemFilter();
     public ArrayList<SceneInfo> filteredData = null;
+    private final DeviceUiMapper mapper = new DeviceUiMapper(new MapperConfig(), AndroidLabelSource.INSTANCE);
     private ArrayList<SceneInfo> data = null;
+    /** Card models by idx, built in {@link #setData}; the adapter only looks them up when binding. */
+    private HashMap<Integer, DeviceUiModel> models = new HashMap<>();
+    private boolean dragEnabled = false;
     private NativeAdSlot<NativeAd> adSlot;
     private boolean destroyed = false;
 
@@ -73,6 +82,39 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         ArrayList<SceneInfo> sortedData = SortData(data);
         this.data = sortedData;
         this.filteredData = sortedData;
+        this.models = SceneModels.build(sortedData, mapper);
+    }
+
+    /**
+     * Whether the touch helper is attached. While dragging is on the cards have no long-click listener, so
+     * the drag keeps working.
+     */
+    public void setDragEnabled(boolean enabled) {
+        if (dragEnabled == enabled)
+            return;
+        dragEnabled = enabled;
+        notifyDataSetChanged();
+    }
+
+    /**
+     * Shows the favourite state of a scene or group at once (optimistic); call again with the old value to revert.
+     */
+    public void setFavorite(int idx, boolean favorite) {
+        DeviceUiModel model = models.get(idx);
+        if (model == null)
+            return;
+        DeviceUiModel updated = model.withFavorite(favorite);
+        if (updated == model)
+            return;
+        models.put(idx, updated);
+        if (filteredData == null)
+            return;
+        for (int i = 0; i < filteredData.size(); i++) {
+            if (filteredData.get(i).getIdx() == idx) {
+                notifyItemChanged(i);
+                return;
+            }
+        }
     }
 
     public Filter getFilter() {
@@ -84,7 +126,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         if (filteredData != null && position < filteredData.size()
                 && AdSlot.isAd(filteredData.get(position).getIdx()))
             return AdSlot.VIEW_TYPE_AD;
-        return super.getItemViewType(position);
+        return VIEW_TYPE_CARD_ROW;
     }
 
     @Override
@@ -92,11 +134,90 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         if (viewType == AdSlot.VIEW_TYPE_AD)
             return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
                     .inflate(R.layout.item_native_ad, parent, false));
-        View view;
-        // Check if we're running on Android 5.0 or higher
-        view = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.scene_row_default, parent, false);
-        return new DataObjectHolder(view);
+        return new CardHolder((DeviceCardView) LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_device_row, parent, false));
+    }
+
+    /**
+     * The model of the item the holder shows right now, or null. Looked up at click time because the position
+     * and the model change while a holder is alive.
+     */
+    private DeviceUiModel currentModel(RecyclerView.ViewHolder holder) {
+        int position = holder.getBindingAdapterPosition();
+        if (filteredData == null || position == RecyclerView.NO_POSITION || position >= filteredData.size())
+            return null;
+        return models.get(filteredData.get(position).getIdx());
+    }
+
+    private void dispatch(SceneCommand command) {
+        switch (command.getKind()) {
+            case SCENE_CLICK:
+                listener.onSceneClick(command.getIdx(), command.getFlag());
+                break;
+            case INFO:
+                listener.onItemLongClicked(command.getIdx());
+                break;
+            case LOG:
+                listener.onLogButtonClick(command.getIdx());
+                break;
+            case TIMERS:
+                listener.onTimerButtonClick(command.getIdx());
+                break;
+            case LIKE:
+                listener.onLikeButtonClick(command.getIdx(), command.getFlag());
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void showMenu(final DeviceUiModel model, View anchor) {
+        PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
+        final List<SceneMenuItem> items = SceneCardActions.menu(model);
+        for (int i = 0; i < items.size(); i++)
+            popup.getMenu().add(Menu.NONE, i, i, SceneCardActions.labelRes(items.get(i), model));
+        popup.setOnMenuItemClickListener(menuItem -> {
+            dispatch(SceneCardActions.route(model, new SceneCardEvent.Menu(items.get(menuItem.getItemId())), dragEnabled));
+            return true;
+        });
+        popup.show();
+    }
+
+    private class CardHolder extends RecyclerView.ViewHolder implements DeviceCardCallbacks {
+        final DeviceCardView card;
+
+        CardHolder(DeviceCardView card) {
+            super(card);
+            this.card = card;
+        }
+
+        @Override
+        public void onBody(DeviceUiModel m) {
+            DeviceUiModel current = currentModel(this);
+            if (current != null)
+                dispatch(SceneCardActions.route(current, SceneCardEvent.Body.INSTANCE, dragEnabled));
+        }
+
+        @Override
+        public void onLongPress(DeviceUiModel m) {
+            DeviceUiModel current = currentModel(this);
+            if (current != null)
+                dispatch(SceneCardActions.route(current, SceneCardEvent.LongPress.INSTANCE, dragEnabled));
+        }
+
+        @Override
+        public void onOverflow(DeviceUiModel m, View anchor) {
+            DeviceUiModel current = currentModel(this);
+            if (current != null)
+                showMenu(current, anchor);
+        }
+
+        @Override
+        public void onControl(DeviceUiModel m, DeviceControl c, int arg) {
+            DeviceUiModel current = currentModel(this);
+            if (current != null)
+                dispatch(SceneCardActions.route(current, new SceneCardEvent.Control(c, arg), dragEnabled));
+        }
     }
 
     private ArrayList<SceneInfo> SortData(ArrayList<SceneInfo> dat) {
@@ -172,122 +293,12 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             bindAd((NativeAdViewHolder) viewHolder);
             return;
         }
-        final DataObjectHolder holder = (DataObjectHolder) viewHolder;
-        if (filteredData != null && filteredData.size() > 0) {
-            final SceneInfo mSceneInfo = filteredData.get(position);
-
-            holder.infoIcon.setTag(mSceneInfo.getIdx());
-            holder.infoIcon.setOnClickListener(v -> listener.onItemLongClicked((int) v.getTag()));
-
-            if (DomoticzValues.Scene.Type.SCENE.equalsIgnoreCase(mSceneInfo.getType())) {
-                holder.isProtected = mSceneInfo.isProtected();
-                setButtons(holder, Buttons.SCENE);
-
-                if (holder.buttonNotifications != null)
-                    holder.buttonNotifications.setVisibility(View.GONE);
-
-                holder.switch_name.setText(mSceneInfo.getName());
-                String text = context.getString(R.string.last_update)
-                        + ": "
-                        + UsefulBits.getFormattedDate(context,
-                        mSceneInfo.getLastUpdateDateTime().getTime());
-                holder.signal_level.setText(text);
-                holder.switch_battery_level.setText(DomoticzValues.Scene.Type.SCENE);
-
-                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(DomoticzValues.Scene.Type.SCENE.toLowerCase(), null, null, null, false, false, null), true);
-
-                if (holder.buttonOn != null) {
-                    holder.buttonOn.setId(mSceneInfo.getIdx());
-                    //  holder.buttonOn.setText(context.getString(R.string.button_state_on));
-                    holder.buttonOn.setOnClickListener(view -> handleClick(view.getId(), true));
-                    if (holder.isProtected) {
-                        holder.buttonOn.setEnabled(false);
-                    }
-                }
-
-                holder.buttonTimer.setId(mSceneInfo.getIdx());
-                holder.buttonTimer.setOnClickListener(v -> handleTimerButtonClick(v.getId()));
-                if (mSceneInfo.hasTimers()) {
-                    holder.buttonTimer.setVisibility(View.VISIBLE);
-                }
-
-                if (holder.likeButton != null) {
-                    holder.likeButton.setId(mSceneInfo.getIdx());
-                    holder.likeButton.setLiked(mSceneInfo.getFavoriteBoolean());
-                    holder.likeButton.setOnLikeListener(new OnLikeListener() {
-                        @Override
-                        public void liked(LikeButton likeButton) {
-                            handleLikeButtonClick(likeButton.getId(), true);
-                        }
-
-                        @Override
-                        public void unLiked(LikeButton likeButton) {
-                            handleLikeButtonClick(likeButton.getId(), false);
-                        }
-                    });
-                }
-                if (holder.buttonLog != null) {
-                    holder.buttonLog.setId(mSceneInfo.getIdx());
-                    holder.buttonLog.setOnClickListener(v -> handleLogButtonClick(v.getId()));
-                }
-            } else if (mSceneInfo.getType().equalsIgnoreCase(DomoticzValues.Scene.Type.GROUP)) {
-                holder.isProtected = mSceneInfo.isProtected();
-
-                setButtons(holder, Buttons.GROUP);
-
-                if (holder.buttonNotifications != null)
-                    holder.buttonNotifications.setVisibility(View.GONE);
-
-                holder.switch_name.setText(mSceneInfo.getName());
-
-                String text = context.getString(R.string.last_update)
-                        + ": "
-                        + UsefulBits.getFormattedDate(context,
-                        mSceneInfo.getLastUpdateDateTime().getTime());
-
-                holder.signal_level.setText(text);
-                holder.switch_battery_level.setText(DomoticzValues.Scene.Type.GROUP);
-                if (holder.buttonOn != null) {
-                    holder.buttonOn.setId(mSceneInfo.getIdx());
-                    holder.buttonOn.setOnClickListener(v -> handleClick(v.getId(), true));
-                }
-
-                if (holder.buttonOff != null) {
-                    holder.buttonOff.setId(mSceneInfo.getIdx());
-                    holder.buttonOff.setOnClickListener(v -> handleClick(v.getId(), false));
-                }
-
-                holder.buttonTimer.setId(mSceneInfo.getIdx());
-                holder.buttonTimer.setOnClickListener(v -> handleTimerButtonClick(v.getId()));
-                if (mSceneInfo.hasTimers()) {
-                    holder.buttonTimer.setVisibility(View.VISIBLE);
-                }
-
-                DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(DomoticzValues.Scene.Type.GROUP.toLowerCase(), null, null, null, mSceneInfo.getStatusInBoolean(), false, null), mSceneInfo.getStatusInBoolean());
-
-                if (holder.likeButton != null) {
-                    holder.likeButton.setId(mSceneInfo.getIdx());
-                    holder.likeButton.setLiked(mSceneInfo.getFavoriteBoolean());
-                    holder.likeButton.setOnLikeListener(new OnLikeListener() {
-                        @Override
-                        public void liked(LikeButton likeButton) {
-                            handleLikeButtonClick(likeButton.getId(), true);
-                        }
-
-                        @Override
-                        public void unLiked(LikeButton likeButton) {
-                            handleLikeButtonClick(likeButton.getId(), false);
-                        }
-                    });
-                }
-                if (holder.buttonLog != null) {
-                    holder.buttonLog.setId(mSceneInfo.getIdx());
-                    holder.buttonLog.setOnClickListener(v -> handleLogButtonClick(v.getId()));
-                }
-            } else throw new NullPointerException("Scene type not supported in the adapter for:\n"
-                    + mSceneInfo);
-            holder.itemView.setOnClickListener(v -> listener.onItemClicked(v, position));
-        }
+        final CardHolder holder = (CardHolder) viewHolder;
+        if (filteredData == null || position >= filteredData.size())
+            return;
+        DeviceUiModel model = models.get(filteredData.get(position).getIdx());
+        if (model != null)
+            holder.card.bind(model, holder, dragEnabled);
     }
 
     @Override
@@ -301,63 +312,6 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             return filteredData.get(position).getIdx();
         }
         return RecyclerView.NO_ID;
-    }
-
-    public void setButtons(DataObjectHolder holder, int button) {
-        if (holder.contentWrapper != null)
-            holder.contentWrapper.setVisibility(View.VISIBLE);
-        if (holder.buttonLog != null) {
-            holder.buttonLog.setVisibility(View.GONE);
-        }
-        if (holder.buttonTimer != null) {
-            holder.buttonTimer.setVisibility(View.GONE);
-        }
-        if (holder.buttonOff != null) {
-            holder.buttonOff.setVisibility(View.GONE);
-        }
-        if (holder.buttonOn != null) {
-            holder.buttonOn.setVisibility(View.GONE);
-        }
-        if (holder.switch_name != null)
-            holder.switch_name.setVisibility(View.VISIBLE);
-        if (holder.signal_level != null)
-            holder.signal_level.setVisibility(View.VISIBLE);
-        if (holder.switch_battery_level != null)
-            holder.switch_battery_level.setVisibility(View.VISIBLE);
-        if (holder.iconRow != null)
-            holder.iconRow.setVisibility(View.VISIBLE);
-
-        switch (button) {
-            case Buttons.SCENE:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                holder.buttonOn.setVisibility(View.VISIBLE);
-                holder.buttonLog.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.GROUP:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                holder.buttonOn.setVisibility(View.VISIBLE);
-                holder.buttonOff.setVisibility(View.VISIBLE);
-                holder.buttonLog.setVisibility(View.VISIBLE);
-                break;
-        }
-    }
-
-    private void handleLikeButtonClick(int idx, boolean checked) {
-        listener.onLikeButtonClick(idx, checked);
-    }
-
-    private void handleLogButtonClick(int idx) {
-        listener.onLogButtonClick(idx);
-    }
-
-    public void handleClick(int idx, boolean action) {
-        listener.onSceneClick(idx, action);
-    }
-
-    private void handleTimerButtonClick(int idx) {
-        listener.onTimerButtonClick(idx);
     }
 
     @Override
@@ -395,53 +349,6 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         }
 
         mCustomSorting = AdSlot.sortIds(filteredData, d -> d.getIdx());
-    }
-
-    interface Buttons {
-        int SCENE = 0;
-        int GROUP = 1;
-    }
-
-    public static class DataObjectHolder extends RecyclerView.ViewHolder {
-        TextView switch_name, signal_level, switch_battery_level;
-        Boolean isProtected;
-        ImageView iconRow;
-        LikeButton likeButton;
-        LinearLayout extraPanel;
-        Button buttonOn, buttonOff;
-        Chip buttonLog, buttonTimer, buttonNotifications;
-        ImageView infoIcon;
-        RelativeLayout contentWrapper;
-
-        public DataObjectHolder(View itemView) {
-            super(itemView);
-
-            contentWrapper = itemView.findViewById(R.id.contentWrapper);
-            buttonOn = itemView.findViewById(R.id.on_button);
-            signal_level = itemView.findViewById(R.id.switch_signal_level);
-            iconRow = itemView.findViewById(R.id.rowIcon);
-            switch_name = itemView.findViewById(R.id.switch_name);
-            switch_battery_level = itemView.findViewById(R.id.switch_battery_level);
-            infoIcon = itemView.findViewById(R.id.widget_info_icon);
-            buttonLog = itemView.findViewById(R.id.log_button);
-            buttonTimer = itemView.findViewById(R.id.timer_button);
-            buttonNotifications = itemView.findViewById(R.id.notifications_button);
-            likeButton = itemView.findViewById(R.id.fav_button);
-
-            if (buttonTimer != null)
-                buttonTimer.setVisibility(View.GONE);
-            if (buttonNotifications != null)
-                buttonNotifications.setVisibility(View.GONE);
-
-            likeButton = itemView.findViewById(R.id.fav_button);
-            iconRow = itemView.findViewById(R.id.rowIcon);
-            buttonLog = itemView.findViewById(R.id.log_button);
-            buttonOff = itemView.findViewById(R.id.off_button);
-
-            extraPanel = itemView.findViewById(R.id.extra_panel);
-            if (extraPanel != null)
-                extraPanel.setVisibility(View.GONE);
-        }
     }
 
     /**

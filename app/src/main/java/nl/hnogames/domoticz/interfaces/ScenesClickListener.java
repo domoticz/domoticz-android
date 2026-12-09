@@ -1,8 +1,6 @@
 
 package nl.hnogames.domoticz.interfaces;
 
-import android.view.View;
-
 @SuppressWarnings("unused")
 public interface ScenesClickListener {
 
@@ -11,8 +9,6 @@ public interface ScenesClickListener {
     void onLikeButtonClick(int idx, boolean checked);
 
     void onLogButtonClick(int idx);
-
-    void onItemClicked(View v, int position);
 
     boolean onItemLongClicked(int position);
 

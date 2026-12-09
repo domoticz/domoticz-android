@@ -125,6 +125,9 @@ data class DeviceUiModel(
 ) {
     val isOn: Boolean get() = cellState.isOn
 
+    /** The same model with another favourite flag; used for an optimistic update. */
+    fun withFavorite(fav: Boolean): DeviceUiModel = if (fav == isFavorite) this else copy(isFavorite = fav)
+
     /**
      * Part of the card to fill. Dimmers and colour lights fill with their level only when on; a % blind always fills
      * with its level, whatever its state, because "Closed" is also on (a closed blind at 100 is full). Families

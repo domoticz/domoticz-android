@@ -9,9 +9,6 @@ import android.os.Parcelable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.Animation;
-import android.view.animation.AnimationUtils;
-import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -56,8 +53,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
     private ArrayList<SceneInfo> mScenes;
     private Parcelable state;
     private String filter = "";
-    private LinearLayout lExtraPanel = null;
-    private Animation animShow, animHide;
     private boolean itemDecorationAdded = false;
     private ItemTouchHelper mItemTouchHelper;
 
@@ -71,7 +66,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         super.onAttach(context);
         onAttachFragment(this);
         mContext = context;
-        initAnimation();
         setActionbar(getString(R.string.title_scenes));
         setSortFab(true);
     }
@@ -117,9 +111,11 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
                         mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, false));
                     }
                     mItemTouchHelper.attachToRecyclerView(gridView);
+                    adapter.setDragEnabled(true);
                 } else {
                     if (mItemTouchHelper != null)
                         mItemTouchHelper.attachToRecyclerView(null);
+                    adapter.setDragEnabled(false);
                 }
                 adapter.getFilter().filter(text);
                 adapter.notifyDataSetChanged();
@@ -143,11 +139,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
                     return adView;
                 });
         return result;
-    }
-
-    private void initAnimation() {
-        animShow = AnimationUtils.loadAnimation(mContext, R.anim.enter_from_right);
-        animHide = AnimationUtils.loadAnimation(mContext, R.anim.exit_to_right);
     }
 
     @Override
@@ -216,9 +207,11 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
             if ((UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
                     mSharedPrefs.enableCustomSorting() && !mSharedPrefs.isCustomSortingLocked()) {
                 mItemTouchHelper.attachToRecyclerView(gridView);
+                adapter.setDragEnabled(true);
             } else {
                 if (mItemTouchHelper != null)
                     mItemTouchHelper.attachToRecyclerView(null);
+                adapter.setDragEnabled(false);
             }
 
             mSwipeRefreshLayout.setRefreshing(false);
@@ -273,6 +266,10 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         addDebugText("changeFavorite");
         addDebugText("Set idx " + mSceneInfo.getIdx() + " favorite to " + isFavorite);
 
+        // show the new state at once; reverted in onError
+        if (adapter != null)
+            adapter.setFavorite(mSceneInfo.getIdx(), isFavorite);
+
         if (isFavorite) {
             if (getActivity() instanceof MainActivity)
                 ((MainActivity) getActivity()).Talk(R.string.favorite_added);
@@ -300,6 +297,8 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
             @Override
 
             public void onError(Exception error) {
+                if (adapter != null)
+                    adapter.setFavorite(mSceneInfo.getIdx(), !isFavorite);
                 UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_favorite, Snackbar.LENGTH_SHORT);
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).Talk(R.string.error_favorite);
@@ -353,31 +352,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
                     ((MainActivity) getActivity()).Talk(R.string.error_logs);
             }
         });
-    }
-
-    @Override
-    public void onItemClicked(View v, int position) {
-        LinearLayout extra_panel = v.findViewById(R.id.extra_panel);
-        if (extra_panel != null) {
-            if (extra_panel.getVisibility() == View.VISIBLE) {
-                extra_panel.startAnimation(animHide);
-                extra_panel.setVisibility(View.GONE);
-            } else {
-                extra_panel.setVisibility(View.VISIBLE);
-                extra_panel.startAnimation(animShow);
-            }
-
-            if (extra_panel != lExtraPanel) {
-                if (lExtraPanel != null) {
-                    if (lExtraPanel.getVisibility() == View.VISIBLE) {
-                        lExtraPanel.startAnimation(animHide);
-                        lExtraPanel.setVisibility(View.GONE);
-                    }
-                }
-            }
-
-            lExtraPanel = extra_panel;
-        }
     }
 
     @Override
