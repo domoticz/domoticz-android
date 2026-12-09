@@ -55,7 +55,7 @@ class DeviceUiMapperTest {
     @Test
     fun unknownSwitchTypeValsAreReadOnlyAndDoNotThrow() {
         for (sv in listOf(6, 16, 99, 999999)) {
-            val model = map(sv)
+            val model = m.fromDevice(device(switchTypeVal = sv, switchType = DeviceFixtures.SWITCH_TYPE_NAMES[sv] ?: "Future Type"))
             assertEquals("family of $sv", DeviceFamily.UNKNOWN, model.family)
             assertEquals(TapAction.NONE, model.tap)
             assertTrue(model.controls.isEmpty())
@@ -69,7 +69,8 @@ class DeviceUiMapperTest {
             assertTrue("sv $sv", model.family != DeviceFamily.UNKNOWN || sv == 0)
         }
         val noSwitchType = m.fromDevice(device(type = null, subType = null, switchType = null, switchTypeVal = 0, typeImg = null, image = null))
-        assertEquals(DeviceFamily.UNKNOWN, noSwitchType.family)
+        assertEquals(DeviceFamily.SENSOR, noSwitchType.family)
+        assertEquals(UiText.Raw("On"), noSwitchType.status)
         val blinds = m.fromDevice(device(type = null, subType = null, switchTypeVal = 3))
         assertEquals(DeviceControl.Blinds(false), blinds.controls.single())
     }

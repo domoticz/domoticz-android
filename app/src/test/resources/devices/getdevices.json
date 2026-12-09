@@ -1,0 +1,43 @@
+{
+  "result": [
+    {
+      "idx": "12", "Name": "Livingroom lamp", "Type": "Color Switch", "SubType": "RGB",
+      "SwitchType": "Dimmer", "SwitchTypeVal": 7, "TypeImg": "dimmer", "Image": "Light", "CustomImage": 0,
+      "Status": "Set Level: 80 %", "Data": "Set Level: 80 %", "Level": 80, "LevelInt": 80, "MaxDimLevel": 100,
+      "Color": "{\"b\":0,\"cw\":0,\"g\":0,\"m\":3,\"r\":255,\"t\":0,\"ww\":0}",
+      "Protected": false, "Favorite": 1, "HaveTimeout": false, "BatteryLevel": 255, "SignalLevel": "-",
+      "Timers": "true", "Notifications": "false", "HardwareName": "Dummy", "LastUpdate": "2024-03-05 12:30:00"
+    },
+    {
+      "idx": "20", "Name": "Alarm panel", "Type": "Security", "SubType": "Security Panel",
+      "SwitchType": "Security", "SwitchTypeVal": 0, "TypeImg": "security", "Image": "Light", "CustomImage": 0,
+      "Status": "Arm Home", "Data": "Arm Home", "Protected": true, "Favorite": 0, "HaveTimeout": false,
+      "BatteryLevel": 255, "SignalLevel": "-", "Timers": "false", "HardwareName": "Dummy", "LastUpdate": "2024-03-05 12:31:00"
+    },
+    {
+      "idx": "31", "Name": "Outside temperature", "Type": "Temp", "SubType": "LaCrosse TX3", "TypeImg": "temperature",
+      "Temp": 11.5, "Data": "11.5 C", "Favorite": 1, "HaveTimeout": false, "BatteryLevel": 100, "SignalLevel": "-",
+      "Timers": "false", "HardwareName": "Dummy", "LastUpdate": "2024-03-05 12:32:00"
+    },
+    {
+      "idx": "40", "Name": "Bathroom zone", "Type": "Heating", "SubType": "Zone", "TypeImg": "override_mini",
+      "Temp": 21.5, "SetPoint": "22.0", "Status": "Auto", "Data": "21.5 C, 22.0 C", "HardwareName": "evohome",
+      "Favorite": 0, "HaveTimeout": false, "BatteryLevel": 80, "SignalLevel": 3, "Timers": "false", "LastUpdate": "2024-03-05 12:33:00"
+    },
+    {
+      "idx": "55", "Name": "Garage door", "Type": "Light/Switch", "SubType": "Switch",
+      "SwitchType": "Door Contact", "SwitchTypeVal": 11, "TypeImg": "door", "Image": "Door", "CustomImage": 0,
+      "Status": "Closed", "Data": "Closed", "Protected": false, "Favorite": 0, "HaveTimeout": true,
+      "BatteryLevel": 255, "SignalLevel": 7, "Timers": "false", "Notifications": "true", "HardwareName": "Dummy", "LastUpdate": "2024-03-05 12:34:00"
+    },
+    {
+      "idx": "60", "Name": "Bedroom blinds", "Type": "Light/Switch", "SubType": "Switch",
+      "SwitchType": "Blinds Percentage", "SwitchTypeVal": 13, "TypeImg": "blinds", "Image": "Light", "CustomImage": 0,
+      "Status": "Set Level: 30 %", "Data": "Set Level: 30 %", "Level": 30, "LevelInt": 30, "MaxDimLevel": 100,
+      "Protected": false, "Favorite": 0, "HaveTimeout": false, "BatteryLevel": 255, "SignalLevel": "-",
+      "Timers": "true", "HardwareName": "Dummy", "LastUpdate": "2024-03-05 12:35:00"
+    }
+  ],
+  "status": "OK",
+  "title": "Devices"
+}

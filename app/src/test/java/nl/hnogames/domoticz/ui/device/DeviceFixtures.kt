@@ -97,7 +97,7 @@ object DeviceFixtures {
 
         override fun modes(d: DevicesInfo): List<String>? =
             DeviceJson.parse(d.jsonObject).optString("Modes", "").takeIf { it.isNotEmpty() }
-                ?.split(";")?.filter { it.toIntOrNull() == null }
+                ?.split(";")?.filter { it.isNotEmpty() && it.toIntOrNull() == null }
     }
 
     fun mapper(config: MapperConfig = MapperConfig()) = DeviceUiMapper(config, FakeLabels)

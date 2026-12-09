@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.device
 
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceControl.Selector
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.SceneInfo
@@ -124,14 +125,16 @@ class DeviceUiMapper(
     private fun classify(d: DevicesInfo, json: org.json.JSONObject): Core {
         val switchType = d.switchType
         if (d.switchTypeVal == 0 && switchType == null) return classifyByType(d)
-        if (switchType == null) return unmapped(d)
+        if (switchType == null) return defaultSensor(d)
         return when (d.switchTypeVal) {
             DomoticzValues.Device.Type.Value.ON_OFF,
             DomoticzValues.Device.Type.Value.MEDIAPLAYER,
             DomoticzValues.Device.Type.Value.DOORLOCK,
             DomoticzValues.Device.Type.Value.DOORLOCKINVERTED -> when (switchType) {
-                DomoticzValues.Device.Type.Name.SECURITY,
-                DomoticzValues.Device.Type.Name.EVOHOME -> unmapped(d)
+                DomoticzValues.Device.Type.Name.SECURITY ->
+                    if (d.subType == DomoticzValues.Device.SubType.Name.SECURITYPANEL) securityPanel(d) else defaultSensor(d)
+                DomoticzValues.Device.Type.Name.EVOHOME ->
+                    if (d.subType == DomoticzValues.Device.SubType.Name.EVOHOME) evohomeController(d) else defaultSensor(d)
                 else -> toggle(d)
             }
             DomoticzValues.Device.Type.Value.X10SIREN -> x10Siren(d)
@@ -155,10 +158,23 @@ class DeviceUiMapper(
         }
     }
 
-    private fun classifyByType(d: DevicesInfo): Core = when (d.type) {
-        DomoticzValues.Scene.Type.GROUP -> group(d)
-        DomoticzValues.Scene.Type.SCENE -> scene(d)
-        else -> unmapped(d)
+    /** Devices without a switch type: scenes, groups, thermostats, heating and the sensors (the Dashboard order). */
+    private fun classifyByType(d: DevicesInfo): Core {
+        val type = d.type.orEmpty()
+        val sub = d.subType.orEmpty()
+        val utility = DomoticzValues.Device.Utility.Type.THERMOSTAT.equals(type, ignoreCase = true) ||
+            DomoticzValues.Device.Utility.SubType.SETPOINT.equals(sub, ignoreCase = true) ||
+            DomoticzValues.Device.Utility.SubType.SMARTWARES.equals(sub, ignoreCase = true)
+        if (utility) return thermostat(d)
+        if (DomoticzValues.Device.Utility.Type.GENERAL.equals(type, ignoreCase = true) &&
+            DomoticzValues.Device.Utility.SubType.THERMOSTAT_MODE.equals(sub, ignoreCase = true)
+        ) return thermostatMode(d)
+        return when (type) {
+            DomoticzValues.Scene.Type.GROUP -> group(d)
+            DomoticzValues.Scene.Type.SCENE -> scene(d)
+            DomoticzValues.Device.Utility.Type.HEATING -> heating(d)
+            else -> defaultSensor(d)
+        }
     }
 
     // endregion
@@ -248,11 +264,188 @@ class DeviceUiMapper(
         icon = sceneIcon(false), cell = CellState.STATELESS, controls = listOf(DeviceControl.Activate)
     )
 
-    /** Not mapped (yet) or not supported: read-only, no tap. */
+    /** Not supported by the app (e.g. inverted blinds): read-only, no tap. */
     private fun unmapped(d: DevicesInfo) = Core(
         family = DeviceFamily.UNKNOWN, tap = TapAction.NONE, status = data(d), icon = DomoticzIcons.getDeviceIcon(d),
         cell = cell(d.statusBoolean)
     )
+
+    // endregion
+
+    // region security, evohome, thermostats, heating and sensors
+
+    private fun securityPanel(d: DevicesInfo): Core {
+        val armed = d.isSecurityArmed
+        return Core(
+            family = DeviceFamily.SECURITY, tap = TapAction.OPEN_SHEET, status = data(d), icon = DomoticzIcons.getDeviceIcon(d),
+            cell = cell(armed), controls = listOf(DeviceControl.SecurityArm(armed)), span = 2
+        )
+    }
+
+    private fun evohomeController(d: DevicesInfo): Core {
+        val raw = d.status.orEmpty()
+        return Core(
+            family = DeviceFamily.EVOHOME_CONTROLLER, tap = TapAction.OPEN_SHEET,
+            status = UiText.ArrayMapped(R.array.evohome_states, R.array.evohome_state_names, raw),
+            icon = DomoticzIcons.getDeviceIcon(d), cell = cell(d.statusBoolean), category = DeviceCategory.HEAT,
+            controls = listOf(DeviceControl.EvohomeMode(raw))
+        )
+    }
+
+    private fun setpoint(d: DevicesInfo) = DeviceControl.Setpoint(
+        value = d.setPoint,
+        step = if (d.hasStep()) d.step else DEFAULT_STEP,
+        min = if (d.hasMin()) d.min else null,
+        max = if (d.hasMax()) d.max else null,
+        unit = d.vUnit
+    )
+
+    /** Thermostat, SetPoint and Smartwares devices; the Dashboard also shows their Modes (DashboardAdapter:782-847). */
+    private fun thermostat(d: DevicesInfo): Core {
+        val modes = labels.modes(d).orEmpty()
+        val modeIndex = d.modeId.takeIf { it in modes.indices }
+        val status: UiText = when {
+            modeIndex != null -> UiText.Labeled(UiText.Res(R.string.set_mode), UiText.Raw(modes[modeIndex]))
+            modes.isNotEmpty() -> data(d)
+            d.setPoint.isNaN() -> data(d)
+            else -> UiText.Labeled(UiText.Res(R.string.set_point), UiText.Raw(d.setPoint.toString()))
+        }
+        return Core(
+            family = DeviceFamily.THERMOSTAT, tap = TapAction.OPEN_SHEET, status = status,
+            icon = DomoticzIcons.getDeviceIcon(d, false), cell = CellState.ON, category = DeviceCategory.HEAT,
+            controls = listOfNotNull(setpoint(d), if (modes.isNotEmpty()) DeviceControl.ModeSelector(modes, modeIndex) else null),
+            span = 2
+        )
+    }
+
+    private fun thermostatMode(d: DevicesInfo): Core {
+        val modes = labels.modes(d).orEmpty()
+        val modeIndex = d.modeId.takeIf { it in modes.indices }
+        return Core(
+            family = DeviceFamily.THERMOSTAT_MODE, tap = TapAction.OPEN_SHEET,
+            status = if (modeIndex != null) UiText.Labeled(UiText.Res(R.string.set_mode), UiText.Raw(modes[modeIndex])) else data(d),
+            icon = DomoticzIcons.getDeviceIcon(d, false), cell = CellState.ON,
+            controls = listOf(DeviceControl.ModeSelector(modes, modeIndex))
+        )
+    }
+
+    /** Type "Heating": an evohome zone is a thermostat, any other heating device is a read-only sensor. */
+    private fun heating(d: DevicesInfo): Core {
+        val sign = config.tempSign.ifEmpty { "C" }
+        val t = d.temperature
+        val sp = d.setPoint
+        val known = !t.isNaN() && !sp.isNaN()
+        val status = UiText.Labeled(UiText.Res(R.string.temperature), UiText.Raw(if (known) "$t $sign" else d.data.orEmpty()))
+        val secondary = if (known) listOf(UiText.Labeled(UiText.Res(R.string.set_point), UiText.Raw("$sp $sign"))) else emptyList()
+        if ("evohome" == d.hardwareName) {
+            return Core(
+                family = DeviceFamily.THERMOSTAT, tap = TapAction.OPEN_SHEET, status = status, secondary = secondary,
+                icon = temperatureIcon(d, false), cell = CellState.ON, category = DeviceCategory.HEAT,
+                controls = listOf(setpoint(d)), span = 2, evohomeZoneState = d.status
+            )
+        }
+        val freezing = isFreezing(d, sign)
+        return Core(
+            family = DeviceFamily.SENSOR, tap = TapAction.OPEN_SHEET, status = status, secondary = secondary,
+            icon = temperatureIcon(d, freezing), cell = CellState.ON,
+            category = if (freezing) DeviceCategory.COOL else DeviceCategory.HEAT,
+            spark = spark(d)
+        )
+    }
+
+    /** Below 0 C or 30 F (DashboardAdapter:574-581). An unknown unit never counts as freezing. */
+    private fun isFreezing(d: DevicesInfo, sign: String): Boolean =
+        (sign == "C" && d.temperature < 0) || (sign == "F" && d.temperature < FREEZING_F)
+
+    private fun temperatureIcon(d: DevicesInfo, freezing: Boolean): DomoticzIcons.DeviceIcon =
+        DomoticzIcons.getDeviceIcon(
+            d.typeImg, d.type, null, d.subType, d.temperature > config.degreeDaysBase,
+            freezing, if (freezing) "Freezing" else null
+        )
+
+    private fun spark(d: DevicesInfo): SparkKey? =
+        GraphSensorResolver.forSparkline(d.type, d.subType)?.let { SparkKey(d.idx, it) }
+
+    /** Every other device: sensors, meters, weather and text. The primary text is Data, the rest goes to [Core.secondary]. */
+    private fun defaultSensor(d: DevicesInfo): Core {
+        val isText = "text".equals(d.typeImg, ignoreCase = true)
+        val text = d.data.orEmpty().replace(" Watt", "W")
+        val tempSign = config.tempSign
+        val windSign = config.windSign
+        val lines = ArrayList<UiText>()
+        var informative = false // false: dim the icon when the status is "off"
+
+        fun labeled(label: Int, value: String) = lines.add(UiText.Labeled(UiText.Res(label), UiText.Raw(value)))
+        fun withUnit(value: Any?, unit: String) = "${value ?: ""} $unit".trim()
+
+        if (!d.usage.isNullOrEmpty()) {
+            informative = true
+            lines.add(UiText.Labeled(UiText.Res(R.string.usage), UiText.Raw(netUsage(d))))
+        }
+        if (!d.counterToday.isNullOrEmpty()) {
+            informative = true
+            labeled(R.string.today, d.counterToday)
+        }
+        if (!d.counterDelivToday.isNullOrEmpty()) {
+            informative = true
+            labeled(R.string.delivery, d.counterDelivToday)
+        }
+        if (!d.counter.isNullOrEmpty() && d.counter != d.data) labeled(R.string.total, d.counter)
+        if (d.type == "Wind") {
+            informative = true
+            lines.add(UiText.Join(listOf(UiText.Res(R.string.direction), UiText.Raw("${d.direction.orEmpty()} ${d.directionStr.orEmpty()}".trim())), " "))
+        }
+        if (!d.rain.isNullOrEmpty()) {
+            informative = true
+            labeled(R.string.rain, d.rain)
+        }
+        if (!d.rainRate.isNullOrEmpty()) {
+            informative = true
+            labeled(R.string.rainrate, d.rainRate)
+        }
+        if (!d.forecastStr.isNullOrEmpty()) lines.add(UiText.Raw(d.forecastStr))
+        if (!d.speed.isNullOrEmpty()) labeled(R.string.speed, withUnit(d.speed, windSign))
+        if (d.dewPoint > 0) labeled(R.string.dewPoint, withUnit(d.dewPoint, tempSign))
+        if (!d.temperature.isNaN()) {
+            informative = true
+            labeled(R.string.temp, withUnit(d.temperature, tempSign))
+        }
+        if (d.barometer > 0) labeled(R.string.pressure, d.barometer.toString())
+        if (!d.chill.isNullOrEmpty()) labeled(R.string.chill, withUnit(d.chill, tempSign))
+        if (!d.humidityStatus.isNullOrEmpty()) labeled(R.string.humidity, d.humidityStatus)
+
+        val typeImg = d.typeImg.orEmpty()
+        if (typeImg == "counter" || typeImg == "current") informative = true
+
+        var category = DeviceCategory.NEUTRAL
+        val icon: DomoticzIcons.DeviceIcon
+        val cell: CellState
+        if (typeImg == "temperature") {
+            val freezing = isFreezing(d, tempSign)
+            if (freezing) category = DeviceCategory.COOL
+            icon = temperatureIcon(d, freezing)
+            cell = CellState.ON
+        } else {
+            icon = DomoticzIcons.getDeviceIcon(d)
+            cell = cell(d.statusBoolean || informative)
+        }
+        return Core(
+            family = if (isText) DeviceFamily.TEXT else DeviceFamily.SENSOR, tap = TapAction.OPEN_SHEET, status = UiText.Raw(text),
+            icon = icon, cell = cell, category = category, secondary = lines, spark = spark(d)
+        )
+    }
+
+    /** Usage minus delivery for meters that report both (DashboardAdapter:483-497), otherwise the usage as reported. */
+    private fun netUsage(d: DevicesInfo): String {
+        val usage = d.usage.orEmpty()
+        val deliv = d.usageDeliv
+        if (!deliv.isNullOrEmpty()) {
+            val net = usage.replace("Watt", "").trim().toIntOrNull()
+            val back = deliv.replace("Watt", "").trim().toIntOrNull()
+            if (net != null && back != null) return "${net - back}W"
+        }
+        return usage.replace(" Watt", "W")
+    }
 
     // endregion
 
@@ -313,5 +506,7 @@ class DeviceUiMapper(
         const val MIXED = "Mixed"
         const val SEGMENTED_MAX = 4
         const val LOW_BATTERY = 10
+        const val DEFAULT_STEP = 0.5
+        const val FREEZING_F = 30
     }
 }
