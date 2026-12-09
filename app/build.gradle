@@ -217,6 +217,7 @@ dependencies {
     implementation project(path: ':SeekArc_library')
     implementation project(path: ':domoticzapi')
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013'
 }
 
 buildscript {
