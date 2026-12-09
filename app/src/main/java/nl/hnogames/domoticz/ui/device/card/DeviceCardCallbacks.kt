@@ -21,6 +21,12 @@ interface DeviceCardCallbacks {
      */
     fun onControl(m: DeviceUiModel, c: DeviceControl, arg: Int)
 
+    /**
+     * The level of a card with a level was set: dragged on the card body, or stepped with the keys or the accessibility
+     * actions (sent after 700ms of idle). [raw] is on the device's own scale, 0..max. Does nothing by default.
+     */
+    fun onLevel(m: DeviceUiModel, raw: Int) {}
+
     companion object {
         const val ARG_OFF = 0
         const val ARG_ON = 1

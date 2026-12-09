@@ -94,7 +94,7 @@ data class DeviceCardState(
                     lamp != null -> FillSource.Lamp(lamp)
                     else -> FillSource.Hue(model.category.hue)
                 },
-                fillFraction = if (level == null) 0f else LevelFillMath.clamp(model.fillFraction),
+                fillFraction = if (level == null) 0f else LevelFillMath.clamp(displayFraction(model, level)),
                 controls = model.controls,
                 onOffSelection = onOffSelection(model),
                 clickable = model.tap != TapAction.NONE,
@@ -114,6 +114,15 @@ data class DeviceCardState(
                 metaMillis = model.meta.lastUpdateMillis
             )
         }
+
+        /**
+         * What the fill shows: [DeviceUiModel.fillFraction], except that a dimmer or colour light that is on with a low
+         * level shows the default level (see [LevelFillMath.displayRaw]).
+         */
+        fun displayFraction(model: DeviceUiModel, level: nl.hnogames.domoticz.ui.device.Level): Float =
+            if (model.family == DeviceFamily.DIMMER || model.family == DeviceFamily.COLOR_LIGHT) {
+                if (model.isOn && level.max > 0) LevelFillMath.displayRaw(true, level.raw, level.max).toFloat() / level.max else model.fillFraction
+            } else model.fillFraction
 
         /** Which button of the On/Off group is checked: neither for a scene and for a Mixed group. */
         fun onOffSelection(model: DeviceUiModel): OnOffSelection = when {

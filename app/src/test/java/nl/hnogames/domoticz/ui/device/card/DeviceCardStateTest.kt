@@ -141,16 +141,41 @@ class DeviceCardStateTest {
 
     @Test
     fun levelDevicesAnnouncePercentAndFill() {
-        val dimmer = m.fromDevice(device(switchTypeVal = 7) { put("LevelInt", 7); put("MaxDimLevel", 15) })
+        val dimmer = m.fromDevice(device(switchTypeVal = 7) { put("LevelInt", 12); put("MaxDimLevel", 15) })
         val s = state(dimmer)
-        assertEquals(StateText.Percent(47), s.stateText)
+        assertEquals(StateText.Percent(80), s.stateText)
         assertTrue(s.hasFill)
         assertEquals(FillSource.Hue(DeviceHue.LIGHT), s.fillSource)
-        assertEquals(7f / 15f, s.fillFraction, 0.0001f)
+        assertEquals(12f / 15f, s.fillFraction, 0.0001f)
         val off = state(m.fromDevice(device(switchTypeVal = 7, status = "Off") { put("LevelInt", 7); put("MaxDimLevel", 15) }))
         assertTrue(off.hasFill)
         assertEquals(0f, off.fillFraction, 0f)
         assertNotNull(off.stateText)
+    }
+
+    @Test
+    fun anOnDimmerWithALowLevelShowsTheDefaultLevel() {
+        fun fill(level: Int, max: Int = 100, status: String = "On") = state(
+            m.fromDevice(device(switchTypeVal = 7, status = status) { put("LevelInt", level); put("MaxDimLevel", max) })
+        )
+        assertEquals(0.2f, fill(5).fillFraction, 0.0001f)
+        assertEquals(0.2f, fill(10).fillFraction, 0.0001f)
+        assertEquals(0.2f, fill(0).fillFraction, 0.0001f)
+        assertEquals(0.11f, fill(11).fillFraction, 0.0001f)
+        // max 15: min(20, 15) is the whole width
+        assertEquals(1f, fill(7, max = 15).fillFraction, 0f)
+        // the announced percentage stays the real one
+        assertEquals(StateText.Percent(5), fill(5).stateText)
+        // off shows nothing
+        assertEquals(0f, fill(5, status = "Off").fillFraction, 0f)
+    }
+
+    @Test
+    fun theDefaultLevelRuleIsOnlyForDimmersAndColourLights() {
+        val blinds = state(m.fromDevice(device(switchTypeVal = 13, status = "Open") { put("LevelInt", 5); put("MaxDimLevel", 100) }))
+        assertEquals(0.05f, blinds.fillFraction, 0.0001f)
+        val colour = state(m.fromDevice(device(subType = "RGB", switchTypeVal = 7) { put("LevelInt", 5); put("MaxDimLevel", 100) }))
+        assertEquals(0.2f, colour.fillFraction, 0.0001f)
     }
 
     @Test

@@ -31,4 +31,16 @@ object LevelFillMath {
     /** Animate only when the same card is bound again; a new key (a recycled holder) jumps. */
     fun shouldAnimate(prevKey: DeviceKey?, newKey: DeviceKey, animatorsEnabled: Boolean): Boolean =
         animatorsEnabled && prevKey != null && prevKey == newKey
+
+    /** A dimmer that is switched on with a level at or below this shows (and is set to) [DEFAULT_ON_LEVEL] instead. */
+    const val LOW_LEVEL_MAX = 10
+    const val DEFAULT_ON_LEVEL = 20
+
+    /**
+     * The level a dimmer or colour light shows: one that is on with a level of at most [LOW_LEVEL_MAX] shows
+     * min([DEFAULT_ON_LEVEL], [max]), as SwitchesAdapter does when such a dimmer is switched on. An off device shows its level.
+     */
+    @JvmStatic
+    fun displayRaw(on: Boolean, raw: Int, max: Int): Int =
+        if (on && raw <= LOW_LEVEL_MAX) minOf(DEFAULT_ON_LEVEL, max) else raw
 }

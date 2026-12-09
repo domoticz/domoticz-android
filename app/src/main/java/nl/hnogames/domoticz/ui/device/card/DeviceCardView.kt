@@ -4,9 +4,17 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.content.res.ColorStateList
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -15,7 +23,9 @@ import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
+import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
@@ -63,6 +73,56 @@ class DeviceCardView @JvmOverloads constructor(
     private var inlineSet: ConstraintSet? = null
     private var belowSet: ConstraintSet? = null
     private var inlineMode = true
+
+    private val tracker = FillDragTracker(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
+    private var dragging = false
+    private var shownFraction = 0f
+
+    /** A level set with the keys or accessibility actions that is not sent yet. */
+    private var pendingRaw: Int? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val debouncer = SendDebouncer(
+        clock = { SystemClock.uptimeMillis() },
+        scheduler = object : DebounceScheduler {
+            override fun schedule(delayMs: Long, task: Runnable) {
+                handler.postDelayed(task, delayMs)
+            }
+
+            override fun cancel(task: Runnable) {
+                handler.removeCallbacks(task)
+            }
+        }
+    ) { raw ->
+        pendingRaw = null
+        model?.let { m -> callbacks?.onLevel(m, raw) }
+    }
+
+    private val sliderDelegate = object : AccessibilityDelegateCompat() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            val level = model?.level ?: return
+            info.className = "android.widget.SeekBar"
+            info.rangeInfo = AccessibilityNodeInfoCompat.RangeInfoCompat.obtain(
+                AccessibilityNodeInfoCompat.RangeInfoCompat.RANGE_TYPE_INT, 0f, level.max.toFloat(), currentRaw().toFloat()
+            )
+            info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_FORWARD)
+            info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_BACKWARD)
+            info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_PROGRESS)
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+            val level = model?.level ?: return super.performAccessibilityAction(host, action, args)
+            return when (action) {
+                AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD -> { stepLevel(1); true }
+                AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD -> { stepLevel(-1); true }
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_PROGRESS.id -> {
+                    val value = args?.getFloat(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_PROGRESS_VALUE, Float.NaN) ?: Float.NaN
+                    if (value.isNaN()) false else { submitLevel(Math.round(value).coerceIn(0, level.max)); true }
+                }
+                else -> super.performAccessibilityAction(host, action, args)
+            }
+        }
+    }
 
     private var model: DeviceUiModel? = null
     private var state: DeviceCardState? = null
@@ -118,6 +178,8 @@ class DeviceCardView @JvmOverloads constructor(
     /** Shows [model]. Re-binding the same [DeviceKey] animates the level fill, a different key jumps. */
     fun bind(model: DeviceUiModel, cb: DeviceCardCallbacks, dragEnabled: Boolean) {
         val prevKey: DeviceKey? = this.model?.key
+        // a level that was stepped but not sent yet belongs to the card it was set on
+        if (prevKey != null && prevKey != model.key) debouncer.flush()
         val s = DeviceCardState.from(model, density, dragEnabled)
         this.model = model
         this.state = s
@@ -135,11 +197,16 @@ class DeviceCardView @JvmOverloads constructor(
         bindControls(model)
         bindFill(model, s, prevKey)
         bindInteraction(model, s)
+        ViewCompat.setAccessibilityDelegate(this, if (model.level != null) sliderDelegate else null)
         requestLayout()
     }
 
     /** Empties the card, for a row that has no model: no text, badges, controls or clicks, so no stale content stays. */
     fun clear() {
+        debouncer.flush()
+        dragging = false
+        tracker.cancel()
+        ViewCompat.setAccessibilityDelegate(this, null)
         model = null
         state = null
         callbacks = null
@@ -171,7 +238,99 @@ class DeviceCardView @JvmOverloads constructor(
 
     /** Sets the level fill directly (also used by the drag gesture of a later step). Gone when the card has no level. */
     fun setFillFraction(f: Float, animate: Boolean) {
+        shownFraction = f
         fillView.setFraction(f, animate)
+    }
+
+    /**
+     * The body of a card with a level can be dragged sideways to set it. Controls on the card take their own touches,
+     * so this only sees the body. A claimed drag cancels the press and the long press, keeps the parent from
+     * intercepting, and swallows the click; lifting the finger reports the level, a cancel reverts the fill.
+     */
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val m = model
+        val level = m?.level
+        if (m == null || level == null) return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                tracker.down(event.x, event.y, shownFraction, width.toFloat(), layoutDirection == LAYOUT_DIRECTION_RTL)
+                super.onTouchEvent(event)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val move = tracker.move(event.x, event.y)
+                if (move.claimed) {
+                    dragging = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    cancelLongPress()
+                    isPressed = false
+                    // let the view drop its tap and long-press state, then it never sees the UP: no click
+                    val cancel = MotionEvent.obtain(event)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.onTouchEvent(cancel)
+                    cancel.recycle()
+                }
+                if (dragging) {
+                    setFillFraction(move.fraction, false)
+                    if (move.tick) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (dragging) {
+                    dragging = false
+                    val raw = tracker.up(level.max)
+                    if (raw != null) {
+                        debouncer.cancel()
+                        pendingRaw = null
+                        callbacks?.onLevel(m, raw)
+                    }
+                    return true
+                }
+                tracker.cancel()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                if (dragging) {
+                    dragging = false
+                    tracker.cancel()
+                    setFillFraction(pendingRaw?.let { it.toFloat() / level.max } ?: state?.fillFraction ?: 0f, true)
+                    return true
+                }
+                tracker.cancel()
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (model?.level != null && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+            stepLevel(FillDragTracker.stepDirection(keyCode == KeyEvent.KEYCODE_DPAD_RIGHT, rtl))
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onDetachedFromWindow() {
+        // the user's last step is not lost when the card scrolls away within the idle time
+        debouncer.flush()
+        super.onDetachedFromWindow()
+    }
+
+    private fun currentRaw(): Int = pendingRaw ?: model?.level?.raw ?: 0
+
+    private fun stepLevel(direction: Int) {
+        val level = model?.level ?: return
+        submitLevel(FillDragTracker.stepped(currentRaw(), direction, level.max))
+    }
+
+    /** Shows [raw] now and sends it once the user has stopped stepping. */
+    private fun submitLevel(raw: Int) {
+        val level = model?.level ?: return
+        pendingRaw = raw
+        setFillFraction(LevelFillMath.clamp(raw.toFloat() / level.max), true)
+        ViewCompat.setStateDescription(this, context.getString(R.string.percent_state, LevelFillMath.percent(raw, level.max)))
+        debouncer.submit(raw)
     }
 
     private fun bindMeta(s: DeviceCardState) {
@@ -211,7 +370,7 @@ class DeviceCardView @JvmOverloads constructor(
         val source = s.fillSource
         if (source == null) {
             fillView.visibility = View.GONE
-            fillView.setFraction(0f, false)
+            setFillFraction(0f, false)
             return
         }
         fillView.visibility = View.VISIBLE
@@ -221,8 +380,11 @@ class DeviceCardView @JvmOverloads constructor(
                 is FillSource.Lamp -> DeviceColors.forRgb(context, source.argb).container
             }
         )
+        if (dragging) return // the finger decides until it lifts
         val animate = LevelFillMath.shouldAnimate(prevKey, model.key, ValueAnimator.areAnimatorsEnabled())
-        setFillFraction(s.fillFraction, animate)
+        val pending = pendingRaw
+        val level = model.level
+        setFillFraction(if (pending != null && level != null) pending.toFloat() / level.max else s.fillFraction, animate)
     }
 
     /**
