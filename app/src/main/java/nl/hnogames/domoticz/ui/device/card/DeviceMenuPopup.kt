@@ -11,6 +11,7 @@ import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.ListPopupWindow
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
 import com.google.android.material.color.MaterialColors
@@ -31,6 +32,24 @@ object DeviceMenuPopup {
 
     @JvmStatic
     fun show(anchor: View, rows: List<MenuRow>, listener: Listener) {
+        val context = anchor.context
+        val popupRows = rows.map { PopupRow(context.getString(it.label), it.icon, it.highlighted) }
+        showRows(anchor, popupRows) { position -> listener.onPick(rows[position].item) }
+    }
+
+    /**
+     * A list of choices in the same popup, without icons; the entry at [selectedIndex] (when not null) is tinted with
+     * the primary colour. [onPick] gets the position of the chosen entry.
+     */
+    @JvmStatic
+    fun showOptions(anchor: View, labels: List<CharSequence>, selectedIndex: Int?, onPick: (Int) -> Unit) {
+        showRows(anchor, labels.mapIndexed { i, label -> PopupRow(label, 0, i == selectedIndex) }, onPick)
+    }
+
+    /** A row of the popup; [icon] 0 means none. */
+    private class PopupRow(val label: CharSequence, @DrawableRes val icon: Int, val highlighted: Boolean)
+
+    private fun showRows(anchor: View, rows: List<PopupRow>, onPick: (Int) -> Unit) {
         val context = anchor.context
         val res = context.resources
         val density = res.displayMetrics.density
@@ -58,7 +77,7 @@ object DeviceMenuPopup {
         )
         popup.setOnItemClickListener { _, _, position, _ ->
             popup.dismiss()
-            listener.onPick(rows[position].item)
+            onPick(position)
         }
         popup.show()
     }
@@ -66,7 +85,7 @@ object DeviceMenuPopup {
     private const val MIN_WIDTH_DP = 196
     private const val MAX_WIDTH_DP = 280
 
-    private class RowAdapter(private val context: Context, private val rows: List<MenuRow>) : BaseAdapter() {
+    private class RowAdapter(private val context: Context, private val rows: List<PopupRow>) : BaseAdapter() {
         override fun getCount() = rows.size
         override fun getItem(position: Int) = rows[position]
         override fun getItemId(position: Int) = position.toLong()
@@ -74,19 +93,26 @@ object DeviceMenuPopup {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val row = convertView ?: LayoutInflater.from(context).inflate(R.layout.item_device_menu_row, parent, false)
             val r = rows[position]
-            row.findViewById<TextView>(R.id.dz_menu_label).setText(r.label)
+            val label = row.findViewById<TextView>(R.id.dz_menu_label)
+            label.text = r.label
             val icon = row.findViewById<ImageView>(R.id.dz_menu_icon)
-            icon.setImageDrawable(ContextCompat.getDrawable(context, r.icon))
-            // the remove-from-dashboard star is primary, every other icon keeps the layout tint
-            ImageViewCompat.setImageTintList(
-                icon,
-                ColorStateList.valueOf(
-                    MaterialColors.getColor(
-                        row,
-                        if (r.highlighted) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant
-                    )
+            val primary = MaterialColors.getColor(row, androidx.appcompat.R.attr.colorPrimary)
+            if (r.icon == 0) {
+                // a plain choice: no icon, so the label starts at the row padding; the highlight is on the label
+                icon.visibility = View.GONE
+                (label.layoutParams as ViewGroup.MarginLayoutParams).marginStart = 0
+                label.setTextColor(if (r.highlighted) primary else MaterialColors.getColor(row, com.google.android.material.R.attr.colorOnSurface))
+            } else {
+                icon.visibility = View.VISIBLE
+                (label.layoutParams as ViewGroup.MarginLayoutParams).marginStart = context.resources.getDimensionPixelSize(R.dimen.dz_space_m)
+                icon.setImageDrawable(ContextCompat.getDrawable(context, r.icon))
+                // the remove-from-dashboard star is primary, every other icon keeps the layout tint
+                ImageViewCompat.setImageTintList(
+                    icon,
+                    ColorStateList.valueOf(if (r.highlighted) primary else MaterialColors.getColor(row, com.google.android.material.R.attr.colorOnSurfaceVariant))
                 )
-            )
+                label.setTextColor(MaterialColors.getColor(row, com.google.android.material.R.attr.colorOnSurface))
+            }
             return row
         }
 

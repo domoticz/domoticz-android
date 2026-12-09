@@ -203,6 +203,24 @@ class DeviceCardActionsTest {
     }
 
     @Test
+    fun selectorValueIsTheSameForBothStyles() {
+        for (style in DeviceControl.Selector.Style.values()) {
+            val s = selector("Off|Low|Mid", hidden = false).let { model ->
+                val c = model.controls.single() as DeviceControl.Selector
+                model.copy(controls = listOf(c.copy(style = style)))
+            }
+            assertEquals("$style", DeviceCommand(Kind.SELECTOR, 1, 10), pick(s, 2))
+        }
+    }
+
+    @Test
+    fun selectorWithNoSelectionStillSendsThePickedOption() {
+        val s = selector("Off|Low|Mid|High", hidden = true, level = 0)
+        assertEquals(null, (s.controls.single() as DeviceControl.Selector).selectedIndex)
+        assertEquals(DeviceCommand(Kind.SELECTOR, 1, 0), pick(s, 0))
+    }
+
+    @Test
     fun selectorOutOfRangeDoesNothing() {
         val s = selector("Off|Low", hidden = false)
         assertEquals(DeviceCommand.NONE, pick(s, 2))

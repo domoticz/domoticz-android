@@ -16,14 +16,13 @@ object SwitchBinder : ControlBinder<DeviceControl.Switch> {
 
     override fun bind(view: View, control: DeviceControl.Switch, model: DeviceUiModel, send: (DeviceControl, Int) -> Unit) {
         val toggle = view as MaterialSwitch
-        // a click listener, not a checked listener: setting the bound state below can then never send anything
+        // a click listener, not a checked listener: setting the bound state below can then never send anything;
+        // after a tap the switch keeps the user's choice until the next bind
         toggle.setOnClickListener(null)
         toggle.isChecked = control.checked
         toggle.contentDescription = model.name
         toggle.setOnClickListener {
             send(control, if (toggle.isChecked) DeviceCardCallbacks.ARG_ON else DeviceCardCallbacks.ARG_OFF)
-            // the switch flips itself on a tap; the bound state wins until the model changes
-            toggle.isChecked = control.checked
         }
     }
 }

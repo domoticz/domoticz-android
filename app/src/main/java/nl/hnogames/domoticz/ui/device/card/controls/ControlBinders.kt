@@ -16,6 +16,8 @@ object ControlBinders {
         is DeviceControl.SecurityArm -> SecurityArmBinder
         is DeviceControl.EvohomeMode -> EvohomeModeBinder
         is DeviceControl.Blinds -> BlindsBinder
+        is DeviceControl.Selector ->
+            if (control.style == DeviceControl.Selector.Style.SEGMENTED) SegmentedSelectorBinder else DropdownSelectorBinder
         else -> null
     } as ControlBinder<DeviceControl>?
 
