@@ -19,6 +19,7 @@ import java.util.List;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
+import nl.hnogames.domoticz.ads.AdVisibility;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
 import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
@@ -57,7 +58,7 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
  * ids through.
  */
 public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
-        implements ItemMoveAdapter, DeviceCardDispatcher.OptimisticSink {
+        implements ItemMoveAdapter, DeviceCardDispatcher.OptimisticSink, AdVisibility {
     private static final String TAG = DeviceCardListAdapter.class.getSimpleName();
     /** View type of a device card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
     static final int VIEW_TYPE_CARD_ROW = 1;
@@ -197,6 +198,25 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
                 notifyItemChanged(i, payload);
             return;
         }
+    }
+
+    @Override
+    public boolean isAdShown() {
+        return adSlot != null && adSlot.getAd() != null;
+    }
+
+    /**
+     * Width in grid columns the card at {@code position} (a position of this adapter's list, without header rows) asks
+     * for; 1 for the ad and for a position that has no model.
+     */
+    public int tileSpanAt(int position) {
+        if (filteredData == null || position < 0 || position >= filteredData.size())
+            return 1;
+        DevicesInfo item = filteredData.get(position);
+        if (AdSlot.isAd(item.getIdx()))
+            return 1;
+        DeviceUiModel model = models.get(DeviceCardModels.keyOf(item));
+        return model != null ? model.getTileSpan() : 1;
     }
 
     public Filter getFilter() {
