@@ -16,13 +16,33 @@ object SwitchBinder : ControlBinder<DeviceControl.Switch> {
 
     override fun bind(view: View, control: DeviceControl.Switch, model: DeviceUiModel, send: (DeviceControl, Int) -> Unit) {
         val toggle = view as MaterialSwitch
-        // a click listener, not a checked listener: setting the bound state below can then never send anything;
-        // after a tap the switch keeps the user's choice until the next bind
-        toggle.setOnClickListener(null)
-        toggle.isChecked = control.checked
+        val holder = (toggle.getTag(R.id.dz_control_holder) as? Holder) ?: Holder().also { toggle.setTag(R.id.dz_control_holder, it) }
+        // a checked listener, not a click listener: a thumb drag commits through setChecked() without a click.
+        // The bound state is applied with the listener muted so that can never send anything.
+        holder.checked = control.checked
+        holder.send = null
+        apply(toggle, holder)
         toggle.contentDescription = model.name
-        toggle.setOnClickListener {
-            send(control, if (toggle.isChecked) DeviceCardCallbacks.ARG_ON else DeviceCardCallbacks.ARG_OFF)
+        holder.send = send
+        toggle.setOnCheckedChangeListener { _, isChecked ->
+            if (holder.muted) return@setOnCheckedChangeListener
+            send(control, if (isChecked) DeviceCardCallbacks.ARG_ON else DeviceCardCallbacks.ARG_OFF)
+            // the bound state is applied again, so a cancelled password dialog does not leave the switch wrong;
+            // posted because the switch is still committing the change
+            toggle.post { apply(toggle, holder) }
         }
+    }
+
+    /** State of one switch, kept in a view tag. */
+    private class Holder {
+        var muted = false
+        var checked = false
+        var send: ((DeviceControl, Int) -> Unit)? = null
+    }
+
+    private fun apply(toggle: MaterialSwitch, holder: Holder) {
+        holder.muted = true
+        toggle.isChecked = holder.checked
+        holder.muted = false
     }
 }

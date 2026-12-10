@@ -12,7 +12,7 @@ import nl.hnogames.domoticz.ui.device.card.DeviceMenuPopup
 /**
  * A selector with many options (or the dropdown style) as a button with the current option and a chevron; a tap
  * opens the options in the same popup as the overflow menu. The argument sent is the index of the option.
- * The chosen option stays shown until the next bind.
+ * The label only changes with the next bind, so a cancelled password dialog leaves the old option shown.
  */
 object DropdownSelectorBinder : ControlBinder<DeviceControl.Selector> {
     override fun create(parent: ViewGroup): View =
@@ -25,7 +25,6 @@ object DropdownSelectorBinder : ControlBinder<DeviceControl.Selector> {
         show(button, model, SelectorState.selectedLabel(control))
         button.setOnClickListener {
             DeviceMenuPopup.showOptions(button, labels, SelectorState.checkedIndex(control)) { index ->
-                show(button, model, labels[index])
                 send(control, index)
             }
         }

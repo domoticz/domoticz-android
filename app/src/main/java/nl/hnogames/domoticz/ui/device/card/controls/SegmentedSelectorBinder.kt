@@ -13,7 +13,7 @@ import nl.hnogames.domoticz.ui.device.DeviceUiModel
  * A selector with few options as a joined button group: single selection and a selection is required, so the
  * checked button is always the current option, and none is checked when the device has no known option.
  * The argument sent is the index of the option; [nl.hnogames.domoticz.ui.device.card.DeviceCardActions] turns it into
- * the value for the fragment. The choice stays shown until the next bind.
+ * the value for the fragment. The bound option is shown again after a send.
  */
 object SegmentedSelectorBinder : ControlBinder<DeviceControl.Selector> {
     /** State of one group, kept in a view tag. The group's single listener is installed in [create]; [muted] detaches it. */
@@ -32,7 +32,12 @@ object SegmentedSelectorBinder : ControlBinder<DeviceControl.Selector> {
             if (isChecked && !holder.muted) {
                 val control = holder.control
                 val index = g.indexOfChild(g.findViewById(checkedId))
-                if (control != null && index >= 0) holder.send?.invoke(control, index)
+                if (control != null && index >= 0) {
+                    holder.send?.invoke(control, index)
+                    // the bound state is applied again (posted: the group is still committing the change), so a
+                    // cancelled password dialog does not leave the wrong option checked
+                    g.post { applyChecked(g, holder) }
+                }
             }
         }
         return group
@@ -55,10 +60,18 @@ object SegmentedSelectorBinder : ControlBinder<DeviceControl.Selector> {
             }
             holder.labels = labels
         }
-        val checked = SelectorState.checkedIndex(control)
-        if (checked == null) group.clearChecked() else group.check(group.getChildAt(checked).id)
         holder.control = control
         holder.muted = false
+        applyChecked(group, holder)
         holder.send = send
+    }
+
+    /** Checks the bound option with the listener muted. */
+    private fun applyChecked(group: MaterialButtonToggleGroup, holder: Holder) {
+        val control = holder.control ?: return
+        val checked = SelectorState.checkedIndex(control)
+        holder.muted = true
+        if (checked == null) group.clearChecked() else group.check(group.getChildAt(checked).id)
+        holder.muted = false
     }
 }
