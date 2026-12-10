@@ -405,6 +405,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                 } else {
                     successHandling(result, false);
                     mSwitch.setFavoriteBoolean(isFavorite);
+                    Dashboard.markStale();
                     // the list may hold a newer object than mSwitch after a refresh
                     DevicesInfo current = findCurrent(mSwitch);
                     if (current != null && current != mSwitch)

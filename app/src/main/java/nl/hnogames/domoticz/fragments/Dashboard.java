@@ -118,6 +118,25 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         processDashboard();
     }
 
+    /** Set when a favourite changed on another screen (Plan); the next onResume refetches, see {@link #markStale}. */
+    private static volatile boolean stale = false;
+
+    /**
+     * Called by a screen that changed a favourite while the Dashboard sits underneath (PlanActivity): the Dashboard
+     * is not recreated when that screen closes, so it refetches on its next resume. A Dashboard that is created
+     * later loads fresh anyway.
+     */
+    public static void markStale() {
+        stale = true;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (stale && getView() != null && !busy)
+            processDashboard();
+    }
+
     @Override
     public void onDestroyView() {
         if (mItemTouchHelper != null)
@@ -176,6 +195,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     }
 
     private void processDashboard() {
+        stale = false;
         try {
             busy = true;
             if (extendedStatusSwitches != null && extendedStatusSwitches.size() > 0) {
