@@ -69,6 +69,21 @@ class DeviceCardModelsTest {
     }
 
     @Test
+    fun aLegacyIdxFallsBackToTheSceneWhenThereIsNoSuchDevice() {
+        val device5 = DeviceKey(KeySource.DEVICE, 5)
+        val scene5 = DeviceKey(KeySource.SCENE, 5)
+        val scene8 = DeviceKey(KeySource.SCENE, 8)
+        // no device 8: the old bare "8" was the scene
+        assertEquals(scene8, DeviceCardModels.resolveSortKey("8", setOf(device5, scene8)))
+        // a device with that idx wins, also when a scene has the same idx
+        assertEquals(device5, DeviceCardModels.resolveSortKey("5", setOf(device5, scene5)))
+        // an explicit scene token stays a scene, an unknown one stays what it parses to
+        assertEquals(scene5, DeviceCardModels.resolveSortKey("s:5", setOf(device5, scene5)))
+        assertEquals(DeviceKey(KeySource.DEVICE, 9), DeviceCardModels.resolveSortKey("9", setOf(device5)))
+        assertNull(DeviceCardModels.resolveSortKey("x", setOf(device5)))
+    }
+
+    @Test
     fun sortTokensSkipTheAd() {
         val ad = DevicesInfo().apply { idx = AdSlot.ADS_IDX; name = "Ads"; type = "advertisement" }
         assertEquals(listOf("3", "s:8"), DeviceCardModels.sortTokens(listOf(device(idx = 3), ad, sceneDevice(8))))

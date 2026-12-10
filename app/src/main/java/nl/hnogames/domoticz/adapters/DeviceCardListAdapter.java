@@ -14,6 +14,7 @@ import com.google.android.gms.ads.nativead.NativeAd;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 
@@ -348,12 +349,17 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
                 if (AdSlot.isAd(d.getIdx()))
                     adView = d;
             }
+            HashSet<DeviceKey> available = new HashSet<>();
+            for (DevicesInfo d : data) {
+                if (!AdSlot.isAd(d.getIdx()))
+                    available.add(DeviceCardModels.keyOf(d));
+            }
             for (String s : sorting) {
-                DeviceKey key = DeviceCardModels.parseSortToken(s);
+                DeviceKey key = DeviceCardModels.resolveSortKey(s, available);
                 if (key == null)
                     continue;
                 for (DevicesInfo d : data) {
-                    if (!AdSlot.isAd(d.getIdx()) && key.equals(DeviceCardModels.keyOf(d)))
+                    if (!AdSlot.isAd(d.getIdx()) && key.equals(DeviceCardModels.keyOf(d)) && !customdata.contains(d))
                         customdata.add(d);
                 }
             }

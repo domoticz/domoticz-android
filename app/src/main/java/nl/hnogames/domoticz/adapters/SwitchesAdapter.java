@@ -34,11 +34,4 @@ public class SwitchesAdapter extends DeviceCardListAdapter {
     protected void setCustomSorting(List<String> sorting) {
         mCustomSorting = sorting;
     }
-
-    /**
-     * Still referenced by the DashboardAdapter (setButtons); goes away with the dashboard migration.
-     */
-    interface Buttons {
-        int NOTHING = 0;
-    }
 }

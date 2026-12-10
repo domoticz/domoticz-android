@@ -1150,25 +1150,8 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
     }
 
     private void changeAdapterData(DevicesInfo clickedSwitch) {
-        // Only when not showing the extra data on dashboard
-        // When extra data is on, more info has to be changed other than the status
-        if (adapter == null)
-            return;
-        try {
-            // Let's find out where the clicked switch is in the list
-            int index = extendedStatusSwitches.indexOf(clickedSwitch);
-
-            // Add it back into the array list
-            extendedStatusSwitches.set(index, clickedSwitch);
-
-            // Clear the data in the adapter and add all switches back in
-            adapter.data.clear();
-            adapter.data.addAll(extendedStatusSwitches);
-
-            // Notify the adapter the data has changed
-            adapter.notifyDataSetChanged();
-        } catch (Exception ex) {
-        }
+        if (adapter != null)
+            adapter.updateDevice(clickedSwitch);
     }
 
     @Override

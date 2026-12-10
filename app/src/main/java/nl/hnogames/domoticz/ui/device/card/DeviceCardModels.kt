@@ -54,6 +54,21 @@ object DeviceCardModels {
         return token.toIntOrNull()?.let { DeviceKey(KeySource.DEVICE, it) }
     }
 
+    /**
+     * The key a saved sort entry stands for in a list that has the keys [available]. A bare idx is a device, except
+     * when the list has no such device but has a scene or group with that idx: orders saved before scenes were
+     * sorted by source hold bare idx values for them too, and they keep their place that way.
+     */
+    @JvmStatic
+    fun resolveSortKey(token: String, available: Set<DeviceKey>): DeviceKey? {
+        val key = parseSortToken(token) ?: return null
+        if (key.source == KeySource.DEVICE && key !in available) {
+            val scene = DeviceKey(KeySource.SCENE, key.idx)
+            if (scene in available) return scene
+        }
+        return key
+    }
+
     /** The sort entries to save for [items] in their current order; the ad is never part of it. */
     @JvmStatic
     fun sortTokens(items: List<DevicesInfo>): List<String> =
