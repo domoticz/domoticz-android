@@ -212,7 +212,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
                 continue;
             RecyclerView.ViewHolder holder = recyclerView != null ? recyclerView.findViewHolderForAdapterPosition(i + headerOffset) : null;
             if (holder instanceof CardHolder)
-                bindCard((CardHolder) holder, i);
+                bindCard((CardHolder) holder, i, false);
             else if (recyclerView != null && !recyclerView.isComputingLayout())
                 notifyItemChanged(i, payload);
             return;
@@ -308,6 +308,10 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
 
     private class CardHolder extends RecyclerView.ViewHolder implements DeviceCardCallbacks {
         final DeviceCardView card;
+        /** Device and camera of the last snapshot request on this card; a payload rebind loads again only when they change. */
+        DeviceKey snapshotKey;
+        Integer snapshotCamera;
+        boolean snapshotPending;
 
         CardHolder(DeviceCardView card) {
             super(card);
@@ -403,6 +407,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     public void onDestroy() {
         destroyed = true;
         SaveSorting();
+        if (picasso != null)
+            picasso.cancelTag(this);
         if (adSlot != null)
             adSlot.destroy();
     }
@@ -436,8 +442,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             return;
         }
         if (viewHolder instanceof CardHolder && (payloads.contains(PAYLOAD_FAVORITE) || payloads.contains(PAYLOAD_STATE))) {
-            // rebind the same holder in place, without the change animation of a full item change
-            bindCard((CardHolder) viewHolder, position);
+            // rebind the same holder in place, without the change animation of a full item change; the snapshot stays
+            bindCard((CardHolder) viewHolder, position, false);
             return;
         }
         super.onBindViewHolder(viewHolder, position, payloads);
@@ -449,10 +455,15 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             bindAd((NativeAdViewHolder) viewHolder);
             return;
         }
-        bindCard((CardHolder) viewHolder, position);
+        bindCard((CardHolder) viewHolder, position, true);
     }
 
-    private void bindCard(CardHolder holder, int position) {
+    /**
+     * @param reloadSnapshot true for a full bind (which includes a list refresh): the snapshot is fetched again. When
+     *                       false (a state or favourite rebind) it is fetched only when the device or camera changed
+     *                       or the card has no picture and no request running.
+     */
+    private void bindCard(CardHolder holder, int position, boolean reloadSnapshot) {
         if (filteredData == null || position >= filteredData.size())
             return;
         DeviceKey key = DeviceCardModels.keyOf(filteredData.get(position));
@@ -460,26 +471,38 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (model == null) {
             // a row without a model has nothing to show: log it and blank the card instead of keeping stale content
             Log.e(TAG, "No UI model for device " + key);
-            cancelSnapshot(holder.card.getSnapshot());
+            cancelSnapshot(holder);
             holder.card.clear();
             return;
         }
         holder.card.bind(model, holder, dragEnabled);
-        if (model.getCameraIdx() != null)
-            loadSnapshot(holder.card.getSnapshot(), model.getCameraIdx());
-        else
-            cancelSnapshot(holder.card.getSnapshot());
+        Integer cameraIdx = model.getCameraIdx();
+        if (cameraIdx == null) {
+            cancelSnapshot(holder);
+            return;
+        }
+        ImageView view = holder.card.getSnapshot();
+        boolean changed = !key.equals(holder.snapshotKey) || !cameraIdx.equals(holder.snapshotCamera);
+        if (reloadSnapshot || changed || (view.getDrawable() == null && !holder.snapshotPending)) {
+            holder.snapshotKey = key;
+            holder.snapshotCamera = cameraIdx;
+            loadSnapshot(holder, cameraIdx);
+        }
     }
 
-    private void cancelSnapshot(ImageView view) {
+    private void cancelSnapshot(CardHolder holder) {
+        holder.snapshotKey = null;
+        holder.snapshotCamera = null;
+        holder.snapshotPending = false;
         if (picasso != null)
-            picasso.cancelRequest(view);
+            picasso.cancelRequest(holder.card.getSnapshot());
     }
 
     /** Loads the snapshot of camera {@code cameraIdx} into {@code view}: the cached picture first, then a fresh one. */
-    private void loadSnapshot(final ImageView view, int cameraIdx) {
+    private void loadSnapshot(final CardHolder holder, int cameraIdx) {
         if (destroyed)
             return;
+        final ImageView view = holder.card.getSnapshot();
         if (picasso == null) {
             domoticz = StaticHelper.getDomoticz(context);
             picasso = new PicassoUtil().getPicasso(context,
@@ -489,18 +512,23 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         }
         final String imageUrl = domoticz.getSnapshotUrl(cameraIdx);
         Drawable cache = CameraUtil.getDrawable(imageUrl);
+        holder.snapshotPending = true;
         Callback callback = new Callback() {
             @Override
             public void onSuccess() {
+                holder.snapshotPending = false;
                 CameraUtil.setDrawable(imageUrl, view.getDrawable());
             }
 
             @Override
             public void onError(Exception e) {
-                // keep the cached picture, if any
+                holder.snapshotPending = false;
+                // keep the cached picture, if any; with none the empty area is hidden
+                if (view.getDrawable() == null)
+                    view.setVisibility(View.GONE);
             }
         };
-        RequestCreator request = picasso.load(imageUrl).noFade()
+        RequestCreator request = picasso.load(imageUrl).tag(this).noFade()
                 .networkPolicy(NetworkPolicy.NO_CACHE, NetworkPolicy.NO_STORE);
         if (cache == null)
             request.noPlaceholder().into(view, callback);
@@ -511,7 +539,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     @Override
     public void onViewRecycled(RecyclerView.ViewHolder holder) {
         if (holder instanceof CardHolder)
-            cancelSnapshot(((CardHolder) holder).card.getSnapshot());
+            cancelSnapshot((CardHolder) holder);
         super.onViewRecycled(holder);
     }
 
