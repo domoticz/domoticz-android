@@ -325,4 +325,72 @@ class DeviceCardActionsTest {
             assertEquals("${model.family}", true, kind in allowed)
         }
     }
+
+    // region thermostats, scenes and groups
+
+    private fun thermostat(protected: Boolean = false) = m.fromDevice(
+        nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor(type = "Thermostat", subType = "SetPoint", data = "21.0", idx = 12) {
+            put("SetPoint", "21.0"); put("Protected", protected)
+        }
+    )
+    private fun evohomeZone(protected: Boolean = false) = m.fromDevice(
+        nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor(type = "Heating", subType = "Zone", data = "20.5 C, 21.0", typeImg = "override_mini", idx = 13) {
+            put("Temp", 20.5); put("SetPoint", "21.0"); put("HardwareName", "evohome"); put("Status", "TemporaryOverride"); put("Protected", protected)
+        }
+    )
+    private fun thermostatMode() = m.fromDevice(
+        nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor(type = "General", subType = "Thermostat Mode", data = "Heat", idx = 14) {
+            put("Modes", "0;Off;1;Heat;"); put("Mode", 1)
+        }
+    )
+    private fun sceneDevice() = m.fromDevice(device(type = "Scene", subType = "Scene", switchType = null, status = "Off", data = "Activate", idx = 8))
+    private fun groupDevice() = m.fromDevice(device(type = "Group", subType = "Group", switchType = null, status = "On", data = "On", idx = 9))
+
+    @Test
+    fun thermostatBodyOpensTheSetpointDialog() {
+        assertEquals(DeviceCommand(Kind.SETPOINT, 12, flag = false), route(thermostat(), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun evohomeZoneBodyOpensTheSetTemperatureDialog() {
+        assertEquals(DeviceCommand(Kind.SETPOINT, 13, flag = true), route(evohomeZone(), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun aProtectedThermostatHasNoSetpointTap() {
+        assertEquals(DeviceCommand.NONE, route(thermostat(protected = true), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand.NONE, route(evohomeZone(protected = true), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun thermostatInfoStaysOnLongPressAndTheMenu() {
+        assertEquals(DeviceCommand(Kind.INFO, 12), route(thermostat(), DeviceCardEvent.LongPress))
+        assertEquals(DeviceCommand(Kind.INFO, 12), route(thermostat(), DeviceCardEvent.Menu(DeviceMenuItem.INFO)))
+    }
+
+    @Test
+    fun thermostatModeBodyOpensTheModeDialog() {
+        assertEquals(DeviceCommand(Kind.MODE, 14), route(thermostatMode(), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun sceneBodyAndActivateActivateTheScene() {
+        assertEquals(DeviceCommand(Kind.BUTTON, 8, flag = true), route(sceneDevice(), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.BUTTON, 8, flag = true), route(sceneDevice(), DeviceCardEvent.Control(DeviceControl.Activate, 0)))
+    }
+
+    @Test
+    fun groupOnOffSwitchesAndTheBodyOpensInfo() {
+        assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = true), route(groupDevice(), DeviceCardEvent.Control(DeviceControl.OnOff, ARG_ON)))
+        assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = false), route(groupDevice(), DeviceCardEvent.Control(DeviceControl.OnOff, ARG_OFF)))
+        assertEquals(DeviceCommand(Kind.INFO, 9), route(groupDevice(), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun longPressWhileDraggingDoesNothing() {
+        for (model in listOf(thermostat(), thermostatMode(), sceneDevice(), groupDevice(), toggle()))
+            assertEquals("${model.family}", DeviceCommand.NONE, route(model, DeviceCardEvent.LongPress, drag = true))
+    }
+
+    // endregion
 }

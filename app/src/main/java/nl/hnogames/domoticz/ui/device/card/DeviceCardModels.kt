@@ -5,28 +5,61 @@ import nl.hnogames.domoticz.ads.AdSlot
 import nl.hnogames.domoticz.ui.device.CellState
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
+import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.KeySource
 import nl.hnogames.domoticz.ui.device.Level
 import nl.hnogames.domoticz.ui.device.UiText
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import nl.hnogames.domoticzapi.DomoticzValues
 
 /**
- * Builds the card models of the switches screen, keyed by idx, and changes a model at once for a command that was
+ * Builds the card models of a device list, keyed by [DeviceKey], and changes a model at once for a command that was
  * just sent ("optimistic"). The adapter puts the real state back with [DeviceUiMapper] when the send ends, so none of
  * this is ever kept longer than one round trip.
  */
-object SwitchModels {
-    /** Maps every device except the ad placeholder. */
+object DeviceCardModels {
+    /** Where a row of a device list lives: scene and group rows are in the scenes table, everything else in the devices table. */
     @JvmStatic
-    fun build(list: List<DevicesInfo>, mapper: DeviceUiMapper): HashMap<Int, DeviceUiModel> {
-        val result = HashMap<Int, DeviceUiModel>(list.size * 2)
+    fun keyOf(d: DevicesInfo): DeviceKey {
+        val sceneRow = d.type == DomoticzValues.Scene.Type.SCENE || d.type == DomoticzValues.Scene.Type.GROUP
+        return DeviceKey(if (sceneRow) KeySource.SCENE else KeySource.DEVICE, d.idx)
+    }
+
+    /** Maps every device except the ad placeholder, in list order. */
+    @JvmStatic
+    fun build(list: List<DevicesInfo>, mapper: DeviceUiMapper): LinkedHashMap<DeviceKey, DeviceUiModel> {
+        val result = LinkedHashMap<DeviceKey, DeviceUiModel>(list.size * 2)
         for (d in list) {
             if (AdSlot.isAd(d.idx)) continue
-            result[d.idx] = mapper.fromDevice(d)
+            val model = mapper.fromDevice(d)
+            result[model.key] = model
         }
         return result
     }
+
+    /** Stable RecyclerView id: unique per source and idx, so a scene and a device with the same idx differ. */
+    @JvmStatic
+    fun stableId(key: DeviceKey): Long = (key.source.ordinal.toLong() shl 32) or (key.idx.toLong() and 0xffffffffL)
+
+    /** The custom sort entry of [key]: "idx" for a device (what was always saved), "s:idx" for a scene or group. */
+    @JvmStatic
+    fun sortToken(key: DeviceKey): String = if (key.source == KeySource.SCENE) "$SCENE_PREFIX${key.idx}" else key.idx.toString()
+
+    /** The key of a saved sort entry; a bare idx from before scenes were sorted too is a device. Null when it is neither. */
+    @JvmStatic
+    fun parseSortToken(token: String): DeviceKey? {
+        if (token.startsWith(SCENE_PREFIX)) return token.substring(SCENE_PREFIX.length).toIntOrNull()?.let { DeviceKey(KeySource.SCENE, it) }
+        return token.toIntOrNull()?.let { DeviceKey(KeySource.DEVICE, it) }
+    }
+
+    /** The sort entries to save for [items] in their current order; the ad is never part of it. */
+    @JvmStatic
+    fun sortTokens(items: List<DevicesInfo>): List<String> =
+        items.filterNot { AdSlot.isAd(it.idx) }.map { sortToken(keyOf(it)) }
+
+    private const val SCENE_PREFIX = "s:"
 
     /**
      * [model] as it is expected to look once [command] succeeded: a switch, a level or a selector. Any other command

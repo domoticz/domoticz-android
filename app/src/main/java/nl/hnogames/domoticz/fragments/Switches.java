@@ -39,6 +39,7 @@ import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.ui.NotificationInfoDialog;
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
 import nl.hnogames.domoticz.ui.device.card.BlindActions;
+import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
 import nl.hnogames.domoticz.ui.device.card.DeviceStateUpdater;
 import nl.hnogames.domoticz.ui.device.card.SwitchPolarity;
 import nl.hnogames.domoticz.ui.PasswordDialog;
@@ -335,7 +336,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
         // show the new state at once; reverted when the server does not take it
         if (adapter != null)
-            adapter.setFavorite(mSwitch.getIdx(), isFavorite);
+            adapter.setFavorite(DeviceCardModels.keyOf(mSwitch), isFavorite);
 
         if (isFavorite) {
             UsefulBits.showSnackbar(mContext, frameLayout, mSwitch.getName() + " " + mContext.getString(R.string.favorite_added), Snackbar.LENGTH_SHORT);

@@ -27,10 +27,13 @@ sealed interface DeviceCardEvent {
  * - [Kind.DIMMER]: [arg] is the level on the device scale, capped at 100.
  * - [Kind.SELECTOR]: [arg] is the value for `onSelectorChange`, the level of the option minus 10 (the fragment adds 10 back).
  * - [Kind.CAMERA]: [arg] is the camera idx. [Kind.LIKE]: [flag] is the new favourite state.
+ * - [Kind.SETPOINT]: [flag] is true for an evohome zone (`onSetTemperatureClick`), false for a thermostat (`onThermostatClick`).
+ * - [Kind.MODE]: opens the mode dialog of the device; the choice ends in `OnModeChanged`.
  */
 data class DeviceCommand(val kind: Kind, val idx: Int = 0, val arg: Int = 0, val flag: Boolean = false) {
     enum class Kind {
-        NONE, SWITCH, BUTTON, BLIND, DIMMER, SELECTOR, COLOR, SECURITY, EVOHOME_STATE, INFO, LOG, TIMERS, NOTIFICATIONS, CAMERA, LIKE
+        NONE, SWITCH, BUTTON, BLIND, DIMMER, SELECTOR, COLOR, SECURITY, EVOHOME_STATE, INFO, LOG, TIMERS, NOTIFICATIONS, CAMERA, LIKE,
+        SETPOINT, MODE
     }
 
     companion object {
@@ -75,7 +78,14 @@ object DeviceCardActions {
                 } else DeviceCommand(DeviceCommand.Kind.SWITCH, idx, flag = !model.isOn)
             TapAction.PRESS_ON -> DeviceCommand(DeviceCommand.Kind.BUTTON, idx, flag = true)
             TapAction.PRESS_OFF -> DeviceCommand(DeviceCommand.Kind.BUTTON, idx, flag = false)
-            TapAction.OPEN_SHEET -> DeviceCommand(DeviceCommand.Kind.INFO, idx)
+            TapAction.OPEN_SHEET -> when (model.family) {
+                // the body of a thermostat opens its setpoint dialog, disabled like the old button when it is protected
+                DeviceFamily.THERMOSTAT ->
+                    if (model.setpointEnabled) DeviceCommand(DeviceCommand.Kind.SETPOINT, idx, flag = model.evohomeZoneState != null)
+                    else DeviceCommand.NONE
+                DeviceFamily.THERMOSTAT_MODE -> DeviceCommand(DeviceCommand.Kind.MODE, idx)
+                else -> DeviceCommand(DeviceCommand.Kind.INFO, idx)
+            }
             TapAction.NONE -> DeviceCommand.NONE
         }
     }
@@ -88,6 +98,12 @@ object DeviceCardActions {
         val idx = model.key.idx
         return when (control) {
             is DeviceControl.Switch -> DeviceCommand(DeviceCommand.Kind.SWITCH, idx, flag = arg == DeviceCardCallbacks.ARG_ON)
+            // only a scene has an Activate button and only a group On and Off buttons
+            DeviceControl.Activate ->
+                if (model.family == DeviceFamily.SCENE) DeviceCommand(DeviceCommand.Kind.BUTTON, idx, flag = true) else DeviceCommand.NONE
+            DeviceControl.OnOff ->
+                if (model.family == DeviceFamily.GROUP) DeviceCommand(DeviceCommand.Kind.SWITCH, idx, flag = arg == DeviceCardCallbacks.ARG_ON)
+                else DeviceCommand.NONE
             is DeviceControl.Push -> DeviceCommand(DeviceCommand.Kind.BUTTON, idx, flag = control.on)
             is DeviceControl.Blinds -> DeviceCommand(DeviceCommand.Kind.BLIND, idx, arg)
             is DeviceControl.ColorSwatch -> DeviceCommand(DeviceCommand.Kind.COLOR, idx)

@@ -12,12 +12,13 @@ import nl.hnogames.domoticz.ui.device.UiText
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SwitchModelsTest {
+class DeviceCardModelsTest {
     private val m = mapper()
 
     private fun dimmer(level: Int = 40, max: Int = 100, status: String = "On") =
@@ -27,32 +28,73 @@ class SwitchModelsTest {
     fun theAdIsSkippedAndEverythingElseIsMappedWithDeviceKeys() {
         val ad = DevicesInfo().apply { idx = AdSlot.ADS_IDX; name = "Ads"; type = "advertisement" }
         val list = listOf(device(idx = 3), ad, device(idx = 4, switchTypeVal = 7))
-        val models = SwitchModels.build(list, m)
-        assertEquals(setOf(3, 4), models.keys)
-        assertEquals(DeviceKey(KeySource.DEVICE, 3), models[3]!!.key)
+        val models = DeviceCardModels.build(list, m)
+        assertEquals(setOf(DeviceKey(KeySource.DEVICE, 3), DeviceKey(KeySource.DEVICE, 4)), models.keys)
+        assertEquals(DeviceKey(KeySource.DEVICE, 3), models[DeviceKey(KeySource.DEVICE, 3)]!!.key)
+    }
+
+    private fun sceneDevice(idx: Int) = device(type = "Scene", subType = "Scene", switchType = null, status = "Off", data = "Activate", idx = idx)
+
+    @Test
+    fun aDeviceAndASceneWithTheSameIdxAreDistinct() {
+        val d = device(idx = 5)
+        val s = sceneDevice(5)
+        val models = DeviceCardModels.build(listOf(d, s), m)
+        assertEquals(2, models.size)
+        assertEquals(listOf(DeviceKey(KeySource.DEVICE, 5), DeviceKey(KeySource.SCENE, 5)), models.keys.toList())
+        assertEquals(DeviceKey(KeySource.SCENE, 5), DeviceCardModels.keyOf(s))
+        assertEquals(m.fromDevice(s).key, DeviceCardModels.keyOf(s))
+        assertNotEquals(DeviceCardModels.stableId(DeviceKey(KeySource.DEVICE, 5)), DeviceCardModels.stableId(DeviceKey(KeySource.SCENE, 5)))
+    }
+
+    @Test
+    fun stableIdPutsTheSourceInTheHighBits() {
+        assertEquals(5L, DeviceCardModels.stableId(DeviceKey(KeySource.DEVICE, 5)))
+        assertEquals((1L shl 32) or 5L, DeviceCardModels.stableId(DeviceKey(KeySource.SCENE, 5)))
+        // a negative idx (the ad) does not spill into the source bits
+        assertEquals(0xffffffffL and -9998L, DeviceCardModels.stableId(DeviceKey(KeySource.DEVICE, -9998)))
+    }
+
+    @Test
+    fun sortTokensRoundTripAndALegacyIdxIsADevice() {
+        val device = DeviceKey(KeySource.DEVICE, 12)
+        val scene = DeviceKey(KeySource.SCENE, 12)
+        assertEquals("12", DeviceCardModels.sortToken(device))
+        assertEquals("s:12", DeviceCardModels.sortToken(scene))
+        assertEquals(device, DeviceCardModels.parseSortToken(DeviceCardModels.sortToken(device)))
+        assertEquals(scene, DeviceCardModels.parseSortToken(DeviceCardModels.sortToken(scene)))
+        assertEquals(device, DeviceCardModels.parseSortToken("12"))
+        assertNull(DeviceCardModels.parseSortToken("x"))
+        assertNull(DeviceCardModels.parseSortToken("s:x"))
+    }
+
+    @Test
+    fun sortTokensSkipTheAd() {
+        val ad = DevicesInfo().apply { idx = AdSlot.ADS_IDX; name = "Ads"; type = "advertisement" }
+        assertEquals(listOf("3", "s:8"), DeviceCardModels.sortTokens(listOf(device(idx = 3), ad, sceneDevice(8))))
     }
 
     @Test
     fun switchingOnAndOffChangesTheCellTheSwitchAndTheStatus() {
         val off = m.fromDevice(device(switchTypeVal = 0, status = "Off"))
-        val on = SwitchModels.withOn(off, true)
+        val on = DeviceCardModels.withOn(off, true)
         assertEquals(CellState.ON, on.cellState)
         assertEquals(listOf<DeviceControl>(DeviceControl.Switch(true)), on.controls)
         assertEquals(UiText.Res(R.string.button_state_on), on.status)
-        assertEquals(off, SwitchModels.withOn(on, false).copy(status = off.status))
+        assertEquals(off, DeviceCardModels.withOn(on, false).copy(status = off.status))
     }
 
     @Test
     fun aDeviceWithoutASwitchIsLeftAlone() {
         val sensor = m.fromDevice(device(switchTypeVal = 2))
-        assertSame(sensor, SwitchModels.withOn(sensor, true))
+        assertSame(sensor, DeviceCardModels.withOn(sensor, true))
     }
 
     @Test
     fun aDimmerLevelFillsAndTurnsTheDimmerOn() {
         val off = dimmer(level = 0, status = "Off")
         assertEquals(0f, off.fillFraction, 0f)
-        val set = SwitchModels.withLevel(off, 60)
+        val set = DeviceCardModels.withLevel(off, 60)
         assertEquals(60, set.level!!.raw)
         assertEquals(0.6f, set.fillFraction, 0.0001f)
         assertTrue(set.isOn)
@@ -62,10 +104,10 @@ class SwitchModelsTest {
 
     @Test
     fun aDimmerAtZeroIsOffAndALevelIsClampedToItsRange() {
-        val zero = SwitchModels.withLevel(dimmer(), 0)
+        val zero = DeviceCardModels.withLevel(dimmer(), 0)
         assertFalse(zero.isOn)
         assertEquals(0f, zero.fillFraction, 0f)
-        val over = SwitchModels.withLevel(dimmer(max = 15, level = 3), 99)
+        val over = DeviceCardModels.withLevel(dimmer(max = 15, level = 3), 99)
         assertEquals(15, over.level!!.raw)
         assertEquals(1f, over.level!!.fraction, 0f)
     }
@@ -73,7 +115,7 @@ class SwitchModelsTest {
     @Test
     fun aBlindOnlyChangesItsLevel() {
         val blind = m.fromDevice(device(switchTypeVal = 13, status = "Closed") { put("LevelInt", 100); put("MaxDimLevel", 100) })
-        val set = SwitchModels.withLevel(blind, 30)
+        val set = DeviceCardModels.withLevel(blind, 30)
         assertEquals(30, set.level!!.raw)
         assertEquals(blind.cellState, set.cellState)
         assertEquals(blind.controls, set.controls)
@@ -83,7 +125,7 @@ class SwitchModelsTest {
     fun noLevelNoChange() {
         val toggle = m.fromDevice(device(switchTypeVal = 0))
         assertNull(toggle.level)
-        assertSame(toggle, SwitchModels.withLevel(toggle, 50))
+        assertSame(toggle, DeviceCardModels.withLevel(toggle, 50))
     }
 
     @Test
@@ -91,25 +133,25 @@ class SwitchModelsTest {
         val sel = m.fromDevice(device(switchTypeVal = 18, status = "Set Level: 10 %") {
             put("LevelNames", "Off|Low|Mid|High"); put("LevelInt", 10)
         })
-        val chosen = SwitchModels.withSelectorLevel(sel, 30)
+        val chosen = DeviceCardModels.withSelectorLevel(sel, 30)
         val control = chosen.controls.single() as DeviceControl.Selector
         assertEquals(3, control.selectedIndex)
         assertEquals(UiText.Raw("High"), chosen.status)
-        assertSame(sel, SwitchModels.withSelectorLevel(sel, 70))
+        assertSame(sel, DeviceCardModels.withSelectorLevel(sel, 70))
     }
 
     @Test
     fun optimisticFollowsTheCommandKind() {
         val toggle = m.fromDevice(device(switchTypeVal = 0, status = "Off"))
-        assertTrue(SwitchModels.optimistic(toggle, DeviceCommand(DeviceCommand.Kind.SWITCH, 1, flag = true)).isOn)
+        assertTrue(DeviceCardModels.optimistic(toggle, DeviceCommand(DeviceCommand.Kind.SWITCH, 1, flag = true)).isOn)
         val d = dimmer(level = 10)
-        assertEquals(70, SwitchModels.optimistic(d, DeviceCommand(DeviceCommand.Kind.DIMMER, 1, 70)).level!!.raw)
+        assertEquals(70, DeviceCardModels.optimistic(d, DeviceCommand(DeviceCommand.Kind.DIMMER, 1, 70)).level!!.raw)
         val sel = m.fromDevice(device(switchTypeVal = 18, status = "Set Level: 10 %") {
             put("LevelNames", "Off|Low|Mid|High"); put("LevelInt", 10)
         })
         // the selector arg is the level minus 10
-        val chosen = SwitchModels.optimistic(sel, DeviceCommand(DeviceCommand.Kind.SELECTOR, 1, 20))
+        val chosen = DeviceCardModels.optimistic(sel, DeviceCommand(DeviceCommand.Kind.SELECTOR, 1, 20))
         assertEquals(3, (chosen.controls.single() as DeviceControl.Selector).selectedIndex)
-        assertSame(d, SwitchModels.optimistic(d, DeviceCommand(DeviceCommand.Kind.BLIND, 1, 35)))
+        assertSame(d, DeviceCardModels.optimistic(d, DeviceCommand(DeviceCommand.Kind.BLIND, 1, 35)))
     }
 }
