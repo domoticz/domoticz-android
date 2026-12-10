@@ -144,13 +144,23 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     /**
      * Maps {@code device} again and shows it. This is the real state of the device: called when a send succeeded,
      * failed, was refused, was cancelled at the password dialog or was dropped because the screen was busy, so a card
-     * never keeps a state that was only expected.
+     * never keeps a state that was only expected. A device whose idx is no longer in the list is ignored.
      */
     public void updateDevice(DevicesInfo device) {
-        if (device == null || AdSlot.isAd(device.getIdx()))
+        if (device == null || AdSlot.isAd(device.getIdx()) || data == null)
             return;
-        models.put(device.getIdx(), mapper.fromDevice(device));
-        rebind(device.getIdx(), PAYLOAD_STATE);
+        // map the device that is in the list now: a callback can hold an object from before a list refresh
+        DevicesInfo current = null;
+        for (DevicesInfo candidate : data) {
+            if (candidate.getIdx() == device.getIdx()) {
+                current = candidate;
+                break;
+            }
+        }
+        if (current == null)
+            return;
+        models.put(current.getIdx(), mapper.fromDevice(current));
+        rebind(current.getIdx(), PAYLOAD_STATE);
     }
 
     /**

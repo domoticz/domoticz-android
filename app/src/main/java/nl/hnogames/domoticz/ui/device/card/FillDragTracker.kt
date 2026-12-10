@@ -96,7 +96,7 @@ class FillDragTracker(private val touchSlop: Float) {
         /** Step of the keys and the accessibility actions, and the width of a tick, as a fraction. */
         const val STEP_FRACTION = 0.1f
 
-        /** Dimmers send at most this level, whatever MaxDimLevel is. */
+        /** Dimmers send at most this level, whatever MaxDimLevel is. Deliberate, as in the old adapter. */
         const val MAX_SENT_LEVEL = 100
 
         /** 10% bucket of a fraction; a small epsilon keeps 0.3f in bucket 3. */

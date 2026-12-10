@@ -500,6 +500,15 @@ public class DevicesInfo implements Comparable, Serializable {
             setStatus(DomoticzValues.Device.Blind.State.OFF);
     }
 
+    /**
+     * Switch position as the server reports it after an on/off command: the boolean, Status and Data together.
+     * The device cards show Data, so setting only the boolean (or Status) leaves the old "On"/"Off" text.
+     */
+    public void setSwitchedOn(boolean on) {
+        setStatusBoolean(on);
+        this.Data = on ? DomoticzValues.Device.Blind.State.ON : DomoticzValues.Device.Blind.State.OFF;
+    }
+
     @Override
     public String toString() {
         return this.getClass().getSimpleName() + "{" +

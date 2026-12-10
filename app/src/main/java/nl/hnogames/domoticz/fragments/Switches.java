@@ -355,8 +355,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
             public void onReceiveResult(String result) {
                 if (result.contains("WRONG CODE")) {
-                    if (adapter != null)
-                        adapter.setFavorite(mSwitch.getIdx(), !isFavorite);
+                    mSwitch.setFavoriteBoolean(!isFavorite);
+                    refreshCard(mSwitch);
                     UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                     if (getActivity() instanceof MainActivity)
                         ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
@@ -368,8 +368,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
             @Override
             public void onError(Exception error) {
-                if (adapter != null)
-                    adapter.setFavorite(mSwitch.getIdx(), !isFavorite);
+                mSwitch.setFavoriteBoolean(!isFavorite);
+                refreshCard(mSwitch);
                 UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_favorite, Snackbar.LENGTH_SHORT);
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).Talk(R.string.error_favorite);
@@ -832,8 +832,9 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                     } else {
                         successHandling(result, false);
                         if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
-                            clickedSwitch.setStatusBoolean(checked);
+                            clickedSwitch.setSwitchedOn(checked);
                         refreshCard(clickedSwitch);
+                        getSwitchesData();
                     }
                 }
 
@@ -915,8 +916,9 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 } else {
                     successHandling(result, false);
                     if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
-                        clickedSwitch.setStatusBoolean(checked);
+                        clickedSwitch.setSwitchedOn(checked);
                     refreshCard(clickedSwitch);
+                    getSwitchesData();
                 }
             }
 
@@ -970,24 +972,16 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     }
 
     private void setBlindState(final DevicesInfo clickedSwitch, final int jsonAction, final String password) {
-        // the status is changed ahead of the answer; the old one is put back when the command does not go through
+        // the status is changed ahead of the answer; the old one is put back when the command does not go through.
+        // refreshCard maps the device that is in the list now, so when a list refresh replaced this object meanwhile
+        // the revert only touches the stale copy and the card shows the fresh data.
         final String previousStatus = clickedSwitch.getStatus();
-        if (BlindActions.isUp(jsonAction)) {
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.blind_up) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.blind_up);
-            clickedSwitch.setStatus(DomoticzValues.Device.Blind.State.OPEN);
-        } else if (BlindActions.isDown(jsonAction)) {
-            clickedSwitch.setStatus(DomoticzValues.Device.Blind.State.CLOSED);
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.blind_down) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.blind_down);
-        } else {
-            clickedSwitch.setStatus(DomoticzValues.Device.Blind.State.STOPPED);
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.blind_stop) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.blind_stop);
-        }
+        clickedSwitch.setStatus(BlindActions.stateAfter(jsonAction));
+        final int messageRes = BlindActions.isUp(jsonAction) ? R.string.blind_up
+                : BlindActions.isDown(jsonAction) ? R.string.blind_down : R.string.blind_stop;
+        UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(messageRes) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
+        if (getActivity() instanceof MainActivity)
+            ((MainActivity) getActivity()).Talk(messageRes);
         refreshCard(clickedSwitch);
 
         int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
@@ -1097,7 +1091,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                                 if (value > 0)
                                     clickedSwitch.setStatus("Set Level: " + Math.round(value * 100f / Math.max(1, levelMax(clickedSwitch))) + " %");
                                 else
-                                    clickedSwitch.setStatusBoolean(false);
+                                    clickedSwitch.setSwitchedOn(false);
                             }
                         }
                         refreshCard(clickedSwitch);

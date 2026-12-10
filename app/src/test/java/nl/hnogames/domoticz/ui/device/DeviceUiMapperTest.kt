@@ -18,6 +18,15 @@ class DeviceUiMapperTest {
     private fun map(sv: Int, subType: String = "Switch", status: String = "On", extra: org.json.JSONObject.() -> Unit = {}) =
         m.fromDevice(device(subType = subType, switchTypeVal = sv, status = status, extra = extra))
 
+    @Test
+    fun switchedOnDeviceShowsTheNewStatusTextWhenMappedAgain() {
+        val d = device(status = "On")
+        d.setSwitchedOn(false)
+        assertEquals(UiText.Raw("Off"), m.fromDevice(d).status)
+        d.setSwitchedOn(true)
+        assertEquals(UiText.Raw("On"), m.fromDevice(d).status)
+    }
+
     // region family and tap per switch type
 
     @Test

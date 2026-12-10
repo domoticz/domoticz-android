@@ -40,7 +40,11 @@ data class DeviceCommand(val kind: Kind, val idx: Int = 0, val arg: Int = 0, val
 
 /** Routes the events of a device card to a [DeviceCommand]. Pure, so every family is tested on the JVM. */
 object DeviceCardActions {
-    /** Highest level that is sent for a dimmer, whatever MaxDimLevel is (SwitchesAdapter.handleDimmerChange). */
+    /**
+     * Highest level that is sent for a dimmer, whatever MaxDimLevel is (SwitchesAdapter.handleDimmerChange). Deliberate:
+     * it matches the old adapter, so a device with MaxDimLevel above 100 is never sent more than 100. See
+     * `levelIsCappedAtOneHundredAndNeverNegative`.
+     */
     const val MAX_SENT_LEVEL = 100
 
     @JvmStatic
