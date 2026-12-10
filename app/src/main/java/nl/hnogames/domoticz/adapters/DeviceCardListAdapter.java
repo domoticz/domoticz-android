@@ -44,6 +44,7 @@ import nl.hnogames.domoticz.ui.device.DeviceKey;
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper;
 import nl.hnogames.domoticz.ui.device.DeviceUiModel;
 import nl.hnogames.domoticz.ui.device.MapperConfig;
+import nl.hnogames.domoticz.ui.device.SparkKey;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardActions;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardEvent;
@@ -51,6 +52,8 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
 import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
 import nl.hnogames.domoticz.ui.device.card.DeviceMenuPopup;
+import nl.hnogames.domoticz.ui.device.spark.SparkLive;
+import nl.hnogames.domoticz.ui.device.spark.SparkLoader;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -98,6 +101,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private boolean destroyed = false;
     private Domoticz domoticz;
     private Picasso picasso;
+    private final SparkLoader sparkLoader;
 
     /**
      * A subclass calls {@link #setData} at the end of its constructor, once its custom sorting is available.
@@ -122,6 +126,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
                 configInfo != null ? configInfo.getWindSign() : "",
                 mSharedPrefs.addCameraToDashboard()), AndroidLabelSource.INSTANCE);
         this.dispatcher = new DeviceCardDispatcher(context, listener, this);
+        this.sparkLoader = new SparkLoader(context, serverUtil.getActiveServer().getServerUniqueId());
     }
 
     /** The saved custom order (see {@link DeviceCardModels#sortToken}); null when there is none. */
@@ -139,6 +144,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         this.data = sortedData;
         this.filteredData = sortedData;
         this.models = DeviceCardModels.build(sortedData, mapper);
+        for (DevicesInfo device : sortedData)
+            updateLiveValue(device);
     }
 
     /**
@@ -196,7 +203,18 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             return;
         DeviceKey key = DeviceCardModels.keyOf(current);
         models.put(key, mapper.fromDevice(current));
+        updateLiveValue(current);
         rebind(key, PAYLOAD_STATE);
+    }
+
+    /** Hands the current value of a device with a sparkline to the loader, which appends it to the series; no fetch. */
+    private void updateLiveValue(DevicesInfo device) {
+        if (AdSlot.isAd(device.getIdx()))
+            return;
+        DeviceUiModel model = models.get(DeviceCardModels.keyOf(device));
+        SparkKey spark = model != null ? model.getSpark() : null;
+        if (spark != null)
+            sparkLoader.setLive(spark, SparkLive.INSTANCE.valueOf(device, spark.getSensor()));
     }
 
     /**
@@ -246,10 +264,12 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
         super.onAttachedToRecyclerView(recyclerView);
         this.recyclerView = recyclerView;
+        recyclerView.addOnScrollListener(sparkLoader.getScrollListener());
     }
 
     @Override
     public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        recyclerView.removeOnScrollListener(sparkLoader.getScrollListener());
         if (this.recyclerView == recyclerView)
             this.recyclerView = null;
         super.onDetachedFromRecyclerView(recyclerView);
@@ -314,6 +334,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         boolean snapshotPending;
         /** The last load of this key and camera failed with nothing to show; a payload rebind keeps the area hidden. */
         boolean snapshotFailed;
+        /** The sparkline this holder has asked the loader for while attached; null when none. */
+        SparkKey sparkKey;
 
         CardHolder(DeviceCardView card) {
             super(card);
@@ -411,6 +433,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         SaveSorting();
         if (picasso != null)
             picasso.cancelTag(this);
+        sparkLoader.cancelAll();
         if (adSlot != null)
             adSlot.destroy();
     }
@@ -474,10 +497,12 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             // a row without a model has nothing to show: log it and blank the card instead of keeping stale content
             Log.e(TAG, "No UI model for device " + key);
             cancelSnapshot(holder);
+            cancelSpark(holder);
             holder.card.clear();
             return;
         }
         holder.card.bind(model, holder, dragEnabled);
+        bindSpark(holder, model);
         Integer cameraIdx = model.getCameraIdx();
         if (cameraIdx == null) {
             cancelSnapshot(holder);
@@ -497,6 +522,28 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             holder.snapshotCamera = cameraIdx;
             loadSnapshot(holder, cameraIdx);
         }
+    }
+
+    /** Draws what is known of the sparkline; asks for a fresh one only while attached (see onViewAttachedToWindow). */
+    private void bindSpark(CardHolder holder, DeviceUiModel model) {
+        SparkKey spark = model.getSpark();
+        if (spark == null) {
+            cancelSpark(holder);
+            return;
+        }
+        sparkLoader.show(holder.card.getSpark(), spark);
+        if (!spark.equals(holder.sparkKey) && holder.itemView.isAttachedToWindow())
+            requestSpark(holder, spark);
+    }
+
+    private void requestSpark(CardHolder holder, SparkKey spark) {
+        holder.sparkKey = spark;
+        sparkLoader.request(holder, holder.card.getSpark(), spark);
+    }
+
+    private void cancelSpark(CardHolder holder) {
+        holder.sparkKey = null;
+        sparkLoader.cancel(holder);
     }
 
     private void cancelSnapshot(CardHolder holder) {
@@ -562,9 +609,30 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     }
 
     @Override
-    public void onViewRecycled(RecyclerView.ViewHolder holder) {
+    public void onViewAttachedToWindow(@NonNull RecyclerView.ViewHolder holder) {
+        super.onViewAttachedToWindow(holder);
+        if (!(holder instanceof CardHolder) || destroyed)
+            return;
+        CardHolder card = (CardHolder) holder;
+        DevicesInfo device = currentDevice(card);
+        DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
+        if (model != null && model.getSpark() != null)
+            requestSpark(card, model.getSpark());
+    }
+
+    @Override
+    public void onViewDetachedFromWindow(@NonNull RecyclerView.ViewHolder holder) {
         if (holder instanceof CardHolder)
+            cancelSpark((CardHolder) holder);
+        super.onViewDetachedFromWindow(holder);
+    }
+
+    @Override
+    public void onViewRecycled(RecyclerView.ViewHolder holder) {
+        if (holder instanceof CardHolder) {
             cancelSnapshot((CardHolder) holder);
+            cancelSpark((CardHolder) holder);
+        }
         super.onViewRecycled(holder);
     }
 

@@ -520,6 +520,13 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         @Override public void onActivityDestroyed(@NonNull Activity activity) { }
     }
 
+    private static volatile boolean appInForeground = false;
+
+    /** Whether an activity of the app is started (the app is visible). */
+    public static boolean isAppInForeground() {
+        return appInForeground;
+    }
+
     public class AppLifecycleTracker implements Application.ActivityLifecycleCallbacks {
         private int numStarted = 0;
         private boolean isInBackground = true;
@@ -535,6 +542,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
                 isInBackground = false;
             }
             numStarted++;
+            appInForeground = true;
         }
 
         @Override
@@ -542,6 +550,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             numStarted--;
             if (numStarted == 0) {
                 isInBackground = true;
+                appInForeground = false;
             }
         }
 

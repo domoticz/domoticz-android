@@ -145,6 +145,14 @@
                     android:ellipsize="end"
                     android:maxLines="2" />
 
+                <!-- 24 hour sparkline; gone unless the device has a graph -->
+                <nl.hnogames.domoticz.ui.device.spark.SparklineView
+                    android:id="@+id/dz_spark"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/device_spark_height"
+                    android:layout_marginTop="@dimen/dz_space_xs"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/dz_meta"
                     android:textAppearance="@style/TextAppearance.Domoticz.Meta"

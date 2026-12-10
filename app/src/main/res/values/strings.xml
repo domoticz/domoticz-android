@@ -489,6 +489,9 @@
     <string name="cameraActivity_name">Camera</string>
     <string name="device_camera_snapshot_of">Camera snapshot of %s</string>
     <string name="device_camera_open_full_screen">Open full screen</string>
+    <string name="device_spark_rising">Rising, %1$s to %2$s over 24 hours</string>
+    <string name="device_spark_falling">Falling, %1$s to %2$s over 24 hours</string>
+    <string name="device_spark_steady">Steady, %1$s to %2$s over 24 hours</string>
     <!--        Categories             -->
     <string name="category_generic">Generic</string>
     <string name="category_wear">Android Wear</string>

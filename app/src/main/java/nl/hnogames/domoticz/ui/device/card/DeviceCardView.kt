@@ -40,6 +40,7 @@ import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.Level
 import nl.hnogames.domoticz.ui.device.card.controls.ControlBinders
 import nl.hnogames.domoticz.ui.device.resolve
+import nl.hnogames.domoticz.ui.device.spark.SparklineView
 import nl.hnogames.domoticz.utils.DeviceIconBinder
 import nl.hnogames.domoticz.utils.UsefulBits
 
@@ -62,6 +63,7 @@ class DeviceCardView @JvmOverloads constructor(
     private lateinit var icon: ImageView
     private lateinit var nameView: TextView
     private lateinit var statusView: TextView
+    private lateinit var sparkView: SparklineView
     private lateinit var metaView: TextView
     private lateinit var badgeLock: View
     private lateinit var badgeStar: View
@@ -148,6 +150,7 @@ class DeviceCardView @JvmOverloads constructor(
         icon = findViewById(R.id.dz_icon)
         nameView = findViewById(R.id.dz_name)
         statusView = findViewById(R.id.dz_status)
+        sparkView = findViewById(R.id.dz_spark)
         metaView = findViewById(R.id.dz_meta)
         badgeLock = findViewById(R.id.dz_badge_lock)
         badgeStar = findViewById(R.id.dz_badge_star)
@@ -187,6 +190,9 @@ class DeviceCardView @JvmOverloads constructor(
      */
     val snapshot: ImageView get() = snapshotView
 
+    /** The sparkline under the status; visible only while the bound model has a [DeviceUiModel.spark]. The owner fills it. */
+    val spark: SparklineView get() = sparkView
+
     /** Shows [model]. Re-binding the same [DeviceKey] animates the level fill, a different key jumps. */
     fun bind(model: DeviceUiModel, cb: DeviceCardCallbacks, dragEnabled: Boolean) {
         val prevKey: DeviceKey? = this.model?.key
@@ -211,6 +217,7 @@ class DeviceCardView @JvmOverloads constructor(
         badgeStar.visibility = visible(s.showFavorite)
         badgeBattery.visibility = visible(s.showLowBattery)
         bindIcon(model, s)
+        bindSpark(model, prevKey)
         // another device on a recycled card must not show the picture of the previous one while its own loads
         if (prevKey != model.key || prevCamera != model.cameraIdx) snapshotView.setImageDrawable(null)
         bindSnapshot(model)
@@ -251,6 +258,9 @@ class DeviceCardView @JvmOverloads constructor(
         snapshotView.visibility = View.GONE
         snapshotView.setOnClickListener(null)
         snapshotView.isClickable = false
+        sparkView.visibility = View.GONE
+        sparkView.boundKey = null
+        sparkView.setSeries(null)
         cellBackground.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
         iconCell.visibility = View.GONE
         overflowButton.visibility = View.GONE
@@ -434,6 +444,22 @@ class DeviceCardView @JvmOverloads constructor(
         }
         cellBackground.fillColor = ColorStateList.valueOf(cell)
         DeviceIconBinder.bind(icon, model.icon, s.iconFilled, glyph)
+        sparkView.setSparkColor(glyph)
+    }
+
+    /** The sparkline is shown for a model with a graph; its data comes from the owner, which resets it for another device. */
+    private fun bindSpark(model: DeviceUiModel, prevKey: DeviceKey?) {
+        if (model.spark == null) {
+            sparkView.visibility = View.GONE
+            sparkView.boundKey = null
+            sparkView.setSeries(null)
+            return
+        }
+        if (prevKey != model.key && sparkView.boundKey != model.spark) {
+            sparkView.boundKey = null
+            sparkView.setSeries(null)
+        }
+        sparkView.visibility = View.VISIBLE
     }
 
     private fun bindFill(model: DeviceUiModel, s: DeviceCardState, prevKey: DeviceKey?) {

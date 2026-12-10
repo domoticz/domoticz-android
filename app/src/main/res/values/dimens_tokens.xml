@@ -12,6 +12,7 @@
     <dimen name="device_tile_min_width">168dp</dimen>
     <dimen name="device_row_min_height">72dp</dimen>
     <dimen name="device_icon_cell">40dp</dimen>
+    <dimen name="device_spark_height">24dp</dimen>
     <dimen name="device_badge">16dp</dimen>
     <dimen name="device_card_corner">24dp</dimen>
     <dimen name="device_card_padding">16dp</dimen>
