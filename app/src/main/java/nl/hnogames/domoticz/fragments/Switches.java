@@ -12,7 +12,6 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.annotation.RequiresApi;
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -36,7 +35,7 @@ import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
-import nl.hnogames.domoticz.ui.NotificationInfoDialog;
+import nl.hnogames.domoticz.ui.DeviceDetailDialogs;
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
 import nl.hnogames.domoticz.ui.device.card.BlindActions;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
@@ -46,22 +45,14 @@ import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.RGBWWColorPickerDialog;
 import nl.hnogames.domoticz.ui.SecurityPanelDialog;
 import nl.hnogames.domoticz.ui.SwitchInfoDialog;
-import nl.hnogames.domoticz.ui.SwitchLogInfoDialog;
-import nl.hnogames.domoticz.ui.SwitchTimerInfoDialog;
 import nl.hnogames.domoticz.ui.WWColorPickerDialog;
 import nl.hnogames.domoticz.utils.CameraUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
-import nl.hnogames.domoticzapi.Containers.NotificationInfo;
-import nl.hnogames.domoticzapi.Containers.SwitchLogInfo;
-import nl.hnogames.domoticzapi.Containers.SwitchTimerInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
-import nl.hnogames.domoticzapi.Interfaces.NotificationReceiver;
-import nl.hnogames.domoticzapi.Interfaces.SwitchLogReceiver;
-import nl.hnogames.domoticzapi.Interfaces.SwitchTimerReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Switches extends DomoticzRecyclerFragment implements DomoticzFragmentListener,
@@ -292,41 +283,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         });
     }
 
-    private void showLogDialog(ArrayList<SwitchLogInfo> switchLogs) {
-        if (switchLogs.size() <= 0) {
-            Toast.makeText(mContext, "No logs found.", Toast.LENGTH_LONG).show();
-        } else {
-            SwitchLogInfoDialog infoDialog = new SwitchLogInfoDialog(
-                    mContext,
-                    switchLogs,
-                    R.layout.dialog_switch_logs);
-            infoDialog.show();
-        }
-    }
-
-    private void showTimerDialog(ArrayList<SwitchTimerInfo> switchLogs) {
-        if (switchLogs.size() <= 0) {
-            Toast.makeText(mContext, "No timer found.", Toast.LENGTH_LONG).show();
-        } else {
-            SwitchTimerInfoDialog infoDialog = new SwitchTimerInfoDialog(
-                    mContext,
-                    switchLogs,
-                    R.layout.dialog_switch_logs);
-            infoDialog.show();
-        }
-    }
-
-    private void showNotificationDialog(ArrayList<NotificationInfo> notificationInfo) {
-        if (notificationInfo.size() <= 0) {
-            Toast.makeText(mContext, "No notifications found.", Toast.LENGTH_LONG).show();
-        } else {
-            NotificationInfoDialog infoDialog = new NotificationInfoDialog(
-                    mContext,
-                    notificationInfo);
-            infoDialog.show();
-        }
-    }
-
     private void changeFavorite(final DevicesInfo mSwitch, final boolean isFavorite) {
         if (busy)
             return;
@@ -389,21 +345,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onLogButtonClick(DevicesInfo device) {
-        StaticHelper.getDomoticz(mContext).getSwitchLogs(device.getIdx(), new SwitchLogReceiver() {
-            @Override
-
-            public void onReceiveSwitches(ArrayList<SwitchLogInfo> switchesLogs) {
-                showLogDialog(switchesLogs);
-            }
-
-            @Override
-
-            public void onError(Exception error) {
-                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_logs, Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.error_logs);
-            }
-        });
+        DeviceDetailDialogs.showLogs(mContext, frameLayout, getActivity(), device);
     }
 
     @Override
@@ -612,40 +554,12 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onTimerButtonClick(DevicesInfo device) {
-        StaticHelper.getDomoticz(mContext).getSwitchTimers(device.getIdx(), new SwitchTimerReceiver() {
-            @Override
-
-            public void onReceiveSwitchTimers(ArrayList<SwitchTimerInfo> switchTimers) {
-                if (switchTimers != null)
-                    showTimerDialog(switchTimers);
-            }
-
-            @Override
-
-            public void onError(Exception error) {
-                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_timer, Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.error_timer);
-            }
-        }, false);
+        DeviceDetailDialogs.showTimers(mContext, frameLayout, getActivity(), device);
     }
 
     @Override
     public void onNotificationButtonClick(DevicesInfo device) {
-        StaticHelper.getDomoticz(mContext).getNotifications(device.getIdx(), new NotificationReceiver() {
-            @Override
-            public void onReceiveNotifications(ArrayList<NotificationInfo> mNotificationInfos) {
-                if (mNotificationInfos != null)
-                    showNotificationDialog(mNotificationInfos);
-            }
-
-            @Override
-            public void onError(Exception error) {
-                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_notifications, Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.error_notifications);
-            }
-        });
+        DeviceDetailDialogs.showNotifications(mContext, frameLayout, getActivity(), device);
     }
 
     @Override
@@ -1054,11 +968,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         }
     }
 
-    /** MaxDimLevel, where 0 means a 0..100 scale. */
-    private static int levelMax(DevicesInfo device) {
-        return device.getMaxDimLevel() <= 0 ? 100 : device.getMaxDimLevel();
-    }
-
     private void setDimmerState(DevicesInfo clickedSwitch, int value, final boolean selector, final String password) {
         if (clickedSwitch != null) {
             String text = String.format(mContext.getString(R.string.set_level_switch),
@@ -1086,7 +995,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                             if (selector) {
                                 DeviceStateUpdater.applySelector(clickedSwitch, value + 10, AndroidLabelSource.INSTANCE);
                             } else {
-                                DeviceStateUpdater.applyLevel(clickedSwitch, value, levelMax(clickedSwitch));
+                                DeviceStateUpdater.applyLevel(clickedSwitch, value, DeviceStateUpdater.levelMax(clickedSwitch));
                             }
                         }
                         refreshCard(clickedSwitch);

@@ -34,9 +34,11 @@ object DeviceStateUpdater {
     fun applySwitch(device: DevicesInfo, on: Boolean): Snapshot {
         val before = snapshot(device)
         if (on && device.switchTypeVal == DomoticzValues.Device.Type.Value.DIMMER && device.level > 0) {
-            writeLevelText(device, device.level, maxOf(device))
+            writeLevelText(device, device.level, levelMax(device))
         } else {
             device.setSwitchedOn(on)
+            // setSwitchedOn leaves Data of scenes and groups alone, but a group card shows Data first
+            if (device.type == DomoticzValues.Scene.Type.GROUP) device.data = if (on) "On" else "Off"
         }
         return before
     }
@@ -60,7 +62,9 @@ object DeviceStateUpdater {
         device.data = text
     }
 
-    private fun maxOf(device: DevicesInfo): Int = if (device.maxDimLevel <= 0) 100 else device.maxDimLevel
+    /** MaxDimLevel of [device]; 0 or absent means a 0..100 scale. */
+    @JvmStatic
+    fun levelMax(device: DevicesInfo): Int = if (device.maxDimLevel <= 0) 100 else device.maxDimLevel
 
     /**
      * Sets Status and Data of a blind to the state [action] leads to (Open, Closed or Stopped). A percent blind also
@@ -78,7 +82,7 @@ object DeviceStateUpdater {
         if (percent) {
             when {
                 BlindActions.isUp(action) -> device.level = 0
-                BlindActions.isDown(action) -> device.level = maxOf(device)
+                BlindActions.isDown(action) -> device.level = levelMax(device)
             }
         }
         return before

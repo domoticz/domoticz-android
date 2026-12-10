@@ -187,4 +187,16 @@ class DeviceStateUpdaterTest {
         DeviceStateUpdater.applyBlind(d, Action.DOWN)
         assertEquals(40, d.level)
     }
+
+    @Test
+    fun aGroupGetsOnAndOffInDataToo() {
+        val group = device(type = "Group", subType = "Group", switchType = null, status = "Off", data = "Off", idx = 9)
+        val snap = DeviceStateUpdater.applySwitch(group, true)
+        assertEquals("On", group.status)
+        assertEquals("On", group.data)
+        assertEquals(UiText.Raw("On"), DeviceFixtures.mapper().fromDevice(group).status)
+        assertEquals(true, DeviceFixtures.mapper().fromDevice(group).isOn)
+        snap.restore()
+        assertEquals("Off", group.data)
+    }
 }
