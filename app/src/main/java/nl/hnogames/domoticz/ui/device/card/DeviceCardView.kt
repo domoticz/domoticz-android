@@ -389,6 +389,13 @@ class DeviceCardView @JvmOverloads constructor(
     private fun bindSnapshot(model: DeviceUiModel) {
         if (model.cameraIdx != null && snapshotEnabled) {
             snapshotView.visibility = View.VISIBLE
+            snapshotView.contentDescription = context.getString(R.string.device_camera_snapshot_of, model.name)
+            ViewCompat.replaceAccessibilityAction(
+                snapshotView,
+                AccessibilityActionCompat.ACTION_CLICK,
+                context.getString(R.string.device_camera_open_full_screen),
+                null,
+            )
             snapshotView.setOnClickListener { this.model?.let { m -> callbacks?.onSnapshot(m) } }
         } else {
             snapshotView.visibility = View.GONE

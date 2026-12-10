@@ -487,7 +487,8 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="settingsActivity_name">Settings</string>
     <string name="cameraActivity_name">Camera</string>
-    <string name="device_camera_snapshot">Camera snapshot, tap for full screen</string>
+    <string name="device_camera_snapshot_of">Camera snapshot of %s</string>
+    <string name="device_camera_open_full_screen">Open full screen</string>
     <!--        Categories             -->
     <string name="category_generic">Generic</string>
     <string name="category_wear">Android Wear</string>
