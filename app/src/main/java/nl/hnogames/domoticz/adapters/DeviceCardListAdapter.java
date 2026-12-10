@@ -135,6 +135,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     protected abstract void setCustomSorting(List<String> sorting);
 
     public void setData(ArrayList<DevicesInfo> data) {
+        if (data == null)
+            data = new ArrayList<>();
 
         if (this.filteredData != null)
             SaveSorting();
