@@ -47,6 +47,7 @@ import nl.hnogames.domoticz.ads.AdVisibility;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
 import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
+import nl.hnogames.domoticz.ui.device.EvohomeModes;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.utils.CameraUtil;
@@ -63,14 +64,6 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
 public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter, AdVisibility {
     public static final int ID_SCENE_SWITCH = 3000;
     public static List<String> mCustomSorting;
-    private final int[] EVOHOME_STATE_IDS = {
-            DomoticzValues.Device.ModalSwitch.Action.AUTO,
-            DomoticzValues.Device.ModalSwitch.Action.ECONOMY,
-            DomoticzValues.Device.ModalSwitch.Action.AWAY,
-            DomoticzValues.Device.ModalSwitch.Action.AWAY,
-            DomoticzValues.Device.ModalSwitch.Action.CUSTOM,
-            DomoticzValues.Device.ModalSwitch.Action.HEATING_OFF
-    };
     private final Context context;
     private final switchesClickListener listener;
     private final SharedPrefUtil mSharedPrefs;
@@ -357,7 +350,7 @@ public class DashboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
                         case DomoticzValues.Device.Type.Name.EVOHOME:
                             if (mDeviceInfo.getSubType().equals(DomoticzValues.Device.SubType.Name.EVOHOME)) {
                                 setButtons(holder, Buttons.MODAL);
-                                setModalSwitchRowData(mDeviceInfo, holder, R.array.evohome_states, R.array.evohome_state_names, EVOHOME_STATE_IDS);
+                                setModalSwitchRowData(mDeviceInfo, holder, R.array.evohome_states, R.array.evohome_state_names, EvohomeModes.ACTIONS);
                             } else {
                                 setButtons(holder, Buttons.NOTHING);
                                 setDefaultRowData(mDeviceInfo, holder);
