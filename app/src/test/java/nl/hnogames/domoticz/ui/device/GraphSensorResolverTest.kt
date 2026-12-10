@@ -61,4 +61,24 @@ class GraphSensorResolverTest {
         assertNull(s("General", "Alert"))
         assertNull(s(null, null))
     }
+
+    @Test
+    fun sparklineForWeatherLikeGeneralDevices() {
+        assertEquals("counter", GraphSensorResolver.forSparkline("General", "Visibility"))
+        assertEquals("temp", GraphSensorResolver.forSparkline("General", "Barometer"))
+    }
+
+    @Test
+    fun weatherGraphMatchesWeatherJava() {
+        fun w(img: String?, sub: String?) = GraphSensorResolver.forWeatherGraph(img, sub)
+        assertEquals("temp", w("Temperature", "LaCrosse TX3"))
+        assertEquals("temp", w("temperature", null))
+        assertEquals("counter", w("Visibility", "Visibility"))
+        assertEquals("temp", w("barometer", "Barometer"))
+        assertEquals("temp", w("Visibility", "Barometer"))
+        assertEquals("rain", w("Rain", "Rain1"))
+        assertEquals("wind", w("WIND", "WTGR800"))
+        assertEquals("uv", w("uv", "UV1"))
+        assertEquals("", w(null, null))
+    }
 }

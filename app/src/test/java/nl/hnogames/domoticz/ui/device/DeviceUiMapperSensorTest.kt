@@ -38,6 +38,7 @@ class DeviceUiMapperSensorTest {
             assertEquals(TapAction.OPEN_SHEET, model.tap)
             assertEquals(2, model.tileSpan)
             assertEquals(CellState.ON, model.cellState)
+            assertEquals("$type/$sub", SparkKey(1, "temp"), model.spark)
         }
     }
 
@@ -107,6 +108,7 @@ class DeviceUiMapperSensorTest {
         assertEquals(labeled(R.string.temperature, "20.5 C"), model.status)
         assertEquals(listOf<UiText>(labeled(R.string.set_point, "21.0 C")), model.secondary)
         assertEquals("evohome", model.meta.hardwareName)
+        assertEquals(SparkKey(1, "temp"), model.spark)
     }
 
     @Test

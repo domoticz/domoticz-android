@@ -47,11 +47,22 @@ object GraphSensorResolver {
             t == "general" -> when {
                 st == "Text" || st == "Alert" -> null
                 st == "Percentage" || st.contains("Custom") -> "Percentage"
+                st == "Visibility" -> "counter"
+                st == "Barometer" -> "temp"
                 else -> forUtilityGraph(st).type.takeIf { it == "counter" }
             }
             t in COUNTER_TYPES -> "counter"
             else -> null
         }
+    }
+
+    /**
+     * Exact port of fragments/Weather.java onLogClick: the lower-cased type image with "temperature" replaced by
+     * "temp" and "visibility" by "counter" (plain substring replaces, in that order); a Barometer sub type is "temp".
+     */
+    fun forWeatherGraph(typeImg: String?, subType: String?): String {
+        val graphType = typeImg.orEmpty().lowercase().replace("temperature", "temp").replace("visibility", "counter")
+        return if (subType == "Barometer") "temp" else graphType
     }
 
     private val COUNTER_TYPES = setOf(

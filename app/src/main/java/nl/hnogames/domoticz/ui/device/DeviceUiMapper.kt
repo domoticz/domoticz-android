@@ -322,7 +322,8 @@ class DeviceUiMapper @JvmOverloads constructor(
             family = DeviceFamily.THERMOSTAT, tap = TapAction.OPEN_SHEET, status = status,
             icon = DomoticzIcons.getDeviceIcon(d, false), cell = CellState.ON, category = DeviceCategory.HEAT,
             controls = listOfNotNull(setpoint(d), if (modes.isNotEmpty()) DeviceControl.ModeSelector(modes, modeIndex) else null),
-            span = 2
+            span = 2,
+            spark = SparkKey(d.idx, "temp")
         )
     }
 
@@ -351,7 +352,8 @@ class DeviceUiMapper @JvmOverloads constructor(
                 family = DeviceFamily.THERMOSTAT, tap = TapAction.OPEN_SHEET, status = status, secondary = secondary,
                 icon = temperatureIcon(d, evoFreezing), cell = CellState.ON,
                 category = if (evoFreezing) DeviceCategory.COOL else DeviceCategory.HEAT,
-                controls = listOf(setpoint(d)), span = 2, evohomeZoneState = d.status, isEvohomeZone = true
+                controls = listOf(setpoint(d)), span = 2, evohomeZoneState = d.status, isEvohomeZone = true,
+                spark = SparkKey(d.idx, "temp")
             )
         }
         val freezing = isFreezing(d, sign)
