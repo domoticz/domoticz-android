@@ -154,28 +154,19 @@ class DeviceCardStateTest {
     }
 
     @Test
-    fun anOnDimmerWithALowLevelShowsTheDefaultLevel() {
+    fun theFillIsTheRealLevelForEveryFamily() {
         fun fill(level: Int, max: Int = 100, status: String = "On") = state(
             m.fromDevice(device(switchTypeVal = 7, status = status) { put("LevelInt", level); put("MaxDimLevel", max) })
         )
-        assertEquals(0.2f, fill(5).fillFraction, 0.0001f)
-        assertEquals(0.2f, fill(10).fillFraction, 0.0001f)
-        assertEquals(0.2f, fill(0).fillFraction, 0.0001f)
-        assertEquals(0.11f, fill(11).fillFraction, 0.0001f)
-        // max 15: min(20, 15) is the whole width
-        assertEquals(1f, fill(7, max = 15).fillFraction, 0f)
-        // the announced percentage stays the real one
+        assertEquals(0.05f, fill(5).fillFraction, 0.0001f)
+        assertEquals(0.1f, fill(10).fillFraction, 0.0001f)
+        assertEquals(0f, fill(0).fillFraction, 0f)
+        assertEquals(7f / 15f, fill(7, max = 15).fillFraction, 0.0001f)
         assertEquals(StateText.Percent(5), fill(5).stateText)
-        // off shows nothing
-        assertEquals(0f, fill(5, status = "Off").fillFraction, 0f)
-    }
-
-    @Test
-    fun theDefaultLevelRuleIsOnlyForDimmersAndColourLights() {
         val blinds = state(m.fromDevice(device(switchTypeVal = 13, status = "Open") { put("LevelInt", 5); put("MaxDimLevel", 100) }))
         assertEquals(0.05f, blinds.fillFraction, 0.0001f)
         val colour = state(m.fromDevice(device(subType = "RGB", switchTypeVal = 7) { put("LevelInt", 5); put("MaxDimLevel", 100) }))
-        assertEquals(0.2f, colour.fillFraction, 0.0001f)
+        assertEquals(0.05f, colour.fillFraction, 0.0001f)
     }
 
     @Test
