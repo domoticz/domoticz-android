@@ -622,6 +622,10 @@ public class DevicesInfo implements Comparable, Serializable {
         return Data;
     }
 
+    public void setData(String data) {
+        this.Data = data;
+    }
+
     public boolean isSceneOrGroup() {
         return getType().equals(DomoticzValues.Scene.Type.GROUP) || getType().equals(DomoticzValues.Scene.Type.SCENE);
     }
