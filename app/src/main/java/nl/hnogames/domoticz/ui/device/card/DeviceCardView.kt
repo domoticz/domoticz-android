@@ -15,6 +15,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -94,6 +95,8 @@ class DeviceCardView @JvmOverloads constructor(
         }
     ) { raw ->
         pendingRaw = null
+        // fire-time model is the card's own: bind() flushes before it swaps in a model with another key, and a
+        // detach flushes too, so a pending level is never sent for a different device
         model?.let { m -> callbacks?.onLevel(m, raw) }
     }
 
@@ -179,7 +182,11 @@ class DeviceCardView @JvmOverloads constructor(
     fun bind(model: DeviceUiModel, cb: DeviceCardCallbacks, dragEnabled: Boolean) {
         val prevKey: DeviceKey? = this.model?.key
         // a level that was stepped but not sent yet belongs to the card it was set on
-        if (prevKey != null && prevKey != model.key) debouncer.flush()
+        if (prevKey != null && prevKey != model.key) {
+            debouncer.flush()
+            dragging = false
+            tracker.cancel()
+        }
         val s = DeviceCardState.from(model, density, dragEnabled)
         this.model = model
         this.state = s
@@ -284,6 +291,9 @@ class DeviceCardView @JvmOverloads constructor(
                         debouncer.cancel()
                         pendingRaw = null
                         callbacks?.onLevel(m, raw)
+                    } else {
+                        // nothing to send: do not leave the dragged value shown
+                        setFillFraction(pendingRaw?.let { it.toFloat() / level.max } ?: state?.fillFraction ?: 0f, true)
                     }
                     return true
                 }
@@ -302,8 +312,14 @@ class DeviceCardView @JvmOverloads constructor(
         return super.onTouchEvent(event)
     }
 
+    /**
+     * D-pad left/right steps the level only while accessibility services are on (the card then acts as a slider, see
+     * [sliderDelegate]). Otherwise the keys are not consumed so horizontal focus can move between the cards of a grid;
+     * the trade-off is that a keyboard-only user without an accessibility service cannot step the level, but can still
+     * drag or use the controls.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (model?.level != null && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+        if (model?.level != null && isSliderFocusMode() && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
             val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
             stepLevel(FillDragTracker.stepDirection(keyCode == KeyEvent.KEYCODE_DPAD_RIGHT, rtl))
             return true
@@ -311,7 +327,12 @@ class DeviceCardView @JvmOverloads constructor(
         return super.onKeyDown(keyCode, event)
     }
 
+    private fun isSliderFocusMode(): Boolean =
+        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isEnabled == true
+
     override fun onDetachedFromWindow() {
+        dragging = false
+        tracker.cancel()
         // the user's last step is not lost when the card scrolls away within the idle time
         debouncer.flush()
         super.onDetachedFromWindow()

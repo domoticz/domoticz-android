@@ -115,10 +115,13 @@ class FillDragTracker(private val touchSlop: Float) {
         @JvmStatic
         fun stepDirection(rightKey: Boolean, rtl: Boolean): Int = if (rightKey != rtl) 1 else -1
 
-        /** [raw] moved by one step in [direction] (+1 or -1), kept within 0..[max]. */
+        /**
+         * [raw] moved by one step in [direction] (+1 or -1), kept within 0..[max] (as the fill is raw / max, so a
+         * MaxDimLevel above 100 can reach full); the level callback caps what is sent at [MAX_SENT_LEVEL].
+         */
         @JvmStatic
         fun stepped(raw: Int, direction: Int, max: Int): Int =
-            (raw + direction * stepRaw(max)).coerceIn(0, min(MAX_SENT_LEVEL, effectiveMax(max)))
+            (raw + direction * stepRaw(max)).coerceIn(0, effectiveMax(max))
 
         /** One 10% step on the device scale, at least 1. */
         @JvmStatic

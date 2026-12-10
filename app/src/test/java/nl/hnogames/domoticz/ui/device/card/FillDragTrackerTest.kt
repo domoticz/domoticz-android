@@ -235,6 +235,9 @@ class FillDragTrackerTest {
         assertEquals(100, FillDragTracker.stepped(95, 1, 100))
         assertEquals(0, FillDragTracker.stepped(3, -1, 100))
         assertEquals(15, FillDragTracker.stepped(14, 1, 15))
+        // MaxDimLevel above 100 reaches its own maximum, so the fill can be full
+        assertEquals(150, FillDragTracker.stepped(145, 1, 150))
+        assertEquals(0, FillDragTracker.stepped(5, -1, 150))
     }
 
     // endregion

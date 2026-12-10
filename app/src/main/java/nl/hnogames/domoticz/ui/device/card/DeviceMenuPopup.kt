@@ -102,8 +102,19 @@ object DeviceMenuPopup {
                 icon.visibility = View.GONE
                 (label.layoutParams as ViewGroup.MarginLayoutParams).marginStart = 0
                 label.setTextColor(if (r.highlighted) primary else MaterialColors.getColor(row, com.google.android.material.R.attr.colorOnSurface))
+                // the selected choice also gets a checkmark and the selected state, not only the colour
+                row.isSelected = r.highlighted
+                if (r.highlighted) {
+                    label.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.check_24px, 0)
+                    label.compoundDrawablePadding = context.resources.getDimensionPixelSize(R.dimen.dz_space_m)
+                    label.compoundDrawableTintList = ColorStateList.valueOf(primary)
+                } else {
+                    label.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+                }
             } else {
                 icon.visibility = View.VISIBLE
+                label.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+                row.isSelected = false
                 (label.layoutParams as ViewGroup.MarginLayoutParams).marginStart = context.resources.getDimensionPixelSize(R.dimen.dz_space_m)
                 icon.setImageDrawable(ContextCompat.getDrawable(context, r.icon))
                 // the remove-from-dashboard star is primary, every other icon keeps the layout tint
