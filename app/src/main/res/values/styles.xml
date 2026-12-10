@@ -735,11 +735,6 @@
         <item name="android:layout_marginBottom">2dp</item>
     </style>
 
-    <style name="row_dash_body1">
-        <item name="android:textAppearance">@style/TextAppearance.Domoticz.Status</item>
-        <item name="android:layout_marginBottom">2dp</item>
-    </style>
-
     <style name="row_dash_body2">
         <item name="android:textAppearance">@style/TextAppearance.Domoticz.Secondary</item>
         <item name="android:paddingBottom">10dp</item>
