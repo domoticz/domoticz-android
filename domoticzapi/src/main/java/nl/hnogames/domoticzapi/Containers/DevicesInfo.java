@@ -17,6 +17,7 @@ import java.util.Date;
 import java.util.regex.Pattern;
 
 import nl.hnogames.domoticzapi.DomoticzValues;
+import nl.hnogames.domoticzapi.Utils.SwitchStateText;
 import nl.hnogames.domoticzapi.Utils.UsefulBits;
 
 public class DevicesInfo implements Comparable, Serializable {
@@ -492,21 +493,27 @@ public class DevicesInfo implements Comparable, Serializable {
         }
     }
 
+    private boolean isSceneType() {
+        return DomoticzValues.Scene.Type.GROUP.equals(Type) || DomoticzValues.Scene.Type.SCENE.equals(Type);
+    }
+
     public void setStatusBoolean(boolean status) {
         this.statusBoolean = status;
-        if (status)
-            setStatus(DomoticzValues.Device.Blind.State.ON);
+        if (!isSceneType())
+            setStatus(SwitchStateText.forState(switchTypeVal, status));
         else
-            setStatus(DomoticzValues.Device.Blind.State.OFF);
+            setStatus(status ? DomoticzValues.Device.Blind.State.ON : DomoticzValues.Device.Blind.State.OFF);
     }
 
     /**
      * Switch position as the server reports it after an on/off command: the boolean, Status and Data together.
-     * The device cards show Data, so setting only the boolean (or Status) leaves the old "On"/"Off" text.
+     * The device cards show Data, so setting only the boolean (or Status) leaves the old text. Data is left alone
+     * for scenes and groups.
      */
     public void setSwitchedOn(boolean on) {
         setStatusBoolean(on);
-        this.Data = on ? DomoticzValues.Device.Blind.State.ON : DomoticzValues.Device.Blind.State.OFF;
+        if (!isSceneType())
+            this.Data = SwitchStateText.forState(switchTypeVal, on);
     }
 
     @Override

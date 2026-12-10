@@ -363,6 +363,11 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 } else {
                     successHandling(result, false);
                     mSwitch.setFavoriteBoolean(isFavorite);
+                    // the list may hold a newer object than mSwitch after a refresh
+                    DevicesInfo current = getSwitch(mSwitch.getIdx());
+                    if (current != null && current != mSwitch)
+                        current.setFavoriteBoolean(isFavorite);
+                    refreshCard(mSwitch);
                 }
             }
 
@@ -834,7 +839,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                         if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
                             clickedSwitch.setSwitchedOn(checked);
                         refreshCard(clickedSwitch);
-                        getSwitchesData();
                     }
                 }
 
@@ -918,7 +922,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                     if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
                         clickedSwitch.setSwitchedOn(checked);
                     refreshCard(clickedSwitch);
-                    getSwitchesData();
                 }
             }
 

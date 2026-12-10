@@ -27,6 +27,36 @@ class DeviceUiMapperTest {
         assertEquals(UiText.Raw("On"), m.fromDevice(d).status)
     }
 
+    @Test
+    fun switchedOnBlindPercentShowsOpenOrClosedAndKeepsItsState() {
+        val d = device(switchTypeVal = 13, status = "Open", data = "Open")
+        d.setSwitchedOn(false)
+        assertEquals(UiText.Raw("Closed"), m.fromDevice(d).status)
+        assertFalse(d.statusBoolean)
+        d.setSwitchedOn(true)
+        assertEquals(UiText.Raw("Open"), m.fromDevice(d).status)
+        assertTrue(d.statusBoolean)
+    }
+
+    @Test
+    fun switchedOnDoorLockShowsLockedOrUnlockedAndKeepsItsState() {
+        val d = device(switchTypeVal = 19, status = "Locked", data = "Locked")
+        d.setSwitchedOn(false)
+        assertEquals(UiText.Raw("Unlocked"), m.fromDevice(d).status)
+        assertFalse(d.statusBoolean)
+        d.setSwitchedOn(true)
+        assertEquals(UiText.Raw("Locked"), m.fromDevice(d).status)
+        assertTrue(d.statusBoolean)
+    }
+
+    @Test
+    fun switchedOnSceneKeepsItsData() {
+        val d = device(type = "Scene", subType = "Scene", switchTypeVal = 0, status = "Off", data = "Scene")
+        d.setSwitchedOn(true)
+        assertEquals("Scene", d.data)
+        assertEquals("On", d.status)
+    }
+
     // region family and tap per switch type
 
     @Test

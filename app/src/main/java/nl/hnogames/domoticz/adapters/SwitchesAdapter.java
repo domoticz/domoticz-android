@@ -150,13 +150,7 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (device == null || AdSlot.isAd(device.getIdx()) || data == null)
             return;
         // map the device that is in the list now: a callback can hold an object from before a list refresh
-        DevicesInfo current = null;
-        for (DevicesInfo candidate : data) {
-            if (candidate.getIdx() == device.getIdx()) {
-                current = candidate;
-                break;
-            }
-        }
+        DevicesInfo current = findDevice(device.getIdx());
         if (current == null)
             return;
         models.put(current.getIdx(), mapper.fromDevice(current));
