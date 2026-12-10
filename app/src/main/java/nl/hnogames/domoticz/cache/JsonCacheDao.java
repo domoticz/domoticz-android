@@ -14,6 +14,12 @@ public interface JsonCacheDao {
     @Query("SELECT * FROM json_cache WHERE key = :key")
     JsonCache getCache(String key);
 
+    @Query("SELECT * FROM json_cache WHERE key = :key AND timestamp >= :minTs")
+    JsonCache getFresh(String key, long minTs);
+
+    @Query("DELETE FROM json_cache WHERE key LIKE :prefix || '%' AND timestamp < :ts")
+    int pruneOlder(String prefix, long ts);
+
     @Query("DELETE FROM json_cache")
     void deleteAll();
 

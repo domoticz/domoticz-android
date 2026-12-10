@@ -312,6 +312,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         DeviceKey snapshotKey;
         Integer snapshotCamera;
         boolean snapshotPending;
+        /** The last load of this key and camera failed with nothing to show; a payload rebind keeps the area hidden. */
+        boolean snapshotFailed;
 
         CardHolder(DeviceCardView card) {
             super(card);
@@ -483,6 +485,13 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         }
         ImageView view = holder.card.getSnapshot();
         boolean changed = !key.equals(holder.snapshotKey) || !cameraIdx.equals(holder.snapshotCamera);
+        if (changed || reloadSnapshot)
+            holder.snapshotFailed = false;
+        if (holder.snapshotFailed) {
+            // a payload rebind after a failed load: no new request, and bind() has just made the view visible again
+            view.setVisibility(View.GONE);
+            return;
+        }
         if (reloadSnapshot || changed || (view.getDrawable() == null && !holder.snapshotPending)) {
             holder.snapshotKey = key;
             holder.snapshotCamera = cameraIdx;
@@ -494,6 +503,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         holder.snapshotKey = null;
         holder.snapshotCamera = null;
         holder.snapshotPending = false;
+        holder.snapshotFailed = false;
         if (picasso != null)
             picasso.cancelRequest(holder.card.getSnapshot());
     }
@@ -513,19 +523,34 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         final String imageUrl = domoticz.getSnapshotUrl(cameraIdx);
         Drawable cache = CameraUtil.getDrawable(imageUrl);
         holder.snapshotPending = true;
+        final DeviceKey requestKey = holder.snapshotKey;
+        final Integer requestCamera = cameraIdx;
         Callback callback = new Callback() {
+            /** The holder was recycled or rebound to another device or camera since this request started. */
+            private boolean stale() {
+                return requestKey == null || !requestKey.equals(holder.snapshotKey)
+                        || !requestCamera.equals(holder.snapshotCamera);
+            }
+
             @Override
             public void onSuccess() {
+                if (stale())
+                    return;
                 holder.snapshotPending = false;
+                holder.snapshotFailed = false;
                 CameraUtil.setDrawable(imageUrl, view.getDrawable());
             }
 
             @Override
             public void onError(Exception e) {
+                if (stale())
+                    return;
                 holder.snapshotPending = false;
                 // keep the cached picture, if any; with none the empty area is hidden
-                if (view.getDrawable() == null)
+                if (view.getDrawable() == null) {
+                    holder.snapshotFailed = true;
                     view.setVisibility(View.GONE);
+                }
             }
         };
         RequestCreator request = picasso.load(imageUrl).tag(this).noFade()

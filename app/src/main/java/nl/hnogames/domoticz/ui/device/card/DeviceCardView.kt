@@ -187,12 +187,10 @@ class DeviceCardView @JvmOverloads constructor(
      */
     val snapshot: ImageView get() = snapshotView
 
-    /** Whether the page shows camera snapshots; a card of a page that does not keeps the Camera menu item only. */
-    var snapshotEnabled = true
-
     /** Shows [model]. Re-binding the same [DeviceKey] animates the level fill, a different key jumps. */
     fun bind(model: DeviceUiModel, cb: DeviceCardCallbacks, dragEnabled: Boolean) {
         val prevKey: DeviceKey? = this.model?.key
+        val prevCamera: Int? = this.model?.cameraIdx
         // a level that was stepped but not sent yet belongs to the card it was set on
         if (prevKey != null && prevKey != model.key) {
             debouncer.flush()
@@ -214,7 +212,7 @@ class DeviceCardView @JvmOverloads constructor(
         badgeBattery.visibility = visible(s.showLowBattery)
         bindIcon(model, s)
         // another device on a recycled card must not show the picture of the previous one while its own loads
-        if (prevKey != model.key) snapshotView.setImageDrawable(null)
+        if (prevKey != model.key || prevCamera != model.cameraIdx) snapshotView.setImageDrawable(null)
         bindSnapshot(model)
         bindControls(model)
         bindFill(model, s, prevKey)
@@ -387,7 +385,7 @@ class DeviceCardView @JvmOverloads constructor(
 
     /** The snapshot area is shown, and tappable, only for a model with a camera; clear() takes the listener off again. */
     private fun bindSnapshot(model: DeviceUiModel) {
-        if (model.cameraIdx != null && snapshotEnabled) {
+        if (model.cameraIdx != null) {
             snapshotView.visibility = View.VISIBLE
             snapshotView.contentDescription = context.getString(R.string.device_camera_snapshot_of, model.name)
             ViewCompat.replaceAccessibilityAction(

@@ -17,7 +17,7 @@
         android:importantForAccessibility="no"
         android:visibility="gone" />
 
-    <!-- Snapshot of a linked camera above the content; gone unless the page shows cameras and the device has one -->
+    <!-- Snapshot of a linked camera above the content; gone unless the device has one -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/dz_body"
         android:layout_width="match_parent"
