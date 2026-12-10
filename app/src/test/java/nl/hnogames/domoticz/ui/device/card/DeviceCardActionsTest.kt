@@ -357,6 +357,40 @@ class DeviceCardActionsTest {
     }
 
     @Test
+    fun theSetpointFlagComesFromTheEvohomeFlagNotFromTheZoneState() {
+        assertEquals(true, evohomeZone().isEvohomeZone)
+        assertEquals(false, thermostat().isEvohomeZone)
+        // a zone whose server status is missing is still an evohome zone
+        val noState = evohomeZone().copy(evohomeZoneState = null)
+        assertEquals(DeviceCommand(Kind.SETPOINT, 13, flag = true), route(noState, DeviceCardEvent.Body))
+    }
+
+    private fun thermostatWithModes() = m.fromDevice(
+        nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor(type = "Thermostat", subType = "SetPoint", data = "21.0", idx = 12) {
+            put("SetPoint", "21.0"); put("Modes", "0;Off;1;Heat;"); put("Mode", 1)
+        }
+    )
+
+    @Test
+    fun aThermostatWithModesHasAModeMenuItemThatOpensTheModeDialog() {
+        val model = thermostatWithModes()
+        assertEquals(DeviceFamily.THERMOSTAT, model.family)
+        assertEquals(true, DeviceMenuItem.MODE in items(model))
+        assertEquals(DeviceMenuItem.MODE, DeviceCardActions.rows(model).first { it.item == DeviceMenuItem.MODE }.item)
+        assertEquals(DeviceCommand(Kind.MODE, 12), route(model, DeviceCardEvent.Menu(DeviceMenuItem.MODE)))
+        // the body still opens the setpoint dialog
+        assertEquals(DeviceCommand(Kind.SETPOINT, 12, flag = false), route(model, DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun theModeMenuItemIsOnlyForAThermostatWithModes() {
+        for (model in listOf(thermostat(), evohomeZone(), toggle(), thermostatMode())) {
+            assertEquals("${model.family}", false, DeviceMenuItem.MODE in items(model))
+            assertEquals(DeviceCommand.NONE, route(model, DeviceCardEvent.Menu(DeviceMenuItem.MODE)))
+        }
+    }
+
+    @Test
     fun aProtectedThermostatHasNoSetpointTap() {
         assertEquals(DeviceCommand.NONE, route(thermostat(protected = true), DeviceCardEvent.Body))
         assertEquals(DeviceCommand.NONE, route(evohomeZone(protected = true), DeviceCardEvent.Body))

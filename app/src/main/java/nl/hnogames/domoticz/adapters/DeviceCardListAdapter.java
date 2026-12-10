@@ -49,6 +49,12 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
  * <p>
  * A page that sits behind a header (EasyHeaderFooterAdapter) passes the number of header rows as {@code headerOffset}:
  * the positions the RecyclerView reports (touch helper, bound holders) count them, the list of this adapter does not.
+ * <p>
+ * This relies on EasyHeaderFooterAdapter 3.0.0 (checked in its classes.jar): it registers an observer on the inner
+ * adapter and re-sends every notify with the header count added, so this adapter notifies with its own list indexes
+ * (without the offset) and the wrapper translates them. Two quirks of that observer: a move is re-sent as a range
+ * change (not an animated move), and it answers Long.MIN_VALUE as the id of the header and passes the inner
+ * ids through.
  */
 public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         implements ItemMoveAdapter, DeviceCardDispatcher.OptimisticSink {

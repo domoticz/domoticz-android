@@ -122,6 +122,8 @@ data class DeviceUiModel(
     val cameraIdx: Int?,
     /** Raw evohome zone state ("Auto", "PermanentOverride", ...) for evohome heating zones. */
     val evohomeZoneState: String?,
+    /** An evohome heating zone: its setpoint goes through the evohome dialog (a plain thermostat uses the thermostat one). */
+    val isEvohomeZone: Boolean = false,
     /** A group that is neither fully on nor fully off (status "Mixed"); false for everything else. */
     val isMixed: Boolean = false
 ) {

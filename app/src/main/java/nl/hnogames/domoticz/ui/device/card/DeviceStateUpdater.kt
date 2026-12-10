@@ -34,37 +34,68 @@ object DeviceStateUpdater {
     fun applySwitch(device: DevicesInfo, on: Boolean): Snapshot {
         val before = snapshot(device)
         if (on && device.switchTypeVal == DomoticzValues.Device.Type.Value.DIMMER && device.level > 0) {
-            val max = if (device.maxDimLevel <= 0) 100 else device.maxDimLevel
-            val text = LevelPercent.format(device.level, max)
-            device.setSwitchedOn(true)
-            device.status = text
-            device.data = text
+            writeLevelText(device, device.level, maxOf(device))
         } else {
             device.setSwitchedOn(on)
         }
         return before
     }
 
-    /** Sets Status and Data of a blind to the state [action] leads to (Open, Closed or Stopped). */
+    /**
+     * Sets a dimmer to [level] on its own 0..[max] scale, the way the server reports it: "Set Level: 60 %" in Status
+     * and Data, or plain Off at level 0. The one formatter for a level that was sent.
+     */
+    @JvmStatic
+    fun applyLevel(device: DevicesInfo, level: Int, max: Int): Snapshot {
+        val before = snapshot(device)
+        device.level = level
+        if (level > 0) writeLevelText(device, level, max) else device.setSwitchedOn(false)
+        return before
+    }
+
+    private fun writeLevelText(device: DevicesInfo, level: Int, max: Int) {
+        val text = LevelPercent.format(level, if (max <= 0) 100 else max)
+        device.setSwitchedOn(true)
+        device.status = text
+        device.data = text
+    }
+
+    private fun maxOf(device: DevicesInfo): Int = if (device.maxDimLevel <= 0) 100 else device.maxDimLevel
+
+    /**
+     * Sets Status and Data of a blind to the state [action] leads to (Open, Closed or Stopped). A percent blind also
+     * gets the level of that state, so the fill follows: open is level 0 and closed is the full scale (the card fill
+     * is never inverted, see DeviceUiModel.fillFraction). A stop keeps the level.
+     */
     @JvmStatic
     fun applyBlind(device: DevicesInfo, action: Int): Snapshot {
         val before = snapshot(device)
         val text = BlindActions.stateAfter(action)
         device.status = text
         device.data = text
+        val percent = device.switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
+            device.switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP
+        if (percent) {
+            when {
+                BlindActions.isUp(action) -> device.level = 0
+                BlindActions.isDown(action) -> device.level = maxOf(device)
+            }
+        }
         return before
     }
 
     /**
-     * Selects the option of the real Domoticz [level] (as Domoticz counts, the index in the full list times 10) and
-     * shows its label as the status. The level alone changes when [labels] has no name for it.
+     * Selects the option of the real Domoticz [level] (as Domoticz counts, the index in the full list times 10). Status
+     * is what getStatusBoolean reads, so it is plain On or Off (level 0 is Off, also when the Off option is hidden);
+     * the label of the option goes to Data. The level alone changes when [labels] has no name for it.
      */
     @JvmStatic
     fun applySelector(device: DevicesInfo, level: Int, labels: LabelSource): Snapshot {
         val before = snapshot(device)
         device.level = level
+        device.setSwitchedOn(level > 0)
         val label = labels.levelNames(device)?.getOrNull(level / DeviceCardActions.SELECTOR_OFFSET)
-        if (label != null) device.status = label
+        if (label != null) device.data = label
         return before
     }
 }

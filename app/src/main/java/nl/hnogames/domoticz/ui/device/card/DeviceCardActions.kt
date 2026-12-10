@@ -81,7 +81,7 @@ object DeviceCardActions {
             TapAction.OPEN_SHEET -> when (model.family) {
                 // the body of a thermostat opens its setpoint dialog, disabled like the old button when it is protected
                 DeviceFamily.THERMOSTAT ->
-                    if (model.setpointEnabled) DeviceCommand(DeviceCommand.Kind.SETPOINT, idx, flag = model.evohomeZoneState != null)
+                    if (model.setpointEnabled) DeviceCommand(DeviceCommand.Kind.SETPOINT, idx, flag = model.isEvohomeZone)
                     else DeviceCommand.NONE
                 DeviceFamily.THERMOSTAT_MODE -> DeviceCommand(DeviceCommand.Kind.MODE, idx)
                 else -> DeviceCommand(DeviceCommand.Kind.INFO, idx)
@@ -127,6 +127,7 @@ object DeviceCardActions {
             DeviceMenuItem.NOTIFICATIONS ->
                 if (model.hasNotifications) DeviceCommand(DeviceCommand.Kind.NOTIFICATIONS, idx) else DeviceCommand.NONE
             DeviceMenuItem.CAMERA -> model.cameraIdx?.let { DeviceCommand(DeviceCommand.Kind.CAMERA, idx, it) } ?: DeviceCommand.NONE
+            DeviceMenuItem.MODE -> if (hasModes(model)) DeviceCommand(DeviceCommand.Kind.MODE, idx) else DeviceCommand.NONE
             DeviceMenuItem.FAVORITE -> DeviceCommand(DeviceCommand.Kind.LIKE, idx, flag = !model.isFavorite)
         }
     }
@@ -136,11 +137,16 @@ object DeviceCardActions {
     fun menu(model: DeviceUiModel): List<DeviceMenuItem> = buildList {
         add(DeviceMenuItem.INFO)
         add(DeviceMenuItem.LOG)
+        if (hasModes(model)) add(DeviceMenuItem.MODE)
         if (model.hasTimers) add(DeviceMenuItem.TIMERS)
         if (model.hasNotifications) add(DeviceMenuItem.NOTIFICATIONS)
         if (model.cameraIdx != null) add(DeviceMenuItem.CAMERA)
         add(DeviceMenuItem.FAVORITE)
     }
+
+    /** A thermostat whose device reports modes; its body opens the setpoint dialog, so the mode dialog is a menu item. */
+    private fun hasModes(model: DeviceUiModel): Boolean =
+        model.family == DeviceFamily.THERMOSTAT && model.controls.any { it is DeviceControl.ModeSelector && it.modes.isNotEmpty() }
 
     /** The popup rows of [menu]. */
     @JvmStatic

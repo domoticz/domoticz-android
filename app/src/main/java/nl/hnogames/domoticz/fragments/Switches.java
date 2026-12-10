@@ -1086,11 +1086,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                             if (selector) {
                                 DeviceStateUpdater.applySelector(clickedSwitch, value + 10, AndroidLabelSource.INSTANCE);
                             } else {
-                                clickedSwitch.setLevel(value);
-                                if (value > 0)
-                                    clickedSwitch.setStatus("Set Level: " + Math.round(value * 100f / Math.max(1, levelMax(clickedSwitch))) + " %");
-                                else
-                                    clickedSwitch.setSwitchedOn(false);
+                                DeviceStateUpdater.applyLevel(clickedSwitch, value, levelMax(clickedSwitch));
                             }
                         }
                         refreshCard(clickedSwitch);

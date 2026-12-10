@@ -41,6 +41,7 @@ class DeviceUiMapper @JvmOverloads constructor(
         val lampColor: Int? = null,
         val spark: SparkKey? = null,
         val evohomeZoneState: String? = null,
+        val isEvohomeZone: Boolean = false,
         val isMixed: Boolean = false
     )
 
@@ -82,6 +83,7 @@ class DeviceUiMapper @JvmOverloads constructor(
             hasNotifications = d.hasNotifications(),
             cameraIdx = if (config.showCameras && d.usedByCamera && d.cameraIdx >= 0) d.cameraIdx else null,
             evohomeZoneState = core.evohomeZoneState,
+            isEvohomeZone = core.isEvohomeZone,
             isMixed = core.isMixed
         )
     }
@@ -349,7 +351,7 @@ class DeviceUiMapper @JvmOverloads constructor(
                 family = DeviceFamily.THERMOSTAT, tap = TapAction.OPEN_SHEET, status = status, secondary = secondary,
                 icon = temperatureIcon(d, evoFreezing), cell = CellState.ON,
                 category = if (evoFreezing) DeviceCategory.COOL else DeviceCategory.HEAT,
-                controls = listOf(setpoint(d)), span = 2, evohomeZoneState = d.status
+                controls = listOf(setpoint(d)), span = 2, evohomeZoneState = d.status, isEvohomeZone = true
             )
         }
         val freezing = isFreezing(d, sign)
