@@ -396,6 +396,12 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                     UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                     if (getActivity() instanceof MainActivity)
                         ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
+                } else if (DomoticzValues.Result.ERROR.equalsIgnoreCase(result)) {
+                    mSwitch.setFavoriteBoolean(!isFavorite);
+                    refreshCard(mSwitch);
+                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_favorite, Snackbar.LENGTH_SHORT);
+                    if (getActivity() instanceof MainActivity)
+                        ((MainActivity) getActivity()).Talk(R.string.error_favorite);
                 } else {
                     successHandling(result, false);
                     mSwitch.setFavoriteBoolean(isFavorite);
@@ -1112,6 +1118,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
         return clickedSwitch;
     }
 
+    @Override
     public void onBlindClick(final DevicesInfo device, final int jsonAction) {
         if (busy) {
             refreshCard(device);
