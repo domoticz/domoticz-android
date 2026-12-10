@@ -12,9 +12,6 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.Animation;
-import android.view.animation.AnimationUtils;
-import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.RequiresApi;
@@ -55,7 +52,6 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.Containers.NotificationInfo;
 import nl.hnogames.domoticzapi.Containers.SwitchLogInfo;
 import nl.hnogames.domoticzapi.Containers.SwitchTimerInfo;
-import nl.hnogames.domoticzapi.Containers.UserInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
@@ -76,8 +72,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     private boolean busy = false;
     private String filter = "";
     private boolean itemDecorationAdded = false;
-    private LinearLayout lExtraPanel = null;
-    private Animation animShow, animHide;
     private ItemTouchHelper mItemTouchHelper;
 
     @Override
@@ -109,7 +103,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         super.onAttach(context);
         onAttachFragment(this);
         mContext = context;
-        initAnimation();
         setActionbar(getString(R.string.title_switches));
         setSortFab(true);
     }
@@ -141,9 +134,11 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                         mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, false));
                     }
                     mItemTouchHelper.attachToRecyclerView(gridView);
+                    adapter.setDragEnabled(true);
                 } else {
                     if (mItemTouchHelper != null)
                         mItemTouchHelper.attachToRecyclerView(null);
+                    adapter.setDragEnabled(false);
                 }
                 adapter.getFilter().filter(text);
                 adapter.notifyDataSetChanged();
@@ -158,11 +153,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     public void onConnectionOk() {
         super.showSpinner(true);
         getSwitchesData();
-    }
-
-    private void initAnimation() {
-        animShow = AnimationUtils.loadAnimation(mContext, R.anim.enter_from_right);
-        animHide = AnimationUtils.loadAnimation(mContext, R.anim.exit_to_right);
     }
 
     private void getSwitchesData() {
@@ -237,9 +227,11 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 if ((UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
                         mSharedPrefs.enableCustomSorting() && !mSharedPrefs.isCustomSortingLocked()) {
                     mItemTouchHelper.attachToRecyclerView(gridView);
+                    adapter.setDragEnabled(true);
                 } else {
                     if (mItemTouchHelper != null)
                         mItemTouchHelper.attachToRecyclerView(null);
+                    adapter.setDragEnabled(false);
                 }
 
                 mSwipeRefreshLayout.setRefreshing(false);
@@ -338,6 +330,10 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         addDebugText("changeFavorite");
         addDebugText("Set idx " + mSwitch.getIdx() + " favorite to " + isFavorite);
 
+        // show the new state at once; reverted when the server does not take it
+        if (adapter != null)
+            adapter.setFavorite(mSwitch.getIdx(), isFavorite);
+
         if (isFavorite) {
             UsefulBits.showSnackbar(mContext, frameLayout, mSwitch.getName() + " " + mContext.getString(R.string.favorite_added), Snackbar.LENGTH_SHORT);
             if (getActivity() instanceof MainActivity)
@@ -359,6 +355,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
             public void onReceiveResult(String result) {
                 if (result.contains("WRONG CODE")) {
+                    if (adapter != null)
+                        adapter.setFavorite(mSwitch.getIdx(), !isFavorite);
                     UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                     if (getActivity() instanceof MainActivity)
                         ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
@@ -370,6 +368,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
             @Override
             public void onError(Exception error) {
+                if (adapter != null)
+                    adapter.setFavorite(mSwitch.getIdx(), !isFavorite);
                 UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_favorite, Snackbar.LENGTH_SHORT);
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).Talk(R.string.error_favorite);
@@ -689,27 +689,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onItemClicked(View v, int position) {
-        LinearLayout extra_panel = v.findViewById(R.id.extra_panel);
-        if (extra_panel != null) {
-            if (extra_panel.getVisibility() == View.VISIBLE) {
-                extra_panel.startAnimation(animHide);
-                extra_panel.setVisibility(View.GONE);
-            } else {
-                extra_panel.setVisibility(View.VISIBLE);
-                extra_panel.startAnimation(animShow);
-            }
-
-            if (extra_panel != lExtraPanel) {
-                if (lExtraPanel != null) {
-                    if (lExtraPanel.getVisibility() == View.VISIBLE) {
-                        lExtraPanel.startAnimation(animHide);
-                        lExtraPanel.setVisibility(View.GONE);
-                    }
-                }
-            }
-
-            lExtraPanel = extra_panel;
-        }
+        // the card handles its own tap (see DeviceCardActions), nothing is expanded any more
     }
 
     @Override
@@ -725,59 +705,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void OnModeChanged(DevicesInfo utility, int mode, String modeName) {
-        UserInfo user = getCurrentUser(mContext, StaticHelper.getDomoticz(mContext));
-        if (user != null && user.getRights() <= 0) {
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.security_no_rights), Snackbar.LENGTH_SHORT);
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
-            refreshFragment();
-            return;
-        }
-
-        addDebugText("OnModeChanged");
-        addDebugText("Set idx " + utility.getIdx() + " to " + modeName);
-        if (utility.isProtected()) {
-            PasswordDialog passwordDialog = new PasswordDialog(
-                    mContext, StaticHelper.getDomoticz(mContext));
-            passwordDialog.show();
-            passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
-                @Override
-                public void onDismiss(String password) {
-                    SetThermostatMode(utility, mode, password);
-                }
-
-                @Override
-                public void onCancel() {
-                }
-            });
-        } else {
-            SetThermostatMode(utility, mode, null);
-        }
-    }
-
-    private void SetThermostatMode(DevicesInfo utility, int mode, String password) {
-        StaticHelper.getDomoticz(mContext).setAction(utility.getIdx(),
-                DomoticzValues.Json.Url.Set.THERMOSTAT,
-                DomoticzValues.Device.Thermostat.Action.TMODE,
-                mode,
-                password,
-                new setCommandReceiver() {
-                    @Override
-                    public void onReceiveResult(String result) {
-                        if (result.contains("WRONG CODE")) {
-                            UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                            if (getActivity() instanceof MainActivity)
-                                ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                        } else {
-                            successHandling(result, false);
-                        }
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        errorHandling(error);
-                    }
-                });
+        // thermostat modes are not shown on the switches screen
     }
 
     private void setState(final DevicesInfo device, int state, final String password) {
@@ -813,6 +741,15 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 });
     }
 
+    /**
+     * Shows the device as it really is. Every send ends here, whatever happened, so a card that was changed ahead of
+     * the answer (see SwitchesAdapter.applyOptimistic) never keeps a state that is not true.
+     */
+    private void refreshCard(DevicesInfo device) {
+        if (adapter != null)
+            adapter.updateDevice(device);
+    }
+
     private DevicesInfo getSwitch(int idx) {
         DevicesInfo clickedSwitch = null;
         for (DevicesInfo mDevicesInfo : extendedStatusSwitches) {
@@ -826,8 +763,10 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     @Override
 
     public void onSwitchClick(DevicesInfo device, final boolean checked) {
-        if (busy)
+        if (busy) {
+            refreshCard(device);
             return;
+        }
         addDebugText("onSwitchClick");
         addDebugText("Set idx " + device + " to " + checked);
         final DevicesInfo clickedSwitch = device;
@@ -844,6 +783,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
                 @Override
                 public void onCancel() {
+                    refreshCard(clickedSwitch);
                 }
             });
         } else {
@@ -885,20 +825,22 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
                 public void onReceiveResult(String result) {
                     if (result.contains("WRONG CODE")) {
+                        refreshCard(clickedSwitch);
                         UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                         if (getActivity() instanceof MainActivity)
                             ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
                     } else {
                         successHandling(result, false);
-                        clickedSwitch.setStatusBoolean(checked);
-                        changeAdapterData(clickedSwitch);
-                        //getSwitchesData();
+                        if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
+                            clickedSwitch.setStatusBoolean(checked);
+                        refreshCard(clickedSwitch);
                     }
                 }
 
                 @Override
 
                 public void onError(Exception error) {
+                    refreshCard(clickedSwitch);
                     if (!UsefulBits.isEmpty(password)) {
                         UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                         if (getActivity() instanceof MainActivity)
@@ -913,30 +855,12 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         }
     }
 
-    private void changeAdapterData(DevicesInfo clickedSwitch) {
-        // Only when not showing the extra data on dashboard
-        // When extra data is on, more info has to be changed other than the status
-        try {
-            // Let's find out where the clicked switch is in the list
-            int index = extendedStatusSwitches.indexOf(clickedSwitch);
-
-            // Add it back into the array list
-            extendedStatusSwitches.set(index, clickedSwitch);
-
-            // Clear the data in the adapter and add all switches back in
-            adapter.data.clear();
-            adapter.data.addAll(extendedStatusSwitches);
-
-            // Notify the adapter the data has changed
-            adapter.notifyDataSetChanged();
-        } catch (Exception ex) {
-        }
-    }
-
     @Override
     public void onButtonClick(DevicesInfo device, final boolean checked) {
-        if (busy)
+        if (busy) {
+            refreshCard(device);
             return;
+        }
 
         addDebugText("onButtonClick");
         addDebugText("Set idx " + device.getIdx() + " to " + (checked ? "ON" : "OFF"));
@@ -954,6 +878,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
                 @Override
                 public void onCancel() {
+                    refreshCard(clickedSwitch);
                 }
             });
         } else
@@ -983,20 +908,22 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
             public void onReceiveResult(String result) {
                 if (result.contains("WRONG CODE")) {
+                    refreshCard(clickedSwitch);
                     UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                     if (getActivity() instanceof MainActivity)
                         ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
                 } else {
                     successHandling(result, false);
-                    clickedSwitch.setStatusBoolean(checked);
-                    changeAdapterData(clickedSwitch);
-                    //getSwitchesData();
+                    if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
+                        clickedSwitch.setStatusBoolean(checked);
+                    refreshCard(clickedSwitch);
                 }
             }
 
             @Override
 
             public void onError(Exception error) {
+                refreshCard(clickedSwitch);
                 if (!UsefulBits.isEmpty(password)) {
                     UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                     if (getActivity() instanceof MainActivity)
@@ -1013,8 +940,10 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     @Override
 
     public void onBlindClick(final DevicesInfo device, final int jsonAction) {
-        if (busy)
+        if (busy) {
+            refreshCard(device);
             return;
+        }
 
         addDebugText("onBlindClick");
         addDebugText("Set idx " + device.getIdx() + " to " + jsonAction);
@@ -1032,6 +961,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
                 @Override
                 public void onCancel() {
+                    refreshCard(clickedSwitch);
                 }
             });
         } else {
@@ -1040,6 +970,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     }
 
     private void setBlindState(final DevicesInfo clickedSwitch, final int jsonAction, final String password) {
+        // the status is changed ahead of the answer; the old one is put back when the command does not go through
+        final String previousStatus = clickedSwitch.getStatus();
         if (BlindActions.isUp(jsonAction)) {
             UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.blind_up) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
             if (getActivity() instanceof MainActivity)
@@ -1056,6 +988,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
             if (getActivity() instanceof MainActivity)
                 ((MainActivity) getActivity()).Talk(R.string.blind_stop);
         }
+        refreshCard(clickedSwitch);
 
         int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
         StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, 0, password, new setCommandReceiver() {
@@ -1063,17 +996,25 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
             public void onReceiveResult(String result) {
                 if (result.contains("WRONG CODE")) {
+                    clickedSwitch.setStatus(previousStatus);
+                    refreshCard(clickedSwitch);
                     UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                     if (getActivity() instanceof MainActivity)
                         ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
                 } else {
                     successHandling(result, false);
+                    if (DomoticzValues.Result.ERROR.equalsIgnoreCase(result)) {
+                        clickedSwitch.setStatus(previousStatus);
+                        refreshCard(clickedSwitch);
+                    }
                     getSwitchesData();
                 }
             }
 
             @Override
             public void onError(Exception error) {
+                clickedSwitch.setStatus(previousStatus);
+                refreshCard(clickedSwitch);
                 if (!UsefulBits.isEmpty(password)) {
                     UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                     if (getActivity() instanceof MainActivity)
@@ -1089,8 +1030,13 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onDimmerChange(DevicesInfo device, final int value, final boolean selector) {
-        if (busy)
+        // the card debounces its level and can send it when it is detached, after this fragment is gone
+        if (!isAdded() || mContext == null)
             return;
+        if (busy) {
+            refreshCard(device);
+            return;
+        }
 
         addDebugText("onDimmerChange for " + device.getIdx() + " to " + value);
         final DevicesInfo clickedSwitch = device;
@@ -1107,11 +1053,17 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
                 @Override
                 public void onCancel() {
+                    refreshCard(clickedSwitch);
                 }
             });
         } else {
             setDimmerState(clickedSwitch, value, selector, null);
         }
+    }
+
+    /** MaxDimLevel, where 0 means a 0..100 scale. */
+    private static int levelMax(DevicesInfo device) {
+        return device.getMaxDimLevel() <= 0 ? 100 : device.getMaxDimLevel();
     }
 
     private void setDimmerState(DevicesInfo clickedSwitch, int value, final boolean selector, final String password) {
@@ -1130,11 +1082,25 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
                 public void onReceiveResult(String result) {
                     if (result.contains("WRONG CODE")) {
+                        refreshCard(clickedSwitch);
                         UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                         if (getActivity() instanceof MainActivity)
                             ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
                     } else {
                         successHandling(result, false);
+                        if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result)) {
+                            // what the server now has, so the card keeps what the user set
+                            if (selector) {
+                                clickedSwitch.setLevel(value + 10);
+                            } else {
+                                clickedSwitch.setLevel(value);
+                                if (value > 0)
+                                    clickedSwitch.setStatus("Set Level: " + Math.round(value * 100f / Math.max(1, levelMax(clickedSwitch))) + " %");
+                                else
+                                    clickedSwitch.setStatusBoolean(false);
+                            }
+                        }
+                        refreshCard(clickedSwitch);
                         if (selector)
                             getSwitchesData();
                     }
@@ -1143,6 +1109,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 @Override
 
                 public void onError(Exception error) {
+                    refreshCard(clickedSwitch);
                     if (!UsefulBits.isEmpty(password)) {
                         UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                         if (getActivity() instanceof MainActivity)

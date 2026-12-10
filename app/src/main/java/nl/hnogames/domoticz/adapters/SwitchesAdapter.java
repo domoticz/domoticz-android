@@ -2,79 +2,72 @@
 package nl.hnogames.domoticz.adapters;
 
 import android.content.Context;
-import android.content.res.Resources;
-import android.content.res.TypedArray;
-import android.graphics.drawable.Drawable;
-import android.util.TypedValue;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.Filter;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
-import android.widget.Spinner;
-import android.widget.TextView;
 
-import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.gms.ads.nativead.NativeAd;
-import com.google.android.material.chip.Chip;
-import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.slider.Slider;
-import com.like.LikeButton;
-import com.like.OnLikeListener;
-import com.squareup.picasso.Callback;
-import com.squareup.picasso.MemoryPolicy;
-import com.squareup.picasso.NetworkPolicy;
-import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 
-import nl.hnogames.domoticz.utils.DeviceIconBinder;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
 import nl.hnogames.domoticz.ads.NativeAdViewHolder;
 import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
-import nl.hnogames.domoticz.ui.device.EvohomeModes;
-import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
-import nl.hnogames.domoticz.utils.CameraUtil;
-import nl.hnogames.domoticz.utils.PicassoUtil;
+import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
+import nl.hnogames.domoticz.ui.device.DeviceControl;
+import nl.hnogames.domoticz.ui.device.DeviceUiMapper;
+import nl.hnogames.domoticz.ui.device.DeviceUiModel;
+import nl.hnogames.domoticz.ui.device.EvohomeModes;
+import nl.hnogames.domoticz.ui.device.MapperConfig;
+import nl.hnogames.domoticz.ui.device.card.DeviceCardActions;
+import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
+import nl.hnogames.domoticz.ui.device.card.DeviceCardEvent;
+import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
+import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
+import nl.hnogames.domoticz.ui.device.card.DeviceMenuPopup;
+import nl.hnogames.domoticz.ui.device.card.SwitchModels;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
-import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
-import nl.hnogames.domoticzapi.Domoticz;
-import nl.hnogames.domoticzapi.DomoticzIcons;
-import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
+/**
+ * The switches screen as device cards. The card models are built in {@link #setData}; a card only reports what the
+ * user did, {@link DeviceCardActions} turns that into a {@link DeviceCommand} and this adapter hands it to the
+ * {@link switchesClickListener}. The listener ends every send by calling {@link #updateDevice}.
+ */
 public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
+    private static final String TAG = SwitchesAdapter.class.getSimpleName();
+    /** View type of a device card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
+    static final int VIEW_TYPE_CARD_ROW = 1;
+    /** Payload of a favourite change: the card is rebound in place, without the default change animation. */
+    private static final String PAYLOAD_FAVORITE = "favorite";
+    /** Payload of a state change of one device: rebound in place. */
+    private static final String PAYLOAD_STATE = "state";
     public static List<String> mCustomSorting;
-    private final int ID_TEXTVIEW = 1000;
+
     private final Context context;
     private final switchesClickListener listener;
     private final SharedPrefUtil mSharedPrefs;
-    private final ConfigInfo mConfigInfo;
-    private final int lastPosition = -1;
-    private final Picasso picasso;
     private final ItemFilter mFilter = new ItemFilter();
-    private final Domoticz domoticz;
-    @ColorInt
-    private final int listviewRowBackground;
-    public ArrayList<DevicesInfo> data = null;
+    private final DeviceUiMapper mapper;
     public ArrayList<DevicesInfo> filteredData = null;
-    private int layoutResourceId;
-    private int previousDimmerValue;
+    private ArrayList<DevicesInfo> data = null;
+    /** Card models by idx, built in {@link #setData}; the adapter only looks them up when binding. */
+    private HashMap<Integer, DeviceUiModel> models = new HashMap<>();
+    private boolean dragEnabled = false;
+    private RecyclerView recyclerView;
     private NativeAdSlot<NativeAd> adSlot;
     private boolean destroyed = false;
 
@@ -84,22 +77,14 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                            switchesClickListener listener) {
         super();
         setHasStableIds(true);
-        this.domoticz = StaticHelper.getDomoticz(context);
 
         mSharedPrefs = new SharedPrefUtil(context);
-
-        TypedValue typedValue = new TypedValue();
-        Resources.Theme theme = context.getTheme();
-        theme.resolveAttribute(R.attr.listviewRowBackground, typedValue, true);
-        listviewRowBackground = typedValue.data;
-
-        picasso = new PicassoUtil().getPicasso(context,
-                domoticz.getSessionUtil().getSessionCookie(),
-                domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
-                domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD));
-
         this.context = context;
-        mConfigInfo = serverUtil.getActiveServer().getConfigInfo(context);
+        ConfigInfo configInfo = serverUtil.getActiveServer().getConfigInfo(context);
+        this.mapper = new DeviceUiMapper(new MapperConfig(
+                configInfo != null ? configInfo.getTempSign() : "",
+                configInfo != null ? configInfo.getWindSign() : "",
+                mSharedPrefs.addCameraToDashboard()), AndroidLabelSource.INSTANCE);
         this.listener = listener;
 
         if (mCustomSorting == null)
@@ -113,21 +98,243 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         ArrayList<DevicesInfo> sortedData = SortData(data);
         this.data = sortedData;
         this.filteredData = sortedData;
+        this.models = SwitchModels.build(sortedData, mapper);
     }
 
-    private void configureDimmerSlider(Slider dimmer, DevicesInfo deviceInfo) {
-        int maxDimLevel = deviceInfo.getMaxDimLevel() <= 0 ? 100 : deviceInfo.getMaxDimLevel();
-        int level = deviceInfo.getLevel();
-        if (level < 0) {
-            level = 0;
-        } else if (level > maxDimLevel) {
-            level = maxDimLevel;
+    /**
+     * Whether the touch helper is attached. While dragging is on the cards have no long-click listener, so
+     * the drag keeps working.
+     */
+    public void setDragEnabled(boolean enabled) {
+        if (dragEnabled == enabled)
+            return;
+        dragEnabled = enabled;
+        notifyDataSetChanged();
+    }
+
+    /**
+     * Shows the favourite state of a device at once (optimistic); call again with the old value to revert.
+     */
+    public void setFavorite(int idx, boolean favorite) {
+        DeviceUiModel model = models.get(idx);
+        if (model == null)
+            return;
+        DeviceUiModel updated = model.withFavorite(favorite);
+        if (updated == model)
+            return;
+        models.put(idx, updated);
+        rebind(idx, PAYLOAD_FAVORITE);
+    }
+
+    /**
+     * Shows what the card is going to look like when {@code command} succeeds (a switch, a level or a selector), before
+     * it is sent. The listener ends every send with {@link #updateDevice}, which puts the real state back.
+     */
+    public void applyOptimistic(int idx, DeviceCommand command) {
+        DeviceUiModel model = models.get(idx);
+        if (model == null)
+            return;
+        DeviceUiModel updated = SwitchModels.optimistic(model, command);
+        if (updated == model)
+            return;
+        models.put(idx, updated);
+        rebind(idx, PAYLOAD_STATE);
+    }
+
+    /**
+     * Maps {@code device} again and shows it. This is the real state of the device: called when a send succeeded,
+     * failed, was refused, was cancelled at the password dialog or was dropped because the screen was busy, so a card
+     * never keeps a state that was only expected.
+     */
+    public void updateDevice(DevicesInfo device) {
+        if (device == null || AdSlot.isAd(device.getIdx()))
+            return;
+        models.put(device.getIdx(), mapper.fromDevice(device));
+        rebind(device.getIdx(), PAYLOAD_STATE);
+    }
+
+    /**
+     * Binds the card of {@code idx} again at once when it is on screen. At once, not through notifyItemChanged: a
+     * control that was just used re-applies its bound state after the tap, which must already be the new one.
+     */
+    private void rebind(int idx, Object payload) {
+        if (filteredData == null)
+            return;
+        for (int i = 0; i < filteredData.size(); i++) {
+            if (filteredData.get(i).getIdx() != idx)
+                continue;
+            RecyclerView.ViewHolder holder = recyclerView != null ? recyclerView.findViewHolderForAdapterPosition(i) : null;
+            if (holder instanceof CardHolder)
+                bindCard((CardHolder) holder, i);
+            else if (recyclerView != null && !recyclerView.isComputingLayout())
+                notifyItemChanged(i, payload);
+            return;
+        }
+    }
+
+    public Filter getFilter() {
+        return mFilter;
+    }
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        this.recyclerView = recyclerView;
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        if (this.recyclerView == recyclerView)
+            this.recyclerView = null;
+        super.onDetachedFromRecyclerView(recyclerView);
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        if (filteredData != null && position < filteredData.size()
+                && AdSlot.isAd(filteredData.get(position).getIdx()))
+            return AdSlot.VIEW_TYPE_AD;
+        return VIEW_TYPE_CARD_ROW;
+    }
+
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        if (viewType == AdSlot.VIEW_TYPE_AD)
+            return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_native_ad, parent, false));
+        return new CardHolder((DeviceCardView) LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_device_row, parent, false));
+    }
+
+    /** The device of the item the holder shows right now, or null. */
+    private DevicesInfo currentDevice(RecyclerView.ViewHolder holder) {
+        int position = holder.getBindingAdapterPosition();
+        if (filteredData == null || position == RecyclerView.NO_POSITION || position >= filteredData.size())
+            return null;
+        DevicesInfo device = filteredData.get(position);
+        return AdSlot.isAd(device.getIdx()) ? null : device;
+    }
+
+    private DevicesInfo findDevice(int idx) {
+        if (data == null)
+            return null;
+        for (DevicesInfo device : data) {
+            if (device.getIdx() == idx)
+                return device;
+        }
+        return null;
+    }
+
+    /** Hands a command to the listener; the listener methods keep the signatures the fragment always had. */
+    private void dispatch(DevicesInfo device, DeviceCommand command) {
+        if (device == null || destroyed)
+            return;
+        switch (command.getKind()) {
+            case SWITCH:
+                applyOptimistic(device.getIdx(), command);
+                listener.onSwitchClick(device, command.getFlag());
+                break;
+            case BUTTON:
+                listener.onButtonClick(device, command.getFlag());
+                break;
+            case BLIND:
+                listener.onBlindClick(device, command.getArg());
+                break;
+            case DIMMER:
+                applyOptimistic(device.getIdx(), command);
+                listener.onDimmerChange(device, command.getArg(), false);
+                break;
+            case SELECTOR:
+                applyOptimistic(device.getIdx(), command);
+                listener.onSelectorChange(device, command.getArg());
+                break;
+            case COLOR:
+                listener.onColorButtonClick(device);
+                break;
+            case SECURITY:
+                listener.onSecurityPanelButtonClick(device);
+                break;
+            case EVOHOME_STATE:
+                listener.onStateButtonClick(device, R.array.evohome_state_names, EvohomeModes.ACTIONS);
+                break;
+            case INFO:
+                listener.onItemLongClicked(device);
+                break;
+            case LOG:
+                listener.onLogButtonClick(device);
+                break;
+            case TIMERS:
+                listener.onTimerButtonClick(device);
+                break;
+            case NOTIFICATIONS:
+                listener.onNotificationButtonClick(device);
+                break;
+            case CAMERA:
+                listener.onCameraFullScreenClick(device, "Snapshot");
+                break;
+            case LIKE:
+                listener.onLikeButtonClick(device, command.getFlag());
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void showMenu(final DevicesInfo device, final DeviceUiModel model, View anchor) {
+        DeviceMenuPopup.INSTANCE.show(anchor, DeviceCardActions.rows(model), item ->
+                dispatch(device, DeviceCardActions.route(model, new DeviceCardEvent.Menu(item), dragEnabled)));
+    }
+
+    private class CardHolder extends RecyclerView.ViewHolder implements DeviceCardCallbacks {
+        final DeviceCardView card;
+
+        CardHolder(DeviceCardView card) {
+            super(card);
+            this.card = card;
         }
 
-        dimmer.setTag(deviceInfo);
-        dimmer.setValueFrom(0f);
-        dimmer.setValueTo(maxDimLevel);
-        dimmer.setValue(level);
+        private void send(DeviceCardEvent event) {
+            DevicesInfo device = currentDevice(this);
+            DeviceUiModel model = device != null ? models.get(device.getIdx()) : null;
+            if (model != null)
+                dispatch(device, DeviceCardActions.route(model, event, dragEnabled));
+        }
+
+        @Override
+        public void onBody(DeviceUiModel m) {
+            send(DeviceCardEvent.Body.INSTANCE);
+        }
+
+        @Override
+        public void onLongPress(DeviceUiModel m) {
+            send(DeviceCardEvent.LongPress.INSTANCE);
+        }
+
+        @Override
+        public void onOverflow(DeviceUiModel m, View anchor) {
+            DevicesInfo device = currentDevice(this);
+            DeviceUiModel model = device != null ? models.get(device.getIdx()) : null;
+            if (model != null)
+                showMenu(device, model, anchor);
+        }
+
+        @Override
+        public void onControl(DeviceUiModel m, DeviceControl c, int arg) {
+            send(new DeviceCardEvent.Control(c, arg));
+        }
+
+        @Override
+        public void onLevel(DeviceUiModel m, int raw) {
+            // A level that was still pending is flushed when the card is rebound or detached, at which point this
+            // holder may already show another device (or none): the device comes from the model the card reports,
+            // not from the holder's position. After onDestroy the fragment is gone, so nothing is sent.
+            if (destroyed)
+                return;
+            DevicesInfo device = findDevice(m.getKey().getIdx());
+            DeviceUiModel model = models.get(m.getKey().getIdx());
+            if (device != null && model != null)
+                dispatch(device, DeviceCardActions.route(model, new DeviceCardEvent.Level(raw), dragEnabled));
+        }
     }
 
     private ArrayList<DevicesInfo> SortData(ArrayList<DevicesInfo> data) {
@@ -187,1369 +394,41 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
     }
 
-    private void handleLikeButtonClick(DevicesInfo device, boolean checked) {
-        listener.onLikeButtonClick(device, checked);
-    }
-
-    /**
-     * Get's the filter
-     *
-     * @return Returns the filter
-     */
-    public Filter getFilter() {
-        return mFilter;
-    }
-
-    @Override
-    public int getItemViewType(int position) {
-        if (filteredData != null && position < filteredData.size()
-                && AdSlot.isAd(filteredData.get(position).getIdx()))
-            return AdSlot.VIEW_TYPE_AD;
-        return super.getItemViewType(position);
-    }
-
-    @Override
-    public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-        if (viewType == AdSlot.VIEW_TYPE_AD)
-            return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_native_ad, parent, false));
-        return new DataObjectHolder(LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.switch_row_list, parent, false));
-    }
-
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, int position, java.util.List<Object> payloads) {
         if (viewHolder instanceof NativeAdViewHolder && payloads.contains(AdSlot.PAYLOAD_AD_CHANGED)) {
             bindAd((NativeAdViewHolder) viewHolder);
             return;
         }
+        if (viewHolder instanceof CardHolder && (payloads.contains(PAYLOAD_FAVORITE) || payloads.contains(PAYLOAD_STATE))) {
+            // rebind the same holder in place, without the change animation of a full item change
+            bindCard((CardHolder) viewHolder, position);
+            return;
+        }
         super.onBindViewHolder(viewHolder, position, payloads);
     }
 
     @Override
-    public void onBindViewHolder(RecyclerView.ViewHolder viewHolder, final int position) {
+    public void onBindViewHolder(final RecyclerView.ViewHolder viewHolder, final int position) {
         if (viewHolder instanceof NativeAdViewHolder) {
             bindAd((NativeAdViewHolder) viewHolder);
             return;
         }
-        final DataObjectHolder holder = (DataObjectHolder) viewHolder;
-        if (filteredData != null && filteredData.size() >= position) {
-            DevicesInfo extendedStatusInfo = filteredData.get(position);
-            setSwitchRowData(extendedStatusInfo, holder);
-
-            if (!AdSlot.isAd(extendedStatusInfo.getIdx())) {
-                holder.buttonLog.setTag(extendedStatusInfo);
-                holder.buttonLog.setOnClickListener(v -> handleLogButtonClick((DevicesInfo) v.getTag()));
-                holder.infoIcon.setTag(extendedStatusInfo);
-                holder.infoIcon.setOnClickListener(v -> listener.onItemLongClicked((DevicesInfo) v.getTag()));
-                if (holder.likeButton != null) {
-                    holder.likeButton.setTag(extendedStatusInfo);
-                    holder.likeButton.setLiked(extendedStatusInfo.getFavoriteBoolean());
-                    holder.likeButton.setOnLikeListener(new OnLikeListener() {
-                        @Override
-                        public void liked(LikeButton likeButton) {
-                            handleLikeButtonClick((DevicesInfo) likeButton.getTag(), true);
-                        }
-
-                        @Override
-                        public void unLiked(LikeButton likeButton) {
-                            handleLikeButtonClick((DevicesInfo) likeButton.getTag(), false);
-                        }
-                    });
-                }
-
-                holder.buttonTimer.setTag(extendedStatusInfo);
-                holder.buttonTimer.setOnClickListener(v -> handleTimerButtonClick((DevicesInfo) v.getTag()));
-                if (!UsefulBits.isEmpty(extendedStatusInfo.getTimers())) {
-                    if (extendedStatusInfo.getTimers().equalsIgnoreCase("false"))
-                        holder.buttonTimer.setVisibility(View.GONE);
-                }
-
-                holder.buttonNotifications.setTag(extendedStatusInfo);
-                holder.buttonNotifications.setOnClickListener(v -> handleNotificationButtonClick((DevicesInfo) v.getTag()));
-
-                if (!extendedStatusInfo.hasNotifications())
-                    holder.buttonNotifications.setVisibility(View.GONE);
-                holder.itemView.setOnClickListener(v -> listener.onItemClicked(v, position));
-            }
-        }
+        bindCard((CardHolder) viewHolder, position);
     }
 
-    /**
-     * Set the data for switches
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setSwitchRowData(DevicesInfo mDeviceInfo,
-                                  DataObjectHolder holder) {
-        holder.itemView.setVisibility(View.VISIBLE);
-        if (mDeviceInfo.getSwitchTypeVal() == 0 &&
-                (mDeviceInfo.getSwitchType() == null)) {
-            switch (mDeviceInfo.getType()) {
-                case DomoticzValues.Scene.Type.GROUP:
-                    setButtons(holder, Buttons.BUTTONS);
-                    setOnOffButtonRowData(mDeviceInfo, holder);
-                    break;
-                case DomoticzValues.Scene.Type.SCENE:
-                    setButtons(holder, Buttons.BUTTON_ON);
-                    setPushOnOffSwitchRowData(mDeviceInfo, holder, true);
-                    break;
-                case DomoticzValues.Device.Utility.Type.THERMOSTAT:
-                    setButtons(holder, Buttons.BUTTON_ON);
-                    setThermostatRowData(mDeviceInfo, holder);
-                    break;
-                case DomoticzValues.Device.Utility.Type.HEATING:
-                    setButtons(holder, Buttons.SET);
-                    setTemperatureRowData(mDeviceInfo, holder);
-                    break;
-                default:
-                    setButtons(holder, Buttons.NOTHING);
-                    setDefaultRowData(mDeviceInfo, holder);
-                    break;
-            }
-        } else if ((mDeviceInfo.getSwitchType() == null)) {
-            setButtons(holder, Buttons.NOTHING);
-            setDefaultRowData(mDeviceInfo, holder);
-        } else {
-            switch (mDeviceInfo.getSwitchTypeVal()) {
-                case DomoticzValues.Device.Type.Value.ON_OFF:
-                case DomoticzValues.Device.Type.Value.MEDIAPLAYER:
-                case DomoticzValues.Device.Type.Value.DOORLOCK:
-                case DomoticzValues.Device.Type.Value.DOORLOCKINVERTED:
-                    switch (mDeviceInfo.getSwitchType()) {
-                        case DomoticzValues.Device.Type.Name.SECURITY:
-                            if (mDeviceInfo.getSubType().equals(DomoticzValues.Device.SubType.Name.SECURITYPANEL)) {
-                                setButtons(holder, Buttons.BUTTON_ON);
-                                setSecurityPanelSwitchRowData(mDeviceInfo, holder);
-                            } else {
-                                setButtons(holder, Buttons.NOTHING);
-                                setDefaultRowData(mDeviceInfo, holder);
-                            }
-                            break;
-                        case DomoticzValues.Device.Type.Name.EVOHOME:
-                            if (mDeviceInfo.getSubType().equals(DomoticzValues.Device.SubType.Name.EVOHOME)) {
-                                setButtons(holder, Buttons.MODAL);
-                                setModalSwitchRowData(mDeviceInfo, holder, R.array.evohome_states, R.array.evohome_state_names, EvohomeModes.ACTIONS);
-                            } else {
-                                setButtons(holder, Buttons.NOTHING);
-                                setDefaultRowData(mDeviceInfo, holder);
-                            }
-                            break;
-                        default:
-                            setButtons(holder, Buttons.SWITCH);
-                            setOnOffSwitchRowData(mDeviceInfo, holder);
-                            break;
-                    }
-                    break;
-
-                case DomoticzValues.Device.Type.Value.X10SIREN:
-                case DomoticzValues.Device.Type.Value.MOTION:
-                case DomoticzValues.Device.Type.Value.CONTACT:
-                case DomoticzValues.Device.Type.Value.DUSKSENSOR:
-                case DomoticzValues.Device.Type.Value.SMOKE_DETECTOR:
-                case DomoticzValues.Device.Type.Value.DOORBELL:
-                    setButtons(holder, Buttons.BUTTON_ON);
-                    setContactSwitchRowData(mDeviceInfo, holder, false);
-                    break;
-                case DomoticzValues.Device.Type.Value.PUSH_ON_BUTTON:
-                    setButtons(holder, Buttons.BUTTON_ON);
-                    setPushOnOffSwitchRowData(mDeviceInfo, holder, true);
-                    break;
-
-                case DomoticzValues.Device.Type.Value.DOORCONTACT:
-                    setButtons(holder, Buttons.NOTHING);
-                    setDefaultRowData(mDeviceInfo, holder);
-                    break;
-
-                case DomoticzValues.Device.Type.Value.PUSH_OFF_BUTTON:
-                    setButtons(holder, Buttons.BUTTON_ON);
-                    setPushOnOffSwitchRowData(mDeviceInfo, holder, false);
-                    break;
-
-                case DomoticzValues.Device.Type.Value.DIMMER:
-                    if (mDeviceInfo.getSubType().startsWith(DomoticzValues.Device.SubType.Name.RGB) ||
-                            mDeviceInfo.getSubType().startsWith(DomoticzValues.Device.SubType.Name.WW)) {
-                        setButtons(holder, Buttons.DIMMER_RGB);
-                        setDimmerRowData(mDeviceInfo, holder, true);
-                    } else {
-                        setButtons(holder, Buttons.DIMMER);
-                        setDimmerRowData(mDeviceInfo, holder, false);
-                    }
-                    break;
-
-                case DomoticzValues.Device.Type.Value.BLINDPERCENTAGE:
-                case DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP:
-                    if (DomoticzValues.canHandleStopButton(mDeviceInfo) ||
-                            (mDeviceInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP)) {
-                        setButtons(holder, Buttons.BLINDS_DIMMER);
-                        setBlindsRowData(mDeviceInfo, holder);
-                    } else {
-                        setButtons(holder, Buttons.BLINDS_DIMMER_NOSTOP);
-                        setBlindsRowData(mDeviceInfo, holder);
-                    }
-                    break;
-
-                case DomoticzValues.Device.Type.Value.SELECTOR:
-                    setButtons(holder, Buttons.SELECTOR);
-                    setSelectorRowData(mDeviceInfo, holder);
-                    break;
-
-                case DomoticzValues.Device.Type.Value.BLINDS:
-                case DomoticzValues.Device.Type.Value.BLINDSTOP:
-                    if (DomoticzValues.canHandleStopButton(mDeviceInfo) ||
-                            (mDeviceInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDSTOP)) {
-                        setButtons(holder, Buttons.BLINDS);
-                    } else {
-                        setButtons(holder, Buttons.BLINDS_NOSTOP);
-                    }
-                    setBlindsRowData(mDeviceInfo, holder);
-                    break;
-
-                case DomoticzValues.Device.Type.Value.BLINDVENETIAN:
-                case DomoticzValues.Device.Type.Value.BLINDVENETIANUS:
-                    setButtons(holder, Buttons.BLINDS);
-                    setBlindsRowData(mDeviceInfo, holder);
-                    break;
-
-                default:
-                    throw new NullPointerException(
-                            "No supported switch type defined in the adapter (setSwitchRowData)");
-            }
-        }
-        SetCameraBackGround(mDeviceInfo, holder);
-    }
-
-    private void SetCameraBackGround(DevicesInfo mDeviceInfo, final SwitchesAdapter.DataObjectHolder holder) {
-        if (mSharedPrefs.addCameraToDashboard() && mDeviceInfo.getUsedByCamera() && mDeviceInfo.getCameraIdx() >= 0) {
-            holder.full_screen_icon.setVisibility(View.VISIBLE);
-            holder.full_screen_icon.setTag(mDeviceInfo);
-            holder.full_screen_icon.setOnClickListener(v -> {
-                if (v.getTag() != null)
-                    listener.onCameraFullScreenClick((DevicesInfo) v.getTag(), "Snapshot");
-            });
-
-            final String imageUrl = domoticz.getSnapshotUrl(mDeviceInfo.getCameraIdx());
-            holder.dummyImg.setVisibility(View.VISIBLE);
-            holder.row_wrapper.setBackground(null);
-
-            Drawable cache = CameraUtil.getDrawable(imageUrl);
-            if (cache == null) {
-                picasso.load(imageUrl)
-                        .noPlaceholder()
-                        .networkPolicy(NetworkPolicy.NO_CACHE, NetworkPolicy.NO_STORE)
-                        .into(holder.dummyImg, new Callback() {
-                            @Override
-                            public void onSuccess() {
-                                CameraUtil.setDrawable(imageUrl, holder.dummyImg.getDrawable());
-                            }
-
-                            @Override
-                            public void onError(Exception e) {
-                                if (holder.dummyImg.getDrawable() == null)
-                                    holder.dummyImg.setVisibility(View.GONE);
-                                holder.row_wrapper.setBackgroundColor(listviewRowBackground);
-                            }
-                        });
-            } else {
-                picasso.load(imageUrl)
-                        .memoryPolicy(MemoryPolicy.NO_CACHE)
-                        .noFade()
-                        .placeholder(cache)
-                        .networkPolicy(NetworkPolicy.NO_CACHE, NetworkPolicy.NO_STORE)
-                        .into(holder.dummyImg, new Callback() {
-                            @Override
-                            public void onSuccess() {
-                                CameraUtil.setDrawable(imageUrl, holder.dummyImg.getDrawable());
-                            }
-
-                            @Override
-                            public void onError(Exception e) {
-                                if (holder.dummyImg.getDrawable() == null)
-                                    holder.dummyImg.setVisibility(View.GONE);
-                                holder.row_wrapper.setBackgroundColor(listviewRowBackground);
-                            }
-                        });
-            }
-        } else {
-            holder.full_screen_icon.setVisibility(View.GONE);
-            holder.dummyImg.setVisibility(View.GONE);
-            holder.row_wrapper.setBackgroundColor(listviewRowBackground);
-        }
-    }
-
-    /**
-     * Sets the data for a default device
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setDefaultRowData(DevicesInfo mDeviceInfo,
-                                   DataObjectHolder holder) {
-
-        String text;
-
-        holder.switch_battery_level.setMaxLines(3);
-        holder.isProtected = mDeviceInfo.isProtected();
-        if (holder.switch_name != null) {
-            holder.switch_name.setText(mDeviceInfo.getName());
-        }
-
-        String tempSign = "";
-        String windSign = "";
-        if (mConfigInfo != null) {
-            tempSign = mConfigInfo.getTempSign();
-            windSign = mConfigInfo.getWindSign();
-        }
-
-        if (holder.signal_level != null) {
-            text = context.getString(R.string.last_update)
-                    + ": ";
-            if (mDeviceInfo.getLastUpdateDateTime() != null) {
-                text += UsefulBits.getFormattedDate(context,
-                        mDeviceInfo.getLastUpdateDateTime().getTime());
-            }
-            holder.signal_level.setText(text);
-        }
-
-        if (holder.switch_battery_level != null) {
-            text = context.getString(R.string.status)
-                    + ": "
-                    + mDeviceInfo.getData();
-            holder.switch_battery_level.setText(text);
-
-            if (mDeviceInfo.getUsage() != null && mDeviceInfo.getUsage().length() > 0) {
-                text = context.getString(R.string.usage) + ": " + mDeviceInfo.getUsage();
-                holder.switch_battery_level.setText(text);
-            }
-            if (mDeviceInfo.getCounterToday() != null && mDeviceInfo.getCounterToday().length() > 0)
-                holder.switch_battery_level.append(" " + context.getString(R.string.today) + ": " + mDeviceInfo.getCounterToday());
-            if (mDeviceInfo.getCounter() != null && mDeviceInfo.getCounter().length() > 0 &&
-                    !mDeviceInfo.getCounter().equals(mDeviceInfo.getData()))
-                holder.switch_battery_level.append(" " + context.getString(R.string.total) + ": " + mDeviceInfo.getCounter());
-            if (mDeviceInfo.getType().equals("Wind")) {
-                text = context.getString(R.string.direction) + " " + mDeviceInfo.getDirection() + " " + mDeviceInfo.getDirectionStr();
-                holder.switch_battery_level.setText(text);
-            }
-            if (!UsefulBits.isEmpty(mDeviceInfo.getForecastStr()))
-                holder.switch_battery_level.setText(mDeviceInfo.getForecastStr());
-            if (!UsefulBits.isEmpty(mDeviceInfo.getSpeed()))
-                holder.switch_battery_level.append(", " + context.getString(R.string.speed) + ": " + mDeviceInfo.getSpeed() + " " + windSign);
-            if (mDeviceInfo.getDewPoint() > 0)
-                holder.switch_battery_level.append(", " + context.getString(R.string.dewPoint) + ": " + mDeviceInfo.getDewPoint() + " " + tempSign);
-            if (mDeviceInfo.getTemp() > 0)
-                holder.switch_battery_level.append(", " + context.getString(R.string.temp) + ": " + mDeviceInfo.getTemp() + " " + tempSign);
-            if (mDeviceInfo.getBarometer() > 0)
-                holder.switch_battery_level.append(", " + context.getString(R.string.pressure) + ": " + mDeviceInfo.getBarometer());
-            if (!UsefulBits.isEmpty(mDeviceInfo.getChill()))
-                holder.switch_battery_level.append(", " + context.getString(R.string.chill) + ": " + mDeviceInfo.getChill() + " " + tempSign);
-            if (!UsefulBits.isEmpty(mDeviceInfo.getHumidityStatus()))
-                holder.switch_battery_level.append(", " + context.getString(R.string.humidity) + ": " + mDeviceInfo.getHumidityStatus());
-        }
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-
-    }
-
-    /**
-     * Set the data for the security panel
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setSecurityPanelSwitchRowData(DevicesInfo mDeviceInfo, DataObjectHolder holder) {
-        holder.isProtected = mDeviceInfo.isProtected();
-        holder.switch_name.setText(mDeviceInfo.getName());
-
-        String text = context.getString(R.string.last_update) + ": " +
-                UsefulBits.getFormattedDate(context, mDeviceInfo.getLastUpdateDateTime().getTime());
-
-        if (holder.signal_level != null)
-            holder.signal_level.setText(text);
-
-        text = context.getString(R.string.status) + ": " +
-                mDeviceInfo.getData();
-        if (holder.switch_battery_level != null)
-            holder.switch_battery_level.setText(text);
-
-        if (holder.buttonOn != null) {
-            holder.buttonOn.setTag(mDeviceInfo);
-            if (mDeviceInfo.isSecurityArmed())
-                holder.buttonOn.setText(context.getString(R.string.button_disarm));
-            else
-                holder.buttonOn.setText(context.getString(R.string.button_arm));
-
-            holder.buttonOn.setOnClickListener(v -> {
-                //open security panel
-                handleSecurityPanel((DevicesInfo) v.getTag());
-            });
-        }
-
-        boolean armed = mDeviceInfo.isSecurityArmed();
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), armed);
-
-    }
-
-    /**
-     * Set the data for the on/off buttons
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setOnOffButtonRowData(final DevicesInfo mDeviceInfo,
-                                       final DataObjectHolder holder) {
-        String text;
-
-        holder.isProtected = mDeviceInfo.isProtected();
-        if (holder.switch_name != null)
-            holder.switch_name.setText(mDeviceInfo.getName());
-
-        if (holder.signal_level != null) {
-            text = context.getString(R.string.last_update)
-                    + ": "
-                    + UsefulBits.getFormattedDate(context,
-                    mDeviceInfo.getLastUpdateDateTime().getTime());
-            holder.signal_level.setText(text);
-        }
-        if (holder.switch_battery_level != null) {
-            text = context.getString(R.string.status) + ": " +
-                    mDeviceInfo.getData();
-            holder.switch_battery_level.setText(text);
-        }
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-
-        if (holder.buttonOn != null) {
-            if (mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.GROUP) || mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
-                holder.buttonOn.setTag(mDeviceInfo);
-            else
-                holder.buttonOn.setTag(mDeviceInfo);
-
-            holder.buttonOn.setOnClickListener(v -> handleOnOffSwitchClick((DevicesInfo) v.getTag(), true));
-        }
-        if (holder.buttonOff != null) {
-            if (mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.GROUP) || mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
-                holder.buttonOff.setTag(mDeviceInfo);
-            else
-                holder.buttonOff.setTag(mDeviceInfo);
-            holder.buttonOff.setOnClickListener(v -> handleOnOffSwitchClick((DevicesInfo) v.getTag(), false));
-        }
-
-        if (holder.buttonLog != null) {
-            if (mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.GROUP) || mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
-                holder.buttonLog.setTag(mDeviceInfo);
-            else
-                holder.buttonLog.setTag(mDeviceInfo);
-
-            holder.buttonLog.setOnClickListener(v -> handleLogButtonClick((DevicesInfo) v.getTag()));
-        }
-    }
-
-    /**
-     * Set the data for the on/off switch
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setOnOffSwitchRowData(final DevicesInfo mDeviceInfo,
-                                       final DataObjectHolder holder) {
-        String text;
-
-        holder.isProtected = mDeviceInfo.isProtected();
-        if (holder.switch_name != null)
-            holder.switch_name.setText(mDeviceInfo.getName());
-
-        if (holder.signal_level != null) {
-            text = context.getString(R.string.last_update)
-                    + ": "
-                    + UsefulBits.getFormattedDate(context, mDeviceInfo.getLastUpdateDateTime().getTime());
-            holder.signal_level.setText(text);
-        }
-
-        text = context.getString(R.string.status) + ": " +
-                mDeviceInfo.getData();
-        if (holder.switch_battery_level != null)
-            holder.switch_battery_level.setText(text);
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-
-        if (holder.onOffSwitch != null) {
-            if (mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.GROUP) || mDeviceInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
-                holder.onOffSwitch.setTag(mDeviceInfo);
-            else
-                holder.onOffSwitch.setTag(mDeviceInfo);
-
-            holder.onOffSwitch.setOnCheckedChangeListener(null);
-            holder.onOffSwitch.setChecked(mDeviceInfo.getStatusBoolean());
-            holder.onOffSwitch.setOnCheckedChangeListener((compoundButton, checked) -> {
-                handleOnOffSwitchClick((DevicesInfo) compoundButton.getTag(), checked);
-                mDeviceInfo.setStatusBoolean(checked);
-                DeviceIconBinder.setOn(holder.iconRow, checked);
-            });
-        }
-
-        if (holder.buttonLog != null) {
-            holder.buttonLog.setTag(mDeviceInfo);
-            holder.buttonLog.setOnClickListener(v -> handleLogButtonClick((DevicesInfo) v.getTag()));
-        }
-    }
-
-    /**
-     * Set the data for the thermostat devices
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setThermostatRowData(DevicesInfo mDeviceInfo, DataObjectHolder holder) {
-        holder.isProtected = mDeviceInfo.isProtected();
-        if (holder.switch_name != null)
-            holder.switch_name.setText(mDeviceInfo.getName());
-
-        final double setPoint = mDeviceInfo.getSetPoint();
-        if (holder.isProtected)
-            holder.buttonOn.setEnabled(false);
-        holder.buttonOn.setText(context.getString(R.string.set_temperature));
-        holder.buttonOn.setOnClickListener(v -> handleThermostatClick((DevicesInfo) v.getTag()));
-        holder.buttonOn.setTag(mDeviceInfo);
-
-        holder.switch_name.setText(mDeviceInfo.getName());
-
-        String text;
-        if (holder.signal_level != null) {
-            text = context.getString(R.string.last_update)
-                    + ": "
-                    + UsefulBits.getFormattedDate(context, mDeviceInfo.getLastUpdateDateTime().getTime());
-            holder.signal_level.setText(text);
-        }
-
-        if (holder.switch_battery_level != null) {
-            String setPointText =
-                    context.getString(R.string.set_point) + ": " + setPoint;
-            holder.switch_battery_level.setText(setPointText);
-        }
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo, false), true);
-    }
-
-    /**
-     * Set the data for temperature devices
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setTemperatureRowData(DevicesInfo mDeviceInfo, DataObjectHolder holder) {
-        final double temperature = mDeviceInfo.getTemperature();
-        final double setPoint = mDeviceInfo.getSetPoint();
-        int modeIconRes = 0;
-        holder.isProtected = mDeviceInfo.isProtected();
-
-        holder.switch_name.setText(mDeviceInfo.getName());
-        if (Double.isNaN(temperature) || Double.isNaN(setPoint)) {
-            if (holder.signal_level != null)
-                holder.signal_level.setVisibility(View.GONE);
-
-            if (holder.switch_battery_level != null) {
-                String batteryText = context.getString(R.string.temperature)
-                        + ": "
-                        + mDeviceInfo.getData();
-                holder.switch_battery_level.setText(batteryText);
-            }
-        } else {
-            if (holder.signal_level != null)
-                holder.signal_level.setVisibility(View.VISIBLE);
-            if (holder.switch_battery_level != null) {
-                String batteryLevelText = context.getString(R.string.temperature)
-                        + ": "
-                        + temperature
-                        + " C";
-                holder.switch_battery_level.setText(batteryLevelText);
-            }
-
-            if (holder.signal_level != null) {
-                String signalText = context.getString(R.string.set_point)
-                        + ": "
-                        + mDeviceInfo.getSetPoint()
-                        + " C";
-                holder.signal_level.setText(signalText);
-            }
-        }
-
-        if (holder.isProtected)
-            holder.buttonSet.setEnabled(false);
-
-        if ("evohome".equals(mDeviceInfo.getHardwareName())) {
-            holder.buttonSet.setText(context.getString(R.string.set_temperature));
-            holder.buttonSet.setOnClickListener(v -> handleSetTemperatureClick((DevicesInfo) v.getTag()));
-            holder.buttonSet.setTag(mDeviceInfo);
-            holder.buttonSet.setVisibility(View.VISIBLE);
-
-            modeIconRes = getEvohomeStateIconResource(mDeviceInfo.getStatus());
-        } else {
-            holder.buttonSet.setVisibility(View.GONE);
-        }
-
-        if (holder.iconMode != null) {
-            if (0 == modeIconRes) {
-                holder.iconMode.setVisibility(View.GONE);
-            } else {
-                holder.iconMode.setImageResource(modeIconRes);
-                holder.iconMode.setVisibility(View.VISIBLE);
-            }
-        }
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo, false), true);
-    }
-
-    /**
-     * Set the data for the contact switch
-     *
-     * @param mDevicesInfo  Device info class
-     * @param holder        Holder to use
-     * @param noButtonShown Should the button be shown?
-     */
-    private void setContactSwitchRowData(DevicesInfo mDevicesInfo,
-                                         DataObjectHolder holder,
-                                         boolean noButtonShown) {
-        if (mDevicesInfo == null || holder == null)
+    private void bindCard(CardHolder holder, int position) {
+        if (filteredData == null || position >= filteredData.size())
             return;
-
-        ArrayList<String> statusOpen = new ArrayList<>();
-        statusOpen.add("open");
-
-        ArrayList<String> statusClosed = new ArrayList<>();
-        statusClosed.add("closed");
-
-        holder.isProtected = mDevicesInfo.isProtected();
-        if (holder.switch_name != null) {
-            holder.switch_name.setText(mDevicesInfo.getName());
+        int idx = filteredData.get(position).getIdx();
+        DeviceUiModel model = models.get(idx);
+        if (model == null) {
+            // a row without a model has nothing to show: log it and blank the card instead of keeping stale content
+            Log.e(TAG, "No UI model for device " + idx);
+            holder.card.clear();
+            return;
         }
-
-        String text = context.getString(R.string.last_update)
-                + ": "
-                + UsefulBits.getFormattedDate(context, mDevicesInfo.getLastUpdateDateTime().getTime());
-        if (holder.signal_level != null) {
-            holder.signal_level.setText(text);
-        }
-        if (holder.switch_battery_level != null) {
-            text = context.getString(R.string.status) + ": " + mDevicesInfo.getData();
-            holder.switch_battery_level.setText(text);
-        }
-
-        if (holder.buttonOn != null) {
-            if (!noButtonShown) {
-                holder.buttonOn.setVisibility(View.GONE);
-            } else {
-                holder.buttonOn.setTag(mDevicesInfo);
-                if (!UsefulBits.isEmpty(mDevicesInfo.getData())) {
-                    String status = mDevicesInfo.getData().toLowerCase();
-                    if (statusOpen.contains(status)) {
-                        holder.buttonOn.setText(context.getString(R.string.button_state_open));
-                    } else if (statusClosed.contains(status)) {
-                        holder.buttonOn.setText(context.getString(R.string.button_state_closed));
-                    } else {
-                        if (status.startsWith("off")) status = "off";
-                        holder.buttonOn.setText(status.toUpperCase());
-                    }
-                }
-                holder.buttonOn.setOnClickListener(v -> {
-                    String text1 = (String) ((Button) v).getText();
-                    handleOnButtonClick((DevicesInfo) v.getTag(), text1.equals(context.getString(R.string.button_state_on)));
-                });
-            }
-        }
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDevicesInfo), mDevicesInfo.getStatusBoolean());
-
-    }
-
-
-    /**
-     * Set the data for a push on/off device
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setPushOnOffSwitchRowData(DevicesInfo mDeviceInfo, DataObjectHolder holder, boolean action) {
-        holder.isProtected = mDeviceInfo.isProtected();
-        if (holder.switch_name != null)
-            holder.switch_name.setText(mDeviceInfo.getName());
-
-        String text = context.getString(R.string.last_update)
-                + ": "
-                + UsefulBits.getFormattedDate(context, mDeviceInfo.getLastUpdateDateTime().getTime());
-        if (holder.signal_level != null)
-            holder.signal_level.setText(text);
-
-        text = context.getString(R.string.status) + ": " +
-                mDeviceInfo.getData();
-        if (holder.switch_battery_level != null)
-            holder.switch_battery_level.setText(text);
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-
-        holder.buttonOn.setTag(mDeviceInfo);
-
-        if (action) {
-            holder.buttonOn.setText(context.getString(R.string.button_state_on));
-        } else {
-            holder.buttonOn.setText(context.getString(R.string.button_state_off));
-        }
-
-        holder.buttonOn.setOnClickListener(v -> {
-            try {
-                String text1 = (String) ((Button) v).getText();
-                handleOnButtonClick((DevicesInfo) v.getTag(), text1.equals(context.getString(R.string.button_state_on)));
-            } catch (Exception ignore) {
-            }
-        });
-
-        if (holder.buttonLog != null) {
-            holder.buttonLog.setTag(mDeviceInfo);
-
-            holder.buttonLog.setOnClickListener(v -> handleLogButtonClick((DevicesInfo) v.getTag()));
-        }
-    }
-
-    /**
-     * Set the data for blinds
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setBlindsRowData(final DevicesInfo mDeviceInfo,
-                                  DataObjectHolder holder) {
-
-        String text;
-        holder.isProtected = mDeviceInfo.isProtected();
-        holder.switch_name.setText(mDeviceInfo.getName());
-
-        if (holder.signal_level != null) {
-            text = context.getString(R.string.last_update)
-                    + ": "
-                    + UsefulBits.getFormattedDate(
-                    context,
-                    mDeviceInfo.getLastUpdateDateTime().getTime());
-            holder.signal_level.setText(text);
-        }
-
-        if (holder.switch_battery_level != null) {
-            text = context.getString(R.string.status) + ": " +
-                    mDeviceInfo.getData();
-            holder.switch_battery_level.setText(text);
-        }
-
-        holder.buttonUp.setTag(mDeviceInfo);
-        holder.buttonUp.setOnClickListener(view -> {
-            handleBlindsClick((DevicesInfo) view.getTag(), DomoticzValues.Device.Blind.Action.OPEN);
-        });
-
-        holder.buttonStop.setTag(mDeviceInfo);
-        holder.buttonStop.setOnClickListener(view -> {
-            handleBlindsClick((DevicesInfo) view.getTag(), DomoticzValues.Device.Blind.Action.STOP);
-        });
-
-        holder.buttonDown.setTag(mDeviceInfo);
-        holder.buttonDown.setOnClickListener(view -> {
-            handleBlindsClick((DevicesInfo) view.getTag(), DomoticzValues.Device.Blind.Action.CLOSE);
-        });
-
-        if (holder.dimmer.getVisibility() == View.VISIBLE) {
-            configureDimmerSlider(holder.dimmer, mDeviceInfo);
-            holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
-            holder.dimmer.clearOnSliderTouchListeners();
-            holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-                @Override
-                public void onStartTrackingTouch(@NonNull Slider slider) {
-                    previousDimmerValue = (Math.round(slider.getValue()));
-                }
-
-                @Override
-                public void onStopTrackingTouch(@NonNull Slider slider) {
-                    int progress = (Math.round(slider.getValue()));
-                    handleDimmerChange((DevicesInfo) slider.getTag(), progress, false);
-                    mDeviceInfo.setLevel(progress);
-                }
-            });
-        } else {
-            holder.dimmer.clearOnSliderTouchListeners();
-        }
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-
-    }
-
-    /**
-     * Set the data for a selector switch
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setSelectorRowData(final DevicesInfo mDeviceInfo,
-                                    final DataObjectHolder holder) {
-        String text;
-
-        holder.isProtected = mDeviceInfo.isProtected();
-        holder.switch_name.setText(mDeviceInfo.getName());
-
-        if (holder.signal_level != null) {
-            text = context.getString(R.string.last_update)
-                    + ": "
-                    + UsefulBits.getFormattedDate(context,
-                    mDeviceInfo.getLastUpdateDateTime().getTime());
-            holder.signal_level.setText(text);
-        }
-
-        int loadLevel = !mDeviceInfo.isLevelOffHidden() ? mDeviceInfo.getLevel() / 10 : (mDeviceInfo.getLevel() - 1) / 10;
-        final ArrayList<String> levelNames = mDeviceInfo.getLevelNames();
-        if (mDeviceInfo.isLevelOffHidden() && levelNames != null)
-            levelNames.remove(0);
-
-        if (holder.switch_battery_level != null) {
-            // Display the custom level name instead of raw status
-            String statusText = mDeviceInfo.getStatus();
-            if (levelNames != null && levelNames.size() > loadLevel && loadLevel >= 0) {
-                statusText = levelNames.get(loadLevel);
-            }
-            text = context.getString(R.string.status) + ": " + statusText;
-            holder.switch_battery_level.setText(text);
-        }
-
-        if (levelNames != null && levelNames.size() > loadLevel) {
-            ArrayAdapter<String> dataAdapter = new ArrayAdapter<>(context,
-                    android.R.layout.simple_spinner_item, levelNames);
-            dataAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            holder.spSelector.setAdapter(dataAdapter);
-            holder.spSelector.setSelection(loadLevel);
-        }
-
-        holder.spSelector.setTag(mDeviceInfo);
-        holder.spSelector.setId(mDeviceInfo.getIdx());
-        holder.spSelector.setVisibility(View.VISIBLE);
-        holder.spSelector.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> arg0, View arg1,
-                                       int arg2, long arg3) {
-                if ((holder.spSelector.getId()) == mDeviceInfo.getIdx()) {
-                    holder.spSelector.setId(mDeviceInfo.getIdx() * 3);
-                } else {
-                    String selValue = holder.spSelector.getItemAtPosition(arg2).toString();
-                    handleSelectorChange(mDeviceInfo, selValue, levelNames);
-                }
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> arg0) {
-            }
-        });
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-
-    }
-
-    /**
-     * Set the data for a dimmer
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setDimmerRowData(final DevicesInfo mDeviceInfo,
-                                  final DataObjectHolder holder,
-                                  final boolean isRGB) {
-        String text;
-
-        holder.isProtected = mDeviceInfo.isProtected();
-
-        if (holder.switch_name != null)
-            holder.switch_name.setText(mDeviceInfo.getName());
-
-        if (holder.signal_level != null) {
-            text = context.getString(R.string.last_update)
-                    + ": "
-                    + UsefulBits.getFormattedDate(context,
-                    mDeviceInfo.getLastUpdateDateTime().getTime());
-            holder.signal_level.setText(text);
-        }
-
-        if (holder.switch_battery_level != null) {
-            text = context.getString(R.string.status) + ": " +
-                    mDeviceInfo.getStatus();
-            holder.switch_battery_level.setText(text);
-        }
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-
-        holder.dimmerOnOffSwitch.setTag(mDeviceInfo);
-        holder.dimmerOnOffSwitch.setOnCheckedChangeListener(null);
-        holder.dimmerOnOffSwitch.setChecked(mDeviceInfo.getStatusBoolean());
-        holder.dimmerOnOffSwitch.setOnCheckedChangeListener((compoundButton, checked) -> {
-            handleOnOffSwitchClick((DevicesInfo) compoundButton.getTag(), checked);
-            mDeviceInfo.setStatusBoolean(checked);
-            if (checked) {
-                holder.dimmer.setVisibility(View.VISIBLE);
-                if (holder.dimmer.getValue() <= 10) {
-                    //dimmer turned on with default progress value
-                    holder.dimmer.setValue(20 > holder.dimmer.getValueTo() ? holder.dimmer.getValueTo() : 20);
-                }
-                if (isRGB)
-                    holder.buttonColor.setVisibility(View.VISIBLE);
-            } else {
-                holder.dimmer.setVisibility(View.GONE);
-                if (isRGB)
-                    holder.buttonColor.setVisibility(View.GONE);
-            }
-            DeviceIconBinder.setOn(holder.iconRow, checked);
-        });
-
-        configureDimmerSlider(holder.dimmer, mDeviceInfo);
-        holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
-        holder.dimmer.clearOnSliderTouchListeners();
-        holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-            @Override
-            public void onStartTrackingTouch(@NonNull Slider slider) {
-                previousDimmerValue = (Math.round(slider.getValue()));
-            }
-
-            @Override
-            public void onStopTrackingTouch(@NonNull Slider slider) {
-                int progress = (Math.round(slider.getValue()));
-                handleDimmerChange((DevicesInfo) slider.getTag(), progress, false);
-                mDeviceInfo.setLevel(progress);
-            }
-        });
-
-        if (!mDeviceInfo.getStatusBoolean()) {
-            holder.dimmer.setVisibility(View.GONE);
-            if (isRGB)
-                holder.buttonColor.setVisibility(View.GONE);
-        } else {
-            holder.dimmer.setVisibility(View.VISIBLE);
-            if (isRGB)
-                holder.buttonColor.setVisibility(View.VISIBLE);
-        }
-
-        if (holder.buttonLog != null) {
-            holder.buttonLog.setTag(mDeviceInfo);
-            holder.buttonLog.setOnClickListener(v -> handleLogButtonClick((DevicesInfo) v.getTag()));
-        }
-
-        if (isRGB && holder.buttonColor != null) {
-            holder.buttonColor.setTag(mDeviceInfo);
-            holder.buttonColor.setOnClickListener(v -> handleColorButtonClick((DevicesInfo) v.getTag()));
-        }
-    }
-
-    /**
-     * Set the data for a dimmer
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setDimmerOnOffButtonRowData(final DevicesInfo mDeviceInfo,
-                                             final DataObjectHolder holder,
-                                             final boolean isRGB) {
-        String text;
-        holder.isProtected = mDeviceInfo.isProtected();
-
-        if (holder.switch_name != null)
-            holder.switch_name.setText(mDeviceInfo.getName());
-
-        if (holder.signal_level != null && mDeviceInfo.getLastUpdateDateTime() != null) {
-            text = context.getString(R.string.last_update)
-                    + ": "
-                    + UsefulBits.getFormattedDate(context,
-                    mDeviceInfo.getLastUpdateDateTime().getTime());
-            holder.signal_level.setText(text);
-        }
-
-        if (holder.switch_battery_level != null) {
-            text = context.getString(R.string.status) + ": " +
-                    mDeviceInfo.getStatus();
-            holder.switch_battery_level.setText(text);
-        }
-
-        String percentage = calculateDimPercentage(
-                mDeviceInfo.getMaxDimLevel(), mDeviceInfo.getLevel());
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-
-        if (holder.buttonOn != null) {
-            holder.buttonOn.setTag(mDeviceInfo);
-            holder.buttonOn.setOnClickListener(v -> {
-                handleOnOffSwitchClick((DevicesInfo) v.getTag(), true);
-                DeviceIconBinder.setOn(holder.iconRow, true);
-                holder.dimmer.setVisibility(View.VISIBLE);
-                if (holder.dimmer.getValue() <= 10) {
-                    //dimmer turned on with default progress value
-                    holder.dimmer.setValue(20 > holder.dimmer.getValueTo() ? holder.dimmer.getValueTo() : 20);
-                }
-                if (isRGB)
-                    holder.buttonColor.setVisibility(View.VISIBLE);
-
-            });
-        }
-        if (holder.buttonOff != null) {
-            holder.buttonOff.setTag(mDeviceInfo);
-            holder.buttonOff.setOnClickListener(v -> {
-                handleOnOffSwitchClick((DevicesInfo) v.getTag(), false);
-                DeviceIconBinder.setOn(holder.iconRow, false);
-                holder.dimmer.setVisibility(View.GONE);
-                if (isRGB)
-                    holder.buttonColor.setVisibility(View.GONE);
-            });
-        }
-
-        configureDimmerSlider(holder.dimmer, mDeviceInfo);
-        holder.dimmer.setLabelFormatter(value -> (Math.round(value)) + "%");
-        holder.dimmer.clearOnSliderTouchListeners();
-        holder.dimmer.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-            @Override
-            public void onStartTrackingTouch(@NonNull Slider slider) {
-                previousDimmerValue = (Math.round(slider.getValue()));
-            }
-
-            @Override
-            public void onStopTrackingTouch(@NonNull Slider slider) {
-                int progress = (Math.round(slider.getValue()));
-                handleDimmerChange((DevicesInfo) slider.getTag(), progress, false);
-                mDeviceInfo.setLevel(progress);
-            }
-        });
-
-        if (!mDeviceInfo.getStatusBoolean()) {
-            holder.dimmer.setVisibility(View.GONE);
-            if (isRGB)
-                holder.buttonColor.setVisibility(View.GONE);
-        } else {
-            holder.dimmer.setVisibility(View.VISIBLE);
-            if (isRGB)
-                holder.buttonColor.setVisibility(View.VISIBLE);
-        }
-
-        if (holder.buttonLog != null) {
-            holder.buttonLog.setTag(mDeviceInfo);
-            holder.buttonLog.setOnClickListener(v -> handleLogButtonClick((DevicesInfo) v.getTag()));
-        }
-
-        if (isRGB && holder.buttonColor != null) {
-            holder.buttonColor.setTag(mDeviceInfo);
-            holder.buttonColor.setOnClickListener(v -> handleColorButtonClick((DevicesInfo) v.getTag()));
-        }
-    }
-
-    /**
-     * Set the data for temperature devices
-     *
-     * @param mDeviceInfo Device info
-     * @param holder      Holder to use
-     */
-    private void setModalSwitchRowData(DevicesInfo mDeviceInfo,
-                                       DataObjectHolder holder,
-                                       final int stateArrayRes,
-                                       final int stateNamesArrayRes,
-                                       final int[] stateIds) {
-
-        holder.switch_name.setText(mDeviceInfo.getName());
-
-        String text = context.getString(R.string.last_update) + ": " +
-                UsefulBits.getFormattedDate(context,
-                        mDeviceInfo.getLastUpdateDateTime().getTime());
-        holder.signal_level.setText(text);
-
-        text = context.getString(R.string.status) + ": " +
-                getStatus(stateArrayRes, stateNamesArrayRes, mDeviceInfo.getStatus());
-        holder.switch_battery_level.setText(text);
-
-        if (holder.buttonSetStatus != null) {
-            holder.buttonSetStatus.setTag(mDeviceInfo);
-            holder.buttonSetStatus.setOnClickListener(v -> {
-                //open state dialog
-                handleStateButtonClick((DevicesInfo) v.getTag(), stateNamesArrayRes, stateIds);
-            });
-        }
-
-        DeviceIconBinder.bind(holder.iconRow, DomoticzIcons.getDeviceIcon(mDeviceInfo), mDeviceInfo.getStatusBoolean());
-    }
-
-    /**
-     * Gets the status text
-     *
-     * @param statusArrayRes      Status array to use
-     * @param statusNamesArrayRes Status array of names to use
-     * @param text                Text to find
-     * @return Returns the status text
-     */
-    private String getStatus(int statusArrayRes, int statusNamesArrayRes, String text) {
-        Resources res = context.getResources();
-        String[] states = res.getStringArray(statusArrayRes);
-        String[] stateNames = res.getStringArray(statusNamesArrayRes);
-
-        int length = states.length;
-        for (int i = 0; i < length; i++) {
-            if (states[i].equals(text))
-                return stateNames[i];
-        }
-        return text;
-    }
-
-    private void handleColorButtonClick(DevicesInfo device) {
-        listener.onColorButtonClick(device);
-    }
-
-    public void handleThermostatClick(DevicesInfo device) {
-        listener.onThermostatClick(device);
-    }
-
-    public void handleSetTemperatureClick(DevicesInfo device) {
-        listener.onSetTemperatureClick(device);
-    }
-
-    private void handleOnOffSwitchClick(DevicesInfo device, boolean action) {
-        listener.onSwitchClick(device, action);
-    }
-
-    private void handleSecurityPanel(DevicesInfo device) {
-        listener.onSecurityPanelButtonClick(device);
-    }
-
-    private void handleOnButtonClick(DevicesInfo device, boolean action) {
-        listener.onButtonClick(device, action);
-    }
-
-    private void handleBlindsClick(DevicesInfo device, int action) {
-        listener.onBlindClick(device, action);
-    }
-
-    private void handleDimmerChange(DevicesInfo device, final int value, boolean selector) {
-        listener.onDimmerChange(device, value > 100 ? 100 : value, selector);
-    }
-
-    private void handleStateButtonClick(DevicesInfo device, int itemsRes, int[] itemIds) {
-        listener.onStateButtonClick(device, itemsRes, itemIds);
-    }
-
-    private void handleSelectorChange(DevicesInfo device, String levelName, ArrayList<String> levelNames) {
-        if (device != null) {
-            for (int i = 0; i < levelNames.size(); i++) {
-                if (levelNames.get(i).equals(levelName)) {
-                    listener.onSelectorChange(device, device.isLevelOffHidden() ? (i * 10) : (i * 10) - 10);
-                }
-            }
-        }
-    }
-
-    private void handleLogButtonClick(DevicesInfo device) {
-        listener.onLogButtonClick(device);
-    }
-
-    private String calculateDimPercentage(float maxDimLevel, float level) {
-        float percentage = (level / maxDimLevel) * 100;
-        return String.format("%.0f", percentage) + "%";
-    }
-
-    private int getEvohomeStateIconResource(String stateName) {
-        if (stateName == null) return 0;
-        TypedArray icons = context.getResources().obtainTypedArray(R.array.evohome_zone_state_icons);
-        String[] states = context.getResources().getStringArray(R.array.evohome_state_names);
-        int i = 0;
-        int iconRes = 0;
-        for (String state : states) {
-            if (stateName.equals(state)) {
-                iconRes = icons.getResourceId(i, 0);
-                break;
-            }
-            i++;
-        }
-
-        icons.recycle();
-        return iconRes;
-    }
-
-    public void setButtons(DataObjectHolder holder, int button) {
-        holder.itemView.setVisibility(View.VISIBLE);
-        if (holder.contentWrapper != null)
-            holder.contentWrapper.setVisibility(View.VISIBLE);
-        if (holder.dimmerOnOffSwitch != null) {
-            holder.dimmerOnOffSwitch.setVisibility(View.GONE);
-        }
-        if (holder.dimmer != null) {
-            holder.dimmer.setVisibility(View.GONE);
-        }
-        if (holder.buttonColor != null) {
-            holder.buttonColor.setVisibility(View.GONE);
-        }
-        if (holder.spSelector != null) {
-            holder.spSelector.setVisibility(View.GONE);
-        }
-        if (holder.buttonLog != null) {
-            holder.buttonLog.setVisibility(View.VISIBLE);
-        }
-        if (holder.buttonNotifications != null) {
-            holder.buttonNotifications.setVisibility(View.VISIBLE);
-        }
-        if (holder.buttonTimer != null) {
-            holder.buttonTimer.setVisibility(View.VISIBLE);
-        }
-        if (holder.buttonUp != null) {
-            holder.buttonUp.setVisibility(View.GONE);
-        }
-        if (holder.buttonStop != null) {
-            holder.buttonStop.setVisibility(View.GONE);
-        }
-        if (holder.buttonDown != null) {
-            holder.buttonDown.setVisibility(View.GONE);
-        }
-        if (holder.buttonSet != null) {
-            holder.buttonSet.setVisibility(View.GONE);
-        }
-        if (holder.buttonSetStatus != null) {
-            holder.buttonSetStatus.setVisibility(View.GONE);
-        }
-        if (holder.buttonOff != null) {
-            holder.buttonOff.setText(context.getString(R.string.button_state_off));
-            holder.buttonOff.setVisibility(View.GONE);
-        }
-        if (holder.buttonOn != null) {
-            holder.buttonOn.setText(context.getString(R.string.button_state_on));
-            holder.buttonOn.setVisibility(View.GONE);
-        }
-        if (holder.onOffSwitch != null) {
-            holder.onOffSwitch.setVisibility(View.GONE);
-        }
-
-        switch (button) {
-            case Buttons.SWITCH:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.onOffSwitch != null)
-                    holder.onOffSwitch.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.BUTTONS:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonOn != null)
-                    holder.buttonOn.setVisibility(View.VISIBLE);
-                if (holder.buttonOff != null)
-                    holder.buttonOff.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.SET:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonSet != null)
-                    holder.buttonSet.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.MODAL:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonSetStatus != null)
-                    holder.buttonSetStatus.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.BUTTON_ON:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonOn != null)
-                    holder.buttonOn.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.BUTTON_OFF:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonOff != null)
-                    holder.buttonOff.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.BLINDS:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonDown != null)
-                    holder.buttonDown.setVisibility(View.VISIBLE);
-                if (holder.buttonUp != null)
-                    holder.buttonUp.setVisibility(View.VISIBLE);
-                if (holder.buttonStop != null)
-                    holder.buttonStop.setVisibility(View.VISIBLE);
-                if (holder.dimmer != null)
-                    holder.dimmer.setVisibility(View.GONE);
-                break;
-            case Buttons.BLINDS_NOSTOP:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonDown != null)
-                    holder.buttonDown.setVisibility(View.VISIBLE);
-                if (holder.buttonUp != null)
-                    holder.buttonUp.setVisibility(View.VISIBLE);
-                if (holder.dimmer != null)
-                    holder.dimmer.setVisibility(View.GONE);
-                break;
-            case Buttons.BLINDS_DIMMER:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonDown != null)
-                    holder.buttonDown.setVisibility(View.VISIBLE);
-                if (holder.buttonUp != null)
-                    holder.buttonUp.setVisibility(View.VISIBLE);
-                if (holder.buttonStop != null)
-                    holder.buttonStop.setVisibility(View.VISIBLE);
-                if (holder.dimmer != null)
-                    holder.dimmer.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.BLINDS_DIMMER_NOSTOP:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonDown != null)
-                    holder.buttonDown.setVisibility(View.VISIBLE);
-                if (holder.buttonUp != null)
-                    holder.buttonUp.setVisibility(View.VISIBLE);
-                if (holder.dimmer != null)
-                    holder.dimmer.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.DIMMER_RGB:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.dimmerOnOffSwitch != null)
-                    holder.dimmerOnOffSwitch.setVisibility(View.VISIBLE);
-                if (holder.dimmer != null)
-                    holder.dimmer.setVisibility(View.VISIBLE);
-                if (holder.buttonColor != null)
-                    holder.buttonColor.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.DIMMER:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.dimmerOnOffSwitch != null)
-                    holder.dimmerOnOffSwitch.setVisibility(View.VISIBLE);
-                if (holder.dimmer != null)
-                    holder.dimmer.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.DIMMER_BUTTONS:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonOn != null)
-                    holder.buttonOn.setVisibility(View.VISIBLE);
-                if (holder.buttonOff != null)
-                    holder.buttonOff.setVisibility(View.VISIBLE);
-                if (holder.dimmer != null)
-                    holder.dimmer.setVisibility(View.VISIBLE);
-                break;
-            case Buttons.SELECTOR:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.spSelector != null)
-                    holder.spSelector.setVisibility(View.VISIBLE);
-                if (holder.dimmerOnOffSwitch != null)
-                    holder.dimmerOnOffSwitch.setVisibility(View.GONE);
-                break;
-            case Buttons.SELECTOR_BUTTONS:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                if (holder.buttonOn != null)
-                    holder.buttonOn.setVisibility(View.GONE);
-                if (holder.buttonOff != null)
-                    holder.buttonOff.setVisibility(View.GONE);
-                if (holder.spSelector != null)
-                    holder.spSelector.setVisibility(View.VISIBLE);
-                break;
-            default:
-                if (holder.contentWrapper != null)
-                    holder.contentWrapper.setVisibility(View.VISIBLE);
-                holder.switch_battery_level.setVisibility(View.VISIBLE);
-                break;
-        }
+        holder.card.bind(model, holder, dragEnabled);
     }
 
     @Override
@@ -1565,18 +444,15 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         return RecyclerView.NO_ID;
     }
 
-    private void handleTimerButtonClick(DevicesInfo devices) {
-        listener.onTimerButtonClick(devices);
-    }
-
-    private void handleNotificationButtonClick(DevicesInfo devices) {
-        listener.onNotificationButtonClick(devices);
-    }
-
     @Override
     public boolean onItemMove(int fromPosition, int toPosition) {
         swap(fromPosition, toPosition);
-        return false;
+        return true;
+    }
+
+    @Override
+    public void onItemDismiss(int position, int direction) {
+        remove(position);
     }
 
     private void remove(int position) {
@@ -1605,85 +481,11 @@ public class SwitchesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         mCustomSorting = AdSlot.sortIds(filteredData, d -> d.getIdx());
     }
 
-    @Override
-    public void onItemDismiss(int position, int direction) {
-        remove(position);
-    }
-
+    /**
+     * Still referenced by the DashboardAdapter (setButtons); goes away with the dashboard migration.
+     */
     interface Buttons {
         int NOTHING = 0;
-        int SWITCH = 1;
-        int SET = 2;
-        int BUTTONS = 3;
-        int BLINDS = 4;
-        int BLINDS_NOSTOP = 9;
-        int BLINDS_DIMMER = 15;
-        int BLINDS_DIMMER_NOSTOP = 16;
-        int DIMMER = 5;
-        int DIMMER_RGB = 6;
-        int BUTTON_ON = 7;
-        int BUTTON_OFF = 8;
-        int MODAL = 10;
-        int DIMMER_BUTTONS = 11;
-        int SELECTOR = 12;
-        int SELECTOR_BUTTONS = 13;
-        int CLOCK = 14;
-    }
-
-    public static class DataObjectHolder extends RecyclerView.ViewHolder {
-        TextView switch_name, signal_level, switch_status, switch_battery_level;
-        MaterialSwitch onOffSwitch, dimmerOnOffSwitch;
-        ImageView buttonUp, buttonDown, buttonStop;
-        Button buttonOn, buttonColor, buttonSetStatus, buttonSet, buttonOff;
-        Chip buttonLog, buttonTimer, buttonNotifications;
-        Boolean isProtected;
-        LikeButton likeButton;
-        ImageView iconRow, iconMode, full_screen_icon;
-        Slider dimmer;
-        Spinner spSelector;
-        LinearLayout extraPanel, row_wrapper;
-        ImageView infoIcon;
-        ImageView dummyImg;
-        RelativeLayout contentWrapper;
-
-        public DataObjectHolder(View itemView) {
-            super(itemView);
-
-            contentWrapper = itemView.findViewById(R.id.contentWrapper);
-            buttonOn = itemView.findViewById(R.id.on_button);
-            buttonOff = itemView.findViewById(R.id.off_button);
-            buttonSetStatus = itemView.findViewById(R.id.set_button);
-            dummyImg = itemView.findViewById(R.id.dummyImg);
-
-            row_wrapper = itemView.findViewById(R.id.row_wrapper);
-            onOffSwitch = itemView.findViewById(R.id.switch_button);
-            signal_level = itemView.findViewById(R.id.switch_signal_level);
-            iconRow = itemView.findViewById(R.id.rowIcon);
-            switch_name = itemView.findViewById(R.id.switch_name);
-            switch_battery_level = itemView.findViewById(R.id.switch_battery_level);
-            full_screen_icon = itemView.findViewById(R.id.full_screen_icon);
-
-            dimmerOnOffSwitch = itemView.findViewById(R.id.switch_dimmer_switch);
-            dimmer = itemView.findViewById(R.id.switch_dimmer);
-            spSelector = itemView.findViewById(R.id.spSelector);
-            buttonColor = itemView.findViewById(R.id.color_button);
-            buttonLog = itemView.findViewById(R.id.log_button);
-            buttonTimer = itemView.findViewById(R.id.timer_button);
-            buttonUp = itemView.findViewById(R.id.switch_button_up);
-            buttonNotifications = itemView.findViewById(R.id.notifications_button);
-            buttonStop = itemView.findViewById(R.id.switch_button_stop);
-            buttonDown = itemView.findViewById(R.id.switch_button_down);
-            buttonSet = itemView.findViewById(R.id.set_button);
-            infoIcon = itemView.findViewById(R.id.widget_info_icon);
-            likeButton = itemView.findViewById(R.id.fav_button);
-            if (buttonLog != null)
-                buttonLog.setVisibility(View.GONE);
-            if (buttonTimer != null)
-                buttonTimer.setVisibility(View.GONE);
-            extraPanel = itemView.findViewById(R.id.extra_panel);
-            if (extraPanel != null)
-                extraPanel.setVisibility(View.GONE);
-        }
     }
 
     /**
