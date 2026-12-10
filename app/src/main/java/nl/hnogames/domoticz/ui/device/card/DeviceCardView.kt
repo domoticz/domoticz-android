@@ -37,6 +37,7 @@ import nl.hnogames.domoticz.ui.device.DeviceColors
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.Level
 import nl.hnogames.domoticz.ui.device.card.controls.ControlBinders
 import nl.hnogames.domoticz.ui.device.resolve
 import nl.hnogames.domoticz.utils.DeviceIconBinder
@@ -293,7 +294,7 @@ class DeviceCardView @JvmOverloads constructor(
                         callbacks?.onLevel(m, raw)
                     } else {
                         // nothing to send: do not leave the dragged value shown
-                        setFillFraction(pendingRaw?.let { it.toFloat() / level.max } ?: state?.fillFraction ?: 0f, true)
+                        restoreFill(level)
                     }
                     return true
                 }
@@ -303,7 +304,7 @@ class DeviceCardView @JvmOverloads constructor(
                 if (dragging) {
                     dragging = false
                     tracker.cancel()
-                    setFillFraction(pendingRaw?.let { it.toFloat() / level.max } ?: state?.fillFraction ?: 0f, true)
+                    restoreFill(level)
                     return true
                 }
                 tracker.cancel()
@@ -331,11 +332,23 @@ class DeviceCardView @JvmOverloads constructor(
         (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isEnabled == true
 
     override fun onDetachedFromWindow() {
+        if (dragging) {
+            // a recycled card must not keep the dragged value shown: back to the pending or bound level
+            dragging = false
+            model?.level?.let { restoreFill(it, animate = false) }
+        }
         dragging = false
         tracker.cancel()
         // the user's last step is not lost when the card scrolls away within the idle time
         debouncer.flush()
         super.onDetachedFromWindow()
+    }
+
+    /** Shows the pending level, or else the bound one, after a drag that sends nothing. */
+    private fun restoreFill(level: Level, animate: Boolean = true) {
+        val pending = pendingRaw
+        val fraction = if (pending != null) LevelFillMath.clamp(pending.toFloat() / level.max) else state?.fillFraction ?: 0f
+        setFillFraction(fraction, animate)
     }
 
     private fun currentRaw(): Int = pendingRaw ?: model?.level?.raw ?: 0

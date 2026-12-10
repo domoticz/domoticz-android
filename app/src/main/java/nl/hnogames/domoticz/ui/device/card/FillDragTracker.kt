@@ -116,12 +116,13 @@ class FillDragTracker(private val touchSlop: Float) {
         fun stepDirection(rightKey: Boolean, rtl: Boolean): Int = if (rightKey != rtl) 1 else -1
 
         /**
-         * [raw] moved by one step in [direction] (+1 or -1), kept within 0..[max] (as the fill is raw / max, so a
-         * MaxDimLevel above 100 can reach full); the level callback caps what is sent at [MAX_SENT_LEVEL].
+         * [raw] moved by one step in [direction] (+1 or -1), kept within 0..min([max], [MAX_SENT_LEVEL]): what is sent
+         * is capped at [MAX_SENT_LEVEL] (the wire format of the old slider, which sent the raw level), so a step never
+         * goes beyond what can be sent and the card never shows a level that was not set.
          */
         @JvmStatic
         fun stepped(raw: Int, direction: Int, max: Int): Int =
-            (raw + direction * stepRaw(max)).coerceIn(0, effectiveMax(max))
+            (raw + direction * stepRaw(max)).coerceIn(0, min(MAX_SENT_LEVEL, effectiveMax(max)))
 
         /** One 10% step on the device scale, at least 1. */
         @JvmStatic

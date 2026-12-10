@@ -161,6 +161,8 @@ class DeviceCardStateTest {
         assertEquals(0.05f, fill(5).fillFraction, 0.0001f)
         assertEquals(0.1f, fill(10).fillFraction, 0.0001f)
         assertEquals(0f, fill(0).fillFraction, 0f)
+        // an off device shows no fill, whatever its remembered level
+        assertEquals(0f, fill(50, status = "Off").fillFraction, 0f)
         assertEquals(7f / 15f, fill(7, max = 15).fillFraction, 0.0001f)
         assertEquals(StateText.Percent(5), fill(5).stateText)
         val blinds = state(m.fromDevice(device(switchTypeVal = 13, status = "Open") { put("LevelInt", 5); put("MaxDimLevel", 100) }))

@@ -20,10 +20,8 @@ object SwitchBinder : ControlBinder<DeviceControl.Switch> {
         // a checked listener, not a click listener: a thumb drag commits through setChecked() without a click.
         // The bound state is applied with the listener muted so that can never send anything.
         holder.checked = control.checked
-        holder.send = null
         apply(toggle, holder)
         toggle.contentDescription = model.name
-        holder.send = send
         toggle.setOnCheckedChangeListener { _, isChecked ->
             if (holder.muted) return@setOnCheckedChangeListener
             send(control, if (isChecked) DeviceCardCallbacks.ARG_ON else DeviceCardCallbacks.ARG_OFF)
@@ -37,7 +35,6 @@ object SwitchBinder : ControlBinder<DeviceControl.Switch> {
     private class Holder {
         var muted = false
         var checked = false
-        var send: ((DeviceControl, Int) -> Unit)? = null
     }
 
     private fun apply(toggle: MaterialSwitch, holder: Holder) {
