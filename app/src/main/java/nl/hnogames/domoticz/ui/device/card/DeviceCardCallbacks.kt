@@ -27,6 +27,9 @@ interface DeviceCardCallbacks {
      */
     fun onLevel(m: DeviceUiModel, raw: Int) {}
 
+    /** Tap on the camera snapshot of the card. Does nothing by default. */
+    fun onSnapshot(m: DeviceUiModel) {}
+
     companion object {
         const val ARG_OFF = 0
         const val ARG_ON = 1

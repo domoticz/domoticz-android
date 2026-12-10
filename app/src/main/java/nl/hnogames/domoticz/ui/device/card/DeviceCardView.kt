@@ -57,6 +57,7 @@ class DeviceCardView @JvmOverloads constructor(
 
     private lateinit var fillView: LevelFillView
     private lateinit var content: ConstraintLayout
+    private lateinit var snapshotView: ImageView
     private lateinit var iconCell: FrameLayout
     private lateinit var icon: ImageView
     private lateinit var nameView: TextView
@@ -142,6 +143,7 @@ class DeviceCardView @JvmOverloads constructor(
         super.onFinishInflate()
         fillView = findViewById(R.id.dz_fill)
         content = findViewById(R.id.dz_content)
+        snapshotView = findViewById(R.id.dz_snapshot)
         iconCell = findViewById(R.id.dz_icon_cell)
         icon = findViewById(R.id.dz_icon)
         nameView = findViewById(R.id.dz_name)
@@ -179,6 +181,15 @@ class DeviceCardView @JvmOverloads constructor(
         setOnClickListener { model?.let { m -> callbacks?.onBody(m) } }
     }
 
+    /**
+     * The image view of the camera snapshot. Visible only while the bound model has a [DeviceUiModel.cameraIdx]; the
+     * owner loads the picture into it and cancels that load when the card is recycled.
+     */
+    val snapshot: ImageView get() = snapshotView
+
+    /** Whether the page shows camera snapshots; a card of a page that does not keeps the Camera menu item only. */
+    var snapshotEnabled = true
+
     /** Shows [model]. Re-binding the same [DeviceKey] animates the level fill, a different key jumps. */
     fun bind(model: DeviceUiModel, cb: DeviceCardCallbacks, dragEnabled: Boolean) {
         val prevKey: DeviceKey? = this.model?.key
@@ -202,6 +213,9 @@ class DeviceCardView @JvmOverloads constructor(
         badgeStar.visibility = visible(s.showFavorite)
         badgeBattery.visibility = visible(s.showLowBattery)
         bindIcon(model, s)
+        // another device on a recycled card must not show the picture of the previous one while its own loads
+        if (prevKey != model.key) snapshotView.setImageDrawable(null)
+        bindSnapshot(model)
         bindControls(model)
         bindFill(model, s, prevKey)
         bindInteraction(model, s)
@@ -235,6 +249,10 @@ class DeviceCardView @JvmOverloads constructor(
         isLongClickable = false
         isClickable = false
         icon.setImageDrawable(null)
+        snapshotView.setImageDrawable(null)
+        snapshotView.visibility = View.GONE
+        snapshotView.setOnClickListener(null)
+        snapshotView.isClickable = false
         cellBackground.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
         iconCell.visibility = View.GONE
         overflowButton.visibility = View.GONE
@@ -365,6 +383,19 @@ class DeviceCardView @JvmOverloads constructor(
         setFillFraction(LevelFillMath.clamp(raw.toFloat() / level.max), true)
         ViewCompat.setStateDescription(this, context.getString(R.string.percent_state, LevelFillMath.percent(raw, level.max)))
         debouncer.submit(raw)
+    }
+
+    /** The snapshot area is shown, and tappable, only for a model with a camera; clear() takes the listener off again. */
+    private fun bindSnapshot(model: DeviceUiModel) {
+        if (model.cameraIdx != null && snapshotEnabled) {
+            snapshotView.visibility = View.VISIBLE
+            snapshotView.setOnClickListener { this.model?.let { m -> callbacks?.onSnapshot(m) } }
+        } else {
+            snapshotView.visibility = View.GONE
+            snapshotView.setOnClickListener(null)
+            snapshotView.isClickable = false
+            snapshotView.setImageDrawable(null)
+        }
     }
 
     private fun bindMeta(s: DeviceCardState) {

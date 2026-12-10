@@ -285,6 +285,18 @@ class DeviceCardActionsTest {
     }
 
     @Test
+    fun snapshotTapRoutesToTheCameraOfTheDevice() {
+        val model = toggle().copy(cameraIdx = 5)
+        assertEquals(DeviceCommand(Kind.CAMERA, 3, 5), route(model, DeviceCardEvent.Snapshot))
+        assertEquals(DeviceCommand(Kind.CAMERA, 3, 0), route(model.copy(cameraIdx = 0), DeviceCardEvent.Snapshot))
+    }
+
+    @Test
+    fun snapshotTapWithoutACameraDoesNothing() {
+        assertEquals(DeviceCommand.NONE, route(toggle().copy(cameraIdx = null), DeviceCardEvent.Snapshot))
+    }
+
+    @Test
     fun cameraIdxZeroIsACamera() {
         val model = mapper(MapperConfig(showCameras = true)).fromDevice(device { put("UsedByCamera", true); put("CameraIdx", "0") })
         assertEquals(DeviceCommand(Kind.CAMERA, model.key.idx, 0), route(model, DeviceCardEvent.Menu(DeviceMenuItem.CAMERA)))

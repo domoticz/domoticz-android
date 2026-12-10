@@ -18,6 +18,9 @@ sealed interface DeviceCardEvent {
     data class Level(val raw: Int) : DeviceCardEvent
 
     data class Menu(val item: DeviceMenuItem) : DeviceCardEvent
+
+    /** The camera snapshot area of the card was tapped. */
+    data object Snapshot : DeviceCardEvent
 }
 
 /**
@@ -62,6 +65,7 @@ object DeviceCardActions {
                 if (model.level == null) DeviceCommand.NONE
                 else DeviceCommand(DeviceCommand.Kind.DIMMER, idx, event.raw.coerceIn(0, MAX_SENT_LEVEL))
             is DeviceCardEvent.Menu -> menu(model, event.item)
+            DeviceCardEvent.Snapshot -> model.cameraIdx?.let { DeviceCommand(DeviceCommand.Kind.CAMERA, idx, it) } ?: DeviceCommand.NONE
         }
     }
 

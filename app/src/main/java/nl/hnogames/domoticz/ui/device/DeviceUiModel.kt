@@ -118,7 +118,7 @@ data class DeviceUiModel(
     val meta: Meta,
     val hasTimers: Boolean,
     val hasNotifications: Boolean,
-    /** Camera to show as the card background; null unless cameras are enabled and the device has one. */
+    /** Idx of the camera linked to the device; set only on a page that shows cameras (see MapperConfig.showCameras). It gives the card its snapshot area and the Camera menu item. */
     val cameraIdx: Int?,
     /** Raw evohome zone state ("Auto", "PermanentOverride", ...) for evohome heating zones. */
     val evohomeZoneState: String?,

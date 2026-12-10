@@ -12,6 +12,15 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.gms.ads.nativead.NativeAd;
 
+import android.graphics.drawable.Drawable;
+import android.widget.ImageView;
+
+import com.squareup.picasso.Callback;
+import com.squareup.picasso.MemoryPolicy;
+import com.squareup.picasso.NetworkPolicy;
+import com.squareup.picasso.Picasso;
+import com.squareup.picasso.RequestCreator;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -19,6 +28,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.utils.CameraUtil;
+import nl.hnogames.domoticz.utils.PicassoUtil;
+import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.ads.AdVisibility;
 import nl.hnogames.domoticz.ads.NativeAdSlot;
@@ -83,23 +96,30 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private RecyclerView recyclerView;
     private NativeAdSlot<NativeAd> adSlot;
     private boolean destroyed = false;
+    /** Whether the cards show the camera snapshot of a device with a linked camera (Dashboard and Plan; not Switches). */
+    private final boolean showSnapshots;
+    private Domoticz domoticz;
+    private Picasso picasso;
 
     /**
      * A subclass calls {@link #setData} at the end of its constructor, once its custom sorting is available.
      *
      * @param sortName     name under which the custom sort order is saved
      * @param headerOffset number of header rows in front of the list (0 for none)
+     * @param showSnapshots whether a device with a linked camera shows its snapshot on the card, if the preference allows
      */
     protected DeviceCardListAdapter(Context context,
                                     ServerUtil serverUtil,
                                     switchesClickListener listener,
                                     String sortName,
-                                    int headerOffset) {
+                                    int headerOffset,
+                                    boolean showSnapshots) {
         super();
         setHasStableIds(true);
         this.context = context;
         this.sortName = sortName;
         this.headerOffset = headerOffset;
+        this.showSnapshots = showSnapshots;
         mSharedPrefs = new SharedPrefUtil(context);
         ConfigInfo configInfo = serverUtil.getActiveServer().getConfigInfo(context);
         this.mapper = new DeviceUiMapper(new MapperConfig(
@@ -115,6 +135,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     protected abstract void setCustomSorting(List<String> sorting);
 
     public void setData(ArrayList<DevicesInfo> data) {
+
         if (this.filteredData != null)
             SaveSorting();
         ArrayList<DevicesInfo> sortedData = SortData(data);
@@ -327,6 +348,11 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         }
 
         @Override
+        public void onSnapshot(DeviceUiModel m) {
+            send(DeviceCardEvent.Snapshot.INSTANCE);
+        }
+
+        @Override
         public void onLevel(DeviceUiModel m, int raw) {
             // A level that was still pending is flushed when the card is rebound or detached, at which point this
             // holder may already show another device (or none): the device comes from the model the card reports,
@@ -437,10 +463,60 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (model == null) {
             // a row without a model has nothing to show: log it and blank the card instead of keeping stale content
             Log.e(TAG, "No UI model for device " + key);
+            cancelSnapshot(holder.card.getSnapshot());
             holder.card.clear();
             return;
         }
+        holder.card.setSnapshotEnabled(showSnapshots);
         holder.card.bind(model, holder, dragEnabled);
+        if (showSnapshots && model.getCameraIdx() != null)
+            loadSnapshot(holder.card.getSnapshot(), model.getCameraIdx());
+        else
+            cancelSnapshot(holder.card.getSnapshot());
+    }
+
+    private void cancelSnapshot(ImageView view) {
+        if (picasso != null)
+            picasso.cancelRequest(view);
+    }
+
+    /** Loads the snapshot of camera {@code cameraIdx} into {@code view}: the cached picture first, then a fresh one. */
+    private void loadSnapshot(final ImageView view, int cameraIdx) {
+        if (destroyed)
+            return;
+        if (picasso == null) {
+            domoticz = StaticHelper.getDomoticz(context);
+            picasso = new PicassoUtil().getPicasso(context,
+                    domoticz.getSessionUtil().getSessionCookie(),
+                    domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
+                    domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD));
+        }
+        final String imageUrl = domoticz.getSnapshotUrl(cameraIdx);
+        Drawable cache = CameraUtil.getDrawable(imageUrl);
+        Callback callback = new Callback() {
+            @Override
+            public void onSuccess() {
+                CameraUtil.setDrawable(imageUrl, view.getDrawable());
+            }
+
+            @Override
+            public void onError(Exception e) {
+                // keep the cached picture, if any
+            }
+        };
+        RequestCreator request = picasso.load(imageUrl).noFade()
+                .networkPolicy(NetworkPolicy.NO_CACHE, NetworkPolicy.NO_STORE);
+        if (cache == null)
+            request.noPlaceholder().into(view, callback);
+        else
+            request.memoryPolicy(MemoryPolicy.NO_CACHE).placeholder(cache).into(view, callback);
+    }
+
+    @Override
+    public void onViewRecycled(RecyclerView.ViewHolder holder) {
+        if (holder instanceof CardHolder)
+            cancelSnapshot(((CardHolder) holder).card.getSnapshot());
+        super.onViewRecycled(holder);
     }
 
     @Override
