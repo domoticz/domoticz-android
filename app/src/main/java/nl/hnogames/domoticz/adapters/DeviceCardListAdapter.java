@@ -96,8 +96,6 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private RecyclerView recyclerView;
     private NativeAdSlot<NativeAd> adSlot;
     private boolean destroyed = false;
-    /** Whether the cards show the camera snapshot of a device with a linked camera (Dashboard and Plan; not Switches). */
-    private final boolean showSnapshots;
     private Domoticz domoticz;
     private Picasso picasso;
 
@@ -106,20 +104,17 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
      *
      * @param sortName     name under which the custom sort order is saved
      * @param headerOffset number of header rows in front of the list (0 for none)
-     * @param showSnapshots whether a device with a linked camera shows its snapshot on the card, if the preference allows
      */
     protected DeviceCardListAdapter(Context context,
                                     ServerUtil serverUtil,
                                     switchesClickListener listener,
                                     String sortName,
-                                    int headerOffset,
-                                    boolean showSnapshots) {
+                                    int headerOffset) {
         super();
         setHasStableIds(true);
         this.context = context;
         this.sortName = sortName;
         this.headerOffset = headerOffset;
-        this.showSnapshots = showSnapshots;
         mSharedPrefs = new SharedPrefUtil(context);
         ConfigInfo configInfo = serverUtil.getActiveServer().getConfigInfo(context);
         this.mapper = new DeviceUiMapper(new MapperConfig(
@@ -469,9 +464,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             holder.card.clear();
             return;
         }
-        holder.card.setSnapshotEnabled(showSnapshots);
         holder.card.bind(model, holder, dragEnabled);
-        if (showSnapshots && model.getCameraIdx() != null)
+        if (model.getCameraIdx() != null)
             loadSnapshot(holder.card.getSnapshot(), model.getCameraIdx());
         else
             cancelSnapshot(holder.card.getSnapshot());

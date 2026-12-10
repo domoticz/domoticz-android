@@ -26,7 +26,7 @@ public class DashboardAdapter extends DeviceCardListAdapter {
                             ServerUtil serverUtil,
                             ArrayList<DevicesInfo> data,
                             switchesClickListener listener) {
-        super(context, serverUtil, listener, "dashboard", 1, true);
+        super(context, serverUtil, listener, "dashboard", 1);
         if (mCustomSorting == null)
             mCustomSorting = mSharedPrefs.getSortingList("dashboard");
         setData(data);

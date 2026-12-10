@@ -19,7 +19,7 @@ public class SwitchesAdapter extends DeviceCardListAdapter {
                            ServerUtil serverUtil,
                            ArrayList<DevicesInfo> data,
                            switchesClickListener listener) {
-        super(context, serverUtil, listener, "switches", 0, false);
+        super(context, serverUtil, listener, "switches", 0);
         if (mCustomSorting == null)
             mCustomSorting = mSharedPrefs.getSortingList("switches");
         setData(data);
