@@ -131,6 +131,13 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     }
 
     @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // a new Dashboard loads fresh anyway; without this its first onResume would fetch a second time
+        stale = false;
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         if (stale && getView() != null && !busy)
@@ -343,6 +350,9 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             this.Filter(filter);
             busy = false;
             super.showSpinner(false);
+            // a favourite changed on another screen while this fetch ran: its answer may predate the change
+            if (stale && getView() != null)
+                processDashboard();
         }
     }
 
