@@ -126,5 +126,5 @@ object DeviceCardActions {
     @JvmStatic
     fun rows(model: DeviceUiModel): List<MenuRow> = menu(model).map { DeviceMenu.row(it, model.isFavorite) }
 
-    private const val SELECTOR_OFFSET = 10
+    const val SELECTOR_OFFSET = 10
 }

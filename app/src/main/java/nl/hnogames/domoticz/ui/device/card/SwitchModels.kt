@@ -1,0 +1,87 @@
+package nl.hnogames.domoticz.ui.device.card
+
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ads.AdSlot
+import nl.hnogames.domoticz.ui.device.CellState
+import nl.hnogames.domoticz.ui.device.DeviceControl
+import nl.hnogames.domoticz.ui.device.DeviceFamily
+import nl.hnogames.domoticz.ui.device.DeviceUiMapper
+import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.Level
+import nl.hnogames.domoticz.ui.device.UiText
+import nl.hnogames.domoticzapi.Containers.DevicesInfo
+
+/**
+ * Builds the card models of the switches screen, keyed by idx, and changes a model at once for a command that was
+ * just sent ("optimistic"). The adapter puts the real state back with [DeviceUiMapper] when the send ends, so none of
+ * this is ever kept longer than one round trip.
+ */
+object SwitchModels {
+    /** Maps every device except the ad placeholder. */
+    @JvmStatic
+    fun build(list: List<DevicesInfo>, mapper: DeviceUiMapper): HashMap<Int, DeviceUiModel> {
+        val result = HashMap<Int, DeviceUiModel>(list.size * 2)
+        for (d in list) {
+            if (AdSlot.isAd(d.idx)) continue
+            result[d.idx] = mapper.fromDevice(d)
+        }
+        return result
+    }
+
+    /**
+     * [model] as it is expected to look once [command] succeeded: a switch, a level or a selector. Any other command
+     * leaves the model as it is (blinds, buttons and dialogs show the real state after the refresh).
+     */
+    @JvmStatic
+    fun optimistic(model: DeviceUiModel, command: DeviceCommand): DeviceUiModel = when (command.kind) {
+        DeviceCommand.Kind.SWITCH -> withOn(model, command.flag)
+        DeviceCommand.Kind.DIMMER -> withLevel(model, command.arg)
+        // the arg of a selector command is the level minus 10; the fragment adds it back
+        DeviceCommand.Kind.SELECTOR -> withSelectorLevel(model, command.arg + DeviceCardActions.SELECTOR_OFFSET)
+        else -> model
+    }
+
+    /** [model] switched on or off; the same model for a device without a switch. */
+    @JvmStatic
+    fun withOn(model: DeviceUiModel, on: Boolean): DeviceUiModel {
+        if (model.controls.none { it is DeviceControl.Switch }) return model
+        return model.copy(
+            cellState = if (on) CellState.ON else CellState.OFF,
+            status = UiText.Res(if (on) R.string.button_state_on else R.string.button_state_off),
+            controls = model.controls.map { if (it is DeviceControl.Switch) DeviceControl.Switch(on) else it }
+        )
+    }
+
+    /**
+     * [model] at [raw] on the device's own scale, kept within 0..max. A dimmer or colour light is on above 0; a
+     * blind only changes its level. The same model for a device without a level.
+     */
+    @JvmStatic
+    fun withLevel(model: DeviceUiModel, raw: Int): DeviceUiModel {
+        val level = model.level ?: return model
+        val clamped = raw.coerceIn(0, level.max)
+        val updated = model.copy(
+            level = Level(clamped, level.max, clamped.toFloat() / level.max),
+            status = UiText.Raw(LevelPercent.format(clamped, level.max))
+        )
+        if (model.family == DeviceFamily.BLINDS_PERCENT) return updated
+        return withOn(updated, clamped > 0).copy(status = updated.status)
+    }
+
+    /** [model] with the option of the real Domoticz [level] selected; the same model when it has no such option. */
+    @JvmStatic
+    fun withSelectorLevel(model: DeviceUiModel, level: Int): DeviceUiModel {
+        val selector = model.controls.filterIsInstance<DeviceControl.Selector>().firstOrNull() ?: return model
+        val index = selector.options.indexOfFirst { it.level == level }
+        if (index < 0) return model
+        return model.copy(
+            status = UiText.Raw(selector.options[index].label),
+            controls = model.controls.map { if (it === selector) selector.copy(selectedIndex = index) else it }
+        )
+    }
+}
+
+/** The status text of a level, in the words of the server ("Set Level: 60 %"), so it does not change when the refresh arrives. */
+internal object LevelPercent {
+    fun format(raw: Int, max: Int): String = "Set Level: ${LevelFillMath.percent(raw, max)} %"
+}
