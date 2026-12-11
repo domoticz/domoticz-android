@@ -1,0 +1,186 @@
+package nl.hnogames.domoticz.ui.device.detail
+
+import nl.hnogames.domoticz.ui.device.DeviceControl
+import nl.hnogames.domoticz.ui.device.DeviceFamily
+import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.SparkKey
+import nl.hnogames.domoticz.ui.device.detail.DetailFixtures as F
+import nl.hnogames.domoticz.ui.device.detail.DetailSection.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DetailSectionsTest {
+    private fun of(model: DeviceUiModel) = DetailSections.of(model)
+
+    @Test
+    fun toggleShowsSwitchLogAndInfo() {
+        val l = of(F.toggle())
+        assertEquals(listOf(HEADER, CONTROLS, LOG, INFO), l.sections)
+        assertTrue(l.controls.single() is DeviceControl.Switch)
+    }
+
+    @Test
+    fun dimmerShowsSwitchAndLevelSlider() {
+        val l = of(F.dimmer())
+        assertTrue(CONTROLS in l && LEVEL_SLIDER in l)
+        assertTrue(l.controls.single() is DeviceControl.Switch)
+    }
+
+    @Test
+    fun colourLightShowsSwatchAndSlider() {
+        val l = of(F.colour())
+        assertTrue(LEVEL_SLIDER in l)
+        assertTrue(l.controls.any { it is DeviceControl.Switch } && l.controls.any { it is DeviceControl.ColorSwatch })
+    }
+
+    @Test
+    fun percentBlindShowsBlindsAndSlider() {
+        val l = of(F.blindsPercent())
+        assertTrue(LEVEL_SLIDER in l)
+        assertTrue(l.controls.single() is DeviceControl.Blinds)
+    }
+
+    @Test
+    fun plainBlindHasNoSlider() {
+        val l = of(F.blinds())
+        assertFalse(LEVEL_SLIDER in l)
+        assertTrue(l.controls.single() is DeviceControl.Blinds)
+    }
+
+    @Test
+    fun selectorShowsItsSelector() {
+        val l = of(F.selector())
+        assertTrue(l.controls.single() is DeviceControl.Selector)
+        assertFalse(LEVEL_SLIDER in l)
+    }
+
+    @Test
+    fun thermostatShowsSetpointModeAndGraph() {
+        val l = of(F.thermostat(modes = true))
+        assertEquals(listOf(HEADER, SETPOINT, MODE, GRAPH, LOG, INFO), l.sections)
+        assertTrue(l.setpointEditable)
+        assertEquals(SparkKey(12, "temp"), l.graph)
+        assertEquals(listOf("Off", "Heat"), l.modes!!.modes)
+        assertTrue(l.controls.isEmpty())
+    }
+
+    @Test
+    fun thermostatWithoutModesHasNoModeSection() {
+        val l = of(F.thermostat())
+        assertFalse(MODE in l)
+        assertNull(l.modes)
+        assertTrue(SETPOINT in l)
+    }
+
+    @Test
+    fun evohomeZoneShowsFollowScheduleOnlyWhenNotAuto() {
+        assertTrue(FOLLOW_SCHEDULE in of(F.evohomeZone(status = "TemporaryOverride")))
+        assertTrue(FOLLOW_SCHEDULE in of(F.evohomeZone(status = "PermanentOverride")))
+        assertFalse(FOLLOW_SCHEDULE in of(F.evohomeZone(status = "Auto")))
+        assertFalse(FOLLOW_SCHEDULE in of(F.thermostat(modes = true)))
+    }
+
+    @Test
+    fun thermostatModeShowsOnlyModes() {
+        val l = of(F.thermostatMode())
+        assertEquals(listOf(HEADER, MODE, LOG, INFO), l.sections)
+    }
+
+    @Test
+    fun securityAndEvohomeControllerShowTheirControl() {
+        assertTrue(of(F.security()).controls.single() is DeviceControl.SecurityArm)
+        assertTrue(of(F.evohomeController()).controls.single() is DeviceControl.EvohomeMode)
+    }
+
+    @Test
+    fun sensorShowsGraphOnlyWithASparkKey() {
+        assertTrue(GRAPH in of(F.sensor(spark = true)))
+        assertFalse(GRAPH in of(F.sensor(spark = false)))
+        assertNull(of(F.sensor(spark = false)).graph)
+        // a sensor keeps its log
+        assertTrue(LOG in of(F.sensor(spark = false)))
+    }
+
+    @Test
+    fun textAndBinarySensorHaveNoGraph() {
+        for (model in listOf(F.textSensor(), F.binarySensor())) {
+            assertFalse("${model.family}", GRAPH in of(model))
+            // even a stray spark key does not make a graph
+            assertFalse("${model.family}", GRAPH in of(model.copy(spark = SparkKey(1, "temp"))))
+        }
+    }
+
+    @Test
+    fun sceneShowsActivateLogTimers() {
+        val l = of(F.scene(timers = true))
+        assertEquals(listOf(HEADER, CONTROLS, LOG, TIMERS, INFO), l.sections)
+        assertTrue(l.controls.single() == DeviceControl.Activate)
+    }
+
+    @Test
+    fun groupShowsOnOff() {
+        val l = of(F.group())
+        assertTrue(l.controls.single() == DeviceControl.OnOff)
+        assertFalse(LEVEL_SLIDER in l)
+    }
+
+    @Test
+    fun timersNotificationsCameraOnlyWhenPresent() {
+        val base = F.toggle().copy(hasTimers = false, hasNotifications = false, cameraIdx = null)
+        val none = of(base)
+        assertFalse(TIMERS in none || NOTIFICATIONS in none || CAMERA in none)
+        assertEquals(listOf(HEADER, CONTROLS, CAMERA, LOG, TIMERS, NOTIFICATIONS, INFO), of(base.copy(hasTimers = true, hasNotifications = true, cameraIdx = 4)).sections)
+        assertTrue(TIMERS in of(base.copy(hasTimers = true)))
+        assertTrue(NOTIFICATIONS in of(base.copy(hasNotifications = true)))
+        assertTrue(CAMERA in of(base.copy(cameraIdx = 4)))
+    }
+
+    @Test
+    fun sectionsAreInFixedOrder() {
+        val order = DetailSection.entries
+        for (model in F.all().map { it.copy(hasTimers = true, hasNotifications = true, cameraIdx = 2) }) {
+            val sections = of(model).sections
+            assertEquals("${model.family}", sections.sortedBy { order.indexOf(it) }, sections)
+            assertEquals("${model.family}", sections.distinct(), sections)
+        }
+        assertEquals(
+            listOf(HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS, INFO),
+            order
+        )
+    }
+
+    @Test
+    fun everyFamilyHasHeaderAndInfo() {
+        val models = F.all()
+        assertEquals(DeviceFamily.entries.toSet() - DeviceFamily.UNKNOWN, models.map { it.family }.toSet())
+        for (model in models + F.toggle().copy(family = DeviceFamily.UNKNOWN, controls = emptyList())) {
+            val sections = of(model).sections
+            assertEquals("${model.family}", HEADER, sections.first())
+            assertEquals("${model.family}", INFO, sections.last())
+            assertTrue("${model.family}", LOG in sections)
+        }
+    }
+
+    @Test
+    fun noModelControlIsDropped() {
+        for (model in F.all()) {
+            val l = of(model)
+            val shown = l.controls + listOfNotNull(l.setpoint, l.modes)
+            assertEquals("${model.family}", model.controls.toSet(), shown.toSet())
+        }
+    }
+
+    @Test
+    fun protectedEvohomeSetpointIsReadOnly() {
+        val zone = of(F.evohomeZone(protected = true))
+        assertTrue(SETPOINT in zone)
+        assertFalse(zone.setpointEditable)
+        assertFalse(FOLLOW_SCHEDULE in zone)
+        // a protected plain thermostat is editable: the password is asked per send
+        assertTrue(of(F.thermostat(protected = true)).setpointEditable)
+        assertTrue(of(F.evohomeZone()).setpointEditable)
+    }
+}
