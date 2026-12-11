@@ -90,4 +90,27 @@ class AdHoldBackTest {
         assertFalse(AdHoldBack.restoreAd(no, null) { it == "ad" })
         assertEquals(listOf("a"), no)
     }
+
+    private fun moveAd(list: MutableList<String>, from: Int, to: Int): List<List<Int>> =
+        AdHoldBack.moveKeepingAd(list, from, to) { it == "ad" }.map { it.toList() }
+
+    @Test
+    fun moveKeepingAdSkipsTheAdWhenDraggedAcrossIt() {
+        val list = arrayListOf("a", "ad", "b", "c")
+        moveAd(list, 0, 3)
+        assertEquals(listOf("b", "ad", "c", "a"), list)
+        val back = arrayListOf("a", "ad", "b", "c")
+        moveAd(back, 3, 0)
+        assertEquals(listOf("c", "ad", "a", "b"), back)
+    }
+
+    @Test
+    fun moveKeepingAdMovesPlainlyWithoutCrossing() {
+        val list = arrayListOf("a", "ad", "b", "c")
+        assertEquals(listOf(listOf(2, 3)), moveAd(list, 2, 3))
+        assertEquals(listOf("a", "ad", "c", "b"), list)
+        val none = arrayListOf("a", "b", "c")
+        moveAd(none, 0, 2)
+        assertEquals(listOf("b", "c", "a"), none)
+    }
 }

@@ -68,7 +68,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private final ItemFilter mFilter = new ItemFilter();
     public ArrayList<SceneInfo> filteredData = null;
     private final DeviceUiMapper mapper = new DeviceUiMapper(new MapperConfig(), AndroidLabelSource.INSTANCE);
-    private ArrayList<SceneInfo> data = null;
+    private volatile ArrayList<SceneInfo> data = null;
     /** Card models by idx, built in {@link #setData}; the adapter only looks them up when binding. */
     private HashMap<Integer, DeviceUiModel> models = new HashMap<>();
     private boolean dragEnabled = false;
@@ -224,6 +224,9 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         if (dragEnabled == enabled)
             return;
         dragEnabled = enabled;
+        if (!enabled)
+            // the touch helper is detached mid-drag: its clearView never runs
+            onDragActive(false);
         notifyDataSetChanged();
     }
 
@@ -405,6 +408,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     public void onDestroy() {
         destroyed = true;
+        adHold.dragEnded();
         SaveSorting();
         if (adSlot != null)
             adSlot.destroy();
@@ -439,7 +443,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
      * since a running filter reads {@code data} on its own thread.
      */
     private void insertArrivedAd(SceneInfo ad) {
-        if (ad == null || filteredData == null)
+        if (destroyed || ad == null || filteredData == null)
             return;
         boolean same = data == filteredData;
         int at = AdHoldBack.insertIndex(filteredData.size());
@@ -516,6 +520,8 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     @Override
     public boolean onItemMove(int fromPosition, int toPosition) {
+        if (filteredData == null || fromPosition < 0 || toPosition < 0 || fromPosition >= filteredData.size() || toPosition >= filteredData.size())
+            return false;
         swap(fromPosition, toPosition);
         return true;
     }
@@ -531,22 +537,9 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     private void swap(int firstPosition, int secondPosition) {
-        if (firstPosition == (secondPosition + 1) || firstPosition == (secondPosition - 1)) {
-            Collections.swap(filteredData, firstPosition, secondPosition);
-            notifyItemMoved(firstPosition, secondPosition);
-        } else {
-            if (firstPosition < secondPosition) {
-                for (int i = firstPosition; i < secondPosition; i++) {
-                    Collections.swap(filteredData, i, i + 1);
-                    notifyItemMoved(i, i + 1);
-                }
-            } else {
-                for (int i = firstPosition; i > secondPosition; i--) {
-                    Collections.swap(filteredData, i, i - 1);
-                    notifyItemMoved(i, i - 1);
-                }
-            }
-        }
+        // the ad stays at its index when a tile is dragged across it
+        for (int[] m : AdHoldBack.moveKeepingAd(filteredData, firstPosition, secondPosition, d -> AdSlot.isAd(d.getIdx())))
+            notifyItemMoved(m[0], m[1]);
 
         mCustomSorting = AdSlot.sortIds(filteredData, d -> d.getIdx());
     }

@@ -104,7 +104,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private final int headerOffset;
     private final ItemFilter mFilter = new ItemFilter();
     public ArrayList<DevicesInfo> filteredData = null;
-    private ArrayList<DevicesInfo> data = null;
+    private volatile ArrayList<DevicesInfo> data = null;
     /** Card models by key, built in {@link #setData}; the adapter only looks them up when binding. */
     private LinkedHashMap<DeviceKey, DeviceUiModel> models = new LinkedHashMap<>();
     private boolean dragEnabled = false;
@@ -305,6 +305,9 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (dragEnabled == enabled)
             return;
         dragEnabled = enabled;
+        if (!enabled)
+            // the touch helper is detached mid-drag: its clearView never runs
+            onDragActive(false);
         notifyDataSetChanged();
     }
 
@@ -636,6 +639,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
 
     public void onDestroy() {
         destroyed = true;
+        adHold.dragEnded();
         SaveSorting();
         if (picasso != null)
             picasso.cancelTag(this);
@@ -673,7 +677,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
      * since a running filter reads {@code data} on its own thread.
      */
     private void insertArrivedAd(DevicesInfo ad) {
-        if (ad == null || filteredData == null)
+        if (destroyed || ad == null || filteredData == null)
             return;
         boolean same = data == filteredData;
         int at = AdHoldBack.insertIndex(filteredData.size());
@@ -910,22 +914,9 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     }
 
     private void swap(int firstPosition, int secondPosition) {
-        if (firstPosition == (secondPosition + 1) || firstPosition == (secondPosition - 1)) {
-            Collections.swap(filteredData, firstPosition, secondPosition);
-            notifyItemMoved(firstPosition, secondPosition);
-        } else {
-            if (firstPosition < secondPosition) {
-                for (int i = firstPosition; i < secondPosition; i++) {
-                    Collections.swap(filteredData, i, i + 1);
-                    notifyItemMoved(i, i + 1);
-                }
-            } else {
-                for (int i = firstPosition; i > secondPosition; i--) {
-                    Collections.swap(filteredData, i, i - 1);
-                    notifyItemMoved(i, i - 1);
-                }
-            }
-        }
+        // the ad stays at its index when a tile is dragged across it
+        for (int[] m : AdHoldBack.moveKeepingAd(filteredData, firstPosition, secondPosition, d -> AdSlot.isAd(d.getIdx())))
+            notifyItemMoved(m[0], m[1]);
 
         setCustomSorting(DeviceCardModels.sortTokens(filteredData));
     }

@@ -66,6 +66,31 @@ class AdHoldBack<T : Any>(private val isAd: (T) -> Boolean) {
         fun insertIndex(size: Int): Int = minOf(1, size)
 
         /**
+         * Moves the item at [from] to [to] by adjacent swaps and puts the ad back where it was when the walk displaced
+         * it (a tile dragged across the ad). Returns the adjacent moves (from, to) made, for notifyItemMoved.
+         */
+        @JvmStatic
+        fun <T : Any> moveKeepingAd(list: MutableList<T>, from: Int, to: Int, isAd: (T) -> Boolean): List<IntArray> {
+            val moves = ArrayList<IntArray>()
+            fun walk(a: Int, b: Int) {
+                val step = if (b > a) 1 else -1
+                var i = a
+                while (i != b) {
+                    java.util.Collections.swap(list, i, i + step)
+                    moves.add(intArrayOf(i, i + step))
+                    i += step
+                }
+            }
+            val adBefore = list.indexOfFirst(isAd)
+            walk(from, to)
+            if (adBefore >= 0) {
+                val adNow = list.indexOfFirst(isAd)
+                if (adNow >= 0 && adNow != adBefore) walk(adNow, adBefore)
+            }
+            return moves
+        }
+
+        /**
          * A filter result that lost the ad of [data] (an insert raced the filter): puts it back at [insertIndex].
          * Returns true when it did.
          */
