@@ -41,7 +41,6 @@
     <string name="signal_level">Signal styrke</string>
     <string name="battery_level">Batteri niveau</string>
     <string name="data">Data</string>
-    <string name="hardware">Hardware</string>
     <string name="temperature">Temperatur</string>
     <string name="status">Status</string>
     <string name="switch_rgb_wwcolor">RGB color or warm white</string>
@@ -549,7 +548,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Temperatur</string>
     <string name="cancel_override">Annuller tilsidesættelse</string>
-    <string name="wind">Vind</string>
     <string name="error_log">Kunne ikke få logdata for</string>
     <string name="follow_schedule">Følg tidsplan</string>
     <!-- Timer -->
@@ -614,7 +612,6 @@
     <string name="direction">Retning</string>
     <string name="humidity">Fugt</string>
     <string name="speed">Hastighed</string>
-    <string name="forecast">Vejrudsigt</string>
     <string name="rain">Regn</string>
     <string name="rainrate">Regn sats</string>
     <string name="co2">CO2</string>

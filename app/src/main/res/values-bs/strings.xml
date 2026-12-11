@@ -41,7 +41,6 @@
     <string name="signal_level">Nivo signala</string>
     <string name="battery_level">Nivo baterija</string>
     <string name="data">Podaci</string>
-    <string name="hardware">Hardware</string>
     <string name="temperature">Temperatura</string>
     <string name="status">Status</string>
     <string name="switch_rgb_wwcolor">RGB boja ili topla bijela</string>
@@ -551,7 +550,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Temperatura</string>
     <string name="cancel_override">Otkaži nadjačavanje</string>
-    <string name="wind">Vjetar</string>
     <string name="error_log">Nemoguće dohvatiti log za</string>
     <string name="follow_schedule">Slijedite raspored</string>
     <!-- Timer -->
@@ -616,7 +614,6 @@
     <string name="direction">Smjer</string>
     <string name="humidity">Hum</string>
     <string name="speed">Brzina</string>
-    <string name="forecast">Prognoza</string>
     <string name="rain">Kiša</string>
     <string name="rainrate">Količina kiše</string>
     <string name="co2">CO2</string>

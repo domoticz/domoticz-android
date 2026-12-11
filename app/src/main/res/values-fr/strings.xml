@@ -41,7 +41,6 @@
     <string name="signal_level">Niveau du signal</string>
     <string name="battery_level">Niveau de batterie</string>
     <string name="data">État</string>
-    <string name="hardware">Matériel</string>
     <string name="temperature">Température</string>
     <string name="status">Statut</string>
     <string name="switch_rgb_wwcolor">Couleur RVB ou blanc chaud</string>
@@ -609,7 +608,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Température</string>
     <string name="cancel_override">Annuler la commande</string>
-    <string name="wind">Vent</string>
     <string name="error_log">Impossible d\'obtenir les logs pour</string>
     <string name="follow_schedule">Suivre le calendrier</string>
     <!-- Timer -->
@@ -674,7 +672,6 @@
     <string name="direction">Direction</string>
     <string name="humidity">Humidité</string>
     <string name="speed">Vitesse</string>
-    <string name="forecast">Prévisions</string>
     <string name="rain">Pluie</string>
     <string name="rainrate">Pluviométrie</string>
     <string name="co2">CO2</string>

@@ -41,7 +41,6 @@
     <string name="signal_level">Raven signala</string>
     <string name="battery_level">Stanje baterije</string>
     <string name="data">Podatki</string>
-    <string name="hardware">Strojna oprema</string>
     <string name="temperature">Temperatura</string>
     <string name="status">Stanje</string>
     <string name="switch_rgb_wwcolor">RGB color or warm white</string>
@@ -551,7 +550,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Temperatura</string>
     <string name="cancel_override">Prekliči zaobhajanje</string>
-    <string name="wind">Veter</string>
     <string name="error_log">Ne morem dobiti zapis dnevnika za</string>
     <string name="follow_schedule">Sledi urniku</string>
     <!-- Timer -->
@@ -616,7 +614,6 @@
     <string name="direction">Smer</string>
     <string name="humidity">Vlažnost</string>
     <string name="speed">Hitrost</string>
-    <string name="forecast">Vremenska napoved</string>
     <string name="rain">Dež</string>
     <string name="rainrate">Stopnja padavin</string>
     <string name="co2">CO2</string>

@@ -18,20 +18,4 @@
         <item>@string/heating_off</item>
     </string-array>
 
-    <string-array name="evohome_zone_states" translatable="false">
-        <item>Auto</item>
-        <item>PermanentOverride</item>
-        <item>TemporaryOverride</item>
-        <item>OpenWindow</item>
-        <item>LocalOverride</item>
-        <item>RemoteOverride</item>
-        <item>Unknown</item>
-    </string-array>
-
-    <string-array name="evohome_zone_state_icons" translatable="false">
-        <item></item>
-        <item>@drawable/ic_repeat_black_18dp</item>
-        <item>@drawable/ic_schedule_black_18dp</item>
-    </string-array>
-
 </resources>

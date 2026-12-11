@@ -41,7 +41,6 @@
     <string name="signal_level">Jelerősség</string>
     <string name="battery_level">Akku töltöttségi szint</string>
     <string name="data">Adat</string>
-    <string name="hardware">Hardver</string>
     <string name="temperature">Hőmérséklet</string>
     <string name="status">Állapot</string>
     <string name="switch_rgb_wwcolor">RGB színek, vagy meleg fehér</string>
@@ -549,7 +548,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Hőmérséklet</string>
     <string name="cancel_override">Felülbírálás visszavonása</string>
-    <string name="wind">Szél</string>
     <string name="error_log">Nem sikerült beolvasni a következő naplózási adatot</string>
     <string name="follow_schedule">Ütemterv követése</string>
     <!-- Timer -->
@@ -614,7 +612,6 @@
     <string name="direction">Irány</string>
     <string name="humidity">Páratartalom</string>
     <string name="speed">Sebesség</string>
-    <string name="forecast">Előrejelzés</string>
     <string name="rain">Eső</string>
     <string name="rainrate">Eső intenzitása</string>
     <string name="co2">CO2</string>

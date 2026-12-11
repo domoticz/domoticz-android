@@ -41,7 +41,6 @@
     <string name="signal_level">信号程度</string>
     <string name="battery_level">电池电量</string>
     <string name="data">数据</string>
-    <string name="hardware">硬件</string>
     <string name="temperature">温度</string>
     <string name="status">状态</string>
     <string name="switch_rgb_wwcolor">RGB color or warm white</string>
@@ -548,7 +547,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">温度</string>
     <string name="cancel_override">取消重写</string>
-    <string name="wind">风</string>
     <string name="error_log">无法获取日志数据</string>
     <string name="follow_schedule">按照日程安排</string>
     <!-- Timer -->
@@ -613,7 +611,6 @@
     <string name="direction">方向</string>
     <string name="humidity">湿度</string>
     <string name="speed">速度</string>
-    <string name="forecast">预测</string>
     <string name="rain">雨</string>
     <string name="rainrate">雨量</string>
     <string name="co2">二氧化碳</string>

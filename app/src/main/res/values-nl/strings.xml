@@ -41,7 +41,6 @@
     <string name="signal_level">Signaalsterkte</string>
     <string name="battery_level">Batterijniveau</string>
     <string name="data">Data</string>
-    <string name="hardware">Hardware</string>
     <string name="temperature">Temperatuur</string>
     <string name="status">Status</string>
     <string name="switch_rgb_wwcolor">RGB-kleur of warm wit</string>
@@ -610,7 +609,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Temperatuur</string>
     <string name="cancel_override">Annuleer aanpassing</string>
-    <string name="wind">Wind</string>
     <string name="error_log">Kan geen log data vinden voor</string>
     <string name="follow_schedule">Volg schema</string>
     <!-- Timer -->
@@ -675,7 +673,6 @@
     <string name="direction">Richting</string>
     <string name="humidity">Vochtigheid</string>
     <string name="speed">Snelheid</string>
-    <string name="forecast">Voorspelling</string>
     <string name="rain">Regen</string>
     <string name="rainrate">Regen Hoeveelheid</string>
     <string name="co2">CO2</string>

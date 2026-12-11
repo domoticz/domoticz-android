@@ -41,7 +41,6 @@
     <string name="signal_level">Рівень сигналу</string>
     <string name="battery_level">Рівень заряду акумулятора</string>
     <string name="data">Дані</string>
-    <string name="hardware">Устаткування</string>
     <string name="temperature">Температура</string>
     <string name="status">Статус</string>
     <string name="switch_rgb_wwcolor">Колір RGB або теплий білий</string>
@@ -551,7 +550,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Температура</string>
     <string name="cancel_override">Скасувати виправлення тексту</string>
-    <string name="wind">Вітер</string>
     <string name="error_log">Не вдалося отримати дані журналу для</string>
     <string name="follow_schedule">Слідувати графіку</string>
     <!-- Timer -->
@@ -616,7 +614,6 @@
     <string name="direction">Напрямок</string>
     <string name="humidity">Hum</string>
     <string name="speed">Швидкість</string>
-    <string name="forecast">Прогноз погоди</string>
     <string name="rain">Дощ</string>
     <string name="rainrate">Швидкість Вітру</string>
     <string name="co2">CO2</string>

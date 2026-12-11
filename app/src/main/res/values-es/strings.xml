@@ -41,7 +41,6 @@
     <string name="signal_level">Nivel de señal</string>
     <string name="battery_level">Nivel de batería</string>
     <string name="data">Datos</string>
-    <string name="hardware">Hardware</string>
     <string name="temperature">Temperatura</string>
     <string name="status">Estado</string>
     <string name="switch_rgb_wwcolor">Color RGB o blanco cálido</string>
@@ -609,7 +608,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Temperatura</string>
     <string name="cancel_override">Cancelar anulación</string>
-    <string name="wind">Viento</string>
     <string name="error_log">No se pudo obtener los datos de registro para</string>
     <string name="follow_schedule">Seguir programa</string>
     <!-- Timer -->
@@ -674,7 +672,6 @@
     <string name="direction">Dirección</string>
     <string name="humidity">Hum</string>
     <string name="speed">Velocidad</string>
-    <string name="forecast">Previsión</string>
     <string name="rain">Lluvia</string>
     <string name="rainrate">Intensidad de lluvia</string>
     <string name="co2">CO2</string>

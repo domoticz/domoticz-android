@@ -41,7 +41,6 @@
     <string name="signal_level">Nivell de senyal</string>
     <string name="battery_level">Nivell de la bateria</string>
     <string name="data">Dades</string>
-    <string name="hardware">Maquinari</string>
     <string name="temperature">Temperatura</string>
     <string name="status">Estat</string>
     <string name="switch_rgb_wwcolor">RGB color o blanc càlid</string>
@@ -549,7 +548,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Temperatura</string>
     <string name="cancel_override">Cancel·la el control manual</string>
-    <string name="wind">Vent</string>
     <string name="error_log">No s\'ha pogut obtenir el registre de dades per</string>
     <string name="follow_schedule">Segueix l\'horari</string>
     <!-- Timer -->
@@ -614,7 +612,6 @@
     <string name="direction">Direcció</string>
     <string name="humidity">Humitat</string>
     <string name="speed">Velocitat</string>
-    <string name="forecast">Previsió del temps</string>
     <string name="rain">Pluja</string>
     <string name="rainrate">Rati de pluja</string>
     <string name="co2">CO2</string>

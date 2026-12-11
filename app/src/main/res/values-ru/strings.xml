@@ -41,7 +41,6 @@
     <string name="signal_level">Уровень сигнала</string>
     <string name="battery_level">Уровень батареи</string>
     <string name="data">Данные</string>
-    <string name="hardware">Аппаратное обеспечение</string>
     <string name="temperature">Температура</string>
     <string name="status">Статус</string>
     <string name="switch_rgb_wwcolor">RGB цвет или теплый белый</string>
@@ -551,7 +550,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Температура</string>
     <string name="cancel_override">Отменить перезапись</string>
-    <string name="wind">Ветер</string>
     <string name="error_log">Не удалось получить данные журнала для</string>
     <string name="follow_schedule">Следовать расписанию</string>
     <!-- Timer -->
@@ -616,7 +614,6 @@
     <string name="direction">Направление</string>
     <string name="humidity">Влажность</string>
     <string name="speed">Скорость</string>
-    <string name="forecast">Прогноз</string>
     <string name="rain">Дождь</string>
     <string name="rainrate">Сила дождя</string>
     <string name="co2">CO2</string>

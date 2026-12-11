@@ -19,7 +19,6 @@
     <attr name="toolbarTextColor" format="color" />
     <attr name="appToolbarOverlay" format="reference" />
     <attr name="graphTextColor" format="color" />
-    <attr name="temperatureTextColor" format="color" />
     <attr name="preferenceIconColor" format="color" />
     <attr name="incomingDefaultBubbleColor" format="color" />
     <attr name="incomingTextColor" format="color" />

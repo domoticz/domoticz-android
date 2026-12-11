@@ -41,7 +41,6 @@
     <string name="signal_level">Úroveň signálu</string>
     <string name="battery_level">Stav batérie</string>
     <string name="data">Dáta</string>
-    <string name="hardware">Hardvér</string>
     <string name="temperature">Teplota</string>
     <string name="status">Stav</string>
     <string name="switch_rgb_wwcolor">Farby RGB alebo teplá biela</string>
@@ -551,7 +550,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_temperature">Teplota</string>
     <string name="cancel_override">Zruš zmeny</string>
-    <string name="wind">Vietor</string>
     <string name="error_log">Nepodarilo sa získať záznam pre</string>
     <string name="follow_schedule">Nasleduj harmonogram</string>
     <!-- Timer -->
@@ -616,7 +614,6 @@
     <string name="direction">Smer</string>
     <string name="humidity">Vlhkosť</string>
     <string name="speed">Rýchlosť</string>
-    <string name="forecast">Predpoveď počasia</string>
     <string name="rain">Dážď</string>
     <string name="rainrate">Zrážky</string>
     <string name="co2">CO2</string>
