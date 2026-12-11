@@ -110,12 +110,13 @@ class SparklineView @JvmOverloads constructor(
         val hadSeries = series.isNotEmpty()
         series = next
         if (background) {
+            val oldTrend = trendDescription
             trendDescription = if (series.isEmpty()) null else trendText()
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             fade(hadSeries)
             buildPaths()
             invalidate()
-            onTrendChanged?.invoke()
+            if (trendDescription != oldTrend) onTrendChanged?.invoke()
             return
         }
         if (series.isEmpty()) {
@@ -142,6 +143,8 @@ class SparklineView @JvmOverloads constructor(
 
     /** Background mode: a series that arrives fades in over [SparkBackground.FADE_MS]; no fade with animations off. */
     private fun fade(hadSeries: Boolean) {
+        // a refresh of a shown series leaves a running fade alone
+        if (hadSeries && series.isNotEmpty()) return
         animate().cancel()
         if (SparkBackground.shouldFade(hadSeries, series.isNotEmpty(), ValueAnimator.areAnimatorsEnabled())) {
             alpha = 0f

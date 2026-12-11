@@ -161,7 +161,7 @@ class DeviceCardView @JvmOverloads constructor(
         if (density == Density.TILE) {
             // a tile shows the chart as its background; the card speaks for it
             sparkView.setBackgroundMode(true)
-            sparkView.onTrendChanged = { applyDescription() }
+            sparkView.onTrendChanged = { if (!binding) applyDescription() }
         }
         metaView = findViewById(R.id.dz_meta)
         badgeLock = findViewById(R.id.dz_badge_lock)
@@ -282,7 +282,7 @@ class DeviceCardView @JvmOverloads constructor(
         snapshotView.isClickable = false
         sparkView.visibility = View.GONE
         sparkView.boundKey = null
-        sparkView.setSeries(null)
+        resetSeries()
         cellBackground.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
         iconCell.visibility = View.GONE
         overflowButton?.visibility = View.GONE
@@ -485,12 +485,12 @@ class DeviceCardView @JvmOverloads constructor(
         if (model.spark == null) {
             sparkView.visibility = View.GONE
             sparkView.boundKey = null
-            sparkView.setSeries(null)
+            resetSeries()
             return
         }
         if (prevKey != model.key && sparkView.boundKey != model.spark) {
             sparkView.boundKey = null
-            sparkView.setSeries(null)
+            resetSeries()
         }
         sparkView.visibility = View.VISIBLE
     }
@@ -581,6 +581,18 @@ class DeviceCardView @JvmOverloads constructor(
 
     /** The description of the card; a tile with a sparkline appends the trend text of its background chart. */
     private var baseDescription: CharSequence? = null
+
+    /** A bind or clear is running: it sets the description itself, so a trend change it causes does not. */
+    private var binding = false
+
+    private fun resetSeries() {
+        binding = true
+        try {
+            sparkView.setSeries(null)
+        } finally {
+            binding = false
+        }
+    }
 
     private fun applyDescription() {
         val trend = if (density == Density.TILE && sparkView.visibility == View.VISIBLE) sparkView.trendDescription else null
