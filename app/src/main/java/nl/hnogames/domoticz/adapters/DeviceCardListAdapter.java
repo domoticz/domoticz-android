@@ -644,6 +644,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
 
     public void onDestroy() {
         destroyed = true;
+        // the insert dragEnded() may return is discarded on purpose: the adapter is going away
         adHold.dragEnded();
         SaveSorting();
         if (picasso != null)
@@ -684,12 +685,13 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private void insertArrivedAd(DevicesInfo ad) {
         if (destroyed || ad == null || filteredData == null)
             return;
-        boolean same = data == filteredData;
+        final ArrayList<DevicesInfo> current = data; // volatile: read once
+        boolean same = current == filteredData;
         int at = AdHoldBack.insertIndex(filteredData.size());
         ArrayList<DevicesInfo> shown = new ArrayList<>(filteredData);
         shown.add(at, ad);
-        if (data != null && !same) {
-            ArrayList<DevicesInfo> all = new ArrayList<>(data);
+        if (current != null && !same) {
+            ArrayList<DevicesInfo> all = new ArrayList<>(current);
             all.add(AdHoldBack.insertIndex(all.size()), ad);
             data = all;
         }
@@ -959,7 +961,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         protected void publishResults(CharSequence constraint, FilterResults results) {
             ArrayList<DevicesInfo> result = (ArrayList<DevicesInfo>) results.values;
             // an ad inserted while the filter ran is not in its result
-            AdHoldBack.restoreAd(result, data, d -> AdSlot.isAd(d.getIdx()));
+            final ArrayList<DevicesInfo> current = data; // volatile: read once
+            AdHoldBack.restoreAd(result, current, d -> AdSlot.isAd(d.getIdx()));
             filteredData = result;
             notifyDataSetChanged();
         }

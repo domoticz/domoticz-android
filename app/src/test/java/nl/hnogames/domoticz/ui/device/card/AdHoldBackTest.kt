@@ -91,8 +91,19 @@ class AdHoldBackTest {
         assertEquals(listOf("a"), no)
     }
 
-    private fun moveAd(list: MutableList<String>, from: Int, to: Int): List<List<Int>> =
-        AdHoldBack.moveKeepingAd(list, from, to) { it == "ad" }.map { it.toList() }
+    /** Moves [from] to [to] and checks that replaying the reported adjacent moves on a copy gives the same list. */
+    private fun moveAd(list: MutableList<String>, from: Int, to: Int): List<List<Int>> {
+        val original = ArrayList(list)
+        val moves = AdHoldBack.moveKeepingAd(list, from, to) { it == "ad" }.map { it.toList() }
+        assertEquals(list, replay(original, moves))
+        return moves
+    }
+
+    private fun replay(original: List<String>, moves: List<List<Int>>): List<String> {
+        val copy = ArrayList(original)
+        moves.forEach { java.util.Collections.swap(copy, it[0], it[1]) }
+        return copy
+    }
 
     @Test
     fun moveKeepingAdSkipsTheAdWhenDraggedAcrossIt() {
@@ -105,12 +116,42 @@ class AdHoldBackTest {
     }
 
     @Test
+    fun moveKeepingAdSkipsTheAdInALongerList() {
+        val last = arrayListOf("a", "ad", "b", "c", "d")
+        moveAd(last, 4, 0)
+        assertEquals(listOf("d", "ad", "a", "b", "c"), last)
+        val middle = arrayListOf("a", "ad", "b", "c", "d")
+        moveAd(middle, 2, 0)
+        assertEquals(listOf("b", "ad", "a", "c", "d"), middle)
+    }
+
+    @Test
     fun moveKeepingAdMovesPlainlyWithoutCrossing() {
         val list = arrayListOf("a", "ad", "b", "c")
         assertEquals(listOf(listOf(2, 3)), moveAd(list, 2, 3))
         assertEquals(listOf("a", "ad", "c", "b"), list)
+    }
+
+    @Test
+    fun moveKeepingAdWithoutAnAdIsAPlainMove() {
         val none = arrayListOf("a", "b", "c")
-        moveAd(none, 0, 2)
-        assertEquals(listOf("b", "c", "a"), none)
+        moveAd(none, 2, 0)
+        assertEquals(listOf("c", "a", "b"), none)
+    }
+
+    @Test
+    fun moveKeepingAdWithTheAdFirst() {
+        val list = arrayListOf("ad", "a", "b", "c")
+        moveAd(list, 3, 1)
+        assertEquals(listOf("ad", "c", "a", "b"), list)
+    }
+
+    @Test
+    fun moveKeepingAdOntoTheAdSlotIsANetNoOp() {
+        // Index 1 -> 0 swaps with the ad at 0, then the ad is walked back: the list ends unchanged (two moves).
+        val list = arrayListOf("ad", "a", "b", "c")
+        val moves = moveAd(list, 1, 0)
+        assertEquals(listOf("ad", "a", "b", "c"), list)
+        assertEquals(2, moves.size)
     }
 }

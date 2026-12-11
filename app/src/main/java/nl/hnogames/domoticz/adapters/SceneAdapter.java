@@ -413,6 +413,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     public void onDestroy() {
         destroyed = true;
+        // the insert dragEnded() may return is discarded on purpose: the adapter is going away
         adHold.dragEnded();
         SaveSorting();
         if (adSlot != null)
@@ -450,12 +451,13 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private void insertArrivedAd(SceneInfo ad) {
         if (destroyed || ad == null || filteredData == null)
             return;
-        boolean same = data == filteredData;
+        final ArrayList<SceneInfo> current = data; // volatile: read once
+        boolean same = current == filteredData;
         int at = AdHoldBack.insertIndex(filteredData.size());
         ArrayList<SceneInfo> shown = new ArrayList<>(filteredData);
         shown.add(at, ad);
-        if (data != null && !same) {
-            ArrayList<SceneInfo> all = new ArrayList<>(data);
+        if (current != null && !same) {
+            ArrayList<SceneInfo> all = new ArrayList<>(current);
             all.add(AdHoldBack.insertIndex(all.size()), ad);
             data = all;
         }
@@ -582,7 +584,8 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         protected void publishResults(CharSequence constraint, FilterResults results) {
             ArrayList<SceneInfo> result = (ArrayList<SceneInfo>) results.values;
             // an ad inserted while the filter ran is not in its result
-            AdHoldBack.restoreAd(result, data, d -> AdSlot.isAd(d.getIdx()));
+            final ArrayList<SceneInfo> current = data; // volatile: read once
+            AdHoldBack.restoreAd(result, current, d -> AdSlot.isAd(d.getIdx()));
             filteredData = result;
             notifyDataSetChanged();
         }
