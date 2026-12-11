@@ -39,6 +39,14 @@ data class BarScroll(val position: Int, val offset: Int) {
             // an unscrolled bar stays at the start whatever loads in front of it later
             if (adapterPosition == 0 && offset == 0) START else BarScroll(adapterPosition - sunCount, offset)
 
+        /**
+         * The offset [BarScroll.save] and scrollToPositionWithOffset use: the distance of the first visible child from the
+         * start edge of the list after its start padding (RTL: from the right edge, minus the start padding on that side).
+         * An unscrolled bar, whose first chip sits behind the padding, gives 0.
+         */
+        fun offsetFromStart(rtl: Boolean, childLeft: Int, childRight: Int, listWidth: Int, paddingStart: Int): Int =
+            if (rtl) listWidth - paddingStart - childRight else childLeft - paddingStart
+
         /** The bar at its very start (the sun chip, when there is one, fully visible). */
         val START = BarScroll(-1, 0)
     }

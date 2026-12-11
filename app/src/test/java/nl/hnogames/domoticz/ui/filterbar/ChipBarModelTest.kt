@@ -98,4 +98,21 @@ class ChipBarModelTest {
         assertEquals(BarScroll(0, 0), saved.restore(0))
         assertEquals(BarScroll(0, 0), BarScroll.save(0, 0, sunCount = 1).restore(1))
     }
+
+    @Test
+    fun anUnscrolledBarWithStartPaddingSavesAsStartInLtrAndRtl() {
+        // planList has paddingStart 4dp (here 12px): the first chip sits at the padding, which is offset 0
+        val ltr = BarScroll.offsetFromStart(false, childLeft = 12, childRight = 112, listWidth = 400, paddingStart = 12)
+        assertEquals(0, ltr)
+        assertEquals(BarScroll.START, BarScroll.save(0, ltr, 0))
+        val rtl = BarScroll.offsetFromStart(true, childLeft = 288, childRight = 388, listWidth = 400, paddingStart = 12)
+        assertEquals(0, rtl)
+        assertEquals(BarScroll.START, BarScroll.save(0, rtl, 0))
+    }
+
+    @Test
+    fun aScrolledBarKeepsItsOffsetFromAfterThePadding() {
+        assertEquals(-30, BarScroll.offsetFromStart(false, -18, 82, 400, 12))
+        assertEquals(-30, BarScroll.offsetFromStart(true, 318, 418, 400, 12))
+    }
 }

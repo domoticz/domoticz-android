@@ -134,7 +134,9 @@ class ChipBar(
         if (!scrollRestored) return // nothing was shown yet; do not overwrite the saved position
         val pos = lm.findFirstVisibleItemPosition()
         if (pos == RecyclerView.NO_POSITION) return
-        val offset = lm.findViewByPosition(pos)?.let { if (ViewCompat.getLayoutDirection(rv) == ViewCompat.LAYOUT_DIRECTION_RTL) rv.width - it.right else it.left } ?: 0
+        val offset = lm.findViewByPosition(pos)?.let {
+            BarScroll.offsetFromStart(ViewCompat.getLayoutDirection(rv) == ViewCompat.LAYOUT_DIRECTION_RTL, it.left, it.right, rv.width, ViewCompat.getPaddingStart(rv))
+        } ?: 0
         val rel = BarScroll.save(pos, offset, sunAdapter.itemCount)
         state?.saveScroll(page, rel.position, rel.offset)
     }
