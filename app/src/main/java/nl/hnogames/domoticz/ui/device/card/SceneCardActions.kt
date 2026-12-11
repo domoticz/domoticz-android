@@ -47,7 +47,7 @@ object SceneCardActions {
                 // a tile has no On and Off buttons: a tap switches to the opposite, a Mixed group on
                 DeviceFamily.GROUP ->
                     if (density == Density.TILE) SceneCommand(SceneCommand.Kind.SCENE_CLICK, idx, model.isMixed || !model.isOn)
-                    else SceneCommand(SceneCommand.Kind.INFO, idx)
+                    else SceneCommand(SceneCommand.Kind.DETAILS, idx)
                 else -> SceneCommand.NONE
             }
             // with drag on the card has no long-click listener and the drag keeps working
@@ -62,7 +62,7 @@ object SceneCardActions {
                 else -> SceneCommand.NONE
             }
             is SceneCardEvent.Menu -> when (event.item) {
-                SceneMenuItem.INFO -> SceneCommand(SceneCommand.Kind.INFO, idx)
+                SceneMenuItem.INFO -> SceneCommand(SceneCommand.Kind.DETAILS, idx)
                 SceneMenuItem.LOG -> SceneCommand(SceneCommand.Kind.LOG, idx)
                 SceneMenuItem.TIMERS -> if (model.hasTimers) SceneCommand(SceneCommand.Kind.TIMERS, idx) else SceneCommand.NONE
                 SceneMenuItem.FAVORITE -> SceneCommand(SceneCommand.Kind.LIKE, idx, !model.isFavorite)

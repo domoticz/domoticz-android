@@ -43,8 +43,8 @@ class SceneCardActionsTest {
     }
 
     @Test
-    fun groupTapOpensInfo() {
-        assertEquals(SceneCommand(Kind.INFO, 9), route(groupModel(), SceneCardEvent.Body))
+    fun groupTapOpensTheDetailSheet() {
+        assertEquals(SceneCommand(Kind.DETAILS, 9), route(groupModel(), SceneCardEvent.Body))
     }
 
     @Test
@@ -88,7 +88,7 @@ class SceneCardActionsTest {
     @Test
     fun menuItemsRoute() {
         val model = sceneModel(timers = true)
-        assertEquals(SceneCommand(Kind.INFO, 7), route(model, SceneCardEvent.Menu(SceneMenuItem.INFO)))
+        assertEquals(SceneCommand(Kind.DETAILS, 7), route(model, SceneCardEvent.Menu(SceneMenuItem.INFO)))
         assertEquals(SceneCommand(Kind.LOG, 7), route(model, SceneCardEvent.Menu(SceneMenuItem.LOG)))
         assertEquals(SceneCommand(Kind.TIMERS, 7), route(model, SceneCardEvent.Menu(SceneMenuItem.TIMERS)))
         assertEquals(SceneCommand.NONE, route(sceneModel(), SceneCardEvent.Menu(SceneMenuItem.TIMERS)))
@@ -169,8 +169,8 @@ class SceneCardActionsTest {
     fun tileGroupTapSwitchesToOpposite() {
         assertEquals(SceneCommand(Kind.SCENE_CLICK, 9, false), tile(groupModel("On"), SceneCardEvent.Body))
         assertEquals(SceneCommand(Kind.SCENE_CLICK, 9, true), tile(groupModel("Off"), SceneCardEvent.Body))
-        // a row group still opens the info
-        assertEquals(SceneCommand(Kind.INFO, 9), route(groupModel("On"), SceneCardEvent.Body))
+        // a row group opens the detail sheet
+        assertEquals(SceneCommand(Kind.DETAILS, 9), route(groupModel("On"), SceneCardEvent.Body))
     }
 
     @Test

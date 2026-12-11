@@ -66,9 +66,9 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun sheetFamiliesOpenInfoOnTap() {
+    fun sheetFamiliesOpenTheDetailSheetOnTap() {
         for (model in listOf(blinds(), selector("Off|A|B", false), security(), evohome(), siren())) {
-            assertEquals("${model.family}", DeviceCommand(Kind.INFO, model.key.idx), route(model, DeviceCardEvent.Body))
+            assertEquals("${model.family}", DeviceCommand(Kind.DETAILS, model.key.idx), route(model, DeviceCardEvent.Body))
         }
     }
 
@@ -267,7 +267,8 @@ class DeviceCardActionsTest {
     fun menuItemsRoute() {
         val full = toggle().copy(hasTimers = true, hasNotifications = true, cameraIdx = 5, isFavorite = false)
         fun menu(i: DeviceMenuItem) = route(full, DeviceCardEvent.Menu(i))
-        assertEquals(DeviceCommand(Kind.INFO, 3), menu(DeviceMenuItem.INFO))
+        // the Details item opens the sheet; the sheet's Device info row opens the old dialog
+        assertEquals(DeviceCommand(Kind.DETAILS, 3), menu(DeviceMenuItem.INFO))
         assertEquals(DeviceCommand(Kind.LOG, 3), menu(DeviceMenuItem.LOG))
         assertEquals(DeviceCommand(Kind.TIMERS, 3), menu(DeviceMenuItem.TIMERS))
         assertEquals(DeviceCommand(Kind.NOTIFICATIONS, 3), menu(DeviceMenuItem.NOTIFICATIONS))
@@ -331,7 +332,7 @@ class DeviceCardActionsTest {
             val allowed = when (model.tap) {
                 TapAction.TOGGLE -> setOf(Kind.SWITCH, Kind.BLIND)
                 TapAction.PRESS_ON, TapAction.PRESS_OFF -> setOf(Kind.BUTTON)
-                TapAction.OPEN_SHEET -> setOf(Kind.INFO)
+                TapAction.OPEN_SHEET -> setOf(Kind.DETAILS, Kind.SETPOINT, Kind.MODE)
                 TapAction.NONE -> setOf(Kind.NONE)
             }
             assertEquals("${model.family}", true, kind in allowed)
@@ -409,9 +410,9 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun thermostatInfoStaysOnLongPressAndTheMenu() {
+    fun thermostatInfoStaysOnLongPressAndDetailsOnTheMenu() {
         assertEquals(DeviceCommand(Kind.INFO, 12), route(thermostat(), DeviceCardEvent.LongPress))
-        assertEquals(DeviceCommand(Kind.INFO, 12), route(thermostat(), DeviceCardEvent.Menu(DeviceMenuItem.INFO)))
+        assertEquals(DeviceCommand(Kind.DETAILS, 12), route(thermostat(), DeviceCardEvent.Menu(DeviceMenuItem.INFO)))
     }
 
     @Test
@@ -426,10 +427,10 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun groupOnOffSwitchesAndTheBodyOpensInfo() {
+    fun groupOnOffSwitchesAndTheBodyOpensTheDetailSheet() {
         assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = true), route(groupDevice(), DeviceCardEvent.Control(DeviceControl.OnOff, ARG_ON)))
         assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = false), route(groupDevice(), DeviceCardEvent.Control(DeviceControl.OnOff, ARG_OFF)))
-        assertEquals(DeviceCommand(Kind.INFO, 9), route(groupDevice(), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.DETAILS, 9), route(groupDevice(), DeviceCardEvent.Body))
     }
 
     @Test
@@ -477,8 +478,8 @@ class DeviceCardActionsTest {
         assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = false), tile(groupDevice(), DeviceCardEvent.Body))
         val off = groupDevice().copy(cellState = nl.hnogames.domoticz.ui.device.CellState.OFF, isMixed = false)
         assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = true), tile(off, DeviceCardEvent.Body))
-        // a row still opens the info
-        assertEquals(DeviceCommand(Kind.INFO, 9), route(groupDevice(), DeviceCardEvent.Body))
+        // a row opens the detail sheet
+        assertEquals(DeviceCommand(Kind.DETAILS, 9), route(groupDevice(), DeviceCardEvent.Body))
     }
 
     @Test

@@ -60,7 +60,8 @@ object DetailActions {
             DetailIntent.Timers -> menu(model, DeviceMenuItem.TIMERS)
             DetailIntent.Notifications -> menu(model, DeviceMenuItem.NOTIFICATIONS)
             DetailIntent.Camera -> menu(model, DeviceMenuItem.CAMERA)
-            DetailIntent.Info -> menu(model, DeviceMenuItem.INFO)
+            // the Device info row opens the old dialog: the Details menu item of the card would open this sheet again
+            DetailIntent.Info -> DeviceCommand(DeviceCommand.Kind.INFO, idx)
         }
     }
 
@@ -71,7 +72,7 @@ object DetailActions {
         DetailIntent.Favorite -> sceneMenu(model, SceneMenuItem.FAVORITE)
         DetailIntent.Log -> sceneMenu(model, SceneMenuItem.LOG)
         DetailIntent.Timers -> sceneMenu(model, SceneMenuItem.TIMERS)
-        DetailIntent.Info -> sceneMenu(model, SceneMenuItem.INFO)
+        DetailIntent.Info -> SceneCommand(SceneCommand.Kind.INFO, model.key.idx)
         is DetailIntent.Level, is DetailIntent.Setpoint, DetailIntent.FollowSchedule, DetailIntent.Notifications, DetailIntent.Camera ->
             SceneCommand.NONE
     }

@@ -32,7 +32,8 @@ sealed interface DeviceCardEvent {
  * - [Kind.CAMERA]: [arg] is the camera idx. [Kind.LIKE]: [flag] is the new favourite state.
  * - [Kind.SETPOINT]: [flag] is true for an evohome zone (`onSetTemperatureClick`), false for a thermostat (`onThermostatClick`).
  * - [Kind.MODE]: opens the mode dialog of the device; the choice ends in `OnModeChanged`.
- * - [Kind.DETAILS]: opens the detail sheet of the device. [Kind.MENU]: opens the overflow menu, anchored at the card.
+ * - [Kind.INFO]: opens the legacy device info dialog (a long press on a row, and the Device info row of the sheet).
+ * - [Kind.DETAILS]: opens the detail sheet of the device (the Details menu item and the body of a card without an action of its own). [Kind.MENU]: opens the overflow menu, anchored at the card.
  * - [Kind.MODE_SET]: [arg] is the index of the mode to set. [Kind.SETPOINT_SET]: [value] is the setpoint and [flag] is true
  *   for an evohome zone. [Kind.FOLLOW_SCHEDULE]: an evohome zone goes back to its schedule.
  */
@@ -113,7 +114,8 @@ object DeviceCardActions {
                     if (model.setpointEnabled) DeviceCommand(DeviceCommand.Kind.SETPOINT, idx, flag = model.isEvohomeZone)
                     else DeviceCommand.NONE
                 DeviceFamily.THERMOSTAT_MODE -> DeviceCommand(DeviceCommand.Kind.MODE, idx)
-                else -> DeviceCommand(DeviceCommand.Kind.INFO, idx)
+                // the other sheet families open the detail sheet, which has the Device info row for the old dialog
+                else -> DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
             }
             TapAction.NONE -> DeviceCommand.NONE
         }
@@ -153,7 +155,7 @@ object DeviceCardActions {
     private fun menu(model: DeviceUiModel, item: DeviceMenuItem): DeviceCommand {
         val idx = model.key.idx
         return when (item) {
-            DeviceMenuItem.INFO -> DeviceCommand(DeviceCommand.Kind.INFO, idx)
+            DeviceMenuItem.INFO -> DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
             DeviceMenuItem.LOG -> DeviceCommand(DeviceCommand.Kind.LOG, idx)
             DeviceMenuItem.TIMERS -> if (model.hasTimers) DeviceCommand(DeviceCommand.Kind.TIMERS, idx) else DeviceCommand.NONE
             DeviceMenuItem.NOTIFICATIONS ->
