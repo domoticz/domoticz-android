@@ -56,6 +56,7 @@ import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardEvent;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
+import nl.hnogames.domoticz.ui.device.card.Density;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
 import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
 import nl.hnogames.domoticz.ui.device.card.DeviceMenuItem;
@@ -264,11 +265,15 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         sparkLoader.refresh(false);
     }
 
-    /** A card was held and released without moving it in sort mode: shows its menu, Details first. */
+    /** A card was held and released without moving it in sort mode: a tile opens Details, a row shows its menu. */
     public void onHoldReleased(RecyclerView.ViewHolder holder) {
         if (destroyed || !(holder instanceof CardHolder))
             return;
-        ((CardHolder) holder).onMenu(null);
+        CardHolder card = (CardHolder) holder;
+        if (card.card.getDensity() == Density.TILE)
+            card.onDetails(null);
+        else
+            card.onMenu(null);
     }
 
     /** Shows the cards as grid tiles. Changing it after the first bind rebuilds every item. */

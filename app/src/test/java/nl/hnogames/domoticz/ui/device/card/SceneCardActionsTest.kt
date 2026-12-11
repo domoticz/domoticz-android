@@ -154,9 +154,9 @@ class SceneCardActionsTest {
         SceneCardActions.route(model, event, drag, Density.TILE)
 
     @Test
-    fun tileLongPressOpensMenu() {
-        assertEquals(SceneCommand(Kind.MENU, 7), tile(sceneModel(), SceneCardEvent.LongPress))
-        assertEquals(SceneCommand(Kind.MENU, 9), tile(groupModel(), SceneCardEvent.LongPress))
+    fun tileLongPressOpensDetails() {
+        assertEquals(SceneCommand(Kind.DETAILS, 7), tile(sceneModel(), SceneCardEvent.LongPress))
+        assertEquals(SceneCommand(Kind.DETAILS, 9), tile(groupModel(), SceneCardEvent.LongPress))
         // a row does the same
         assertEquals(SceneCommand(Kind.MENU, 7), route(sceneModel(), SceneCardEvent.LongPress))
     }

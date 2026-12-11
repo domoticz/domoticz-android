@@ -68,9 +68,12 @@ object DeviceCardActions {
         val idx = model.key.idx
         return when (event) {
             DeviceCardEvent.Body -> if (density == Density.TILE) tileBody(model) else body(model)
-            // with drag on the card has no long-click listener and the drag keeps working; otherwise the overflow menu (Details first), in both densities
+            // with drag on the card has no long-click listener and the drag keeps working; otherwise a tile opens the
+            // detail sheet (which has every action of the menu) and a row the overflow menu
             DeviceCardEvent.LongPress ->
-                if (dragEnabled) DeviceCommand.NONE else DeviceCommand(DeviceCommand.Kind.MENU, idx)
+                if (dragEnabled) DeviceCommand.NONE
+                else if (density == Density.TILE) DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
+                else DeviceCommand(DeviceCommand.Kind.MENU, idx)
             is DeviceCardEvent.Control -> control(model, event.control, event.arg)
             is DeviceCardEvent.Level ->
                 if (model.level == null) DeviceCommand.NONE

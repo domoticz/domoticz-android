@@ -452,15 +452,17 @@ class DeviceCardActionsTest {
     private fun mixedGroup() = m.fromDevice(device(type = "Group", subType = "Group", switchType = null, status = "Mixed", data = "Mixed", idx = 9))
 
     @Test
-    fun tileLongPressOpensMenu() {
+    fun tileLongPressOpensDetails() {
         for (model in listOf(toggle(), dimmer(), thermostat(), groupDevice(), sensor()))
-            assertEquals("${model.family}", DeviceCommand(Kind.MENU, model.key.idx), tile(model, DeviceCardEvent.LongPress))
+            assertEquals("${model.family}", DeviceCommand(Kind.DETAILS, model.key.idx), tile(model, DeviceCardEvent.LongPress))
     }
 
     @Test
-    fun longPressMenuIsTheSameInRowAndTile() {
-        for (model in listOf(toggle(), dimmer(), thermostat(), groupDevice(), sensor()))
-            assertEquals("${model.family}", tile(model, DeviceCardEvent.LongPress), route(model, DeviceCardEvent.LongPress))
+    fun longPressOpensTheMenuOnARowAndDetailsOnATile() {
+        for (model in listOf(toggle(), dimmer(), thermostat(), groupDevice(), sensor())) {
+            assertEquals("${model.family}", DeviceCommand(Kind.MENU, model.key.idx), route(model, DeviceCardEvent.LongPress))
+            assertEquals("${model.family}", DeviceCommand(Kind.DETAILS, model.key.idx), tile(model, DeviceCardEvent.LongPress))
+        }
     }
 
     @Test

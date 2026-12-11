@@ -34,6 +34,7 @@ import nl.hnogames.domoticz.ui.device.DeviceUiModel;
 import nl.hnogames.domoticz.ui.device.MapperConfig;
 import nl.hnogames.domoticz.ui.device.card.AdHoldBack;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
+import nl.hnogames.domoticz.ui.device.card.Density;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
 import nl.hnogames.domoticz.ui.device.card.SceneCardActions;
 import nl.hnogames.domoticz.ui.device.card.SceneCardEvent;
@@ -149,11 +150,15 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         return tileMode;
     }
 
-    /** A card was held and released without moving it in sort mode: shows its menu. */
+    /** A card was held and released without moving it in sort mode: a tile opens Details, a row shows its menu. */
     public void onHoldReleased(RecyclerView.ViewHolder holder) {
         if (destroyed || !(holder instanceof CardHolder))
             return;
-        ((CardHolder) holder).onMenu(null);
+        CardHolder card = (CardHolder) holder;
+        if (card.card.getDensity() == Density.TILE)
+            card.onDetails(null);
+        else
+            card.onMenu(null);
     }
 
     @Override

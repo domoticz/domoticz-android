@@ -33,6 +33,9 @@ sealed interface FillSource {
 
 enum class ClickLabel { NONE, ACTIVATE, DETAILS }
 
+/** The label of the long-click action for TalkBack. */
+enum class LongClickLabel { NONE, MORE_OPTIONS, DETAILS }
+
 /** The state announced by TalkBack. */
 sealed interface StateText {
     data class OnOff(val on: Boolean) : StateText
@@ -63,6 +66,8 @@ data class DeviceCardState(
     val clickLabel: ClickLabel,
     /** False while dragging is on: the card then has no long-click listener so the drag keeps working. */
     val longPressEnabled: Boolean,
+    /** What a long press does: a tile opens Details, a row the overflow menu. */
+    val longClickLabel: LongClickLabel,
     val stateText: StateText?,
     val isProtected: Boolean,
     /** Last update in epoch millis; null hides the meta line. */
@@ -111,6 +116,11 @@ data class DeviceCardState(
                     else -> ClickLabel.NONE
                 },
                 longPressEnabled = !dragEnabled,
+                longClickLabel = when {
+                    dragEnabled -> LongClickLabel.NONE
+                    density == Density.TILE -> LongClickLabel.DETAILS
+                    else -> LongClickLabel.MORE_OPTIONS
+                },
                 stateText = when {
                     model.family == DeviceFamily.GROUP ->
                         if (mixed) null else StateText.OnOff(model.cellState == CellState.ON)

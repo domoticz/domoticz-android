@@ -584,7 +584,11 @@ class DeviceCardView @JvmOverloads constructor(
         )
         setActionLabel(
             AccessibilityActionCompat.ACTION_LONG_CLICK,
-            if (s.longPressEnabled) context.getString(R.string.more_options) else null
+            when (s.longClickLabel) {
+                LongClickLabel.MORE_OPTIONS -> context.getString(R.string.more_options)
+                LongClickLabel.DETAILS -> context.getString(R.string.details)
+                LongClickLabel.NONE -> null
+            }
         )
     }
 
@@ -662,20 +666,15 @@ class DeviceCardView @JvmOverloads constructor(
     }
 
     /**
-     * TalkBack gets Details as an action of its own unless the tap already is Details (a tap may toggle). More options is added only when there
-     * is no long-click action (sort mode), which otherwise opens the menu.
+     * TalkBack gets Details as an action of its own only while there is no long-click action (sort mode), unless the
+     * tap already is Details: otherwise the long click opens Details.
      */
     private fun bindCustomActions(s: DeviceCardState) {
         clearCustomActions()
-        val ids = ArrayList<Int>(2)
-        if (s.clickLabel != ClickLabel.DETAILS)
+        val ids = ArrayList<Int>(1)
+        if (s.clickLabel != ClickLabel.DETAILS && !s.longPressEnabled)
             ids += ViewCompat.addAccessibilityAction(this, context.getString(R.string.details)) { _, _ ->
                 model?.let { callbacks?.onDetails(it) }
-                true
-            }
-        if (!s.longPressEnabled)
-            ids += ViewCompat.addAccessibilityAction(this, context.getString(R.string.more_options)) { _, _ ->
-                model?.let { callbacks?.onMenu(it) }
                 true
             }
         customActionIds = ids
