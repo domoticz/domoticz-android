@@ -74,15 +74,20 @@ class DeviceDetailContent(context: Context, private val onIntent: (DetailIntent)
         lastShow = null
     }
 
-    /** Shows [state]; [DetailState.Close] is the container's business and changes nothing here. */
+    /** Shows [state]; [DetailState.Close] is the container's business; it only drops the state a scheduled rebind would show again. */
     fun render(state: DetailState) {
         when (state) {
             DetailState.Loading -> {
+                lastShow = null
+                view.removeCallbacks(rebind)
                 loading.visibility = View.VISIBLE
                 scroll.visibility = View.GONE
             }
             is DetailState.Show -> show(state)
-            DetailState.Close -> Unit
+            DetailState.Close -> {
+                lastShow = null
+                view.removeCallbacks(rebind)
+            }
         }
     }
 

@@ -206,6 +206,30 @@ class DetailEditStatesTest {
     }
 
     @Test
+    fun aMoveBackToTheStartAfterASendIsSentWhenTheAnswerOfTheSendArrivesBeforeThePause() {
+        val s = setpoint(model = 10)
+        s.moved(11)
+        fake.advance(700)
+        assertEquals(listOf(11), sent)
+        // the user goes back to A, which waits for its pause; the answer to B arrives
+        s.moved(10)
+        s.onModel(SetpointInput.LIVE, 11, 5.5)
+        assertEquals(10, s.userIndex)
+        fake.advance(700)
+        assertEquals(listOf(11, 10), sent)
+    }
+
+    @Test
+    fun aLiveChangeWaitingIsNotSentWhenTheModelTurnsReadOnly() {
+        val s = setpoint(model = 10)
+        s.moved(12)
+        s.onModel(SetpointInput.READ_ONLY, 10, 5.0)
+        fake.advance(700)
+        assertTrue(sent.isEmpty())
+        assertNull(s.userIndex)
+    }
+
+    @Test
     fun readOnlyNeverEdits() {
         val s = setpoint(SetpointInput.READ_ONLY, 10)
         s.moved(12)

@@ -107,6 +107,8 @@ class SetpointEditState(clock: () -> Long, scheduler: DebounceScheduler, private
         else if (modelKnown) modelIndex else null
 
     private fun send(index: Int) {
+        // a LIVE change waiting for its pause must not go out after the model made the control read-only
+        if (input == SetpointInput.READ_ONLY) return
         if (index == baseline()) return
         lastSent = index
         hold.sent()

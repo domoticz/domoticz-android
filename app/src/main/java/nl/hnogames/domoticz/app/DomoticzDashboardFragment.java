@@ -37,6 +37,7 @@ import nl.hnogames.domoticz.adapters.SmallPlansAdapter;
 import nl.hnogames.domoticz.ui.filterbar.ChipBar;
 import nl.hnogames.domoticz.ui.filterbar.FilterKey;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
+import nl.hnogames.domoticz.ui.device.detail.SheetShow;
 import nl.hnogames.domoticz.ui.sun.SunChipState;
 import nl.hnogames.domoticz.ui.sun.SunTimesSheet;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -206,15 +207,10 @@ public class DomoticzDashboardFragment extends Fragment {
         if (!isAdded() || getActivity() == null || getActivity().isFinishing() || getActivity().isDestroyed())
             return;
         androidx.fragment.app.FragmentManager fm = getChildFragmentManager();
-        if (fm.isStateSaved() || fm.isDestroyed() || fm.findFragmentByTag(SunTimesSheet.TAG) != null)
+        if (fm.isStateSaved() || fm.isDestroyed() || SheetShow.isOpen(fm, SunTimesSheet.TAG))
             return;
         SunTimesSheet sheet = SunTimesSheet.Companion.newInstance(chip.getTimes(), chip.nowMin());
-        try {
-            sheet.showNow(fm, SunTimesSheet.TAG);
-        } catch (IllegalStateException e) {
-            // called from inside a running fragment transaction: queue it instead
-            sheet.show(fm, SunTimesSheet.TAG);
-        }
+        SheetShow.show(fm, sheet, SunTimesSheet.TAG);
     }
 
     /** The sun chip is not wanted on this screen (a plan, no data). */

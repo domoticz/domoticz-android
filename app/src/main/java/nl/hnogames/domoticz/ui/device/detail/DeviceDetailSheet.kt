@@ -137,20 +137,13 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
         fun show(page: Fragment, key: DeviceKey) {
             if (page !is DeviceDetailHost || !page.isAdded) return
             val fm = page.childFragmentManager
-            if (fm.isStateSaved || fm.isDestroyed || fm.findFragmentByTag(TAG) != null) return
+            if (fm.isStateSaved || fm.isDestroyed || SheetShow.isOpen(fm, TAG)) return
             DeviceDetailSheet().apply {
                 arguments = Bundle().apply {
                     putString(ARG_SOURCE, key.source.name)
                     putInt(ARG_IDX, key.idx)
                 }
-            }.let { sheet ->
-                try {
-                    sheet.showNow(fm, TAG)
-                } catch (e: IllegalStateException) {
-                    // called from inside a running fragment transaction: queue it instead
-                    sheet.show(fm, TAG)
-                }
-            }
+            }.let { sheet -> SheetShow.show(fm, sheet, TAG) }
         }
     }
 }
