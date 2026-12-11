@@ -10,7 +10,4 @@ interface TileSpanSource {
 
     /** Position of the ad item, or -1 when there is none. */
     fun adPosition(): Int
-
-    /** True while the ad is loaded and shown. */
-    fun isAdShown(): Boolean
 }

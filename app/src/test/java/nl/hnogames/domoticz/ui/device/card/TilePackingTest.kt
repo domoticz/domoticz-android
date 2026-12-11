@@ -7,18 +7,12 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class TilePackingTest {
-    private fun pack(spans: IntArray, n: Int, ad: Int = -1, shown: Boolean = true, sort: Boolean = false) =
-        TilePacking.pack(spans, n, ad, shown, sort)
+    private fun pack(spans: IntArray, n: Int, ad: Int = -1) = TilePacking.pack(spans, n, ad)
 
-    /** No row but none has a gap: every row is exactly [n] wide. */
-    private fun assertNoGaps(result: IntArray, n: Int, hiddenAd: Int = -1) {
+    /** No row has a gap: every row is exactly [n] wide. */
+    private fun assertNoGaps(result: IntArray, n: Int) {
         var used = 0
         for (i in result.indices) {
-            if (i == hiddenAd) {
-                assertEquals("a hidden ad starts a row", 0, used)
-                assertEquals(n, result[i])
-                continue
-            }
             used += result[i]
             assertTrue("row overflows at $i", used <= n)
             if (used == n) used = 0
@@ -58,38 +52,27 @@ class TilePackingTest {
         assertNoGaps(result, 4)
     }
 
-    @Test fun adShownIsATileOfOne() {
-        val result = pack(intArrayOf(1, 0, 1, 1), 2, ad = 1, shown = true)
+    @Test fun theAdIsATileOfOne() {
+        val result = pack(intArrayOf(1, 0, 1, 1), 2, ad = 1)
         assertArrayEquals(intArrayOf(1, 1, 1, 1), result)
         assertNoGaps(result, 2)
-        val wide = pack(intArrayOf(1, 0, 1, 1, 1, 1), 4, ad = 1, shown = true)
+        val wide = pack(intArrayOf(1, 0, 1, 1, 1, 1), 4, ad = 1)
         assertArrayEquals(intArrayOf(1, 1, 1, 1, 1, 3), wide)
         assertNoGaps(wide, 4)
     }
 
-    @Test fun adHiddenGetsARowOfItsOwnAndClosesTheRowBefore() {
-        val result = pack(intArrayOf(1, 0, 1, 1), 2, ad = 1, shown = false)
-        assertArrayEquals(intArrayOf(2, 2, 1, 1), result)
-        assertNoGaps(result, 2, hiddenAd = 1)
+    @Test fun theAdIgnoresItsWantedSpan() = assertArrayEquals(intArrayOf(1, 1, 1), pack(intArrayOf(1, 3, 1), 3, ad = 1))
+
+    @Test fun withoutTheAdTheFirstTileKeepsItsWidth() {
+        // the adapter holds a hidden ad back: tile 0 stays one cell wide next to tile 1
+        assertArrayEquals(intArrayOf(1, 1, 1), pack(intArrayOf(1, 1, 1), 3))
+        assertArrayEquals(intArrayOf(1, 1, 1), pack(intArrayOf(1, 1, 1), 3, ad = -1))
     }
-
-    @Test fun adHiddenAfterAFullRowWidensNothingBefore() = assertArrayEquals(intArrayOf(1, 1, 2, 2), pack(intArrayOf(1, 1, 1, 1), 2, ad = 2, shown = false))
-
-    @Test fun adHiddenAtTheStart() = assertArrayEquals(intArrayOf(3, 1, 2), pack(intArrayOf(0, 1, 1), 3, ad = 0, shown = false))
 
     @Test fun adIndexOutsideTheListIsNoAd() {
         val spans = intArrayOf(1, 1, 1)
         val expected = pack(spans, 2)
-        for (ad in listOf(-1, 3, 4, 100)) {
-            for (shown in listOf(true, false)) assertArrayEquals("ad $ad shown $shown", expected, pack(spans, 2, ad, shown))
-        }
-    }
-
-    @Test fun sortModeKeepsTheWideTilesAndTheSamePacking() {
-        val spans = intArrayOf(2, 1, 2)
-        assertArrayEquals(intArrayOf(2, 1, 3), pack(spans, 3, sort = true))
-        assertArrayEquals(pack(spans, 3), pack(spans, 3, sort = true))
-        assertArrayEquals(pack(intArrayOf(1, 0, 1), 2, ad = 1, shown = false), pack(intArrayOf(1, 0, 1), 2, ad = 1, shown = false, sort = true))
+        for (ad in listOf(-1, 3, 4, 100)) assertArrayEquals("ad $ad", expected, pack(spans, 2, ad))
     }
 
     @Test fun spansAreClamped() = assertArrayEquals(intArrayOf(2, 2, 2), pack(intArrayOf(5, 2, 1), 2))

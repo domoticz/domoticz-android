@@ -170,7 +170,7 @@ public class DomoticzPlansFragment extends Fragment {
             gridView.setPadding(pad, pad, pad, pad);
             gridView.setClipToPadding(false);
             mLayoutManager = new AdaptiveGridLayoutManager(getContext());
-            TileSpanSizeLookup.install(mLayoutManager, gridView, () -> false);
+            TileSpanSizeLookup.install(mLayoutManager, gridView);
             gridView.setLayoutManager(mLayoutManager);
         } catch (Exception ignored) {
         }
