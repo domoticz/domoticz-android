@@ -33,6 +33,7 @@ class ChipBar(
     }
 
     private val sunAdapter = SunChipAdapter(context) { onSunClick.onClick(it) }
+    private var model = ChipBarModel(FilterSet.NONE)
     private val filterAdapter = FilterChipAdapter { key ->
         state?.select(page, key)
         refreshSun()
@@ -47,7 +48,6 @@ class ChipBar(
     private var sunState: SunChipState? = null
     private var sunEnabled = true
     private var scrollRestored = false
-    private var set = FilterSet.NONE
 
     private val observer = object : RecyclerView.AdapterDataObserver() {
         override fun onChanged() = updateVisibility()
@@ -55,15 +55,18 @@ class ChipBar(
         override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) = updateVisibility()
     }
 
+    // Saves when the bar settles, so the position is in the state bundle before process death.
+    private val scrollListener = object : RecyclerView.OnScrollListener() {
+        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+            if (newState == RecyclerView.SCROLL_STATE_IDLE) saveScroll()
+        }
+    }
+
     init {
         concat.registerAdapterDataObserver(observer)
     }
 
-    /** Localized label of the selected filter, "" when the page has no filters. */
-    val selectedLabel: String
-        get() = filterAdapter.selected?.let { context.getString(it.label) } ?: ""
-
-    val selectedKey: FilterKey? get() = filterAdapter.selected
+    val selectedKey: FilterKey? get() = model.selected
 
     fun attach(rv: RecyclerView) {
         recycler = rv
@@ -71,6 +74,7 @@ class ChipBar(
         rv.layoutManager = LinearLayoutManager(rv.context, LinearLayoutManager.HORIZONTAL, false)
         rv.adapter = concat
         rv.itemAnimator = null
+        rv.addOnScrollListener(scrollListener)
         val title = rv.context.getString(R.string.filter_bar_description)
         rv.setAccessibilityDelegateCompat(object : RecyclerViewAccessibilityDelegate(rv) {
             override fun onInitializeAccessibilityNodeInfo(host: android.view.View, info: AccessibilityNodeInfoCompat) {
@@ -85,6 +89,7 @@ class ChipBar(
     /** Saves the scroll position and releases the views and the room adapter. */
     fun detach() {
         saveScroll()
+        recycler?.removeOnScrollListener(scrollListener)
         rooms?.let { concat.removeAdapter(it) }
         rooms = null
         recycler?.adapter = null
@@ -94,8 +99,11 @@ class ChipBar(
     }
 
     fun setFilterSet(newSet: FilterSet) {
-        set = newSet
-        filterAdapter.setFilters(newSet, state?.selected(page, newSet))
+        val selected = state?.selected(page, newSet)
+        if (newSet != model.set || selected != model.selected) {
+            model = ChipBarModel(newSet, selected)
+            filterAdapter.setModel(model)
+        }
         refreshSun()
         restoreScrollIfReady()
     }
@@ -117,8 +125,7 @@ class ChipBar(
     }
 
     private fun refreshSun() {
-        val allowed = filterAdapter.selected?.isAll != false
-        sunAdapter.update(sunState, sunEnabled, allowed)
+        sunAdapter.update(sunState, sunEnabled, model.sunAllowed())
     }
 
     fun saveScroll() {
@@ -128,7 +135,8 @@ class ChipBar(
         val pos = lm.findFirstVisibleItemPosition()
         if (pos == RecyclerView.NO_POSITION) return
         val offset = lm.findViewByPosition(pos)?.let { if (ViewCompat.getLayoutDirection(rv) == ViewCompat.LAYOUT_DIRECTION_RTL) rv.width - it.right else it.left } ?: 0
-        state?.saveScroll(page, pos, offset)
+        val rel = BarScroll.save(pos, offset, sunAdapter.itemCount)
+        state?.saveScroll(page, rel.position, rel.offset)
     }
 
     /**
@@ -141,7 +149,8 @@ class ChipBar(
         if (hasRooms && (rooms?.itemCount ?: 0) == 0) return
         scrollRestored = true
         val saved = state?.scroll(page) ?: return
-        (rv.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(saved[0], saved[1])
+        val at = BarScroll(saved[0], saved[1]).restore(sunAdapter.itemCount)
+        (rv.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(at.position, at.offset)
     }
 
     companion object {

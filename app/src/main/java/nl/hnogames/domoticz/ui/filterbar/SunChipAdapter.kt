@@ -20,8 +20,6 @@ class SunChipAdapter(private val context: Context, private val onClick: (SunChip
     private var allowed = true
     private var shown = false
 
-    val isShown: Boolean get() = shown
-
     /** Sets what the chip is built from and re-evaluates whether it shows; rebinds it when it stays. */
     fun update(state: SunChipState?, enabled: Boolean, allowed: Boolean) {
         this.state = state

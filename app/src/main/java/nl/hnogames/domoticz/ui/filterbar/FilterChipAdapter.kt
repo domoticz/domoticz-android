@@ -15,24 +15,16 @@ class FilterChipAdapter(
 ) : RecyclerView.Adapter<FilterChipAdapter.Holder>() {
     private var model = ChipBarModel(FilterSet.NONE)
 
-    val selected: FilterKey? get() = model.selected
-
-    /** Replaces the chips; [set] NONE shows none. Keeps [selected] when it belongs to the set. */
-    fun setFilters(set: FilterSet, selected: FilterKey?) {
-        if (set == model.set && selected == model.selected) return
+    /** Shows the chips of [newModel]; its selection changes come back through this adapter. */
+    fun setModel(newModel: ChipBarModel) {
         val old = model.keys.size
-        model = ChipBarModel(set, selected)
+        model = newModel
         if (old == model.keys.size) {
             notifyItemRangeChanged(0, old)
         } else {
             @Suppress("NotifyDataSetChanged")
             notifyDataSetChanged()
         }
-    }
-
-    /** Selects [key] without calling the listener. */
-    fun select(key: FilterKey) {
-        model.select(key).forEach { notifyItemChanged(it) }
     }
 
     override fun getItemCount(): Int = model.keys.size

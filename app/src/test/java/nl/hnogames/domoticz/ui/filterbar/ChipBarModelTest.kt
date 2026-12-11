@@ -8,45 +8,29 @@ import org.junit.Test
 
 class ChipBarModelTest {
     @Test
-    fun orderIsSunFiltersRooms() {
+    fun filterKeysInDisplayOrder() {
         val m = ChipBarModel(FilterSet.DEVICE)
-        val items = m.items(sunVisible = true, roomCount = 2)
         assertEquals(
-            listOf(
-                BarItem.Sun,
-                BarItem.Filter(FilterKey.DEVICE_ALL, true),
-                BarItem.Filter(FilterKey.DEVICE_ON, false),
-                BarItem.Filter(FilterKey.DEVICE_OFF, false),
-                BarItem.Filter(FilterKey.DEVICE_STATIC, false),
-                BarItem.Room(0),
-                BarItem.Room(1),
-            ),
-            items
+            listOf(FilterKey.DEVICE_ALL, FilterKey.DEVICE_ON, FilterKey.DEVICE_OFF, FilterKey.DEVICE_STATIC),
+            m.keys
         )
+        assertEquals(FilterKey.DEVICE_ALL, m.selected)
     }
 
     @Test
-    fun noSunNoRooms() {
-        val items = ChipBarModel(FilterSet.LOG).items(false, 0)
-        assertEquals(4, items.size)
-        assertTrue(items.all { it is BarItem.Filter })
-    }
-
-    @Test
-    fun noFiltersOnlyRoomsAndSun() {
+    fun noFiltersMeansNoSelectionAndSunAllowed() {
         val m = ChipBarModel(FilterSet.NONE)
-        assertEquals(listOf(BarItem.Sun, BarItem.Room(0)), m.items(true, 1))
-        assertEquals("", m.labelFor { "x" })
+        assertTrue(m.keys.isEmpty())
         assertNull(m.selected)
+        assertTrue(m.sunAllowed())
     }
 
     @Test
     fun nonAllFilterHidesSun() {
         val m = ChipBarModel(FilterSet.DEVICE, FilterKey.DEVICE_OFF)
         assertFalse(m.sunAllowed())
-        assertFalse(m.items(true, 0).contains(BarItem.Sun))
         m.select(FilterKey.DEVICE_ALL)
-        assertTrue(m.items(true, 0).contains(BarItem.Sun))
+        assertTrue(m.sunAllowed())
     }
 
     @Test
@@ -66,12 +50,6 @@ class ChipBarModelTest {
     }
 
     @Test
-    fun labelOfSelected() {
-        val m = ChipBarModel(FilterSet.LOG, FilterKey.LOG_ERROR)
-        assertEquals("L" + FilterKey.LOG_ERROR.label, m.labelFor { "L$it" })
-    }
-
-    @Test
     fun fromKeyFallsBackToAll() {
         assertEquals(FilterKey.DEVICE_ALL, FilterKey.fromKey(null, FilterSet.DEVICE))
         assertEquals(FilterKey.DEVICE_ALL, FilterKey.fromKey("nope", FilterSet.DEVICE))
@@ -83,5 +61,33 @@ class ChipBarModelTest {
     @Test
     fun initialSelectionFromOtherSetFallsBackToAll() {
         assertEquals(FilterKey.DEVICE_ALL, ChipBarModel(FilterSet.DEVICE, FilterKey.LOG_ERROR).selected)
+    }
+
+    @Test
+    fun scrollIsSavedRelativeToTheSunChip() {
+        assertEquals(BarScroll(5, -7), BarScroll.save(6, -7, sunCount = 1))
+        assertEquals(BarScroll(5, -7), BarScroll.save(5, -7, sunCount = 0))
+    }
+
+    @Test
+    fun scrollRestoreShiftsByTheCurrentSunChip() {
+        val saved = BarScroll(5, -7)
+        assertEquals(BarScroll(6, -7), saved.restore(1))
+        assertEquals(BarScroll(5, -7), saved.restore(0))
+    }
+
+    @Test
+    fun scrollSavedOnTheSunChipRestoresToTheStart() {
+        val saved = BarScroll.save(0, 12, sunCount = 1)
+        assertEquals(BarScroll(-1, 12), saved)
+        assertEquals(BarScroll(0, 12), saved.restore(1))
+        assertEquals(BarScroll(0, 0), saved.restore(0))
+    }
+
+    @Test
+    fun scrollRoundTripSurvivesTheSunChipAppearing() {
+        val saved = BarScroll.save(3, -20, sunCount = 0)
+        assertEquals(BarScroll(4, -20), saved.restore(1))
+        assertEquals(saved, BarScroll.save(4, -20, 1))
     }
 }
