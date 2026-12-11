@@ -61,11 +61,19 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
                     skipCollapsed = true
                     state = BottomSheetBehavior.STATE_HALF_EXPANDED
                 }
-                // a sheet shorter than the half-expanded position would float above the bottom edge
+                // a sheet shorter than the half-expanded position would float above the bottom edge; and pulled up
+                // it must stop where its content ends, or the area below it (down to the screen bottom) is transparent
                 setOnShowListener {
                     val sheet: View? = findViewById(com.google.android.material.R.id.design_bottom_sheet)
-                    (sheet?.parent as? View)?.doOnLayout { parent ->
-                        content.setMinimumHeight((parent.height * HALF_EXPANDED_RATIO).toInt())
+                    val parent = sheet?.parent as? View
+                    parent?.doOnLayout { p ->
+                        content.setMinimumHeight((p.height * HALF_EXPANDED_RATIO).toInt())
+                    }
+                    if (sheet != null && parent != null) {
+                        sheet.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                            val offset = expandedOffset(parent.height, v.height)
+                            if (behavior.expandedOffset != offset) v.post { behavior.expandedOffset = offset }
+                        }
                     }
                 }
             }
@@ -123,6 +131,13 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
         const val SIDE_SHEET_MIN_WIDTH_DP = 600
         private const val SIDE_SHEET_WIDTH_DP = 360
         const val HALF_EXPANDED_RATIO = 0.55f
+
+        /**
+         * Top of the expanded bottom sheet: the sheet (padding for the navigation bar included) is [sheetHeight] tall
+         * in a [parentHeight] window, so it stops where its bottom meets the screen bottom, and 0 when it is taller.
+         */
+        @JvmStatic
+        fun expandedOffset(parentHeight: Int, sheetHeight: Int): Int = (parentHeight - sheetHeight).coerceAtLeast(0)
 
         /** Whether a window [widthDp] wide gets the side sheet; narrower windows get the bottom sheet. */
         @JvmStatic
