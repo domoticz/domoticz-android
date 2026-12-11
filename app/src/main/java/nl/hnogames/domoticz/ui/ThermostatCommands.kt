@@ -54,6 +54,12 @@ class ThermostatCommands(
     }
 
     private fun requestThermostatSetpoint(device: DevicesInfo, value: Double) {
+        val user = currentUser()
+        if (user != null && user.rights <= 0) {
+            message(R.string.security_no_rights)
+            onNoRights()
+            return
+        }
         if (device.isProtected) {
             withPassword({ password -> sendThermostatSetpoint(device, value, password) })
         } else {
