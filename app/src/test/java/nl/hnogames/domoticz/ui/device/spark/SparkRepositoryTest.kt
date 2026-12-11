@@ -192,13 +192,42 @@ class SparkRepositoryTest {
     }
 
     private fun twoClockRepo(wall: FakeClock, mono: FakeClock) =
-        SparkRepository(wall, fetcher, store, env, direct, direct, mono)
+        SparkRepository(wall, fetcher, store, env, direct, direct, monotonic = mono)
 
     private fun failServer(r: SparkRepository, server: String, count: Int = 3) {
         for (i in 1..count) {
             r.request(this, SparkRequestKey(server, i, "temp")) {}
             fetcher.answer(outcome = FetchOutcome.Failed(false))
         }
+    }
+
+    @Test
+    fun aSuccessOnOneServerDoesNotResetTheErrorsOfAnother() {
+        val b = { i: Int -> SparkRequestKey("srvB", i, "temp") }
+        for (i in 1..2) {
+            repo.request(this, b(i)) {}
+            fetcher.answer(outcome = FetchOutcome.Failed(false))
+        }
+        repo.request(this, SparkRequestKey("srvA", 1, "temp")) {}
+        fetcher.answer()
+        repo.request(this, b(3)) {}
+        fetcher.answer(outcome = FetchOutcome.Failed(false))
+        val before = fetcher.started.size
+        repo.request(this, b(4)) {}
+        assertEquals(before, fetcher.started.size)
+    }
+
+    @Test
+    fun dataSaverTurningOnDuringTheStoreReadStartsNoJob() {
+        val flipping = object : SparkStore by store {
+            override fun negativeAgeMs(key: SparkRequestKey): Long? {
+                env.dataSaver = true
+                return null
+            }
+        }
+        val r = SparkRepository(clock, fetcher, flipping, env, direct, direct)
+        r.request(this, key(1)) {}
+        assertTrue(fetcher.started.isEmpty())
     }
 
     @Test

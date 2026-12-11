@@ -68,12 +68,13 @@ class SparkRepository(
     private val env: SparkEnvironment,
     private val io: Executor,
     private val main: Executor,
-    private val monotonic: Clock = clock,
     private val maxInFlight: Int = 2,
     memoryEntries: Int = 200,
+    private val monotonic: Clock = clock,
 ) {
     private class Mem(val series: List<SparkPoint>, val savedAt: Long)
 
+    /** [at] is wall-clock time for a noData note (it mirrors the store) and monotonic time for an error. */
     private class Neg(val at: Long, val noData: Boolean)
 
     private class Waiter(val owner: Any, val cb: (SparkResult) -> Unit)
@@ -153,9 +154,7 @@ class SparkRepository(
     }
 
     private fun startIfNeeded(ticket: Ticket, key: SparkRequestKey, ageMs: Long?, cb: (SparkResult) -> Unit) {
-        val foreground = env.isForeground()
-        val dataSaver = env.isDataSaver()
-        if (!SparkPolicy.shouldRefetch(key.sensor, ageMs, true, foreground, dataSaver)) return
+        if (!SparkPolicy.shouldRefetch(key.sensor, ageMs, true, env.isForeground(), env.isDataSaver())) return
         if (breakerOpen(key.serverKey)) return
         if (activeNegative(key) != null) return
         val negative = try {
@@ -167,6 +166,9 @@ class SparkRepository(
             synchronized(lock) { negatives[key] = Neg(clock.now() - negative!!, true) }
             return
         }
+        // the store read may have been slow: read the environment again, outside the lock (Data Saver is a binder call)
+        val foreground = env.isForeground()
+        val dataSaver = env.isDataSaver()
         val toStart = ArrayList<Job>()
         synchronized(lock) {
             if ((ownerGen[ticket.owner] ?: 0) != ticket.owned || allGen != ticket.all) return
@@ -182,6 +184,10 @@ class SparkRepository(
     /** A pause never reaches further than [SparkPolicy.BREAKER_PAUSE_MS] from [now], whatever the clock did. */
     private fun breakerOpenLocked(serverKey: String, now: Long): Boolean {
         val until = pausedUntil[serverKey] ?: return false
+        if (now >= until) {
+            pausedUntil.remove(serverKey)
+            return false
+        }
         val clamped = minOf(until, now + SparkPolicy.BREAKER_PAUSE_MS)
         if (clamped != until) pausedUntil[serverKey] = clamped
         return now < clamped
@@ -223,15 +229,11 @@ class SparkRepository(
     private fun finish(job: Job, outcome: FetchOutcome) {
         io.execute {
             if (outcome is FetchOutcome.Dropped) {
-                val toStart = ArrayList<Job>()
-                val foreground = env.isForeground()
-                val dataSaver = env.isDataSaver()
                 synchronized(lock) {
                     jobs.remove(job.key)
                     inFlight--
-                    pump(toStart, foreground, dataSaver)
                 }
-                toStart.forEach { fetch(it) }
+                pumpIfQueued()
                 return@execute
             }
             var series: List<SparkPoint>? = null
@@ -246,9 +248,6 @@ class SparkRepository(
                 // a store that fails only costs the next start a fetch
             }
             val waiters: List<Waiter>
-            val toStart = ArrayList<Job>()
-            val foreground = env.isForeground()
-            val dataSaver = env.isDataSaver()
             synchronized(lock) {
                 val now = clock.now()
                 val mono = monotonic.now()
@@ -269,14 +268,26 @@ class SparkRepository(
                 waiters = ArrayList(job.waiters)
                 jobs.remove(job.key)
                 inFlight--
-                pump(toStart, foreground, dataSaver)
             }
             if (series != null) {
                 val result = SparkResult(series, 0L)
                 waiters.forEach { w -> main.execute { w.cb(result) } }
             }
-            toStart.forEach { fetch(it) }
+            pumpIfQueued()
         }
+    }
+
+    /**
+     * Starts queued jobs after a slot freed. The environment (binder calls) is only read when something is queued;
+     * a job queued after the check pumps itself, as the slot is already free by then.
+     */
+    private fun pumpIfQueued() {
+        if (!synchronized(lock) { queue.isNotEmpty() }) return
+        val foreground = env.isForeground()
+        val dataSaver = env.isDataSaver()
+        val toStart = ArrayList<Job>()
+        synchronized(lock) { pump(toStart, foreground, dataSaver) }
+        toStart.forEach { fetch(it) }
     }
 
     /** Drops the work [owner] queued. A fetch that already runs finishes (its result is cached) but is not delivered. */
