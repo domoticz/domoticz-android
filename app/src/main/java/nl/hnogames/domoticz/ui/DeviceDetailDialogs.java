@@ -34,6 +34,11 @@ public final class DeviceDetailDialogs {
      * @param activity       the host activity, which speaks the error aloud when it is the MainActivity; may be null
      */
     public static void showLogs(final Context context, final View snackbarAnchor, final Activity activity, DevicesInfo device) {
+        showSwitchLogs(context, snackbarAnchor, activity, device);
+    }
+
+    /** The switch log of the device (getSwitchLogs). */
+    public static void showSwitchLogs(final Context context, final View snackbarAnchor, final Activity activity, DevicesInfo device) {
         StaticHelper.getDomoticz(context).getSwitchLogs(device.getIdx(), new SwitchLogReceiver() {
             @Override
             public void onReceiveSwitches(ArrayList<SwitchLogInfo> switchesLogs) {
