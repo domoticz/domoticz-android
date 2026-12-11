@@ -18,27 +18,35 @@ class SensorLogRouteTest {
     }
 
     @Test
+    fun aTextOrAlertSubTypeOpensTheTextLogEvenIfTheFamilyIsNotText() {
+        for (kind in LogKind.entries) {
+            assertEquals(SensorLogRoute.TextLog, SensorLogRoute.route(subject(subType = "text"), kind))
+            assertEquals(SensorLogRoute.TextLog, SensorLogRoute.route(subject(subType = "Alert"), kind))
+        }
+    }
+
+    @Test
     fun aTemperatureSensorOpensTheTempGraphWithThreeSteps() {
         val route = SensorLogRoute.route(subject(name = "Living room", type = "Temp", subType = "LaCrosse"), LogKind.TEMPERATURE)
-        assertEquals(SensorLogRoute.Graph("temp", 3, "LIVING ROOM"), route)
+        assertEquals(SensorLogRoute.Graph("temp", 3, "Living room"), route)
     }
 
     @Test
     fun aUtilityUsesTheUtilityGraphAndItsSubTypeAsTitle() {
         assertEquals(
-            SensorLogRoute.Graph("counter", 2, "ELECTRIC"),
+            SensorLogRoute.Graph("counter", 2, "Electric"),
             SensorLogRoute.route(subject(subType = "Electric"), LogKind.UTILITY)
         )
         assertEquals(
-            SensorLogRoute.Graph("counter", 1, "GAS"),
+            SensorLogRoute.Graph("counter", 1, "Gas"),
             SensorLogRoute.route(subject(subType = "Gas"), LogKind.UTILITY)
         )
         assertEquals(
-            SensorLogRoute.Graph("temp", 2, "SETPOINT"),
+            SensorLogRoute.Graph("temp", 2, "SetPoint"),
             SensorLogRoute.route(subject(family = DeviceFamily.THERMOSTAT, subType = "SetPoint"), LogKind.UTILITY)
         )
         assertEquals(
-            SensorLogRoute.Graph("Percentage", 2, "CUSTOM SENSOR"),
+            SensorLogRoute.Graph("Percentage", 2, "Custom Sensor"),
             SensorLogRoute.route(subject(subType = "Custom Sensor"), LogKind.UTILITY)
         )
     }
@@ -46,9 +54,9 @@ class SensorLogRouteTest {
     @Test
     fun aWeatherSensorUsesTheWeatherGraphWithFourStepsAndTheTranslatedType() {
         val wind = subject(type = "Wind", subType = "WTGR800", typeImg = "Wind")
-        assertEquals(SensorLogRoute.Graph("wind", 4, "WIND"), SensorLogRoute.route(wind, LogKind.WEATHER))
+        assertEquals(SensorLogRoute.Graph("wind", 4, "Wind"), SensorLogRoute.route(wind, LogKind.WEATHER))
         assertEquals(
-            SensorLogRoute.Graph("wind", 4, "WIND SPEED"),
+            SensorLogRoute.Graph("wind", 4, "Wind speed"),
             SensorLogRoute.route(wind, LogKind.WEATHER) { type, _ -> if (type == "Wind") "Wind speed" else type }
         )
         val temp = subject(type = "Temp", subType = "LaCrosse", typeImg = "temperature")
@@ -62,7 +70,7 @@ class SensorLogRouteTest {
     @Test
     fun aMissingTranslationFallsBackToTheGraphType() {
         val route = SensorLogRoute.route(subject(type = "Rain", typeImg = "Rain"), LogKind.WEATHER) { _, fallback -> fallback }
-        assertEquals(SensorLogRoute.Graph("rain", 4, "RAIN"), route)
+        assertEquals(SensorLogRoute.Graph("rain", 4, "rain"), route)
     }
 
     @Test

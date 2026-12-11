@@ -21,25 +21,25 @@ sealed interface SensorLogRoute {
         data class Subject(val family: DeviceFamily, val name: String, val type: String?, val subType: String?, val typeImg: String?)
 
         /**
-         * Ported from the Log buttons of the legacy pages: text and alert devices open their text log; a temperature
+         * Ported from the Log buttons of the legacy pages: text and alert devices (by family or by sub type) open their text log; a temperature
          * sensor "temp" with 3 steps; a utility the graph of [GraphSensorResolver.forUtilityGraph] (1 step for Gas, else 2)
-         * titled with its sub type; a weather sensor [GraphSensorResolver.forWeatherGraph] with 4 steps, titled with its
+         * titled with its sub type (titles are not upper-cased here: [GraphMath.launchExtras] does that once, with the default locale); a weather sensor [GraphSensorResolver.forWeatherGraph] with 4 steps, titled with its
          * type as [translateType] knows it (called with the type and the graph type as fallback).
          */
         @JvmStatic
         fun route(subject: Subject, kind: LogKind, translateType: (String, String) -> String = { type, _ -> type }): SensorLogRoute {
-            if (subject.family == DeviceFamily.TEXT) return TextLog
             val subType = subject.subType.orEmpty()
+            if (subject.family == DeviceFamily.TEXT || subType.equals("Text", true) || subType.equals("Alert", true)) return TextLog
             return when (kind) {
-                LogKind.TEMPERATURE -> Graph("temp", 3, subject.name.uppercase())
+                LogKind.TEMPERATURE -> Graph("temp", 3, subject.name)
                 LogKind.UTILITY -> {
                     val graph = GraphSensorResolver.forUtilityGraph(subType)
-                    Graph(graph.type, graph.steps, subType.uppercase())
+                    Graph(graph.type, graph.steps, subType)
                 }
                 LogKind.WEATHER -> {
                     val graphType = GraphSensorResolver.forWeatherGraph(subject.typeImg, subType)
                     val type = subject.type.orEmpty()
-                    Graph(graphType, 4, translateType(type, graphType).uppercase())
+                    Graph(graphType, 4, translateType(type, graphType))
                 }
             }
         }
