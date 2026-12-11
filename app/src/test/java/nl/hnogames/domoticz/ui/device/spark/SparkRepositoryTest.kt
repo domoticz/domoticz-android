@@ -33,7 +33,13 @@ class SparkRepositoryTest {
     private class FakeStore(val clock: Clock) : SparkStore {
         val series = HashMap<SparkRequestKey, Pair<List<SparkPoint>, Long>>()
         val negative = HashMap<SparkRequestKey, Long>()
-        override fun get(key: SparkRequestKey) = series[key]?.let { SparkResult(it.first, clock.now() - it.second) }
+        var reads = 0
+        override fun get(key: SparkRequestKey): SparkResult? {
+            reads++
+            return read(key)
+        }
+
+        private fun read(key: SparkRequestKey) = series[key]?.let { SparkResult(it.first, clock.now() - it.second) }
         override fun put(key: SparkRequestKey, series: List<SparkPoint>) {
             this.series[key] = series to clock.now()
         }
@@ -42,7 +48,10 @@ class SparkRepositoryTest {
             negative[key] = clock.now()
         }
 
-        override fun negativeAgeMs(key: SparkRequestKey) = negative[key]?.let { clock.now() - it }
+        override fun negativeAgeMs(key: SparkRequestKey): Long? {
+            reads++
+            return negative[key]?.let { clock.now() - it }
+        }
     }
 
     private class Env(var foreground: Boolean = true, var dataSaver: Boolean = false) : SparkEnvironment {
@@ -95,18 +104,144 @@ class SparkRepositoryTest {
     }
 
     @Test
-    fun errorAndNoDataWriteTheNegativeCacheAndStopFurtherFetches() {
-        repo.request(this, key(1)) {}
-        fetcher.answer(outcome = FetchOutcome.Failed(false))
+    fun noDataIsPersistedForSixHours() {
         repo.request(this, key(2)) {}
         fetcher.answer(outcome = FetchOutcome.Failed(true))
-        assertTrue(store.negative.containsKey(key(1)))
         assertTrue(store.negative.containsKey(key(2)))
+        repo.request(this, key(2)) {}
+        assertEquals(1, fetcher.started.size)
+        clock.t += 5 * 60 * min
+        repo.request(this, key(2)) {}
+        assertEquals(1, fetcher.started.size)
+        clock.t += 60 * min + 1
+        repo.request(this, key(2)) {}
+        assertEquals(2, fetcher.started.size)
+    }
+
+    @Test
+    fun anErrorIsNotPersistedAndStopsThatCardForThreeMinutes() {
+        repo.request(this, key(1)) {}
+        fetcher.answer(outcome = FetchOutcome.Failed(false))
+        assertTrue(store.negative.isEmpty())
+        repo.request(this, key(1)) {}
+        assertEquals(1, fetcher.started.size)
+        clock.t += 3 * min + 1
         repo.request(this, key(1)) {}
         assertEquals(2, fetcher.started.size)
-        clock.t += 6 * 60 * min
+    }
+
+    @Test
+    fun aKnownNoDataCostsNoStoreReads() {
         repo.request(this, key(1)) {}
+        fetcher.answer(outcome = FetchOutcome.Failed(true))
+        store.reads = 0
+        repeat(5) { repo.request(this, key(1)) {} }
+        assertEquals(0, store.reads)
+        assertEquals(1, fetcher.started.size)
+    }
+
+    @Test
+    fun noDataFromTheStoreIsNotReadTwiceEither() {
+        store.putNegative(key(1))
+        repo.request(this, key(1)) {}
+        val first = store.reads
+        repeat(5) { repo.request(this, key(1)) {} }
+        assertEquals(first, store.reads)
+        assertTrue(fetcher.started.isEmpty())
+    }
+
+    @Test
+    fun threeErrorsInARowPauseAllFetchesForFiveMinutes() {
+        for (i in 1..3) {
+            repo.request(this, key(i)) {}
+            fetcher.answer(outcome = FetchOutcome.Failed(false))
+        }
+        repo.request(this, key(4)) {}
         assertEquals(3, fetcher.started.size)
+        clock.t += 5 * min + 1
+        repo.request(this, key(4)) {}
+        assertEquals(4, fetcher.started.size)
+    }
+
+    @Test
+    fun aSuccessOrNoDataResetsTheErrorCount() {
+        for (i in 1..2) {
+            repo.request(this, key(i)) {}
+            fetcher.answer(outcome = FetchOutcome.Failed(false))
+        }
+        repo.request(this, key(3)) {}
+        fetcher.answer()
+        for (i in 4..5) {
+            repo.request(this, key(i)) {}
+            fetcher.answer(outcome = FetchOutcome.Failed(false))
+        }
+        repo.request(this, key(6)) {}
+        assertEquals(6, fetcher.started.size)
+    }
+
+    @Test
+    fun queuedJobsAreDroppedWhenTheBreakerOpens() {
+        for (i in 1..5) repo.request(this, key(i)) {}
+        fetcher.answer(outcome = FetchOutcome.Failed(false))
+        fetcher.answer(outcome = FetchOutcome.Failed(false))
+        fetcher.answer(outcome = FetchOutcome.Failed(false))
+        assertEquals(4, fetcher.started.size)
+        fetcher.answer(outcome = FetchOutcome.Failed(false))
+        assertEquals(4, fetcher.started.size)
+        assertTrue(fetcher.pending.isEmpty())
+    }
+
+    @Test
+    fun aDroppedOutcomeStoresNothingAndFreesTheSlot() {
+        val got = ArrayList<SparkResult>()
+        for (i in 1..3) repo.request(this, key(i)) { got.add(it) }
+        fetcher.answer(outcome = FetchOutcome.Dropped)
+        assertTrue(store.negative.isEmpty())
+        assertTrue(store.series.isEmpty())
+        assertTrue(got.isEmpty())
+        assertEquals(3, fetcher.started.size)
+        fetcher.answer()
+        repo.request(this, key(1)) {}
+        assertEquals(4, fetcher.started.size)
+    }
+
+    @Test
+    fun aFetchThatAnswersTwiceFinishesOnce() {
+        for (i in 1..4) repo.request(this, key(i)) {}
+        val first = fetcher.pending[0].second
+        first(rows())
+        first(rows())
+        assertEquals(listOf(key(1), key(2), key(3)), fetcher.started)
+    }
+
+    @Test
+    fun serverKeysDoNotShareMemoryOrJobs() {
+        val a = SparkRequestKey("srvA", 1, "temp")
+        val b = SparkRequestKey("srvB", 1, "temp")
+        repo.request(this, a) {}
+        repo.request(this, b) {}
+        assertEquals(listOf(a, b), fetcher.started)
+        fetcher.answer(0)
+        assertEquals(2, repo.peek(a)!!.series.size)
+        assertNull(repo.peek(b))
+        assertNull(store.series[b])
+    }
+
+    @Test
+    fun aCancelBetweenTheRequestAndItsIoWorkIsNotLost() {
+        val deferred = ArrayList<Runnable>()
+        val slow = SparkRepository(clock, fetcher, store, env, { deferred.add(it) }, direct)
+        val owner = Any()
+        var called = false
+        slow.request(owner, key(1)) { called = true }
+        slow.cancel(owner)
+        while (deferred.isNotEmpty()) deferred.removeAt(0).run()
+        assertTrue(fetcher.started.isEmpty())
+        assertTrue(!called)
+        // a request after the cancel works again
+        slow.request(owner, key(1)) { called = true }
+        while (deferred.isNotEmpty()) deferred.removeAt(0).run()
+        assertEquals(1, fetcher.started.size)
     }
 
     @Test

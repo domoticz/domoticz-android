@@ -37,4 +37,11 @@ class SparkPolicyTest {
         assertTrue(SparkPolicy.negativeActive(5 * 60 * min))
         assertFalse(SparkPolicy.negativeActive(6 * 60 * min))
     }
+
+    @Test
+    fun errorNoteWindowIsShort() {
+        assertFalse(SparkPolicy.errorActive(null))
+        assertTrue(SparkPolicy.errorActive(2 * min))
+        assertFalse(SparkPolicy.errorActive(3 * min))
+    }
 }
