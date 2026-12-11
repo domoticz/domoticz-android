@@ -16,7 +16,11 @@ sealed interface GraphState {
     /** The call failed (offline, timeout) or was not made. */
     data object Error : GraphState
 
-    data class Ready(val points: List<GraphPoint>, val stats: GraphStats) : GraphState
+    /** The server failed several times in a row and is left alone for a while: no retry until [GraphStore.pauseLeftMs] is 0. */
+    data object Paused : GraphState
+
+    /** [field] is the row field that supplied the values (see [GraphSeries]). */
+    data class Ready(val points: List<GraphPoint>, val stats: GraphStats, val field: String? = null) : GraphState
 }
 
 fun interface GraphFetcher {
@@ -56,20 +60,28 @@ class GraphStore(
     fun state(key: GraphKey): GraphState {
         if (closed) return GraphState.Loading
         settled[key]?.let { s ->
-            if (s != GraphState.Error || SparkPolicy.errorActive(now() - (failedAt[key] ?: 0L))) return s
+            if (s != GraphState.Error || SparkPolicy.errorActive(now() - (failedAt[key] ?: 0L))) return if (s == GraphState.Error) errorOrPaused(key) else s
             settled.remove(key)
         }
         if (key in inFlight) return GraphState.Loading
-        if (paused(key.serverKey)) return GraphState.Error
+        if (paused(key.serverKey)) return GraphState.Paused
         start(key)
         return GraphState.Loading
     }
 
-    /** Asks again for a failed [key] (the retry button); a paused server keeps showing the error. */
+    private fun errorOrPaused(key: GraphKey) = if (paused(key.serverKey)) GraphState.Paused else GraphState.Error
+
+    /** Milliseconds until the paused server of [serverKey] is asked again; 0 when it is not paused. */
+    fun pauseLeftMs(serverKey: String): Long {
+        if (!paused(serverKey)) return 0L
+        return ((pausedUntil[serverKey] ?: 0L) - now()).coerceAtLeast(1L)
+    }
+
+    /** Asks again for a failed [key] (the retry button); a paused server answers [GraphState.Paused]. */
     fun retry(key: GraphKey): GraphState {
         if (closed || key in inFlight) return GraphState.Loading
         if (settled[key] != GraphState.Error) return state(key)
-        if (paused(key.serverKey)) return GraphState.Error
+        if (paused(key.serverKey)) return GraphState.Paused
         settled.remove(key)
         failedAt.remove(key)
         start(key)
@@ -114,9 +126,10 @@ class GraphStore(
         val state = when (outcome) {
             is FetchOutcome.Rows -> {
                 errors.remove(key.serverKey)
-                val points = GraphMath.points(outcome.rows, key.sensor, key.range)
+                val series = GraphMath.series(outcome.rows, key.sensor, key.range)
+                val points = series.points
                 val stats = if (points.size >= 2) GraphMath.stats(points) else null
-                if (stats == null) GraphState.Empty else GraphState.Ready(points, stats)
+                if (stats == null) GraphState.Empty else GraphState.Ready(points, stats, series.field)
             }
             is FetchOutcome.Failed ->
                 if (outcome.noData) {
@@ -133,7 +146,7 @@ class GraphStore(
             }
         }
         settled[key] = state
-        listener?.invoke(key, state)
+        listener?.invoke(key, if (state == GraphState.Error) errorOrPaused(key) else state)
     }
 
     private fun fail(key: GraphKey) {

@@ -94,6 +94,10 @@ class GraphMathTest {
         assertEquals("%", GraphMath.unit("Percentage", null))
         assertEquals("mm", GraphMath.unit("rain", null))
         assertEquals("", GraphMath.unit("counter", null))
+        assertEquals("%", GraphMath.unit("temp", "C", "hu"))
+        assertEquals("hPa", GraphMath.unit("temp", "F", "ba"))
+        assertEquals("°F", GraphMath.unit("temp", "F", "se"))
+        assertEquals("°C", GraphMath.unit("temp", "C", "te"))
         Locale.setDefault(Locale.US)
         assertEquals("18.5°C", GraphMath.valueLabel(18.5f, "°C"))
         assertEquals("40%", GraphMath.valueLabel(40f, "%"))
@@ -111,10 +115,50 @@ class GraphMathTest {
     }
 
     @Test
+    fun timeLabelsFollowThePatternOfTheLocale() {
+        val t = SparkMathT.t("2024-05-01 15:05")
+        assertEquals("3:05 PM", GraphMath.timeLabel(t, Locale.US, "h:mm a"))
+        assertEquals("15:05", GraphMath.timeLabel(t, Locale.US, "HH:mm"))
+        assertEquals("Hm", GraphMath.timeSkeleton(GraphRange.DAY, true))
+        assertEquals("hm", GraphMath.timeSkeleton(GraphRange.DAY, false))
+        assertEquals("dMMM", GraphMath.timeSkeleton(GraphRange.MONTH, true))
+        assertEquals("MMMyyyy", GraphMath.timeSkeleton(GraphRange.YEAR, false))
+    }
+
+    @Test
     fun launchExtrasAreWhatGraphActivityReads() {
         val extras = GraphMath.launchExtras(GraphRequest(7, "month", "temp"), "Hall")
-        assertEquals(mapOf("IDX" to 7, "RANGE" to "month", "TYPE" to "temp", "TITLE" to "HALL", "STEPS" to 3), extras)
-        assertEquals(1, GraphMath.launchExtras(GraphRequest(7, "week", "rain"), "x")["STEPS"])
+        assertEquals(mapOf("IDX" to 7, "RANGE" to "month", "TYPE" to "temp", "TITLE" to "HALL"), extras)
+    }
+
+    @Test
+    fun aHumidityOrBarometerOnlyRowReportsItsFieldSoTheUnitIsRight() {
+        val hu = GraphMath.series(listOf(row("2024-05-01 10:00", "hu" to "45"), row("2024-05-01 10:30", "hu" to "46")), "temp", GraphRange.DAY)
+        assertEquals("hu", hu.field)
+        assertEquals("%", GraphMath.unit("temp", "C", hu.field))
+        val ba = GraphMath.series(listOf(row("2024-05-01", "ba" to "1013")), "temp", GraphRange.MONTH)
+        assertEquals("ba", ba.field)
+        assertEquals("hPa", GraphMath.unit("temp", "C", ba.field))
+        val te = GraphMath.series(listOf(row("2024-05-01", "ta" to "15", "tm" to "10", "te" to "20", "hu" to "40")), "temp", GraphRange.MONTH)
+        assertEquals("ta", te.field)
+        assertEquals("°C", GraphMath.unit("temp", "C", te.field))
+    }
+
+    @Test
+    fun counterLongRangeRowsUseAvgFieldsWithBands() {
+        val v = GraphMath.points(listOf(row("2024-05-01", "v_avg" to "5", "v_min" to "2", "v_max" to "9")), "counter", GraphRange.MONTH).single()
+        assertEquals(GraphPoint(SparkMathT.t("2024-05-01 00:00"), 5f, 2f, 9f), v)
+        val lux = GraphMath.points(listOf(row("2024-05-01", "lux_avg" to "300", "lux_min" to "10", "lux_max" to "900")), "counter", GraphRange.YEAR).single()
+        assertEquals(300f, lux.v, 0f)
+        assertEquals(10f, lux.lo!!, 0f)
+        assertEquals(900f, lux.hi!!, 0f)
+        val co2 = GraphMath.points(listOf(row("2024-05-01", "co2" to "600", "co2_min" to "400", "co2_max" to "800")), "counter", GraphRange.WEEK).single()
+        assertEquals(400f, co2.lo!!, 0f)
+        assertEquals(800f, co2.hi!!, 0f)
+        assertEquals(7f, GraphMath.points(listOf(row("2024-05-01", "u_max" to "7")), "counter", GraphRange.MONTH).single().v, 0f)
+        // the plain fields keep no band, and the day graph reads the same fields as the sparkline
+        assertNull(GraphMath.points(listOf(row("2024-05-01 10:00", "v" to "5", "v_min" to "2", "v_max" to "9")), "counter", GraphRange.DAY).single().lo)
+        assertEquals(4f, GraphMath.points(listOf(row("2024-05-01 10:00", "lux" to "4")), "counter", GraphRange.DAY).single().v, 0f)
     }
 
     @Test

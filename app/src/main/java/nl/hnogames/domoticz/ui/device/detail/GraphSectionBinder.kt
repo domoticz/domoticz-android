@@ -31,6 +31,12 @@ internal object GraphSectionBinder : DetailSectionBinder {
         var name: String = ""
         var unit: String = ""
         var key: GraphKey? = null
+        var tempSign: String? = null
+        var paused = false
+        var recheck: Runnable? = null
+
+        /** The string resource the message box was last given; 0 while it is hidden. */
+        var shownMessage = 0
     }
 
     private val BUTTONS = listOf(
@@ -58,11 +64,17 @@ internal object GraphSectionBinder : DetailSectionBinder {
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 // the sheet shows this view again (a rotation of the page keeps the store): hear the results again
-                (v.tag as? Holder)?.let { listen(v, it) }
+                (v.tag as? Holder)?.let {
+                    listen(v, it)
+                    if (it.paused) show(v, it)
+                }
             }
 
             override fun onViewDetachedFromWindow(v: View) {
-                (v.tag as? Holder)?.store?.clearListener(v)
+                (v.tag as? Holder)?.let { h ->
+                    h.store?.clearListener(v)
+                    h.recheck?.let { v.removeCallbacks(it) }
+                }
             }
         })
         return view
@@ -80,13 +92,16 @@ internal object GraphSectionBinder : DetailSectionBinder {
         group.clearOnButtonCheckedListeners()
         if (holder == null || store == null || spark == null || ranges.isEmpty()) {
             holder?.store?.clearListener(view)
+            holder?.recheck?.let { view.removeCallbacks(it) }
+            holder?.paused = false
             view.visibility = View.GONE
             return
         }
         view.visibility = View.VISIBLE
         holder.spark = spark
         holder.name = model.name
-        holder.unit = GraphMath.unit(spark.sensor, if (spark.sensor == "temp") temperatureSign(view.context) else null)
+        holder.tempSign = if (spark.sensor == "temp") temperatureSign(view.context) else null
+        holder.unit = GraphMath.unit(spark.sensor, holder.tempSign)
         val range = GraphRange.resolve(store.selectedRange, spark.sensor)
         for ((r, id) in BUTTONS) view.findViewById<View>(id).visibility = if (r in ranges) View.VISIBLE else View.GONE
         group.check(BUTTONS.first { it.first == range }.second)
@@ -127,21 +142,44 @@ internal object GraphSectionBinder : DetailSectionBinder {
         val retry = view.findViewById<View>(R.id.detail_graph_retry)
         val context = view.context
         loading.visibility = if (state == GraphState.Loading) View.VISIBLE else View.GONE
-        box.visibility = if (state == GraphState.Empty || state == GraphState.Error) View.VISIBLE else View.GONE
-        message.setText(if (state == GraphState.Error) R.string.detail_graph_error else R.string.no_data_for_range)
+        val showMessage = state == GraphState.Empty || state == GraphState.Error || state == GraphState.Paused
+        box.visibility = if (showMessage) View.VISIBLE else View.GONE
+        val res = when (state) {
+            GraphState.Error -> R.string.detail_graph_error
+            GraphState.Paused -> R.string.detail_graph_paused
+            else -> R.string.no_data_for_range
+        }
+        if (!showMessage) {
+            holder.shownMessage = 0
+        } else if (holder.shownMessage != res) {
+            holder.shownMessage = res
+            // the text changes once the box is visible, so the live region announces it
+            message.post { if (holder.shownMessage != 0) message.setText(holder.shownMessage) }
+        }
+        // a paused server cannot be retried: the section asks again by itself when the pause ends
         retry.visibility = if (state == GraphState.Error) View.VISIBLE else View.GONE
+        holder.recheck?.let { view.removeCallbacks(it) }
+        holder.recheck = null
+        holder.paused = state == GraphState.Paused
+        if (state == GraphState.Paused) {
+            val wait = holder.store?.pauseLeftMs(key.serverKey) ?: 0L
+            val again = Runnable { if (holder.key == key) show(view, holder) }
+            holder.recheck = again
+            view.postDelayed(again, wait + 50L)
+        }
         retry.setOnClickListener {
             val store = holder.store ?: return@setOnClickListener
             if (holder.key == key) render(view, holder, key, store.retry(key))
         }
         if (state is GraphState.Ready) {
-            chart.setData(state.points, key.range, holder.unit)
+            val unit = GraphMath.unit(key.sensor, holder.tempSign, state.field)
+            chart.setData(state.points, key.range, unit)
             chart.contentDescription = context.getString(
                 R.string.detail_graph_summary,
                 rangeLabel(context, key.range),
-                GraphMath.valueLabel(state.stats.min, holder.unit),
-                GraphMath.valueLabel(state.stats.max, holder.unit),
-                GraphMath.valueLabel(state.stats.last, holder.unit)
+                GraphMath.valueLabel(state.stats.min, unit),
+                GraphMath.valueLabel(state.stats.max, unit),
+                GraphMath.valueLabel(state.stats.last, unit)
             )
             chart.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             chart.visibility = View.VISIBLE

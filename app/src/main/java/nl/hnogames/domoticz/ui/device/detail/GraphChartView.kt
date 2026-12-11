@@ -55,6 +55,9 @@ class GraphChartView @JvmOverloads constructor(
     private var dotX = 0f
     private var dotY = 0f
     private var lowText = 0f
+    private var stats: GraphStats? = null
+    private var ascent = 0f
+    private var descent = 0f
 
     init {
         applyColors()
@@ -83,14 +86,17 @@ class GraphChartView @JvmOverloads constructor(
         this.range = range
         this.unit = unit
         val stats = GraphMath.stats(points)
+        this.stats = stats
         if (stats == null) {
             yMax = ""; yMin = ""; xStart = ""; xEnd = ""
         } else {
             yMax = GraphMath.valueLabel(stats.max, unit)
             yMin = GraphMath.valueLabel(stats.min, unit)
             val locale = Locale.getDefault()
-            xStart = GraphMath.timeLabel(points.first().t, range, locale)
-            xEnd = GraphMath.timeLabel(points.last().t, range, locale)
+            val skeleton = GraphMath.timeSkeleton(range, android.text.format.DateFormat.is24HourFormat(context))
+            val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
+            xStart = GraphMath.timeLabel(points.first().t, locale, pattern)
+            xEnd = GraphMath.timeLabel(points.last().t, locale, pattern)
         }
         layoutPlot()
         invalidate()
@@ -111,9 +117,11 @@ class GraphChartView @JvmOverloads constructor(
         bandPath.rewind()
         val w = width.toFloat()
         val h = height.toFloat()
-        val stats = GraphMath.stats(points)
+        val stats = stats
         if (w <= 0f || h <= 0f || stats == null) return
         val fm = textPaint.fontMetrics
+        ascent = -fm.ascent
+        descent = fm.descent
         lowText = fm.descent - fm.ascent
         val labelW = maxOf(textPaint.measureText(yMax), textPaint.measureText(yMin)) + padPx * 2
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
@@ -155,12 +163,11 @@ class GraphChartView @JvmOverloads constructor(
         linePaint.style = Paint.Style.STROKE
 
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val ascent = -textPaint.fontMetrics.ascent
         textPaint.textAlign = if (rtl) Paint.Align.LEFT else Paint.Align.RIGHT
         val labelX = if (rtl) plotRight + padPx else plotLeft - padPx
         canvas.drawText(yMax, labelX, plotTop + ascent, textPaint)
-        canvas.drawText(yMin, labelX, plotBottom - textPaint.fontMetrics.descent, textPaint)
-        val baseline = height - textPaint.fontMetrics.descent
+        canvas.drawText(yMin, labelX, plotBottom - descent, textPaint)
+        val baseline = height - descent
         textPaint.textAlign = Paint.Align.LEFT
         canvas.drawText(xStart, plotLeft, baseline, textPaint)
         textPaint.textAlign = Paint.Align.RIGHT

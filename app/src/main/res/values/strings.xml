@@ -994,6 +994,7 @@
     <string name="detail_graph">History</string>
     <string name="detail_graph_open">Open full graph</string>
     <string name="detail_graph_error">Could not load the graph</string>
+    <string name="detail_graph_paused">Server not reachable, trying again later</string>
     <string name="detail_graph_summary">History, %1$s. Minimum %2$s, maximum %3$s, latest %4$s</string>
     <string name="graph_range_day">Day</string>
     <string name="graph_range_week">Week</string>

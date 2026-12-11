@@ -120,14 +120,81 @@ class GraphStoreTest {
         }
         val before = calls.size
         // a new range and a retry are held back while the server is paused
-        assertEquals(GraphState.Error, store.state(store.key(SparkKey(6, "temp"), GraphRange.DAY)))
-        assertEquals(GraphState.Error, store.retry(key(GraphRange.DAY)))
+        assertEquals(GraphState.Paused, store.state(store.key(SparkKey(6, "temp"), GraphRange.DAY)))
+        assertEquals(GraphState.Paused, store.retry(key(GraphRange.DAY)))
+        assertEquals(GraphState.Paused, store.state(key(GraphRange.DAY)))
         assertEquals(before, calls.size)
         server = "s2"
         assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
         server = "s1"
         clock += SparkPolicy.BREAKER_PAUSE_MS + 1
         assertEquals(GraphState.Loading, store.state(store.key(SparkKey(6, "temp"), GraphRange.DAY)))
+    }
+
+    @Test
+    fun thePauseShowsAsPausedWithTimeLeftAndEndsByItself() {
+        val heard = ArrayList<GraphState>()
+        store.setListener(this) { _, s -> heard.add(s) }
+        for (r in listOf(GraphRange.DAY, GraphRange.MONTH, GraphRange.YEAR)) {
+            store.state(key(r))
+            pending.removeAt(0)(FetchOutcome.Failed(false))
+        }
+        assertEquals(listOf(GraphState.Error, GraphState.Error, GraphState.Paused), heard)
+        assertEquals(SparkPolicy.BREAKER_PAUSE_MS, store.pauseLeftMs("s1"))
+        assertEquals(0L, store.pauseLeftMs("s2"))
+        clock += SparkPolicy.BREAKER_PAUSE_MS - 10
+        assertEquals(10L, store.pauseLeftMs("s1"))
+        clock += 11
+        assertEquals(0L, store.pauseLeftMs("s1"))
+        // the old failures are within their TTL (shorter than the pause when it is long enough) or asked again
+        val s = store.state(key(GraphRange.YEAR))
+        assertTrue(s == GraphState.Error || s == GraphState.Loading)
+    }
+
+    @Test
+    fun aListenerClearedWhileAFetchIsInFlightHearsItAfterBeingSetAgain() {
+        val first = ArrayList<GraphState>()
+        val second = ArrayList<GraphState>()
+        store.setListener("old") { _, s -> first.add(s) }
+        store.state(key(GraphRange.DAY))
+        store.clearListener("old") // rotation: the view is gone, the fetch is not
+        store.setListener("new") { _, s -> second.add(s) }
+        pending[0](rows())
+        assertTrue(first.isEmpty())
+        assertTrue(second.single() is GraphState.Ready)
+        assertEquals(1, calls.size)
+    }
+
+    @Test
+    fun aResultWithNoListenerIsKeptForTheNextAsk() {
+        store.setListener("old") { _, _ -> }
+        store.state(key(GraphRange.DAY))
+        store.clearListener("old")
+        pending[0](rows())
+        assertTrue(store.state(key(GraphRange.DAY)) is GraphState.Ready)
+        assertEquals(1, calls.size)
+    }
+
+    @Test
+    fun anotherServerIsAnotherKeyAndIsFetchedAgain() {
+        val k1 = key(GraphRange.DAY)
+        store.state(k1)
+        pending[0](rows())
+        server = "s2"
+        val k2 = key(GraphRange.DAY)
+        assertEquals("s2", k2.serverKey)
+        assertTrue(k1 != k2)
+        assertEquals(GraphState.Loading, store.state(k2))
+        assertEquals(2, calls.size)
+        server = "s1"
+        assertTrue(store.state(key(GraphRange.DAY)) is GraphState.Ready)
+    }
+
+    @Test
+    fun readyCarriesTheFieldOfTheValues() {
+        store.state(key(GraphRange.DAY))
+        pending[0](FetchOutcome.Rows(listOf(RawPoint("2024-05-01 10:00", mapOf("hu" to "40")), RawPoint("2024-05-01 10:30", mapOf("hu" to "41")))))
+        assertEquals("hu", (store.state(key(GraphRange.DAY)) as GraphState.Ready).field)
     }
 
     @Test
