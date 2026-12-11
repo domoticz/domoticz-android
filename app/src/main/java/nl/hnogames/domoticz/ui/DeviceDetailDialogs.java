@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.ui.device.LogKind;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.Containers.NotificationInfo;
@@ -30,11 +31,18 @@ public final class DeviceDetailDialogs {
     }
 
     /**
+     * The log of the device: the text log or history graph of a sensor, the switch log of anything else.
+     *
      * @param snackbarAnchor the view the error snackbar attaches to
      * @param activity       the host activity, which speaks the error aloud when it is the MainActivity; may be null
      */
     public static void showLogs(final Context context, final View snackbarAnchor, final Activity activity, DevicesInfo device) {
-        showSwitchLogs(context, snackbarAnchor, activity, device);
+        // a sensor has no switch log (it would say "No logs found"): its text log or history graph opens instead
+        LogKind sensorKind = SensorLogs.kindOf(device);
+        if (sensorKind != null)
+            SensorLogs.show(context, snackbarAnchor, activity, device, sensorKind);
+        else
+            showSwitchLogs(context, snackbarAnchor, activity, device);
     }
 
     /** The switch log of the device (getSwitchLogs). */
