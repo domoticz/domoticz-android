@@ -45,6 +45,9 @@ class SetpointSpec internal constructor(val min: Double, val step: Double, val s
 object SetpointMath {
     const val DEFAULT_STEP = 0.5
 
+    /** The most stops a setpoint range gets; a thermostat has tens, never thousands. */
+    const val MAX_STEPS = 1000
+
     /**
      * Resolves the bounds of [control]: the device's own min and max, else [prefMin] and [prefMax] (the temperature
      * set preferences). Inverted bounds are swapped and a step that is not positive or not a number becomes [DEFAULT_STEP].
@@ -55,14 +58,16 @@ object SetpointMath {
 
     @JvmStatic
     fun spec(min: Double, max: Double, step: Double): SetpointSpec {
-        val lo = if (min.isNaN()) 0.0 else min
-        val hi = if (max.isNaN()) lo else max
+        val lo = if (min.isFinite()) min else 0.0
+        val hi = if (max.isFinite()) max else lo
         val a = minOf(lo, hi)
         val b = maxOf(lo, hi)
-        val s = if (step.isNaN() || step <= 0.0) DEFAULT_STEP else step
+        val s = if (step.isFinite() && step > 0.0) step else DEFAULT_STEP
         // the small epsilon keeps (1.0 - 0.0) / 0.1 = 10.000000000000002 from losing or gaining a stop
-        val steps = floor((b - a) / s + 1e-9).toInt().coerceAtLeast(0)
-        return SetpointSpec(a, s, steps)
+        val count = floor((b - a) / s + 1e-9)
+        // a range of absurd size (huge bounds, a tiny step) would make a slider with millions of stops: the step grows to fit
+        if (!count.isFinite() || count > MAX_STEPS) return SetpointSpec(a, b / MAX_STEPS - a / MAX_STEPS, MAX_STEPS)
+        return SetpointSpec(a, s, count.toInt().coerceAtLeast(0))
     }
 
     internal fun decimals(step: Double): Int =

@@ -42,6 +42,30 @@ class SetpointMathTest {
     }
 
     @Test
+    fun nonFiniteBoundsAreTreatedAsMissing() {
+        val s = SetpointMath.spec(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, 0.5)
+        assertEquals(0.0, s.min, 0.0)
+        assertEquals(0, s.steps)
+        val t = SetpointMath.spec(10.0, Double.NaN, Double.POSITIVE_INFINITY)
+        assertEquals(10.0, t.min, 0.0)
+        assertEquals(0.5, t.step, 0.0)
+        assertEquals(0, t.steps)
+    }
+
+    @Test
+    fun anUnboundedStepCountIsCapped() {
+        for ((min, max, step) in listOf(Triple(0.0, 1e9, 0.001), Triple(-1e308, 1e308, 0.5), Triple(0.0, 1e12, 1e-9))) {
+            val s = SetpointMath.spec(min, max, step)
+            assertEquals("$min $max $step", SetpointMath.MAX_STEPS, s.steps)
+            assertTrue("$min $max $step", s.step > 0.0 && s.step.isFinite())
+            assertEquals(min, s.min, 0.0)
+            // the last stop reaches the top of the range, within float error
+            assertTrue("$min $max $step", Math.abs(s.maxValue - max) <= Math.abs(max) * 1e-9 + 1e-9)
+            assertTrue(s.snap(0.0).isFinite())
+        }
+    }
+
+    @Test
     fun snapStartsFromMinWithoutFloatNoise() {
         val s = SetpointMath.spec(15.0, 25.0, 0.1)
         assertEquals(15.3, s.snap(15.29999), 0.0)

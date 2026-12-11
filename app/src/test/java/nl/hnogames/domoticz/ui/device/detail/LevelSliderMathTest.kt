@@ -56,6 +56,17 @@ class LevelSliderMathTest {
     }
 
     @Test
+    fun theLabelFollowsTheThumbWhenTheDeviceMaxIsAboveTheCap() {
+        // max 255: the track is 0..100, so raw 50 is half the track, and the label says so
+        assertEquals(50f, LevelSliderMath.toSlider(50, 255), 0f)
+        assertEquals(50, LevelSliderMath.percent(50, 255))
+        assertEquals(100, LevelSliderMath.percent(100, 255))
+        assertEquals(100, LevelSliderMath.percent(255, 255))
+        assertEquals(0, LevelSliderMath.percent(-4, 255))
+        assertEquals(50, LevelSliderMath.percent(50, 0))
+    }
+
+    @Test
     fun theBlindLevelIsNotInverted() {
         val blind = F.blindsPercent().level!!
         assertEquals(30, blind.raw)

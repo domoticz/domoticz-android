@@ -1024,7 +1024,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
     @Override
     public void onSetpointChange(DevicesInfo device, double value, boolean evohome) {
-        if (device == null)
+        if (device == null || Double.isNaN(value))
             return;
         addDebugText("onSetpointChange");
         if (evohome)

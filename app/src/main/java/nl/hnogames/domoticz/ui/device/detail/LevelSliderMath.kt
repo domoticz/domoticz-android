@@ -41,7 +41,13 @@ object LevelSliderMath {
     @JvmStatic
     fun percent(level: Level): Int = LevelFillMath.percent(level.fraction)
 
-    /** The percentage of a raw value on the scale of [deviceMax]. */
+    /**
+     * The percentage of the slider track a raw value sits at: on the same capped scale as [toSlider] and [sliderMax],
+     * so the label always follows the thumb (raw 50 of a device max of 255 is half the track, 50).
+     */
     @JvmStatic
-    fun percent(raw: Int, deviceMax: Int): Int = LevelFillMath.percent(raw.coerceIn(0, deviceMax.coerceAtLeast(1)), deviceMax.coerceAtLeast(1))
+    fun percent(raw: Int, deviceMax: Int): Int {
+        val max = sliderMax(deviceMax)
+        return LevelFillMath.percent(raw.coerceIn(0, max), max)
+    }
 }

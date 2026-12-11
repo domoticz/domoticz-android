@@ -38,9 +38,9 @@ object DetailSections {
         val modes = model.controls.filterIsInstance<DeviceControl.ModeSelector>().firstOrNull()?.takeIf { it.modes.isNotEmpty() }
         val controls = model.controls.filter { it !is DeviceControl.Setpoint && it !is DeviceControl.ModeSelector }
         val graph = model.spark?.takeIf { model.family in GRAPH_FAMILIES }
-        // a protected plain thermostat asks for the password per send; an evohome zone has no password step
+        // a protected plain thermostat asks for the password per send; a protected evohome zone is kept read-only like the row
         val editable = setpoint != null && !(model.isProtected && model.isEvohomeZone)
-        val followSchedule = setpoint != null && editable && model.isEvohomeZone &&
+        val followSchedule = editable && model.isEvohomeZone &&
             !"Auto".equals(model.evohomeZoneState, ignoreCase = true)
 
         val sections = buildList {

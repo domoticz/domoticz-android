@@ -104,6 +104,9 @@ public class DeviceCardDispatcher {
                 listener.onDetailsRequested(device);
                 break;
             case SETPOINT_SET:
+                // a command made without a value must never reach the server as a setpoint
+                if (Double.isNaN(command.getValue()))
+                    break;
                 listener.onSetpointChange(device, command.getValue(), command.getFlag());
                 break;
             case FOLLOW_SCHEDULE:
