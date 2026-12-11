@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Schalter</string>
   <string name="switch_buttons_on">Zeige Schalter mit Ein-/Ausschalter</string>
   <string name="switch_buttons_off">Zeige Schalter mit Ein-/Aus Taste</string>
-  <string name="dashboard_list_title">Dashboard-Raster</string>
-  <string name="show_dashboard_list_on">Dashboard als Liste anzeigen</string>
-  <string name="show_dashboard_list_off">Dashboard als Raster anzeigen</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Android Wear benutzerdefinierte Elemente</string>
   <string name="custom_wear_select">Wähle Wear Schalter</string>

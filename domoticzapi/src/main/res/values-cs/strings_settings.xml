@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Přepínače</string>
   <string name="switch_buttons_on">Zobrazit přepínače s zap/vyp přepínačem</string>
   <string name="switch_buttons_off">Zobrazit přepínače se zap/vyp tlačítkem</string>
-  <string name="dashboard_list_title">Mřížka řídícího panelu</string>
-  <string name="show_dashboard_list_on">Zobrazit řídící panel jako seznam</string>
-  <string name="show_dashboard_list_off">Zobrazit řídící panel jako mřížku</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Vlastní položky Android Wear</string>
   <string name="custom_wear_select">Zvolte Wear přepínače</string>

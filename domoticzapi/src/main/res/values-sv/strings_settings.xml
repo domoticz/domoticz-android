@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Brytare</string>
   <string name="switch_buttons_on">Visa brytare med strömbrytare</string>
   <string name="switch_buttons_off">Visa brytare med knappbrytare</string>
-  <string name="dashboard_list_title">Skrivbordsrutnät</string>
-  <string name="show_dashboard_list_on">Visa skrivbordet som lista</string>
-  <string name="show_dashboard_list_off">Visa skrivbordet som rutnät</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Android Wear-anpassade objekt</string>
   <string name="custom_wear_select">Välj Wear-brytare</string>

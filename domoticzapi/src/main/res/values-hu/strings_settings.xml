@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Kapcsolók</string>
   <string name="switch_buttons_on">KI/BE kapcsolók mutatása</string>
   <string name="switch_buttons_off">KI/BE gombú kapcsolók mutatása</string>
-  <string name="dashboard_list_title">Kezdőlap rács</string>
-  <string name="show_dashboard_list_on">Kezdőlap megjelenítése listaként</string>
-  <string name="show_dashboard_list_off">Kezdőlap megjelenítése rácsként</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Android Wear egyéni elemek</string>
   <string name="custom_wear_select">Wear kapcsolók kiválasztása</string>

@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">开关</string>
   <string name="switch_buttons_on">在开关上显示开/关文字</string>
   <string name="switch_buttons_off">在开关上显示开/关按钮</string>
-  <string name="dashboard_list_title">仪表盘网格</string>
-  <string name="show_dashboard_list_on">仪表盘按列表显示</string>
-  <string name="show_dashboard_list_off">仪表盘按网格显示</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Android Wear手表自定义项目</string>
   <string name="custom_wear_select">选择手表开关</string>

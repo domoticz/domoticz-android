@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Interruptores</string>
   <string name="switch_buttons_on">Mostrar los interruptores con interruptor encendido/apagado</string>
   <string name="switch_buttons_off">Mostrar los interruptores con botones de encendido/apagado</string>
-  <string name="dashboard_list_title">Cuadricula de tablero</string>
-  <string name="show_dashboard_list_on">Mostrar tablero como lista</string>
-  <string name="show_dashboard_list_off">Mostrar tablero cuadriculado</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Elementos específicos de Android Wear</string>
   <string name="custom_wear_select">Select Wear interruptores</string>

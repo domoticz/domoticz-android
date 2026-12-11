@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Switche</string>
   <string name="switch_buttons_on">Vis switche med tænd/sluk-knap</string>
   <string name="switch_buttons_off">Vis switche med tænd/sluk-knapper</string>
-  <string name="dashboard_list_title">Betjeningspanels gitter</string>
-  <string name="show_dashboard_list_on">Vis betjeningspanel som liste</string>
-  <string name="show_dashboard_list_off">Vis betjeningspanel som gitter</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Android wear brugerdefinerede elementer</string>
   <string name="custom_wear_select">Vælg wear switche</string>

@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Kytkimet</string>
   <string name="switch_buttons_on">Näytä kytkimet on/off-tyyppisesti</string>
   <string name="switch_buttons_off">Näytä kytkimet painikkeina</string>
-  <string name="dashboard_list_title">Työpöytäruudukko</string>
-  <string name="show_dashboard_list_on">Näytä työpöytä listana</string>
-  <string name="show_dashboard_list_off">Näytä työpöytä ruudukkona</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Mukautetut Android Wear-kohteet</string>
   <string name="custom_wear_select">Valitse Wear-kytkimet</string>

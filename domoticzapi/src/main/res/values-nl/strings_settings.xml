@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Schakelaar weergave</string>
   <string name="switch_buttons_on">Aan/uit knoppen weergeven</string>
   <string name="switch_buttons_off">Aan/uit schakelaar weergeven</string>
-  <string name="dashboard_list_title">Dashboard indeling</string>
-  <string name="show_dashboard_list_on">Dashboard weergeven als lijst</string>
-  <string name="show_dashboard_list_off">Dashboard weergeven als raster</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Aangepaste lijst</string>
   <string name="custom_wear_select">Selecteer schakelaars</string>

@@ -40,9 +40,6 @@
   <string name="switch_buttons_title">Brytere</string>
   <string name="switch_buttons_on">Vis brytere med av/på-bryter</string>
   <string name="switch_buttons_off">Vis brytere med på/av knapper</string>
-  <string name="dashboard_list_title">Instrumentpanel rutenett</string>
-  <string name="show_dashboard_list_on">Vis Instrumentpanel som liste</string>
-  <string name="show_dashboard_list_off">Vis Instrumentpanel som rutenett</string>
   <!--        Wear settings       -->
   <string name="enable_wear_select">Android Wear egendefinerte elementer</string>
   <string name="custom_wear_select">Velg Wear brytere</string>
