@@ -24,6 +24,8 @@ public class SimpleItemTouchHelperCallback extends Callback {
     private final Consumer<RecyclerView.ViewHolder> onHoldRelease;
     /** The dragged item was moved over another one since the drag started. */
     private boolean moved = false;
+    /** Largest displacement of the dragged item from where it was picked up, in px, since the drag started. */
+    private float maxDisp = 0f;
 
     public SimpleItemTouchHelperCallback(ItemMoveAdapter adapter, boolean isGrid) {
         this(adapter, isGrid, null);
@@ -40,13 +42,13 @@ public class SimpleItemTouchHelperCallback extends Callback {
 
     @Override
     public void clearView(@NotNull RecyclerView recyclerView, @NotNull RecyclerView.ViewHolder viewHolder) {
-        // read before super resets the translation
+        // clearView runs after the recover animation, so the translation is 0 by now: the displacement recorded
+        // while the item was active (onChildDraw) tells a hold from a drag
         float slop = 16 * recyclerView.getResources().getDisplayMetrics().density;
-        boolean still = !moved
-                && Math.abs(viewHolder.itemView.getTranslationX()) < slop
-                && Math.abs(viewHolder.itemView.getTranslationY()) < slop;
+        boolean still = !moved && maxDisp < slop;
         super.clearView(recyclerView, viewHolder);
         moved = false;
+        maxDisp = 0f;
         if (still && onHoldRelease != null && !AdSlot.isAdViewType(viewHolder.getItemViewType()))
             onHoldRelease.accept(viewHolder);
     }
@@ -89,6 +91,10 @@ public class SimpleItemTouchHelperCallback extends Callback {
     public void onSelectedChanged(RecyclerView.ViewHolder viewHolder, int actionState) {
         super.onSelectedChanged(viewHolder, actionState);
 
+        if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
+            moved = false;
+            maxDisp = 0f;
+        }
         if (prevState == ItemTouchHelper.ACTION_STATE_DRAG && actionState == ItemTouchHelper.ACTION_STATE_IDLE && mOrderChanged) {
             try {
                 Log.i("Drag", "Drag from:" + (dragFrom) + " to:" + (dragTo));
@@ -114,6 +120,9 @@ public class SimpleItemTouchHelperCallback extends Callback {
     public void onChildDraw(@NotNull Canvas c, @NotNull RecyclerView recyclerView,
                             @NotNull RecyclerView.ViewHolder viewHolder, float dX, float dY,
                             int actionState, boolean isCurrentlyActive) {
+        // recorded before the bounds check below, which may skip the drawing
+        if (isCurrentlyActive && actionState == ItemTouchHelper.ACTION_STATE_DRAG)
+            maxDisp = Math.max(maxDisp, (float) Math.hypot(dX, dY));
         float topY = viewHolder.itemView.getTop() + dY;
         float bottomY = topY + viewHolder.itemView.getHeight();
 
