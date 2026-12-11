@@ -30,7 +30,9 @@ public class NativeAdViewHolder extends RecyclerView.ViewHolder {
     /**
      * Shows [ad], or hides the whole item (gone, zero height, no margins) when it is null.
      * In a StaggeredGridLayoutManager the shown ad takes the whole row; a hidden one must not be full span (it
-     * would act as a barrier and leave a blank half row). GridLayoutManagers use AdSpanSizeLookup instead.
+     * would act as a barrier and leave a blank half row). GridLayoutManagers use AdSpanSizeLookup instead; on the
+     * tile grids (Dashboard and Plan, TileSpanSizeLookup) the adapter has no ad item at all until an ad is loaded, so
+     * this holder is only ever bound with an ad there.
      */
     public void bind(@Nullable NativeAd ad) {
         boolean show = ad != null;

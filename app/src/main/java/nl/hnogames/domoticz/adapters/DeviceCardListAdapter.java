@@ -110,6 +110,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private boolean tileMode = false;
     private RecyclerView recyclerView;
     private NativeAdSlot<NativeAd> adSlot;
+    /** The ad item of the last {@link #setData} while it is held back (tile mode, no ad loaded yet); null otherwise. */
+    private DevicesInfo pendingAd = null;
     private boolean destroyed = false;
     private Domoticz domoticz;
     private Picasso picasso;
@@ -215,7 +217,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
 
         if (this.filteredData != null)
             SaveSorting();
-        ArrayList<DevicesInfo> sortedData = SortData(data);
+        ArrayList<DevicesInfo> sortedData = holdBackAd(SortData(data));
         this.data = sortedData;
         this.filteredData = sortedData;
         this.models = DeviceCardModels.build(sortedData, mapper);
@@ -225,6 +227,36 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         sparkLoader.refresh(true);
         if (detailObservers != null)
             detailObservers.setData(models);
+    }
+
+    /**
+     * In tile mode the ad item is not in the list while no ad is loaded: a hidden item would still take a grid cell
+     * (a hole) or a whole row (a stretched neighbour). The ad is loaded from here, not from its holder's bind, since
+     * a held-back ad has no holder; {@link #notifyAdChanged} inserts it at index 1 once it is there.
+     * Returns [list] itself when nothing is held back, else a copy without the ad.
+     */
+    private ArrayList<DevicesInfo> holdBackAd(ArrayList<DevicesInfo> list) {
+        pendingAd = null;
+        if (!tileMode || destroyed)
+            return list;
+        int adAt = -1;
+        for (int i = 0; i < list.size(); i++) {
+            if (AdSlot.isAd(list.get(i).getIdx())) {
+                adAt = i;
+                break;
+            }
+        }
+        if (adAt < 0)
+            return list;
+        if (adSlot == null)
+            adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
+        adSlot.onBind();
+        if (adSlot.getAd() != null)
+            return list;
+        pendingAd = list.get(adAt);
+        ArrayList<DevicesInfo> without = new ArrayList<>(list);
+        without.remove(adAt);
+        return without;
     }
 
     /**
@@ -287,6 +319,18 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (this.tileMode == tileMode)
             return;
         this.tileMode = tileMode;
+        if (data != null) {
+            // the first setData ran in the constructor, before the mode was known
+            if (tileMode) {
+                ArrayList<DevicesInfo> held = holdBackAd(data);
+                this.data = held;
+                this.filteredData = held;
+            } else if (pendingAd != null) {
+                data.add(Math.min(1, data.size()), pendingAd);
+                pendingAd = null;
+                this.filteredData = data;
+            }
+        }
         notifyDataSetChanged();
     }
 
@@ -395,17 +439,23 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private void notifyItemChangedOf(DeviceKey key) {
         if (filteredData == null)
             return;
+        if (recyclerView != null && recyclerView.isComputingLayout()) {
+            // the list may have changed by the time this runs: the position is looked up again then
+            recyclerView.post(() -> {
+                if (!destroyed)
+                    notifyItemChangedNow(key);
+            });
+        } else
+            notifyItemChangedNow(key);
+    }
+
+    private void notifyItemChangedNow(DeviceKey key) {
+        if (filteredData == null)
+            return;
         for (int i = 0; i < filteredData.size(); i++) {
             DevicesInfo item = filteredData.get(i);
             if (!AdSlot.isAd(item.getIdx()) && DeviceCardModels.keyOf(item).equals(key)) {
-                final int at = i;
-                if (recyclerView != null && recyclerView.isComputingLayout())
-                    recyclerView.post(() -> {
-                        if (!destroyed && at < getItemCount())
-                            notifyItemChanged(at);
-                    });
-                else
-                    notifyItemChanged(i);
+                notifyItemChanged(i);
                 return;
             }
         }
@@ -654,6 +704,16 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
                 notifyItemChanged(i, AdSlot.PAYLOAD_AD_CHANGED);
                 return;
             }
+        }
+        if (pendingAd != null && adSlot != null && adSlot.getAd() != null) {
+            // the ad has arrived: it joins the list at index 1, where it stays
+            DevicesInfo ad = pendingAd;
+            pendingAd = null;
+            int at = Math.min(1, filteredData.size());
+            filteredData.add(at, ad);
+            if (data != null && data != filteredData)
+                data.add(Math.min(1, data.size()), ad);
+            notifyItemInserted(at);
         }
     }
 

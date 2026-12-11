@@ -86,7 +86,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     private boolean busy = false;
     private String filter = "";
     private ItemTouchHelper mItemTouchHelper;
-    private boolean itemDecorationAdded = false;
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
@@ -199,7 +198,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         planAdapter = null; // the room chips go into the new view's bar
         detailObservers.reset();
         mItemTouchHelper = null;
-        itemDecorationAdded = false;
         super.onDestroyView();
     }
 
