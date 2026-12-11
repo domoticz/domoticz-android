@@ -103,7 +103,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         onAttachFragment(this);
         mContext = context;
         setActionbar(getString(R.string.title_dashboard));
-        setSortFab(true);
     }
 
     @Override

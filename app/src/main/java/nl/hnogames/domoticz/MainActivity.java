@@ -43,7 +43,6 @@ import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapte
 import com.google.android.gms.analytics.HitBuilders;
 import com.google.android.gms.analytics.Tracker;
 import com.google.android.material.appbar.CollapsingToolbarLayout;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.snackbar.Snackbar;
 import com.mikepenz.google_material_typeface_library.GoogleMaterial;
 import com.mikepenz.materialdrawer.AccountHeader;
@@ -85,7 +84,6 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.service.WifiReceiver;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.ui.PasswordDialog;
-import nl.hnogames.domoticz.ui.SortDialog;
 import nl.hnogames.domoticz.utils.GCMUtils;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.GeoUtils;
@@ -120,7 +118,6 @@ public class MainActivity extends AppCompatAssistActivity {
     private final String TAG = MainActivity.class.getSimpleName();
     public Exception configException;
     public FrameLayout frameLayout;
-    public FloatingActionButton fabSort;
     private SharedPrefUtil mSharedPrefs;
     private SearchView searchViewAction;
     private CollapsingToolbarLayout toolbarLayout;
@@ -1593,28 +1590,6 @@ public class MainActivity extends AppCompatAssistActivity {
             } else if (itemId == R.id.action_camera_pause) {
                 stopCameraTimer();
                 invalidateOptionsMenu();//set pause button
-                return true;
-            } else if (itemId == R.id.action_sort) {
-                    SortDialog infoDialog = (latestFragment instanceof Logs) ?
-                            new SortDialog(
-                                    this,
-                                    R.layout.dialog_switch_logs,
-                                    new String[]{getString(R.string.filter_all), getString(R.string.filter_normal), getString(R.string.filter_status), getString(R.string.filter_error)}) :
-                            new SortDialog(
-                                    this,
-                                    R.layout.dialog_switch_logs, null);
-                    infoDialog.onDismissListener(selectedSort -> {
-                        Log.i(TAG, "Sorting: " + selectedSort);
-                        Fragment f = latestFragment;
-                        if (f instanceof DomoticzRecyclerFragment) {
-                            ((DomoticzRecyclerFragment) f).sortFragment(selectedSort);
-                        } else if (f instanceof DomoticzDashboardFragment) {
-                            ((DomoticzDashboardFragment) f).sortFragment(selectedSort);
-                        } else if (f instanceof RefreshFragment) {
-                            ((RefreshFragment) f).sortFragment(selectedSort);
-                        }
-                    });
-                infoDialog.show();
                 return true;
             } else if (itemId == R.id.action_switch_server) {
                 showServerDialog();

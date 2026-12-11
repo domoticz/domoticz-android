@@ -128,16 +128,6 @@ public class DomoticzPlansFragment extends Fragment {
         return null;
     }
 
-    public void sortFragment(String sort) {
-        for (FilterKey key : FilterKey.values()) {
-            if (key.getSet() != FilterSet.NONE && getString(key.getLabel()).equals(sort)) {
-                filterKey = key;
-                refreshFragment();
-                return;
-            }
-        }
-    }
-
     public void initViews(View root) {
         gridView = root.findViewById(R.id.my_recycler_view);
         nl.hnogames.domoticz.utils.InsetsUtil.padBottomForHostedList(gridView);
@@ -325,13 +315,6 @@ public class DomoticzPlansFragment extends Fragment {
     public void setActionbar(String title) {
         if (getActivity() instanceof MainActivity)
             ((MainActivity) getActivity()).setActionbar(title);
-    }
-
-    public void setSortFab(boolean visible) {
-        if (getActivity() instanceof MainActivity) {
-            if (((MainActivity) getActivity()).fabSort != null)
-                ((MainActivity) getActivity()).fabSort.setVisibility(visible ? View.VISIBLE : View.GONE);
-        }
     }
 
     private void setErrorMessage(String message) {

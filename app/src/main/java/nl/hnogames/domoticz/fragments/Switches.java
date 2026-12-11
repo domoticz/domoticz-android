@@ -129,7 +129,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         onAttachFragment(this);
         mContext = context;
         setActionbar(getString(R.string.title_switches));
-        setSortFab(true);
     }
 
     @Override

@@ -73,7 +73,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         onAttachFragment(this);
         mContext = context;
         setActionbar(getString(R.string.title_scenes));
-        setSortFab(true);
     }
 
     // region device detail host

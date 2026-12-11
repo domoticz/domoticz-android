@@ -10,6 +10,4 @@ public class RefreshFragment extends Fragment {
     public void Filter(String newText) {
     }
 
-    public void sortFragment(String selectedSort) {
-    }
 }

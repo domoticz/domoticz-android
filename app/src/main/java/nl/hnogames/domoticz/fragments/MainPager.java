@@ -83,23 +83,6 @@ public class MainPager extends RefreshFragment implements DomoticzFragmentListen
     }
 
     @Override
-    public void sortFragment(String selectedSort) {
-        try {
-            Fragment f = (Fragment) vpPager
-                    .getAdapter()
-                    .instantiateItem(vpPager, vpPager.getCurrentItem());
-            if (f instanceof DomoticzRecyclerFragment) {
-                ((DomoticzRecyclerFragment) f).sortFragment(selectedSort);
-            } else if (f instanceof DomoticzDashboardFragment) {
-                ((DomoticzDashboardFragment) f).sortFragment(selectedSort);
-            } else if (f instanceof RefreshFragment) {
-                ((RefreshFragment) f).sortFragment(selectedSort);
-            }
-        } catch (Exception ex) {
-        }
-    }
-
-    @Override
     public View onCreateView(LayoutInflater inflater,
                              ViewGroup container,
                              Bundle savedInstanceState) {

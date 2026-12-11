@@ -45,7 +45,6 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
         onAttachFragment(this);
         mContext = context;
         SetTitle(getString(R.string.title_logs));
-        setSortFab(true);
     }
 
     @Override

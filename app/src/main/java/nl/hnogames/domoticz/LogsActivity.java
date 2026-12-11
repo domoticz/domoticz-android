@@ -2,22 +2,16 @@
 package nl.hnogames.domoticz;
 
 import android.os.Bundle;
-import android.util.Log;
-import android.view.Menu;
-import android.view.MenuItem;
 
 import androidx.appcompat.widget.Toolbar;
 
 
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.fragments.Logs;
-import nl.hnogames.domoticz.ui.SortDialog;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
 public class LogsActivity extends AppCompatAssistActivity {
-    private Logs fragment;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(this);
@@ -36,41 +30,11 @@ public class LogsActivity extends AppCompatAssistActivity {
         if (getSupportActionBar() != null)
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-        fragment = new Logs();
-        getSupportFragmentManager().beginTransaction()
-                .replace(R.id.main, fragment)
-                .commit();
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_logs_sort, menu);
-        return super.onCreateOptionsMenu(menu);
-    }
-
-    @Override
-
-    public boolean onOptionsItemSelected(MenuItem item) {
-        try {
-            int itemId = item.getItemId();
-            if (itemId == R.id.action_sort) {
-                SortDialog infoDialog = new SortDialog(
-                        this,
-                        R.layout.dialog_switch_logs,
-                        new String[]{getString(R.string.filter_all), getString(R.string.filter_normal), getString(R.string.filter_status), getString(R.string.filter_error)});
-
-                infoDialog.onDismissListener(selectedSort -> {
-                    Log.i("Logs", "Sorting: " + selectedSort);
-                    fragment.sortFragment(selectedSort);
-                });
-
-                infoDialog.show();
-                return true;
-            }
-        } catch (Exception ex) {
-            ex.printStackTrace();
+        // After a restart the framework restores the fragment (and its filter) itself
+        if (savedInstanceState == null) {
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.main, new Logs())
+                    .commit();
         }
-
-        return super.onOptionsItemSelected(item);
     }
 }

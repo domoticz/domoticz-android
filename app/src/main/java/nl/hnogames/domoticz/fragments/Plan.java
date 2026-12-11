@@ -102,7 +102,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
         onAttachFragment(this);
         mContext = context;
         setActionbar(getString(R.string.title_dashboard));
-        setSortFab(true);
     }
 
     @Override

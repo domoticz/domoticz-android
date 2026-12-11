@@ -147,7 +147,6 @@ public class Energy extends DomoticzCardFragment implements DomoticzFragmentList
         super.onViewCreated(view, savedInstanceState);
 
         // Hide the sort FAB on energy screen
-        setSortFab(false);
 
         getEnergyDashboard();
 
