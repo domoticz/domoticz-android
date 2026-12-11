@@ -33,6 +33,11 @@ class SunChipState(val times: SunTimes, private val serverTimeMin: Int?, private
 }
 
 object SunChipBinder {
+    /** True when the chip would have text to show for [state]. */
+    @JvmStatic
+    fun hasText(context: android.content.Context, state: SunChipState): Boolean =
+        SunChipText.of(state.times, state.nowMin(), SunTimeFormat.localized(context)).text.isNotEmpty()
+
     /** Fills [chip] from [state]; hides it when there is nothing to show. */
     @JvmStatic
     fun bind(chip: Chip, state: SunChipState) {

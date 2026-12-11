@@ -22,7 +22,7 @@ import nl.hnogames.domoticzapi.Containers.PlanInfo;
 @SuppressWarnings("unused")
 public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.DataObjectHolder> implements ItemMoveAdapter {
     public static List<String> mCustomSorting;
-    private static onClickListener onClickListener;
+    private onClickListener onClickListener;
     private final Context mContext;
     private final SharedPrefUtil mSharedPrefs;
     private ArrayList<PlanInfo> mDataset;
@@ -37,7 +37,7 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
     }
 
     public void setOnItemClickListener(onClickListener onClickListener) {
-        SmallPlansAdapter.onClickListener = onClickListener;
+        this.onClickListener = onClickListener;
     }
 
     public void setData(ArrayList<PlanInfo> data) {
@@ -88,7 +88,7 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
         View view;
         view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.small_plan_row, parent, false);
-        return new DataObjectHolder(view);
+        return new DataObjectHolder(view, this);
     }
 
     @Override
@@ -101,6 +101,7 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
                 String name = plan.getName();
                 int numberOfDevices = plan.getDevices();
                 holder.plan.setText(name + " (" + numberOfDevices + ")");
+                holder.plan.setContentDescription(mContext.getString(R.string.plan_chip_description, name, numberOfDevices));
             }
         } catch (Exception ex) {
         }
@@ -158,16 +159,21 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
 
     public static class DataObjectHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
         Chip plan;
+        private final SmallPlansAdapter owner;
 
-        public DataObjectHolder(View itemView) {
+        public DataObjectHolder(View itemView, SmallPlansAdapter owner) {
             super(itemView);
+            this.owner = owner;
             plan = itemView.findViewById(R.id.plan);
             plan.setOnClickListener(this);
         }
 
         @Override
         public void onClick(View v) {
-            onClickListener.onItemClick(getLayoutPosition(), v);
+            // Position within this adapter (it may sit in a ConcatAdapter behind other chips)
+            int position = getBindingAdapterPosition();
+            if (position == RecyclerView.NO_POSITION || owner.onClickListener == null) return;
+            owner.onClickListener.onItemClick(position, v);
         }
     }
 }
