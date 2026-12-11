@@ -26,6 +26,8 @@ public class SimpleItemTouchHelperCallback extends Callback {
     private boolean moved = false;
     /** Largest displacement of the dragged item from where it was picked up, in px, since the drag started. */
     private float maxDisp = 0f;
+    /** A drag is running (from the selection until the item is cleared), told to the adapter through onDragActive. */
+    private boolean dragging = false;
 
     public SimpleItemTouchHelperCallback(ItemMoveAdapter adapter, boolean isGrid) {
         this(adapter, isGrid, null);
@@ -49,6 +51,10 @@ public class SimpleItemTouchHelperCallback extends Callback {
         super.clearView(recyclerView, viewHolder);
         moved = false;
         maxDisp = 0f;
+        if (dragging) {
+            dragging = false;
+            mAdapter.onDragActive(false);
+        }
         if (still && onHoldRelease != null && !AdSlot.isAdViewType(viewHolder.getItemViewType()))
             onHoldRelease.accept(viewHolder);
     }
@@ -94,6 +100,10 @@ public class SimpleItemTouchHelperCallback extends Callback {
         if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
             moved = false;
             maxDisp = 0f;
+            if (!dragging) {
+                dragging = true;
+                mAdapter.onDragActive(true);
+            }
         }
         if (prevState == ItemTouchHelper.ACTION_STATE_DRAG && actionState == ItemTouchHelper.ACTION_STATE_IDLE && mOrderChanged) {
             try {

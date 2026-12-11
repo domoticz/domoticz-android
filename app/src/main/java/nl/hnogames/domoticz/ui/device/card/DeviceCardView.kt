@@ -625,16 +625,17 @@ class DeviceCardView @JvmOverloads constructor(
     }
 
     /**
-     * TalkBack always gets Details as an action of its own (a tap may toggle). More options is added only when there
+     * TalkBack gets Details as an action of its own unless the tap already is Details (a tap may toggle). More options is added only when there
      * is no long-click action (sort mode), which otherwise opens the menu.
      */
     private fun bindCustomActions(s: DeviceCardState) {
         clearCustomActions()
         val ids = ArrayList<Int>(2)
-        ids += ViewCompat.addAccessibilityAction(this, context.getString(R.string.details)) { _, _ ->
-            model?.let { callbacks?.onDetails(it) }
-            true
-        }
+        if (s.clickLabel != ClickLabel.DETAILS)
+            ids += ViewCompat.addAccessibilityAction(this, context.getString(R.string.details)) { _, _ ->
+                model?.let { callbacks?.onDetails(it) }
+                true
+            }
         if (!s.longPressEnabled)
             ids += ViewCompat.addAccessibilityAction(this, context.getString(R.string.more_options)) { _, _ ->
                 model?.let { callbacks?.onMenu(it) }
