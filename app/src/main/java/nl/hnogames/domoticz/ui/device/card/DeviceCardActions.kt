@@ -30,7 +30,6 @@ sealed interface DeviceCardEvent {
  * - [Kind.DIMMER]: [arg] is the level on the device scale, capped at 100.
  * - [Kind.SELECTOR]: [arg] is the value for `onSelectorChange`, the level of the option minus 10 (the fragment adds 10 back).
  * - [Kind.CAMERA]: [arg] is the camera idx. [Kind.LIKE]: [flag] is the new favourite state.
- * - [Kind.SETPOINT]: [flag] is true for an evohome zone (`onSetTemperatureClick`), false for a thermostat (`onThermostatClick`).
  * - [Kind.MODE]: opens the mode dialog of the device; the choice ends in `OnModeChanged`.
  * - [Kind.INFO]: opens the legacy device info dialog (the Device info row of the sheet).
  * - [Kind.DETAILS]: opens the detail sheet of the device (the Details menu item and the body of a card without an action of its own). [Kind.MENU]: opens the overflow menu, anchored at the card.
@@ -46,7 +45,7 @@ data class DeviceCommand(
 ) {
     enum class Kind {
         NONE, SWITCH, BUTTON, BLIND, DIMMER, SELECTOR, COLOR, SECURITY, EVOHOME_STATE, INFO, LOG, TIMERS, NOTIFICATIONS, CAMERA, LIKE,
-        SETPOINT, MODE, DETAILS, MENU, MODE_SET, SETPOINT_SET, FOLLOW_SCHEDULE
+        MODE, DETAILS, MENU, MODE_SET, SETPOINT_SET, FOLLOW_SCHEDULE
     }
 
     companion object {
@@ -107,15 +106,9 @@ object DeviceCardActions {
                 } else DeviceCommand(DeviceCommand.Kind.SWITCH, idx, flag = !model.isOn)
             TapAction.PRESS_ON -> DeviceCommand(DeviceCommand.Kind.BUTTON, idx, flag = true)
             TapAction.PRESS_OFF -> DeviceCommand(DeviceCommand.Kind.BUTTON, idx, flag = false)
-            TapAction.OPEN_SHEET -> when (model.family) {
-                // the body of a thermostat opens its setpoint dialog, disabled like the old button when it is protected
-                DeviceFamily.THERMOSTAT ->
-                    if (model.setpointEnabled) DeviceCommand(DeviceCommand.Kind.SETPOINT, idx, flag = model.isEvohomeZone)
-                    else DeviceCommand.NONE
-                DeviceFamily.THERMOSTAT_MODE -> DeviceCommand(DeviceCommand.Kind.MODE, idx)
-                // the other sheet families open the detail sheet, which has the Device info row for the old dialog
-                else -> DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
-            }
+            // the sheet families (thermostats and their modes included) open the detail sheet, which sets the setpoint
+            // and the mode and has the Device info row for the old dialog
+            TapAction.OPEN_SHEET -> DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
             TapAction.NONE -> DeviceCommand.NONE
         }
     }
@@ -177,7 +170,7 @@ object DeviceCardActions {
         add(DeviceMenuItem.FAVORITE)
     }
 
-    /** A thermostat whose device reports modes; its body opens the setpoint dialog, so the mode dialog is a menu item. */
+    /** A thermostat whose device reports modes: the menu has a shortcut to the mode dialog. */
     private fun hasModes(model: DeviceUiModel): Boolean =
         model.family == DeviceFamily.THERMOSTAT && model.controls.any { it is DeviceControl.ModeSelector && it.modes.isNotEmpty() }
 

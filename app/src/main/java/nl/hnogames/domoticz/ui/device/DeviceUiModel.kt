@@ -145,8 +145,4 @@ data class DeviceUiModel(
 
     /** Whether tapping a control must first ask for the device password. True for every protected device, scenes included. */
     val requiresPassword: Boolean get() = isProtected
-
-    /** Thermostat and evohome setpoint controls are disabled on protected devices; all other controls prompt instead. */
-    val setpointEnabled: Boolean
-        get() = !(isProtected && controls.any { it is DeviceControl.Setpoint })
 }

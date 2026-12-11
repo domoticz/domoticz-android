@@ -418,9 +418,6 @@ class DeviceUiMapperTest {
         assertTrue(map(18) { put("Protected", true) }.requiresPassword)
         assertFalse(map(0).requiresPassword)
         assertFalse(m.fromScene(scene()).requiresPassword)
-        // only setpoints are disabled
-        assertTrue(map(0) { put("Protected", true) }.setpointEnabled)
-        assertTrue(m.fromScene(scene(protected = true)).setpointEnabled)
     }
 
     @Test

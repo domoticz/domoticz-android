@@ -46,6 +46,11 @@ class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> 
         view.minimumWidth = px
     }
 
+    /** Sends every change the user made that waits for its pause (the sheet is closing, the host is still there). */
+    fun flush() {
+        shownBinders.forEachIndexed { i, binder -> sections.getChildAt(i)?.let { binder.flush(it) } }
+    }
+
     /** Shows [state]; [DetailState.Close] is the container's business and changes nothing here. */
     fun render(state: DetailState) {
         when (state) {

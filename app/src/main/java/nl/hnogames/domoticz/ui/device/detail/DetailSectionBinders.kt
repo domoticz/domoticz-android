@@ -15,8 +15,8 @@ object DetailSectionBinders {
     private val info = RowBinder(R.string.detail_device_info, DeviceMenu.iconRes(DeviceMenuItem.INFO, false), DetailIntent.Info)
 
     /**
-     * The binder for [section]. The level slider, setpoint, mode and follow-schedule sections (step C5) and the graph
-     * (step C6) have none yet: register their binders here and they appear in the sheet, nothing else has to change.
+     * The binder for [section]. The graph (step C6) has none yet: register its binder here and it appears in the sheet,
+     * nothing else has to change.
      */
     @JvmStatic
     fun forSection(section: DetailSection): DetailSectionBinder? = when (section) {
@@ -27,6 +27,10 @@ object DetailSectionBinders {
         DetailSection.TIMERS -> timers
         DetailSection.NOTIFICATIONS -> notifications
         DetailSection.INFO -> info
-        DetailSection.LEVEL_SLIDER, DetailSection.SETPOINT, DetailSection.MODE, DetailSection.FOLLOW_SCHEDULE, DetailSection.GRAPH -> null
+        DetailSection.LEVEL_SLIDER -> LevelSliderBinder
+        DetailSection.SETPOINT -> SetpointBinder
+        DetailSection.MODE -> ModeSelectorBinder
+        DetailSection.FOLLOW_SCHEDULE -> FollowScheduleBinder
+        DetailSection.GRAPH -> null
     }
 }

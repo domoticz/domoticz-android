@@ -25,10 +25,6 @@ public interface switchesClickListener {
 
     void onNotificationButtonClick(DevicesInfo device);
 
-    void onThermostatClick(DevicesInfo device);
-
-    void onSetTemperatureClick(DevicesInfo device);
-
     void onSecurityPanelButtonClick(DevicesInfo device);
 
     void onStateButtonClick(DevicesInfo device, int itemsRes, int[] itemIds);

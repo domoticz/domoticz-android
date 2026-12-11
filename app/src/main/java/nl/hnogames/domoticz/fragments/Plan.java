@@ -17,7 +17,6 @@ import android.view.ViewGroup;
 import androidx.annotation.RequiresApi;
 import androidx.recyclerview.widget.ItemTouchHelper;
 
-import com.afollestad.materialdialogs.DialogAction;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.common.reflect.TypeToken;
 import com.rubengees.easyheaderfooteradapter.EasyHeaderFooterAdapter;
@@ -55,9 +54,7 @@ import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.ui.DeviceInfoDialog;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.RGBWWColorPickerDialog;
-import nl.hnogames.domoticz.ui.ScheduledTemperatureDialog;
 import nl.hnogames.domoticz.ui.SecurityPanelDialog;
-import nl.hnogames.domoticz.ui.TemperatureDialog;
 import nl.hnogames.domoticz.ui.WWColorPickerDialog;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.CameraUtil;
@@ -847,21 +844,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
         DeviceDetailDialogs.showNotifications(mContext, frameLayout, getActivity(), device);
     }
 
-    @Override
-    public void onThermostatClick(final DevicesInfo device) {
-        addDebugText("onThermostatClick");
-        if (device != null) {
-            TemperatureDialog tempDialog = new TemperatureDialog(mContext, device.getSetPoint(), device.hasStep(), device.getStep(),
-                    device.hasMax(), device.getMax(), device.hasMin(), device.getMin(), device.getVUnit());
-            tempDialog.onDismissListener((newSetPoint, dialogAction) -> {
-                addDebugText("Set idx " + device.getIdx() + " to " + newSetPoint);
-                if (dialogAction == DialogAction.POSITIVE)
-                    requestThermostatSetpoint(device, newSetPoint);
-            });
-            tempDialog.show();
-        }
-    }
-
     /**
      * Sends a thermostat setpoint; a protected device asks for its password first.
      */
@@ -916,40 +898,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                             ((MainActivity) getActivity()).Talk(message);
                     }
                 });
-    }
-
-    @Override
-
-    public void onSetTemperatureClick(final DevicesInfo device) {
-        addDebugText("onSetTemperatureClick");
-        if (device != null) {
-            final boolean evohomeZone = "evohome".equals(device.getHardwareName());
-            TemperatureDialog tempDialog;
-            if (evohomeZone) {
-                tempDialog = new ScheduledTemperatureDialog(
-                        mContext,
-                        device.getSetPoint(), device.hasStep(),
-                        device.getStep(), device.hasMax(), device.getMax(), device.hasMin(), device.getMin(),
-                        !AUTO.equalsIgnoreCase(device.getStatus()), device.getVUnit());
-            } else {
-                tempDialog = new TemperatureDialog(mContext, device.getSetPoint(), device.hasStep(), device.getStep(),
-                        device.hasMax(), device.getMax(), device.hasMin(), device.getMin(), device.getVUnit());
-            }
-
-            tempDialog.onDismissListener((newSetPoint, dialogAction) -> {
-                if (dialogAction == DialogAction.POSITIVE) {
-                    addDebugText("Set idx " + device.getIdx() + " to " + newSetPoint);
-                    sendEvohomeSetpoint(device, newSetPoint, false);
-                } else if (dialogAction == DialogAction.NEUTRAL && evohomeZone) {
-                    addDebugText("Set idx " + device.getIdx() + " to Auto");
-                    sendEvohomeSetpoint(device, newSetPoint, true);
-                } else {
-                    addDebugText("Not updating idx " + device.getIdx());
-                }
-            });
-
-            tempDialog.show();
-        }
     }
 
     /**

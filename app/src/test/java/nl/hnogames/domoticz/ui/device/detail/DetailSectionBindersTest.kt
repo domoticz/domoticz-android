@@ -11,20 +11,19 @@ import org.junit.Test
 
 class DetailSectionBindersTest {
     /** Sections that have no binder yet (the graph is step C6). */
-    private val pending = setOf(
-        DetailSection.LEVEL_SLIDER, DetailSection.SETPOINT, DetailSection.MODE, DetailSection.FOLLOW_SCHEDULE, DetailSection.GRAPH
-    )
+    private val pending = setOf(DetailSection.GRAPH)
 
     @Test
-    fun theSheetDrawsHeaderControlsCameraAndTheRows() {
+    fun theSheetDrawsEverythingButTheGraph() {
         for (section in listOf(
             DetailSection.HEADER, DetailSection.CONTROLS, DetailSection.CAMERA, DetailSection.LOG,
-            DetailSection.TIMERS, DetailSection.NOTIFICATIONS, DetailSection.INFO
+            DetailSection.TIMERS, DetailSection.NOTIFICATIONS, DetailSection.INFO,
+            DetailSection.LEVEL_SLIDER, DetailSection.SETPOINT, DetailSection.MODE, DetailSection.FOLLOW_SCHEDULE
         )) assertNotNull("$section", DetailSectionBinders.forSection(section))
     }
 
     @Test
-    fun theSectionsOfLaterStepsHaveNoBinderYet() {
+    fun onlyTheGraphHasNoBinderYet() {
         for (section in pending) assertNull("$section", DetailSectionBinders.forSection(section))
     }
 

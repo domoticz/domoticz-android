@@ -991,6 +991,11 @@
     <string name="details">Details</string>
     <string name="detail_device_info">Device info</string>
     <string name="detail_close">Close</string>
+    <string name="detail_level">Level</string>
+    <string name="detail_level_value">%1$d%%</string>
+    <string name="detail_setpoint_lower">Lower the set point</string>
+    <string name="detail_setpoint_raise">Raise the set point</string>
+    <string name="detail_setpoint_set">Set</string>
     <string name="device_protected">Protected</string>
     <string name="add_to_dashboard">Add to dashboard</string>
     <string name="remove_from_dashboard">Remove from dashboard</string>

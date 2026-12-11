@@ -13,4 +13,7 @@ interface DetailSectionBinder {
     fun create(parent: ViewGroup): View
 
     fun bind(view: View, layout: DetailLayout, model: DeviceUiModel, send: (DetailIntent) -> Unit)
+
+    /** Sends what the user changed in [view] and has not been sent yet (the sheet is closing). */
+    fun flush(view: View) {}
 }

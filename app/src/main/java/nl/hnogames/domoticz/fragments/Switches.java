@@ -612,14 +612,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     }
 
     @Override
-    public void onThermostatClick(DevicesInfo device) {
-    }
-
-    @Override
-    public void onSetTemperatureClick(DevicesInfo device) {
-    }
-
-    @Override
     public void onSecurityPanelButtonClick(DevicesInfo device) {
         SecurityPanelDialog securityDialog = new SecurityPanelDialog(
                 mContext, StaticHelper.getDomoticz(mContext),

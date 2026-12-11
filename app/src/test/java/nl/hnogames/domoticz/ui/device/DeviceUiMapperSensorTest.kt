@@ -122,19 +122,10 @@ class DeviceUiMapperSensorTest {
     }
 
     @Test
-    fun setpointIsDisabledOnlyWhenProtected() {
-        assertTrue(thermostat().setpointEnabled)
-        assertFalse(thermostat { put("Protected", true) }.setpointEnabled)
-        assertTrue(heating("evohome").setpointEnabled)
-        assertFalse(heating("evohome") { put("Protected", true) }.setpointEnabled)
-    }
-
-    @Test
-    fun protectedDeviceWithoutASetpointKeepsSetpointEnabled() {
+    fun protectedDeviceWithoutASetpointHasNoSetpointControl() {
         val sensor = heating("RFXCom") { put("Protected", true) }
         assertTrue(sensor.isProtected)
         assertTrue(sensor.controls.none { it is DeviceControl.Setpoint })
-        assertTrue(sensor.setpointEnabled)
     }
 
     @Test

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Setpoint of the device detail sheet: minus and plus around the value, a slider, and a Set button for a protected thermostat. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="24dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:text="@string/set_point"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/detail_setpoint_minus"
+            style="@style/Widget.Material3.Button.TonalButton.Icon"
+            android:layout_width="@dimen/device_touch_target"
+            android:layout_height="@dimen/device_touch_target"
+            android:contentDescription="@string/detail_setpoint_lower"
+            android:insetLeft="0dp"
+            android:insetTop="0dp"
+            android:insetRight="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="@dimen/device_touch_target"
+            android:minHeight="@dimen/device_touch_target"
+            android:padding="0dp"
+            app:icon="@drawable/remove_24px"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp" />
+
+        <TextView
+            android:id="@+id/detail_setpoint_value"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:textAppearance="?attr/textAppearanceHeadlineMedium"
+            android:textColor="?attr/colorOnSurface" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/detail_setpoint_plus"
+            style="@style/Widget.Material3.Button.TonalButton.Icon"
+            android:layout_width="@dimen/device_touch_target"
+            android:layout_height="@dimen/device_touch_target"
+            android:contentDescription="@string/detail_setpoint_raise"
+            android:insetLeft="0dp"
+            android:insetTop="0dp"
+            android:insetRight="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="@dimen/device_touch_target"
+            android:minHeight="@dimen/device_touch_target"
+            android:padding="0dp"
+            app:icon="@drawable/add_24px"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp" />
+    </LinearLayout>
+
+    <com.google.android.material.slider.Slider
+        android:id="@+id/detail_setpoint_slider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/set_point"
+        android:stepSize="1"
+        android:valueFrom="0"
+        android:valueTo="1" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/detail_setpoint_set"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:minHeight="@dimen/device_touch_target"
+        android:text="@string/detail_setpoint_set"
+        android:visibility="gone" />
+</LinearLayout>

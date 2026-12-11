@@ -82,12 +82,15 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
     }
 
     override fun onStop() {
+        // a level or setpoint still waiting for its pause goes out while the host is reachable
+        content?.flush()
         subscription?.cancel()
         subscription = null
         super.onStop()
     }
 
     override fun onDestroyView() {
+        content?.flush()
         content = null
         super.onDestroyView()
         // the page's view is gone (the page was replaced): the sheet would come back with the view, so it closes instead.

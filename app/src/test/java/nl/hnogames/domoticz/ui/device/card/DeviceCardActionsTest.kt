@@ -332,7 +332,7 @@ class DeviceCardActionsTest {
             val allowed = when (model.tap) {
                 TapAction.TOGGLE -> setOf(Kind.SWITCH, Kind.BLIND)
                 TapAction.PRESS_ON, TapAction.PRESS_OFF -> setOf(Kind.BUTTON)
-                TapAction.OPEN_SHEET -> setOf(Kind.DETAILS, Kind.SETPOINT, Kind.MODE)
+                TapAction.OPEN_SHEET -> setOf(Kind.DETAILS)
                 TapAction.NONE -> setOf(Kind.NONE)
             }
             assertEquals("${model.family}", true, kind in allowed)
@@ -360,22 +360,22 @@ class DeviceCardActionsTest {
     private fun groupDevice() = m.fromDevice(device(type = "Group", subType = "Group", switchType = null, status = "On", data = "On", idx = 9))
 
     @Test
-    fun thermostatBodyOpensTheSetpointDialog() {
-        assertEquals(DeviceCommand(Kind.SETPOINT, 12, flag = false), route(thermostat(), DeviceCardEvent.Body))
+    fun thermostatBodyOpensTheDetailSheet() {
+        assertEquals(DeviceCommand(Kind.DETAILS, 12), route(thermostat(), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.DETAILS, 12), DeviceCardActions.route(thermostat(), DeviceCardEvent.Body, false, Density.TILE))
     }
 
     @Test
-    fun evohomeZoneBodyOpensTheSetTemperatureDialog() {
-        assertEquals(DeviceCommand(Kind.SETPOINT, 13, flag = true), route(evohomeZone(), DeviceCardEvent.Body))
+    fun evohomeZoneBodyOpensTheDetailSheet() {
+        assertEquals(DeviceCommand(Kind.DETAILS, 13), route(evohomeZone(), DeviceCardEvent.Body))
     }
 
     @Test
-    fun theSetpointFlagComesFromTheEvohomeFlagNotFromTheZoneState() {
+    fun theEvohomeFlagComesFromTheHardwareNotFromTheZoneState() {
         assertEquals(true, evohomeZone().isEvohomeZone)
         assertEquals(false, thermostat().isEvohomeZone)
         // a zone whose server status is missing is still an evohome zone
-        val noState = evohomeZone().copy(evohomeZoneState = null)
-        assertEquals(DeviceCommand(Kind.SETPOINT, 13, flag = true), route(noState, DeviceCardEvent.Body))
+        assertEquals(true, evohomeZone().copy(evohomeZoneState = null).isEvohomeZone)
     }
 
     private fun thermostatWithModes() = m.fromDevice(
@@ -391,8 +391,8 @@ class DeviceCardActionsTest {
         assertEquals(true, DeviceMenuItem.MODE in items(model))
         assertEquals(DeviceMenuItem.MODE, DeviceCardActions.rows(model).first { it.item == DeviceMenuItem.MODE }.item)
         assertEquals(DeviceCommand(Kind.MODE, 12), route(model, DeviceCardEvent.Menu(DeviceMenuItem.MODE)))
-        // the body still opens the setpoint dialog
-        assertEquals(DeviceCommand(Kind.SETPOINT, 12, flag = false), route(model, DeviceCardEvent.Body))
+        // the body opens the detail sheet, which has the mode selector
+        assertEquals(DeviceCommand(Kind.DETAILS, 12), route(model, DeviceCardEvent.Body))
     }
 
     @Test
@@ -404,9 +404,10 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun aProtectedThermostatHasNoSetpointTap() {
-        assertEquals(DeviceCommand.NONE, route(thermostat(protected = true), DeviceCardEvent.Body))
-        assertEquals(DeviceCommand.NONE, route(evohomeZone(protected = true), DeviceCardEvent.Body))
+    fun aProtectedThermostatBodyOpensTheDetailSheetToo() {
+        // the sheet decides what a protected thermostat may do (Set button with password, or read-only for evohome)
+        assertEquals(DeviceCommand(Kind.DETAILS, 12), route(thermostat(protected = true), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.DETAILS, 13), route(evohomeZone(protected = true), DeviceCardEvent.Body))
     }
 
     @Test
@@ -417,8 +418,8 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun thermostatModeBodyOpensTheModeDialog() {
-        assertEquals(DeviceCommand(Kind.MODE, 14), route(thermostatMode(), DeviceCardEvent.Body))
+    fun thermostatModeBodyOpensTheDetailSheet() {
+        assertEquals(DeviceCommand(Kind.DETAILS, 14), route(thermostatMode(), DeviceCardEvent.Body))
     }
 
     @Test

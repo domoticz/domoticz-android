@@ -84,12 +84,6 @@ public class DeviceCardDispatcher {
             case LIKE:
                 listener.onLikeButtonClick(device, command.getFlag());
                 break;
-            case SETPOINT:
-                if (command.getFlag())
-                    listener.onSetTemperatureClick(device);
-                else
-                    listener.onThermostatClick(device);
-                break;
             case MODE:
                 showModeDialog(context, device, listener);
                 break;
