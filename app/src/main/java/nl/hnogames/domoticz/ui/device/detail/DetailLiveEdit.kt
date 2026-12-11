@@ -17,6 +17,9 @@ class LiveEdit(private val clock: () -> Long, private val holdMs: Long = HOLD_MS
     /** True when the control must keep its value instead of applying the model; [pendingSend] is a value not sent yet. */
     fun busy(pendingSend: Boolean): Boolean = dragging || pendingSend || clock() < holdUntil
 
+    /** True while the hold after a send runs (the device may not have answered yet). */
+    fun holding(): Boolean = clock() < holdUntil
+
     /** A value was sent: the model is stale until the server answers. */
     fun sent() {
         holdUntil = clock() + holdMs

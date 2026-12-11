@@ -14,7 +14,7 @@ import nl.hnogames.domoticz.R
  * only when the set of sections changes, so a state change of the device (a switch, a level) rebinds in place.
  * [send] reports what the user did. Main thread only.
  */
-class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> Unit) {
+class DeviceDetailContent(context: Context, private val onIntent: (DetailIntent) -> Unit) {
     val view: View = LayoutInflater.from(context).inflate(R.layout.sheet_device_detail, null, false)
 
     private val handle: View = view.findViewById(R.id.detail_handle)
@@ -25,6 +25,18 @@ class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> 
 
     private var shown: List<DetailSection> = emptyList()
     private var shownBinders: List<DetailSectionBinder> = emptyList()
+    private var lastShow: DetailState.Show? = null
+
+    /** Re-binds the last state once the hold after a send is over, so a send that did not go through shows the device value again. */
+    private val rebind = Runnable { lastShow?.let { show(it) } }
+
+    private val send: (DetailIntent) -> Unit = { intent ->
+        onIntent(intent)
+        if (intent is DetailIntent.Level || intent is DetailIntent.Setpoint) {
+            view.removeCallbacks(rebind)
+            view.postDelayed(rebind, LiveEdit.HOLD_MS + REBIND_SLACK_MS)
+        }
+    }
 
     /** The graph cache of the sheet, for the graph section; set before the first [render]. */
     fun setGraphStore(store: GraphStore?) {
@@ -56,6 +68,12 @@ class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> 
         shownBinders.forEachIndexed { i, binder -> sections.getChildAt(i)?.let { binder.flush(it) } }
     }
 
+    /** The sheet is gone: no rebind comes later. */
+    fun release() {
+        view.removeCallbacks(rebind)
+        lastShow = null
+    }
+
     /** Shows [state]; [DetailState.Close] is the container's business and changes nothing here. */
     fun render(state: DetailState) {
         when (state) {
@@ -69,6 +87,7 @@ class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> 
     }
 
     private fun show(state: DetailState.Show) {
+        lastShow = state
         val model = state.model
         val layout = DetailSections.of(model)
         loading.visibility = View.GONE
@@ -77,11 +96,18 @@ class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> 
 
         val wanted = layout.sections.filter { DetailSectionBinders.forSection(it) != null }
         if (wanted != shown) {
+            // same rule as a closing sheet: a level or setpoint waiting goes out, a protected one is dropped
+            flush()
             sections.removeAllViews()
             shownBinders = wanted.map { DetailSectionBinders.forSection(it)!! }
             shownBinders.forEach { sections.addView(it.create(sections)) }
             shown = wanted
         }
         shownBinders.forEachIndexed { i, binder -> binder.bind(sections.getChildAt(i), layout, model, send) }
+    }
+
+    private companion object {
+        /** After the hold, so the clock is past it when the rebind runs. */
+        const val REBIND_SLACK_MS = 100L
     }
 }

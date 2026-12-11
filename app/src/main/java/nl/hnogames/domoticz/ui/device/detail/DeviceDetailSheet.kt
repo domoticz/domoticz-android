@@ -94,6 +94,7 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
 
     override fun onDestroyView() {
         content?.flush()
+        content?.release()
         content = null
         super.onDestroyView()
         // the page's view is gone (the page was replaced): the sheet would come back with the view, so it closes instead.
@@ -142,7 +143,14 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
                     putString(ARG_SOURCE, key.source.name)
                     putInt(ARG_IDX, key.idx)
                 }
-            }.showNow(fm, TAG)
+            }.let { sheet ->
+                try {
+                    sheet.showNow(fm, TAG)
+                } catch (e: IllegalStateException) {
+                    // called from inside a running fragment transaction: queue it instead
+                    sheet.show(fm, TAG)
+                }
+            }
         }
     }
 }

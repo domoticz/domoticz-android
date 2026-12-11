@@ -203,12 +203,18 @@ public class DomoticzDashboardFragment extends Fragment {
     }
 
     private void showSunSheet(SunChipState chip) {
-        if (!isAdded())
+        if (!isAdded() || getActivity() == null || getActivity().isFinishing() || getActivity().isDestroyed())
             return;
         androidx.fragment.app.FragmentManager fm = getChildFragmentManager();
-        if (fm.isStateSaved() || fm.findFragmentByTag(SunTimesSheet.TAG) != null)
+        if (fm.isStateSaved() || fm.isDestroyed() || fm.findFragmentByTag(SunTimesSheet.TAG) != null)
             return;
-        SunTimesSheet.Companion.newInstance(chip.getTimes(), chip.nowMin()).showNow(fm, SunTimesSheet.TAG);
+        SunTimesSheet sheet = SunTimesSheet.Companion.newInstance(chip.getTimes(), chip.nowMin());
+        try {
+            sheet.showNow(fm, SunTimesSheet.TAG);
+        } catch (IllegalStateException e) {
+            // called from inside a running fragment transaction: queue it instead
+            sheet.show(fm, SunTimesSheet.TAG);
+        }
     }
 
     /** The sun chip is not wanted on this screen (a plan, no data). */
