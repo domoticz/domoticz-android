@@ -68,18 +68,5 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             app:layout_behavior="@string/appbar_scrolling_view_behavior" />
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/fabSort"
-            style="?attr/floatingActionButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginRight="20dp"
-            android:visibility="gone"
-            app:backgroundTint="?attr/floatingActionBar"
-            app:layout_anchor="@id/appBar"
-            app:layout_anchorGravity="bottom|end"
-            app:srcCompat="@drawable/filter_list_24px"
-            app:tint="?attr/floatingActionBarText" />
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </RelativeLayout>

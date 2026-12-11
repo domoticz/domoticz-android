@@ -172,15 +172,6 @@ public class MainActivity extends AppCompatAssistActivity {
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         toolbarLayout = findViewById(R.id.collapsingToolbar);
-        fabSort = findViewById(R.id.fabSort);
-        fabSort.setOnClickListener(v -> {
-            Fragment f = latestFragment;
-            if (f instanceof DomoticzRecyclerFragment) {
-                ((DomoticzRecyclerFragment) f).toggleBackDrop();
-            } else if (f instanceof DomoticzDashboardFragment) {
-                ((DomoticzDashboardFragment) f).toggleBackDrop();
-            }
-        });
 
         TypedValue typedValue = new TypedValue();
         getTheme().resolveAttribute(R.attr.toolbarTextColor, typedValue, true);
@@ -233,7 +224,6 @@ public class MainActivity extends AppCompatAssistActivity {
     protected void applyWindowInsets() {
         com.google.android.material.appbar.AppBarLayout appBar = findViewById(R.id.appBar);
         InsetsUtil.applyTopToAppBar(appBar);
-        InsetsUtil.marginBottomForFab(findViewById(R.id.fabSort), false);
 
         View content = findViewById(R.id.main);
         ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
@@ -350,9 +340,6 @@ public class MainActivity extends AppCompatAssistActivity {
 
         android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
-        // fabSort is anchored to the bottom end of the app bar and overlaps this strip: keep the buttons clear of it
-        scroller.setClipToPadding(false);
-        scroller.setPaddingRelative(0, 0, getResources().getDimensionPixelSize(R.dimen.top_switcher_end_padding), 0);
         scroller.addView(group, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         slot.addView(scroller, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         topSwitcherGroup = group;

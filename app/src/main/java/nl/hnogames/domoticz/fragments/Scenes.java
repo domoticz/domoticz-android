@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
@@ -117,7 +118,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
                              ViewGroup container,
                              Bundle savedInstanceState) {
         View view = super.onCreateView(inflater, container, savedInstanceState);
-        lySortDevices.setVisibility(View.VISIBLE);
+        showFilterChips(FilterSet.DEVICE);
         return view;
     }
 

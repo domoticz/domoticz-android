@@ -144,6 +144,21 @@ class ChipBar(
         (rv.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(saved[0], saved[1])
     }
 
+    companion object {
+        /** A bar for [fragment] attached to [rv]; its filter state lives in the activity's [FilterStateViewModel], keyed by the fragment class. */
+        @JvmStatic
+        fun create(
+            fragment: androidx.fragment.app.Fragment,
+            rv: RecyclerView,
+            hasRooms: Boolean,
+            onFilterChanged: OnFilterChanged,
+            onSunClick: OnSunClick,
+        ): ChipBar {
+            val vm = androidx.lifecycle.ViewModelProvider(fragment.requireActivity())[FilterStateViewModel::class.java]
+            return ChipBar(fragment.requireContext(), fragment.javaClass.name, vm, hasRooms, onFilterChanged, onSunClick).also { it.attach(rv) }
+        }
+    }
+
     private fun updateVisibility() {
         recycler?.visibility = if (concat.itemCount == 0) android.view.View.GONE else android.view.View.VISIBLE
     }

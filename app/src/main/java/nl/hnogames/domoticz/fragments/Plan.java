@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
@@ -109,7 +110,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                              ViewGroup container,
                              Bundle savedInstanceState) {
         View view = super.onCreateView(inflater, container, savedInstanceState);
-        lySortDevices.setVisibility(View.VISIBLE);
+        showFilterChips(FilterSet.DEVICE);
         return view;
     }
 
@@ -151,6 +152,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             adapter.onDestroy();
         // The view is recreated with a new RecyclerView: adapter, touch helper and decoration must be rebuilt for it.
         adapter = null;
+        planAdapter = null; // the room chips go into the new view's bar
         detailObservers.reset();
         mItemTouchHelper = null;
         itemDecorationAdded = false;
@@ -301,7 +303,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                     adapter = new DashboardAdapter(mContext, getServerUtil(), switches, listener);
                     adapter.setDetailObservers(detailObservers);
                     EasyHeaderFooterAdapter easyHeaderFooterAdapter = new EasyHeaderFooterAdapter(adapter);
-                    easyHeaderFooterAdapter.setHeader(planList);
+                    easyHeaderFooterAdapter.setHeader(headerLayout);
                     gridView.setAdapter(easyHeaderFooterAdapter);
                 } else {
                     adapter.setData(switches);
@@ -1346,20 +1348,18 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                     planAdapter = new SmallPlansAdapter(plans, mContext);
                     planAdapter.setOnItemClickListener((position, v) -> {
                         PlanInfo selectedPlan = planAdapter.getData(position);
+                        if (selectedPlan == null)
+                            return;
                         Intent intent = new Intent(mContext, PlanActivity.class);
                         intent.putExtra("PLANNAME", selectedPlan.getName());
                         intent.putExtra("PLANID", selectedPlan.getIdx());
                         startActivity(intent);
                     });
-                    planList.setAdapter(planAdapter);
-                    planList.setVisibility(View.VISIBLE);
                 } else {
                     planAdapter.setData(plans);
                     planAdapter.notifyDataSetChanged();
                 }
-                if (state != null) {
-                    planList.getLayoutManager().onRestoreInstanceState(state);
-                }
+                setRoomChips(planAdapter);
             } catch (Exception ex) {
                 ex.printStackTrace();
             }

@@ -7,312 +7,146 @@
     android:layout_height="fill_parent"
     android:background="?attr/recyclerBackground">
 
-    <nl.hnogames.domoticz.ui.Backdrop.BackdropContainer
-        android:id="@+id/backdropcontainer"
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/bottomLayoutWrapper"
         android:layout_width="fill_parent"
         android:layout_height="fill_parent"
-        app:closeIcon="@drawable/close_24px"
-        app:duration="150"
-        app:menuIcon="@drawable/ic_sort">
+        app:cardBackgroundColor="?attr/recyclerBackground"
+        app:cardCornerRadius="0dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="fill_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/backdropBackground"
-            android:orientation="vertical"
-            android:padding="16dp">
+            android:layout_height="fill_parent"
+            android:background="?attr/recyclerBackground"
+            android:orientation="vertical">
 
             <LinearLayout
-                android:id="@+id/lySortDevices"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
+                android:id="@+id/debugLayout"
+                style="@style/debug_layout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    android:id="@+id/debugTitle"
+                    style="@style/debug_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/debug_textview_title" />
+
+                <TextView
+                    android:id="@+id/debugText"
+                    style="@style/debug_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <RelativeLayout
+                android:id="@+id/errorLayout"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingTop="30dp"
                 android:visibility="gone">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortAll"
-                    style="?attr/borderlessButtonStyle"
+                <ScrollView
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/filterOn_all"
-                    android:textColor="?attr/toolbarTextColor"
-                    android:textSize="10dp" />
+                    android:layout_height="match_parent">
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:alpha="0.1"
-                    android:background="?attr/listviewRowBackground" />
+                    <RelativeLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_centerHorizontal="true">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortOn"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/filterOn_on"
-                    android:textColor="?attr/toolbarTextColor"
-                    android:textSize="10dp" />
+                        <ImageView
+                            android:id="@+id/errorImage"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_centerHorizontal="true"
+                            android:contentDescription="@string/error_image_description"
+                            android:src="@drawable/error_outline_24px"
+                            app:tint="?attr/preferenceIconColor" />
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:alpha="0.1"
-                    android:background="?attr/listviewRowBackground" />
+                        <TextView
+                            android:id="@+id/errorTextOops"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_below="@id/errorImage"
+                            android:layout_centerHorizontal="true"
+                            android:layout_marginTop="20dp"
+                            android:text="@string/oops"
+                            android:textSize="@dimen/text_size_large" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortOff"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/filterOn_off"
-                    android:textColor="?attr/toolbarTextColor"
-                    android:textSize="10dp" />
+                        <TextView
+                            android:id="@+id/errorTextWrong"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_below="@id/errorTextOops"
+                            android:layout_centerHorizontal="true"
+                            android:layout_marginTop="15dp"
+                            android:text="@string/something_went_wrong"
+                            android:textSize="@dimen/text_size_medium" />
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:alpha="0.1"
-                    android:background="?attr/listviewRowBackground" />
+                        <TextView
+                            android:id="@+id/errorTextMessage"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_below="@id/errorTextWrong"
+                            android:layout_centerHorizontal="true"
+                            android:layout_marginTop="5dp"
+                            android:padding="20dp"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="@dimen/text_size_small"
+                            tools:text="Error: No network connection available" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortStatic"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/filterOn_static"
-                    android:textColor="?attr/toolbarTextColor"
-                    android:textSize="10dp" />
-            </LinearLayout>
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnCheckSettings"
+                            style="?attr/borderlessButtonStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_below="@id/errorTextMessage"
+                            android:layout_centerHorizontal="true"
+                            android:text="@string/check_settings"
+                            android:textColor="?attr/buttonTextColor" />
+                    </RelativeLayout>
+                </ScrollView>
+            </RelativeLayout>
 
             <LinearLayout
-                android:id="@+id/lySortLogs"
-                android:layout_width="fill_parent"
+                android:id="@+id/headerLayout"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
+                android:orientation="vertical">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortLogsAll"
-                    style="?attr/borderlessButtonStyle"
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/planList"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/filter_all"
-                    android:textColor="?attr/toolbarTextColor"
-                    android:textSize="10dp" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:alpha="0.1"
-                    android:background="?attr/listviewRowBackground" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortLogsNormal"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/filter_normal"
-                    android:textColor="?attr/toolbarTextColor"
-                    android:textSize="10dp" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:alpha="0.1"
-                    android:background="?attr/listviewRowBackground" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortLogsStatus"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/filter_status"
-                    android:textColor="?attr/toolbarTextColor"
-                    android:textSize="10dp" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:alpha="0.1"
-                    android:background="?attr/listviewRowBackground" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortLogsError"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:text="@string/filter_error"
-                    android:textColor="?attr/toolbarTextColor"
-                    android:textSize="10dp" />
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
+                    android:clipToPadding="false"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:scrollbars="none"
+                    android:visibility="gone" />
             </LinearLayout>
+
+            <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+                android:id="@+id/swipe_refresh_layout"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/my_recycler_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:nestedScrollingEnabled="true"
+                    android:background="?attr/recyclerBackground"
+                    android:scrollbars="vertical" />
+            </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
         </LinearLayout>
 
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/bottomLayoutWrapper"
-            android:layout_width="fill_parent"
-            android:layout_height="fill_parent"
-            app:cardBackgroundColor="?attr/recyclerBackground"
-            app:cardCornerRadius="0dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp">
-
-            <LinearLayout
-                android:layout_width="fill_parent"
-                android:layout_height="fill_parent"
-                android:background="?attr/recyclerBackground"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:id="@+id/debugLayout"
-                    style="@style/debug_layout"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <TextView
-                        android:id="@+id/debugTitle"
-                        style="@style/debug_title"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/debug_textview_title" />
-
-                    <TextView
-                        android:id="@+id/debugText"
-                        style="@style/debug_text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-                </LinearLayout>
-
-                <RelativeLayout
-                    android:id="@+id/errorLayout"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:paddingTop="30dp"
-                    android:visibility="gone">
-
-                    <ScrollView
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent">
-
-                        <RelativeLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:layout_centerHorizontal="true">
-
-                            <ImageView
-                                android:id="@+id/errorImage"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_centerHorizontal="true"
-                                android:contentDescription="@string/error_image_description"
-                                android:src="@drawable/error_outline_24px"
-                                app:tint="?attr/preferenceIconColor" />
-
-                            <TextView
-                                android:id="@+id/errorTextOops"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_below="@id/errorImage"
-                                android:layout_centerHorizontal="true"
-                                android:layout_marginTop="20dp"
-                                android:text="@string/oops"
-                                android:textSize="@dimen/text_size_large" />
-
-                            <TextView
-                                android:id="@+id/errorTextWrong"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_below="@id/errorTextOops"
-                                android:layout_centerHorizontal="true"
-                                android:layout_marginTop="15dp"
-                                android:text="@string/something_went_wrong"
-                                android:textSize="@dimen/text_size_medium" />
-
-                            <TextView
-                                android:id="@+id/errorTextMessage"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_below="@id/errorTextWrong"
-                                android:layout_centerHorizontal="true"
-                                android:layout_marginTop="5dp"
-                                android:padding="20dp"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:textSize="@dimen/text_size_small"
-                                tools:text="Error: No network connection available" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnCheckSettings"
-                                style="?attr/borderlessButtonStyle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_below="@id/errorTextMessage"
-                                android:layout_centerHorizontal="true"
-                                android:text="@string/check_settings"
-                                android:textColor="?attr/buttonTextColor" />
-                        </RelativeLayout>
-                    </ScrollView>
-                </RelativeLayout>
-
-                <LinearLayout
-                    android:id="@+id/headerLayout"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/sunChip"
-                            style="@style/Widget.Material3.Chip.Assist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_marginEnd="4dp"
-                            android:visibility="gone"
-                            app:chipIconVisible="true" />
-
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/planList"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginLeft="4dp"
-                            android:layout_marginRight="4dp"
-                            android:layout_weight="1"
-                            android:background="?attr/recyclerBackground"
-                            android:scrollbars="none"
-                            android:visibility="gone" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-                    android:id="@+id/swipe_refresh_layout"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1">
-
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/my_recycler_view"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:nestedScrollingEnabled="true"
-                        android:background="?attr/recyclerBackground"
-                        android:scrollbars="vertical" />
-                </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
-
-            </LinearLayout>
-
-        </com.google.android.material.card.MaterialCardView>
-    </nl.hnogames.domoticz.ui.Backdrop.BackdropContainer>
+    </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

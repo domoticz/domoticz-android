@@ -10,7 +10,6 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.LinearInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
@@ -19,13 +18,11 @@ import android.widget.Toast;
 
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
@@ -36,8 +33,10 @@ import nl.hnogames.domoticz.PlanActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
-import nl.hnogames.domoticz.ui.Backdrop.BackdropContainer;
-import nl.hnogames.domoticz.ui.sun.SunChipBinder;
+import nl.hnogames.domoticz.adapters.SmallPlansAdapter;
+import nl.hnogames.domoticz.ui.filterbar.ChipBar;
+import nl.hnogames.domoticz.ui.filterbar.FilterKey;
+import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.ui.sun.SunChipState;
 import nl.hnogames.domoticz.ui.sun.SunTimesSheet;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -57,24 +56,22 @@ public class DomoticzDashboardFragment extends Fragment {
     public SharedPrefUtil mSharedPrefs;
     public PhoneConnectionUtil mPhoneConnectionUtil;
     public View frameLayout;
-    public LinearLayout lySortDevices;
-    public BackdropContainer backdropContainer;
     public MaterialCardView bottomLayoutWrapper;
     public RecyclerView planList;
-    public MaterialButton sortAll, sortOn, sortOff, sortStatic, btnCheckSettings;
+    public MaterialButton btnCheckSettings;
     public boolean isTablet = false;
     public boolean isPortrait = false;
     public boolean isAutoRefresh = false;
     public GridLayoutManager mLayoutManager;
     public LinearLayout headerLayout;
     private SunChipState sunChipState;
+    private ChipBar chipBar;
+    private FilterKey filterKey;
     private DomoticzFragmentListener listener;
     private String fragmentName;
     private TextView debugText;
     private boolean debug;
     private ViewGroup root;
-    private String sort = "";
-    private boolean backdropShown = false;
 
     public DomoticzDashboardFragment() {
     }
@@ -84,8 +81,24 @@ public class DomoticzDashboardFragment extends Fragment {
             mSharedPrefs = new SharedPrefUtil(getActivity());
     }
 
+    /** The localized label of the selected filter chip, "" when the page has none. */
     public String getSort() {
-        return sort;
+        Context context = getContext();
+        return filterKey == null || context == null ? "" : context.getString(filterKey.getLabel());
+    }
+
+    /** Shows the filter chips of [set] in the bar (single choice, "all" first); the choice is kept per page. */
+    public void showFilterChips(FilterSet set) {
+        if (chipBar == null)
+            return;
+        chipBar.setFilterSet(set);
+        filterKey = chipBar.getSelectedKey();
+    }
+
+    /** Puts the room chips of [adapter] in the bar; the same adapter again changes nothing. */
+    public void setRoomChips(SmallPlansAdapter adapter) {
+        if (chipBar != null)
+            chipBar.setRooms(adapter);
     }
 
     public ServerUtil getServerUtil() {
@@ -120,8 +133,13 @@ public class DomoticzDashboardFragment extends Fragment {
     }
 
     public void sortFragment(String sort) {
-        this.sort = sort;
-        refreshFragment();
+        for (FilterKey key : FilterKey.values()) {
+            if (key.getSet() != FilterSet.NONE && getString(key.getLabel()).equals(sort)) {
+                filterKey = key;
+                refreshFragment();
+                return;
+            }
+        }
     }
 
     public void initViews(View root) {
@@ -135,17 +153,8 @@ public class DomoticzDashboardFragment extends Fragment {
         mSwipeRefreshLayout = root.findViewById(R.id.swipe_refresh_layout);
 
         bottomLayoutWrapper = root.findViewById(R.id.bottomLayoutWrapper);
-        lySortDevices = root.findViewById(R.id.lySortDevices);
         if (getActivity() instanceof MainActivity)
             frameLayout = ((MainActivity) getActivity()).frameLayout;
-
-        sortStatic = root.findViewById(R.id.btnSortStatic);
-        if (sortStatic != null) {
-            sortStatic.setOnClickListener(v -> {
-                sortFragment(String.valueOf(sortStatic.getText()));
-                toggleBackDrop();
-            });
-        }
 
         btnCheckSettings = root.findViewById(R.id.btnCheckSettings);
         if (btnCheckSettings != null) {
@@ -156,35 +165,6 @@ public class DomoticzDashboardFragment extends Fragment {
             });
         }
 
-        sortOn = root.findViewById(R.id.btnSortOn);
-        if (sortOn != null) {
-            sortOn.setOnClickListener(v -> {
-                sortFragment(String.valueOf(sortOn.getText()));
-                toggleBackDrop();
-            });
-        }
-
-        sortOff = root.findViewById(R.id.btnSortOff);
-        if (sortOff != null) {
-            sortOff.setOnClickListener(v -> {
-                sortFragment(String.valueOf(sortOff.getText()));
-                toggleBackDrop();
-            });
-        }
-
-        sortAll = root.findViewById(R.id.btnSortAll);
-        if (sortAll != null) {
-            sortAll.setOnClickListener(v -> {
-                sortFragment(String.valueOf(sortAll.getText()));
-                toggleBackDrop();
-            });
-        }
-
-        backdropContainer = root.findViewById(R.id.backdropcontainer);
-        backdropContainer
-                .dropInterpolator(new LinearInterpolator())
-                .dropHeight(this.getResources().getDimensionPixelSize(R.dimen.sneek_height))
-                .build();
     }
 
     public void setGridViewLayout() {
@@ -212,15 +192,12 @@ public class DomoticzDashboardFragment extends Fragment {
     }
 
     public void setPlanListLayout() {
-        try {
-            planList = root.findViewById(R.id.planList);
-            headerLayout = root.findViewById(R.id.headerLayout);
-            planList.setVisibility(View.GONE);
-            LinearLayoutManager layoutManager
-                    = new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false);
-            planList.setLayoutManager(layoutManager);
-        } catch (Exception ignored) {
-        }
+        planList = root.findViewById(R.id.planList);
+        headerLayout = root.findViewById(R.id.headerLayout);
+        chipBar = ChipBar.create(this, planList, true, key -> {
+            filterKey = key;
+            refreshFragment();
+        }, this::showSunSheet);
     }
 
     /** Keeps the sun times of this fetch and shows them in the header chip. */
@@ -231,23 +208,20 @@ public class DomoticzDashboardFragment extends Fragment {
 
     /** Rebinds the chip from the last fetch; "now" is the server time plus the time since that fetch. */
     public void refreshSunChip() {
-        if (root == null) return;
-        Chip chip = root.findViewById(R.id.sunChip);
-        if (chip == null) return;
-        if (sunChipState == null || mSharedPrefs == null || !mSharedPrefs.addClockToDashboard()) {
-            chip.setVisibility(View.GONE);
-            return;
-        }
-        SunChipBinder.bind(chip, sunChipState);
-        chip.setOnClickListener(v -> {
-            if (sunChipState == null || !isAdded()) return;
-            androidx.fragment.app.FragmentManager fm = getChildFragmentManager();
-            if (fm.findFragmentByTag(SunTimesSheet.TAG) == null)
-                SunTimesSheet.Companion.newInstance(sunChipState.getTimes(), sunChipState.nowMin()).show(fm, SunTimesSheet.TAG);
-        });
+        if (chipBar != null)
+            chipBar.setSun(sunChipState, mSharedPrefs != null && mSharedPrefs.addClockToDashboard());
     }
 
-    /** The sun chip is not wanted on this screen (other sort or a plan). */
+    private void showSunSheet(SunChipState chip) {
+        if (!isAdded())
+            return;
+        androidx.fragment.app.FragmentManager fm = getChildFragmentManager();
+        if (fm.isStateSaved() || fm.findFragmentByTag(SunTimesSheet.TAG) != null)
+            return;
+        SunTimesSheet.Companion.newInstance(chip.getTimes(), chip.nowMin()).show(fm, SunTimesSheet.TAG);
+    }
+
+    /** The sun chip is not wanted on this screen (a plan, no data). */
     public void hideSunChip() {
         sunChipState = null;
         refreshSunChip();
@@ -257,6 +231,15 @@ public class DomoticzDashboardFragment extends Fragment {
     public void onResume() {
         super.onResume();
         refreshSunChip();
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (chipBar != null) {
+            chipBar.detach();
+            chipBar = null;
+        }
+        super.onDestroyView();
     }
 
     @Override
@@ -309,20 +292,6 @@ public class DomoticzDashboardFragment extends Fragment {
         } else {
             if (gridView != null)
                 gridView.setVisibility(View.VISIBLE);
-        }
-    }
-
-    public void toggleBackDrop() {
-        if (!backdropShown) {
-            if (backdropContainer != null) {
-                backdropContainer.showBackview();
-                backdropShown = true;
-            }
-        } else {
-            if (backdropContainer != null) {
-                backdropContainer.closeBackview();
-                backdropShown = false;
-            }
         }
     }
 

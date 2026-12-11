@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 
 import java.util.ArrayList;
 
+import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.LogAdapter;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
@@ -58,7 +59,7 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
                              ViewGroup container,
                              Bundle savedInstanceState) {
         View view = super.onCreateView(inflater, container, savedInstanceState);
-        lySortLogs.setVisibility(View.VISIBLE);
+        showFilterChips(FilterSet.LOG);
         return view;
     }
 

@@ -10,7 +10,6 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.LinearInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
@@ -33,7 +32,9 @@ import nl.hnogames.domoticz.PlanActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
-import nl.hnogames.domoticz.ui.Backdrop.BackdropContainer;
+import nl.hnogames.domoticz.ui.filterbar.ChipBar;
+import nl.hnogames.domoticz.ui.filterbar.FilterKey;
+import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.utils.ViewUtils;
@@ -51,10 +52,7 @@ public class DomoticzRecyclerFragment extends Fragment {
     public SharedPrefUtil mSharedPrefs;
     public PhoneConnectionUtil mPhoneConnectionUtil;
     public View frameLayout;
-    public LinearLayout lySortDevices, lySortLogs;
-    public BackdropContainer backdropContainer;
     public MaterialCardView bottomLayoutWrapper;
-    public MaterialButton sortAll, sortOn, sortOff, sortStatic, sortLogsAll, sortLogsNormal, sortLogsError, sortLogsStatus;
     public MaterialButton btnCheckSettings;
     public boolean isTablet = false;
     public boolean isPortrait = false;
@@ -64,8 +62,8 @@ public class DomoticzRecyclerFragment extends Fragment {
     private TextView debugText;
     private boolean debug;
     private ViewGroup root;
-    private String sort = "";
-    private boolean backdropShown = false;
+    private ChipBar chipBar;
+    private FilterKey filterKey;
 
     public DomoticzRecyclerFragment() {
     }
@@ -102,8 +100,18 @@ public class DomoticzRecyclerFragment extends Fragment {
         return null;
     }
 
+    /** The localized label of the selected filter chip, "" when the page has none. */
     public String getSort() {
-        return sort;
+        Context context = getContext();
+        return filterKey == null || context == null ? "" : context.getString(filterKey.getLabel());
+    }
+
+    /** Shows the filter chips of [set] in the pinned bar above the list (single choice, "all" first); the choice is kept per page. */
+    public void showFilterChips(FilterSet set) {
+        if (chipBar == null)
+            return;
+        chipBar.setFilterSet(set);
+        filterKey = chipBar.getSelectedKey();
     }
 
     public ServerUtil getServerUtil() {
@@ -111,8 +119,13 @@ public class DomoticzRecyclerFragment extends Fragment {
     }
 
     public void sortFragment(String sort) {
-        this.sort = sort;
-        refreshFragment();
+        for (FilterKey key : FilterKey.values()) {
+            if (key.getSet() != FilterSet.NONE && getString(key.getLabel()).equals(sort)) {
+                filterKey = key;
+                refreshFragment();
+                return;
+            }
+        }
     }
 
     public void initViews(View root) {
@@ -123,15 +136,14 @@ public class DomoticzRecyclerFragment extends Fragment {
         setGridViewLayout();
         mSwipeRefreshLayout = root.findViewById(R.id.swipe_refresh_layout);
 
-        View.OnClickListener onSortClick = v -> {
-            sortFragment(String.valueOf(((MaterialButton) v).getText()));
-            toggleBackDrop();
-        };
         if (getActivity() instanceof MainActivity)
             frameLayout = ((MainActivity) getActivity()).frameLayout;
 
-        lySortDevices = root.findViewById(R.id.lySortDevices);
-        lySortLogs = root.findViewById(R.id.lySortLogs);
+        chipBar = ChipBar.create(this, root.findViewById(R.id.planList), false, key -> {
+            filterKey = key;
+            refreshFragment();
+        }, state -> {
+        });
         bottomLayoutWrapper = root.findViewById(R.id.bottomLayoutWrapper);
 
         btnCheckSettings = root.findViewById(R.id.btnCheckSettings);
@@ -142,37 +154,6 @@ public class DomoticzRecyclerFragment extends Fragment {
                 }
             });
         }
-
-        sortStatic = root.findViewById(R.id.btnSortStatic);
-        if (sortStatic != null)
-            sortStatic.setOnClickListener(onSortClick);
-        sortOn = root.findViewById(R.id.btnSortOn);
-        if (sortOn != null)
-            sortOn.setOnClickListener(onSortClick);
-        sortOff = root.findViewById(R.id.btnSortOff);
-        if (sortOff != null)
-            sortOff.setOnClickListener(onSortClick);
-        sortAll = root.findViewById(R.id.btnSortAll);
-        if (sortAll != null)
-            sortAll.setOnClickListener(onSortClick);
-        sortLogsAll = root.findViewById(R.id.btnSortLogsAll);
-        if (sortLogsAll != null)
-            sortLogsAll.setOnClickListener(onSortClick);
-        sortLogsError = root.findViewById(R.id.btnSortLogsError);
-        if (sortLogsError != null)
-            sortLogsError.setOnClickListener(onSortClick);
-        sortLogsNormal = root.findViewById(R.id.btnSortLogsNormal);
-        if (sortLogsNormal != null)
-            sortLogsNormal.setOnClickListener(onSortClick);
-        sortLogsStatus = root.findViewById(R.id.btnSortLogsStatus);
-        if (sortLogsStatus != null)
-            sortLogsStatus.setOnClickListener(onSortClick);
-
-        backdropContainer = root.findViewById(R.id.backdropcontainer);
-        backdropContainer
-                .dropInterpolator(new LinearInterpolator())
-                .dropHeight(this.getResources().getDimensionPixelSize(R.dimen.sneek_height))
-                .build();
     }
 
     public void setActionbar(String title) {
@@ -271,18 +252,13 @@ public class DomoticzRecyclerFragment extends Fragment {
         }
     }
 
-    public void toggleBackDrop() {
-        if (!backdropShown) {
-            if (backdropContainer != null) {
-                backdropContainer.showBackview();
-                backdropShown = true;
-            }
-        } else {
-            if (backdropContainer != null) {
-                backdropContainer.closeBackview();
-                backdropShown = false;
-            }
+    @Override
+    public void onDestroyView() {
+        if (chipBar != null) {
+            chipBar.detach();
+            chipBar = null;
         }
+        super.onDestroyView();
     }
 
     /**
