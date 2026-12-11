@@ -498,6 +498,50 @@ class DeviceCardActionsTest {
     }
 
     @Test
+    fun tileTapTable() {
+        val details = Kind.DETAILS
+        val cases = listOf(
+            "toggle" to (toggle("On") to DeviceCommand(Kind.SWITCH, 3, flag = false)),
+            "toggle off" to (toggle("Off") to DeviceCommand(Kind.SWITCH, 3, flag = true)),
+            "dimmer" to (dimmer("On") to DeviceCommand(Kind.SWITCH, 1, flag = false)),
+            "colour" to (colour().copy(cellState = nl.hnogames.domoticz.ui.device.CellState.OFF) to DeviceCommand(Kind.SWITCH, 1, flag = true)),
+            "group" to (groupDevice() to DeviceCommand(Kind.SWITCH, 9, flag = false)),
+            "mixed group" to (mixedGroup() to DeviceCommand(Kind.SWITCH, 9, flag = true)),
+            "push on" to (push(true) to DeviceCommand(Kind.BUTTON, 1, flag = true)),
+            "push off" to (push(false) to DeviceCommand(Kind.BUTTON, 1, flag = false)),
+            "scene" to (sceneDevice() to DeviceCommand(Kind.BUTTON, 8, flag = true)),
+            "blinds" to (blinds() to DeviceCommand(details, 1)),
+            "percent blind" to (blindsPercent("Open") to DeviceCommand(details, 1)),
+            "selector" to (selector("Off|A", false) to DeviceCommand(details, 1)),
+            "thermostat" to (thermostat() to DeviceCommand(details, 12)),
+            "thermostat mode" to (thermostatMode() to DeviceCommand(details, 14)),
+            "security" to (security() to DeviceCommand(details, 1)),
+            "evohome" to (evohome() to DeviceCommand(details, 1)),
+            "sensor" to (sensor() to DeviceCommand(details, 1)),
+            "siren" to (siren() to DeviceCommand(details, 1)),
+        )
+        for ((name, pair) in cases) assertEquals(name, pair.second, tile(pair.first, DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun tileTapOfAnUnknownDeviceOpensDetails() {
+        val unknown = m.fromDevice(device(switchTypeVal = 6, status = "Open", idx = 21))
+        assertEquals(DeviceFamily.UNKNOWN, unknown.family)
+        assertEquals(DeviceCommand.NONE, route(unknown, DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.DETAILS, 21), tile(unknown, DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun tileTapKinds() {
+                assertEquals(DeviceCardActions.TileTap.TOGGLE, DeviceCardActions.tileTap(toggle()))
+        assertEquals(DeviceCardActions.TileTap.TOGGLE, DeviceCardActions.tileTap(dimmer()))
+        assertEquals(DeviceCardActions.TileTap.TOGGLE, DeviceCardActions.tileTap(groupDevice()))
+        assertEquals(DeviceCardActions.TileTap.PRESS, DeviceCardActions.tileTap(push(true)))
+        assertEquals(DeviceCardActions.TileTap.ACTIVATE, DeviceCardActions.tileTap(sceneDevice()))
+        assertEquals(DeviceCardActions.TileTap.DETAILS, DeviceCardActions.tileTap(sensor()))
+    }
+
+    @Test
     fun tileBodyOfOtherFamiliesIsTheRowBody() {
         for (model in listOf(toggle(), dimmer(), push(true), blinds(), selector("Off|A", false), thermostat(), sceneDevice()))
             assertEquals("${model.family}", route(model, DeviceCardEvent.Body), tile(model, DeviceCardEvent.Body))

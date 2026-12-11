@@ -380,7 +380,8 @@ class DeviceUiMapper @JvmOverloads constructor(
 
     /** Every other device: sensors, meters, weather and text. The primary text is Data, the rest goes to [Core.secondary]. */
     private fun defaultSensor(d: DevicesInfo): Core {
-        val isText = "text".equals(d.typeImg, ignoreCase = true)
+        val isAlert = "alert".equals(d.typeImg, ignoreCase = true)
+        val isText = "text".equals(d.typeImg, ignoreCase = true) || isAlert
         val text = d.data.orEmpty().replace(" Watt", "W")
         val tempSign = config.tempSign
         val windSign = config.windSign
@@ -429,7 +430,7 @@ class DeviceUiMapper @JvmOverloads constructor(
         val typeImg = d.typeImg.orEmpty()
         if (typeImg == "counter" || typeImg == "current") informative = true
 
-        var category = DeviceCategory.NEUTRAL
+        var category = if (isAlert) DeviceCategory.ALERT else DeviceCategory.NEUTRAL
         val icon: DomoticzIcons.DeviceIcon
         val cell: CellState
         if (typeImg == "temperature") {

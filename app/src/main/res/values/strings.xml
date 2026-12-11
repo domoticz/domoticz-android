@@ -1011,4 +1011,6 @@
     <string name="group_mixed">Mixed</string>
     <string name="percent_state">%1$d percent</string>
     <string name="low_battery">Low battery</string>
+    <string name="tile_status_unreachable">Unreachable</string>
+    <string name="tile_status_scene">Scene</string>
 </resources>

@@ -295,6 +295,15 @@ class DeviceUiMapperSensorTest {
     }
 
     @Test
+    fun alertSensorIsTextWithTheAlertCategory() {
+        val model = m.fromDevice(sensor(type = "General", subType = "Alert", data = "Level 1", typeImg = "Alert"))
+        assertEquals(DeviceFamily.TEXT, model.family)
+        assertEquals(DeviceCategory.ALERT, model.category)
+        assertEquals(DeviceCategory.NEUTRAL, m.fromDevice(sensor(type = "General", subType = "Text", data = "Hello", typeImg = "text")).category)
+        assertEquals(DeviceCategory.NEUTRAL, m.fromDevice(sensor()).category)
+    }
+
+    @Test
     fun freezingSensorIsCoolWithTheFreezingIcon() {
         fun temp(t: Double, mapper: DeviceUiMapper) = mapper.fromDevice(sensor(data = "$t C") { put("Temp", t) })
         val frozen = temp(-3.0, celsius)

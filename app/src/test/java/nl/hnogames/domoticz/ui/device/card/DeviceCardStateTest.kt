@@ -204,4 +204,31 @@ class DeviceCardStateTest {
     fun densityIsCarried() {
         assertEquals(Density.TILE, DeviceCardState.from(sceneModel(), Density.TILE, false).density)
     }
+
+    @Test
+    fun tileClickFollowsTheTileTap() {
+        fun tile(model: DeviceUiModel) = DeviceCardState.from(model, Density.TILE, false)
+        val toggle = m.fromDevice(device(status = "On"))
+        assertTrue(tile(toggle).clickable)
+        assertEquals(ClickLabel.ACTIVATE, tile(toggle).clickLabel)
+        assertEquals(ClickLabel.ACTIVATE, tile(group("Mixed")).clickLabel)
+        assertEquals(ClickLabel.ACTIVATE, tile(sceneModel()).clickLabel)
+        assertEquals(ClickLabel.ACTIVATE, tile(m.fromDevice(device(switchTypeVal = 9, status = "Off"))).clickLabel)
+        val sensor = m.fromDevice(nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor())
+        assertTrue(tile(sensor).clickable)
+        assertEquals(ClickLabel.DETAILS, tile(sensor).clickLabel)
+        val unknown = m.fromDevice(device(switchTypeVal = 6, status = "Open"))
+        assertEquals(TapAction.NONE, unknown.tap)
+        assertTrue(tile(unknown).clickable)
+        assertEquals(ClickLabel.DETAILS, tile(unknown).clickLabel)
+        // the row keeps its own rules
+        assertFalse(state(unknown).clickable)
+        assertEquals(ClickLabel.NONE, state(unknown).clickLabel)
+    }
+
+    @Test
+    fun tileLongPressFollowsTheSortMode() {
+        assertTrue(DeviceCardState.from(m.fromDevice(device()), Density.TILE, false).longPressEnabled)
+        assertFalse(DeviceCardState.from(m.fromDevice(device()), Density.TILE, true).longPressEnabled)
+    }
 }

@@ -80,16 +80,30 @@ object DeviceCardActions {
         }
     }
 
+    /** What a tap on a tile does; a tile has no buttons, so only the single-action families act. */
+    enum class TileTap { TOGGLE, PRESS, ACTIVATE, DETAILS }
+
+    @JvmStatic
+    fun tileTap(model: DeviceUiModel): TileTap = when (model.family) {
+        DeviceFamily.TOGGLE, DeviceFamily.DIMMER, DeviceFamily.COLOR_LIGHT, DeviceFamily.GROUP -> TileTap.TOGGLE
+        DeviceFamily.PUSH -> TileTap.PRESS
+        DeviceFamily.SCENE -> TileTap.ACTIVATE
+        else -> TileTap.DETAILS
+    }
+
     /**
-     * Tap on a tile, which has no buttons: a % blind opens its details (a tap cannot tell open from close) and a group
-     * switches to the opposite of its state (a Mixed group is switched on). Every other family acts like a row.
+     * Tap on a tile: toggles, pushes or activates for the single-action families (a group switches to the opposite
+     * of its state and a Mixed group on); every other family, an unknown device included, opens its details.
      */
     private fun tileBody(model: DeviceUiModel): DeviceCommand {
         val idx = model.key.idx
-        return when (model.family) {
-            DeviceFamily.BLINDS_PERCENT -> DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
-            DeviceFamily.GROUP -> DeviceCommand(DeviceCommand.Kind.SWITCH, idx, flag = model.isMixed || !model.isOn)
-            else -> body(model)
+        return when (tileTap(model)) {
+            TileTap.TOGGLE ->
+                if (model.family == DeviceFamily.GROUP) DeviceCommand(DeviceCommand.Kind.SWITCH, idx, flag = model.isMixed || !model.isOn)
+                else DeviceCommand(DeviceCommand.Kind.SWITCH, idx, flag = !model.isOn)
+            TileTap.PRESS -> body(model)
+            TileTap.ACTIVATE -> DeviceCommand(DeviceCommand.Kind.BUTTON, idx, flag = true)
+            TileTap.DETAILS -> DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
         }
     }
 

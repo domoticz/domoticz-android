@@ -1,0 +1,134 @@
+package nl.hnogames.domoticz.ui.device.card
+
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.Badge
+import nl.hnogames.domoticz.ui.device.CellState
+import nl.hnogames.domoticz.ui.device.DeviceCategory
+import nl.hnogames.domoticz.ui.device.DeviceControl
+import nl.hnogames.domoticz.ui.device.DeviceFamily
+import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.UiText
+
+/** How a tile is coloured. */
+enum class TileRole {
+    /** Neutral surface, on-surface-variant glyph. */
+    OFF,
+
+    /** The whole card in the hue container. */
+    ON_HUE,
+
+    /** Neutral surface with a fill up to the level. */
+    ON_LEVEL,
+
+    /** Neutral surface, primary glyph: scenes and read-only values. */
+    STATELESS,
+
+    /** Unreachable: outline and a faded glyph. */
+    OFFLINE
+}
+
+/**
+ * What a tile shows besides its icon and name: an optional large [value] (sensors and thermostats) and a one-line
+ * [status]. Pure, so it is tested on the JVM; the view resolves the [UiText]s.
+ */
+data class TileContent(
+    val value: UiText?,
+    val status: UiText,
+    val statusMaxLines: Int,
+    val role: TileRole
+) {
+    companion object {
+        private const val SEPARATOR = " · "
+        private val EMPTY = UiText.Raw("")
+
+        fun of(model: DeviceUiModel): TileContent {
+            val offline = Badge.UNREACHABLE in model.badges
+            val wideText = model.family == DeviceFamily.TEXT && TileSpan.of(model) == 2
+            val maxLines = if (wideText) 2 else 1
+            val role = roleOf(model, offline)
+            if (offline) return TileContent(null, UiText.Res(R.string.tile_status_unreachable), 1, role)
+            val (value, status) = when (model.family) {
+                DeviceFamily.SENSOR -> sensor(model)
+                DeviceFamily.THERMOSTAT -> thermostat(model)
+                else -> null to statusLine(model)
+            }
+            return TileContent(value, status, maxLines, role)
+        }
+
+        private fun roleOf(model: DeviceUiModel, offline: Boolean): TileRole = when {
+            offline -> TileRole.OFFLINE
+            model.cellState == CellState.STATELESS -> TileRole.STATELESS
+            // a value tile is not "on": only an alert lights up
+            model.category != DeviceCategory.ALERT && model.family in VALUE_FAMILIES -> TileRole.STATELESS
+            model.level != null && (model.isOn || model.family == DeviceFamily.BLINDS_PERCENT) -> TileRole.ON_LEVEL
+            model.isOn -> TileRole.ON_HUE
+            else -> TileRole.OFF
+        }
+
+        private val VALUE_FAMILIES = setOf(DeviceFamily.SENSOR, DeviceFamily.TEXT, DeviceFamily.THERMOSTAT, DeviceFamily.THERMOSTAT_MODE)
+
+        private fun statusLine(model: DeviceUiModel): UiText = when (model.family) {
+            DeviceFamily.DIMMER, DeviceFamily.COLOR_LIGHT ->
+                if (model.isOn && model.level != null) UiText.Raw("${LevelFillMath.percent(model.level.fraction)}%")
+                else UiText.Res(R.string.button_state_off)
+            DeviceFamily.BLINDS_PERCENT -> when {
+                !model.isOn -> UiText.Res(R.string.button_state_closed)
+                isOpenText(model.status) || model.level == null -> UiText.Res(R.string.button_state_open)
+                else -> UiText.Raw("${LevelFillMath.percent(model.level.fraction)}%")
+            }
+            DeviceFamily.GROUP -> when {
+                model.isMixed -> UiText.Res(R.string.group_mixed)
+                model.isOn -> UiText.Res(R.string.button_state_on)
+                else -> UiText.Res(R.string.button_state_off)
+            }
+            DeviceFamily.SCENE -> UiText.Res(R.string.tile_status_scene)
+            else -> model.status
+        }
+
+        private fun isOpenText(status: UiText) = (status as? UiText.Raw)?.text.equals("open", ignoreCase = true)
+
+        /** Usage if present, else the first part of the status; the rest of the status is the status line. */
+        private fun sensor(model: DeviceUiModel): Pair<UiText?, UiText> {
+            val status = model.status
+            val usage = model.secondary.firstOrNull { it is UiText.Labeled && (it.label as? UiText.Res)?.id == R.string.usage } as? UiText.Labeled
+            if (status is UiText.Raw) {
+                val parts = status.text.split(", ").filter { it.isNotBlank() }
+                if (usage != null) return usage.value to joined(parts)
+                return when {
+                    parts.isEmpty() -> null to EMPTY
+                    else -> UiText.Raw(parts.first()) to joined(parts.drop(1))
+                }
+            }
+            if (status is UiText.Labeled) {
+                val rest = model.secondary.filter { it !== usage }
+                return (usage?.value ?: status.value) to (if (rest.isEmpty()) EMPTY else UiText.Join(rest.map(::plain), SEPARATOR))
+            }
+            return (usage?.value) to status
+        }
+
+        /** The setpoint is the value; an evohome zone shows its temperature instead and the setpoint as status. */
+        private fun thermostat(model: DeviceUiModel): Pair<UiText?, UiText> {
+            val status = model.status
+            if (model.isEvohomeZone) {
+                val temp = (status as? UiText.Labeled)?.value
+                val sp = model.secondary.firstOrNull() as? UiText.Labeled
+                if (temp != null) return temp to (sp?.let { plain(it) } ?: EMPTY)
+                return null to status
+            }
+            val setpoint = model.controls.filterIsInstance<DeviceControl.Setpoint>().firstOrNull()
+            val value = setpoint?.takeIf { !it.value.isNaN() }?.let { UiText.Raw(formatSetpoint(it.value, it.unit)) }
+            return value to status
+        }
+
+        /** "Set point 21.5 C": a labeled value without the colon. */
+        private fun plain(text: UiText): UiText =
+            if (text is UiText.Labeled) UiText.Join(listOf(text.label, text.value), " ") else text
+
+        private fun joined(parts: List<String>): UiText = if (parts.isEmpty()) EMPTY else UiText.Raw(parts.joinToString(SEPARATOR))
+
+        private fun formatSetpoint(value: Double, unit: String?): String {
+            val number = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+            return if (unit.isNullOrBlank()) number else "$number $unit"
+        }
+    }
+}

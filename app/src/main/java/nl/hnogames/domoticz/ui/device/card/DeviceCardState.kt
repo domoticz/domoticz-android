@@ -97,8 +97,10 @@ data class DeviceCardState(
                 fillFraction = if (level == null) 0f else LevelFillMath.clamp(model.fillFraction),
                 controls = model.controls,
                 onOffSelection = onOffSelection(model),
-                clickable = model.tap != TapAction.NONE,
-                clickLabel = when (model.tap) {
+                clickable = density == Density.TILE || model.tap != TapAction.NONE,
+                clickLabel = if (density == Density.TILE) {
+                    if (DeviceCardActions.tileTap(model) == DeviceCardActions.TileTap.DETAILS) ClickLabel.DETAILS else ClickLabel.ACTIVATE
+                } else when (model.tap) {
                     TapAction.PRESS_ON -> ClickLabel.ACTIVATE
                     TapAction.OPEN_SHEET -> ClickLabel.DETAILS
                     else -> ClickLabel.NONE

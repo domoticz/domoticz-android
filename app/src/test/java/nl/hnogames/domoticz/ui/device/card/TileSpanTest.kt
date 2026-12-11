@@ -41,4 +41,27 @@ class TileSpanTest {
             assertEquals(f.name, 1, TileSpan.of(base.copy(family = f, secondary = listOf(UiText.Raw("a"), UiText.Raw("b")))))
         }
     }
+
+    @Test fun mappedAlertIsTwo() {
+        val alert = m.fromDevice(nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor(type = "General", subType = "Alert", data = "Level 1", typeImg = "Alert"))
+        assertEquals(2, TileSpan.of(alert))
+    }
+
+    @Test fun mappedSensorBySecondaryCount() {
+        val one = m.fromDevice(nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor(data = "21.5 C") { put("Temp", 21.5) })
+        assertEquals(1, one.secondary.size)
+        assertEquals(1, TileSpan.of(one))
+        val two = m.fromDevice(nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor(data = "21.5 C, 45 %") {
+            put("Temp", 21.5); put("HumidityStatus", "Comfortable")
+        })
+        assertEquals(2, two.secondary.size)
+        assertEquals(2, TileSpan.of(two))
+    }
+
+    @Test fun mappedLongTextIsTwoAndShortTextIsOne() {
+        fun mapped(s: String) = m.fromDevice(nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor(type = "General", subType = "Text", data = s, typeImg = "text"))
+        assertEquals(1, TileSpan.of(mapped("a".repeat(24))))
+        assertEquals(2, TileSpan.of(mapped("a".repeat(25))))
+        assertEquals(2, TileSpan.of(mapped("a\nb")))
+    }
 }
