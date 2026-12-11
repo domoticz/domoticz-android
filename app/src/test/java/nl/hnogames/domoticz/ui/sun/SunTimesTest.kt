@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.sun
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SunTimesTest {
@@ -74,6 +75,15 @@ class SunTimesTest {
         val s = equal.segments()
         assertEquals(s.map { it.startMin }.distinct(), s.map { it.startMin })
         assertEquals(1440, s.last().endMin)
+        assertEquals(
+            listOf(
+                Segment(0, 5 * 60, Phase.ASTRO), Segment(5 * 60, 6 * 60, Phase.NAUTICAL),
+                Segment(6 * 60, 7 * 60, Phase.CIVIL), Segment(7 * 60, 19 * 60, Phase.DAY),
+                Segment(19 * 60, 20 * 60, Phase.CIVIL), Segment(20 * 60, 21 * 60, Phase.NAUTICAL),
+                Segment(21 * 60, 1440, Phase.NIGHT),
+            ),
+            s,
+        )
         for (x in s) assertEquals(true, x.endMin > x.startMin)
     }
 
@@ -116,5 +126,83 @@ class SunTimesTest {
         assertEquals(m("00:10"), SunTimes.nowMinutes(m("23:50"), 20 * 60_000L))
         assertEquals(m("12:00"), SunTimes.nowMinutes(m("12:00"), -5_000L))
         assertEquals(m("12:00"), SunTimes.nowMinutes(m("12:00"), 24 * 60 * 60_000L))
+    }
+
+    @Test
+    fun nowMinutesHugeAndNegative() {
+        val big = SunTimes.nowMinutes(100, Long.MAX_VALUE)
+        assertTrue(big in 0 until 1440)
+        assertEquals(100, SunTimes.nowMinutes(100, Long.MIN_VALUE))
+        assertEquals(m("00:10"), SunTimes.nowMinutes(-1430, 0))
+        assertEquals(1439, SunTimes.nowMinutes(-1, 0))
+    }
+
+    @Test
+    fun parseDayLength() {
+        assertEquals(12 * 60, SunTimes.parseDayLength("12:00"))
+        assertEquals(1440, SunTimes.parseDayLength("24:00"))
+        assertEquals(0, SunTimes.parseDayLength("00:00"))
+        assertNull(SunTimes.parseDayLength("25:00"))
+        assertNull(SunTimes.parseDayLength("12:60"))
+        assertNull(SunTimes.parseDayLength(null))
+        assertNull(SunTimes.parseDayLength("x"))
+        assertNull(SunTimes.parseDayLength("124:00"))
+    }
+
+    @Test
+    fun timeIsAnchored() {
+        assertNull(SunTimes.parseMinutes("123:45"))
+        assertNull(SunTimes.parseMinutes("12:345"))
+    }
+
+    @Test
+    fun polarDayFromDayLength2359() {
+        assertEquals(listOf(Segment(0, 1440, Phase.DAY)), SunTimes(dayLengthMin = 1439).segments())
+        assertEquals(listOf(Segment(0, 1440, Phase.NIGHT)), SunTimes(dayLengthMin = 1438).segments())
+    }
+
+    @Test
+    fun sunsetPastMidnightWrapsToDayStart() {
+        val s = SunTimes.parse(null, null, null, "05:00", "00:30", null, null, null).segments()
+        assertEquals(
+            listOf(Segment(0, 30, Phase.DAY), Segment(30, 300, Phase.NIGHT), Segment(300, 1440, Phase.DAY)),
+            s,
+        )
+    }
+
+    @Test
+    fun twilightEndPastMidnight() {
+        val s = SunTimes.parse("02:00", "03:00", "04:00", "05:00", "23:00", "23:40", "00:20", "01:10").segments()
+        assertEquals(
+            listOf(
+                Segment(0, 20, Phase.NAUTICAL), Segment(20, 70, Phase.ASTRO), Segment(70, 120, Phase.NIGHT),
+                Segment(120, 180, Phase.ASTRO), Segment(180, 240, Phase.NAUTICAL), Segment(240, 300, Phase.CIVIL),
+                Segment(300, 23 * 60, Phase.DAY), Segment(23 * 60, 23 * 60 + 40, Phase.CIVIL),
+                Segment(23 * 60 + 40, 1440, Phase.NAUTICAL),
+            ),
+            s,
+        )
+    }
+
+    @Test
+    fun oneBadEarlyValueDoesNotWipeLaterEvents() {
+        val s = SunTimes.parse("23:00", "05:00", "06:00", "07:00", "19:00", "20:00", "21:00", "22:00").segments()
+        assertEquals(Segment(7 * 60, 19 * 60, Phase.DAY), s.first { it.phase == Phase.DAY })
+        assertEquals(Segment(22 * 60, 1440, Phase.NIGHT), s.last())
+    }
+
+    @Test
+    fun sunriseAndSunsetOnly() {
+        val s = SunTimes.parse(null, null, null, "07:00", "19:00", null, null, null).segments()
+        assertEquals(
+            listOf(Segment(0, 420, Phase.NIGHT), Segment(420, 1140, Phase.DAY), Segment(1140, 1440, Phase.NIGHT)),
+            s,
+        )
+    }
+
+    @Test
+    fun droppedSunriseKeepsDayBeforeSunset() {
+        val s = SunTimes.parse(null, null, null, "00:00", "23:59", null, null, null).segments()
+        assertEquals(listOf(Segment(0, 1439, Phase.DAY), Segment(1439, 1440, Phase.NIGHT)), s)
     }
 }

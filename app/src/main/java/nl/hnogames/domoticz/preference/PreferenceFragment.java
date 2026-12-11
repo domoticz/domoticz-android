@@ -288,8 +288,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         Preference PermissionsSettings = findPreference("permissionssettings");
         Preference resetApplication = findPreference("reset_settings");
 
-        // Other settings
-
         // Premium settings
         Preference premiumPreference = findPreference("premium_settings");
         Preference restorePreference = findPreference("premium_restore");
@@ -411,8 +409,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         logsButton.setVisible(UsefulBits.isEmpty(filter) || logsButton.getTitle().toString().toLowerCase().contains(filter) || (logsButton.getSummary() != null && logsButton.getSummary().toString().toLowerCase().contains(filter)));
         eventsButton.setVisible(UsefulBits.isEmpty(filter) || eventsButton.getTitle().toString().toLowerCase().contains(filter) || (eventsButton.getSummary() != null && eventsButton.getSummary().toString().toLowerCase().contains(filter)));
         varsButton.setVisible(UsefulBits.isEmpty(filter) || varsButton.getTitle().toString().toLowerCase().contains(filter) || (varsButton.getSummary() != null && varsButton.getSummary().toString().toLowerCase().contains(filter)));
-
-        // Other settings
 
         // About settings
         ReportErrorSettings.setVisible(UsefulBits.isEmpty(filter) || ReportErrorSettings.getTitle().toString().toLowerCase().contains(filter) || (ReportErrorSettings.getSummary() != null && ReportErrorSettings.getSummary().toString().toLowerCase().contains(filter)));
