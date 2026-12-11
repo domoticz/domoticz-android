@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -12,7 +13,9 @@ import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -135,6 +138,13 @@ internal class RowBinder(
         LayoutInflater.from(parent.context).inflate(R.layout.item_detail_row, parent, false).also {
             it.findViewById<ImageView>(R.id.detail_row_icon).setImageResource(icon)
             it.findViewById<TextView>(R.id.detail_row_label).setText(label)
+            // a row opens something: TalkBack announces it as a button
+            ViewCompat.setAccessibilityDelegate(it, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = Button::class.java.name
+                }
+            })
         }
 
     override fun bind(view: View, layout: DetailLayout, model: DeviceUiModel, send: (DetailIntent) -> Unit) {

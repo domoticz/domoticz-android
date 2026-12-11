@@ -18,6 +18,7 @@ class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> 
     val view: View = LayoutInflater.from(context).inflate(R.layout.sheet_device_detail, null, false)
 
     private val handle: View = view.findViewById(R.id.detail_handle)
+    private val close: View = view.findViewById(R.id.detail_close)
     private val loading: View = view.findViewById(R.id.detail_loading)
     private val scroll: NestedScrollView = view.findViewById(R.id.detail_scroll)
     private val sections: ViewGroup = view.findViewById(R.id.detail_sections)
@@ -28,6 +29,12 @@ class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> 
     /** The drag handle belongs to the bottom sheet only. */
     fun setDragHandleVisible(visible: Boolean) {
         handle.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    /** Shows a close button in the top corner that calls [onClose]; none for null (the bottom sheet has its drag handle). */
+    fun setCloseHandler(onClose: (() -> Unit)?) {
+        close.visibility = if (onClose == null) View.GONE else View.VISIBLE
+        close.setOnClickListener(if (onClose == null) null else View.OnClickListener { onClose() })
     }
 
     /** The least height of the content, so a short sheet still fills its half-expanded position. */

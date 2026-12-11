@@ -12,6 +12,22 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <!-- the side sheet has no drag handle: this is how it is closed -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/detail_close"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="@dimen/device_touch_target"
+        android:layout_height="@dimen/device_touch_target"
+        android:layout_gravity="end"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="12dp"
+        android:contentDescription="@string/detail_close"
+        android:minWidth="@dimen/device_touch_target"
+        android:minHeight="@dimen/device_touch_target"
+        android:visibility="gone"
+        app:icon="@drawable/ic_close"
+        app:iconTint="?attr/colorOnSurfaceVariant" />
+
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/detail_loading"
         android:layout_width="wrap_content"

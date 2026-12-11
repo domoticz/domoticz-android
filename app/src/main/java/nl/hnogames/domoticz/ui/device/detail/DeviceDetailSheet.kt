@@ -40,10 +40,12 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
         val content = DeviceDetailContent(context) { intent -> key()?.let { k -> host()?.onDetailIntent(k, intent) } }
         this.content = content
         val density = context.resources.displayMetrics.density
-        return if (context.resources.configuration.screenWidthDp >= SIDE_SHEET_MIN_WIDTH_DP) {
+        return if (useSideSheet(context.resources.configuration.screenWidthDp)) {
             content.setDragHandleVisible(false)
+            // a side sheet has no drag handle and a scrim tap is not discoverable: it gets a close button
+            content.setCloseHandler { dismissAllowingStateLoss() }
             content.setMinimumWidth((SIDE_SHEET_WIDTH_DP * density).toInt())
-            SideSheetDialog(context).apply {
+            SideSheetDialog(context, R.style.AppTheme_SideSheetDialog).apply {
                 setSheetEdge(Gravity.END)
                 setContentView(content.view)
             }
@@ -88,6 +90,9 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
     override fun onDestroyView() {
         content = null
         super.onDestroyView()
+        // the page's view is gone (the page was replaced): the sheet would come back with the view, so it closes instead.
+        // A rotation recreates everything and keeps its sheet, as it always did.
+        if (activity?.isChangingConfigurations != true) dismissAllowingStateLoss()
     }
 
     private fun apply(lookup: DetailLookup) {
@@ -112,18 +117,26 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
         private const val SIDE_SHEET_WIDTH_DP = 360
         const val HALF_EXPANDED_RATIO = 0.55f
 
-        /** Opens the sheet of [key] on [page], which must be a [DeviceDetailHost]. Does nothing while a sheet is open. */
+        /** Whether a window [widthDp] wide gets the side sheet; narrower windows get the bottom sheet. */
+        @JvmStatic
+        fun useSideSheet(widthDp: Int): Boolean = widthDp >= SIDE_SHEET_MIN_WIDTH_DP
+
+        /**
+         * Opens the sheet of [key] on [page], which must be a [DeviceDetailHost]. Does nothing while a sheet is open, or
+         * when the page is gone or its state is saved. The sheet is added at once ([showNow]), so the open check of a
+         * second tap sees the first sheet.
+         */
         @JvmStatic
         fun show(page: Fragment, key: DeviceKey) {
-            if (page !is DeviceDetailHost) return
+            if (page !is DeviceDetailHost || !page.isAdded) return
             val fm = page.childFragmentManager
-            if (fm.isStateSaved || fm.findFragmentByTag(TAG) != null) return
+            if (fm.isStateSaved || fm.isDestroyed || fm.findFragmentByTag(TAG) != null) return
             DeviceDetailSheet().apply {
                 arguments = Bundle().apply {
                     putString(ARG_SOURCE, key.source.name)
                     putInt(ARG_IDX, key.idx)
                 }
-            }.show(fm, TAG)
+            }.showNow(fm, TAG)
         }
     }
 }

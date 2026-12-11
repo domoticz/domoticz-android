@@ -777,6 +777,15 @@
         <item name="bottomSheetStyle">@style/AppTheme.BottomSheet.Modal</item>
     </style>
 
+    <!-- The side sheet of the device detail sheet has the surface of its bottom sheet -->
+    <style name="AppTheme.SideSheet.Modal" parent="Widget.Material3.SideSheet.Modal">
+        <item name="backgroundTint">?attr/colorSurfaceContainerLow</item>
+    </style>
+
+    <style name="AppTheme.SideSheetDialog" parent="ThemeOverlay.Material3.SideSheetDialog">
+        <item name="sideSheetModalStyle">@style/AppTheme.SideSheet.Modal</item>
+    </style>
+
     <!-- Transparent host for activities that only show a bottom sheet -->
     <style name="AppTheme.TranslucentOverlay" parent="">
         <item name="android:windowIsTranslucent">true</item>

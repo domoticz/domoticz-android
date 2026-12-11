@@ -208,7 +208,7 @@ public class DomoticzDashboardFragment extends Fragment {
         androidx.fragment.app.FragmentManager fm = getChildFragmentManager();
         if (fm.isStateSaved() || fm.findFragmentByTag(SunTimesSheet.TAG) != null)
             return;
-        SunTimesSheet.Companion.newInstance(chip.getTimes(), chip.nowMin()).show(fm, SunTimesSheet.TAG);
+        SunTimesSheet.Companion.newInstance(chip.getTimes(), chip.nowMin()).showNow(fm, SunTimesSheet.TAG);
     }
 
     /** The sun chip is not wanted on this screen (a plan, no data). */

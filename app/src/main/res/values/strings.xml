@@ -990,6 +990,7 @@
     <string name="more_options">More options</string>
     <string name="details">Details</string>
     <string name="detail_device_info">Device info</string>
+    <string name="detail_close">Close</string>
     <string name="device_protected">Protected</string>
     <string name="add_to_dashboard">Add to dashboard</string>
     <string name="remove_from_dashboard">Remove from dashboard</string>
