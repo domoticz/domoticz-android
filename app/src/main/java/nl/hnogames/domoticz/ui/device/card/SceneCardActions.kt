@@ -24,7 +24,8 @@ sealed interface SceneCardEvent {
  * [flag] is the action of [Kind.SCENE_CLICK] (true is on) and the new state of [Kind.LIKE].
  */
 data class SceneCommand(val kind: Kind, val idx: Int = 0, val flag: Boolean = false) {
-    enum class Kind { NONE, SCENE_CLICK, INFO, LOG, TIMERS, LIKE }
+    /** [DETAILS] opens the detail sheet; [MENU] opens the overflow menu, anchored at the card. */
+    enum class Kind { NONE, SCENE_CLICK, INFO, LOG, TIMERS, LIKE, DETAILS, MENU }
 
     companion object {
         val NONE = SceneCommand(Kind.NONE)
@@ -37,17 +38,22 @@ data class SceneCommand(val kind: Kind, val idx: Int = 0, val flag: Boolean = fa
  */
 object SceneCardActions {
     @JvmStatic
-    fun route(model: DeviceUiModel, event: SceneCardEvent, dragEnabled: Boolean): SceneCommand {
+    @JvmOverloads
+    fun route(model: DeviceUiModel, event: SceneCardEvent, dragEnabled: Boolean, density: Density = Density.ROW): SceneCommand {
         val idx = model.key.idx
         return when (event) {
             SceneCardEvent.Body -> when (model.family) {
                 DeviceFamily.SCENE -> SceneCommand(SceneCommand.Kind.SCENE_CLICK, idx, true)
-                // the info dialog stands in for the detail sheet until it exists
-                DeviceFamily.GROUP -> SceneCommand(SceneCommand.Kind.INFO, idx)
+                // a tile has no On and Off buttons: a tap switches to the opposite, a Mixed group on
+                DeviceFamily.GROUP ->
+                    if (density == Density.TILE) SceneCommand(SceneCommand.Kind.SCENE_CLICK, idx, model.isMixed || !model.isOn)
+                    else SceneCommand(SceneCommand.Kind.INFO, idx)
                 else -> SceneCommand.NONE
             }
             // with drag on the card has no long-click listener and the drag keeps working
-            SceneCardEvent.LongPress -> if (dragEnabled) SceneCommand.NONE else SceneCommand(SceneCommand.Kind.INFO, idx)
+            SceneCardEvent.LongPress ->
+                if (dragEnabled) SceneCommand.NONE
+                else SceneCommand(if (density == Density.TILE) SceneCommand.Kind.MENU else SceneCommand.Kind.INFO, idx)
             is SceneCardEvent.Control -> when {
                 event.control == DeviceControl.Activate && model.family == DeviceFamily.SCENE ->
                     SceneCommand(SceneCommand.Kind.SCENE_CLICK, idx, true)

@@ -93,6 +93,22 @@ public class DeviceCardDispatcher {
             case MODE:
                 showModeDialog(context, device, listener);
                 break;
+            case MODE_SET: {
+                List<String> modes = device.getModes();
+                int which = command.getArg();
+                if (modes != null && which >= 0 && which < modes.size())
+                    listener.OnModeChanged(device, which, modes.get(which));
+                break;
+            }
+            case DETAILS:
+                listener.onDetailsRequested(device);
+                break;
+            case SETPOINT_SET:
+                listener.onSetpointChange(device, command.getValue(), command.getFlag());
+                break;
+            case FOLLOW_SCHEDULE:
+                listener.onFollowSchedule(device);
+                break;
             default:
                 break;
         }

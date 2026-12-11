@@ -361,8 +361,14 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         private void send(DeviceCardEvent event) {
             DevicesInfo device = currentDevice(this);
             DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
-            if (model != null)
-                dispatch(device, DeviceCardActions.route(model, event, dragEnabled));
+            if (model == null)
+                return;
+            DeviceCommand command = DeviceCardActions.route(model, event, dragEnabled);
+            // the menu is anchored at the card, which only the holder knows
+            if (command.getKind() == DeviceCommand.Kind.MENU)
+                showMenu(device, model, card);
+            else
+                dispatch(device, command);
         }
 
         @Override

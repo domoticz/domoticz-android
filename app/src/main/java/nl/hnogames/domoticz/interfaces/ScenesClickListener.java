@@ -13,4 +13,11 @@ public interface ScenesClickListener {
     boolean onItemLongClicked(int position);
 
     void onTimerButtonClick(int idx);
+
+    /**
+     * The details of a scene or group were asked for (the detail sheet). A page without a sheet shows the info dialog.
+     */
+    default void onDetailsRequested(int idx) {
+        onItemLongClicked(idx);
+    }
 }

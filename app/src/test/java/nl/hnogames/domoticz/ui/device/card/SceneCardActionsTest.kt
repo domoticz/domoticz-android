@@ -145,4 +145,49 @@ class SceneCardActionsTest {
         assertEquals(true, rows.last().highlighted)
         assertEquals(R.string.remove_from_dashboard, rows.last().label)
     }
+
+    private fun mixedGroupModel() = m.fromScene(scene(type = "Group", status = "Mixed", idx = 9))
+
+    private fun tile(model: DeviceUiModel, event: SceneCardEvent, drag: Boolean = false) =
+        SceneCardActions.route(model, event, drag, Density.TILE)
+
+    @Test
+    fun tileLongPressOpensMenu() {
+        assertEquals(SceneCommand(Kind.MENU, 7), tile(sceneModel(), SceneCardEvent.LongPress))
+        assertEquals(SceneCommand(Kind.MENU, 9), tile(groupModel(), SceneCardEvent.LongPress))
+        // a row keeps the info dialog
+        assertEquals(SceneCommand(Kind.INFO, 7), route(sceneModel(), SceneCardEvent.LongPress))
+    }
+
+    @Test
+    fun tileLongPressWhileDraggingDoesNothing() {
+        assertEquals(SceneCommand.NONE, tile(sceneModel(), SceneCardEvent.LongPress, drag = true))
+        assertEquals(SceneCommand.NONE, tile(groupModel(), SceneCardEvent.LongPress, drag = true))
+    }
+
+    @Test
+    fun tileGroupTapSwitchesToOpposite() {
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 9, false), tile(groupModel("On"), SceneCardEvent.Body))
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 9, true), tile(groupModel("Off"), SceneCardEvent.Body))
+        // a row group still opens the info
+        assertEquals(SceneCommand(Kind.INFO, 9), route(groupModel("On"), SceneCardEvent.Body))
+    }
+
+    @Test
+    fun tileMixedGroupTapSwitchesOn() {
+        assertEquals(true, mixedGroupModel().isMixed)
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 9, true), tile(mixedGroupModel(), SceneCardEvent.Body))
+    }
+
+    @Test
+    fun tileSceneTapStillActivates() {
+        assertEquals(SceneCommand(Kind.SCENE_CLICK, 7, true), tile(sceneModel(), SceneCardEvent.Body))
+    }
+
+    @Test
+    fun theTileDefaultIsTheRow() {
+        for (event in listOf(SceneCardEvent.Body, SceneCardEvent.LongPress))
+            for (model in listOf(sceneModel(), groupModel()))
+                assertEquals(route(model, event), SceneCardActions.route(model, event, false, Density.ROW))
+    }
 }

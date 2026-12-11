@@ -32,11 +32,20 @@ sealed interface DeviceCardEvent {
  * - [Kind.CAMERA]: [arg] is the camera idx. [Kind.LIKE]: [flag] is the new favourite state.
  * - [Kind.SETPOINT]: [flag] is true for an evohome zone (`onSetTemperatureClick`), false for a thermostat (`onThermostatClick`).
  * - [Kind.MODE]: opens the mode dialog of the device; the choice ends in `OnModeChanged`.
+ * - [Kind.DETAILS]: opens the detail sheet of the device. [Kind.MENU]: opens the overflow menu, anchored at the card.
+ * - [Kind.MODE_SET]: [arg] is the index of the mode to set. [Kind.SETPOINT_SET]: [value] is the setpoint and [flag] is true
+ *   for an evohome zone. [Kind.FOLLOW_SCHEDULE]: an evohome zone goes back to its schedule.
  */
-data class DeviceCommand(val kind: Kind, val idx: Int = 0, val arg: Int = 0, val flag: Boolean = false) {
+data class DeviceCommand(
+    val kind: Kind,
+    val idx: Int = 0,
+    val arg: Int = 0,
+    val flag: Boolean = false,
+    val value: Double = Double.NaN
+) {
     enum class Kind {
         NONE, SWITCH, BUTTON, BLIND, DIMMER, SELECTOR, COLOR, SECURITY, EVOHOME_STATE, INFO, LOG, TIMERS, NOTIFICATIONS, CAMERA, LIKE,
-        SETPOINT, MODE
+        SETPOINT, MODE, DETAILS, MENU, MODE_SET, SETPOINT_SET, FOLLOW_SCHEDULE
     }
 
     companion object {
@@ -54,18 +63,34 @@ object DeviceCardActions {
     const val MAX_SENT_LEVEL = 100
 
     @JvmStatic
-    fun route(model: DeviceUiModel, event: DeviceCardEvent, dragEnabled: Boolean): DeviceCommand {
+    @JvmOverloads
+    fun route(model: DeviceUiModel, event: DeviceCardEvent, dragEnabled: Boolean, density: Density = Density.ROW): DeviceCommand {
         val idx = model.key.idx
         return when (event) {
-            DeviceCardEvent.Body -> body(model)
+            DeviceCardEvent.Body -> if (density == Density.TILE) tileBody(model) else body(model)
             // with drag on the card has no long-click listener and the drag keeps working
-            DeviceCardEvent.LongPress -> if (dragEnabled) DeviceCommand.NONE else DeviceCommand(DeviceCommand.Kind.INFO, idx)
+            DeviceCardEvent.LongPress ->
+                if (dragEnabled) DeviceCommand.NONE
+                else DeviceCommand(if (density == Density.TILE) DeviceCommand.Kind.MENU else DeviceCommand.Kind.INFO, idx)
             is DeviceCardEvent.Control -> control(model, event.control, event.arg)
             is DeviceCardEvent.Level ->
                 if (model.level == null) DeviceCommand.NONE
                 else DeviceCommand(DeviceCommand.Kind.DIMMER, idx, event.raw.coerceIn(0, MAX_SENT_LEVEL))
             is DeviceCardEvent.Menu -> menu(model, event.item)
             DeviceCardEvent.Snapshot -> model.cameraIdx?.let { DeviceCommand(DeviceCommand.Kind.CAMERA, idx, it) } ?: DeviceCommand.NONE
+        }
+    }
+
+    /**
+     * Tap on a tile, which has no buttons: a % blind opens its details (a tap cannot tell open from close) and a group
+     * switches to the opposite of its state (a Mixed group is switched on). Every other family acts like a row.
+     */
+    private fun tileBody(model: DeviceUiModel): DeviceCommand {
+        val idx = model.key.idx
+        return when (model.family) {
+            DeviceFamily.BLINDS_PERCENT -> DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
+            DeviceFamily.GROUP -> DeviceCommand(DeviceCommand.Kind.SWITCH, idx, flag = model.isMixed || !model.isOn)
+            else -> body(model)
         }
     }
 
@@ -113,6 +138,9 @@ object DeviceCardActions {
             is DeviceControl.ColorSwatch -> DeviceCommand(DeviceCommand.Kind.COLOR, idx)
             is DeviceControl.SecurityArm -> DeviceCommand(DeviceCommand.Kind.SECURITY, idx)
             is DeviceControl.EvohomeMode -> DeviceCommand(DeviceCommand.Kind.EVOHOME_STATE, idx)
+            // the sheet's mode buttons: arg is the index in the modes of the control
+            is DeviceControl.ModeSelector ->
+                if (arg in control.modes.indices) DeviceCommand(DeviceCommand.Kind.MODE_SET, idx, arg) else DeviceCommand.NONE
             is DeviceControl.Selector -> {
                 val option = control.options.getOrNull(arg)
                 // Option.level is the real Domoticz level; Switches.onSelectorChange adds 10 back (setDimmerState)

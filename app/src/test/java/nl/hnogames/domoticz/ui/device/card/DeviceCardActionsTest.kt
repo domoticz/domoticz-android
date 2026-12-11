@@ -439,4 +439,74 @@ class DeviceCardActionsTest {
     }
 
     // endregion
+
+    // region tile density
+
+    private fun tile(model: DeviceUiModel, event: DeviceCardEvent, drag: Boolean = false) =
+        DeviceCardActions.route(model, event, drag, Density.TILE)
+
+    private fun mixedGroup() = m.fromDevice(device(type = "Group", subType = "Group", switchType = null, status = "Mixed", data = "Mixed", idx = 9))
+
+    @Test
+    fun tileLongPressOpensMenu() {
+        for (model in listOf(toggle(), dimmer(), thermostat(), groupDevice(), sensor()))
+            assertEquals("${model.family}", DeviceCommand(Kind.MENU, model.key.idx), tile(model, DeviceCardEvent.LongPress))
+    }
+
+    @Test
+    fun tileLongPressWhileDraggingDoesNothing() {
+        for (model in listOf(toggle(), thermostat(), groupDevice()))
+            assertEquals("${model.family}", DeviceCommand.NONE, tile(model, DeviceCardEvent.LongPress, drag = true))
+    }
+
+    @Test
+    fun tilePercentBlindTapOpensDetails() {
+        assertEquals(DeviceCommand(Kind.DETAILS, 1), tile(blindsPercent("Open"), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.DETAILS, 1), tile(blindsPercent("Closed"), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun rowPercentBlindTapStillToggles() {
+        assertEquals(DeviceCommand(Kind.BLIND, 1, Action.CLOSE), route(blindsPercent("Open"), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.BLIND, 1, Action.OPEN), route(blindsPercent("Closed"), DeviceCardEvent.Body))
+        assertEquals(DeviceCommand(Kind.BLIND, 1, Action.OPEN), DeviceCardActions.route(blindsPercent("Closed"), DeviceCardEvent.Body, false, Density.ROW))
+    }
+
+    @Test
+    fun tileGroupTapSwitchesToOpposite() {
+        assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = false), tile(groupDevice(), DeviceCardEvent.Body))
+        val off = groupDevice().copy(cellState = nl.hnogames.domoticz.ui.device.CellState.OFF, isMixed = false)
+        assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = true), tile(off, DeviceCardEvent.Body))
+        // a row still opens the info
+        assertEquals(DeviceCommand(Kind.INFO, 9), route(groupDevice(), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun tileMixedGroupTapSwitchesOn() {
+        assertEquals(true, mixedGroup().isMixed)
+        assertEquals(DeviceCommand(Kind.SWITCH, 9, flag = true), tile(mixedGroup(), DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun tileBodyOfOtherFamiliesIsTheRowBody() {
+        for (model in listOf(toggle(), dimmer(), push(true), blinds(), selector("Off|A", false), thermostat(), sceneDevice()))
+            assertEquals("${model.family}", route(model, DeviceCardEvent.Body), tile(model, DeviceCardEvent.Body))
+    }
+
+    @Test
+    fun modeSelectorControlSendsModeSet() {
+        val control = DeviceControl.ModeSelector(listOf("Off", "Heat"), 1)
+        assertEquals(DeviceCommand(Kind.MODE_SET, 12, 0), route(thermostatWithModes(), DeviceCardEvent.Control(control, 0)))
+        assertEquals(DeviceCommand(Kind.MODE_SET, 12, 1), route(thermostatWithModes(), DeviceCardEvent.Control(control, 1)))
+        assertEquals(DeviceCommand.NONE, route(thermostatWithModes(), DeviceCardEvent.Control(control, 2)))
+        assertEquals(DeviceCommand.NONE, route(thermostatWithModes(), DeviceCardEvent.Control(control, -1)))
+    }
+
+    @Test
+    fun theNewFieldsDefaultSoOldCommandsStayEqual() {
+        assertEquals(DeviceCommand(Kind.SWITCH, 3, 0, false), DeviceCommand(Kind.SWITCH, 3, flag = false, value = Double.NaN))
+        assertEquals(true, DeviceCommand(Kind.NONE).value.isNaN())
+    }
+
+    // endregion
 }

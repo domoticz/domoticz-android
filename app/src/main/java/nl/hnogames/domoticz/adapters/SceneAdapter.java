@@ -159,6 +159,9 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             case INFO:
                 listener.onItemLongClicked(command.getIdx());
                 break;
+            case DETAILS:
+                listener.onDetailsRequested(command.getIdx());
+                break;
             case LOG:
                 listener.onLogButtonClick(command.getIdx());
                 break;
@@ -171,6 +174,15 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             default:
                 break;
         }
+    }
+
+    /** Routes an event of the card; the menu command is shown at the card, everything else is dispatched. */
+    private void route(DeviceUiModel model, SceneCardEvent event, View card) {
+        SceneCommand command = SceneCardActions.route(model, event, dragEnabled);
+        if (command.getKind() == SceneCommand.Kind.MENU)
+            showMenu(model, card);
+        else
+            dispatch(command);
     }
 
     private void showMenu(final DeviceUiModel model, View anchor) {
@@ -191,14 +203,14 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         public void onBody(DeviceUiModel m) {
             DeviceUiModel current = currentModel(this);
             if (current != null)
-                dispatch(SceneCardActions.route(current, SceneCardEvent.Body.INSTANCE, dragEnabled));
+                route(current, SceneCardEvent.Body.INSTANCE, card);
         }
 
         @Override
         public void onLongPress(DeviceUiModel m) {
             DeviceUiModel current = currentModel(this);
             if (current != null)
-                dispatch(SceneCardActions.route(current, SceneCardEvent.LongPress.INSTANCE, dragEnabled));
+                route(current, SceneCardEvent.LongPress.INSTANCE, card);
         }
 
         @Override
@@ -212,7 +224,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         public void onControl(DeviceUiModel m, DeviceControl c, int arg) {
             DeviceUiModel current = currentModel(this);
             if (current != null)
-                dispatch(SceneCardActions.route(current, new SceneCardEvent.Control(c, arg), dragEnabled));
+                route(current, new SceneCardEvent.Control(c, arg), card);
         }
     }
 
