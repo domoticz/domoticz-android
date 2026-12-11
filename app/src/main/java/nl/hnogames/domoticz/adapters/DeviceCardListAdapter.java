@@ -275,6 +275,13 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         sparkLoader.refresh(false);
     }
 
+    /** A card was held and released without moving it in sort mode: shows its menu, Details first. */
+    public void onHoldReleased(RecyclerView.ViewHolder holder) {
+        if (destroyed || !(holder instanceof CardHolder))
+            return;
+        ((CardHolder) holder).onMenu(null);
+    }
+
     /** Shows the cards as grid tiles. Changing it after the first bind rebuilds every item. */
     public void setTileMode(boolean tileMode) {
         if (this.tileMode == tileMode)

@@ -27,7 +27,8 @@ import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
 
-import nl.hnogames.domoticz.ui.device.card.DeviceSpanSizeLookup;
+import nl.hnogames.domoticz.ui.device.card.AdaptiveGridLayoutManager;
+import nl.hnogames.domoticz.ui.device.card.TileSpanSizeLookup;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.PlanActivity;
 import nl.hnogames.domoticz.R;
@@ -163,15 +164,13 @@ public class DomoticzPlansFragment extends Fragment {
             Log.d("orientationchanged", "Event: setGridViewLayout Portrait:" + isPortrait + " Tablet:" + isTablet);
 
             gridView.setHasFixedSize(true);
-            boolean showAsList = mSharedPrefs.showDashboardAsList();
-            if (isTablet) {
-                mLayoutManager = new GridLayoutManager(getContext(), showAsList ? 2 : 3);
-                Log.d("orientationchanged", "Event: GridLayoutManager span 3");
-            } else {
-                mLayoutManager = new GridLayoutManager(getContext(), showAsList ? 1 : 2);
-                Log.d("orientationchanged", "Event: GridLayoutManager span 2");
-            }
-            DeviceSpanSizeLookup.install(mLayoutManager, gridView, showAsList);
+            // minimal tiles in a grid whose column count follows the width (the list setting is not used here)
+            float density = getContext().getResources().getDisplayMetrics().density;
+            int pad = Math.round(8 * density);
+            gridView.setPadding(pad, pad, pad, pad);
+            gridView.setClipToPadding(false);
+            mLayoutManager = new AdaptiveGridLayoutManager(getContext());
+            TileSpanSizeLookup.install(mLayoutManager, gridView, () -> false);
             gridView.setLayoutManager(mLayoutManager);
         } catch (Exception ignored) {
         }

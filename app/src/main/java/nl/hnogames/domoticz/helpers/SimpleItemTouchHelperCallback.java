@@ -10,6 +10,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.jetbrains.annotations.NotNull;
 
+import java.util.function.Consumer;
+
 import nl.hnogames.domoticz.ads.AdSlot;
 
 public class SimpleItemTouchHelperCallback extends Callback {
@@ -19,10 +21,34 @@ public class SimpleItemTouchHelperCallback extends Callback {
     private int dragTo = -1;
     private boolean mOrderChanged = false;
     private int prevState = -1;
+    private final Consumer<RecyclerView.ViewHolder> onHoldRelease;
+    /** The dragged item was moved over another one since the drag started. */
+    private boolean moved = false;
 
     public SimpleItemTouchHelperCallback(ItemMoveAdapter adapter, boolean isGrid) {
+        this(adapter, isGrid, null);
+    }
+
+    /**
+     * @param onHoldRelease called when an item is held (which starts the drag) and released without moving it; null for none
+     */
+    public SimpleItemTouchHelperCallback(ItemMoveAdapter adapter, boolean isGrid, Consumer<RecyclerView.ViewHolder> onHoldRelease) {
         mAdapter = adapter;
         this.isGrid = isGrid;
+        this.onHoldRelease = onHoldRelease;
+    }
+
+    @Override
+    public void clearView(@NotNull RecyclerView recyclerView, @NotNull RecyclerView.ViewHolder viewHolder) {
+        // read before super resets the translation
+        float slop = 16 * recyclerView.getResources().getDisplayMetrics().density;
+        boolean still = !moved
+                && Math.abs(viewHolder.itemView.getTranslationX()) < slop
+                && Math.abs(viewHolder.itemView.getTranslationY()) < slop;
+        super.clearView(recyclerView, viewHolder);
+        moved = false;
+        if (still && onHoldRelease != null && !AdSlot.isAdViewType(viewHolder.getItemViewType()))
+            onHoldRelease.accept(viewHolder);
     }
 
     @Override
@@ -55,6 +81,7 @@ public class SimpleItemTouchHelperCallback extends Callback {
         dragFrom = source.getAdapterPosition();
         dragTo = target.getAdapterPosition();
         mOrderChanged = true;
+        moved = true;
         return true;
     }
 

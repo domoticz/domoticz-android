@@ -41,7 +41,6 @@ import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.DashboardAdapter;
 import nl.hnogames.domoticz.adapters.SmallPlansAdapter;
 import nl.hnogames.domoticz.app.DomoticzDashboardFragment;
-import nl.hnogames.domoticz.helpers.MarginItemDecoration;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
@@ -214,7 +213,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                         (UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
                         mSharedPrefs.enableCustomSorting() && !mSharedPrefs.isCustomSortingLocked()) {
                     if (mItemTouchHelper == null) {
-                        mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, isTablet || !mSharedPrefs.showDashboardAsList()));
+                        mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, true, adapter::onHoldReleased));
                     }
                     mItemTouchHelper.attachToRecyclerView(gridView);
                     adapter.setDragEnabled(true);
@@ -360,6 +359,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 final switchesClickListener listener = this;
                 if (adapter == null) {
                     adapter = new DashboardAdapter(mContext, getServerUtil(), switches, listener);
+                    adapter.setTileMode(true);
                     adapter.setSparkVisibleGate(() -> isResumed() && getUserVisibleHint());
                     adapter.setDetailObservers(detailObservers);
                     EasyHeaderFooterAdapter easyHeaderFooterAdapter = new EasyHeaderFooterAdapter(adapter);
@@ -373,13 +373,8 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                     gridView.getLayoutManager().onRestoreInstanceState(state);
                 }
 
-                if (!isTablet && !itemDecorationAdded) {
-                    gridView.addItemDecoration(new MarginItemDecoration(20));
-                    itemDecorationAdded = true;
-                }
-
                 if (mItemTouchHelper == null) {
-                    mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, isTablet || !mSharedPrefs.showDashboardAsList()));
+                    mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, true, adapter::onHoldReleased));
                 }
                 if ((UsefulBits.isEmpty(planName) || planName.length() <= 0) &&
                         (UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
