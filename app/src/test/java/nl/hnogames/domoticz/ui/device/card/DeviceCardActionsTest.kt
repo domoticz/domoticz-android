@@ -91,7 +91,7 @@ class DeviceCardActionsTest {
     fun longPressOpensInfoOnlyWhenDragIsOff() {
         val all = listOf(toggle(), dimmer(), colour(), push(true), blinds(), blindsPercent("Open"), selector("Off|A", false), security(), evohome(), sensor())
         for (model in all) {
-            assertEquals("${model.family}", DeviceCommand(Kind.INFO, model.key.idx), route(model, DeviceCardEvent.LongPress, false))
+            assertEquals("${model.family}", DeviceCommand(Kind.MENU, model.key.idx), route(model, DeviceCardEvent.LongPress, false))
             assertEquals("${model.family}", DeviceCommand.NONE, route(model, DeviceCardEvent.LongPress, true))
         }
     }
@@ -410,8 +410,9 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun thermostatInfoStaysOnLongPressAndDetailsOnTheMenu() {
-        assertEquals(DeviceCommand(Kind.INFO, 12), route(thermostat(), DeviceCardEvent.LongPress))
+    fun thermostatLongPressOpensTheMenuAndDetailsIsItsFirstItem() {
+        assertEquals(DeviceCommand(Kind.MENU, 12), route(thermostat(), DeviceCardEvent.LongPress))
+        assertEquals(DeviceMenuItem.INFO, DeviceCardActions.menu(thermostat()).first())
         assertEquals(DeviceCommand(Kind.DETAILS, 12), route(thermostat(), DeviceCardEvent.Menu(DeviceMenuItem.INFO)))
     }
 
@@ -452,6 +453,12 @@ class DeviceCardActionsTest {
     fun tileLongPressOpensMenu() {
         for (model in listOf(toggle(), dimmer(), thermostat(), groupDevice(), sensor()))
             assertEquals("${model.family}", DeviceCommand(Kind.MENU, model.key.idx), tile(model, DeviceCardEvent.LongPress))
+    }
+
+    @Test
+    fun longPressMenuIsTheSameInRowAndTile() {
+        for (model in listOf(toggle(), dimmer(), thermostat(), groupDevice(), sensor()))
+            assertEquals("${model.family}", tile(model, DeviceCardEvent.LongPress), route(model, DeviceCardEvent.LongPress))
     }
 
     @Test

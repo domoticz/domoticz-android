@@ -61,9 +61,11 @@ class SceneCardActionsTest {
     }
 
     @Test
-    fun longPressOpensInfoWhenDragIsOff() {
-        assertEquals(SceneCommand(Kind.INFO, 7), route(sceneModel(), SceneCardEvent.LongPress, drag = false))
-        assertEquals(SceneCommand(Kind.INFO, 9), route(groupModel(), SceneCardEvent.LongPress, drag = false))
+    fun longPressOpensTheMenuWhenDragIsOff() {
+        assertEquals(SceneCommand(Kind.MENU, 7), route(sceneModel(), SceneCardEvent.LongPress, drag = false))
+        assertEquals(SceneCommand(Kind.MENU, 9), route(groupModel(), SceneCardEvent.LongPress, drag = false))
+        assertEquals(SceneMenuItem.INFO, SceneCardActions.menu(sceneModel()).first())
+        assertEquals(SceneCommand(Kind.DETAILS, 7), route(sceneModel(), SceneCardEvent.Menu(SceneMenuItem.INFO)))
     }
 
     @Test
@@ -155,8 +157,8 @@ class SceneCardActionsTest {
     fun tileLongPressOpensMenu() {
         assertEquals(SceneCommand(Kind.MENU, 7), tile(sceneModel(), SceneCardEvent.LongPress))
         assertEquals(SceneCommand(Kind.MENU, 9), tile(groupModel(), SceneCardEvent.LongPress))
-        // a row keeps the info dialog
-        assertEquals(SceneCommand(Kind.INFO, 7), route(sceneModel(), SceneCardEvent.LongPress))
+        // a row does the same
+        assertEquals(SceneCommand(Kind.MENU, 7), route(sceneModel(), SceneCardEvent.LongPress))
     }
 
     @Test

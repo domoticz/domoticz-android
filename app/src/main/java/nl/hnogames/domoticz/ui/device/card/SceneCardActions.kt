@@ -50,10 +50,9 @@ object SceneCardActions {
                     else SceneCommand(SceneCommand.Kind.DETAILS, idx)
                 else -> SceneCommand.NONE
             }
-            // with drag on the card has no long-click listener and the drag keeps working
+            // with drag on the card has no long-click listener and the drag keeps working; otherwise the overflow menu (Details first), in both densities
             SceneCardEvent.LongPress ->
-                if (dragEnabled) SceneCommand.NONE
-                else SceneCommand(if (density == Density.TILE) SceneCommand.Kind.MENU else SceneCommand.Kind.INFO, idx)
+                if (dragEnabled) SceneCommand.NONE else SceneCommand(SceneCommand.Kind.MENU, idx)
             is SceneCardEvent.Control -> when {
                 event.control == DeviceControl.Activate && model.family == DeviceFamily.SCENE ->
                     SceneCommand(SceneCommand.Kind.SCENE_CLICK, idx, true)

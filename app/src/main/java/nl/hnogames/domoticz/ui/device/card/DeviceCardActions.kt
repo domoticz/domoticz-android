@@ -32,7 +32,7 @@ sealed interface DeviceCardEvent {
  * - [Kind.CAMERA]: [arg] is the camera idx. [Kind.LIKE]: [flag] is the new favourite state.
  * - [Kind.SETPOINT]: [flag] is true for an evohome zone (`onSetTemperatureClick`), false for a thermostat (`onThermostatClick`).
  * - [Kind.MODE]: opens the mode dialog of the device; the choice ends in `OnModeChanged`.
- * - [Kind.INFO]: opens the legacy device info dialog (a long press on a row, and the Device info row of the sheet).
+ * - [Kind.INFO]: opens the legacy device info dialog (the Device info row of the sheet).
  * - [Kind.DETAILS]: opens the detail sheet of the device (the Details menu item and the body of a card without an action of its own). [Kind.MENU]: opens the overflow menu, anchored at the card.
  * - [Kind.MODE_SET]: [arg] is the index of the mode to set. [Kind.SETPOINT_SET]: [value] is the setpoint and [flag] is true
  *   for an evohome zone. [Kind.FOLLOW_SCHEDULE]: an evohome zone goes back to its schedule.
@@ -69,10 +69,9 @@ object DeviceCardActions {
         val idx = model.key.idx
         return when (event) {
             DeviceCardEvent.Body -> if (density == Density.TILE) tileBody(model) else body(model)
-            // with drag on the card has no long-click listener and the drag keeps working
+            // with drag on the card has no long-click listener and the drag keeps working; otherwise the overflow menu (Details first), in both densities
             DeviceCardEvent.LongPress ->
-                if (dragEnabled) DeviceCommand.NONE
-                else DeviceCommand(if (density == Density.TILE) DeviceCommand.Kind.MENU else DeviceCommand.Kind.INFO, idx)
+                if (dragEnabled) DeviceCommand.NONE else DeviceCommand(DeviceCommand.Kind.MENU, idx)
             is DeviceCardEvent.Control -> control(model, event.control, event.arg)
             is DeviceCardEvent.Level ->
                 if (model.level == null) DeviceCommand.NONE
