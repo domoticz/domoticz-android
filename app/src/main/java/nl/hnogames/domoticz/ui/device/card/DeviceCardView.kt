@@ -88,6 +88,7 @@ class DeviceCardView @JvmOverloads constructor(
     private var dragging = false
     /** The long press of the current touch has fired; the level drag is not claimed after it. */
     private var longPressFired = false
+    private var releasedToParent = false
     private var shownFraction = 0f
 
     /** A level set with the keys or accessibility actions that is not sent yet. */
@@ -319,12 +320,20 @@ class DeviceCardView @JvmOverloads constructor(
                 longPressFired = false
                 tracker.down(event.x, event.y, shownFraction, width.toFloat(), layoutDirection == LAYOUT_DIRECTION_RTL)
                 super.onTouchEvent(event)
+                // keep scrolling parents (list, swipe refresh, pager) from taking the gesture until it is decided
+                parent?.requestDisallowInterceptTouchEvent(true)
+                releasedToParent = false
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 // the long press already opened the menu: the finger does not set a level any more
                 if (longPressFired && !dragging) return super.onTouchEvent(event)
                 val move = tracker.move(event.x, event.y)
+                if (move.phase == FillDragTracker.Phase.REJECTED && !releasedToParent) {
+                    // a scroll: the parents may intercept again from the next move on
+                    releasedToParent = true
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                }
                 if (move.claimed) {
                     dragging = true
                     parent?.requestDisallowInterceptTouchEvent(true)

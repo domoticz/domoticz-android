@@ -53,13 +53,14 @@ class FillDragTracker(private val touchSlop: Float) {
         when (phase) {
             Phase.IDLE, Phase.REJECTED -> return Move(phase, false, fraction, false)
             Phase.UNDECIDED -> {
-                val dx = abs(x - downX)
-                val dy = abs(y - downY)
-                if (dx > touchSlop && dx > 2 * dy) {
-                    phase = Phase.CLAIMED
-                    return Move(phase, true, update(x), tickAfterUpdate())
+                when (decide(abs(x - downX), abs(y - downY), touchSlop)) {
+                    Decision.CLAIM -> {
+                        phase = Phase.CLAIMED
+                        return Move(phase, true, update(x), tickAfterUpdate())
+                    }
+                    Decision.RELEASE -> phase = Phase.REJECTED
+                    Decision.UNDECIDED -> Unit
                 }
-                if (dy > touchSlop) phase = Phase.REJECTED
                 return Move(phase, false, fraction, false)
             }
             Phase.CLAIMED -> return Move(phase, false, update(x), tickAfterUpdate())
@@ -92,7 +93,21 @@ class FillDragTracker(private val touchSlop: Float) {
         return crossed
     }
 
+    /** What to do with a gesture that has moved [dx] and [dy] (absolute) from the touch down. */
+    enum class Decision { UNDECIDED, CLAIM, RELEASE }
+
     companion object {
+        /**
+         * Claim the drag when it went more than [slop] sideways and more than twice as far as vertically; release it
+         * to the scrolling parent when it went more than [slop] vertically first (or otherwise not clearly sideways).
+         */
+        @JvmStatic
+        fun decide(dx: Float, dy: Float, slop: Float): Decision = when {
+            dx > slop && dx > 2 * dy -> Decision.CLAIM
+            dy > slop -> Decision.RELEASE
+            else -> Decision.UNDECIDED
+        }
+
         /** Step of the keys and the accessibility actions, and the width of a tick, as a fraction. */
         const val STEP_FRACTION = 0.1f
 

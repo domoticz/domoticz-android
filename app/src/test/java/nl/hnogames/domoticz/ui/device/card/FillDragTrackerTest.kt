@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.device.card
 
 import nl.hnogames.domoticz.ui.device.card.FillDragTracker.Phase
+import nl.hnogames.domoticz.ui.device.card.FillDragTracker.Decision
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -242,4 +243,13 @@ class FillDragTrackerTest {
     }
 
     // endregion
+
+    @Test
+    fun decideClaimsReleasesOrWaits() {
+        assertEquals(Decision.UNDECIDED, FillDragTracker.decide(8f, 0f, 8f))
+        assertEquals(Decision.UNDECIDED, FillDragTracker.decide(3f, 5f, 8f))
+        assertEquals(Decision.CLAIM, FillDragTracker.decide(9f, 4f, 8f))
+        assertEquals(Decision.RELEASE, FillDragTracker.decide(9f, 9f, 8f))
+        assertEquals(Decision.RELEASE, FillDragTracker.decide(2f, 9f, 8f))
+    }
 }
