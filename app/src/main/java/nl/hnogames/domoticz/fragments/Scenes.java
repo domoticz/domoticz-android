@@ -1,7 +1,6 @@
 
 package nl.hnogames.domoticz.fragments;
 
-import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
@@ -40,6 +39,7 @@ import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.SceneInfoDialog;
 import nl.hnogames.domoticz.ui.SwitchLogInfoDialog;
 import nl.hnogames.domoticz.ui.SwitchTimerInfoDialog;
+import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;

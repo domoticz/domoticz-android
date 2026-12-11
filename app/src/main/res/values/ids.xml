@@ -7,7 +7,6 @@
     <!-- Tag key used by InsetsUtil to remember a view's layout padding -->
     <item type="id" name="tag_insets_initial" />
     <item type="id" name="tag_hosted_list" />
-    <item type="id" name="tag_fab_initial_margins" />
     <item type="id" name="device_icon_pair" />
     <item type="id" name="device_icon_on_tint" />
     <item type="id" name="dz_control_holder" />

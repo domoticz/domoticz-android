@@ -101,7 +101,7 @@ public class SmallPlansAdapter extends RecyclerView.Adapter<SmallPlansAdapter.Da
                 String name = plan.getName();
                 int numberOfDevices = plan.getDevices();
                 holder.plan.setText(name + " (" + numberOfDevices + ")");
-                holder.plan.setContentDescription(mContext.getString(R.string.plan_chip_description, name, numberOfDevices));
+                holder.plan.setContentDescription(mContext.getResources().getQuantityString(R.plurals.plan_chip_description, numberOfDevices, name, numberOfDevices));
             }
         } catch (Exception ex) {
         }

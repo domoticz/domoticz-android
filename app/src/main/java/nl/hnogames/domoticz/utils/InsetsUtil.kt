@@ -281,29 +281,6 @@ object InsetsUtil {
     }
 
     /**
-     * Lifts a FAB (or any bottom anchored view) above the navigation bar and away from a side cutout.
-     * [withBottom] = false for a FAB anchored to an app bar, which only needs the side inset.
-     */
-    @JvmStatic
-    @JvmOverloads
-    fun marginBottomForFab(fab: View, withBottom: Boolean = true) {
-        val lp = fab.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        val base = (fab.getTag(R.id.tag_fab_initial_margins) as? IntArray)
-            ?: intArrayOf(lp.bottomMargin, lp.rightMargin).also { fab.setTag(R.id.tag_fab_initial_margins, it) }
-        val baseBottom = base[0]
-        val baseRight = base[1]
-        ViewCompat.setOnApplyWindowInsetsListener(fab) { v, insets ->
-            val i = insets.getInsets(BARS_AND_CUTOUT)
-            val p = v.layoutParams as ViewGroup.MarginLayoutParams
-            p.bottomMargin = baseBottom + if (withBottom) i.bottom else 0
-            p.rightMargin = baseRight + i.right
-            v.layoutParams = p
-            insets
-        }
-        ViewCompat.requestApplyInsets(fab)
-    }
-
-    /**
      * Bottom bar that extends under the navigation bar: its bottom padding and minimum height grow
      * by the inset once, so the menu items keep their size instead of being squashed. Left/right
      * insets are left to the parent (the content area already pads for those).
