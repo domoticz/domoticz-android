@@ -36,43 +36,98 @@ data class SunTimes(
 ) {
     private class Event(val min: Int?, val phaseAfter: Phase, val morning: Boolean, val isSunrise: Boolean = false)
 
+    private val ordered = listOf(
+        Event(astroStart, Phase.ASTRO, true),
+        Event(nauticalStart, Phase.NAUTICAL, true),
+        Event(civilStart, Phase.CIVIL, true),
+        Event(sunrise, Phase.DAY, true, isSunrise = true),
+        Event(sunset, Phase.CIVIL, false),
+        Event(civilEnd, Phase.NAUTICAL, false),
+        Event(nauticalEnd, Phase.ASTRO, false),
+        Event(astroEnd, Phase.NIGHT, false),
+    )
+
+    private fun valid(e: Event): Int? = e.min?.takeIf { it in 1 until MINUTES_PER_DAY }
+
+    /**
+     * Evening events on a continuous clock, where 1440 or more is after midnight: a value lower
+     * than the one before it (or, with morning events, one at or before the last morning event) is
+     * the next day's. A wrapped event must land before the first morning event, or without morning
+     * events before the first evening event; later ones are dropped.
+     */
+    private fun evening(lastMorning: Int, firstMorning: Int?): List<Pair<Event, Int>> {
+        val unwrapped = HashMap<Event, Int>()
+        var day = 0
+        var prev: Int? = null
+        var firstRaw: Int? = null
+        for (e in ordered) {
+            if (e.morning) continue
+            val raw = valid(e) ?: continue
+            if (prev == null) {
+                firstRaw = raw
+                if (lastMorning > 0 && raw <= lastMorning) day = 1
+            } else if (raw < prev) day++
+            prev = raw
+            if (day > 1) continue
+            val bound = firstMorning ?: firstRaw!!
+            if (day == 1 && raw >= bound) continue
+            unwrapped[e] = raw + day * MINUTES_PER_DAY
+        }
+        return increasing(ordered.filter { !it.morning }, lowerBound = lastMorning) { unwrapped[it] }
+    }
+
+    /** The kept events with their minute on a continuous clock (1440 and up is after midnight). */
+    private fun keptEvents(): List<Pair<Event, Int>> {
+        val morning = increasing(ordered.filter { it.morning }) { valid(it) }
+        // Plan B: keep the longest morning run, evening events must fit around it.
+        val eveningB = evening(morning.lastOrNull()?.second ?: 0, morning.firstOrNull()?.second)
+        val planB = morning + eveningB
+        // Plan A: keep the evening as it reads on its own, morning values must come before it.
+        val evening0 = evening(0, null)
+        val limit = evening0.firstOrNull()?.second?.takeIf { it < MINUTES_PER_DAY }
+        if (limit == null || morning.lastOrNull()?.second?.let { it < limit } != false) return planB
+        val morningA = increasing(ordered.filter { it.morning }) { valid(it)?.takeIf { v -> v < limit } }
+        val planA = morningA + evening(morningA.lastOrNull()?.second ?: 0, morningA.firstOrNull()?.second)
+        // The plan that keeps more events wins; a tie keeps the longest morning run.
+        return if (planA.size > planB.size) planA else planB
+    }
+
+    /** Sunrise minute of the day if the sunrise event is kept, else null. */
+    internal fun keptSunrise(): Int? =
+        keptEvents().firstOrNull { it.first === ordered[3] }?.let { it.second % MINUTES_PER_DAY }
+
+    /** Sunset minute of the day (may be before sunrise on the clock) if the sunset event is kept, else null. */
+    internal fun keptSunset(): Int? =
+        keptEvents().firstOrNull { it.first === ordered[4] }?.let { it.second % MINUTES_PER_DAY }
+
     /**
      * The day covered from 0 to 1440, in order. Missing events and events that contradict the
      * others are dropped one by one; the rest are kept. Evening events past midnight are wrapped
      * to the start of the day, so segments still cover 0..1440.
      *
+     * Rules for dropping: morning events and evening events are each reduced to their longest
+     * increasing run. An evening value that drops below the one before it, or (with morning
+     * events) is at or before the last morning event, is tomorrow's and is wrapped; after
+     * wrapping it is dropped if it is not before the first morning event (or, without morning
+     * events, before the first evening event), because it would overlap the start of the day.
+     * If the morning run reaches the evening events (one bad late morning value), the plan that
+     * keeps more events in total wins: either that morning run with the evening fitted around it,
+     * or the evening as it reads alone with only the morning values before it.
+     *
      * The phase before the first kept event is the phase after the event that precedes it in the
-     * full ordered list, even if that one was dropped (NIGHT if there is none). Exceptions: if
-     * no morning twilight survived before sunrise, or no evening twilight survived after sunset,
-     * the sky around sunrise and sunset is NIGHT rather than a twilight we know nothing about.
+     * full ordered list, even if that one was dropped (NIGHT if there is none). With wrapped
+     * events that is the phase before the first wrapped event, which is the phase at minute 0.
+     * Exceptions: if no morning twilight survived before sunrise, or no evening twilight survived
+     * after sunset, the sky around sunrise and sunset is NIGHT rather than a twilight we know
+     * nothing about. These two are a deliberate simplification, not an exact model of the sky.
      */
     fun segments(): List<Segment> {
-        val ordered = listOf(
-            Event(astroStart, Phase.ASTRO, true),
-            Event(nauticalStart, Phase.NAUTICAL, true),
-            Event(civilStart, Phase.CIVIL, true),
-            Event(sunrise, Phase.DAY, true, isSunrise = true),
-            Event(sunset, Phase.CIVIL, false),
-            Event(civilEnd, Phase.NAUTICAL, false),
-            Event(nauticalEnd, Phase.ASTRO, false),
-            Event(astroEnd, Phase.NIGHT, false),
-        )
-        val morning = increasing(ordered.filter { it.morning }) { e -> e.min?.takeIf { it in 1 until MINUTES_PER_DAY } }
-        val lastMorning = morning.lastOrNull()?.second ?: 0
-        val firstMorning = morning.firstOrNull()?.second
-        // Evening events on the clock before the last morning event are tomorrow's.
-        val evening = increasing(ordered.filter { !it.morning }, lowerBound = lastMorning) { e ->
-            val m = e.min?.takeIf { it in 1 until MINUTES_PER_DAY } ?: return@increasing null
-            val u = if (m <= lastMorning) m + MINUTES_PER_DAY else m
-            // A wrapped event must land before the first morning event of that next day.
-            if (u >= MINUTES_PER_DAY && firstMorning != null && u - MINUTES_PER_DAY >= firstMorning) null else u
-        }
-        val kept = morning + evening
+        val kept = keptEvents()
         if (kept.isEmpty()) {
             val phase = if (isPolarDay()) Phase.DAY else Phase.NIGHT
             return listOf(Segment(0, MINUTES_PER_DAY, phase))
         }
-        val eveningTwilight = evening.any { it.first !== ordered[4] }
+        val eveningTwilight = kept.any { !it.first.morning && it.first !== ordered[4] }
         fun phaseAfter(e: Event) =
             if (e === ordered[4] && !eveningTwilight) Phase.NIGHT else e.phaseAfter
 
@@ -83,14 +138,10 @@ data class SunTimes(
             val idx = ordered.indexOf(e)
             return if (idx == 0) Phase.NIGHT else ordered[idx - 1].phaseAfter
         }
-        // Wrapped events continue the evening of the day before, so minute 0 still has the phase
-        // of the last event before midnight.
-        var phase = when {
-            wrapped.isNotEmpty() && direct.isNotEmpty() -> phaseAfter(direct.last().first)
-            else -> before(kept.first().first)
-        }
-        // Clock order: wrapped events (earliest in the day) first, then the rest.
+        // Clock order: wrapped events (earliest in the day) first, then the rest. Minute 0 has the
+        // phase before the first of them.
         val clock = wrapped + direct
+        var phase = before(clock.first().first)
         val result = ArrayList<Segment>()
         var start = 0
         for ((e, u) in clock) {
@@ -193,7 +244,11 @@ object SunChipText {
 
     /**
      * Chip text for [nowMin]. [formatTime] turns a minute of the day into text; pass a localized
-     * one from the UI, or [formatter] for plain 24h/12h.
+     * one from the UI, or [formatter] for plain 24h/12h. The 12h form of [formatter] hard-codes
+     * "AM"/"PM", so the UI should pass a localized formatter instead.
+     *
+     * Sunrise and sunset are the ones kept by [SunTimes.segments] (one source of truth with the
+     * band): a sunrise or sunset that was dropped as inconsistent counts as missing.
      *
      * Day: "rise – set", night: just the next sunrise. Sunset may be past midnight (sunset
      * before sunrise on the clock); day then runs from sunrise through midnight to sunset.
@@ -202,8 +257,8 @@ object SunChipText {
      * known, otherwise empty (also for polar day and night).
      */
     fun of(times: SunTimes, nowMin: Int, formatTime: (Int) -> String): SunChipLabel {
-        val rise = times.sunrise
-        val set = times.sunset
+        val rise = times.keptSunrise()
+        val set = times.keptSunset()
         val now = Math.floorMod(nowMin, SunTimes.MINUTES_PER_DAY)
         if (rise == null || set == null || rise == set) {
             val isDay = times.segments().firstOrNull { now >= it.startMin && now < it.endMin }?.phase == Phase.DAY

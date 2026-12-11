@@ -33,8 +33,8 @@ class SunChipTextTest {
 
     @Test
     fun sunriseMinuteIsDayAndSunsetMinuteIsNight() {
-        assertEquals(true, SunChipText.of(t, 8 * 60 + 12, SunChipText.formatter(true)).isDay)
-        assertEquals(false, SunChipText.of(t, 17 * 60 + 3, SunChipText.formatter(true)).isDay)
+        assertTrue(SunChipText.of(t, 8 * 60 + 12, SunChipText.formatter(true)).isDay)
+        assertFalse(SunChipText.of(t, 17 * 60 + 3, SunChipText.formatter(true)).isDay)
     }
 
     @Test
@@ -48,7 +48,7 @@ class SunChipTextTest {
     @Test
     fun usesElapsedTimeFromServer() {
         val now = SunTimes.nowMinutes(17 * 60, 10 * 60_000L)
-        assertEquals(false, SunChipText.of(t, now, SunChipText.formatter(true)).isDay)
+        assertFalse(SunChipText.of(t, now, SunChipText.formatter(true)).isDay)
     }
 
     @Test
