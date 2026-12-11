@@ -118,9 +118,6 @@
     <string name="auto_refresh_time">Interwał auto odświeżania</string>
     <string name="set_auto_refresh_time">Ustaw własny timer dla auto-odświeżania w sekundach.</string>
     <string name="error_authentication_basicauth">WAŻNE: Sprawdź, czy twój system Domoticz używa strony logowania jako metody uwierzytelniania. Podstawowe uwierzytelnianie zostanie usunięte z Domoticza w następnej aktualizacji!</string>
-    <string name="category_other">Inne</string>
-    <string name="tasker_title">Ustaw reguły automatyzacji z Tasker dla Domoticz</string>
-    <string name="category_tasker">Tasker</string>
         <string name="background_location_warning">This app collects location data to enable for geofencing services within this app, even when the app is closed or not in use.</string>
     <!-- Actions -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->

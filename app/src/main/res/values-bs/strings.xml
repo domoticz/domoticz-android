@@ -118,9 +118,6 @@
     <string name="auto_refresh_time">Vrijeme osvježavanja</string>
     <string name="set_auto_refresh_time">Postavite mjerač vremena za automatsko osvježavanje u sekundama.</string>
     <string name="error_authentication_basicauth">VAŽNO: Provjerite koristi li vaš Domoticz sistem stranicu za prijavu kao metodu provjere autentičnosti. Basic Auth bit će uklonjen iz Domoticza od sljedećeg ažuriranja!</string>
-    <string name="category_other">Drugi</string>
-    <string name="tasker_title">Postavite pravila automatizacije uz Tasker za Domoticz</string>
-    <string name="category_tasker">Tasker</string>
         <string name="background_location_warning">Ova aplikacija prikuplja podatke o lokaciji kako bi omogućila usluge geoograde, čak i kada je aplikacija zatvorena ili se ne koristi.</string>
     <!-- Actions -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->

@@ -118,9 +118,6 @@
     <string name="auto_refresh_time">Intervalle d\'actualisation</string>
     <string name="set_auto_refresh_time">Définir un intervalle de temps en secondes pour l\'actualisation automatique</string>
     <string name="error_authentication_basicauth">IMPORTANT : Veuillez vérifier si votre système Domoticz utilise la page de connexion comme méthode d\'authentification. L\'authentification basique va être retirée de Domoticz lors de la prochaine mise à jour !</string>
-    <string name="category_other">Autre</string>
-    <string name="tasker_title">Configurer les règles d\'automatisation avec Tasker pour Domoticz</string>
-    <string name="category_tasker">Tasker</string>
         <string name="background_location_warning">Cette application collecte les donnes de localisation pour permettre le goreprage des services, mme lorsque elle est ferme ou non utilise.</string>
     <!-- Modern Onboarding Strings -->
     <string name="back">Retour</string>

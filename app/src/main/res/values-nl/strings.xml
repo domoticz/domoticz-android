@@ -118,9 +118,6 @@
     <string name="auto_refresh_time">Timer</string>
     <string name="set_auto_refresh_time">Stel een specifieke timer in voor het automatisch verversen van je scherm (in seconden).</string>
     <string name="error_authentication_basicauth">BELANGRIJK: Controleer of uw Domoticz systeem de  \'Login Pagina\' als authenticatiemethode gebruikt. De \'Basis Auth\' zal worden verwijderd van Domoticz uit de volgende update!</string>
-    <string name="category_other">Overige</string>
-    <string name="tasker_title">Automatiseringsregels instellen met Tasker voor Domoticz</string>
-    <string name="category_tasker">Tasker</string>
         <string name="background_location_warning">Deze app verzamelt locatiegegevens zodat u geofencing kunt gebruiken om apparaten aan/uit te zetten, zelfs wanneer de app is gesloten of niet in gebruik is.</string>
     <!-- Modern Onboarding Strings -->
     <string name="back">Terug</string>

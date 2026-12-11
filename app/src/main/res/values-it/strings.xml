@@ -118,9 +118,6 @@
     <string name="auto_refresh_time">Timer di aggiornamento</string>
     <string name="set_auto_refresh_time">Imposta un timer in secondi per l\'aggiornamento </string>
     <string name="error_authentication_basicauth">IMPORTANTE: Si prega di verificare se il sistema Domoticz utilizza Login Page come metodo di autenticazione. Auth di base sta per essere rimosso da Domoticz dal prossimo aggiornamento!</string>
-    <string name="category_other">Altro</string>
-    <string name="tasker_title">Imposta regole di automazione con Tasker per Domoticz</string>
-    <string name="category_tasker">Tasker</string>
         <string name="background_location_warning">Questa app raccoglie i dati della posizione per abilitare i servizi di geofencing all\'interno di questa app, anche quando l\'app  chiusa o non  in uso.</string>
     <!-- Modern Onboarding Strings -->
     <string name="back">Indietro</string>

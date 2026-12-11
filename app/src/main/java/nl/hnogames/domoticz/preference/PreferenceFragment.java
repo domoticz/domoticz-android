@@ -7,7 +7,6 @@ import static android.content.Context.KEYGUARD_SERVICE;
 import android.Manifest;
 import android.app.ActivityManager;
 import android.app.KeyguardManager;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -203,7 +202,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         PreferenceCategory theme_category = findPreference("theme_category");
         PreferenceCategory wear_category = findPreference("wear_category");
         PreferenceCategory advanced_category = findPreference("advanced_category");
-        PreferenceCategory other_category = findPreference("other_category");
         PreferenceCategory about_category = findPreference("about_category");
         PreferenceCategory speech_category = findPreference("speech_category");
 
@@ -291,7 +289,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         Preference resetApplication = findPreference("reset_settings");
 
         // Other settings
-        Preference taskerPreference = findPreference("tasker_settings");
 
         // Premium settings
         Preference premiumPreference = findPreference("premium_settings");
@@ -416,8 +413,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         varsButton.setVisible(UsefulBits.isEmpty(filter) || varsButton.getTitle().toString().toLowerCase().contains(filter) || (varsButton.getSummary() != null && varsButton.getSummary().toString().toLowerCase().contains(filter)));
 
         // Other settings
-        taskerPreference.setVisible(UsefulBits.isEmpty(filter) || taskerPreference.getTitle().toString().toLowerCase().contains(filter) || (taskerPreference.getSummary() != null && taskerPreference.getSummary().toString().toLowerCase().contains(filter)));
-        other_category.setVisible(taskerPreference.isVisible());
 
         // About settings
         ReportErrorSettings.setVisible(UsefulBits.isEmpty(filter) || ReportErrorSettings.getTitle().toString().toLowerCase().contains(filter) || (ReportErrorSettings.getSummary() != null && ReportErrorSettings.getSummary().toString().toLowerCase().contains(filter)));
@@ -839,16 +834,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         if (ReportErrorSettings != null)
             ReportErrorSettings.setOnPreferenceClickListener(preference -> {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.domoticz.com/forum/")));
-                return true;
-            });
-
-        if (taskerPreference != null)
-            taskerPreference.setOnPreferenceClickListener(preference -> {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=nl.hnogames.domoticz.tasker")));
-                } catch (ActivityNotFoundException ignored) {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=nl.hnogames.domoticz.tasker")));
-                }
                 return true;
             });
 

@@ -118,9 +118,6 @@
     <string name="auto_refresh_time">Időzítő frissítése</string>
     <string name="set_auto_refresh_time">az automatikus frissítés beállítása másodpercben</string>
     <string name="error_authentication_basicauth">FONTOS:: A Basic Auth bejelentkezés a következő Domoticz frissítéstől kivezetésre került, kérjük váltson Login Page authentication módszerre</string>
-    <string name="category_other">egyéb</string>
-    <string name="tasker_title">automatizmusok beállítása Tasker for Domoticz-al</string>
-    <string name="category_tasker">Tasker - feladat automatizáló</string>
         <string name="background_location_warning">This app collects location data to enable for geofencing services within this app, even when the app is closed or not in use.</string>
     <!-- Actions -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->

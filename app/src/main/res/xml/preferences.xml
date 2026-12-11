@@ -348,16 +348,6 @@
     </PreferenceCategory>
 
     <PreferenceCategory
-        android:icon="@drawable/whatshot_24px"
-        android:key="other_category"
-        android:title="@string/category_other">
-        <Preference
-            android:key="tasker_settings"
-            android:summary="@string/tasker_title"
-            android:title="@string/category_tasker" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
         android:icon="@drawable/info_24px"
         android:key="about_category"
         android:title="@string/category_info">

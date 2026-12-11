@@ -118,9 +118,6 @@
     <string name="auto_refresh_time">Obnovit časovač</string>
     <string name="set_auto_refresh_time">Nastavit specifický časovač pro automatickou obnovu v sekundách.</string>
     <string name="error_authentication_basicauth">DŮLEŽITÉ: Zkontrolujte, zda váš systém Domoticz používá jako metodu autentizace přihlašovací stránku. Základní Auth bude odstraněn z Domoticz z příští aktualizace!</string>
-    <string name="category_other">Jiné</string>
-    <string name="tasker_title">Nastavit pravidla automatizace s Tasker pro Domoticz</string>
-    <string name="category_tasker">Aplikace Tasker</string>
         <string name="background_location_warning">Tato aplikace shromažďuje lokalizační data pro povolení geofencingových služeb v této aplikaci, a to i v případě, že je aplikace zavřená nebo není používána.</string>
     <!-- Actions -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->

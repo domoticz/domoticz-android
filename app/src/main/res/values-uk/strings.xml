@@ -118,9 +118,6 @@
     <string name="auto_refresh_time">Оновити таймер</string>
     <string name="set_auto_refresh_time">Встановити окремий таймер для автоматичного оновлення в секундах</string>
     <string name="error_authentication_basicauth">ВАЖЛИВО: Перевірте, будь ласка, що ваша система Domoticz використовує \"Login Page\" як метод авторизації. \"Basic Auth\" буде видалений з Domoticz із наступним оновленням!</string>
-    <string name="category_other">Інше</string>
-    <string name="tasker_title">Налаштувати правила автоматизації використовуючи Tasker для Domoticz</string>
-    <string name="category_tasker">Tasker</string>
         <string name="background_location_warning">Цей додаток збирає дані про місцезнаходження, щоб ввімкнути функцію геозон у цьому додатку, навіть якщо додаток закритий чи не використовується.</string>
     <!-- Actions -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
