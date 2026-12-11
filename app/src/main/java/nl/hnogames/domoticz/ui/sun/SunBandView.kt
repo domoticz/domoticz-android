@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.sun
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -35,17 +36,18 @@ class SunBandView @JvmOverloads constructor(
     private val outlineWidth = 2f * density
     private val corner = 12f * density
 
-    private val dayColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondaryContainer)
+    // Fallbacks keep the view usable under a theme that lacks the Material 3 colour roles
+    private val dayColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondaryContainer, Color.LTGRAY)
     private val nightColor = MaterialColors.layer(
-        MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface),
-        MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface),
+        MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, Color.WHITE),
+        MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, Color.BLACK),
         0.6f
     )
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        markerPaint.color = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface)
-        outlinePaint.color = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface)
+        markerPaint.color = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+        outlinePaint.color = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, Color.WHITE)
     }
 
     /** [nowMin] is a minute of the day, or negative for no marker. */

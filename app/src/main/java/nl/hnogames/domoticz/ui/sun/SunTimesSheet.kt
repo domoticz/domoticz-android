@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.sun
 
+import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -34,10 +35,10 @@ class SunTimesSheet : BottomSheetDialogFragment() {
         view.findViewById<SunBandView>(R.id.sun_band).setData(times, now)
 
         val format = SunTimeFormat.localized(requireContext())
-        val dayColor = MaterialColors.getColor(view, com.google.android.material.R.attr.colorSecondaryContainer)
+        val dayColor = MaterialColors.getColor(view, com.google.android.material.R.attr.colorSecondaryContainer, Color.LTGRAY)
         val nightColor = MaterialColors.layer(
-            MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurface),
-            MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurface),
+            MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurface, Color.WHITE),
+            MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurface, Color.BLACK),
             0.6f
         )
         val rows = view.findViewById<LinearLayout>(R.id.sun_rows)

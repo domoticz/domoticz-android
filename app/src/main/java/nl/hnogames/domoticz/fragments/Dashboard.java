@@ -266,6 +266,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         }
         if (extendedStatusSwitches.size() <= 0) {
             setMessage(mContext.getString(R.string.no_data_on_domoticz));
+            hideSunChip();
         } else {
             final ArrayList<DevicesInfo> supportedSwitches = new ArrayList<>();
             final List<Integer> appSupportedSwitchesValues = StaticHelper.getDomoticz(mContext).getSupportedSwitchesValues();
@@ -314,6 +315,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
                     @Override
                     public void onError(Exception error) {
+                        hideSunChip();
                     }
                 });
             } else {

@@ -289,6 +289,9 @@ public class DomoticzDashboardFragment extends Fragment {
      * @param fragment fragment to cast the DomoticzFragmentListener to
      */
     public void onAttachFragment(Fragment fragment) {
+        // Also called by the framework for every child fragment (e.g. a bottom sheet): those are no listeners
+        if (!(fragment instanceof DomoticzFragmentListener))
+            return;
         fragmentName = fragment.toString();
 
         try {
