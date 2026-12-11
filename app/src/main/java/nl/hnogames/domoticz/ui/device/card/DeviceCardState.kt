@@ -99,7 +99,12 @@ data class DeviceCardState(
                 onOffSelection = onOffSelection(model),
                 clickable = density == Density.TILE || model.tap != TapAction.NONE,
                 clickLabel = if (density == Density.TILE) {
-                    if (DeviceCardActions.tileTap(model) == DeviceCardActions.TileTap.DETAILS) ClickLabel.DETAILS else ClickLabel.ACTIVATE
+                    when (DeviceCardActions.tileTap(model)) {
+                        DeviceCardActions.TileTap.DETAILS -> ClickLabel.DETAILS
+                        // a toggle has no label of its own: the state text says what the tile is, "Activate" would be wrong
+                        DeviceCardActions.TileTap.TOGGLE -> ClickLabel.NONE
+                        else -> ClickLabel.ACTIVATE
+                    }
                 } else when (model.tap) {
                     TapAction.PRESS_ON -> ClickLabel.ACTIVATE
                     TapAction.OPEN_SHEET -> ClickLabel.DETAILS

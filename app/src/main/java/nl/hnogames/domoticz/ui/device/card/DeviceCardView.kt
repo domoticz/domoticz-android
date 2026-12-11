@@ -85,6 +85,8 @@ class DeviceCardView @JvmOverloads constructor(
 
     private val tracker = FillDragTracker(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
     private var dragging = false
+    /** The long press of the current touch has fired; the level drag is not claimed after it. */
+    private var longPressFired = false
     private var shownFraction = 0f
 
     /** A level set with the keys or accessibility actions that is not sent yet. */
@@ -307,11 +309,14 @@ class DeviceCardView @JvmOverloads constructor(
         if (density == Density.TILE && state?.longPressEnabled == false) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                longPressFired = false
                 tracker.down(event.x, event.y, shownFraction, width.toFloat(), layoutDirection == LAYOUT_DIRECTION_RTL)
                 super.onTouchEvent(event)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                // the long press already opened the menu: the finger does not set a level any more
+                if (longPressFired && !dragging) return super.onTouchEvent(event)
                 val move = tracker.move(event.x, event.y)
                 if (move.claimed) {
                     dragging = true
@@ -528,7 +533,11 @@ class DeviceCardView @JvmOverloads constructor(
     private fun bindInteraction(model: DeviceUiModel, s: DeviceCardState, spoken: String = model.status.resolve(context).toString()) {
         isClickable = s.clickable
         if (s.longPressEnabled) {
-            setOnLongClickListener { callbacks?.onLongPress(model); true }
+            setOnLongClickListener {
+                longPressFired = true
+                callbacks?.onLongPress(model)
+                true
+            }
         } else {
             // while dragging is on the card must not consume the long press
             setOnLongClickListener(null)
@@ -615,20 +624,23 @@ class DeviceCardView @JvmOverloads constructor(
         customActionIds = emptyList()
     }
 
-    /** Sort mode has no long-click, so TalkBack gets Details and More options as actions of their own. */
+    /**
+     * TalkBack always gets Details as an action of its own (a tap may toggle). More options is added only when there
+     * is no long-click action (sort mode), which otherwise opens the menu.
+     */
     private fun bindCustomActions(s: DeviceCardState) {
         clearCustomActions()
-        if (s.longPressEnabled) return
-        customActionIds = listOf(
-            ViewCompat.addAccessibilityAction(this, context.getString(R.string.details)) { _, _ ->
-                model?.let { callbacks?.onDetails(it) }
-                true
-            },
-            ViewCompat.addAccessibilityAction(this, context.getString(R.string.more_options)) { _, _ ->
+        val ids = ArrayList<Int>(2)
+        ids += ViewCompat.addAccessibilityAction(this, context.getString(R.string.details)) { _, _ ->
+            model?.let { callbacks?.onDetails(it) }
+            true
+        }
+        if (!s.longPressEnabled)
+            ids += ViewCompat.addAccessibilityAction(this, context.getString(R.string.more_options)) { _, _ ->
                 model?.let { callbacks?.onMenu(it) }
                 true
             }
-        )
+        customActionIds = ids
     }
 
     /** A tile: icon, name and a one-line status, sensors with the value large; no controls, overflow button or meta line. */
