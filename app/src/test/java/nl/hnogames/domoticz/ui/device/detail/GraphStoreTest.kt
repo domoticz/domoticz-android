@@ -146,9 +146,8 @@ class GraphStoreTest {
         assertEquals(10L, store.pauseLeftMs("s1"))
         clock += 11
         assertEquals(0L, store.pauseLeftMs("s1"))
-        // the old failures are within their TTL (shorter than the pause when it is long enough) or asked again
-        val s = store.state(key(GraphRange.YEAR))
-        assertTrue(s == GraphState.Error || s == GraphState.Loading)
+        // the pause is over, so the old failure is asked again
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.YEAR)))
     }
 
     @Test

@@ -106,15 +106,6 @@ class GraphMathTest {
     }
 
     @Test
-    fun timeLabelsPerRange() {
-        val t = SparkMathT.t("2024-05-01 10:05")
-        assertEquals("10:05", GraphMath.timeLabel(t, GraphRange.DAY, Locale.US))
-        assertEquals("1 May", GraphMath.timeLabel(t, GraphRange.MONTH, Locale.US))
-        assertEquals("1 May", GraphMath.timeLabel(t, GraphRange.WEEK, Locale.US))
-        assertEquals("May 2024", GraphMath.timeLabel(t, GraphRange.YEAR, Locale.US))
-    }
-
-    @Test
     fun timeLabelsFollowThePatternOfTheLocale() {
         val t = SparkMathT.t("2024-05-01 15:05")
         assertEquals("3:05 PM", GraphMath.timeLabel(t, Locale.US, "h:mm a"))

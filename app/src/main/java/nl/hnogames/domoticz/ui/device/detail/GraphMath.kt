@@ -67,11 +67,12 @@ object GraphMath {
     /** As [points], with the field that supplied the value of the last row. */
     @JvmStatic
     fun series(rows: List<RawPoint>, sensor: String, range: GraphRange): GraphSeries {
+        val sorted = rows.sortedBy { parseDate(it.date) ?: Long.MAX_VALUE }
         for (fields in valueFields(sensor, range)) {
             if (fields.isEmpty()) continue
             val out = ArrayList<GraphPoint>(rows.size)
             var last: String? = null
-            for (row in rows.sortedBy { parseDate(it.date) ?: Long.MAX_VALUE }) {
+            for (row in sorted) {
                 val t = parseDate(row.date) ?: continue
                 val f = fields.firstOrNull { number(row.fields[it]) != null } ?: continue
                 val v = number(row.fields[f]) ?: continue
@@ -81,7 +82,7 @@ object GraphMath {
                 val hi = band?.let { number(row.fields[it.second]) }
                 if (lo != null && hi != null && lo <= hi) out.add(GraphPoint(t, v, lo, hi)) else out.add(GraphPoint(t, v))
             }
-            if (out.isNotEmpty()) return GraphSeries(out.sortedBy { it.t }, last)
+            if (out.isNotEmpty()) return GraphSeries(out, last)
         }
         return GraphSeries(emptyList(), null)
     }
@@ -136,17 +137,6 @@ object GraphMath {
         GraphRange.WEEK, GraphRange.MONTH -> "dMMM"
         GraphRange.YEAR -> "MMMyyyy"
     }
-
-    /** The label of a time axis end with the fixed patterns of [timeSkeleton] (the fallback of the [pattern] form). */
-    @JvmStatic
-    fun timeLabel(t: Long, range: GraphRange, locale: Locale): String = timeLabel(
-        t, locale,
-        when (range) {
-            GraphRange.DAY -> "HH:mm"
-            GraphRange.WEEK, GraphRange.MONTH -> "d MMM"
-            GraphRange.YEAR -> "MMM yyyy"
-        }
-    )
 
     /** The label of a time axis end in [pattern] (from the best pattern of the locale). [t] is server time read as UTC. */
     @JvmStatic

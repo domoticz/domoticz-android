@@ -29,8 +29,8 @@ object SheetShow {
             // an exception from the sheet's own lifecycle (it is added by then) is not ours to hide
             if (sheet.isAdded) throw e
             Log.w(LOG_TAG, "show of $tag queued: ${e.message}", e)
-            queued.add(fm)
             sheet.show(fm, tag)
+            queued.add(fm) // only once the add was accepted: a refused one must not block the next request
             fm.beginTransaction().runOnCommit { queued.remove(fm) }.commit()
         }
     }
