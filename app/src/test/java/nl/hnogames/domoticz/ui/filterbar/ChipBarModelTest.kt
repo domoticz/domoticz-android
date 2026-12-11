@@ -90,4 +90,12 @@ class ChipBarModelTest {
         assertEquals(BarScroll(4, -20), saved.restore(1))
         assertEquals(saved, BarScroll.save(4, -20, 1))
     }
+
+    @Test
+    fun anUnscrolledBarRestoresToTheStartWhenTheSunChipLoadsLater() {
+        val saved = BarScroll.save(0, 0, sunCount = 0)
+        assertEquals(BarScroll(0, 0), saved.restore(1))
+        assertEquals(BarScroll(0, 0), saved.restore(0))
+        assertEquals(BarScroll(0, 0), BarScroll.save(0, 0, sunCount = 1).restore(1))
+    }
 }

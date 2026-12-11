@@ -536,7 +536,7 @@ class DeviceCardView @JvmOverloads constructor(
         )
         setActionLabel(
             AccessibilityActionCompat.ACTION_LONG_CLICK,
-            if (s.longPressEnabled) context.getString(R.string.details) else null
+            if (s.longPressEnabled) context.getString(R.string.more_options) else null
         )
     }
 

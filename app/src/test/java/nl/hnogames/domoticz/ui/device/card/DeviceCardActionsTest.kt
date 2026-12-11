@@ -88,11 +88,12 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun longPressOpensInfoOnlyWhenDragIsOff() {
+    fun longPressOpensTheMenuOnlyWhenDragIsOff() {
         val all = listOf(toggle(), dimmer(), colour(), push(true), blinds(), blindsPercent("Open"), selector("Off|A", false), security(), evohome(), sensor())
         for (model in all) {
             assertEquals("${model.family}", DeviceCommand(Kind.MENU, model.key.idx), route(model, DeviceCardEvent.LongPress, false))
             assertEquals("${model.family}", DeviceCommand.NONE, route(model, DeviceCardEvent.LongPress, true))
+            assertEquals("${model.family}", DeviceMenuItem.INFO, DeviceCardActions.menu(model).first())
         }
     }
 
