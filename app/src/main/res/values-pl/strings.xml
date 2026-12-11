@@ -31,7 +31,6 @@
     <string name="button_state_night">Podświetlenie nocne</string>
     <string name="sunrise">Wschód słońca</string>
     <string name="sunset">Zachód słońca</string>
-    <string name="now">Teraz</string>
     <string name="astrTwilightStart">Początek astronomicznego zmierzchu</string>
     <string name="astrTwilightEnd">Koniec astronomicznego zmierzchu</string>
     <string name="civTwilightStart">Początek zmierzchu cywilnego</string>
@@ -340,7 +339,6 @@
     <string name="category_debug">Debugowanie</string>
     <string name="category_export">Eksport/Import ustawień</string>
     <string name="category_theme">Motyw</string>
-    <string name="category_clock">Clock</string>
     <string name="category_nfc">Połączenia NFC</string>
     <string name="category_startup_security">Zabezpieczenia</string>
     <string name="category_account">Konta</string>

@@ -52,7 +52,6 @@ import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.RGBWWColorPickerDialog;
 import nl.hnogames.domoticz.ui.ScheduledTemperatureDialog;
 import nl.hnogames.domoticz.ui.SecurityPanelDialog;
-import nl.hnogames.domoticz.ui.SunriseInfoDialog;
 import nl.hnogames.domoticz.ui.TemperatureDialog;
 import nl.hnogames.domoticz.ui.WWColorPickerDialog;
 import nl.hnogames.domoticz.utils.CameraUtil;
@@ -60,13 +59,11 @@ import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.Containers.PlanInfo;
-import nl.hnogames.domoticzapi.Containers.SunRiseInfo;
 import nl.hnogames.domoticzapi.Containers.UserInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
-import nl.hnogames.domoticzapi.Interfaces.SunRiseReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListener,
@@ -339,17 +336,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             infoDialog.onDismissListener((isChanged, isFavorite) -> {
                 if (isChanged)
                     changeFavorite(mSwitch, isFavorite);
-            });
-        } else if (idx == -9999) {
-            StaticHelper.getDomoticz(mContext).getSunRise(new SunRiseReceiver() {
-                @Override
-                public void onReceive(SunRiseInfo mSunRiseInfo) {
-                    (new SunriseInfoDialog(mContext, mSunRiseInfo)).show();
-                }
-
-                @Override
-                public void onError(Exception error) {
-                }
             });
         }
     }

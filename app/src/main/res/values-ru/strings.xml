@@ -31,7 +31,6 @@
     <string name="button_state_night">Ночной свет</string>
     <string name="sunrise">Рассвет</string>
     <string name="sunset">Закат</string>
-    <string name="now">Сейчас</string>
     <string name="astrTwilightStart">Начало астрономических сумерек</string>
     <string name="astrTwilightEnd">Окончание астрономических сумерек</string>
     <string name="civTwilightStart">Начало сумерек</string>
@@ -340,7 +339,6 @@
     <string name="category_debug">Отладка</string>
     <string name="category_export">Экспорт/импорт параметров</string>
     <string name="category_theme">Оформление</string>
-    <string name="category_clock">Часы</string>
     <string name="category_nfc">NFC соединения</string>
     <string name="category_startup_security">Безопасность</string>
     <string name="category_account">Учётные записи</string>

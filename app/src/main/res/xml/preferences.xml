@@ -96,7 +96,7 @@
         android:key="dashboard_category"
         android:title="@string/title_dashboard">
         <SwitchPreference
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="dashboardShowClock"
             android:summaryOff="@string/show_dashboard_clock"
             android:summaryOn="@string/show_dashboard_clock"

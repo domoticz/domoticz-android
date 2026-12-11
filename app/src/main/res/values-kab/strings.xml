@@ -31,7 +31,6 @@
     <string name="button_state_night">Taftilt n yiḍ</string>
     <string name="sunrise">Alluy n yiṭij</string>
     <string name="sunset">Ɣelluy n yiṭij</string>
-    <string name="now">Tura</string>
     <string name="astrTwilightStart">Astronomical twilight start</string>
     <string name="astrTwilightEnd">Astronomical twilight end</string>
     <string name="civTwilightStart">Civil twilight start</string>
@@ -338,7 +337,6 @@
     <string name="category_debug">Tamseɣtayt</string>
     <string name="category_export">Sifeḍ/Kter iɣewwaṛen</string>
     <string name="category_theme">Asentel</string>
-    <string name="category_clock">Clock</string>
     <string name="category_nfc">Tuqqniwin NFC</string>
     <string name="category_startup_security">Taɣellist</string>
     <string name="category_account">Imiḍanen</string>

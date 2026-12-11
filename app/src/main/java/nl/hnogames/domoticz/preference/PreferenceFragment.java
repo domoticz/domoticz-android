@@ -497,15 +497,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 }
             });
 
-        if (ClockPreference != null)
-            ClockPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_clock));
-                    return false;
-                }
-                return true;
-            });
-
         if (CameraPreference != null)
             CameraPreference.setOnPreferenceChangeListener((preference, newValue) -> {
                 if (!EntitlementRepository.isPremium()) {

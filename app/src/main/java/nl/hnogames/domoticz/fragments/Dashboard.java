@@ -52,7 +52,6 @@ import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.RGBWWColorPickerDialog;
 import nl.hnogames.domoticz.ui.ScheduledTemperatureDialog;
 import nl.hnogames.domoticz.ui.SecurityPanelDialog;
-import nl.hnogames.domoticz.ui.SunriseInfoDialog;
 import nl.hnogames.domoticz.ui.TemperatureDialog;
 import nl.hnogames.domoticz.ui.WWColorPickerDialog;
 import nl.hnogames.domoticz.utils.CameraUtil;
@@ -282,7 +281,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 StaticHelper.getDomoticz(mContext).getSunRise(new SunRiseReceiver() {
                     @Override
                     public void onReceive(SunRiseInfo mSunRiseInfo) {
-                        setClockLayout(mSunRiseInfo);
                         setSunChip(mSunRiseInfo);
                     }
 
@@ -392,17 +390,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             infoDialog.onDismissListener((isChanged, isFavorite) -> {
                 if (isChanged)
                     changeFavorite(mSwitch, isFavorite);
-            });
-        } else if (idx == -9999) {
-            StaticHelper.getDomoticz(mContext).getSunRise(new SunRiseReceiver() {
-                @Override
-                public void onReceive(SunRiseInfo mSunRiseInfo) {
-                    (new SunriseInfoDialog(mContext, mSunRiseInfo)).show();
-                }
-
-                @Override
-                public void onError(Exception error) {
-                }
             });
         }
     }

@@ -31,7 +31,6 @@
     <string name="button_state_night">Night light</string>
     <string name="sunrise">Ανατολή ηλίου</string>
     <string name="sunset">Δύση ηλίου</string>
-    <string name="now">Τώρα</string>
     <string name="astrTwilightStart">Astronomical twilight start</string>
     <string name="astrTwilightEnd">Astronomical twilight end</string>
     <string name="civTwilightStart">Civil twilight start</string>
@@ -338,7 +337,6 @@
     <string name="category_debug">Debugging</string>
     <string name="category_export">Export/Import Settings</string>
     <string name="category_theme">Theme</string>
-    <string name="category_clock">Clock</string>
     <string name="category_nfc">NFC Connections</string>
     <string name="category_startup_security">Security</string>
     <string name="category_account">Accounts</string>

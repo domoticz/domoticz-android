@@ -31,7 +31,6 @@
     <string name="button_state_night">Nachtverlichting</string>
     <string name="sunrise">Zonsopkomst</string>
     <string name="sunset">Zonsondergang</string>
-    <string name="now">Nu</string>
     <string name="astrTwilightStart">Astronomische schemering begint</string>
     <string name="astrTwilightEnd">Astronomische schemering eindigt</string>
     <string name="civTwilightStart">Civiele schemering begint</string>
@@ -398,7 +397,6 @@
     <string name="category_debug">Foutopsporing</string>
     <string name="category_export">Instellingen beheren</string>
     <string name="category_theme">Thema</string>
-    <string name="category_clock">Klok</string>
     <string name="category_nfc">NFC verbindingen</string>
     <string name="category_startup_security">Beveiliging</string>
     <string name="category_account">Accounts</string>

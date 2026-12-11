@@ -160,7 +160,7 @@ public class SharedPrefUtil {
     }
 
     public boolean addClockToDashboard() {
-        return prefs.getBoolean(PREF_DASHBOARD_CLOCK, false);
+        return prefs.getBoolean(PREF_DASHBOARD_CLOCK, true);
     }
 
     public boolean addCameraToDashboard() {

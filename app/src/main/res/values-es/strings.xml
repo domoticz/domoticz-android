@@ -31,7 +31,6 @@
     <string name="button_state_night">Luz nocturna</string>
     <string name="sunrise">Amanecer</string>
     <string name="sunset">Anochecer</string>
-    <string name="now">Ahora</string>
     <string name="astrTwilightStart">Amanecer astronómico</string>
     <string name="astrTwilightEnd">Anochecer astronómico</string>
     <string name="civTwilightStart">Amanecer civil</string>
@@ -398,7 +397,6 @@
     <string name="category_debug">Depuración</string>
     <string name="category_export">Exportar/importar preferencias</string>
     <string name="category_theme">Tema</string>
-    <string name="category_clock">Reloj</string>
     <string name="category_nfc">Conexiones NFC</string>
     <string name="category_startup_security">Seguridad</string>
     <string name="category_account">Cuentas</string>

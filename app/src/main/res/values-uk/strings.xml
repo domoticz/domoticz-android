@@ -31,7 +31,6 @@
     <string name="button_state_night">Нічне освітлення</string>
     <string name="sunrise">Схід сонця</string>
     <string name="sunset">Захід сонця</string>
-    <string name="now">Зараз</string>
     <string name="astrTwilightStart">Астрономічні сутінки починаються</string>
     <string name="astrTwilightEnd">Астрономічні сутінки закінчуються</string>
     <string name="civTwilightStart">Початок цивільних сутінків</string>
@@ -340,7 +339,6 @@
     <string name="category_debug">Налагодження</string>
     <string name="category_export">Експорт/імпорт параметрів</string>
     <string name="category_theme">Тема оформлення</string>
-    <string name="category_clock">Годинник</string>
     <string name="category_nfc">NFC підключення</string>
     <string name="category_startup_security">Безпека</string>
     <string name="category_account">Облікові записи</string>

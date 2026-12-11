@@ -31,7 +31,6 @@
     <string name="button_state_night">Night light</string>
     <string name="sunrise">Sunrise</string>
     <string name="sunset">Sunset</string>
-    <string name="now">Now</string>
     <string name="astrTwilightStart">Astronomical twilight start</string>
     <string name="astrTwilightEnd">Astronomical twilight end</string>
     <string name="civTwilightStart">Civil twilight start</string>
@@ -338,7 +337,6 @@
     <string name="category_debug">Feilsøking</string>
     <string name="category_export">Eksportere/importere innstillinger</string>
     <string name="category_theme">Tema</string>
-    <string name="category_clock">Clock</string>
     <string name="category_nfc">NFC tilkoblinger</string>
     <string name="category_startup_security">Sikkerhet</string>
     <string name="category_account">Kontoer</string>

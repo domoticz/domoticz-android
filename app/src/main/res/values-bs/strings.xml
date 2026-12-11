@@ -31,7 +31,6 @@
     <string name="button_state_night">Noćno svjetlo</string>
     <string name="sunrise">Zora</string>
     <string name="sunset">Sumrak</string>
-    <string name="now">Sada</string>
     <string name="astrTwilightStart">Početak astronomskog sumraka</string>
     <string name="astrTwilightEnd">Završetak astronomskog sumraka</string>
     <string name="civTwilightStart">Početak sumraka</string>
@@ -340,7 +339,6 @@
     <string name="category_debug">Otklanjanje grešaka</string>
     <string name="category_export">Postavke izvoza/uvoza</string>
     <string name="category_theme">Tema</string>
-    <string name="category_clock">Sat</string>
     <string name="category_nfc">NFC povezivanja</string>
     <string name="category_startup_security">Sigurnost</string>
     <string name="category_account">Računi</string>

@@ -31,7 +31,6 @@
     <string name="button_state_night">Éclairage nocturne</string>
     <string name="sunrise">Lever du soleil</string>
     <string name="sunset">Coucher du soleil</string>
-    <string name="now">Maintenant</string>
     <string name="astrTwilightStart">Début du crépuscule astronomique</string>
     <string name="astrTwilightEnd">Fin du crépuscule astronomique</string>
     <string name="civTwilightStart">Début du crépuscule civil</string>
@@ -398,7 +397,6 @@
     <string name="category_debug">Debuggage</string>
     <string name="category_export">Export/Import des paramètres</string>
     <string name="category_theme">Thème</string>
-    <string name="category_clock">Horloge</string>
     <string name="category_nfc">Associations NFC</string>
     <string name="category_startup_security">Sécurité </string>
     <string name="category_account">Comptes</string>

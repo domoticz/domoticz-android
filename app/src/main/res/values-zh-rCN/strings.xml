@@ -31,7 +31,6 @@
     <string name="button_state_night">夜灯</string>
     <string name="sunrise">日出</string>
     <string name="sunset">Sunset</string>
-    <string name="now">Now</string>
     <string name="astrTwilightStart">Astronomical twilight start</string>
     <string name="astrTwilightEnd">Astronomical twilight end</string>
     <string name="civTwilightStart">Civil twilight start</string>
@@ -337,7 +336,6 @@
     <string name="category_debug">调试</string>
     <string name="category_export">导入/导出设置</string>
     <string name="category_theme">主题</string>
-    <string name="category_clock">Clock</string>
     <string name="category_nfc">NFC连接</string>
     <string name="category_startup_security">安全</string>
     <string name="category_account">账户</string>

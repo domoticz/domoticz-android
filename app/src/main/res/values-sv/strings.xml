@@ -31,7 +31,6 @@
     <string name="button_state_night">Nattljus</string>
     <string name="sunrise">Soluppgång</string>
     <string name="sunset">Solnedgång</string>
-    <string name="now">Nu</string>
     <string name="astrTwilightStart">Astronomisk skymning börjar</string>
     <string name="astrTwilightEnd">Astronomisk skymningen slutar</string>
     <string name="civTwilightStart">Borgerlig skymning startar</string>
@@ -338,7 +337,6 @@
     <string name="category_debug">Felsökning</string>
     <string name="category_export">Exportera/importera inställningar</string>
     <string name="category_theme">Tema</string>
-    <string name="category_clock">Klocka</string>
     <string name="category_nfc">NFC-anslutningar</string>
     <string name="category_startup_security">Säkerhet</string>
     <string name="category_account">Konton</string>

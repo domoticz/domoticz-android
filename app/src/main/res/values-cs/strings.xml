@@ -31,7 +31,6 @@
     <string name="button_state_night">Noční světlo</string>
     <string name="sunrise">Východ slunce</string>
     <string name="sunset">Západ slunce</string>
-    <string name="now">Nyní</string>
     <string name="astrTwilightStart">Počátek astronomického soumraku</string>
     <string name="astrTwilightEnd">Konec astronomického soumraku</string>
     <string name="civTwilightStart">Počátek občanského soumraku</string>
@@ -340,7 +339,6 @@
     <string name="category_debug">Ladění</string>
     <string name="category_export">Export/Import nastavení</string>
     <string name="category_theme">Téma</string>
-    <string name="category_clock">Hodiny</string>
     <string name="category_nfc">NFC připojení</string>
     <string name="category_startup_security">Zabezpečení</string>
     <string name="category_account">Účty</string>

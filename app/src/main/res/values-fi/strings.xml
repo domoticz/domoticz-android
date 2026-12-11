@@ -31,7 +31,6 @@
     <string name="button_state_night">Night light</string>
     <string name="sunrise">Sunrise</string>
     <string name="sunset">Sunset</string>
-    <string name="now">Now</string>
     <string name="astrTwilightStart">Astronomical twilight start</string>
     <string name="astrTwilightEnd">Astronomical twilight end</string>
     <string name="civTwilightStart">Civil twilight start</string>
@@ -365,7 +364,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="category_debug">Virheenkorjaus</string>
     <string name="category_export">Vie-/ tuo asetuksia</string>
     <string name="category_theme">Teema</string>
-    <string name="category_clock">Clock</string>
     <string name="category_nfc">NFC</string>
     <string name="category_startup_security">Turvallisuus</string>
     <string name="category_account">Tilit</string>
