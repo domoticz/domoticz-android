@@ -283,12 +283,15 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                     @Override
                     public void onReceive(SunRiseInfo mSunRiseInfo) {
                         setClockLayout(mSunRiseInfo);
+                        setSunChip(mSunRiseInfo);
                     }
 
                     @Override
                     public void onError(Exception error) {
                     }
                 });
+            } else {
+                hideSunChip();
             }
         }
     }

@@ -65,6 +65,11 @@
     <string name="sunrise">Sunrise</string>
     <string name="sunset">Sunset</string>
     <string name="now">Now</string>
+    <string name="sun_times_title">Sun and twilight</string>
+    <string name="sun_day_length">Day length</string>
+    <string name="sun_hours_minutes">%1$d h %2$02d min</string>
+    <string name="sun_chip_sunrise">Sunrise %1$s</string>
+    <string name="sun_chip_description">Sunrise %1$s, sunset %2$s</string>
     <string name="astrTwilightStart">Astronomical twilight start</string>
     <string name="astrTwilightEnd">Astronomical twilight end</string>
     <string name="civTwilightStart">Civil twilight start</string>

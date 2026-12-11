@@ -25,6 +25,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
@@ -36,6 +37,9 @@ import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.ui.Backdrop.BackdropContainer;
+import nl.hnogames.domoticz.ui.sun.SunChipBinder;
+import nl.hnogames.domoticz.ui.sun.SunChipState;
+import nl.hnogames.domoticz.ui.sun.SunTimesSheet;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.utils.ViewUtils;
@@ -64,6 +68,7 @@ public class DomoticzDashboardFragment extends Fragment {
     public boolean isAutoRefresh = false;
     public GridLayoutManager mLayoutManager;
     public LinearLayout headerLayout;
+    private SunChipState sunChipState;
     private DomoticzFragmentListener listener;
     private String fragmentName;
     private TextView debugText;
@@ -217,6 +222,42 @@ public class DomoticzDashboardFragment extends Fragment {
             planList.setLayoutManager(layoutManager);
         } catch (Exception ignored) {
         }
+    }
+
+    /** Keeps the sun times of this fetch and shows them in the header chip. */
+    public void setSunChip(SunRiseInfo sunriseInfo) {
+        sunChipState = sunriseInfo == null ? null : SunChipState.from(sunriseInfo);
+        refreshSunChip();
+    }
+
+    /** Rebinds the chip from the last fetch; "now" is the server time plus the time since that fetch. */
+    public void refreshSunChip() {
+        if (root == null) return;
+        Chip chip = root.findViewById(R.id.sunChip);
+        if (chip == null) return;
+        if (sunChipState == null || mSharedPrefs == null || !mSharedPrefs.addClockToDashboard()) {
+            chip.setVisibility(View.GONE);
+            return;
+        }
+        SunChipBinder.bind(chip, sunChipState);
+        chip.setOnClickListener(v -> {
+            if (sunChipState == null || !isAdded()) return;
+            androidx.fragment.app.FragmentManager fm = getChildFragmentManager();
+            if (fm.findFragmentByTag(SunTimesSheet.TAG) == null)
+                SunTimesSheet.Companion.newInstance(sunChipState.getTimes(), sunChipState.nowMin()).show(fm, SunTimesSheet.TAG);
+        });
+    }
+
+    /** The sun chip is not wanted on this screen (other sort or a plan). */
+    public void hideSunChip() {
+        sunChipState = null;
+        refreshSunChip();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        refreshSunChip();
     }
 
     public void setClockLayout(SunRiseInfo sunriseInfo) {
