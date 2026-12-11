@@ -367,9 +367,6 @@
     <string name="switch_buttons_title">Interruptor</string>
     <string name="switch_buttons_on">Mostrar interruptor com Botão alternado ligar/desligar</string>
     <string name="switch_buttons_off">Mostrar interruptores com botões de ligar/desligar</string>
-    <string name="dashboard_list_title">Grelha do painel de entrada</string>
-    <string name="show_dashboard_list_on">Mostrar painel de entrada como lista</string>
-    <string name="show_dashboard_list_off">Mostrar painel de entrada com grelha</string>
     <string name="dashboard_clock">Relógio</string>
     <string name="show_dashboard_clock">Mostrar um relógio no cabeçalho</string>
     <string name="dashboard_plans">Plans</string>

@@ -427,9 +427,6 @@
     <string name="switch_buttons_title">Interruttori</string>
     <string name="switch_buttons_on">Visualizza interruttori on/off</string>
     <string name="switch_buttons_off">Visualizza pulsanti on/off</string>
-    <string name="dashboard_list_title">Griglia pagina principale</string>
-    <string name="show_dashboard_list_on">Visualizza la pagina principale cole lista</string>
-    <string name="show_dashboard_list_off">Visualizza la pagina principale come griglia</string>
     <string name="dashboard_clock">Orologio</string>
     <string name="show_dashboard_clock">Mostra un orologio sulla dashboard</string>
     <string name="dashboard_plans">Plans</string>

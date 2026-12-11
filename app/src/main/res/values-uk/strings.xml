@@ -369,9 +369,6 @@
     <string name="switch_buttons_title">Перемикачі</string>
     <string name="switch_buttons_on">Показати комутатори зі перемикач вкл/викл</string>
     <string name="switch_buttons_off">Показати комутатори зі кнопки включення/вимикання</string>
-    <string name="dashboard_list_title">Елементи на головній сторінці у вигляді сітки</string>
-    <string name="show_dashboard_list_on">Елементи на головній сторінці у вигляді списку</string>
-    <string name="show_dashboard_list_off">Показувати елементи на головній сторінці у вигляді сітки</string>
     <string name="dashboard_clock">Годинник</string>
     <string name="show_dashboard_clock">Відображати годинник на панелі приладів</string>
     <string name="dashboard_plans">Plans</string>

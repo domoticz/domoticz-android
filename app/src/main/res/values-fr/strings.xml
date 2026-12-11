@@ -427,9 +427,6 @@
     <string name="switch_buttons_title">Interrupteurs</string>
     <string name="switch_buttons_on">Afficher les interrupteurs avec les interrupteurs On / Off</string>
     <string name="switch_buttons_off">Afficher les interrupteurs avec les boutons On / Off</string>
-    <string name="dashboard_list_title">Tableau de bord | Grille</string>
-    <string name="show_dashboard_list_on">Voir la tableau de bord en tant que liste</string>
-    <string name="show_dashboard_list_off">Voir la tableau de bord comme une grille</string>
     <string name="dashboard_clock">Horloge</string>
     <string name="show_dashboard_clock">Afficher une horloge sur le tableau de bord</string>
     <string name="dashboard_plans">Plans</string>

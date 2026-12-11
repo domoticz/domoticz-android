@@ -369,9 +369,6 @@
     <string name="switch_buttons_title">Prekidači</string>
     <string name="switch_buttons_on">Prikaži prekidače sa uključi/isključi prekidačima</string>
     <string name="switch_buttons_off">Prikaži prekidače sa uključi/isključi dugmadima</string>
-    <string name="dashboard_list_title">Mreža ploča</string>
-    <string name="show_dashboard_list_on">Prikaži ploče u listi</string>
-    <string name="show_dashboard_list_off">Prikaži ploče u mreži</string>
     <string name="dashboard_clock">Sat</string>
     <string name="show_dashboard_clock">Prikažite sat na kontrolnoj ploči</string>
     <string name="dashboard_plans">Planovi</string>

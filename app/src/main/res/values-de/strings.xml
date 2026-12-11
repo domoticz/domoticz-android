@@ -427,9 +427,6 @@
     <string name="switch_buttons_title">Schalter</string>
     <string name="switch_buttons_on">Zeige Schalter mit Ein-/Ausschalter</string>
     <string name="switch_buttons_off">Zeige Schalter mit Ein-/Aus Taste</string>
-    <string name="dashboard_list_title">Dashboard-Raster</string>
-    <string name="show_dashboard_list_on">Dashboard als Liste anzeigen</string>
-    <string name="show_dashboard_list_off">Dashboard als Raster anzeigen</string>
     <string name="dashboard_clock">Uhr</string>
     <string name="show_dashboard_clock">Uhr im Dashboard anzeigen</string>
     <string name="dashboard_plans">Plans</string>

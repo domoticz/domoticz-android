@@ -367,9 +367,6 @@
     <string name="switch_buttons_title">Brytere</string>
     <string name="switch_buttons_on">Vis brytere med av/på-bryter</string>
     <string name="switch_buttons_off">Vis brytere med på/av knapper</string>
-    <string name="dashboard_list_title">Instrumentpanel rutenett</string>
-    <string name="show_dashboard_list_on">Vis Instrumentpanel som liste</string>
-    <string name="show_dashboard_list_off">Vis Instrumentpanel som rutenett</string>
     <string name="dashboard_clock">Clock</string>
     <string name="show_dashboard_clock">Show a clock on the dashboard</string>
     <string name="dashboard_plans">Plans</string>

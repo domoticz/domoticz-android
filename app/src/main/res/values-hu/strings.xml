@@ -367,9 +367,6 @@
     <string name="switch_buttons_title">Kapcsolók</string>
     <string name="switch_buttons_on">KI/BE kapcsolók mutatása</string>
     <string name="switch_buttons_off">KI/BE gombú kapcsolók mutatása</string>
-    <string name="dashboard_list_title">Kezdőlap rács</string>
-    <string name="show_dashboard_list_on">Kezdőlap megjelenítése listaként</string>
-    <string name="show_dashboard_list_off">Kezdőlap megjelenítése rácsként</string>
     <string name="dashboard_clock">óra</string>
     <string name="show_dashboard_clock">óra megjelenítése a vezérlő pulton</string>
     <string name="dashboard_plans">Plans</string>

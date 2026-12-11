@@ -224,7 +224,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         // Dashboard settings
         SwitchPreference ClockPreference = findPreference("dashboardShowClock");
         SwitchPreference PlansPreference = findPreference("dashboardShowPlans");
-        SwitchPreference dashboardAsListProperty = findPreference("dashboardAsList2");
 
         // Notification settings
         Preference openNotificationSettings = findPreference("openNotificationSettings");
@@ -330,10 +329,9 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         // Dashboard settings
         ClockPreference.setVisible(UsefulBits.isEmpty(filter) || ClockPreference.getTitle().toString().toLowerCase().contains(filter) || (ClockPreference.getSummary() != null && ClockPreference.getSummary().toString().toLowerCase().contains(filter)));
-        dashboardAsListProperty.setVisible(UsefulBits.isEmpty(filter) || dashboardAsListProperty.getTitle().toString().toLowerCase().contains(filter) || (dashboardAsListProperty.getSummary() != null && dashboardAsListProperty.getSummary().toString().toLowerCase().contains(filter)));
         PlansPreference.setVisible(UsefulBits.isEmpty(filter) || PlansPreference.getTitle().toString().toLowerCase().contains(filter) || (PlansPreference.getSummary() != null && PlansPreference.getSummary().toString().toLowerCase().contains(filter)));
         CameraPreference.setVisible(UsefulBits.isEmpty(filter) || CameraPreference.getTitle().toString().toLowerCase().contains(filter) || (CameraPreference.getSummary() != null && CameraPreference.getSummary().toString().toLowerCase().contains(filter)));
-        dashboard_category.setVisible(ClockPreference.isVisible() || dashboardAsListProperty.isVisible() || CameraPreference.isVisible() || PlansPreference.isVisible());
+        dashboard_category.setVisible(ClockPreference.isVisible() || CameraPreference.isVisible() || PlansPreference.isVisible());
 
         // Notification settings
         openNotificationSettings.setVisible(UsefulBits.isEmpty(filter) || openNotificationSettings.getTitle().toString().toLowerCase().contains(filter) || (openNotificationSettings.getSummary() != null && openNotificationSettings.getSummary().toString().toLowerCase().contains(filter)));

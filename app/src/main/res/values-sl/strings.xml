@@ -369,9 +369,6 @@
     <string name="switch_buttons_title">Stikala</string>
     <string name="switch_buttons_on">Pokaži stikala z on/off stikali</string>
     <string name="switch_buttons_off">Pokaži stikala z on/off gumbi</string>
-    <string name="dashboard_list_title">Mreža na nadzorni plošči</string>
-    <string name="show_dashboard_list_on">Pokaži nadzorno ploščo kot seznam</string>
-    <string name="show_dashboard_list_off">Pokaži nadzorno ploščo kot mrežo</string>
     <string name="dashboard_clock">Clock</string>
     <string name="show_dashboard_clock">Show a clock on the dashboard</string>
     <string name="dashboard_plans">Plans</string>

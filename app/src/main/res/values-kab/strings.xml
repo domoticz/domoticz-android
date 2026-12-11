@@ -367,9 +367,6 @@
     <string name="switch_buttons_title">Isenfalen</string>
     <string name="switch_buttons_on">Beqqeḍ isenfalen s usnegzi askar/aḥbas </string>
     <string name="switch_buttons_off">Beqqeḍ isnegziyen s taqefalt askar/aḥbas </string>
-    <string name="dashboard_list_title">Iẓiki n tafelwit wenẓad</string>
-    <string name="show_dashboard_list_on">Beqqeḍ tafelwit n wenẓad d tabdart</string>
-    <string name="show_dashboard_list_off">Beqqeḍ tafelwit n wenẓad d iẓiki</string>
     <string name="dashboard_clock">Clock</string>
     <string name="show_dashboard_clock">Show a clock on the dashboard</string>
     <string name="dashboard_plans">Plans</string>

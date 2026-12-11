@@ -369,9 +369,6 @@
     <string name="switch_buttons_title">Prepínače</string>
     <string name="switch_buttons_on">Zobraziť prepínače s on/off prepínačom</string>
     <string name="switch_buttons_off">Zobraziť prepínače s on/off tlačidlom</string>
-    <string name="dashboard_list_title">Zobrazenie hlavného panela</string>
-    <string name="show_dashboard_list_on">Zobraziť hlavný panel ako zoznam</string>
-    <string name="show_dashboard_list_off">Zobraziť hlavný panel ako mriežku</string>
     <string name="dashboard_clock">Clock</string>
     <string name="show_dashboard_clock">Show a clock on the dashboard</string>
     <string name="dashboard_plans">Plans</string>

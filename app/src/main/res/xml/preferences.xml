@@ -109,12 +109,6 @@
             android:title="@string/dashboard_plans" />
         <SwitchPreference
             android:defaultValue="false"
-            android:key="dashboardAsList2"
-            android:summaryOn="@string/show_dashboard_list_on"
-            android:summaryOff="@string/show_dashboard_list_off"
-            android:title="@string/dashboard_list_title" />
-        <SwitchPreference
-            android:defaultValue="false"
             android:key="dashboardShowCamera"
             android:summaryOff="@string/show_dashboard_camera"
             android:summaryOn="@string/show_dashboard_camera"

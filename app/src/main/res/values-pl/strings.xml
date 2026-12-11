@@ -369,9 +369,6 @@
     <string name="switch_buttons_title">Przełączniki</string>
     <string name="switch_buttons_on">Pokaż przełączniki z jednym suwakiem włącz/wyłącz</string>
     <string name="switch_buttons_off">Pokaż przełączniki z przyciskami włącz i wyłącz</string>
-    <string name="dashboard_list_title">Siatka pulpitu</string>
-    <string name="show_dashboard_list_on">Pokaż pulpit jako listę</string>
-    <string name="show_dashboard_list_off">Pokaż pulpit jako siatkę</string>
     <string name="dashboard_clock">Clock</string>
     <string name="show_dashboard_clock">Show a clock on the dashboard</string>
     <string name="dashboard_plans">Plans</string>
