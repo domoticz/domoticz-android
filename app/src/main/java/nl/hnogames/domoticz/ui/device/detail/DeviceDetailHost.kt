@@ -25,4 +25,10 @@ interface DeviceDetailHost {
     fun onDetailIntent(key: DeviceKey, intent: DetailIntent)
 
     fun detailObservers(): DetailObservers
+
+    /**
+     * True on a page that only lists favourites (the Dashboard): the sheet closes when its device stops being one,
+     * see [DetailStates.of].
+     */
+    fun detailClosesWhenUnfavorited(): Boolean
 }

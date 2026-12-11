@@ -29,10 +29,12 @@ import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.ui.device.DeviceKey;
+import nl.hnogames.domoticz.ui.device.KeySource;
 import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
 import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
 import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
+import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.ScenesClickListener;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.SceneInfoDialog;
@@ -94,6 +96,16 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
     @Override
     public DetailObservers detailObservers() {
         return detailObservers;
+    }
+
+    @Override
+    public boolean detailClosesWhenUnfavorited() {
+        return false;
+    }
+
+    @Override
+    public void onDetailsRequested(int idx) {
+        DeviceDetailSheet.show(this, new DeviceKey(KeySource.SCENE, idx));
     }
 
     // endregion

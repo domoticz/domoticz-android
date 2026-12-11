@@ -40,6 +40,7 @@ import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
 import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
 import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
+import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.ui.DeviceDetailDialogs;
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
@@ -105,6 +106,17 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     @Override
     public DetailObservers detailObservers() {
         return detailObservers;
+    }
+
+    @Override
+    public boolean detailClosesWhenUnfavorited() {
+        return false;
+    }
+
+    @Override
+    public void onDetailsRequested(DevicesInfo device) {
+        if (device != null)
+            DeviceDetailSheet.show(this, DeviceCardModels.keyOf(device));
     }
 
     // endregion
