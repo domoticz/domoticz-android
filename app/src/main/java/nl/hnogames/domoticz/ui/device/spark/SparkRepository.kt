@@ -165,7 +165,7 @@ class SparkRepository(
         synchronized(lock) {
             if ((ownerGen[ticket.owner] ?: 0) != ticket.owned || allGen != ticket.all) return
             val job = jobs.getOrPut(key) { Job(key).also { queue.add(it) } }
-            job.waiters.add(Waiter(ticket.owner, cb))
+            if (job.waiters.none { it.owner === ticket.owner }) job.waiters.add(Waiter(ticket.owner, cb))
             pump(toStart)
         }
         toStart.forEach { fetch(it) }

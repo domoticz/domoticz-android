@@ -24,6 +24,7 @@ import com.squareup.picasso.RequestCreator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.function.BooleanSupplier;
 import java.util.LinkedHashMap;
 import java.util.List;
 
@@ -146,6 +147,21 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         this.models = DeviceCardModels.build(sortedData, mapper);
         for (DevicesInfo device : sortedData)
             updateLiveValue(device);
+        // attached cards whose series is past its TTL ask again (no-op while nothing is attached)
+        sparkLoader.refresh(true);
+    }
+
+    /**
+     * Sets when the sparklines may be requested: the owning fragment is resumed and is the visible page (a ViewPager
+     * neighbour keeps its views attached but is not visible). Call {@link #refreshSparks} when it becomes true.
+     */
+    public void setSparkVisibleGate(BooleanSupplier gate) {
+        sparkLoader.setVisibleGate(gate == null ? null : gate::getAsBoolean);
+    }
+
+    /** Asks again for the sparklines of the attached cards, after the list became visible. */
+    public void refreshSparks() {
+        sparkLoader.refresh(false);
     }
 
     /**

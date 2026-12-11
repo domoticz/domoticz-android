@@ -107,4 +107,35 @@ class SparkMathTest {
         assertEquals(s, SparkMath.appendLive(s, Float.NaN, 60 * 60_000L))
         assertEquals(emptyList<SparkPoint>(), SparkMath.appendLive(emptyList(), 3f, 60 * 60_000L))
     }
+
+    @Test
+    fun aSinglePointSeriesIsKeptByDownsampleAndIsFlat() {
+        val one = listOf(pt(0, 5f))
+        assertEquals(one, SparkMath.downsample(one))
+        assertEquals(Trend.FLAT, SparkMath.trendOf(one))
+        assertEquals(Pair(4f, 6f), SparkMath.bounds(one))
+        assertEquals(null, SparkMath.bounds(emptyList()))
+    }
+
+    @Test
+    fun anAllEqualSeriesGetsARangeAroundTheValueAndIsFlat() {
+        val s = listOf(pt(0, 7f), pt(30, 7f), pt(60, 7f))
+        assertEquals(Pair(6f, 8f), SparkMath.bounds(s))
+        assertEquals(Trend.FLAT, SparkMath.trendOf(s))
+    }
+
+    @Test
+    fun nanAndInfiniteValuesNeverReachTheDrawing() {
+        val rows = listOf(
+            raw("2024-03-01 10:00", "te" to "NaN"),
+            raw("2024-03-01 10:30", "te" to "Infinity"),
+            raw("2024-03-01 11:00", "te" to "12.5"),
+        )
+        assertEquals(listOf(12.5f), SparkMath.parse(rows, "temp").map { it.v })
+        val mixed = listOf(pt(0, 1f), pt(10, Float.NaN), pt(20, 3f), pt(30, Float.POSITIVE_INFINITY))
+        assertEquals(listOf(1f, 3f), SparkMath.finite(mixed).map { it.v })
+        assertEquals(Pair(1f, 3f), SparkMath.bounds(SparkMath.finite(mixed)))
+        val clean = listOf(pt(0, 1f))
+        assertTrue(SparkMath.finite(clean) === clean)
+    }
 }

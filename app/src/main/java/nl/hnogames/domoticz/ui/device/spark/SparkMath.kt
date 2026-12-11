@@ -133,6 +133,25 @@ object SparkMath {
         return series + SparkPoint(nowMs, value)
     }
 
+    /** [series] without points whose value is NaN or infinite (a bad value would poison the range of the drawing). */
+    fun finite(series: List<SparkPoint>): List<SparkPoint> =
+        if (series.all { it.v.isFinite() }) series else series.filter { it.v.isFinite() }
+
+    /**
+     * The value range to draw [series] in as (low, high): the min and max, or the value minus and plus 1 when all values
+     * are equal, so a flat series is drawn in the middle. Null for an empty series. Expects finite values, see [finite].
+     */
+    fun bounds(series: List<SparkPoint>): Pair<Float, Float>? {
+        if (series.isEmpty()) return null
+        var lo = series[0].v
+        var hi = lo
+        for (p in series) {
+            if (p.v < lo) lo = p.v
+            if (p.v > hi) hi = p.v
+        }
+        return if (hi - lo < 1e-6f) Pair(lo - 1f, hi + 1f) else Pair(lo, hi)
+    }
+
     /** "18.2" style text of a value for the content description. */
     fun format(v: Float): String =
         if (v == Math.rint(v.toDouble()).toFloat() && Math.abs(v) < 1e6f) v.toInt().toString()

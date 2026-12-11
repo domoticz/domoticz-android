@@ -206,6 +206,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 if (adapter == null) {
                     final switchesClickListener listener = this;
                     adapter = new SwitchesAdapter(mContext, getServerUtil(), AddAdsDevice(supportedSwitches), listener);
+                    adapter.setSparkVisibleGate(() -> isResumed() && getUserVisibleHint());
                     gridView.setAdapter(adapter);
                 } else {
                     adapter.setData(AddAdsDevice(supportedSwitches));
@@ -1024,6 +1025,21 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 }
             });
         }
+    }
+
+    @Override
+    public void setUserVisibleHint(boolean isVisibleToUser) {
+        super.setUserVisibleHint(isVisibleToUser);
+        // a ViewPager page that becomes the current one: its sparklines were held back while it was a neighbour
+        if (isVisibleToUser && adapter != null)
+            adapter.refreshSparks();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (adapter != null)
+            adapter.refreshSparks();
     }
 
     @Override

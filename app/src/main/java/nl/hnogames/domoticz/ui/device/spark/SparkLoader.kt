@@ -1,12 +1,16 @@
 package nl.hnogames.domoticz.ui.device.spark
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.recyclerview.widget.RecyclerView
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.cache.JsonCacheManager
+import nl.hnogames.domoticz.utils.SerializableManager
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.ui.device.SparkKey
 import nl.hnogames.domoticzapi.Containers.GraphPointInfo
@@ -32,13 +36,40 @@ class SparkLoader(context: Context, private val serverKey: String) {
     private val handler = Handler(Looper.getMainLooper())
     private val pending = LinkedHashMap<Any, Pending>()
     private val live = HashMap<SparkKey, Float>()
-    private val owners = HashSet<Any>()
+    // the holders that asked and are still attached: re-requested when the app returns or the data is stale
+    private val attached = LinkedHashMap<Any, Pending>()
+    private var startedActivities = 0
     private var idle = true
     private var destroyed = false
     private val flushTask = Runnable { flush() }
 
+    /**
+     * Whether the list is on screen: false while its page is a ViewPager neighbour or the fragment is paused. While it
+     * is false nothing is requested; the owner calls [refresh] when the list becomes visible again.
+     */
+    @Volatile
+    var visibleGate: (() -> Boolean)? = null
+
+    private val activityCallbacks = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) {
+            // the app returns to the foreground: the cards that are attached ask again
+            if (startedActivities++ == 0 && !destroyed) handler.post { refresh(false) }
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            if (startedActivities > 0) startedActivities--
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+        override fun onActivityDestroyed(activity: Activity) {}
+    }
+
     init {
         pruneOnce(app)
+        (app as? Application)?.registerActivityLifecycleCallbacks(activityCallbacks)
     }
 
     /** The scroll listener of the list; install it with [RecyclerView.addOnScrollListener]. */
@@ -68,18 +99,41 @@ class SparkLoader(context: Context, private val serverKey: String) {
     /** Loads the sparkline of [key] into [view] for [owner] (the card holder), after the list is idle. */
     fun request(owner: Any, view: SparklineView, key: SparkKey) {
         if (destroyed) return
+        // an earlier request of this holder (for another device) must not deliver into the reused view
+        repo.cancel(owner)
         show(view, key)
-        pending[owner] = Pending(view, key)
-        owners.add(owner)
-        if (idle) {
-            handler.removeCallbacks(flushTask)
-            handler.postDelayed(flushTask, IDLE_DELAY_MS)
+        val p = Pending(view, key)
+        pending[owner] = p
+        attached[owner] = p
+        scheduleFlush()
+    }
+
+    /**
+     * Asks again for the attached cards: all of them ([staleOnly] false, the app came back) or only those whose series
+     * in memory is past its TTL (the list was refreshed). The repository shares fetches and skips fresh data.
+     */
+    fun refresh(staleOnly: Boolean) {
+        if (destroyed) return
+        for ((owner, p) in attached) {
+            if (pending.containsKey(owner)) continue
+            if (staleOnly) {
+                val known = repo.peek(requestKey(p.key)) ?: continue
+                if (!SparkPolicy.shouldRefetch(p.key.sensor, known.ageMs, true, true, false)) continue
+            }
+            pending[owner] = p
         }
+        if (pending.isNotEmpty()) scheduleFlush()
+    }
+
+    private fun scheduleFlush() {
+        if (!idle) return
+        handler.removeCallbacks(flushTask)
+        handler.postDelayed(flushTask, IDLE_DELAY_MS)
     }
 
     fun cancel(owner: Any) {
         pending.remove(owner)
-        owners.remove(owner)
+        attached.remove(owner)
         repo.cancel(owner)
     }
 
@@ -88,12 +142,14 @@ class SparkLoader(context: Context, private val serverKey: String) {
         handler.removeCallbacks(flushTask)
         pending.clear()
         // the repository is shared with the other lists: only the work of this list's owners is dropped
-        owners.forEach { repo.cancel(it) }
-        owners.clear()
+        attached.keys.forEach { repo.cancel(it) }
+        attached.clear()
+        (app as? Application)?.unregisterActivityLifecycleCallbacks(activityCallbacks)
     }
 
     private fun flush() {
         if (destroyed || !idle) return
+        if (visibleGate?.invoke() == false) return // the requests stay queued until refresh()
         val work = ArrayList(pending.entries)
         pending.clear()
         for ((owner, p) in work) {
@@ -132,7 +188,7 @@ class SparkLoader(context: Context, private val serverKey: String) {
             val main = Handler(Looper.getMainLooper())
             return SparkRepository(
                 clock = { System.currentTimeMillis() },
-                fetcher = DomoticzFetcher(app),
+                fetcher = DomoticzFetcher(app, io),
                 store = RoomStore(app),
                 env = AndroidEnvironment(app),
                 io = io,
@@ -155,18 +211,41 @@ class SparkLoader(context: Context, private val serverKey: String) {
         }
     }
 
-    /** The graph call of the last 24 hours: `Domoticz.getGraphData(idx, "day", sensor)`. */
-    private class DomoticzFetcher(private val app: Context) : Fetcher {
-        override fun fetch(key: SparkRequestKey, onResult: (FetchOutcome) -> Unit) {
-            StaticHelper.getDomoticz(app).getGraphData(key.idx, "day", key.sensor, object : GraphDataReceiver {
-                override fun onReceive(mGraphList: java.util.ArrayList<GraphPointInfo>?) {
-                    onResult(FetchOutcome.Rows(mGraphList.orEmpty().map { raw(it) }))
-                }
+    /**
+     * The graph call of the last 24 hours: `Domoticz.getGraphData(idx, "day", sensor)`. The call is made on the main
+     * thread (Volley and [StaticHelper] expect that); the rows are turned into field maps on [io].
+     */
+    private class DomoticzFetcher(private val app: Context, private val io: Executor) : Fetcher {
+        private val main = Handler(Looper.getMainLooper())
 
-                override fun onError(error: Exception?) {
-                    onResult(FetchOutcome.Failed(error is NullPointerException))
+        override fun fetch(key: SparkRequestKey, onResult: (FetchOutcome) -> Unit) {
+            main.post {
+                try {
+                    // the active server may have changed since the card asked: do not read another server's graph
+                    if (StaticHelper.getServerUtil(app).activeServer.serverUniqueId != key.serverKey) {
+                        onResult(FetchOutcome.Dropped)
+                        return@post
+                    }
+                    StaticHelper.getDomoticz(app).getGraphData(key.idx, "day", key.sensor, object : GraphDataReceiver {
+                        override fun onReceive(mGraphList: java.util.ArrayList<GraphPointInfo>?) {
+                            val list = mGraphList.orEmpty()
+                            io.execute {
+                                try {
+                                    onResult(FetchOutcome.Rows(list.map { raw(it) }))
+                                } catch (e: Exception) {
+                                    onResult(FetchOutcome.Failed(false))
+                                }
+                            }
+                        }
+
+                        override fun onError(error: Exception?) {
+                            onResult(FetchOutcome.Failed(error is NullPointerException))
+                        }
+                    })
+                } catch (e: Exception) {
+                    onResult(FetchOutcome.Failed(false))
                 }
-            })
+            }
         }
 
         private fun raw(p: GraphPointInfo): RawPoint {
@@ -184,7 +263,7 @@ class SparkLoader(context: Context, private val serverKey: String) {
         }
     }
 
-    /** The Room JSON cache: `spark:<server>:<idx>:<sensor>` holds `[[t,v],...]`, `sparkneg:...` marks a failed fetch. */
+    /** The Room JSON cache: `spark:<server>:<idx>:<sensor>` holds `[[t,v],...]`, `sparkneg:...` marks a fetch with no data (errors are not stored). */
     private class RoomStore(private val app: Context) : SparkStore {
         override fun get(key: SparkRequestKey): SparkResult? {
             val aged = manager(app).getJsonWithAge(PREFIX + suffix(key)) ?: return null
@@ -221,11 +300,8 @@ class SparkLoader(context: Context, private val serverKey: String) {
             const val PREFIX = "spark:"
             const val NEG_PREFIX = "sparkneg:"
 
-            @Volatile
-            private var cache: JsonCacheManager? = null
-
-            fun manager(app: Context): JsonCacheManager =
-                cache ?: synchronized(this) { cache ?: JsonCacheManager(app).also { cache = it } }
+            /** The Room cache the rest of the app uses; one database instance. */
+            fun manager(app: Context): JsonCacheManager = SerializableManager.getJsonCacheManager(app)
         }
     }
 
@@ -234,7 +310,9 @@ class SparkLoader(context: Context, private val serverKey: String) {
 
         override fun isDataSaver(): Boolean {
             val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-            return cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+            // Data Saver limits this app only when it is on for the app and the current network is metered
+            return cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED &&
+                cm.isActiveNetworkMetered
         }
     }
 }

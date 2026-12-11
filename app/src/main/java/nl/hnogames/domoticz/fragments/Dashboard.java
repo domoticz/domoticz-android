@@ -138,8 +138,18 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     }
 
     @Override
+    public void setUserVisibleHint(boolean isVisibleToUser) {
+        super.setUserVisibleHint(isVisibleToUser);
+        // a ViewPager page that becomes the current one: its sparklines were held back while it was a neighbour
+        if (isVisibleToUser && adapter != null)
+            adapter.refreshSparks();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
+        if (adapter != null)
+            adapter.refreshSparks();
         if (stale && getView() != null && !busy)
             processDashboard();
     }
@@ -309,6 +319,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 final switchesClickListener listener = this;
                 if (adapter == null) {
                     adapter = new DashboardAdapter(mContext, getServerUtil(), switches, listener);
+                    adapter.setSparkVisibleGate(() -> isResumed() && getUserVisibleHint());
                     EasyHeaderFooterAdapter easyHeaderFooterAdapter = new EasyHeaderFooterAdapter(adapter);
                     easyHeaderFooterAdapter.setHeader(headerLayout);
                     gridView.setAdapter(easyHeaderFooterAdapter);

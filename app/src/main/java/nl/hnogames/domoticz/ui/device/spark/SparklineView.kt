@@ -40,6 +40,8 @@ class SparklineView @JvmOverloads constructor(
     private val areaPath = Path()
 
     private var series: List<SparkPoint> = emptyList()
+    private var dotX = 0f
+    private var dotY = 0f
 
     @ColorInt
     private var color: Int = 0xFF808080.toInt()
@@ -63,9 +65,17 @@ class SparklineView @JvmOverloads constructor(
         areaPaint.color = (color and 0x00FFFFFF) or (ALPHA_AREA shl 24)
     }
 
-    /** Shows [points] (oldest first); null or fewer than two points shows the placeholder. */
+    /**
+     * Shows [points] (oldest first); null or fewer than two points shows the placeholder. Points with a NaN or infinite
+     * value are dropped. The same series again changes nothing (the description is not rebuilt).
+     *
+     * The time axis runs left to right also in a right-to-left layout: a chart is not mirrored, like a number.
+     */
     fun setSeries(points: List<SparkPoint>?) {
-        series = if (points != null && points.size >= 2) points else emptyList()
+        val clean = if (points == null) emptyList() else SparkMath.finite(points)
+        val next = if (clean.size >= 2) clean else emptyList()
+        if (next == series) return
+        series = next
         if (series.isEmpty()) {
             contentDescription = null
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -80,39 +90,42 @@ class SparklineView @JvmOverloads constructor(
             contentDescription = context.getString(res, first, last)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         }
+        buildPaths()
         invalidate()
     }
 
     fun hasSeries(): Boolean = series.isNotEmpty()
 
-    override fun onDraw(canvas: Canvas) {
+    /** In a text column narrower than [MIN_WIDTH_DP] the line would be a scribble: the view takes no height then. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (measuredWidth < MIN_WIDTH_DP * density) setMeasuredDimension(measuredWidth, 0)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        buildPaths()
+    }
+
+    /** Lays the series out in the current size; done when the series or the size changes, so [onDraw] only draws. */
+    private fun buildPaths() {
+        linePath.rewind()
+        areaPath.rewind()
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
+        val range = SparkMath.bounds(series)
+        if (w <= 0f || h <= 0f || range == null) return
+        val (lo, hi) = range
         val left = padPx
         val right = w - padPx
         val top = padPx
         val bottom = h - padPx
-        if (series.isEmpty()) {
-            val y = h * (1f - PLACEHOLDER_FRACTION)
-            linePaint.alpha = ALPHA_PLACEHOLDER
-            canvas.drawLine(left, y, right, y, linePaint)
-            linePaint.color = color
-            return
-        }
         val t0 = series.first().t
         val span = (series.last().t - t0).coerceAtLeast(1L).toFloat()
-        var lo = series.minOf { it.v }
-        var hi = series.maxOf { it.v }
-        if (hi - lo < 1e-6f) {
-            lo -= 1f
-            hi += 1f
-        }
-        linePath.rewind()
-        areaPath.rewind()
         var x = left
         var y = bottom
-        series.forEachIndexed { i, p ->
+        for (i in series.indices) {
+            val p = series[i]
             x = left + (p.t - t0) / span * (right - left)
             y = bottom - (p.v - lo) / (hi - lo) * (bottom - top)
             if (i == 0) {
@@ -126,14 +139,30 @@ class SparklineView @JvmOverloads constructor(
         }
         areaPath.lineTo(x, bottom)
         areaPath.close()
+        dotX = x
+        dotY = y
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        if (series.isEmpty()) {
+            val y = h * (1f - PLACEHOLDER_FRACTION)
+            linePaint.alpha = ALPHA_PLACEHOLDER
+            canvas.drawLine(padPx, y, w - padPx, y, linePaint)
+            linePaint.color = color
+            return
+        }
         canvas.drawPath(areaPath, areaPaint)
         canvas.drawPath(linePath, linePaint)
-        canvas.drawCircle(x, y, dotPx, dotPaint)
+        canvas.drawCircle(dotX, dotY, dotPx, dotPaint)
     }
 
     private companion object {
         /** 12% of 255 */
         const val ALPHA_AREA = 31
+        const val MIN_WIDTH_DP = 64
         const val ALPHA_PLACEHOLDER = 77
         const val PLACEHOLDER_FRACTION = 0.3f
     }

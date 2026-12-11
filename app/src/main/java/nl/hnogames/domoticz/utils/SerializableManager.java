@@ -18,9 +18,16 @@ public class SerializableManager {
     private static final Executor executor = Executors.newSingleThreadExecutor();
     private static JsonCacheManager jsonCacheManager;
 
+    /** The one Room cache of the app; created on first use. Call it off the main thread (the first call opens the database). */
+    public static synchronized JsonCacheManager getJsonCacheManager(Context context) {
+        if (jsonCacheManager == null)
+            jsonCacheManager = new JsonCacheManager(context.getApplicationContext());
+        return jsonCacheManager;
+    }
+
     public static void initialize(Context context, InitializationCallback callback) {
         executor.execute(() -> {
-            jsonCacheManager = new JsonCacheManager(context);
+            getJsonCacheManager(context);
             new Handler(Looper.getMainLooper()).post(callback::onInitialized);
         });
     }
