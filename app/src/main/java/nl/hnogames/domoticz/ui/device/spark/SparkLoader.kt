@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.recyclerview.widget.RecyclerView
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.cache.JsonCacheManager
@@ -188,6 +189,7 @@ class SparkLoader(context: Context, private val serverKey: String) {
             val main = Handler(Looper.getMainLooper())
             return SparkRepository(
                 clock = { System.currentTimeMillis() },
+                monotonic = { SystemClock.elapsedRealtime() },
                 fetcher = DomoticzFetcher(app, io),
                 store = RoomStore(app),
                 env = AndroidEnvironment(app),

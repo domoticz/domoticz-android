@@ -191,6 +191,100 @@ class SparkRepositoryTest {
         assertTrue(fetcher.pending.isEmpty())
     }
 
+    private fun twoClockRepo(wall: FakeClock, mono: FakeClock) =
+        SparkRepository(wall, fetcher, store, env, direct, direct, mono)
+
+    private fun failServer(r: SparkRepository, server: String, count: Int = 3) {
+        for (i in 1..count) {
+            r.request(this, SparkRequestKey(server, i, "temp")) {}
+            fetcher.answer(outcome = FetchOutcome.Failed(false))
+        }
+    }
+
+    @Test
+    fun errorsOfOneServerDoNotPauseAnother() {
+        failServer(repo, "srvA")
+        repo.request(this, SparkRequestKey("srvA", 9, "temp")) {}
+        assertEquals(3, fetcher.started.size)
+        val b = SparkRequestKey("srvB", 1, "temp")
+        repo.request(this, b) {}
+        assertEquals(b, fetcher.started.last())
+        assertEquals(4, fetcher.started.size)
+    }
+
+    @Test
+    fun errorsAreCountedPerServer() {
+        for (i in 1..2) {
+            repo.request(this, SparkRequestKey("srvA", i, "temp")) {}
+            fetcher.answer(outcome = FetchOutcome.Failed(false))
+            repo.request(this, SparkRequestKey("srvB", i, "temp")) {}
+            fetcher.answer(outcome = FetchOutcome.Failed(false))
+        }
+        repo.request(this, SparkRequestKey("srvA", 3, "temp")) {}
+        assertEquals(5, fetcher.started.size)
+    }
+
+    @Test
+    fun aWallClockJumpNeitherEndsNorExtendsTheBreaker() {
+        val wall = FakeClock()
+        val mono = FakeClock(5_000L)
+        val r = twoClockRepo(wall, mono)
+        failServer(r, "srv")
+        wall.t += 60 * min
+        r.request(this, key(9)) {}
+        assertEquals(3, fetcher.started.size)
+        wall.t -= 120 * min
+        mono.t += 5 * min + 1
+        r.request(this, key(9)) {}
+        assertEquals(4, fetcher.started.size)
+    }
+
+    @Test
+    fun aMonotonicClockSetBackCannotExtendThePauseBeyondFiveMinutes() {
+        val wall = FakeClock()
+        val mono = FakeClock(100 * min)
+        val r = twoClockRepo(wall, mono)
+        failServer(r, "srv")
+        mono.t -= 60 * min
+        r.request(this, key(9)) {}
+        assertEquals(3, fetcher.started.size)
+        mono.t += 5 * min + 1
+        r.request(this, key(9)) {}
+        assertEquals(4, fetcher.started.size)
+    }
+
+    @Test
+    fun anErrorNoteExpiresOnTheMonotonicClockOnly() {
+        val wall = FakeClock()
+        val mono = FakeClock(5_000L)
+        val r = twoClockRepo(wall, mono)
+        r.request(this, key(1)) {}
+        fetcher.answer(outcome = FetchOutcome.Failed(false))
+        wall.t += 60 * min
+        r.request(this, key(1)) {}
+        assertEquals(1, fetcher.started.size)
+        mono.t += SparkPolicy.ERROR_TTL_MS + 1
+        r.request(this, key(1)) {}
+        assertEquals(2, fetcher.started.size)
+    }
+
+    @Test
+    fun cancelAllDropsQueuedJobsAndTheDeliveryOfRunningOnes() {
+        val got = ArrayList<Int>()
+        for (i in 1..4) repo.request(this, key(i)) { got.add(i) }
+        repo.cancelAll()
+        fetcher.answer()
+        fetcher.answer()
+        assertEquals(2, fetcher.started.size)
+        assertTrue(got.isEmpty())
+        // the answered fetches were cached, and a request after cancelAll works again
+        assertEquals(2, repo.peek(key(1))!!.series.size)
+        repo.request(this, key(3)) { got.add(3) }
+        assertEquals(3, fetcher.started.size)
+        fetcher.answer()
+        assertEquals(listOf(3), got)
+    }
+
     @Test
     fun aDroppedOutcomeStoresNothingAndFreesTheSlot() {
         val got = ArrayList<SparkResult>()
