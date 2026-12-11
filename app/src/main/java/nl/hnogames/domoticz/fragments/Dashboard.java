@@ -355,7 +355,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 final switchesClickListener listener = this;
                 if (adapter == null) {
                     adapter = new DashboardAdapter(mContext, getServerUtil(), switches, listener);
-                    adapter.setTileMode(true);
                     adapter.setSparkVisibleGate(() -> isResumed() && getUserVisibleHint());
                     adapter.setDetailObservers(detailObservers);
                     EasyHeaderFooterAdapter easyHeaderFooterAdapter = new EasyHeaderFooterAdapter(adapter);

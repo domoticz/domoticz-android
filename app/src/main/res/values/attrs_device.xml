@@ -13,13 +13,4 @@
     <attr name="dzOnOkContainer" format="color" />
     <attr name="dzAlertContainer" format="color" />
     <attr name="dzOnAlertContainer" format="color" />
-
-    <!-- Layout density of a DeviceCardView: a list row or a grid tile. -->
-    <attr name="dzDensity" format="enum">
-        <enum name="row" value="0" />
-        <enum name="tile" value="1" />
-    </attr>
-    <declare-styleable name="DeviceCardView">
-        <attr name="dzDensity" />
-    </declare-styleable>
 </resources>

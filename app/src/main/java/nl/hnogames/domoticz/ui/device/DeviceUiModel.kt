@@ -109,8 +109,6 @@ data class DeviceUiModel(
     val level: Level?,
     val tap: TapAction,
     val controls: List<DeviceControl>,
-    /** Tile width in grid columns, 1 or 2. */
-    val tileSpan: Int,
     val spark: SparkKey?,
     val badges: Set<Badge>,
     val isFavorite: Boolean,

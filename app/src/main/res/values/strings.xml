@@ -47,7 +47,6 @@
     <string name="button_status_week">Week</string>
     <string name="button_status_month">Month</string>
     <string name="button_status_year">Year</string>
-    <string name="button_status_graph">Graph</string>
     <string name="no_data_for_range">No data available for this range</string>
     <string name="set_threshold">Set threshold</string>
     <string name="clear_threshold">Clear threshold</string>

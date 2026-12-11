@@ -237,7 +237,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
             if (adapter == null) {
                 adapter = new SceneAdapter(mContext, StaticHelper.getDomoticz(mContext), AddAdsDevice(supportedScenes), listener);
                 adapter.setDetailObservers(detailObservers);
-                adapter.setTileMode(true);
                 gridView.setAdapter(adapter);
             } else {
                 adapter.setData(AddAdsDevice(supportedScenes));

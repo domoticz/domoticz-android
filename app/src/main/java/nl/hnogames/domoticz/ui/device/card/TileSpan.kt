@@ -5,7 +5,7 @@ import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.UiText
 
-/** Wanted tile width in grid columns (1 or 2) of a device. Separate from [DeviceUiModel.tileSpan], which the current grid uses. */
+/** Wanted tile width in grid columns (1 or 2) of a device. */
 object TileSpan {
     private const val LONG_TEXT = 24
 

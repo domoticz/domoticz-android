@@ -252,7 +252,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                     adapter = new SwitchesAdapter(mContext, getServerUtil(), AddAdsDevice(supportedSwitches), listener);
                     adapter.setSparkVisibleGate(() -> isResumed() && getUserVisibleHint());
                     adapter.setDetailObservers(detailObservers);
-                    adapter.setTileMode(true);
                     gridView.setAdapter(adapter);
                 } else {
                     adapter.setData(AddAdsDevice(supportedSwitches));

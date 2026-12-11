@@ -88,9 +88,7 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
 public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         implements ItemMoveAdapter, DeviceCardDispatcher.OptimisticSink, AdVisibility, TileSpanSource {
     private static final String TAG = DeviceCardListAdapter.class.getSimpleName();
-    /** View type of a device card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
-    static final int VIEW_TYPE_CARD_ROW = 1;
-    /** View type of a grid tile; the same models, a different card layout. */
+    /** View type of a device card (a grid tile); must differ from {@link AdSlot#VIEW_TYPE_AD_TILE}. */
     static final int VIEW_TYPE_CARD_TILE = 2;
     /** Payload of a favourite change: the card is rebound in place, without the default change animation. */
     private static final String PAYLOAD_FAVORITE = "favorite";
@@ -109,11 +107,9 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     /** Card models by key, built in {@link #setData}; the adapter only looks them up when binding. */
     private LinkedHashMap<DeviceKey, DeviceUiModel> models = new LinkedHashMap<>();
     private boolean dragEnabled = false;
-    /** Cards are tiles (Dashboard and Plan) instead of list rows; set before the adapter is attached. */
-    private boolean tileMode = false;
     private RecyclerView recyclerView;
     private NativeAdSlot<NativeAd> adSlot;
-    /** The ad item of the last {@link #setData} while it is held back (tile mode, no ad loaded yet). */
+    /** The ad item of the last {@link #setData} while it is held back (no ad loaded yet). */
     private final AdHoldBack<DevicesInfo> adHold = new AdHoldBack<>(d -> AdSlot.isAd(d.getIdx()));
     private boolean destroyed = false;
     private Domoticz domoticz;
@@ -203,13 +199,13 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     }
 
     /**
-     * In tile mode the ad item is not in the list while no ad is loaded: a hidden item would still take a grid cell
+     * The ad item is not in the list while no ad is loaded: a hidden item would still take a grid cell
      * (a hole) or a whole row (a stretched neighbour). The ad is loaded from here, not from its holder's bind, since
      * a held-back ad has no holder; {@link #notifyAdChanged} inserts it at index 1 once it is there.
      * Returns [list] itself when nothing is held back, else a copy without the ad.
      */
     private ArrayList<DevicesInfo> holdBackAd(ArrayList<DevicesInfo> list) {
-        return adHold.hold(list, tileMode && !destroyed, () -> {
+        return adHold.hold(list, !destroyed, () -> {
             if (adSlot == null)
                 adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
             adSlot.onBind();
@@ -265,41 +261,11 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         sparkLoader.refresh(false);
     }
 
-    /** A card was held and released without moving it in sort mode: a tile opens Details, a row shows its menu. */
+    /** A card was held and released without moving it in sort mode: it opens Details. */
     public void onHoldReleased(RecyclerView.ViewHolder holder) {
         if (destroyed || !(holder instanceof CardHolder))
             return;
-        CardHolder card = (CardHolder) holder;
-        if (card.card.getDensity() == Density.TILE)
-            card.onDetails(null);
-        else
-            card.onMenu(null);
-    }
-
-    /** Shows the cards as grid tiles. Changing it after the first bind rebuilds every item. */
-    public void setTileMode(boolean tileMode) {
-        if (this.tileMode == tileMode)
-            return;
-        this.tileMode = tileMode;
-        if (data != null) {
-            // the first setData ran in the constructor, before the mode was known
-            if (tileMode) {
-                ArrayList<DevicesInfo> held = holdBackAd(data);
-                this.data = held;
-                this.filteredData = held;
-            } else {
-                DevicesInfo held = adHold.release();
-                if (held != null) {
-                    data.add(AdHoldBack.insertIndex(data.size()), held);
-                    this.filteredData = data;
-                }
-            }
-        }
-        notifyDataSetChanged();
-    }
-
-    public boolean isTileMode() {
-        return tileMode;
+        ((CardHolder) holder).onDetails(null);
     }
 
     /**
@@ -365,7 +331,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         DeviceUiModel updated = mapper.fromDevice(current);
         models.put(key, updated);
         updateLiveValue(current);
-        if (tileMode && old != null && TileSpan.INSTANCE.of(old) != TileSpan.INSTANCE.of(updated))
+        if (old != null && TileSpan.INSTANCE.of(old) != TileSpan.INSTANCE.of(updated))
             // another width changes the packing of the rows: a full item change, so the grid is laid out again
             notifyItemChangedOf(key);
         else
@@ -444,7 +410,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (AdSlot.isAd(item.getIdx()))
             return 1;
         DeviceUiModel model = models.get(DeviceCardModels.keyOf(item));
-        return model != null ? (tileMode ? TileSpan.INSTANCE.of(model) : model.getTileSpan()) : 1;
+        return model != null ? TileSpan.INSTANCE.of(model) : 1;
     }
 
     public Filter getFilter() {
@@ -470,18 +436,17 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     public int getItemViewType(int position) {
         if (filteredData != null && position < filteredData.size()
                 && AdSlot.isAd(filteredData.get(position).getIdx()))
-            return tileMode ? AdSlot.VIEW_TYPE_AD_TILE : AdSlot.VIEW_TYPE_AD;
-        return tileMode ? VIEW_TYPE_CARD_TILE : VIEW_TYPE_CARD_ROW;
+            return AdSlot.VIEW_TYPE_AD_TILE;
+        return VIEW_TYPE_CARD_TILE;
     }
 
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         if (AdSlot.isAdViewType(viewType))
             return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
-                    .inflate(viewType == AdSlot.VIEW_TYPE_AD_TILE ? R.layout.item_native_ad_tile : R.layout.item_native_ad,
-                            parent, false));
+                    .inflate(R.layout.item_native_ad_tile, parent, false));
         return new CardHolder((DeviceCardView) LayoutInflater.from(parent.getContext())
-                .inflate(viewType == VIEW_TYPE_CARD_TILE ? R.layout.item_device_tile : R.layout.item_device_row, parent, false));
+                .inflate(R.layout.item_device_tile, parent, false));
     }
 
     /** The device of the item the holder shows right now, or null. */
@@ -539,7 +504,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
             if (model == null)
                 return;
-            DeviceCommand command = DeviceCardActions.route(model, event, dragEnabled, card.getDensity());
+            DeviceCommand command = DeviceCardActions.route(model, event, dragEnabled, Density.TILE);
             // the menu is anchored at the card, which only the holder knows
             if (command.getKind() == DeviceCommand.Kind.MENU)
                 showMenu(device, model, card);
@@ -555,14 +520,6 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         @Override
         public void onLongPress(DeviceUiModel m) {
             send(DeviceCardEvent.LongPress.INSTANCE);
-        }
-
-        @Override
-        public void onOverflow(DeviceUiModel m, View anchor) {
-            DevicesInfo device = currentDevice(this);
-            DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
-            if (model != null)
-                showMenu(device, model, anchor);
         }
 
         @Override

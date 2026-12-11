@@ -55,9 +55,7 @@ import nl.hnogames.domoticzapi.Domoticz;
 public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter, TileSpanSource {
 
     private static final String TAG = SceneAdapter.class.getSimpleName();
-    /** View type of a scene or group card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
-    static final int VIEW_TYPE_CARD_ROW = 1;
-    /** View type of a grid tile; the same models, a different card layout. */
+    /** View type of a scene or group card (a grid tile); must differ from {@link AdSlot#VIEW_TYPE_AD_TILE}. */
     static final int VIEW_TYPE_CARD_TILE = 2;
     /** Payload of a favourite change: the card is rebound in place, without the default change animation. */
     private static final String PAYLOAD_FAVORITE = "favorite";
@@ -75,9 +73,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private boolean dragEnabled = false;
     private NativeAdSlot<NativeAd> adSlot;
     private boolean destroyed = false;
-    /** Cards are tiles (Switches/Scenes page) instead of list rows; set before the adapter is attached. */
-    private boolean tileMode = false;
-    /** The ad item while it is held back (tile mode, no ad loaded yet). */
+    /** The ad item while it is held back (no ad loaded yet). */
     private final AdHoldBack<SceneInfo> adHold = new AdHoldBack<>(d -> AdSlot.isAd(d.getIdx()));
     private final SpanVersionObserver spanVersion = new SpanVersionObserver();
     /** Hears every change of a model, for the open detail sheet; owned by the page, null until it attaches. */
@@ -112,11 +108,11 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     /**
-     * In tile mode the ad item is not in the list while no ad is loaded (a hidden item would take a grid cell); it is
+     * The ad item is not in the list while no ad is loaded (a hidden item would take a grid cell); it is
      * loaded from here, and {@link #notifyAdChanged} inserts it at index 1 once it is there.
      */
     private ArrayList<SceneInfo> holdBackAd(ArrayList<SceneInfo> list) {
-        return adHold.hold(list, tileMode && !destroyed, () -> {
+        return adHold.hold(list, !destroyed, () -> {
             if (adSlot == null)
                 adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
             adSlot.onBind();
@@ -124,41 +120,11 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         });
     }
 
-    /** Shows the cards as grid tiles. Changing it after the first bind rebuilds every item. */
-    public void setTileMode(boolean tileMode) {
-        if (this.tileMode == tileMode)
-            return;
-        this.tileMode = tileMode;
-        if (data != null) {
-            // the first setData ran in the constructor, before the mode was known
-            if (tileMode) {
-                ArrayList<SceneInfo> held = holdBackAd(data);
-                this.data = held;
-                this.filteredData = held;
-            } else {
-                SceneInfo held = adHold.release();
-                if (held != null) {
-                    data.add(AdHoldBack.insertIndex(data.size()), held);
-                    this.filteredData = data;
-                }
-            }
-        }
-        notifyDataSetChanged();
-    }
-
-    public boolean isTileMode() {
-        return tileMode;
-    }
-
-    /** A card was held and released without moving it in sort mode: a tile opens Details, a row shows its menu. */
+    /** A card was held and released without moving it in sort mode: it opens Details. */
     public void onHoldReleased(RecyclerView.ViewHolder holder) {
         if (destroyed || !(holder instanceof CardHolder))
             return;
-        CardHolder card = (CardHolder) holder;
-        if (card.card.getDensity() == Density.TILE)
-            card.onDetails(null);
-        else
-            card.onMenu(null);
+        ((CardHolder) holder).onDetails(null);
     }
 
     @Override
@@ -266,18 +232,17 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     public int getItemViewType(int position) {
         if (filteredData != null && position < filteredData.size()
                 && AdSlot.isAd(filteredData.get(position).getIdx()))
-            return tileMode ? AdSlot.VIEW_TYPE_AD_TILE : AdSlot.VIEW_TYPE_AD;
-        return tileMode ? VIEW_TYPE_CARD_TILE : VIEW_TYPE_CARD_ROW;
+            return AdSlot.VIEW_TYPE_AD_TILE;
+        return VIEW_TYPE_CARD_TILE;
     }
 
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         if (AdSlot.isAdViewType(viewType))
             return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
-                    .inflate(viewType == AdSlot.VIEW_TYPE_AD_TILE ? R.layout.item_native_ad_tile : R.layout.item_native_ad,
-                            parent, false));
+                    .inflate(R.layout.item_native_ad_tile, parent, false));
         return new CardHolder((DeviceCardView) LayoutInflater.from(parent.getContext())
-                .inflate(viewType == VIEW_TYPE_CARD_TILE ? R.layout.item_device_tile : R.layout.item_device_row, parent, false));
+                .inflate(R.layout.item_device_tile, parent, false));
     }
 
     /**
@@ -318,7 +283,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     /** Routes an event of the card; the menu command is shown at the card, everything else is dispatched. */
     private void route(DeviceUiModel model, SceneCardEvent event, DeviceCardView card) {
-        SceneCommand command = SceneCardActions.route(model, event, dragEnabled, card.getDensity());
+        SceneCommand command = SceneCardActions.route(model, event, dragEnabled, Density.TILE);
         if (command.getKind() == SceneCommand.Kind.MENU)
             showMenu(model, card);
         else
@@ -351,13 +316,6 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             DeviceUiModel current = currentModel(this);
             if (current != null)
                 route(current, SceneCardEvent.LongPress.INSTANCE, card);
-        }
-
-        @Override
-        public void onOverflow(DeviceUiModel m, View anchor) {
-            DeviceUiModel current = currentModel(this);
-            if (current != null)
-                showMenu(current, anchor);
         }
 
         @Override

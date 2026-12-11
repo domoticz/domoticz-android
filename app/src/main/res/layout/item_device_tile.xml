@@ -6,8 +6,7 @@
     style="@style/Widget.Dz.DeviceCard"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="@dimen/dz_space_xs"
-    app:dzDensity="tile">
+    android:layout_margin="@dimen/dz_space_xs">
 
     <!-- Behind everything; the card's rounded content clipping gives it the card shape -->
     <nl.hnogames.domoticz.ui.device.card.LevelFillView

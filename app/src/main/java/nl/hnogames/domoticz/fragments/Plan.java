@@ -306,7 +306,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                 final switchesClickListener listener = this;
                 if (adapter == null) {
                     adapter = new DashboardAdapter(mContext, getServerUtil(), switches, listener);
-                    adapter.setTileMode(true);
                     adapter.setDetailObservers(detailObservers);
                     EasyHeaderFooterAdapter easyHeaderFooterAdapter = new EasyHeaderFooterAdapter(adapter);
                     easyHeaderFooterAdapter.setHeader(headerLayout);

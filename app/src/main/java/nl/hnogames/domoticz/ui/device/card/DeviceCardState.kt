@@ -8,7 +8,10 @@ import nl.hnogames.domoticz.ui.device.DeviceHue
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.TapAction
 
-/** Card layout. Only [ROW] is implemented; [TILE] is for the grid screens. */
+/**
+ * Card layout of [DeviceCardState]. The grid screens only show [TILE] cards; [ROW] is what the detail sheet and the
+ * action routing use for the full set of controls and the menu path (no card is drawn as a row any more).
+ */
 enum class Density { ROW, TILE }
 
 /** How the icon cell is coloured. */

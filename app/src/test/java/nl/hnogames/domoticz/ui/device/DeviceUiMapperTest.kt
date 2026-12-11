@@ -6,6 +6,7 @@ import nl.hnogames.domoticz.ui.device.DeviceFixtures.mapper
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.scene
 import nl.hnogames.domoticzapi.DomoticzIcons
 import nl.hnogames.domoticzapi.R as ApiR
+import nl.hnogames.domoticz.ui.device.card.TileSpan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -268,7 +269,7 @@ class DeviceUiMapperTest {
     fun percentBlindsHaveLevelWhichIsNotInverted() {
         val model = map(13, status = "Open") { put("LevelInt", 100) }
         assertEquals(DeviceFamily.BLINDS_PERCENT, model.family)
-        assertEquals(2, model.tileSpan)
+        assertEquals(1, TileSpan.of(model))
         assertEquals(1f, model.level!!.fraction, 0f)
         assertEquals(1f, model.fillFraction, 0f)
     }
@@ -298,7 +299,7 @@ class DeviceUiMapperTest {
         assertEquals(DeviceControl.Blinds(true), map(13, subType = "RTS").controls.single())
         assertEquals(DeviceControl.Blinds(true), map(14).controls.single())
         assertEquals(DeviceControl.Blinds(true), map(15).controls.single())
-        assertEquals(2, map(3).tileSpan)
+        assertEquals(1, TileSpan.of(map(3)))
     }
 
     @Test
@@ -324,13 +325,13 @@ class DeviceUiMapperTest {
     fun selectorStyleDependsOnOptionCountAndSelectorStyle() {
         val four = selector("Off|Low|Mid|High").sel()
         assertEquals(DeviceControl.Selector.Style.SEGMENTED, four.style)
-        assertEquals(2, selector("Off|Low|Mid|High").tileSpan)
+        assertEquals(1, TileSpan.of(selector("Off|Low|Mid|High")))
         val five = selector("Off|A|B|C|D")
         assertEquals(DeviceControl.Selector.Style.DROPDOWN, five.sel().style)
-        assertEquals(1, five.tileSpan)
+        assertEquals(1, TileSpan.of(five))
         val styleOne = selector("Off|Low|Mid", style = 1)
         assertEquals(DeviceControl.Selector.Style.DROPDOWN, styleOne.sel().style)
-        assertEquals(1, styleOne.tileSpan)
+        assertEquals(1, TileSpan.of(styleOne))
         assertEquals(DeviceControl.Selector.Style.SEGMENTED, selector("Off|Low|Mid", style = 0).sel().style)
     }
 
@@ -404,7 +405,7 @@ class DeviceUiMapperTest {
         assertEquals(DeviceCategory.NEUTRAL, model.category)
         assertEquals(DeviceKey(KeySource.SCENE, 5), model.key)
         assertEquals(UiText.Raw("Scene"), model.status)
-        assertEquals(1, model.tileSpan)
+        assertEquals(1, TileSpan.of(model))
     }
 
     @Test

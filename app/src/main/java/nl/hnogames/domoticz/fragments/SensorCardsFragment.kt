@@ -179,7 +179,6 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
                 val created = createAdapter(context, getServerUtil(), withAd)
                 created.setSparkVisibleGate { isResumed && userVisibleHint }
                 created.setDetailObservers(detailObservers)
-                created.setTileMode(true)
                 gridView.adapter = created
                 adapter = created
             } else {

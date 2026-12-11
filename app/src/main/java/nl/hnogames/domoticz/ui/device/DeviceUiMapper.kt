@@ -35,7 +35,6 @@ class DeviceUiMapper @JvmOverloads constructor(
         val cell: CellState,
         val category: DeviceCategory = DeviceCategory.NEUTRAL,
         val controls: List<DeviceControl> = emptyList(),
-        val span: Int = 1,
         val secondary: List<UiText> = emptyList(),
         val level: Level? = null,
         val lampColor: Int? = null,
@@ -68,7 +67,6 @@ class DeviceUiMapper @JvmOverloads constructor(
             level = core.level,
             tap = core.tap,
             controls = core.controls,
-            tileSpan = core.span,
             spark = core.spark,
             badges = badges,
             isFavorite = d.favoriteBoolean,
@@ -105,7 +103,6 @@ class DeviceUiMapper @JvmOverloads constructor(
             level = null,
             tap = if (isGroup) TapAction.OPEN_SHEET else TapAction.PRESS_ON,
             controls = listOf(if (isGroup) DeviceControl.OnOff else DeviceControl.Activate),
-            tileSpan = 1,
             spark = null,
             badges = if (s.isProtected) setOf(Badge.PROTECTED) else emptySet(),
             isFavorite = s.favoriteBoolean,
@@ -231,13 +228,13 @@ class DeviceUiMapper @JvmOverloads constructor(
         val hasStop = canStop(d) || d.switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP
         return Core(
             family = DeviceFamily.BLINDS_PERCENT, tap = TapAction.TOGGLE, status = data(d), icon = DomoticzIcons.getDeviceIcon(d),
-            cell = cell(d.statusBoolean), controls = listOf(DeviceControl.Blinds(hasStop)), span = 2, level = levelOf(d)
+            cell = cell(d.statusBoolean), controls = listOf(DeviceControl.Blinds(hasStop)), level = levelOf(d)
         )
     }
 
     private fun blinds(d: DevicesInfo, hasStop: Boolean) = Core(
         family = DeviceFamily.BLINDS, tap = TapAction.OPEN_SHEET, status = data(d), icon = DomoticzIcons.getDeviceIcon(d),
-        cell = cell(d.statusBoolean), controls = listOf(DeviceControl.Blinds(hasStop)), span = 2
+        cell = cell(d.statusBoolean), controls = listOf(DeviceControl.Blinds(hasStop))
     )
 
     private fun selector(d: DevicesInfo, json: org.json.JSONObject): Core {
@@ -252,8 +249,7 @@ class DeviceUiMapper @JvmOverloads constructor(
             family = DeviceFamily.SELECTOR, tap = TapAction.OPEN_SHEET,
             status = if (selected != null) UiText.Raw(options[selected].label) else status(d),
             icon = DomoticzIcons.getDeviceIcon(d), cell = cell(d.statusBoolean),
-            controls = listOf(Selector(options, selected, style)),
-            span = if (style == Selector.Style.SEGMENTED) 2 else 1
+            controls = listOf(Selector(options, selected, style))
         )
     }
 
@@ -286,7 +282,7 @@ class DeviceUiMapper @JvmOverloads constructor(
         val armed = d.isSecurityArmed
         return Core(
             family = DeviceFamily.SECURITY, tap = TapAction.OPEN_SHEET, status = data(d), icon = DomoticzIcons.getDeviceIcon(d),
-            cell = cell(armed), controls = listOf(DeviceControl.SecurityArm(armed)), span = 2
+            cell = cell(armed), controls = listOf(DeviceControl.SecurityArm(armed))
         )
     }
 
@@ -322,7 +318,6 @@ class DeviceUiMapper @JvmOverloads constructor(
             family = DeviceFamily.THERMOSTAT, tap = TapAction.OPEN_SHEET, status = status,
             icon = DomoticzIcons.getDeviceIcon(d, false), cell = CellState.ON, category = DeviceCategory.HEAT,
             controls = listOfNotNull(setpoint(d), if (modes.isNotEmpty()) DeviceControl.ModeSelector(modes, modeIndex) else null),
-            span = 2,
             spark = SparkKey(d.idx, "temp")
         )
     }
@@ -352,7 +347,7 @@ class DeviceUiMapper @JvmOverloads constructor(
                 family = DeviceFamily.THERMOSTAT, tap = TapAction.OPEN_SHEET, status = status, secondary = secondary,
                 icon = temperatureIcon(d, evoFreezing), cell = CellState.ON,
                 category = if (evoFreezing) DeviceCategory.COOL else DeviceCategory.HEAT,
-                controls = listOf(setpoint(d)), span = 2, evohomeZoneState = d.status, isEvohomeZone = true,
+                controls = listOf(setpoint(d)), evohomeZoneState = d.status, isEvohomeZone = true,
                 spark = SparkKey(d.idx, "temp")
             )
         }

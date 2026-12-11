@@ -6,15 +6,6 @@
         <item name="cornerSize">@dimen/device_card_corner</item>
     </style>
 
-    <!-- Camera snapshot on a device card: rounded top corners, square bottom -->
-    <style name="ShapeAppearance.Dz.CardSnapshot" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">@dimen/device_card_corner</item>
-        <item name="cornerSizeTopRight">@dimen/device_card_corner</item>
-        <item name="cornerSizeBottomLeft">0dp</item>
-        <item name="cornerSizeBottomRight">0dp</item>
-    </style>
-
     <!-- Device icon cell: circle -->
     <style name="ShapeAppearance.Dz.IconCell" parent="">
         <item name="cornerFamily">rounded</item>

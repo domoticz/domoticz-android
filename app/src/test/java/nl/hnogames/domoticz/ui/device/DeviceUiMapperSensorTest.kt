@@ -6,6 +6,7 @@ import nl.hnogames.domoticz.ui.device.DeviceFixtures.mapper
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.scene
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.sensor
 import nl.hnogames.domoticzapi.R as ApiR
+import nl.hnogames.domoticz.ui.device.card.TileSpan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,7 +37,7 @@ class DeviceUiMapperSensorTest {
             assertEquals("$type/$sub", DeviceFamily.THERMOSTAT, model.family)
             assertEquals(DeviceCategory.HEAT, model.category)
             assertEquals(TapAction.OPEN_SHEET, model.tap)
-            assertEquals(2, model.tileSpan)
+            assertEquals(1, TileSpan.of(model))
             assertEquals(CellState.ON, model.cellState)
             assertEquals("$type/$sub", SparkKey(1, "temp"), model.spark)
         }
@@ -75,7 +76,7 @@ class DeviceUiMapperSensorTest {
         })
         assertEquals(DeviceFamily.THERMOSTAT_MODE, model.family)
         assertEquals(TapAction.OPEN_SHEET, model.tap)
-        assertEquals(1, model.tileSpan)
+        assertEquals(1, TileSpan.of(model))
         assertEquals(listOf<DeviceControl>(DeviceControl.ModeSelector(listOf("Off", "Heat", "Cool"), 2)), model.controls)
         assertEquals(labeled(R.string.set_mode, "Cool"), model.status)
         // a mode id outside the list selects nothing
@@ -101,7 +102,7 @@ class DeviceUiMapperSensorTest {
         val model = heating("evohome")
         assertEquals(DeviceFamily.THERMOSTAT, model.family)
         assertEquals(DeviceCategory.HEAT, model.category)
-        assertEquals(2, model.tileSpan)
+        assertEquals(1, TileSpan.of(model))
         assertEquals(TapAction.OPEN_SHEET, model.tap)
         assertEquals(listOf<DeviceControl>(DeviceControl.Setpoint(21.0, 0.5, null, null, null)), model.controls)
         assertEquals("TemporaryOverride", model.evohomeZoneState)
@@ -136,7 +137,7 @@ class DeviceUiMapperSensorTest {
         assertTrue(model.controls.isEmpty())
         assertNull(model.evohomeZoneState)
         assertEquals(TapAction.OPEN_SHEET, model.tap)
-        assertEquals(1, model.tileSpan)
+        assertEquals(1, TileSpan.of(model))
         assertEquals(SparkKey(1, "temp"), model.spark)
     }
 
@@ -189,7 +190,7 @@ class DeviceUiMapperSensorTest {
         assertEquals(listOf<DeviceControl>(DeviceControl.SecurityArm(false)), normal.controls)
         assertEquals(DeviceFamily.SECURITY, normal.family)
         assertEquals(TapAction.OPEN_SHEET, normal.tap)
-        assertEquals(2, normal.tileSpan)
+        assertEquals(1, TileSpan.of(normal))
         assertEquals(UiText.Raw("Normal"), normal.status)
     }
 
@@ -211,7 +212,7 @@ class DeviceUiMapperSensorTest {
         assertEquals(UiText.Raw("Humidity 45 %"), model.status)
         assertEquals(TapAction.OPEN_SHEET, model.tap)
         assertTrue(model.controls.isEmpty())
-        assertEquals(1, model.tileSpan)
+        assertEquals(1, TileSpan.of(model))
         assertEquals(DeviceCategory.NEUTRAL, model.category)
         assertEquals(SparkKey(1, "temp"), model.spark)
     }
