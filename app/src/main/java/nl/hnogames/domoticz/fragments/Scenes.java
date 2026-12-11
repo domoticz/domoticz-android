@@ -12,6 +12,7 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.recyclerview.widget.ItemTouchHelper;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -23,7 +24,6 @@ import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.SceneAdapter;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
-import nl.hnogames.domoticz.helpers.MarginItemDecoration;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
@@ -61,8 +61,12 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
     private ArrayList<SceneInfo> mScenes;
     private Parcelable state;
     private String filter = "";
-    private boolean itemDecorationAdded = false;
     private ItemTouchHelper mItemTouchHelper;
+
+    @Override
+    protected RecyclerView.LayoutManager createLayoutManager() {
+        return createTileLayoutManager();
+    }
 
     @Override
     public void onConnectionFailed() {
@@ -120,7 +124,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         adapter = null;
         detailObservers.reset();
         mItemTouchHelper = null;
-        itemDecorationAdded = false;
         super.onDestroyView();
     }
 
@@ -149,7 +152,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
                         (UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
                         mSharedPrefs.enableCustomSorting() && !mSharedPrefs.isCustomSortingLocked()) {
                     if (mItemTouchHelper == null) {
-                        mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, false));
+                        mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, true, adapter::onHoldReleased));
                     }
                     mItemTouchHelper.attachToRecyclerView(gridView);
                     adapter.setDragEnabled(true);
@@ -234,17 +237,14 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
             if (adapter == null) {
                 adapter = new SceneAdapter(mContext, StaticHelper.getDomoticz(mContext), AddAdsDevice(supportedScenes), listener);
                 adapter.setDetailObservers(detailObservers);
+                adapter.setTileMode(true);
                 gridView.setAdapter(adapter);
             } else {
                 adapter.setData(AddAdsDevice(supportedScenes));
                 adapter.notifyDataSetChanged();
             }
-            if (!isTablet && !itemDecorationAdded) {
-                gridView.addItemDecoration(new MarginItemDecoration(20));
-                itemDecorationAdded = true;
-            }
             if (mItemTouchHelper == null) {
-                mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, isTablet));
+                mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, true, adapter::onHoldReleased));
             }
             if ((UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
                     mSharedPrefs.enableCustomSorting() && !mSharedPrefs.isCustomSortingLocked()) {

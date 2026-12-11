@@ -48,6 +48,7 @@ import nl.hnogames.domoticz.ui.device.MapperConfig;
 import nl.hnogames.domoticz.ui.device.SparkKey;
 import nl.hnogames.domoticz.ui.device.card.AdHoldBack;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardActions;
+import nl.hnogames.domoticz.ui.device.card.SpanVersionObserver;
 import nl.hnogames.domoticz.ui.device.detail.DetailActions;
 import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
 import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
@@ -145,45 +146,15 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         this.dispatcher = new DeviceCardDispatcher(context, listener, this);
         this.sparkLoader = new SparkLoader(context, serverUtil.getActiveServer().getServerUniqueId());
         // registered first, so the version is already new when the layout hears of a change
-        registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
-            @Override
-            public void onChanged() {
-                spanVersion++;
-            }
-
-            @Override
-            public void onItemRangeChanged(int positionStart, int itemCount) {
-                spanVersion++;
-            }
-
-            @Override
-            public void onItemRangeChanged(int positionStart, int itemCount, Object payload) {
-                spanVersion++;
-            }
-
-            @Override
-            public void onItemRangeInserted(int positionStart, int itemCount) {
-                spanVersion++;
-            }
-
-            @Override
-            public void onItemRangeRemoved(int positionStart, int itemCount) {
-                spanVersion++;
-            }
-
-            @Override
-            public void onItemRangeMoved(int fromPosition, int toPosition, int itemCount) {
-                spanVersion++;
-            }
-        });
+        registerAdapterDataObserver(spanVersion);
     }
 
     /** Counts every change of the item list, for {@link TileSpanSource}. */
-    private long spanVersion = 0;
+    private final SpanVersionObserver spanVersion = new SpanVersionObserver();
 
     @Override
     public long spanVersion() {
-        return spanVersion;
+        return spanVersion.getVersion();
     }
 
     @NonNull

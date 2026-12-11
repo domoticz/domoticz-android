@@ -17,6 +17,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.StaggeredGridLayoutManager;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -32,6 +33,8 @@ import nl.hnogames.domoticz.PlanActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
+import nl.hnogames.domoticz.ui.device.card.AdaptiveGridLayoutManager;
+import nl.hnogames.domoticz.ui.device.card.TileSpanSizeLookup;
 import nl.hnogames.domoticz.ui.filterbar.ChipBar;
 import nl.hnogames.domoticz.ui.filterbar.FilterKey;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
@@ -158,27 +161,31 @@ public class DomoticzRecyclerFragment extends Fragment {
             if (getActivity() instanceof MainActivity) {
                 isTablet = ViewUtils.isTablet(getContext());
             }
-
-            if (isTablet) {
-                if (isPortrait) {
-                    StaggeredGridLayoutManager mLayoutManager = new StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL);
-                    gridView.setLayoutManager(mLayoutManager);
-                } else {
-                    StaggeredGridLayoutManager mLayoutManager = new StaggeredGridLayoutManager(3, StaggeredGridLayoutManager.VERTICAL);
-                    gridView.setLayoutManager(mLayoutManager);
-                }
-            } else {
-                StaggeredGridLayoutManager mLayoutManager;
-                if (isPortrait) {
-                    mLayoutManager = new StaggeredGridLayoutManager(1, StaggeredGridLayoutManager.VERTICAL);
-                } else {
-                    mLayoutManager = new StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL);
-                }
-                gridView.setLayoutManager(mLayoutManager);
-            }
+            gridView.setLayoutManager(createLayoutManager());
             //gridView.setItemAnimator(new SlideInUpAnimator(new OvershootInterpolator(1f)));
         } catch (Exception ex) {
         }
+    }
+
+    /** The layout manager of the page: staggered columns by orientation and tablet; a page with tiles overrides it. */
+    protected RecyclerView.LayoutManager createLayoutManager() {
+        if (isTablet)
+            return new StaggeredGridLayoutManager(isPortrait ? 2 : 3, StaggeredGridLayoutManager.VERTICAL);
+        return new StaggeredGridLayoutManager(isPortrait ? 1 : 2, StaggeredGridLayoutManager.VERTICAL);
+    }
+
+    /**
+     * The tile grid for a page of {@link DeviceCardListAdapter} like adapters: columns follow the width, the span
+     * lookup packs the tiles into gap-free rows, 8dp around the grid.
+     */
+    protected GridLayoutManager createTileLayoutManager() {
+        gridView.setHasFixedSize(true);
+        int pad = Math.round(8 * getContext().getResources().getDisplayMetrics().density);
+        gridView.setPadding(pad, pad, pad, pad);
+        gridView.setClipToPadding(false);
+        AdaptiveGridLayoutManager manager = new AdaptiveGridLayoutManager(getContext());
+        TileSpanSizeLookup.install(manager, gridView);
+        return manager;
     }
 
     @Override

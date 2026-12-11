@@ -8,11 +8,13 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Filter;
 
+import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.gms.ads.nativead.NativeAd;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -30,6 +32,7 @@ import nl.hnogames.domoticz.ui.device.KeySource;
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper;
 import nl.hnogames.domoticz.ui.device.DeviceUiModel;
 import nl.hnogames.domoticz.ui.device.MapperConfig;
+import nl.hnogames.domoticz.ui.device.card.AdHoldBack;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
 import nl.hnogames.domoticz.ui.device.card.SceneCardActions;
@@ -38,6 +41,8 @@ import nl.hnogames.domoticz.ui.device.card.SceneCommand;
 import nl.hnogames.domoticz.ui.device.card.SceneMenuItem;
 import nl.hnogames.domoticz.ui.device.card.SceneMenuPopup;
 import nl.hnogames.domoticz.ui.device.card.SceneModels;
+import nl.hnogames.domoticz.ui.device.card.SpanVersionObserver;
+import nl.hnogames.domoticz.ui.device.card.TileSpanSource;
 import nl.hnogames.domoticz.ui.device.detail.DetailActions;
 import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
 import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
@@ -46,11 +51,13 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 
-public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter {
+public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements ItemMoveAdapter, TileSpanSource {
 
     private static final String TAG = SceneAdapter.class.getSimpleName();
     /** View type of a scene or group card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
     static final int VIEW_TYPE_CARD_ROW = 1;
+    /** View type of a grid tile; the same models, a different card layout. */
+    static final int VIEW_TYPE_CARD_TILE = 2;
     /** Payload of a favourite change: the card is rebound in place, without the default change animation. */
     private static final String PAYLOAD_FAVORITE = "favorite";
     public static List<String> mCustomSorting;
@@ -67,6 +74,11 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private boolean dragEnabled = false;
     private NativeAdSlot<NativeAd> adSlot;
     private boolean destroyed = false;
+    /** Cards are tiles (Switches/Scenes page) instead of list rows; set before the adapter is attached. */
+    private boolean tileMode = false;
+    /** The ad item while it is held back (tile mode, no ad loaded yet). */
+    private final AdHoldBack<SceneInfo> adHold = new AdHoldBack<>(d -> AdSlot.isAd(d.getIdx()));
+    private final SpanVersionObserver spanVersion = new SpanVersionObserver();
     /** Hears every change of a model, for the open detail sheet; owned by the page, null until it attaches. */
     private DetailObservers detailObservers;
 
@@ -76,6 +88,7 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                         ScenesClickListener listener) {
         super();
         setHasStableIds(true);
+        registerAdapterDataObserver(spanVersion);
 
         this.context = context;
         mSharedPrefs = new SharedPrefUtil(context);
@@ -89,12 +102,83 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     public void setData(ArrayList<SceneInfo> data) {
         if (this.filteredData != null)
             SaveSorting();
-        ArrayList<SceneInfo> sortedData = SortData(data);
+        ArrayList<SceneInfo> sortedData = holdBackAd(SortData(data));
         this.data = sortedData;
         this.filteredData = sortedData;
         this.models = SceneModels.build(sortedData, mapper);
         if (detailObservers != null)
             detailObservers.setData(modelsByKey());
+    }
+
+    /**
+     * In tile mode the ad item is not in the list while no ad is loaded (a hidden item would take a grid cell); it is
+     * loaded from here, and {@link #notifyAdChanged} inserts it at index 1 once it is there.
+     */
+    private ArrayList<SceneInfo> holdBackAd(ArrayList<SceneInfo> list) {
+        return adHold.hold(list, tileMode && !destroyed, () -> {
+            if (adSlot == null)
+                adSlot = NativeAdSlot.create(context, this::notifyAdChanged);
+            adSlot.onBind();
+            return adSlot.getAd() != null;
+        });
+    }
+
+    /** Shows the cards as grid tiles. Changing it after the first bind rebuilds every item. */
+    public void setTileMode(boolean tileMode) {
+        if (this.tileMode == tileMode)
+            return;
+        this.tileMode = tileMode;
+        if (data != null) {
+            // the first setData ran in the constructor, before the mode was known
+            if (tileMode) {
+                ArrayList<SceneInfo> held = holdBackAd(data);
+                this.data = held;
+                this.filteredData = held;
+            } else {
+                SceneInfo held = adHold.release();
+                if (held != null) {
+                    data.add(AdHoldBack.insertIndex(data.size()), held);
+                    this.filteredData = data;
+                }
+            }
+        }
+        notifyDataSetChanged();
+    }
+
+    public boolean isTileMode() {
+        return tileMode;
+    }
+
+    /** A card was held and released without moving it in sort mode: shows its menu. */
+    public void onHoldReleased(RecyclerView.ViewHolder holder) {
+        if (destroyed || !(holder instanceof CardHolder))
+            return;
+        ((CardHolder) holder).onMenu(null);
+    }
+
+    @Override
+    public long spanVersion() {
+        return spanVersion.getVersion();
+    }
+
+    /** Scenes and groups are one column wide; the ad's span is ignored by the packing. */
+    @NonNull
+    @Override
+    public int[] wantedSpans() {
+        int[] spans = new int[filteredData != null ? filteredData.size() : 0];
+        Arrays.fill(spans, 1);
+        return spans;
+    }
+
+    @Override
+    public int adPosition() {
+        if (filteredData == null)
+            return -1;
+        for (int i = 0; i < filteredData.size(); i++) {
+            if (AdSlot.isAd(filteredData.get(i).getIdx()))
+                return i;
+        }
+        return -1;
     }
 
     private HashMap<DeviceKey, DeviceUiModel> modelsByKey() {
@@ -174,17 +258,18 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     public int getItemViewType(int position) {
         if (filteredData != null && position < filteredData.size()
                 && AdSlot.isAd(filteredData.get(position).getIdx()))
-            return AdSlot.VIEW_TYPE_AD;
-        return VIEW_TYPE_CARD_ROW;
+            return tileMode ? AdSlot.VIEW_TYPE_AD_TILE : AdSlot.VIEW_TYPE_AD;
+        return tileMode ? VIEW_TYPE_CARD_TILE : VIEW_TYPE_CARD_ROW;
     }
 
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-        if (viewType == AdSlot.VIEW_TYPE_AD)
+        if (AdSlot.isAdViewType(viewType))
             return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_native_ad, parent, false));
+                    .inflate(viewType == AdSlot.VIEW_TYPE_AD_TILE ? R.layout.item_native_ad_tile : R.layout.item_native_ad,
+                            parent, false));
         return new CardHolder((DeviceCardView) LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_device_row, parent, false));
+                .inflate(viewType == VIEW_TYPE_CARD_TILE ? R.layout.item_device_tile : R.layout.item_device_row, parent, false));
     }
 
     /**
@@ -224,8 +309,8 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     }
 
     /** Routes an event of the card; the menu command is shown at the card, everything else is dispatched. */
-    private void route(DeviceUiModel model, SceneCardEvent event, View card) {
-        SceneCommand command = SceneCardActions.route(model, event, dragEnabled);
+    private void route(DeviceUiModel model, SceneCardEvent event, DeviceCardView card) {
+        SceneCommand command = SceneCardActions.route(model, event, dragEnabled, card.getDensity());
         if (command.getKind() == SceneCommand.Kind.MENU)
             showMenu(model, card);
         else
@@ -265,6 +350,20 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             DeviceUiModel current = currentModel(this);
             if (current != null)
                 showMenu(current, anchor);
+        }
+
+        @Override
+        public void onMenu(DeviceUiModel m) {
+            DeviceUiModel current = currentModel(this);
+            if (current != null)
+                showMenu(current, card);
+        }
+
+        @Override
+        public void onDetails(DeviceUiModel m) {
+            DeviceUiModel current = currentModel(this);
+            if (current != null)
+                route(current, new SceneCardEvent.Menu(SceneMenuItem.INFO), card);
         }
 
         @Override
@@ -331,6 +430,38 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 return;
             }
         }
+        if (adSlot != null && adSlot.getAd() != null)
+            insertArrivedAd(adHold.arrived());
+    }
+
+    /**
+     * The ad has arrived: it joins the list at index 1, where it stays. The lists are replaced, not changed in place,
+     * since a running filter reads {@code data} on its own thread.
+     */
+    private void insertArrivedAd(SceneInfo ad) {
+        if (ad == null || filteredData == null)
+            return;
+        boolean same = data == filteredData;
+        int at = AdHoldBack.insertIndex(filteredData.size());
+        ArrayList<SceneInfo> shown = new ArrayList<>(filteredData);
+        shown.add(at, ad);
+        if (data != null && !same) {
+            ArrayList<SceneInfo> all = new ArrayList<>(data);
+            all.add(AdHoldBack.insertIndex(all.size()), ad);
+            data = all;
+        }
+        filteredData = shown;
+        if (same)
+            data = shown;
+        notifyItemInserted(at);
+    }
+
+    @Override
+    public void onDragActive(boolean active) {
+        if (active)
+            adHold.dragStarted();
+        else
+            insertArrivedAd(adHold.dragEnded());
     }
 
     @Override
@@ -451,7 +582,10 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         @SuppressWarnings("unchecked")
         @Override
         protected void publishResults(CharSequence constraint, FilterResults results) {
-            filteredData = (ArrayList<SceneInfo>) results.values;
+            ArrayList<SceneInfo> result = (ArrayList<SceneInfo>) results.values;
+            // an ad inserted while the filter ran is not in its result
+            AdHoldBack.restoreAd(result, data, d -> AdSlot.isAd(d.getIdx()));
+            filteredData = result;
             notifyDataSetChanged();
         }
     }
