@@ -46,6 +46,10 @@ import nl.hnogames.domoticz.helpers.MarginItemDecoration;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
+import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
+import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
+import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
+import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.ui.DeviceInfoDialog;
 import nl.hnogames.domoticz.ui.PasswordDialog;
@@ -69,7 +73,7 @@ import nl.hnogames.domoticzapi.Interfaces.SunRiseReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Dashboard extends DomoticzDashboardFragment implements DomoticzFragmentListener,
-        switchesClickListener {
+        switchesClickListener, DeviceDetailHost {
 
     public static final String PERMANENT_OVERRIDE = "PermanentOverride";
     public static final String AUTO = "Auto";
@@ -153,6 +157,29 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             processDashboard();
     }
 
+    // region device detail host
+
+    /** Lives as long as the fragment and is attached to each adapter, so an open detail sheet keeps its subscription. */
+    private final DetailObservers detailObservers = new DetailObservers();
+
+    @Override
+    public DetailLookup detailLookup(DeviceKey key) {
+        return adapter == null ? DetailLookup.Loading.INSTANCE : adapter.lookup(key);
+    }
+
+    @Override
+    public void onDetailIntent(DeviceKey key, DetailIntent intent) {
+        if (adapter != null)
+            adapter.onDetailIntent(key, intent);
+    }
+
+    @Override
+    public DetailObservers detailObservers() {
+        return detailObservers;
+    }
+
+    // endregion
+
     @Override
     public void onDestroyView() {
         if (mItemTouchHelper != null)
@@ -161,6 +188,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             adapter.onDestroy();
         // The view is recreated with a new RecyclerView: adapter, touch helper and decoration must be rebuilt for it.
         adapter = null;
+        detailObservers.reset();
         mItemTouchHelper = null;
         itemDecorationAdded = false;
         super.onDestroyView();
@@ -321,6 +349,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 if (adapter == null) {
                     adapter = new DashboardAdapter(mContext, getServerUtil(), switches, listener);
                     adapter.setSparkVisibleGate(() -> isResumed() && getUserVisibleHint());
+                    adapter.setDetailObservers(detailObservers);
                     EasyHeaderFooterAdapter easyHeaderFooterAdapter = new EasyHeaderFooterAdapter(adapter);
                     easyHeaderFooterAdapter.setHeader(headerLayout);
                     gridView.setAdapter(easyHeaderFooterAdapter);

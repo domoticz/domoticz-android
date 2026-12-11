@@ -47,6 +47,10 @@ import nl.hnogames.domoticz.ui.device.DeviceUiModel;
 import nl.hnogames.domoticz.ui.device.MapperConfig;
 import nl.hnogames.domoticz.ui.device.SparkKey;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardActions;
+import nl.hnogames.domoticz.ui.device.detail.DetailActions;
+import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
+import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
+import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardEvent;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
@@ -103,6 +107,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private Domoticz domoticz;
     private Picasso picasso;
     private final SparkLoader sparkLoader;
+    /** Hears every change of a model, for the open detail sheet; owned by the page, null until it attaches. */
+    private DetailObservers detailObservers;
 
     /**
      * A subclass calls {@link #setData} at the end of its constructor, once its custom sorting is available.
@@ -149,6 +155,43 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             updateLiveValue(device);
         // attached cards whose series is past its TTL ask again (no-op while nothing is attached)
         sparkLoader.refresh(true);
+        if (detailObservers != null)
+            detailObservers.setData(models);
+    }
+
+    /**
+     * Attaches the observers of the open detail sheet (null detaches). The page keeps one instance for all its adapters;
+     * attaching tells the observers about the data this adapter has.
+     */
+    public void setDetailObservers(DetailObservers observers) {
+        this.detailObservers = observers;
+        if (observers != null && data != null)
+            observers.setData(models);
+    }
+
+    /**
+     * The model of {@code key} for the detail sheet. Looks at all the data, not at the filtered list, so a search
+     * filter does not make a device Missing.
+     */
+    public DetailLookup lookup(DeviceKey key) {
+        if (data == null)
+            return DetailLookup.Loading.INSTANCE;
+        DevicesInfo device = findDevice(key);
+        DeviceUiModel model = device != null ? models.get(key) : null;
+        return model != null ? new DetailLookup.Found(model) : DetailLookup.Missing.INSTANCE;
+    }
+
+    /** Sends what the user did in the detail sheet through the same dispatcher as the cards. */
+    public void onDetailIntent(DeviceKey key, DetailIntent intent) {
+        DevicesInfo device = findDevice(key);
+        DeviceUiModel model = models.get(key);
+        if (device != null && model != null)
+            dispatch(device, DetailActions.command(model, intent));
+    }
+
+    private void notifyDetail(DeviceKey key) {
+        if (detailObservers != null)
+            detailObservers.notifyChanged(key, models.get(key));
     }
 
     /**
@@ -187,6 +230,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             return;
         models.put(key, updated);
         rebind(key, PAYLOAD_FAVORITE);
+        notifyDetail(key);
     }
 
     /**
@@ -203,6 +247,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             return;
         models.put(key, updated);
         rebind(key, PAYLOAD_STATE);
+        notifyDetail(key);
     }
 
     /**
@@ -221,6 +266,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         models.put(key, mapper.fromDevice(current));
         updateLiveValue(current);
         rebind(key, PAYLOAD_STATE);
+        notifyDetail(key);
     }
 
     /** Hands the current value of a device with a sparkline to the loader, which appends it to the series; no fetch. */

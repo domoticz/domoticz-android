@@ -27,6 +27,11 @@ import nl.hnogames.domoticz.helpers.MarginItemDecoration;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
+import nl.hnogames.domoticz.ui.device.DeviceKey;
+import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
+import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
+import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
+import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
 import nl.hnogames.domoticz.interfaces.ScenesClickListener;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.SceneInfoDialog;
@@ -44,7 +49,7 @@ import nl.hnogames.domoticzapi.Interfaces.SwitchTimerReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragmentListener,
-        ScenesClickListener {
+        ScenesClickListener, DeviceDetailHost {
 
     @SuppressWarnings("unused")
     private static final String TAG = Scenes.class.getSimpleName();
@@ -70,6 +75,29 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         setSortFab(true);
     }
 
+    // region device detail host
+
+    /** Lives as long as the fragment and is attached to each adapter, so an open detail sheet keeps its subscription. */
+    private final DetailObservers detailObservers = new DetailObservers();
+
+    @Override
+    public DetailLookup detailLookup(DeviceKey key) {
+        return adapter == null ? DetailLookup.Loading.INSTANCE : adapter.lookup(key);
+    }
+
+    @Override
+    public void onDetailIntent(DeviceKey key, DetailIntent intent) {
+        if (adapter != null)
+            adapter.onDetailIntent(key, intent);
+    }
+
+    @Override
+    public DetailObservers detailObservers() {
+        return detailObservers;
+    }
+
+    // endregion
+
     @Override
     public void onDestroyView() {
         if (mItemTouchHelper != null)
@@ -78,6 +106,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
             adapter.onDestroy();
         // The view is recreated with a new RecyclerView: adapter, touch helper and decoration must be rebuilt for it.
         adapter = null;
+        detailObservers.reset();
         mItemTouchHelper = null;
         itemDecorationAdded = false;
         super.onDestroyView();
@@ -192,6 +221,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
 
             if (adapter == null) {
                 adapter = new SceneAdapter(mContext, StaticHelper.getDomoticz(mContext), AddAdsDevice(supportedScenes), listener);
+                adapter.setDetailObservers(detailObservers);
                 gridView.setAdapter(adapter);
             } else {
                 adapter.setData(AddAdsDevice(supportedScenes));

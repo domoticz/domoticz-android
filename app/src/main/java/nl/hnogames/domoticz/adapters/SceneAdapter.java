@@ -25,6 +25,8 @@ import nl.hnogames.domoticz.helpers.ItemMoveAdapter;
 import nl.hnogames.domoticz.interfaces.ScenesClickListener;
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
 import nl.hnogames.domoticz.ui.device.DeviceControl;
+import nl.hnogames.domoticz.ui.device.DeviceKey;
+import nl.hnogames.domoticz.ui.device.KeySource;
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper;
 import nl.hnogames.domoticz.ui.device.DeviceUiModel;
 import nl.hnogames.domoticz.ui.device.MapperConfig;
@@ -36,6 +38,10 @@ import nl.hnogames.domoticz.ui.device.card.SceneCommand;
 import nl.hnogames.domoticz.ui.device.card.SceneMenuItem;
 import nl.hnogames.domoticz.ui.device.card.SceneMenuPopup;
 import nl.hnogames.domoticz.ui.device.card.SceneModels;
+import nl.hnogames.domoticz.ui.device.detail.DetailActions;
+import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
+import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
+import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;
 import nl.hnogames.domoticzapi.Domoticz;
@@ -61,6 +67,8 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private boolean dragEnabled = false;
     private NativeAdSlot<NativeAd> adSlot;
     private boolean destroyed = false;
+    /** Hears every change of a model, for the open detail sheet; owned by the page, null until it attaches. */
+    private DetailObservers detailObservers;
 
     public SceneAdapter(Context context,
                         Domoticz mDomoticz,
@@ -85,6 +93,43 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         this.data = sortedData;
         this.filteredData = sortedData;
         this.models = SceneModels.build(sortedData, mapper);
+        if (detailObservers != null)
+            detailObservers.setData(modelsByKey());
+    }
+
+    private HashMap<DeviceKey, DeviceUiModel> modelsByKey() {
+        HashMap<DeviceKey, DeviceUiModel> byKey = new HashMap<>(models.size() * 2);
+        for (DeviceUiModel model : models.values())
+            byKey.put(model.getKey(), model);
+        return byKey;
+    }
+
+    /**
+     * Attaches the observers of the open detail sheet (null detaches). The page keeps one instance for all its adapters;
+     * attaching tells the observers about the data this adapter has.
+     */
+    public void setDetailObservers(DetailObservers observers) {
+        this.detailObservers = observers;
+        if (observers != null && data != null)
+            observers.setData(modelsByKey());
+    }
+
+    /**
+     * The model of {@code key} for the detail sheet. Looks at all the data, not at the filtered list, so a search
+     * filter does not make a scene Missing.
+     */
+    public DetailLookup lookup(DeviceKey key) {
+        if (data == null)
+            return DetailLookup.Loading.INSTANCE;
+        DeviceUiModel model = key.getSource() == KeySource.SCENE && !AdSlot.isAd(key.getIdx()) ? models.get(key.getIdx()) : null;
+        return model != null ? new DetailLookup.Found(model) : DetailLookup.Missing.INSTANCE;
+    }
+
+    /** Sends what the user did in the detail sheet through the same dispatch as the cards. */
+    public void onDetailIntent(DeviceKey key, DetailIntent intent) {
+        DeviceUiModel model = key.getSource() == KeySource.SCENE ? models.get(key.getIdx()) : null;
+        if (model != null)
+            dispatch(DetailActions.sceneCommand(model, intent));
     }
 
     /**
@@ -109,6 +154,8 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         if (updated == model)
             return;
         models.put(idx, updated);
+        if (detailObservers != null)
+            detailObservers.notifyChanged(updated.getKey(), updated);
         if (filteredData == null)
             return;
         for (int i = 0; i < filteredData.size(); i++) {
