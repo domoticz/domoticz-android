@@ -59,6 +59,7 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
 import nl.hnogames.domoticz.ui.device.card.DeviceMenuItem;
 import nl.hnogames.domoticz.ui.device.card.DeviceMenuPopup;
 import nl.hnogames.domoticz.ui.device.card.TileSpan;
+import nl.hnogames.domoticz.ui.device.card.TileSpanSource;
 import nl.hnogames.domoticz.ui.device.spark.SparkLive;
 import nl.hnogames.domoticz.ui.device.spark.SparkLoader;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -82,7 +83,7 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
  * ids through.
  */
 public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
-        implements ItemMoveAdapter, DeviceCardDispatcher.OptimisticSink, AdVisibility {
+        implements ItemMoveAdapter, DeviceCardDispatcher.OptimisticSink, AdVisibility, TileSpanSource {
     private static final String TAG = DeviceCardListAdapter.class.getSimpleName();
     /** View type of a device card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
     static final int VIEW_TYPE_CARD_ROW = 1;
@@ -140,6 +141,67 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
                 mSharedPrefs.addCameraToDashboard()), AndroidLabelSource.INSTANCE);
         this.dispatcher = new DeviceCardDispatcher(context, listener, this);
         this.sparkLoader = new SparkLoader(context, serverUtil.getActiveServer().getServerUniqueId());
+        // registered first, so the version is already new when the layout hears of a change
+        registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override
+            public void onChanged() {
+                spanVersion++;
+            }
+
+            @Override
+            public void onItemRangeChanged(int positionStart, int itemCount) {
+                spanVersion++;
+            }
+
+            @Override
+            public void onItemRangeChanged(int positionStart, int itemCount, Object payload) {
+                spanVersion++;
+            }
+
+            @Override
+            public void onItemRangeInserted(int positionStart, int itemCount) {
+                spanVersion++;
+            }
+
+            @Override
+            public void onItemRangeRemoved(int positionStart, int itemCount) {
+                spanVersion++;
+            }
+
+            @Override
+            public void onItemRangeMoved(int fromPosition, int toPosition, int itemCount) {
+                spanVersion++;
+            }
+        });
+    }
+
+    /** Counts every change of the item list, for {@link TileSpanSource}. */
+    private long spanVersion = 0;
+
+    @Override
+    public long spanVersion() {
+        return spanVersion;
+    }
+
+    @NonNull
+    @Override
+    public int[] wantedSpans() {
+        int n = filteredData != null ? filteredData.size() : 0;
+        int[] spans = new int[n];
+        for (int i = 0; i < n; i++)
+            spans[i] = tileSpanAt(i);
+        return spans;
+    }
+
+    @Override
+    public int adPosition() {
+        if (filteredData == null)
+            return -1;
+        for (int i = 0; i < filteredData.size(); i++) {
+            if (AdSlot.isAd(filteredData.get(i).getIdx()))
+                return i;
+        }
+        return -1;
     }
 
     /** The saved custom order (see {@link DeviceCardModels#sortToken}); null when there is none. */
