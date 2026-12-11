@@ -7,6 +7,7 @@ import android.view.View
 import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.core.view.doOnLayout
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.sidesheet.SideSheetDialog
@@ -39,6 +40,8 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
         val context = requireContext()
         val content = DeviceDetailContent(context) { intent -> key()?.let { k -> host()?.onDetailIntent(k, intent) } }
         this.content = content
+        // the graphs fetched so far live as long as the sheet does, also over a rotation
+        content.setGraphStore(ViewModelProvider(this)[DetailGraphViewModel::class.java].store)
         val density = context.resources.displayMetrics.density
         return if (useSideSheet(context.resources.configuration.screenWidthDp)) {
             content.setDragHandleVisible(false)

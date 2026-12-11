@@ -1,0 +1,145 @@
+package nl.hnogames.domoticz.ui.device.detail
+
+import nl.hnogames.domoticz.ui.device.SparkKey
+import nl.hnogames.domoticz.ui.device.spark.FetchOutcome
+import nl.hnogames.domoticz.ui.device.spark.SparkPolicy
+
+/** What a graph is of: one server, one device and sensor, one range. */
+data class GraphKey(val serverKey: String, val idx: Int, val sensor: String, val range: GraphRange)
+
+sealed interface GraphState {
+    data object Loading : GraphState
+
+    /** The server has no (usable) data for this range. */
+    data object Empty : GraphState
+
+    /** The call failed (offline, timeout) or was not made. */
+    data object Error : GraphState
+
+    data class Ready(val points: List<GraphPoint>, val stats: GraphStats) : GraphState
+}
+
+fun interface GraphFetcher {
+    /** Asks for the graph of [key]; [onResult] is called once, on the main thread. */
+    fun fetch(key: GraphKey, onResult: (FetchOutcome) -> Unit)
+}
+
+/**
+ * The graphs of one detail sheet, by [GraphKey]: toggling the range back and forth, or rotating, shows what was fetched
+ * and asks again for nothing. Lives in a ViewModel of the sheet; [close] (the sheet is gone for good) drops results still
+ * on their way. Main thread only.
+ *
+ * Failures follow [SparkPolicy]: a failed key is not asked again for [SparkPolicy.ERROR_TTL_MS] (the user can retry), and
+ * after [SparkPolicy.BREAKER_ERRORS] failures in a row of one server nothing is asked of it for [SparkPolicy.BREAKER_PAUSE_MS].
+ * [now] must be monotonic.
+ */
+class GraphStore(
+    private val fetcher: GraphFetcher,
+    private val now: () -> Long,
+    private val serverKey: () -> String,
+) {
+    private val settled = HashMap<GraphKey, GraphState>()
+    private val failedAt = HashMap<GraphKey, Long>()
+    private val inFlight = HashSet<GraphKey>()
+    private val errors = HashMap<String, Int>()
+    private val pausedUntil = HashMap<String, Long>()
+    private var closed = false
+    private var owner: Any? = null
+    private var listener: ((GraphKey, GraphState) -> Unit)? = null
+
+    /** The range name the user chose in this sheet, kept over a rotation; null until a choice is made. */
+    var selectedRange: String? = null
+
+    fun key(spark: SparkKey, range: GraphRange) = GraphKey(serverKey(), spark.idx, spark.sensor, range)
+
+    /** The state of [key]; starts the fetch when nothing is known (or an old failure has expired) and the server is not paused. */
+    fun state(key: GraphKey): GraphState {
+        if (closed) return GraphState.Loading
+        settled[key]?.let { s ->
+            if (s != GraphState.Error || SparkPolicy.errorActive(now() - (failedAt[key] ?: 0L))) return s
+            settled.remove(key)
+        }
+        if (key in inFlight) return GraphState.Loading
+        if (paused(key.serverKey)) return GraphState.Error
+        start(key)
+        return GraphState.Loading
+    }
+
+    /** Asks again for a failed [key] (the retry button); a paused server keeps showing the error. */
+    fun retry(key: GraphKey): GraphState {
+        if (closed || key in inFlight) return GraphState.Loading
+        if (settled[key] != GraphState.Error) return state(key)
+        if (paused(key.serverKey)) return GraphState.Error
+        settled.remove(key)
+        failedAt.remove(key)
+        start(key)
+        return GraphState.Loading
+    }
+
+    /** [onState] hears every later result; one listener at a time (the section view in the sheet), [clearListener] only removes its own. */
+    fun setListener(owner: Any, onState: (GraphKey, GraphState) -> Unit) {
+        this.owner = owner
+        listener = onState
+    }
+
+    fun clearListener(owner: Any) {
+        if (this.owner === owner) {
+            this.owner = null
+            listener = null
+        }
+    }
+
+    /** The sheet is gone: results on their way are dropped. */
+    fun close() {
+        closed = true
+        listener = null
+        owner = null
+    }
+
+    private fun paused(server: String): Boolean {
+        val until = pausedUntil[server] ?: return false
+        if (now() < until) return true
+        pausedUntil.remove(server)
+        errors.remove(server)
+        return false
+    }
+
+    private fun start(key: GraphKey) {
+        inFlight.add(key)
+        fetcher.fetch(key) { outcome -> if (!closed) finish(key, outcome) }
+    }
+
+    private fun finish(key: GraphKey, outcome: FetchOutcome) {
+        if (!inFlight.remove(key)) return
+        val state = when (outcome) {
+            is FetchOutcome.Rows -> {
+                errors.remove(key.serverKey)
+                val points = GraphMath.points(outcome.rows, key.sensor, key.range)
+                val stats = if (points.size >= 2) GraphMath.stats(points) else null
+                if (stats == null) GraphState.Empty else GraphState.Ready(points, stats)
+            }
+            is FetchOutcome.Failed ->
+                if (outcome.noData) {
+                    errors.remove(key.serverKey)
+                    GraphState.Empty
+                } else {
+                    fail(key)
+                    GraphState.Error
+                }
+            // the active server is another one now: nothing was asked, nothing is counted
+            FetchOutcome.Dropped -> {
+                failedAt[key] = now()
+                GraphState.Error
+            }
+        }
+        settled[key] = state
+        listener?.invoke(key, state)
+    }
+
+    private fun fail(key: GraphKey) {
+        failedAt[key] = now()
+        val n = (errors[key.serverKey] ?: 0) + 1
+        errors[key.serverKey] = n
+        if (n >= SparkPolicy.BREAKER_ERRORS) pausedUntil[key.serverKey] = now() + SparkPolicy.BREAKER_PAUSE_MS
+    }
+}

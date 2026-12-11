@@ -14,10 +14,7 @@ object DetailSectionBinders {
     /** Opens the legacy device info dialog, which keeps the Night and Full buttons. */
     private val info = RowBinder(R.string.detail_device_info, DeviceMenu.iconRes(DeviceMenuItem.INFO, false), DetailIntent.Info)
 
-    /**
-     * The binder for [section]. The graph (step C6) has none yet: register its binder here and it appears in the sheet,
-     * nothing else has to change.
-     */
+    /** The binder for [section]. */
     @JvmStatic
     fun forSection(section: DetailSection): DetailSectionBinder? = when (section) {
         DetailSection.HEADER -> HeaderBinder
@@ -31,6 +28,6 @@ object DetailSectionBinders {
         DetailSection.SETPOINT -> SetpointBinder
         DetailSection.MODE -> ModeSelectorBinder
         DetailSection.FOLLOW_SCHEDULE -> FollowScheduleBinder
-        DetailSection.GRAPH -> null
+        DetailSection.GRAPH -> GraphSectionBinder
     }
 }

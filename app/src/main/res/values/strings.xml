@@ -991,6 +991,14 @@
     <string name="details">Details</string>
     <string name="detail_device_info">Device info</string>
     <string name="detail_close">Close</string>
+    <string name="detail_graph">History</string>
+    <string name="detail_graph_open">Open full graph</string>
+    <string name="detail_graph_error">Could not load the graph</string>
+    <string name="detail_graph_summary">History, %1$s. Minimum %2$s, maximum %3$s, latest %4$s</string>
+    <string name="graph_range_day">Day</string>
+    <string name="graph_range_week">Week</string>
+    <string name="graph_range_month">Month</string>
+    <string name="graph_range_year">Year</string>
     <string name="detail_level">Level</string>
     <string name="detail_level_value">%1$d%%</string>
     <string name="detail_setpoint_lower">Lower the set point</string>

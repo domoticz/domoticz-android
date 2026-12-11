@@ -1,0 +1,153 @@
+package nl.hnogames.domoticz.ui.device.detail
+
+import nl.hnogames.domoticz.ui.device.SparkKey
+import nl.hnogames.domoticz.ui.device.spark.FetchOutcome
+import nl.hnogames.domoticz.ui.device.spark.RawPoint
+import nl.hnogames.domoticz.ui.device.spark.SparkPolicy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GraphStoreTest {
+    private var clock = 1_000L
+    private var server = "s1"
+    private val calls = ArrayList<GraphKey>()
+    private val pending = ArrayList<(FetchOutcome) -> Unit>()
+    private val store = GraphStore({ key, cb -> calls.add(key); pending.add(cb) }, { clock }, { server })
+    private val spark = SparkKey(5, "temp")
+
+    private fun rows() = FetchOutcome.Rows(
+        listOf(
+            RawPoint("2024-05-01 10:00", mapOf("te" to "1")),
+            RawPoint("2024-05-01 10:30", mapOf("te" to "3")),
+        )
+    )
+
+    private fun key(range: GraphRange) = store.key(spark, range)
+
+    @Test
+    fun theFirstAskFetchesAndTheAnswerIsKept() {
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+        assertEquals(1, calls.size)
+        pending[0](rows())
+        val ready = store.state(key(GraphRange.DAY)) as GraphState.Ready
+        assertEquals(GraphStats(1f, 3f, 3f, false), ready.stats)
+        assertEquals(1, calls.size)
+    }
+
+    @Test
+    fun togglingBackAndForthFetchesEachRangeOnce() {
+        for (r in listOf(GraphRange.DAY, GraphRange.MONTH, GraphRange.DAY, GraphRange.MONTH)) {
+            store.state(key(r))
+            while (pending.isNotEmpty()) pending.removeAt(0)(rows())
+        }
+        assertEquals(listOf(GraphRange.DAY, GraphRange.MONTH), calls.map { it.range })
+    }
+
+    @Test
+    fun theListenerHearsTheResult() {
+        val heard = ArrayList<GraphState>()
+        store.setListener(this) { _, s -> heard.add(s) }
+        store.state(key(GraphRange.DAY))
+        pending[0](rows())
+        assertTrue(heard.single() is GraphState.Ready)
+        store.clearListener(this)
+        store.state(key(GraphRange.MONTH))
+        pending[1](rows())
+        assertEquals(1, heard.size)
+    }
+
+    @Test
+    fun aListenerOfAnotherOwnerIsNotCleared() {
+        val heard = ArrayList<GraphState>()
+        store.setListener("a") { _, s -> heard.add(s) }
+        store.clearListener("b")
+        store.state(key(GraphRange.DAY))
+        pending[0](rows())
+        assertEquals(1, heard.size)
+    }
+
+    @Test
+    fun aResultAfterCloseIsIgnored() {
+        val heard = ArrayList<GraphState>()
+        store.setListener(this) { _, s -> heard.add(s) }
+        store.state(key(GraphRange.DAY))
+        store.close()
+        pending[0](rows())
+        assertTrue(heard.isEmpty())
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+        assertEquals(1, calls.size)
+    }
+
+    @Test
+    fun noRowsAndOnePointAreEmpty() {
+        store.state(key(GraphRange.DAY))
+        pending[0](FetchOutcome.Rows(emptyList()))
+        assertEquals(GraphState.Empty, store.state(key(GraphRange.DAY)))
+        store.state(key(GraphRange.MONTH))
+        pending[1](FetchOutcome.Rows(listOf(RawPoint("2024-05-01", mapOf("ta" to "1")))))
+        assertEquals(GraphState.Empty, store.state(key(GraphRange.MONTH)))
+        store.state(key(GraphRange.YEAR))
+        pending[2](FetchOutcome.Failed(true))
+        assertEquals(GraphState.Empty, store.state(key(GraphRange.YEAR)))
+    }
+
+    @Test
+    fun aFailureIsNotAskedAgainUntilItsTtlExpires() {
+        store.state(key(GraphRange.DAY))
+        pending[0](FetchOutcome.Failed(false))
+        assertEquals(GraphState.Error, store.state(key(GraphRange.DAY)))
+        assertEquals(1, calls.size)
+        clock += SparkPolicy.ERROR_TTL_MS + 1
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+        assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun retryAsksAgainAtOnce() {
+        store.state(key(GraphRange.DAY))
+        pending[0](FetchOutcome.Failed(false))
+        assertEquals(GraphState.Loading, store.retry(key(GraphRange.DAY)))
+        assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun threeFailuresPauseTheServerAndOthersAreNotAffected() {
+        for (r in listOf(GraphRange.DAY, GraphRange.MONTH, GraphRange.YEAR)) {
+            store.state(key(r))
+            pending.removeAt(0)(FetchOutcome.Failed(false))
+        }
+        val before = calls.size
+        // a new range and a retry are held back while the server is paused
+        assertEquals(GraphState.Error, store.state(store.key(SparkKey(6, "temp"), GraphRange.DAY)))
+        assertEquals(GraphState.Error, store.retry(key(GraphRange.DAY)))
+        assertEquals(before, calls.size)
+        server = "s2"
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+        server = "s1"
+        clock += SparkPolicy.BREAKER_PAUSE_MS + 1
+        assertEquals(GraphState.Loading, store.state(store.key(SparkKey(6, "temp"), GraphRange.DAY)))
+    }
+
+    @Test
+    fun aSuccessResetsTheErrorCount() {
+        for (i in 1..2) { store.state(key(GraphRange.entries[i])); pending.removeAt(0)(FetchOutcome.Failed(false)) }
+        store.state(key(GraphRange.DAY)); pending.removeAt(0)(rows())
+        store.state(key(GraphRange.entries[3]).copy(idx = 9)); pending.removeAt(0)(FetchOutcome.Failed(false))
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.entries[3]).copy(idx = 10)))
+    }
+
+    @Test
+    fun aDroppedFetchIsNotCountedAsAnError() {
+        for (i in 1..4) { store.state(key(GraphRange.DAY).copy(idx = i)); pending.removeAt(0)(FetchOutcome.Dropped) }
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY).copy(idx = 99)))
+    }
+
+    @Test
+    fun theChosenRangeIsKept() {
+        assertEquals(null, store.selectedRange)
+        store.selectedRange = "month"
+        assertEquals(GraphRange.MONTH, GraphRange.resolve(store.selectedRange, "temp"))
+    }
+}

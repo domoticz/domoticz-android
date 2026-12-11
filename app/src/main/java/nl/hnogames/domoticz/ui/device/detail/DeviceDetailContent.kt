@@ -26,6 +26,11 @@ class DeviceDetailContent(context: Context, private val send: (DetailIntent) -> 
     private var shown: List<DetailSection> = emptyList()
     private var shownBinders: List<DetailSectionBinder> = emptyList()
 
+    /** The graph cache of the sheet, for the graph section; set before the first [render]. */
+    fun setGraphStore(store: GraphStore?) {
+        view.setTag(R.id.detail_graph_store, store)
+    }
+
     /** The drag handle belongs to the bottom sheet only. */
     fun setDragHandleVisible(visible: Boolean) {
         handle.visibility = if (visible) View.VISIBLE else View.GONE

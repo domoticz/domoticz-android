@@ -10,5 +10,7 @@
     <item type="id" name="device_icon_pair" />
     <item type="id" name="device_icon_on_tint" />
     <item type="id" name="dz_control_holder" />
+    <!-- Tag key of the detail sheet content: the GraphStore of the sheet -->
+    <item type="id" name="detail_graph_store" />
 </resources>
 

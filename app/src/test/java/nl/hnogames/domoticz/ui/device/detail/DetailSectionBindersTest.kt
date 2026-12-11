@@ -4,33 +4,30 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DetailSectionBindersTest {
-    /** Sections that have no binder yet (the graph is step C6). */
-    private val pending = setOf(DetailSection.GRAPH)
-
     @Test
-    fun theSheetDrawsEverythingButTheGraph() {
+    fun theSheetDrawsEverySection() {
         for (section in listOf(
             DetailSection.HEADER, DetailSection.CONTROLS, DetailSection.CAMERA, DetailSection.LOG,
             DetailSection.TIMERS, DetailSection.NOTIFICATIONS, DetailSection.INFO,
-            DetailSection.LEVEL_SLIDER, DetailSection.SETPOINT, DetailSection.MODE, DetailSection.FOLLOW_SCHEDULE
+            DetailSection.LEVEL_SLIDER, DetailSection.SETPOINT, DetailSection.MODE, DetailSection.FOLLOW_SCHEDULE,
+            DetailSection.GRAPH
         )) assertNotNull("$section", DetailSectionBinders.forSection(section))
     }
 
     @Test
-    fun onlyTheGraphHasNoBinderYet() {
-        for (section in pending) assertNull("$section", DetailSectionBinders.forSection(section))
+    fun everySectionHasABinder() {
+        for (section in DetailSection.entries) assertNotNull("$section", DetailSectionBinders.forSection(section))
     }
 
     @Test
-    fun everySectionTheSheetCanShowHasABinderExceptThePendingOnes() {
+    fun everySectionTheSheetCanShowHasABinder() {
         for (model in DetailFixtures.all()) for (section in DetailSections.of(model).sections) {
-            if (section !in pending) assertNotNull("${model.family} $section", DetailSectionBinders.forSection(section))
+            assertNotNull("${model.family} $section", DetailSectionBinders.forSection(section))
         }
     }
 
