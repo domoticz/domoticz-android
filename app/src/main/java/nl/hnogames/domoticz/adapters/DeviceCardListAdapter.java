@@ -765,8 +765,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     /** Draws what is known of the sparkline; asks for a fresh one only while attached (see onViewAttachedToWindow). */
     private void bindSpark(CardHolder holder, DeviceUiModel model) {
         SparkKey spark = model.getSpark();
-        // a tile has no sparkline
-        if (spark == null || tileMode) {
+        if (spark == null) {
             cancelSpark(holder);
             return;
         }
@@ -855,7 +854,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         CardHolder card = (CardHolder) holder;
         DevicesInfo device = currentDevice(card);
         DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
-        if (model != null && model.getSpark() != null && !tileMode)
+        if (model != null && model.getSpark() != null)
             requestSpark(card, model.getSpark());
     }
 

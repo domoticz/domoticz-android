@@ -17,6 +17,14 @@
         android:importantForAccessibility="no"
         android:visibility="gone" />
 
+    <!-- The 24 hour chart as the background: the bottom 55% of the tile, behind the content and above the fill; gone unless the device has a graph -->
+    <nl.hnogames.domoticz.ui.device.spark.SparklineView
+        android:id="@+id/dz_spark"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/dz_body"
         android:layout_width="match_parent"
@@ -148,15 +156,6 @@
                     android:ellipsize="end"
                     android:maxLines="1" />
             </LinearLayout>
-
-            <!-- Not used on a tile; the card view looks it up, so it stays gone -->
-            <nl.hnogames.domoticz.ui.device.spark.SparklineView
-                android:id="@+id/dz_spark"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:visibility="gone"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 </nl.hnogames.domoticz.ui.device.card.DeviceCardView>

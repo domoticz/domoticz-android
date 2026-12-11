@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.device.spark
 
 import android.content.Context
+import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -24,9 +25,10 @@ class SparklineView @JvmOverloads constructor(
     var boundKey: SparkKey? = null
 
     private val density = context.resources.displayMetrics.density
-    private val strokePx = 2f * density
+    private var strokePx = 2f * density
     private val dotPx = 3f * density
-    private val padPx = dotPx + 1f * density
+    private var padPx = dotPx + 1f * density
+    private var background = false
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -46,6 +48,13 @@ class SparklineView @JvmOverloads constructor(
     @ColorInt
     private var color: Int = 0xFF808080.toInt()
 
+    /** The trend text of the series, null without one. In background mode this is all the view says: it is no accessibility node. */
+    var trendDescription: CharSequence? = null
+        private set
+
+    /** Told when [trendDescription] changed (background mode, where the card speaks for the view). */
+    var onTrendChanged: (() -> Unit)? = null
+
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         applyColor()
@@ -60,9 +69,32 @@ class SparklineView @JvmOverloads constructor(
     }
 
     private fun applyColor() {
+        if (background) {
+            linePaint.color = SparkBackground.withAlpha(color, SparkBackground.ALPHA_LINE)
+            areaPaint.color = SparkBackground.withAlpha(color, SparkBackground.ALPHA_AREA)
+            return
+        }
         linePaint.color = color
         dotPaint.color = color
         areaPaint.color = (color and 0x00FFFFFF) or (ALPHA_AREA shl 24)
+    }
+
+    /**
+     * Draws the chart as the background of a tile: the full width and the bottom [SparkBackground.HEIGHT_FRACTION] of
+     * the view, a 1.5dp line at 40% and the area at 10% alpha, no end dot, no placeholder while there is no series and no
+     * collapse in a narrow view. A series that arrives fades in. The view is no accessibility node; the card appends
+     * [trendDescription] to its own description.
+     */
+    fun setBackgroundMode(on: Boolean) {
+        if (background == on) return
+        background = on
+        strokePx = (if (on) SparkBackground.STROKE_DP else 2f) * density
+        padPx = if (on) strokePx else dotPx + 1f * density
+        linePaint.strokeWidth = strokePx
+        if (on) importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        applyColor()
+        buildPaths()
+        invalidate()
     }
 
     /**
@@ -75,23 +107,48 @@ class SparklineView @JvmOverloads constructor(
         val clean = if (points == null) emptyList() else SparkMath.finite(points)
         val next = if (clean.size >= 2) clean else emptyList()
         if (next == series) return
+        val hadSeries = series.isNotEmpty()
         series = next
+        if (background) {
+            trendDescription = if (series.isEmpty()) null else trendText()
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            fade(hadSeries)
+            buildPaths()
+            invalidate()
+            onTrendChanged?.invoke()
+            return
+        }
         if (series.isEmpty()) {
             contentDescription = null
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         } else {
-            val first = SparkMath.format(series.first().v)
-            val last = SparkMath.format(series.last().v)
-            val res = when (SparkMath.trendOf(series)) {
-                Trend.UP -> R.string.device_spark_rising
-                Trend.DOWN -> R.string.device_spark_falling
-                Trend.FLAT -> R.string.device_spark_steady
-            }
-            contentDescription = context.getString(res, first, last)
+            contentDescription = trendText()
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         }
         buildPaths()
         invalidate()
+    }
+
+    private fun trendText(): String {
+        val first = SparkMath.format(series.first().v)
+        val last = SparkMath.format(series.last().v)
+        val res = when (SparkMath.trendOf(series)) {
+            Trend.UP -> R.string.device_spark_rising
+            Trend.DOWN -> R.string.device_spark_falling
+            Trend.FLAT -> R.string.device_spark_steady
+        }
+        return context.getString(res, first, last)
+    }
+
+    /** Background mode: a series that arrives fades in over [SparkBackground.FADE_MS]; no fade with animations off. */
+    private fun fade(hadSeries: Boolean) {
+        animate().cancel()
+        if (SparkBackground.shouldFade(hadSeries, series.isNotEmpty(), ValueAnimator.areAnimatorsEnabled())) {
+            alpha = 0f
+            animate().alpha(1f).setDuration(SparkBackground.FADE_MS).start()
+        } else {
+            alpha = 1f
+        }
     }
 
     fun hasSeries(): Boolean = series.isNotEmpty()
@@ -99,7 +156,7 @@ class SparklineView @JvmOverloads constructor(
     /** In a text column narrower than [MIN_WIDTH_DP] the line would be a scribble: the view takes no height then. */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        if (measuredWidth < MIN_WIDTH_DP * density) setMeasuredDimension(measuredWidth, 0)
+        if (!background && measuredWidth < MIN_WIDTH_DP * density) setMeasuredDimension(measuredWidth, 0)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -116,10 +173,13 @@ class SparklineView @JvmOverloads constructor(
         val range = SparkMath.bounds(series)
         if (w <= 0f || h <= 0f || range == null) return
         val (lo, hi) = range
-        val left = padPx
-        val right = w - padPx
-        val top = padPx
+        // as a background the line runs edge to edge in the bottom band, the card clips it
+        val left = if (background) 0f else padPx
+        val right = if (background) w else w - padPx
+        val top = if (background) SparkBackground.bandTop(h) + padPx else padPx
         val bottom = h - padPx
+        // the area of a background runs down to the card's edge
+        val base = if (background) h else bottom
         val t0 = series.first().t
         val span = (series.last().t - t0).coerceAtLeast(1L).toFloat()
         var x = left
@@ -130,14 +190,14 @@ class SparklineView @JvmOverloads constructor(
             y = bottom - (p.v - lo) / (hi - lo) * (bottom - top)
             if (i == 0) {
                 linePath.moveTo(x, y)
-                areaPath.moveTo(x, bottom)
+                areaPath.moveTo(x, base)
                 areaPath.lineTo(x, y)
             } else {
                 linePath.lineTo(x, y)
                 areaPath.lineTo(x, y)
             }
         }
-        areaPath.lineTo(x, bottom)
+        areaPath.lineTo(x, base)
         areaPath.close()
         dotX = x
         dotY = y
@@ -147,6 +207,12 @@ class SparklineView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
+        if (background) {
+            if (series.isEmpty()) return
+            canvas.drawPath(areaPath, areaPaint)
+            canvas.drawPath(linePath, linePaint)
+            return
+        }
         if (series.isEmpty()) {
             val y = h * (1f - PLACEHOLDER_FRACTION)
             linePaint.alpha = ALPHA_PLACEHOLDER

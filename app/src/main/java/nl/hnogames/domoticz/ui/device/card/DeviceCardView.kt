@@ -40,6 +40,7 @@ import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.Level
 import nl.hnogames.domoticz.ui.device.card.controls.ControlBinders
 import nl.hnogames.domoticz.ui.device.resolve
+import nl.hnogames.domoticz.ui.device.spark.SparkBackground
 import nl.hnogames.domoticz.ui.device.spark.SparklineView
 import nl.hnogames.domoticz.utils.DeviceIconBinder
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -157,6 +158,11 @@ class DeviceCardView @JvmOverloads constructor(
         nameView = findViewById(R.id.dz_name)
         statusView = findViewById(R.id.dz_status)
         sparkView = findViewById(R.id.dz_spark)
+        if (density == Density.TILE) {
+            // a tile shows the chart as its background; the card speaks for it
+            sparkView.setBackgroundMode(true)
+            sparkView.onTrendChanged = { applyDescription() }
+        }
         metaView = findViewById(R.id.dz_meta)
         badgeLock = findViewById(R.id.dz_badge_lock)
         badgeStar = findViewById(R.id.dz_badge_star)
@@ -199,7 +205,7 @@ class DeviceCardView @JvmOverloads constructor(
      */
     val snapshot: ImageView get() = snapshotView
 
-    /** The sparkline under the status; visible only while the bound model has a [DeviceUiModel.spark]. The owner fills it. */
+    /** The sparkline (under the status in a row, the background of a tile); visible only while the bound model has a [DeviceUiModel.spark]. The owner fills it. */
     val spark: SparklineView get() = sparkView
 
     /** Shows [model]. Re-binding the same [DeviceKey] animates the level fill, a different key jumps. */
@@ -284,6 +290,7 @@ class DeviceCardView @JvmOverloads constructor(
             strokeWidth = 0
             icon.alpha = 1f
         }
+        baseDescription = null
         contentDescription = null
         ViewCompat.setStateDescription(this, null)
         setActionLabel(AccessibilityActionCompat.ACTION_CLICK, null)
@@ -548,7 +555,8 @@ class DeviceCardView @JvmOverloads constructor(
         if (s.isProtected) description += ", " + context.getString(R.string.device_protected)
         if (s.showFavorite) description += ", " + context.getString(R.string.favorite)
         if (s.showLowBattery) description += ", " + context.getString(R.string.low_battery)
-        contentDescription = description
+        baseDescription = description
+        applyDescription()
         ViewCompat.setStateDescription(
             this,
             when (val t = s.stateText) {
@@ -569,6 +577,14 @@ class DeviceCardView @JvmOverloads constructor(
             AccessibilityActionCompat.ACTION_LONG_CLICK,
             if (s.longPressEnabled) context.getString(R.string.more_options) else null
         )
+    }
+
+    /** The description of the card; a tile with a sparkline appends the trend text of its background chart. */
+    private var baseDescription: CharSequence? = null
+
+    private fun applyDescription() {
+        val trend = if (density == Density.TILE && sparkView.visibility == View.VISIBLE) sparkView.trendDescription else null
+        contentDescription = SparkBackground.describe(baseDescription, trend)
     }
 
     private fun setActionLabel(action: AccessibilityActionCompat, label: CharSequence?) {
@@ -662,9 +678,7 @@ class DeviceCardView @JvmOverloads constructor(
         badgeLock.visibility = visible(s.showLock)
         badgeBattery.visibility = visible(s.showLowBattery)
         badgeOffline?.visibility = visible(offline)
-        // a tile has no sparkline; the owner skips the load when the view stays gone
-        sparkView.visibility = View.GONE
-        sparkView.boundKey = null
+        bindSpark(model, prevKey)
         if (prevKey != model.key || prevCamera != model.cameraIdx) snapshotView.setImageDrawable(null)
         bindSnapshot(model)
         bindTileColors(model, s, tile)
@@ -725,6 +739,7 @@ class DeviceCardView @JvmOverloads constructor(
         if (offline) strokeColor = themeColor(com.google.android.material.R.attr.colorOutlineVariant, onSurfaceVariant)
         cellBackground.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
         DeviceIconBinder.bind(icon, model.icon, s.iconFilled, glyph)
+        sparkView.setSparkColor(glyph)
         icon.alpha = if (offline) OFFLINE_ALPHA else 1f
         nameView.setTextColor(name)
         valueView?.setTextColor(name)
