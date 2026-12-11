@@ -12,6 +12,12 @@ object AdSlot {
      */
     const val VIEW_TYPE_AD = 1000
 
+    /** View type of the ad item when it is shown as a grid tile (same holder, tile sized layout). */
+    const val VIEW_TYPE_AD_TILE = 1001
+
+    @JvmStatic
+    fun isAdViewType(viewType: Int): Boolean = viewType == VIEW_TYPE_AD || viewType == VIEW_TYPE_AD_TILE
+
     /** Payload for notifyItemChanged on the ad row: reuses the holder, so no change animation. */
     const val PAYLOAD_AD_CHANGED = "ad_changed"
 

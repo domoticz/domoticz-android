@@ -64,12 +64,16 @@ class DeviceCardView @JvmOverloads constructor(
     private lateinit var nameView: TextView
     private lateinit var statusView: TextView
     private lateinit var sparkView: SparklineView
-    private lateinit var metaView: TextView
+    private var metaView: TextView? = null
     private lateinit var badgeLock: View
-    private lateinit var badgeStar: View
+    private var badgeStar: View? = null
     private lateinit var badgeBattery: View
-    private lateinit var controlsView: LinearLayout
-    private lateinit var overflowButton: View
+
+    // the row has controls and an overflow button, the tile has neither (it has a value and an offline badge instead)
+    private var controlsView: LinearLayout? = null
+    private var overflowButton: View? = null
+    private var valueView: TextView? = null
+    private var badgeOffline: View? = null
     private lateinit var cellBackground: MaterialShapeDrawable
 
     private var controlKinds: List<Any> = emptyList()
@@ -157,12 +161,16 @@ class DeviceCardView @JvmOverloads constructor(
         badgeBattery = findViewById(R.id.dz_badge_battery)
         controlsView = findViewById(R.id.dz_controls)
         overflowButton = findViewById(R.id.dz_overflow)
+        valueView = findViewById(R.id.dz_value)
+        badgeOffline = findViewById(R.id.dz_badge_offline)
 
         cellBackground = MaterialShapeDrawable(
             ShapeAppearanceModel.builder(context, R.style.ShapeAppearance_Dz_IconCell, 0).build()
         )
         iconCell.background = cellBackground
 
+        setOnClickListener { model?.let { m -> callbacks?.onBody(m) } }
+        if (density == Density.TILE) return
         inlineSet = ConstraintSet().apply { clone(content) }
         belowSet = ConstraintSet().apply {
             clone(content)
@@ -180,8 +188,7 @@ class DeviceCardView @JvmOverloads constructor(
             clear(text, ConstraintSet.BOTTOM)
             connect(text, ConstraintSet.END, R.id.dz_overflow, ConstraintSet.START, dp(SPACE_S_DP))
         }
-        overflowButton.setOnClickListener { v -> model?.let { m -> callbacks?.onOverflow(m, v) } }
-        setOnClickListener { model?.let { m -> callbacks?.onBody(m) } }
+        overflowButton?.setOnClickListener { v -> model?.let { m -> callbacks?.onOverflow(m, v) } }
     }
 
     /**
@@ -208,13 +215,17 @@ class DeviceCardView @JvmOverloads constructor(
         this.state = s
         this.callbacks = cb
 
+        if (density == Density.TILE) {
+            bindTile(model, s, prevKey, prevCamera)
+            return
+        }
         nameView.text = model.name
         statusView.text = model.status.resolve(context)
         bindMeta(s)
         iconCell.visibility = View.VISIBLE
-        overflowButton.visibility = View.VISIBLE
+        overflowButton?.visibility = View.VISIBLE
         badgeLock.visibility = visible(s.showLock)
-        badgeStar.visibility = visible(s.showFavorite)
+        badgeStar?.visibility = visible(s.showFavorite)
         badgeBattery.visibility = visible(s.showLowBattery)
         bindIcon(model, s)
         bindSpark(model, prevKey)
@@ -239,12 +250,15 @@ class DeviceCardView @JvmOverloads constructor(
         callbacks = null
         nameView.text = ""
         statusView.text = ""
-        metaView.visibility = View.GONE
+        metaView?.visibility = View.GONE
         badgeLock.visibility = View.GONE
-        badgeStar.visibility = View.GONE
+        badgeStar?.visibility = View.GONE
         badgeBattery.visibility = View.GONE
-        controlsView.visibility = View.GONE
-        controlsView.removeAllViews()
+        badgeOffline?.visibility = View.GONE
+        valueView?.visibility = View.GONE
+        controlsView?.visibility = View.GONE
+        controlsView?.removeAllViews()
+        clearCustomActions()
         controlKinds = emptyList()
         controlViews = emptyList()
         fillView.visibility = View.GONE
@@ -263,7 +277,11 @@ class DeviceCardView @JvmOverloads constructor(
         sparkView.setSeries(null)
         cellBackground.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
         iconCell.visibility = View.GONE
-        overflowButton.visibility = View.GONE
+        overflowButton?.visibility = View.GONE
+        if (density == Density.TILE) {
+            strokeWidth = 0
+            icon.alpha = 1f
+        }
         contentDescription = null
         ViewCompat.setStateDescription(this, null)
         setActionLabel(AccessibilityActionCompat.ACTION_CLICK, null)
@@ -285,6 +303,8 @@ class DeviceCardView @JvmOverloads constructor(
         val m = model
         val level = m?.level
         if (m == null || level == null) return super.onTouchEvent(event)
+        // in sort mode a hold starts the reorder drag of the touch helper, so a tile does not also set its level
+        if (density == Density.TILE && state?.longPressEnabled == false) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 tracker.down(event.x, event.y, shownFraction, width.toFloat(), layoutDirection == LAYOUT_DIRECTION_RTL)
@@ -414,12 +434,13 @@ class DeviceCardView @JvmOverloads constructor(
     }
 
     private fun bindMeta(s: DeviceCardState) {
+        val meta = metaView ?: return
         val millis = s.metaMillis
         if (millis == null) {
-            metaView.visibility = View.GONE
+            meta.visibility = View.GONE
         } else {
-            metaView.text = context.getString(R.string.last_update) + ": " + UsefulBits.getFormattedDate(context, millis)
-            metaView.visibility = View.VISIBLE
+            meta.text = context.getString(R.string.last_update) + ": " + UsefulBits.getFormattedDate(context, millis)
+            meta.visibility = View.VISIBLE
         }
     }
 
@@ -488,22 +509,23 @@ class DeviceCardView @JvmOverloads constructor(
      * (a recycled card of the same kind only re-binds). A control without a binder renders nothing.
      */
     private fun bindControls(model: DeviceUiModel) {
+        val host = controlsView ?: return
         val rendered = model.controls.filter { ControlBinders.forControl(it) != null }
         val kinds = rendered.map { ControlBinders.kindOf(it) }
         if (kinds != controlKinds) {
-            controlsView.removeAllViews()
-            controlViews = rendered.map { c -> ControlBinders.forControl(c)!!.create(controlsView).also { controlsView.addView(it) } }
+            host.removeAllViews()
+            controlViews = rendered.map { c -> ControlBinders.forControl(c)!!.create(host).also { host.addView(it) } }
             controlKinds = kinds
         }
         rendered.forEachIndexed { i, c -> ControlBinders.forControl(c)!!.bind(controlViews[i], c, model, sendControl) }
-        controlsView.visibility = visible(rendered.isNotEmpty())
+        host.visibility = visible(rendered.isNotEmpty())
     }
 
     private val sendControl: (DeviceControl, Int) -> Unit = { control, arg ->
         model?.let { m -> callbacks?.onControl(m, control, arg) }
     }
 
-    private fun bindInteraction(model: DeviceUiModel, s: DeviceCardState) {
+    private fun bindInteraction(model: DeviceUiModel, s: DeviceCardState, spoken: String = model.status.resolve(context).toString()) {
         isClickable = s.clickable
         if (s.longPressEnabled) {
             setOnLongClickListener { callbacks?.onLongPress(model); true }
@@ -513,7 +535,7 @@ class DeviceCardView @JvmOverloads constructor(
             isLongClickable = false
         }
 
-        var description = model.name + ", " + model.status.resolve(context)
+        var description = model.name + ", " + spoken
         if (s.isProtected) description += ", " + context.getString(R.string.device_protected)
         if (s.showFavorite) description += ", " + context.getString(R.string.favorite)
         if (s.showLowBattery) description += ", " + context.getString(R.string.low_battery)
@@ -546,7 +568,7 @@ class DeviceCardView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        applyLayoutMode(wantsInline(widthMeasureSpec))
+        if (density == Density.ROW) applyLayoutMode(wantsInline(widthMeasureSpec))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -557,6 +579,7 @@ class DeviceCardView @JvmOverloads constructor(
         if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) return true
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val available = width - content.paddingLeft - content.paddingRight
+        val controlsView = controlsView ?: return true
         controlsView.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         return CardLayoutMath.wantsInline(
             placement = placement,
@@ -583,6 +606,123 @@ class DeviceCardView @JvmOverloads constructor(
         inlineMode = inline
     }
 
+    // region tile
+
+    private var customActionIds: List<Int> = emptyList()
+
+    private fun clearCustomActions() {
+        customActionIds.forEach { ViewCompat.removeAccessibilityAction(this, it) }
+        customActionIds = emptyList()
+    }
+
+    /** Sort mode has no long-click, so TalkBack gets Details and More options as actions of their own. */
+    private fun bindCustomActions(s: DeviceCardState) {
+        clearCustomActions()
+        if (s.longPressEnabled) return
+        customActionIds = listOf(
+            ViewCompat.addAccessibilityAction(this, context.getString(R.string.details)) { _, _ ->
+                model?.let { callbacks?.onDetails(it) }
+                true
+            },
+            ViewCompat.addAccessibilityAction(this, context.getString(R.string.more_options)) { _, _ ->
+                model?.let { callbacks?.onMenu(it) }
+                true
+            }
+        )
+    }
+
+    /** A tile: icon, name and a one-line status, sensors with the value large; no controls, overflow button or meta line. */
+    private fun bindTile(model: DeviceUiModel, s: DeviceCardState, prevKey: DeviceKey?, prevCamera: Int?) {
+        val tile = TileContent.of(model)
+        val offline = tile.role == TileRole.OFFLINE
+        val status = tile.status.resolve(context).toString()
+        val value = tile.value?.resolve(context)?.toString().orEmpty()
+        nameView.text = model.name
+        statusView.maxLines = tile.statusMaxLines
+        statusView.text = status
+        statusView.visibility = visible(status.isNotEmpty())
+        valueView?.let {
+            it.text = value
+            it.visibility = visible(value.isNotEmpty())
+        }
+        iconCell.visibility = View.VISIBLE
+        badgeLock.visibility = visible(s.showLock)
+        badgeBattery.visibility = visible(s.showLowBattery)
+        badgeOffline?.visibility = visible(offline)
+        // a tile has no sparkline; the owner skips the load when the view stays gone
+        sparkView.visibility = View.GONE
+        sparkView.boundKey = null
+        if (prevKey != model.key || prevCamera != model.cameraIdx) snapshotView.setImageDrawable(null)
+        bindSnapshot(model)
+        bindTileColors(model, s, tile)
+        bindFill(model, s, prevKey)
+        if (offline) {
+            fillView.visibility = View.GONE
+            setFillFraction(0f, false)
+        }
+        bindInteraction(model, s, listOf(value, status).filter { it.isNotEmpty() }.joinToString(", "))
+        bindCustomActions(s)
+        ViewCompat.setAccessibilityDelegate(this, if (model.level != null) sliderDelegate else null)
+        requestLayout()
+    }
+
+    /** The colours of the roles of [TileRole]; every colour comes from the theme of the card. */
+    private fun bindTileColors(model: DeviceUiModel, s: DeviceCardState, tile: TileContent) {
+        val surface = themeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.LTGRAY)
+        val onSurface = themeColor(com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+        val onSurfaceVariant = themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, Color.DKGRAY)
+        val error = themeColor(androidx.appcompat.R.attr.colorError, Color.RED)
+        val background: Int
+        val glyph: Int
+        var name = onSurface
+        var secondary = onSurfaceVariant
+        when (tile.role) {
+            TileRole.OFF -> {
+                background = surface
+                glyph = onSurfaceVariant
+            }
+            TileRole.ON_HUE -> {
+                val pair = DeviceColors.of(context, model.category.hue)
+                background = pair.container
+                glyph = pair.onContainer
+                name = pair.onContainer
+                secondary = pair.onContainer
+            }
+            TileRole.ON_LEVEL -> {
+                background = surface
+                glyph = when (val source = s.fillSource) {
+                    is FillSource.Lamp -> DeviceColors.forRgb(context, source.argb).onContainer
+                    is FillSource.Hue -> DeviceColors.of(context, source.hue).onContainer
+                    null -> onSurfaceVariant
+                }
+            }
+            TileRole.STATELESS -> {
+                background = surface
+                glyph = themeColor(androidx.appcompat.R.attr.colorPrimary, onSurface)
+            }
+            TileRole.OFFLINE -> {
+                background = surface
+                glyph = onSurfaceVariant
+                secondary = error
+            }
+        }
+        setCardBackgroundColor(background)
+        val offline = tile.role == TileRole.OFFLINE
+        strokeWidth = if (offline) dp(1) else 0
+        if (offline) strokeColor = themeColor(com.google.android.material.R.attr.colorOutlineVariant, onSurfaceVariant)
+        cellBackground.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
+        DeviceIconBinder.bind(icon, model.icon, s.iconFilled, glyph)
+        icon.alpha = if (offline) OFFLINE_ALPHA else 1f
+        nameView.setTextColor(name)
+        valueView?.setTextColor(name)
+        statusView.setTextColor(secondary)
+    }
+
+    @ColorInt
+    private fun themeColor(@AttrRes attr: Int, @ColorInt fallback: Int): Int = MaterialColors.getColor(this, attr, fallback)
+
+    // endregion
+
     private fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
 
     @ColorInt
@@ -592,5 +732,6 @@ class DeviceCardView @JvmOverloads constructor(
 
     private companion object {
         const val SPACE_S_DP = 8
+        const val OFFLINE_ALPHA = 0.38f
     }
 }

@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device card, grid tile density: an icon, a name and a one-line status; sensors show their value large. No buttons. -->
+<nl.hnogames.domoticz.ui.device.card.DeviceCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/dz_card"
+    style="@style/Widget.Dz.DeviceCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/dz_space_xs"
+    app:dzDensity="tile">
+
+    <!-- Behind everything; the card's rounded content clipping gives it the card shape -->
+    <nl.hnogames.domoticz.ui.device.card.LevelFillView
+        android:id="@+id/dz_fill"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/dz_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <!-- Snapshot of a linked camera on the end side of a wide tile, full height; gone unless the device has one -->
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/dz_snapshot"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintDimensionRatio="W,16:9"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/dz_content"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/device_tile_height"
+            android:padding="@dimen/device_card_padding"
+            app:layout_constraintEnd_toStartOf="@id/dz_snapshot"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <FrameLayout
+                android:id="@+id/dz_icon_cell"
+                android:layout_width="@dimen/device_icon_cell"
+                android:layout_height="@dimen/device_icon_cell"
+                android:importantForAccessibility="no"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <ImageView
+                    android:id="@+id/dz_icon"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no" />
+            </FrameLayout>
+
+            <!-- Top end: lock, low battery and offline, 16dp each. No favourite star on a tile. -->
+            <LinearLayout
+                android:id="@+id/dz_badges"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                app:layout_constraintBottom_toBottomOf="@id/dz_icon_cell"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="@id/dz_icon_cell">
+
+                <ImageView
+                    android:id="@+id/dz_badge_lock"
+                    android:layout_width="@dimen/device_badge"
+                    android:layout_height="@dimen/device_badge"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/dz_lock_fill"
+                    android:visibility="gone"
+                    app:tint="?android:attr/textColorSecondary" />
+
+                <ImageView
+                    android:id="@+id/dz_badge_battery"
+                    android:layout_width="@dimen/device_badge"
+                    android:layout_height="@dimen/device_badge"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/dz_battery_alert_fill"
+                    android:visibility="gone"
+                    app:tint="?attr/colorError" />
+
+                <ImageView
+                    android:id="@+id/dz_badge_offline"
+                    android:layout_width="@dimen/device_badge"
+                    android:layout_height="@dimen/device_badge"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/tile_badge_offline"
+                    android:visibility="gone"
+                    app:tint="?attr/colorError" />
+            </LinearLayout>
+
+            <!-- The large value of a sensor or thermostat, end aligned on the icon row, before the badges -->
+            <TextView
+                android:id="@+id/dz_value"
+                android:textAppearance="@style/TextAppearance.Domoticz.TileValue"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_marginStart="@dimen/dz_space_s"
+                android:layout_marginEnd="@dimen/dz_space_xs"
+                android:ellipsize="end"
+                android:gravity="end|center_vertical"
+                android:maxLines="1"
+                android:visibility="gone"
+                app:autoSizeMaxTextSize="24sp"
+                app:autoSizeMinTextSize="14sp"
+                app:autoSizeTextType="uniform"
+                app:layout_constraintBottom_toBottomOf="@id/dz_icon_cell"
+                app:layout_constraintEnd_toStartOf="@id/dz_badges"
+                app:layout_constraintStart_toEndOf="@id/dz_icon_cell"
+                app:layout_constraintTop_toTopOf="@id/dz_icon_cell" />
+
+            <!-- Bottom: the name (one line), then the status -->
+            <LinearLayout
+                android:id="@+id/dz_text"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dz_space_xs"
+                android:orientation="vertical"
+                app:layout_constrainedHeight="true"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/dz_icon_cell"
+                app:layout_constraintVertical_bias="1">
+
+                <TextView
+                    android:id="@+id/dz_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textAppearance="@style/TextAppearance.Domoticz.TileName" />
+
+                <TextView
+                    android:id="@+id/dz_status"
+                    android:textAppearance="@style/TextAppearance.Domoticz.TileStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1" />
+            </LinearLayout>
+
+            <!-- Not used on a tile; the card view looks it up, so it stays gone -->
+            <nl.hnogames.domoticz.ui.device.spark.SparklineView
+                android:id="@+id/dz_spark"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</nl.hnogames.domoticz.ui.device.card.DeviceCardView>

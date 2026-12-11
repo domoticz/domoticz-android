@@ -27,6 +27,12 @@ interface DeviceCardCallbacks {
      */
     fun onLevel(m: DeviceUiModel, raw: Int) {}
 
+    /** TalkBack action "Details" of a tile in sort mode (which has no long-press). Does nothing by default. */
+    fun onDetails(m: DeviceUiModel) {}
+
+    /** TalkBack action "More options" of a tile in sort mode: the overflow menu, anchored at the card. Does nothing by default. */
+    fun onMenu(m: DeviceUiModel) {}
+
     /** Tap on the camera snapshot of the card. Does nothing by default. */
     fun onSnapshot(m: DeviceUiModel) {}
 

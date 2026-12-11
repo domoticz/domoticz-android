@@ -9,6 +9,16 @@
         <item name="android:textColor">?android:attr/textColorPrimary</item>
     </style>
 
+    <!-- Large value of a sensor tile; tabular figures so the digits do not jump while the value changes -->
+    <style name="TextAppearance.Domoticz.TileValue" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <style name="TextAppearance.Domoticz.TileStatus" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
     <style name="TextAppearance.Domoticz.Status" parent="TextAppearance.Material3.BodyMedium">
         <item name="android:textColor">?android:attr/textColorPrimary</item>
     </style>

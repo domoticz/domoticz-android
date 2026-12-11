@@ -251,7 +251,8 @@ public class TemplateView extends FrameLayout {
             return MEDIUM_TEMPLATE;
         } else if (templateType == R.layout.gnt_small_template_view) {
             return SMALL_TEMPLATE;
-        } else if (templateType == R.layout.gnt_square_template_view) {
+        } else if (templateType == R.layout.gnt_square_template_view
+                || templateType == R.layout.gnt_tile_template_view) {
             return SQUARE_TEMPLATE;
         }
         return "";

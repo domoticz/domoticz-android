@@ -40,7 +40,7 @@ class DeviceSpanSizeLookup(
         }
         val itemCount = adapter.itemCount
         val inner = pos - headerCount
-        val isAd = inner in 0 until itemCount && adapter.getItemViewType(inner) == AdSlot.VIEW_TYPE_AD
+        val isAd = inner in 0 until itemCount && AdSlot.isAdViewType(adapter.getItemViewType(inner))
         return spanSize(
             position = pos,
             headerCount = headerCount,

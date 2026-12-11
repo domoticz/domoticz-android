@@ -56,7 +56,9 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCardEvent;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
 import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
+import nl.hnogames.domoticz.ui.device.card.DeviceMenuItem;
 import nl.hnogames.domoticz.ui.device.card.DeviceMenuPopup;
+import nl.hnogames.domoticz.ui.device.card.TileSpan;
 import nl.hnogames.domoticz.ui.device.spark.SparkLive;
 import nl.hnogames.domoticz.ui.device.spark.SparkLoader;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -84,6 +86,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     private static final String TAG = DeviceCardListAdapter.class.getSimpleName();
     /** View type of a device card; must differ from {@link AdSlot#VIEW_TYPE_AD}. */
     static final int VIEW_TYPE_CARD_ROW = 1;
+    /** View type of a grid tile; the same models, a different card layout. */
+    static final int VIEW_TYPE_CARD_TILE = 2;
     /** Payload of a favourite change: the card is rebound in place, without the default change animation. */
     private static final String PAYLOAD_FAVORITE = "favorite";
     /** Payload of a state change of one device: rebound in place. */
@@ -101,6 +105,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     /** Card models by key, built in {@link #setData}; the adapter only looks them up when binding. */
     private LinkedHashMap<DeviceKey, DeviceUiModel> models = new LinkedHashMap<>();
     private boolean dragEnabled = false;
+    /** Cards are tiles (Dashboard and Plan) instead of list rows; set before the adapter is attached. */
+    private boolean tileMode = false;
     private RecyclerView recyclerView;
     private NativeAdSlot<NativeAd> adSlot;
     private boolean destroyed = false;
@@ -207,6 +213,18 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         sparkLoader.refresh(false);
     }
 
+    /** Shows the cards as grid tiles. Changing it after the first bind rebuilds every item. */
+    public void setTileMode(boolean tileMode) {
+        if (this.tileMode == tileMode)
+            return;
+        this.tileMode = tileMode;
+        notifyDataSetChanged();
+    }
+
+    public boolean isTileMode() {
+        return tileMode;
+    }
+
     /**
      * Whether the touch helper is attached. While dragging is on the cards have no long-click listener, so
      * the drag keeps working.
@@ -263,9 +281,15 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (current == null)
             return;
         DeviceKey key = DeviceCardModels.keyOf(current);
-        models.put(key, mapper.fromDevice(current));
+        DeviceUiModel old = models.get(key);
+        DeviceUiModel updated = mapper.fromDevice(current);
+        models.put(key, updated);
         updateLiveValue(current);
-        rebind(key, PAYLOAD_STATE);
+        if (tileMode && old != null && TileSpan.INSTANCE.of(old) != TileSpan.INSTANCE.of(updated))
+            // another width changes the packing of the rows: a full item change, so the grid is laid out again
+            notifyItemChangedOf(key);
+        else
+            rebind(key, PAYLOAD_STATE);
         notifyDetail(key);
     }
 
@@ -299,6 +323,25 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         }
     }
 
+    private void notifyItemChangedOf(DeviceKey key) {
+        if (filteredData == null)
+            return;
+        for (int i = 0; i < filteredData.size(); i++) {
+            DevicesInfo item = filteredData.get(i);
+            if (!AdSlot.isAd(item.getIdx()) && DeviceCardModels.keyOf(item).equals(key)) {
+                final int at = i;
+                if (recyclerView != null && recyclerView.isComputingLayout())
+                    recyclerView.post(() -> {
+                        if (!destroyed && at < getItemCount())
+                            notifyItemChanged(at);
+                    });
+                else
+                    notifyItemChanged(i);
+                return;
+            }
+        }
+    }
+
     @Override
     public boolean isAdShown() {
         return adSlot != null && adSlot.getAd() != null;
@@ -315,7 +358,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (AdSlot.isAd(item.getIdx()))
             return 1;
         DeviceUiModel model = models.get(DeviceCardModels.keyOf(item));
-        return model != null ? model.getTileSpan() : 1;
+        return model != null ? (tileMode ? TileSpan.INSTANCE.of(model) : model.getTileSpan()) : 1;
     }
 
     public Filter getFilter() {
@@ -341,17 +384,18 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     public int getItemViewType(int position) {
         if (filteredData != null && position < filteredData.size()
                 && AdSlot.isAd(filteredData.get(position).getIdx()))
-            return AdSlot.VIEW_TYPE_AD;
-        return VIEW_TYPE_CARD_ROW;
+            return tileMode ? AdSlot.VIEW_TYPE_AD_TILE : AdSlot.VIEW_TYPE_AD;
+        return tileMode ? VIEW_TYPE_CARD_TILE : VIEW_TYPE_CARD_ROW;
     }
 
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-        if (viewType == AdSlot.VIEW_TYPE_AD)
+        if (AdSlot.isAdViewType(viewType))
             return new NativeAdViewHolder(LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_native_ad, parent, false));
+                    .inflate(viewType == AdSlot.VIEW_TYPE_AD_TILE ? R.layout.item_native_ad_tile : R.layout.item_native_ad,
+                            parent, false));
         return new CardHolder((DeviceCardView) LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_device_row, parent, false));
+                .inflate(viewType == VIEW_TYPE_CARD_TILE ? R.layout.item_device_tile : R.layout.item_device_row, parent, false));
     }
 
     /** The device of the item the holder shows right now, or null. */
@@ -409,7 +453,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
             if (model == null)
                 return;
-            DeviceCommand command = DeviceCardActions.route(model, event, dragEnabled);
+            DeviceCommand command = DeviceCardActions.route(model, event, dragEnabled, card.getDensity());
             // the menu is anchored at the card, which only the holder knows
             if (command.getKind() == DeviceCommand.Kind.MENU)
                 showMenu(device, model, card);
@@ -438,6 +482,22 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         @Override
         public void onControl(DeviceUiModel m, DeviceControl c, int arg) {
             send(new DeviceCardEvent.Control(c, arg));
+        }
+
+        @Override
+        public void onDetails(DeviceUiModel m) {
+            DevicesInfo device = currentDevice(this);
+            DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
+            if (model != null)
+                dispatch(device, DeviceCardActions.route(model, new DeviceCardEvent.Menu(DeviceMenuItem.INFO), dragEnabled));
+        }
+
+        @Override
+        public void onMenu(DeviceUiModel m) {
+            DevicesInfo device = currentDevice(this);
+            DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
+            if (model != null)
+                showMenu(device, model, card);
         }
 
         @Override
@@ -595,7 +655,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     /** Draws what is known of the sparkline; asks for a fresh one only while attached (see onViewAttachedToWindow). */
     private void bindSpark(CardHolder holder, DeviceUiModel model) {
         SparkKey spark = model.getSpark();
-        if (spark == null) {
+        // a tile has no sparkline
+        if (spark == null || tileMode) {
             cancelSpark(holder);
             return;
         }
@@ -684,7 +745,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         CardHolder card = (CardHolder) holder;
         DevicesInfo device = currentDevice(card);
         DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
-        if (model != null && model.getSpark() != null)
+        if (model != null && model.getSpark() != null && !tileMode)
             requestSpark(card, model.getSpark());
     }
 

@@ -38,7 +38,7 @@ class AdSpanSizeLookup(
             pos,
             layoutManager.spanCount,
             adapter.itemCount,
-            adapter.getItemViewType(pos.coerceIn(0, maxOf(adapter.itemCount - 1, 0))) == AdSlot.VIEW_TYPE_AD,
+            AdSlot.isAdViewType(adapter.getItemViewType(pos.coerceIn(0, maxOf(adapter.itemCount - 1, 0)))),
             (adapter as? AdVisibility)?.isAdShown() ?: false,
         )
     }

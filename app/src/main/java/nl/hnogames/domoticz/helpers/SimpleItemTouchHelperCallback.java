@@ -27,7 +27,7 @@ public class SimpleItemTouchHelperCallback extends Callback {
 
     @Override
     public int getMovementFlags(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
-        if (viewHolder.getItemViewType() == AdSlot.VIEW_TYPE_AD)
+        if (AdSlot.isAdViewType(viewHolder.getItemViewType()))
             return 0;
         if (this.isGrid)
             return makeFlag(ItemTouchHelper.ACTION_STATE_DRAG,
@@ -46,7 +46,7 @@ public class SimpleItemTouchHelperCallback extends Callback {
     public boolean canDropOver(@NotNull RecyclerView recyclerView, @NotNull RecyclerView.ViewHolder current,
                                @NotNull RecyclerView.ViewHolder target) {
         // Dragging over the ad must not displace it.
-        return target.getItemViewType() != AdSlot.VIEW_TYPE_AD;
+        return !AdSlot.isAdViewType(target.getItemViewType());
     }
 
     @Override
