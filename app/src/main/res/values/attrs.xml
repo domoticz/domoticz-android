@@ -14,7 +14,6 @@
     <attr name="listviewBackground" format="color" />
     <attr name="listviewRowBackground" format="color" />
     <attr name="listviewRowTintBackground" format="color" />
-    <attr name="backdropBackground" format="color" />
     <attr name="buttonTextColor" format="color" />
     <attr name="toolbarBackground" format="color" />
     <attr name="toolbarTextColor" format="color" />
@@ -44,11 +43,5 @@
         <attr name="dynamicEntriesProvider" />
         <attr name="dynamicEntryValuesProvider" />
         <attr name="deviceFilter" format="string" />
-    </declare-styleable>
-
-    <declare-styleable name="BackdropContainer">
-        <attr name="menuIcon" format="reference" />
-        <attr name="closeIcon" format="reference" />
-        <attr name="duration" format="integer" />
     </declare-styleable>
 </resources>
