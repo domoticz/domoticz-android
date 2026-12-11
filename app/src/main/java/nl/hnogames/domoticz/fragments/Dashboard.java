@@ -52,6 +52,7 @@ import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.ui.DeviceInfoDialog;
 import nl.hnogames.domoticz.ui.PasswordDialog;
+import nl.hnogames.domoticz.ui.ThermostatCommands;
 import nl.hnogames.domoticz.ui.RGBWWColorPickerDialog;
 import nl.hnogames.domoticz.ui.SecurityPanelDialog;
 import nl.hnogames.domoticz.ui.WWColorPickerDialog;
@@ -62,7 +63,6 @@ import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.Containers.PlanInfo;
 import nl.hnogames.domoticzapi.Containers.SunRiseInfo;
-import nl.hnogames.domoticzapi.Containers.UserInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
@@ -73,8 +73,6 @@ import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 public class Dashboard extends DomoticzDashboardFragment implements DomoticzFragmentListener,
         switchesClickListener, DeviceDetailHost {
 
-    public static final String PERMANENT_OVERRIDE = "PermanentOverride";
-    public static final String AUTO = "Auto";
     private static final String TAG = Dashboard.class.getSimpleName();
     private final int planID = 0;
     private final String planName = "";
@@ -895,95 +893,12 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         DeviceDetailDialogs.showNotifications(mContext, frameLayout, getActivity(), device);
     }
 
-    /**
-     * Sends a thermostat setpoint; a protected device asks for its password first.
-     */
-    private void requestThermostatSetpoint(final DevicesInfo device, final double newSetPoint) {
-        if (device.isProtected()) {
-            PasswordDialog passwordDialog = new PasswordDialog(
-                    mContext, StaticHelper.getDomoticz(mContext));
-            passwordDialog.show();
-            passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
-                @Override
-                public void onDismiss(final String password) {
-                    sendThermostatSetpoint(device, newSetPoint, password);
-                }
-
-                @Override
-                public void onCancel() {
-                }
-            });
-        } else {
-            sendThermostatSetpoint(device, newSetPoint, null);
-        }
-    }
-
-    /**
-     * Sends a thermostat setpoint now; {@code password} is null for a device that is not protected.
-     */
-    private void sendThermostatSetpoint(final DevicesInfo device, double newSetPoint, String password) {
-        final boolean protectedDevice = device.isProtected();
-        int jsonUrl = DomoticzValues.Json.Url.Set.TEMP;
-        int action = DomoticzValues.Device.Thermostat.Action.PLUS;
-        if (newSetPoint < device.getSetPoint())
-            action = DomoticzValues.Device.Thermostat.Action.MIN;
-        StaticHelper.getDomoticz(mContext).setAction(device.getIdx(), jsonUrl, action, newSetPoint, password,
-                new setCommandReceiver() {
-                    @Override
-                    public void onReceiveResult(String result) {
-                        if (result.contains("WRONG CODE")) {
-                            UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                            if (getActivity() instanceof MainActivity)
-                                ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                        } else {
-                            successHandling(result, false);
-                            processDashboard();
-                        }
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        int message = protectedDevice ? R.string.security_wrong_code : R.string.security_no_rights;
-                        UsefulBits.showSnackbar(mContext, frameLayout, message, Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(message);
-                    }
-                });
-    }
-
-    /**
-     * Sets the setpoint of an evohome zone: a permanent override, or back on the schedule when {@code auto}.
-     * Evohome takes no password.
-     */
-    private void sendEvohomeSetpoint(final DevicesInfo device, double newSetPoint, boolean auto) {
-        String params = "&setpoint=" + newSetPoint +
-                "&mode=" + (auto ? AUTO : PERMANENT_OVERRIDE);
-
-        // add query parameters
-        StaticHelper.getDomoticz(mContext).setDeviceUsed(device.getIdx(), device.getName(), device.getDescription(), params,
-                new setCommandReceiver() {
-                    @Override
-                    public void onReceiveResult(String result) {
-                        successHandling(result, false);
-                        processDashboard();
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        errorHandling(error);
-                    }
-                });
-    }
-
     @Override
     public void onSetpointChange(DevicesInfo device, double value, boolean evohome) {
         if (device == null || Double.isNaN(value))
             return;
         addDebugText("onSetpointChange");
-        if (evohome)
-            sendEvohomeSetpoint(device, value, false);
-        else
-            requestThermostatSetpoint(device, value);
+        thermostatCommands().setpoint(device, value, evohome);
     }
 
     @Override
@@ -991,7 +906,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         if (device == null)
             return;
         addDebugText("onFollowSchedule");
-        sendEvohomeSetpoint(device, device.getSetPoint(), true);
+        thermostatCommands().followSchedule(device);
     }
 
     @Override
@@ -1054,60 +969,33 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
     @Override
     public void OnModeChanged(DevicesInfo utility, int mode, String modeName) {
-        UserInfo user = getCurrentUser(mContext, StaticHelper.getDomoticz(mContext));
-        if (user != null && user.getRights() <= 0) {
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.security_no_rights), Snackbar.LENGTH_SHORT);
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
-            refreshFragment();
-            return;
-        }
-
         addDebugText("OnModeChanged");
         addDebugText("Set idx " + utility.getIdx() + " to " + modeName);
-        if (utility.isProtected()) {
-            PasswordDialog passwordDialog = new PasswordDialog(
-                    mContext, StaticHelper.getDomoticz(mContext));
-            passwordDialog.show();
-            passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
-                @Override
-                public void onDismiss(String password) {
-                    SetThermostatMode(utility, mode, password);
-                }
-
-                @Override
-                public void onCancel() {
-                }
-            });
-        } else {
-            SetThermostatMode(utility, mode, null);
-        }
+        thermostatCommands().mode(utility, mode);
     }
 
-    private void SetThermostatMode(DevicesInfo utility, int mode, String password) {
-        StaticHelper.getDomoticz(mContext).setAction(utility.getIdx(),
-                DomoticzValues.Json.Url.Set.THERMOSTAT,
-                DomoticzValues.Device.Thermostat.Action.TMODE,
-                mode,
-                password,
-                new setCommandReceiver() {
-                    @Override
-                    public void onReceiveResult(String result) {
-                        if (result.contains("WRONG CODE")) {
-                            UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                            if (getActivity() instanceof MainActivity)
-                                ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                        } else {
-                            successHandling(result, false);
-                            processDashboard();
-                        }
-                    }
+    private ThermostatCommands thermostatCommands;
 
-                    @Override
-                    public void onError(Exception error) {
+    /** The setpoint, evohome and mode commands, shared with the other device pages. */
+    private ThermostatCommands thermostatCommands() {
+        if (thermostatCommands == null) {
+            thermostatCommands = new ThermostatCommands(mContext, () -> frameLayout, this::getActivity,
+                    () -> getCurrentUser(mContext, StaticHelper.getDomoticz(mContext)),
+                    result -> {
+                        successHandling(result, false);
+                        processDashboard();
+                        return kotlin.Unit.INSTANCE;
+                    },
+                    error -> {
                         errorHandling(error);
-                    }
-                });
+                        return kotlin.Unit.INSTANCE;
+                    },
+                    () -> {
+                        refreshFragment();
+                        return kotlin.Unit.INSTANCE;
+                    });
+        }
+        return thermostatCommands;
     }
 
     private void setState(final DevicesInfo device, int state, final String password) {
