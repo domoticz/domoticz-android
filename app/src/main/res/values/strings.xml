@@ -84,6 +84,7 @@
     <string name="battery_level">Battery level</string>
     <string name="data">Data</string>
     <string name="hardware">Hardware</string>
+    <string name="just_now">Just now</string>
     <string name="evohome_zone_auto">Follows schedule</string>
     <string name="evohome_zone_permanent_override">Permanent override</string>
     <string name="evohome_zone_temporary_override">Temporary override</string>

@@ -156,9 +156,12 @@ internal object ValuesSectionBinder : DetailSectionBinder {
         container.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    /** "5 minutes ago" for a recent time, a locale date and time for an old one. */
-    private fun relative(context: android.content.Context, millis: Long): String =
-        DateUtils.getRelativeDateTimeString(context, millis, DateUtils.MINUTE_IN_MILLIS, DateUtils.WEEK_IN_MILLIS, 0).toString()
+    /** "Just now" under a minute, "5 minutes ago" for a recent time, a locale date and time for an old one. */
+    private fun relative(context: android.content.Context, millis: Long): String {
+        val age = System.currentTimeMillis() - millis
+        if (age in 0 until DateUtils.MINUTE_IN_MILLIS) return context.getString(R.string.just_now)
+        return DateUtils.getRelativeDateTimeString(context, millis, DateUtils.MINUTE_IN_MILLIS, DateUtils.WEEK_IN_MILLIS, 0).toString()
+    }
 }
 
 /** A tappable row that opens something else for the device: its log, timers, notifications or the info dialog. */
