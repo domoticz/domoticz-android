@@ -66,6 +66,8 @@ class DeviceCardView @JvmOverloads constructor(
     private var dragging = false
     /** The long press of the current touch has fired; the level drag is not claimed after it. */
     private var longPressFired = false
+    /** Event time of the touch down of the current touch, for [ClickGuard]. */
+    private var downTime = 0L
     /**
      * The tracker rejected the touch as a scroll and the card has given the parents the gesture back
      * (requestDisallowInterceptTouchEvent(false)); set once per touch so that is done only once.
@@ -229,6 +231,23 @@ class DeviceCardView @JvmOverloads constructor(
      * intercepting, and swallows the click; lifting the finger reports the level, a cancel reverts the fill.
      */
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            longPressFired = false
+            downTime = event.eventTime
+        } else if (event.actionMasked == MotionEvent.ACTION_UP && isClickable && !dragging &&
+            ClickGuard.suppressClick(
+                longPressFired, event.eventTime - downTime, ViewConfiguration.getLongPressTimeout().toLong()
+            )
+        ) {
+            // a hold is not a tap: after the long press, or in sort mode (the touch helper takes the hold and the card
+            // has no long-click listener) the view would click on UP, and a toggle tile would switch
+            tracker.cancel()
+            val cancel = MotionEvent.obtain(event)
+            cancel.action = MotionEvent.ACTION_CANCEL
+            super.onTouchEvent(cancel)
+            cancel.recycle()
+            return true
+        }
         val m = model
         val level = m?.level
         if (m == null || level == null) return super.onTouchEvent(event)

@@ -36,30 +36,37 @@ class FillDragTrackerTest {
     }
 
     @Test
-    fun theHorizontalMoveMustBeMoreThanTwiceTheVerticalOne() {
+    fun tinyMovesStayUndecidedWhateverTheirDirection() {
         val t = tracker()
-        val no = t.move(116f, 108f) // dx 16 is not more than 2 x 8, and dy is not past the slop
-        assertFalse(no.claimed)
-        assertEquals(Phase.UNDECIDED, no.phase)
-        assertTrue(t.move(117f, 108f).claimed) // dx 17 is
+        assertEquals(Phase.UNDECIDED, t.move(103f, 105f).phase) // mostly vertical but within the slop
+        assertEquals(Phase.UNDECIDED, t.move(106f, 104f).phase)
+        assertEquals(Phase.UNDECIDED, t.move(108f, 108f).phase) // exactly the slop on both
     }
 
     @Test
-    fun verticalMovementFirstRejectsForGood() {
+    fun aSidewaysDragWithVerticalJitterClaims() {
         val t = tracker()
-        assertEquals(Phase.REJECTED, t.move(101f, 120f).phase)
-        // a long sideways move afterwards does not claim
-        val later = t.move(300f, 120f)
-        assertFalse(later.claimed)
-        assertEquals(Phase.REJECTED, later.phase)
+        assertEquals(Phase.UNDECIDED, t.move(104f, 107f).phase)
+        val m = t.move(115f, 111f) // dy is past the slop, dx is further
+        assertTrue(m.claimed)
+        assertEquals(Phase.CLAIMED, m.phase)
+    }
+
+    @Test
+    fun aClearVerticalSwipeReleases() {
+        val t = tracker()
+        assertEquals(Phase.UNDECIDED, t.move(101f, 105f).phase)
+        assertEquals(Phase.REJECTED, t.move(103f, 125f).phase)
+        assertFalse(t.move(300f, 125f).claimed)
         assertNull(t.up(100))
     }
 
     @Test
-    fun aDiagonalThatStaysUnderTheVerticalSlopKeepsWaiting() {
-        val t = tracker()
-        assertEquals(Phase.UNDECIDED, t.move(109f, 105f).phase) // dx 9 <= 2 x 5, dy under slop
-        assertTrue(t.move(130f, 105f).claimed)
+    fun aDiagonalPastTheSlopClaimsWhenSidewaysIsAtLeastAsFar() {
+        assertEquals(Decision.CLAIM, FillDragTracker.decide(12f, 12f, slop))
+        assertEquals(Decision.CLAIM, FillDragTracker.decide(13f, 12f, slop))
+        assertEquals(Decision.RELEASE, FillDragTracker.decide(11f, 12f, slop))
+        assertEquals(Decision.UNDECIDED, FillDragTracker.decide(8f, 8f, slop))
     }
 
     @Test
@@ -249,7 +256,7 @@ class FillDragTrackerTest {
         assertEquals(Decision.UNDECIDED, FillDragTracker.decide(8f, 0f, 8f))
         assertEquals(Decision.UNDECIDED, FillDragTracker.decide(3f, 5f, 8f))
         assertEquals(Decision.CLAIM, FillDragTracker.decide(9f, 4f, 8f))
-        assertEquals(Decision.RELEASE, FillDragTracker.decide(9f, 9f, 8f))
+        assertEquals(Decision.CLAIM, FillDragTracker.decide(9f, 9f, 8f))
         assertEquals(Decision.RELEASE, FillDragTracker.decide(2f, 9f, 8f))
     }
 }

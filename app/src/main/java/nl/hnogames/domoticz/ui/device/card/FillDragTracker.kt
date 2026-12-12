@@ -9,9 +9,9 @@ import kotlin.math.roundToInt
  * The horizontal drag on a card body that sets the level, as pure maths so it runs on the JVM. Feed it the touch
  * events; the view applies what comes back.
  *
- * A drag is claimed when the finger moved more than [touchSlop] sideways and more than twice as far sideways as
- * vertically. When it moved more than [touchSlop] vertically first, the gesture is rejected for good (it is a
- * scroll). The fraction follows the finger from the fraction at the touch down, mirrored in right-to-left layouts,
+ * Nothing is decided until the finger moved more than [touchSlop] in either direction; then the drag is claimed when
+ * it moved at least as far sideways as vertically, and otherwise the gesture is rejected for good (it is a scroll).
+ * The fraction follows the finger from the fraction at the touch down, mirrored in right-to-left layouts,
  * and is clamped to 0..1.
  */
 class FillDragTracker(private val touchSlop: Float) {
@@ -98,14 +98,15 @@ class FillDragTracker(private val touchSlop: Float) {
 
     companion object {
         /**
-         * Claim the drag when it went more than [slop] sideways and more than twice as far as vertically; release it
-         * to the scrolling parent when it went more than [slop] vertically first (or otherwise not clearly sideways).
+         * No decision while the gesture is within [slop] of the touch down (the first moves of a finger are noise and
+         * the list must not get the gesture from a jitter); after that a sideways drag ([dx] at least [dy], a finger
+         * friendly ratio) is claimed and anything else released to the scrolling parent.
          */
         @JvmStatic
         fun decide(dx: Float, dy: Float, slop: Float): Decision = when {
-            dx > slop && dx > 2 * dy -> Decision.CLAIM
-            dy > slop -> Decision.RELEASE
-            else -> Decision.UNDECIDED
+            maxOf(dx, dy) <= slop -> Decision.UNDECIDED
+            dx >= dy -> Decision.CLAIM
+            else -> Decision.RELEASE
         }
 
         /** Step of the keys and the accessibility actions, and the width of a tick, as a fraction. */
