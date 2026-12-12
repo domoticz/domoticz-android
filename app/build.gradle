@@ -166,7 +166,6 @@ dependencies {
     implementation "com.google.android.gms:play-services-ads:25.5.0"
     implementation "org.altbeacon:android-beacon-library:2.21.2"
 
-    implementation 'com.afollestad.material-dialogs:commons:0.9.6.0'
     implementation('com.github.ihsanbal:LoggingInterceptor:3.0.0') {
         exclude group: 'org.json', module: 'json'
     }

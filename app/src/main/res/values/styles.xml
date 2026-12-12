@@ -23,9 +23,6 @@
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/DialogButton</item>
-        <item name="md_positive_color">?attr/buttonTextColor</item>
-        <item name="md_negative_color">?attr/buttonTextColor</item>
-        <item name="md_neutral_color">?attr/buttonTextColor</item>
         <item name="md_background_color">@color/white</item>
         <item name="actionMenuTextColor">@android:color/white</item>
         <item name="android:actionMenuTextColor">@color/white</item>
@@ -79,9 +76,6 @@
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/DialogButton</item>
-        <item name="md_positive_color">?attr/buttonTextColor</item>
-        <item name="md_negative_color">?attr/buttonTextColor</item>
-        <item name="md_neutral_color">?attr/buttonTextColor</item>
         <item name="materialAlertDialogTheme">@style/AlertDialogTheme</item>
         <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="alertDialogTheme">@style/AlertDialogTheme</item>
@@ -161,9 +155,6 @@
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/DialogButton</item>
-        <item name="md_positive_color">?attr/buttonTextColor</item>
-        <item name="md_negative_color">?attr/buttonTextColor</item>
-        <item name="md_neutral_color">?attr/buttonTextColor</item>
         <item name="md_background_color">?attr/colorSurface</item>
         <item name="actionMenuTextColor">?attr/toolbarTextColor</item>
         <item name="android:actionMenuTextColor">?attr/toolbarTextColor</item>
