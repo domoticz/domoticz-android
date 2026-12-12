@@ -127,8 +127,7 @@ object DevicePickerDialog {
         })
 
         list.setOnItemClickListener { _, _, position, _ ->
-            val picked = shown.getOrNull(position) ?: return@setOnItemClickListener
-            val device = devices.getOrNull(picked.pos) ?: return@setOnItemClickListener
+            val device = DevicePickerFilter.resolve(shown, position, devices) ?: return@setOnItemClickListener
             if (!device.isProtected) {
                 listener.onDismiss(device.idx, null, device.name, device.isSceneOrGroup)
             } else {
