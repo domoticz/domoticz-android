@@ -47,6 +47,7 @@
 
             <TextView
                 android:id="@+id/speech_status"
+                android:accessibilityLiveRegion="polite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -65,6 +66,7 @@
 
             <LinearLayout
                 android:id="@+id/speech_result"
+                android:accessibilityLiveRegion="polite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"

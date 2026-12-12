@@ -20,10 +20,9 @@ object SwitchResponse {
     @JvmStatic
     fun isOk(result: String?): Boolean = text(parse(result), "status") == "OK"
 
-    /** The reason of a refusal: the message or the status of the server, empty when it gave none. */
+    /** The message of a refusal ({"status":"ERR","message":...}), empty when the server gave none. */
     @JvmStatic
     fun reason(result: String?): String {
-        val o = parse(result)
-        return text(o, "message")?.takeIf { it.isNotBlank() } ?: text(o, "status").orEmpty()
+        return text(parse(result), "message")?.takeIf { it.isNotBlank() }.orEmpty()
     }
 }

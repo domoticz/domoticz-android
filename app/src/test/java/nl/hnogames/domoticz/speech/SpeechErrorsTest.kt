@@ -34,7 +34,7 @@ class SpeechErrorsTest {
         assertEquals(SpeechErrorKind.LANGUAGE, kind(SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS))
     }
 
-    @Test fun clientIsIgnored() = assertEquals(SpeechErrorKind.IGNORE, kind(SpeechRecognizer.ERROR_CLIENT))
+    @Test fun clientErrorRetries() = assertEquals(SpeechErrorKind.RETRY, kind(SpeechRecognizer.ERROR_CLIENT))
 
     @Test fun everyKnownCodeHasAKindAndUnknownRetries() {
         for (code in 1..15) kind(code) // none throws

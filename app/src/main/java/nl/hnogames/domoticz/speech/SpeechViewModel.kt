@@ -20,7 +20,7 @@ import nl.hnogames.domoticz.utils.UsefulBits
 
 /**
  * Owns the recognizer of the speech sheet, so listening survives a rotation, and runs the command that was heard
- * (or chosen). Main thread only. [onSent] posts the page refresh; it is called also when the sheet is gone by then.
+ * (or chosen). Main thread only. A sent command raises [sent] once; the sheet turns it into the page refresh.
  */
 class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     private val _state = MutableLiveData<SpeechUiState>(SpeechUiState.Idle)
@@ -33,8 +33,14 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     val level: LiveData<Float> = _level
     val partial: LiveData<String> = _partial
 
-    /** Set by the sheet in every onViewCreated, cleared in onCleared. */
-    var onSent: Runnable? = null
+    private val _sent = MutableLiveData(false)
+
+    /** True from the moment a command was sent until the sheet has taken it with [consumeSent]. */
+    val sent: LiveData<Boolean> = _sent
+
+    fun consumeSent() {
+        _sent.value = false
+    }
 
     val current: SpeechUiState get() = _state.value ?: SpeechUiState.Idle
 
@@ -138,14 +144,12 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
-        // a dismiss clears onSent; the callback captured when the send started still refreshes the page
-        val late = onSent
         SwitchExecutor.execute(
             app, info.switchIdx, info.switchPassword, action.jsonAction, info.value, info.isSceneOrGroup,
             object : SwitchResult {
                 override fun onSent() {
                     post(SpeechEvent.SendOk)
-                    (onSent ?: late)?.run()
+                    _sent.value = true
                 }
 
                 override fun onFailed(message: String) {
@@ -183,7 +187,6 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        onSent = null
         destroy()
     }
 

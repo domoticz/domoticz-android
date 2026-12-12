@@ -18,6 +18,6 @@ class SwitchResponseTest {
     @Test fun arrayIsFailure() = assertFalse(SwitchResponse.isOk("""[{"status":"OK"}]"""))
 
     @Test fun reasonPrefersTheMessage() = assertEquals("WRONG CODE", SwitchResponse.reason("""{"status":"ERR","message":"WRONG CODE"}"""))
-    @Test fun reasonFallsBackToTheStatus() = assertEquals("ERR", SwitchResponse.reason("""{"status":"ERR"}"""))
+    @Test fun reasonWithoutMessageIsEmpty() = assertEquals("", SwitchResponse.reason("""{"status":"ERR"}"""))
     @Test fun reasonOfGarbageIsEmpty() = assertEquals("", SwitchResponse.reason("nope"))
 }

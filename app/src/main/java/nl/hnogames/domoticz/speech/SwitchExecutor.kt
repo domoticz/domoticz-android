@@ -53,13 +53,13 @@ object SwitchExecutor {
                     }
 
                     override fun onError(error: Exception?) {
-                        result?.onFailed(error?.message.orEmpty())
+                        result?.onFailed("") // not a server answer: the sheet shows its own text
                     }
                 })
             }
 
             override fun onError(error: Exception?) {
-                result?.onFailed(error?.message.orEmpty())
+                result?.onFailed("") // not a server answer: the sheet shows its own text
             }
         }, idx, isSceneOrGroup)
     }

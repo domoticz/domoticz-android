@@ -75,7 +75,12 @@ class SpeechUiStateTest {
         assertEquals(SpeechUiState.NoPermission, reduce(listening, SpeechEvent.RecognizerError(SpeechErrorKind.PERMISSION)))
     }
 
-    @Test fun ignoredErrorChangesNothing() = assertSame(listening, reduce(listening, SpeechEvent.RecognizerError(SpeechErrorKind.IGNORE)))
+    @Test fun clientErrorEndsInARecoverableState() {
+        val kind = SpeechErrors.classify(android.speech.SpeechRecognizer.ERROR_CLIENT)
+        val state = reduce(listening, SpeechEvent.RecognizerError(kind))
+        assertEquals(SpeechUiState.Error(SpeechErrorKind.RETRY), state) // Try again is visible for Error
+        assertEquals(listening, reduce(state, SpeechEvent.Start))
+    }
 
     @Test fun errorAfterCancelIsDropped() =
         assertSame(SpeechUiState.Idle, reduce(SpeechUiState.Idle, SpeechEvent.RecognizerError(SpeechErrorKind.RETRY)))

@@ -58,7 +58,6 @@ object SpeechReducer {
             is SpeechEvent.Run -> SpeechUiState.Sending(event.name, event.action)
             is SpeechEvent.RecognizerError -> when {
                 !state.recognizing() -> state
-                event.kind == SpeechErrorKind.IGNORE -> state
                 event.kind == SpeechErrorKind.PERMISSION -> SpeechUiState.NoPermission
                 else -> SpeechUiState.Error(event.kind)
             }

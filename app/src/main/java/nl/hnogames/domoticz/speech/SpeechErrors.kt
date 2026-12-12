@@ -13,9 +13,7 @@ enum class SpeechErrorKind {
     BUSY,
     PERMISSION,
     /** The language is not supported or its pack is missing: retried once without the language. */
-    LANGUAGE,
-    /** The error of our own cancel: not shown. */
-    IGNORE
+    LANGUAGE
 }
 
 object SpeechErrors {
@@ -24,7 +22,9 @@ object SpeechErrors {
     fun classify(code: Int): SpeechErrorKind = when (code) {
         SpeechRecognizer.ERROR_NO_MATCH,
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
-        SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> SpeechErrorKind.RETRY
+        SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+        // our own cancel never reports (the listener is gone); one that does is a real failure: try again
+        SpeechRecognizer.ERROR_CLIENT -> SpeechErrorKind.RETRY
 
         SpeechRecognizer.ERROR_NETWORK,
         SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
@@ -41,7 +41,6 @@ object SpeechErrors {
         SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT,
         SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS -> SpeechErrorKind.LANGUAGE
 
-        SpeechRecognizer.ERROR_CLIENT -> SpeechErrorKind.IGNORE
         else -> SpeechErrorKind.RETRY
     }
 }

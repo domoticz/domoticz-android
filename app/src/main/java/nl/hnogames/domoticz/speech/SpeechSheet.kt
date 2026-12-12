@@ -60,8 +60,14 @@ class SpeechSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         model = ViewModelProvider(this)[SpeechViewModel::class.java]
-        val resultManager = parentFragmentManager
-        model.onSent = Runnable { resultManager.setFragmentResult(RESULT_KEY, Bundle()) }
+        // delivered through the view's lifecycle, so the model never holds an activity; a send that ends while
+        // there is no view (rotation) is delivered by the next view
+        model.sent.observe(viewLifecycleOwner) { pending ->
+            if (pending == true) {
+                model.consumeSent()
+                parentFragmentManager.setFragmentResult(RESULT_KEY, Bundle())
+            }
+        }
 
         val haloView = view.findViewById<View>(R.id.speech_halo)
         halo = haloView
@@ -149,7 +155,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
             val partialText = when (state) {
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_heard, state.heard)
-                is SpeechUiState.Failed -> state.reason
+                is SpeechUiState.Failed -> state.reason // only the server's own message, empty otherwise
                 is SpeechUiState.Disabled -> state.name
                 else -> if (listening) model.partial.value.orEmpty() else ""
             }
@@ -260,7 +266,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDismiss(dialog: android.content.DialogInterface) {
-        if (::model.isInitialized) model.cancel()
+        // DialogFragment calls this by hand when the view is destroyed by a rotation: listening goes on then
+        if (::model.isInitialized && activity?.isChangingConfigurations != true) model.cancel()
         super.onDismiss(dialog)
     }
 
