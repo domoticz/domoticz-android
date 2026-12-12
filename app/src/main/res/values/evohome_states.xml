@@ -17,5 +17,24 @@
         <item>@string/custom</item>
         <item>@string/heating_off</item>
     </string-array>
+    <string-array name="evohome_zone_states" translatable="false">
+        <item>Auto</item>
+        <item>PermanentOverride</item>
+        <item>TemporaryOverride</item>
+        <item>OpenWindow</item>
+        <item>LocalOverride</item>
+        <item>RemoteOverride</item>
+        <item>Unknown</item>
+    </string-array>
+
+    <string-array name="evohome_zone_state_names" translatable="false">
+        <item>@string/evohome_zone_auto</item>
+        <item>@string/evohome_zone_permanent_override</item>
+        <item>@string/evohome_zone_temporary_override</item>
+        <item>@string/evohome_zone_open_window</item>
+        <item>@string/evohome_zone_local_override</item>
+        <item>@string/evohome_zone_remote_override</item>
+        <item>@string/unknown</item>
+    </string-array>
 
 </resources>

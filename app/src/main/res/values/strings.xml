@@ -83,6 +83,13 @@
     <string name="signal_level">Signal level</string>
     <string name="battery_level">Battery level</string>
     <string name="data">Data</string>
+    <string name="hardware">Hardware</string>
+    <string name="evohome_zone_auto">Follows schedule</string>
+    <string name="evohome_zone_permanent_override">Permanent override</string>
+    <string name="evohome_zone_temporary_override">Temporary override</string>
+    <string name="evohome_zone_open_window">Open window</string>
+    <string name="evohome_zone_local_override">Local override</string>
+    <string name="evohome_zone_remote_override">Remote override</string>
     <string name="detail_forecast">Forecast</string>
     <string name="temperature">Temperature</string>
     <string name="status">Status</string>

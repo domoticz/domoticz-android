@@ -61,8 +61,24 @@ class DetailValuesTest {
         assertEquals(listOf(row(R.string.rain, "1.5"), row(R.string.rainrate, "0.2")), rows(model))
     }
 
-    @Test fun evohomeZoneListsItsSetpoint() {
-        assertEquals(listOf(row(R.string.set_point, "21.0 C")), rows(F.evohomeZone()).filter { it.epochMillis == null })
+    @Test fun evohomeZoneListsItsSetpointStateAndHardware() {
+        val zoneState = UiText.ArrayMapped(R.array.evohome_zone_states, R.array.evohome_zone_state_names, "TemporaryOverride")
+        assertEquals(
+            listOf(row(R.string.set_point, "21.0 C"), DetailRow(UiText.Res(R.string.status), zoneState), row(R.string.hardware, "evohome")),
+            rows(F.evohomeZone()).filter { it.epochMillis == null }
+        )
+    }
+
+    @Test fun hardwareComesAfterTheValuesAndBeforeLastUpdate() {
+        val base = m.fromDevice(sensor(type = "Rain", subType = "Rain1", data = "0 mm", typeImg = "rain") { put("Rain", "1.5") })
+        val r = rows(base.copy(meta = base.meta.copy(lastUpdateMillis = 42L, hardwareName = "OpenZWave")))
+        assertEquals(listOf(row(R.string.rain, "1.5"), row(R.string.hardware, "OpenZWave")), r.take(2))
+        assertEquals(UiText.Res(R.string.last_update), r[2].label)
+    }
+
+    @Test fun blankHardwareIsNotShown() {
+        val base = F.toggle()
+        assertTrue(rows(base.copy(meta = base.meta.copy(lastUpdateMillis = null, hardwareName = "  "))).isEmpty())
     }
 
     @Test fun forecastIsBare() {

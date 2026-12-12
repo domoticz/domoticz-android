@@ -27,8 +27,10 @@ object DetailValues {
     fun rows(model: DeviceUiModel): List<DetailRow> = buildList {
         val shown = headerTexts(model.status)
         model.secondary.mapNotNullTo(this) { text -> secondaryRow(text)?.takeUnless { TileContent.isShown(it.value, shown) } }
+        zoneStateRow(model)?.let { add(it) }
         statusRow(model)?.let { add(it) }
         val meta = model.meta
+        if (meta.hardwareName.isNotBlank()) add(DetailRow(UiText.Res(R.string.hardware), UiText.Raw(meta.hardwareName)))
         meta.lastUpdateMillis?.let { add(DetailRow(UiText.Res(R.string.last_update), UiText.Raw(""), it)) }
         meta.battery?.let { add(DetailRow(UiText.Res(R.string.battery_level), UiText.Raw("$it $BATTERY_UNIT_PERCENT"))) }
         meta.signal?.let { add(DetailRow(UiText.Res(R.string.signal_level), UiText.Raw(it.toString()))) }
@@ -49,6 +51,12 @@ object DetailValues {
         // the forecast is a bare text
         is UiText.Raw -> if (text.text.isBlank()) null else DetailRow(UiText.Res(R.string.detail_forecast), text)
         else -> DetailRow(UiText.Res(R.string.data), text)
+    }
+
+    /** The mode of an evohome heating zone (Auto, PermanentOverride, ...) by its localized name. */
+    private fun zoneStateRow(model: DeviceUiModel): DetailRow? {
+        val state = model.evohomeZoneState?.takeIf { model.isEvohomeZone && it.isNotBlank() } ?: return null
+        return DetailRow(UiText.Res(R.string.status), UiText.ArrayMapped(R.array.evohome_zone_states, R.array.evohome_zone_state_names, state))
     }
 
     /** The whole Data text, one part per line, for a sensor whose header would show it cut off or in one run. */
