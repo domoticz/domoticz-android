@@ -306,6 +306,7 @@ public class DomoticzValues {
                 int KELVIN = 113;
                 int LOG = 114;
                 int THERMOSTAT = 115;
+                int COLOR = 116;
             }
         }
 
@@ -419,6 +420,7 @@ public class DomoticzValues {
         interface Switch {
             String DIM_LEVEL = "Set%20Level&level=";
             String COLOR = "&hue=%hue%&brightness=%bright%&iswhite=false";
+            String COLOR_JSON = "&brightness=%bright%&color=%color%";
             String KELVIN = "&kelvin=";
             String WWCOLOR = "&brightness=%bright%&color={\"m\":2,\"t\":%ww%,\"r\":0,\"g\":0,\"b\":0,\"cw\":%cw%,\"ww\":%ww%}";
             String GET = "/json.htm?type=command&param=switchlight&idx=";

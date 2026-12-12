@@ -65,7 +65,7 @@ public class TimersAdapter extends BaseAdapter {
                 holder.switch_name = convertView.findViewById(R.id.switch_name);
                 holder.switch_status = convertView.findViewById(R.id.switch_battery_level);
                 holder.signal_level = convertView.findViewById(R.id.switch_signal_level);
-                holder.switch_name.setText(mSwitchTimerInfo.getActive());
+                holder.switch_name.setText(mSwitchTimerInfo.getTime());
                 String commando = "";
                 if (mSwitchTimerInfo.getCmd() == 0)
                     commando += context.getString(R.string.command) + ": " + context.getString(R.string.button_state_on);

@@ -11,6 +11,8 @@ public class SwitchLogInfo {
     String Status;
     String Date;
     String Data;
+    String User = "";
+    String Color;
     int idx;
 
     public SwitchLogInfo(JSONObject row) throws JSONException {
@@ -22,6 +24,9 @@ public class SwitchLogInfo {
             Date = row.getString("Date");
         if (row.has("Data"))
             Data = row.getString("Data");
+        User = row.optString("User", "");
+        if (row.has("Color") && !row.isNull("Color"))
+            Color = row.optString("Color");
         if (row.has("MaxDimLevel"))
             MaxDimLevel = row.getInt("MaxDimLevel");
         if (row.has("Level"))
@@ -32,6 +37,14 @@ public class SwitchLogInfo {
 
     public String getData() {
         return Data;
+    }
+
+    public String getUser() {
+        return User;
+    }
+
+    public String getColor() {
+        return Color;
     }
 
     public String getStatus() {

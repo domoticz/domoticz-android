@@ -20,32 +20,43 @@ public class SwitchTimerInfo {
     int Month = 0;
     int Occurence = 0;
     boolean Randomness = false;
+    int Level = 0;
+    String Color;
+    boolean Persistent = false;
+    boolean hasPersistent = false;
 
     public SwitchTimerInfo(JSONObject row) throws JSONException {
         this.jsonObject = row;
 
-        if (row.has("Date"))
-            Date = row.getString("Date");
-        if (row.has("Active"))
-            Active = row.getString("Active");
-        if (row.has("Time"))
-            Active = row.getString("Time");
-        if (row.has("Type"))
-            Type = row.getInt("Type");
-        if (row.has("MDay"))
-            MDay = row.getInt("MDay");
-        if (row.has("Days"))
-            Days = row.getInt("Days");
-        if (row.has("Cmd"))
-            Cmd = row.getInt("Cmd");
-        if (row.has("Month"))
-            Month = row.getInt("Month");
-        if (row.has("Occurence"))
-            Occurence = row.getInt("Occurence");
-        if (row.has("Randomness"))
-            Randomness = row.getBoolean("Randomness");
+        if (row.has("Date") && !row.isNull("Date"))
+            Date = row.optString("Date");
+        if (row.has("Active") && !row.isNull("Active"))
+            Active = row.optString("Active");
+        if (row.has("Time") && !row.isNull("Time"))
+            Time = row.optString("Time");
+        Type = row.optInt("Type", 0);
+        MDay = row.optInt("MDay", 0);
+        Days = row.optInt("Days", 0);
+        Cmd = row.optInt("Cmd", 0);
+        Month = row.optInt("Month", 0);
+        Occurence = row.optInt("Occurence", 0);
+        Level = row.optInt("Level", 0);
+        if (row.has("Color") && !row.isNull("Color"))
+            Color = row.optString("Color");
+        Randomness = optBool(row, "Randomness");
+        if (row.has("Persistent") && !row.isNull("Persistent")) {
+            hasPersistent = true;
+            Persistent = optBool(row, "Persistent");
+        }
 
         idx = row.getInt("idx");
+    }
+
+    private static boolean optBool(JSONObject row, String key) {
+        Object o = row.opt(key);
+        if (o instanceof Boolean)
+            return (Boolean) o;
+        return o != null && "true".equalsIgnoreCase(String.valueOf(o).trim());
     }
 
     public String getDate() {
@@ -54,6 +65,26 @@ public class SwitchTimerInfo {
 
     public String getActive() {
         return Active;
+    }
+
+    public boolean isActive() {
+        return Active != null && "true".equalsIgnoreCase(Active.trim());
+    }
+
+    public int getLevel() {
+        return Level;
+    }
+
+    public String getColor() {
+        return Color;
+    }
+
+    public boolean getPersistent() {
+        return Persistent;
+    }
+
+    public boolean hasPersistent() {
+        return hasPersistent;
     }
 
     public String getTime() {

@@ -692,18 +692,15 @@ public class Domoticz {
     }
 
     @SuppressWarnings("SpellCheckingInspection")
-    public void setWWColorAction(int idx,
-                                 int cw,
-                                 int ww,
-                                 int brightness,
-                                 String password,
-                                 setCommandReceiver receiver) {
+    public void setColorAction(int idx,
+                               String colorJsonEncoded,
+                               int brightness,
+                               String password,
+                               setCommandReceiver receiver) {
         setCommandParser parser = new setCommandParser(receiver);
 
-        String url = mDomoticzUrls.constructSetUrl(DomoticzValues.Json.Url.Set.WWCOLOR, idx, DomoticzValues.Device.Dimmer.Action.WWCOLOR, 0);
-        url = url.replace("%ww%", String.valueOf(ww))
-                .replace("%cw%", String.valueOf(cw))
-                .replace("%bright%", String.valueOf(brightness));
+        String url = mDomoticzUrls.constructSetUrl(DomoticzValues.Json.Url.Set.COLOR, idx, DomoticzValues.Device.Dimmer.Action.COLOR, 0);
+        url = url.replace("%bright%", String.valueOf(brightness)).replace("%color%", colorJsonEncoded);
 
         if (!UsefulBits.isEmpty(password)) {
             url += "&passcode=" + password;

@@ -209,6 +209,13 @@ public class DomoticzUrls {
                         + actionUrl;
                 break;
 
+            case DomoticzValues.Json.Url.Set.COLOR:
+                url = DomoticzValues.Url.System.RGBCOLOR;
+                jsonUrl = url
+                        + idx
+                        + DomoticzValues.Url.Switch.COLOR_JSON;
+                break;
+
             case DomoticzValues.Json.Url.Set.KELVIN:
                 url = DomoticzValues.Url.System.KELVIN;
                 jsonUrl = url
