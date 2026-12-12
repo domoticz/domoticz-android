@@ -270,6 +270,40 @@ class ColorLightControllerTest {
     }
 
     @Test
+    fun acceptedLightClearsTheSavedStagedValue() {
+        val staged = mutableListOf<ColorValue?>()
+        val c = ColorLightController(true, { fake.now }, fake, 100, 100, { shown }, {}, 100, null, { staged += it }) { events += it }
+        c.onRgb(7)
+        c.lightResult(true, "")
+        assertEquals(listOf<ColorValue?>(ColorValue.Rgb(7), null), staged)
+    }
+
+    @Test
+    fun failedLightKeepsTheSavedStagedValue() {
+        val staged = mutableListOf<ColorValue?>()
+        val c = ColorLightController(true, { fake.now }, fake, 100, 100, { shown }, {}, 100, null, { staged += it }) { events += it }
+        c.onRgb(7)
+        c.lightResult(false, "x")
+        assertEquals(listOf<ColorValue?>(ColorValue.Rgb(7)), staged)
+    }
+
+    @Test
+    fun committingLastsUntilAnyResult() {
+        val results = listOf<(ColorOutcome) -> Unit>(
+            { it.onResult(true, "") }, { it.onResult(false, "x") }, { it.onLevelResult(false, "x") }, { it.onWrongCode() }
+        )
+        for (answer in results) {
+            val c = controller(protectedDevice = true)
+            c.onKelvin(5)
+            assertFalse(c.committing)
+            val outcome = c.beginCommit(c.commit())
+            assertTrue(c.committing)
+            answer(outcome)
+            assertFalse(c.committing)
+        }
+    }
+
+    @Test
     fun setOutcomeCommitsAndRemembersTheLevel() {
         val c = controller(protectedDevice = true, brightness = 100)
         c.brightnessMoved(20)

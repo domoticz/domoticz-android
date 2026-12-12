@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import androidx.appcompat.app.AlertDialog
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -14,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
@@ -85,6 +85,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         }
         val action = view.findViewById<MaterialButton>(R.id.color_action)
         val cancel = view.findViewById<MaterialButton>(R.id.color_cancel)
+        // a rotation while Set is in flight: the new button must not send a second Set
+        if (first.isProtected && controller.committing) action.isEnabled = false
         model.events.observe(viewLifecycleOwner) { event ->
             if (event == null) return@observe
             model.consumeEvent()
@@ -197,11 +199,15 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 passcodeDialog = null
                 val device = lookup()
                 val ctl = controller
-                if (device == null || ctl == null) return@Consumer
+                if (device == null || ctl == null) {
+                    reject(root, "")
+                    return@Consumer
+                }
                 val commit = ctl.commit()
                 root.findViewById<View>(R.id.color_status).isVisible = false
                 root.findViewById<View>(R.id.color_action).isEnabled = false
-                commands.sendAuthorized(device, commit.value, commit.brightness, commit.brightnessChanged, password, ctl.setOutcome(commit))
+                root.announceForAccessibility(getString(R.string.color_sending))
+                commands.sendAuthorized(device, commit.value, commit.brightness, commit.brightnessChanged, password, ctl.beginCommit(commit))
             },
             null,
             Runnable {

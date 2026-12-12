@@ -106,6 +106,19 @@ class ColorLightController(
     fun commit() = Commit(session.staged, brightness, brightness != levelSent)
 
     /**
+     * True from the start of an authorised Set until its result (any result). It lives here, not in the view, so a
+     * rotation while the send is in flight does not give the new Set button back.
+     */
+    var committing = false
+        private set
+
+    /** Marks the Set of [commit] as in flight and returns the [setOutcome] that clears the mark on any result. */
+    fun beginCommit(commit: Commit): ColorOutcome {
+        committing = true
+        return setOutcome(commit)
+    }
+
+    /**
      * The result of a Set: the server took everything (the sheet closes, and the page announces it), refused it (the
      * sheet shows why) or did not accept the passcode (the sheet stays open for another try).
      */
@@ -115,12 +128,14 @@ class ColorLightController(
         override fun onLevelResult(ok: Boolean, reason: String): Boolean = result(ok, reason, true)
 
         override fun onWrongCode(): Boolean {
+            committing = false
             if (!isShown()) return false
             events(ColorEvent.WrongCode)
             return true
         }
 
         private fun result(ok: Boolean, reason: String, level: Boolean): Boolean {
+            committing = false
             if (!ok) return post(false, reason, level)
             if (commit.brightnessChanged) levelSent = commit.brightness
             if (isShown()) events(ColorEvent.Committed)
@@ -184,7 +199,11 @@ class ColorLightController(
     }
 
     fun lightResult(ok: Boolean, reason: String): Boolean {
-        if (ok) session.reset()
+        if (ok) {
+            session.reset()
+            // the saved staged value goes too, or it would come back after the process was rebuilt
+            if (protectedDevice) onValue(null)
+        }
         return post(ok, reason)
     }
 

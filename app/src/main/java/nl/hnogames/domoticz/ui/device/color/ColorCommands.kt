@@ -61,36 +61,18 @@ class ColorCommands(
      * The explicit Set of a protected device: the staged colour [value] (null: none) and, when [brightnessChanged], the
      * [brightness] (percent), all with the one [password] that was asked for, so there is no second prompt. A colour
      * that carries the brightness (RGB, as JSON or hue) is the only command; a kelvin one, or no colour, is followed by
-     * the level. [outcome] gets one result: the first failure, a wrong code, or the success of the last command.
+     * the level (see [ColorSetChain]). [outcome] gets one result: the first failure, a wrong code, or the success of the last command.
      */
     fun sendAuthorized(
         device: DevicesInfo, value: ColorValue?, brightness: Int, brightnessChanged: Boolean, password: String, outcome: ColorOutcome
     ) {
         val raw = ColorSendPlan.rawLevel(brightness, device.maxDimLevel)
-        val setLevel = {
-            level(device, raw, password, object : ColorOutcome {
-                override fun onResult(ok: Boolean, reason: String): Boolean = outcome.onLevelResult(ok, reason)
-
-                override fun onWrongCode(): Boolean = outcome.onWrongCode()
-            })
-        }
-        val plan = ColorSendPlan.setPlan(value, brightnessChanged)
-        if (value == null) {
-            if (plan.sendLevel) setLevel() else outcome.onResult(true, "")
-            return
-        }
-        val levelAfter = plan.sendLevel
-        sendNow(device, value, password, true, brightness, object : ColorOutcome {
-            override fun onResult(ok: Boolean, reason: String): Boolean {
-                if (ok && levelAfter) {
-                    setLevel()
-                    return true
-                }
-                return outcome.onResult(ok, reason)
-            }
-
-            override fun onWrongCode(): Boolean = outcome.onWrongCode()
-        })
+        ColorSetChain.run(
+            ColorSendPlan.setPlan(value, brightnessChanged),
+            { step -> if (value != null) sendNow(device, value, password, true, brightness, step) },
+            { step -> level(device, raw, password, step) },
+            outcome
+        )
     }
 
     /**
