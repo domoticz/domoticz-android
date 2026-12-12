@@ -520,7 +520,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Голосовые команды не поддерживаются на этом устройстве</string>
     <string name="Speech_register">Зарегистрировать голосовую команду</string>
-    <string name="Speech_found">Найдена новая голосовая команда</string>
     <string name="Speech_edit">Редактирование голосовой команды</string>
     <string name="Speech_name">Присвойте голосовой команде соответствующее название. </string>
     <string name="Speech_exists">Голосовая команда уже зарегистрирована. </string>

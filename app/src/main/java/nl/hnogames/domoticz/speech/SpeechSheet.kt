@@ -1,0 +1,301 @@
+package nl.hnogames.domoticz.speech
+
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.app.Dialog
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.core.view.forEach
+import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.ViewModelProvider
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.progressindicator.CircularProgressIndicator
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.permissions.PermissionManager
+import nl.hnogames.domoticz.ui.device.detail.SheetShow
+
+/**
+ * Bottom sheet of the speech control: the mic with its level halo, what was heard, the command that runs and chips to
+ * run a command by hand. Listening starts when the sheet opens. The recognizer lives in [SpeechViewModel], so a
+ * rotation keeps listening. A sent command posts [RESULT_KEY] to the activity ([listen]) and closes the sheet.
+ */
+class SpeechSheet : BottomSheetDialogFragment() {
+    private lateinit var model: SpeechViewModel
+    private val handler = Handler(Looper.getMainLooper())
+    private var pulse: ObjectAnimator? = null
+    private var halo: View? = null
+    private var levelSeen = false
+    private val startPulse = Runnable { pulseOn() }
+    private val closeAfterSent = Runnable { dismissAllowingStateLoss() }
+
+    override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val dialog = super.onCreateDialog(savedInstanceState)
+        (dialog as? BottomSheetDialog)?.behavior?.apply {
+            skipCollapsed = true
+            state = BottomSheetBehavior.STATE_EXPANDED
+        }
+        return dialog
+    }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(R.layout.sheet_speech, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        model = ViewModelProvider(this)[SpeechViewModel::class.java]
+        val resultManager = parentFragmentManager
+        model.onSent = Runnable { resultManager.setFragmentResult(RESULT_KEY, Bundle()) }
+
+        val haloView = view.findViewById<View>(R.id.speech_halo)
+        halo = haloView
+        val mic = view.findViewById<FloatingActionButton>(R.id.speech_mic)
+        val status = view.findViewById<TextView>(R.id.speech_status)
+        val partial = view.findViewById<TextView>(R.id.speech_partial)
+        val resultRow = view.findViewById<View>(R.id.speech_result)
+        val resultName = view.findViewById<TextView>(R.id.speech_result_name)
+        val resultAction = view.findViewById<TextView>(R.id.speech_result_action)
+        val progress = view.findViewById<CircularProgressIndicator>(R.id.speech_result_progress)
+        val icon = view.findViewById<ImageView>(R.id.speech_result_icon)
+        val tryAgain = view.findViewById<MaterialButton>(R.id.speech_try_again)
+        val openSettings = view.findViewById<MaterialButton>(R.id.speech_open_settings)
+        val suggestionsLabel = view.findViewById<View>(R.id.speech_suggestions_label)
+        val suggestions = view.findViewById<ChipGroup>(R.id.speech_suggestions)
+        val commands = view.findViewById<ChipGroup>(R.id.speech_commands)
+        val commandsEmpty = view.findViewById<View>(R.id.speech_commands_empty)
+        haloView.pivotX = haloView.layoutParams.width * resources.displayMetrics.density / 2f
+        haloView.pivotY = haloView.pivotX
+
+        mic.setOnClickListener { model.toggleListening() }
+        tryAgain.setOnClickListener { model.start() }
+        openSettings.setOnClickListener { PermissionManager.openAppSettings(requireContext()) }
+
+        fun chip(info: SpeechInfo): Chip = Chip(requireContext()).apply {
+            text = info.name
+            setOnClickListener { model.run(info) }
+        }
+
+        val enabled = model.commands().take(MAX_COMMANDS)
+        enabled.forEach { commands.addView(chip(it)) }
+        commands.visibility = if (enabled.isEmpty()) View.GONE else View.VISIBLE
+        commandsEmpty.visibility = if (enabled.isEmpty()) View.VISIBLE else View.GONE
+
+        fun actionLabel(action: SpeechAction) = getString(
+            when (action) {
+                SpeechAction.ON -> R.string.button_state_on
+                SpeechAction.OFF -> R.string.button_state_off
+                SpeechAction.TOGGLE -> R.string.speech_toggle
+            }
+        )
+
+        fun errorText(kind: SpeechErrorKind) = getString(
+            when (kind) {
+                SpeechErrorKind.NETWORK -> R.string.speech_network_error
+                SpeechErrorKind.BUSY -> R.string.speech_busy
+                SpeechErrorKind.LANGUAGE -> R.string.speech_not_available
+                else -> R.string.speech_no_result
+            }
+        )
+
+        model.state.observe(viewLifecycleOwner) { state ->
+            val listening = state is SpeechUiState.Listening || state is SpeechUiState.Processing
+            val sending = state is SpeechUiState.Sending
+            handler.removeCallbacks(closeAfterSent)
+            handler.removeCallbacks(startPulse)
+            if (listening) {
+                // no level events within a moment: a slow pulse stands in for the level
+                if (state is SpeechUiState.Processing) pulseOn() else if (!levelSeen) handler.postDelayed(startPulse, NO_LEVEL_MS)
+            } else {
+                pulseOff()
+                haloRest()
+                levelSeen = false
+            }
+            mic.setImageResource(if (listening) R.drawable.mic_24px else R.drawable.mic_none_24px)
+            mic.contentDescription = getString(if (listening) R.string.speech_mic_stop_description else R.string.speech_mic_start_description)
+            mic.isEnabled = !sending
+            commands.forEach { it.isEnabled = !sending }
+            suggestions.forEach { it.isEnabled = !sending }
+
+            status.text = when (state) {
+                SpeechUiState.Idle -> getString(R.string.speech_tap_to_speak)
+                SpeechUiState.Listening -> getString(R.string.speech_listening)
+                SpeechUiState.Processing -> getString(R.string.speech_processing)
+                is SpeechUiState.Sending -> ""
+                is SpeechUiState.Sent -> getString(R.string.speech_sent)
+                is SpeechUiState.Failed -> getString(R.string.speech_send_failed)
+                is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
+                is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
+                is SpeechUiState.Error -> errorText(state.kind)
+                SpeechUiState.Unavailable -> getString(R.string.speech_not_available)
+                SpeechUiState.NoPermission -> getString(R.string.speech_permission_needed)
+            }
+            status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
+
+            val partialText = when (state) {
+                is SpeechUiState.NotUnderstood -> getString(R.string.speech_heard, state.heard)
+                is SpeechUiState.Failed -> state.reason
+                is SpeechUiState.Disabled -> state.name
+                else -> if (listening) model.partial.value.orEmpty() else ""
+            }
+            partial.text = partialText
+            partial.visibility = if (partialText.isEmpty()) View.GONE else View.VISIBLE
+
+            val name: String?
+            val action: SpeechAction?
+            when (state) {
+                is SpeechUiState.Sending -> { name = state.name; action = state.action }
+                is SpeechUiState.Sent -> { name = state.name; action = state.action }
+                is SpeechUiState.Failed -> { name = state.name; action = state.action }
+                else -> { name = null; action = null }
+            }
+            resultRow.visibility = if (name != null) View.VISIBLE else View.GONE
+            if (name != null && action != null) {
+                resultName.text = name
+                resultAction.text = actionLabel(action)
+            }
+            progress.visibility = if (sending) View.VISIBLE else View.GONE
+            when (state) {
+                is SpeechUiState.Sent -> {
+                    icon.setImageResource(R.drawable.check_24px)
+                    icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorPrimary))
+                    icon.visibility = View.VISIBLE
+                    handler.postDelayed(closeAfterSent, CLOSE_AFTER_SENT_MS)
+                }
+                is SpeechUiState.Failed -> {
+                    icon.setImageResource(R.drawable.error_outline_24px)
+                    icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorError))
+                    icon.visibility = View.VISIBLE
+                }
+                else -> icon.visibility = View.GONE
+            }
+
+            tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed)
+                View.VISIBLE else View.GONE
+            openSettings.visibility = if (state is SpeechUiState.NoPermission) View.VISIBLE else View.GONE
+
+            suggestions.removeAllViews()
+            if (state is SpeechUiState.NotUnderstood && state.suggestions.isNotEmpty()) {
+                state.suggestions.forEach { suggestions.addView(chip(it)) }
+                suggestions.visibility = View.VISIBLE
+                suggestionsLabel.visibility = View.VISIBLE
+            } else {
+                suggestions.visibility = View.GONE
+                suggestionsLabel.visibility = View.GONE
+            }
+        }
+        model.partial.observe(viewLifecycleOwner) { text ->
+            val s = model.current
+            if (s is SpeechUiState.Listening || s is SpeechUiState.Processing) {
+                partial.text = text
+                partial.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+            }
+        }
+        model.level.observe(viewLifecycleOwner) { level ->
+            if (model.current !is SpeechUiState.Listening || level <= 0f) return@observe
+            levelSeen = true
+            handler.removeCallbacks(startPulse)
+            handler.postDelayed(startPulse, NO_LEVEL_MS)
+            pulseOff()
+            val scale = 1f + HALO_GROWTH * level
+            haloView.animate().alpha(HALO_ALPHA).scaleX(scale).scaleY(scale).setDuration(LEVEL_ANIM_MS).start()
+        }
+
+        // a rotation keeps the recognizer that runs; a sheet that is restored without it starts idle
+        if (savedInstanceState == null) model.start()
+    }
+
+    private fun pulseOn() {
+        val h = halo ?: return
+        if (pulse?.isRunning == true) return
+        h.animate().cancel()
+        pulse = ObjectAnimator.ofPropertyValuesHolder(
+            h,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.35f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.35f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, HALO_ALPHA, 0.05f)
+        ).apply {
+            duration = PULSE_MS
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+            start()
+        }
+    }
+
+    private fun pulseOff() {
+        pulse?.cancel()
+        pulse = null
+    }
+
+    private fun haloRest() {
+        halo?.animate()?.alpha(0f)?.scaleX(1f)?.scaleY(1f)?.setDuration(LEVEL_ANIM_MS)?.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // back from the settings (permission) or after the recognizer got installed
+        if (::model.isInitialized) model.recheck()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // the app went to the background: no microphone there
+        if (::model.isInitialized && activity?.isChangingConfigurations != true) model.cancel()
+    }
+
+    override fun onDismiss(dialog: android.content.DialogInterface) {
+        if (::model.isInitialized) model.cancel()
+        super.onDismiss(dialog)
+    }
+
+    override fun onDestroyView() {
+        handler.removeCallbacks(startPulse)
+        handler.removeCallbacks(closeAfterSent)
+        pulseOff()
+        halo?.animate()?.cancel()
+        halo = null
+        super.onDestroyView()
+        if (activity?.isChangingConfigurations != true) dismissAllowingStateLoss()
+    }
+
+    companion object {
+        const val TAG = "SpeechSheet"
+        const val RESULT_KEY = "speech_sent"
+        private const val MAX_COMMANDS = 8
+        private const val NO_LEVEL_MS = 600L
+        private const val CLOSE_AFTER_SENT_MS = 1500L
+        private const val LEVEL_ANIM_MS = 80L
+        private const val PULSE_MS = 1100L
+        private const val HALO_ALPHA = 0.28f
+        private const val HALO_GROWTH = 0.5f
+
+        /** Opens the sheet on [fm] (the activity's); does nothing while one is open. */
+        @JvmStatic
+        fun show(fm: FragmentManager) {
+            if (fm.isStateSaved || fm.isDestroyed) return
+            SheetShow.show(fm, SpeechSheet(), TAG)
+        }
+
+        /** Calls [onDone] on [fm] when a command was sent by the sheet; [owner] bounds the listener. */
+        @JvmStatic
+        fun listen(fm: FragmentManager, owner: androidx.lifecycle.LifecycleOwner, onDone: Runnable) {
+            fm.setFragmentResultListener(RESULT_KEY, owner) { _, _ -> onDone.run() }
+        }
+    }
+}

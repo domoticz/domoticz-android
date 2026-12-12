@@ -520,7 +520,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Rozpoznávání řeči není v tomto zařízení podporováno</string>
     <string name="Speech_register">Zaznamenat hlasový příkaz</string>
-    <string name="Speech_found">Nalezen nový hlasový příkaz</string>
     <string name="Speech_edit">Upravit hlasový příkaz</string>
     <string name="Speech_name">Dejte tomuto hlasovému příkazu vhodný název. </string>
     <string name="Speech_exists">Hlasový příkaz je již zaznamenán. </string>

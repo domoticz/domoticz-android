@@ -520,7 +520,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Prepoznavanje govora nije podržano na ovom uređaju</string>
     <string name="Speech_register">Registruj govornu klomandu</string>
-    <string name="Speech_found">Pronađena nova govorna komanda</string>
     <string name="Speech_edit">Uredi govornu komandu</string>
     <string name="Speech_name">Dodijeli ovoj govornoj komandi odgovarajući naziv. </string>
     <string name="Speech_exists">Govorna komanda je već registrovana. </string>

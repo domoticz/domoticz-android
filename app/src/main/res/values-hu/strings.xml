@@ -518,7 +518,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">A hangutasítás nem támogatott ezen az eszközön</string>
     <string name="Speech_register">Vegyél fel egy hangutasítást</string>
-    <string name="Speech_found">Új hangutasítás felvéve</string>
     <string name="Speech_edit">Hangutasítás szerkesztése</string>
     <string name="Speech_name">Adj a hangutasításnak egy megfelelő nevet. </string>
     <string name="Speech_exists">Ez a hangutasítás már rögzítve lett. </string>

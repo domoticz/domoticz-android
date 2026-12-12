@@ -579,7 +579,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Spraakherkenning wordt niet ondersteund op dit apparaat</string>
     <string name="Speech_register">Registreer een spraak opdracht</string>
-    <string name="Speech_found">Nieuwe spraak opdracht gevonden</string>
     <string name="Speech_edit">Spraak opdracht bewerken</string>
     <string name="Speech_name">Geef deze opdracht een naam. </string>
     <string name="Speech_exists">Spraak opdracht is al geregistreerd. </string>

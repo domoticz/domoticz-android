@@ -545,7 +545,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <!-- Speech -->
     <string name="Speech_not_supported">Tämä laite ei tue puheentunnistusta</string>
     <string name="Speech_register">Määritä puhekomento</string>
-    <string name="Speech_found">Uusi puhekomento löydetty</string>
     <string name="Speech_edit">Muokka puhekomentoa</string>
     <string name="Speech_name">Anna puhekomennolle selkeä nimi. </string>
     <string name="Speech_exists">Puhekomento on jo määritetty. </string>

@@ -578,7 +578,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Riconoscimento vocale non supportato in questo dispositivo</string>
     <string name="Speech_register">Registrare un comando vocale</string>
-    <string name="Speech_found">Nuovo comando vocale trovato</string>
     <string name="Speech_edit">Modificare il comando vocale</string>
     <string name="Speech_name">Dare questo comando vocale un nome appropriato. </string>
     <string name="Speech_exists">Comando vocale già registrato. </string>

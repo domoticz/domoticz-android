@@ -517,7 +517,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">此设备上不支持语音</string>
     <string name="Speech_register">注册语音指令</string>
-    <string name="Speech_found">发现新的语音指令</string>
     <string name="Speech_edit">编辑语音指令</string>
     <string name="Speech_name">给此语音指令起一个合适的名字。 </string>
     <string name="Speech_exists">语音指令已经注册。</string>

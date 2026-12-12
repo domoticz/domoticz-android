@@ -578,7 +578,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Discurso no es compatible con este dispositivo</string>
     <string name="Speech_register">Registrar un comando de voz</string>
-    <string name="Speech_found">Nuevo comando de voz encontrado</string>
     <string name="Speech_edit">Editar comando de voz</string>
     <string name="Speech_name">Dar un nombre apropiado a este comando de voz. </string>
     <string name="Speech_exists">Comando de voz ya registrado. </string>

@@ -518,7 +518,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Tale støttes ikke på denne enheten</string>
     <string name="Speech_register">Registrere en talekommando</string>
-    <string name="Speech_found">Nye talekommandoer funnet</string>
     <string name="Speech_edit">Redigere talekommando</string>
     <string name="Speech_name">Gi denne talekommandoen et navn.</string>
     <string name="Speech_exists">Talekommandoen er allerede registrert. </string>

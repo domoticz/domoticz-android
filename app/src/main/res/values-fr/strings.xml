@@ -578,7 +578,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Commande vocale n\'est pas pris en charge sur cet appareil</string>
     <string name="Speech_register">Enregistrer une commande vocale</string>
-    <string name="Speech_found">Nouvelle commande vocale trouvée</string>
     <string name="Speech_edit">Modifier la commande vocale</string>
     <string name="Speech_name">Donner un nom à cette commande vocale.</string>
     <string name="Speech_exists">Commande vocale déjà enregistrée. </string>

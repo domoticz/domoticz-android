@@ -518,7 +518,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Awal ur i-teddu yara ɣef wallal agi</string>
     <string name="Speech_register">Sekles awal s unezḍay</string>
-    <string name="Speech_found">Awal amaynut yettwufan s anezḍay </string>
     <string name="Speech_edit">Bedel anezḍay n wawal </string>
     <string name="Speech_name">Mmud iw anezḍay umeslay isem amazlay.</string>
     <string name="Speech_exists">Tanila n wawal tettwasekles</string>

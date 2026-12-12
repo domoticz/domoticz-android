@@ -518,7 +518,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Funció de veu no suportada en aquest dispositiu</string>
     <string name="Speech_register">Registra comandament de veu</string>
-    <string name="Speech_found">Nou comandament de veu trobat</string>
     <string name="Speech_edit">Edita comandament de veu</string>
     <string name="Speech_name">Dona-li nom a aquest comandament de veu. </string>
     <string name="Speech_exists">Comandament de veu ja registrat. </string>

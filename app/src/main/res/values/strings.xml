@@ -708,7 +708,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Speech is not supported on this device</string>
     <string name="Speech_register">Register a Speech Command</string>
-    <string name="Speech_found">New Speech Command found</string>
     <string name="Speech_edit">Edit Speech Command</string>
     <string name="Speech_name">Give this Speech Command a proper name. </string>
     <string name="Speech_exists">Speech Command already registered. </string>
@@ -904,6 +903,24 @@
                                                                 <string name="wizard_graph">Graphs</string>
                                                                                         <string name="speech_not_available">Speech recognition is not available on this device</string>
     <string name="speech_no_result">No speech recognized, please try again</string>
+    <string name="speech_listening">Listening…</string>
+    <string name="speech_processing">Processing…</string>
+    <string name="speech_tap_to_speak">Tap the microphone to speak</string>
+    <string name="speech_heard">Heard: %1$s</string>
+    <string name="speech_not_understood">I did not find that command</string>
+    <string name="speech_did_you_mean">Did you mean</string>
+    <string name="speech_your_commands">Your commands</string>
+    <string name="speech_no_commands">No speech commands are set up</string>
+    <string name="speech_try_again">Try again</string>
+    <string name="speech_sent">Done</string>
+    <string name="speech_send_failed">The command failed</string>
+    <string name="speech_network_error">Speech recognition needs a connection. You can also tap a command below.</string>
+    <string name="speech_busy">The microphone or the speech service is busy, please try again</string>
+    <string name="speech_permission_needed">Microphone access is needed for speech control</string>
+    <string name="speech_open_settings">Open settings</string>
+    <string name="speech_toggle">Toggle</string>
+    <string name="speech_mic_start_description">Start listening</string>
+    <string name="speech_mic_stop_description">Stop listening</string>
     <string name="activity_settings">Change theme</string>
     <string name="daynight_off">day</string>
     <string name="daynight_on">night</string>

@@ -520,7 +520,6 @@
     <!-- Speech -->
     <string name="Speech_not_supported">Govor v tej napravi ni podprt</string>
     <string name="Speech_register">Regisrirajte govorni ukaz</string>
-    <string name="Speech_found">Najden nov govorni ukaz</string>
     <string name="Speech_edit">Urejanje govornih ukazov</string>
     <string name="Speech_name">Poimenuj govorni ukaz s primernim imenom.</string>
     <string name="Speech_exists">Govorni ukaz je že registriran. </string>

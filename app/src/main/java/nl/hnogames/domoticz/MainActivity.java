@@ -10,8 +10,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.StrictMode;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Menu;
@@ -27,7 +25,6 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.widget.SearchView;
 import androidx.appcompat.widget.Toolbar;
 import androidx.biometric.BiometricPrompt;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
@@ -38,8 +35,6 @@ import androidx.fragment.app.FragmentTransaction;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
-import com.github.zagum.speechrecognitionview.RecognitionProgressView;
-import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapter;
 import com.google.android.gms.analytics.HitBuilders;
 import com.google.android.gms.analytics.Tracker;
 import com.google.android.material.appbar.CollapsingToolbarLayout;
@@ -76,17 +71,12 @@ import nl.hnogames.domoticz.app.DomoticzDashboardFragment;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.app.RefreshFragment;
 import nl.hnogames.domoticz.containers.QRCodeInfo;
-import nl.hnogames.domoticz.containers.SpeechInfo;
-import nl.hnogames.domoticz.speech.SpeechAction;
-import nl.hnogames.domoticz.speech.SpeechMatch;
-import nl.hnogames.domoticz.speech.SpeechMatcher;
-import nl.hnogames.domoticz.speech.SwitchCommand;
-import nl.hnogames.domoticz.speech.SwitchCommandPlan;
-import nl.hnogames.domoticz.speech.SwitchResult;
 import nl.hnogames.domoticz.fragments.Cameras;
 import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.fragments.Temperature;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.speech.SpeechSheet;
+import nl.hnogames.domoticz.speech.SwitchExecutor;
 import nl.hnogames.domoticz.service.WifiReceiver;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.ui.PasswordDialog;
@@ -109,9 +99,7 @@ import nl.hnogames.domoticzapi.Containers.UserInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
-import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
-import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class MainActivity extends AppCompatAssistActivity {
     private PermissionManager permissionManager;
@@ -138,10 +126,6 @@ public class MainActivity extends AppCompatAssistActivity {
     private Insets lastBarInsets;
     // Fragment whose own bottom bar already extends under the navigation bar (MainPager, TemperatureMainPager)
     private Fragment bottomBarOwner;
-    private SpeechRecognizer speechRecognizer;
-    private RecognitionProgressView recognitionProgressView;
-    private RecognitionListenerAdapter recognitionListener;
-    private boolean listeningSpeechRecognition = false;
     private boolean fromShortcut = false;
     private ConfigInfo mConfigInfo;
     private BiometricPrompt biometricPrompt;
@@ -155,6 +139,8 @@ public class MainActivity extends AppCompatAssistActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
+        // a command sent by the speech sheet changed a device: show it
+        SpeechSheet.listen(getSupportFragmentManager(), this, this::refreshFragment);
         // Only honoured in the same process: after process death askedThisSession is false and no request is in flight
         localNetworkStartPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LOCAL_NETWORK_PENDING, false)
                 && LocalNetwork.askedThisSession;
@@ -906,55 +892,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void handleSwitch(final int idx, final String password, final int inputJSONAction, final String value, final boolean isSceneOrGroup) {
-        handleSwitch(idx, password, inputJSONAction, value, isSceneOrGroup, null);
-    }
-
-    void handleSwitch(final int idx, final String password, final int inputJSONAction, final String value, final boolean isSceneOrGroup, final SwitchResult result) {
-        StaticHelper.getDomoticz(MainActivity.this).getDevice(new DevicesReceiver() {
-            @Override
-            public void onReceiveDevices(ArrayList<DevicesInfo> mDevicesInfo) {
-            }
-
-            @Override
-            public void onReceiveDevice(DevicesInfo mDevicesInfo) {
-                if (mDevicesInfo == null) {
-                    if (result != null)
-                        result.onFailed("");
-                    return;
-                }
-
-                SwitchCommand command = SwitchCommandPlan.plan(
-                        mDevicesInfo.getSwitchTypeVal(),
-                        mDevicesInfo.getStatusBoolean(),
-                        isSceneOrGroup,
-                        isSceneOrGroup ? mDevicesInfo.getType() : null,
-                        mDevicesInfo.getLevelNames(),
-                        inputJSONAction,
-                        value);
-
-                StaticHelper.getDomoticz(MainActivity.this).setAction(idx, command.getJsonUrl(), command.getJsonAction(), command.getJsonValue(), password, new setCommandReceiver() {
-                    @Override
-                    public void onReceiveResult(String commandResult) {
-                        Log.d(TAG, commandResult);
-                        if (result != null)
-                            result.onSent();
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        if (result != null)
-                            result.onFailed(error != null && error.getMessage() != null ? error.getMessage() : "");
-                    }
-                });
-            }
-
-            @Override
-            public void onError(Exception error) {
-                if (result != null)
-                    result.onFailed(error != null && error.getMessage() != null ? error.getMessage() : "");
-            }
-
-        }, idx, isSceneOrGroup);
+        SwitchExecutor.execute(this, idx, password, inputJSONAction, value, isSceneOrGroup, null);
     }
 
     public void refreshFragment() {
@@ -1425,47 +1363,10 @@ public class MainActivity extends AppCompatAssistActivity {
                 refreshFragment();
                 return true;
             } else if (itemId == R.id.action_speech) {
-                    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                        Toast.makeText(this, R.string.speech_not_available, Toast.LENGTH_SHORT).show();
-                        return true;
-                    }
-                    if (speechRecognizer == null)
-                        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-                    if (recognitionProgressView == null)
-                        recognitionProgressView = findViewById(R.id.recognition_view);
-                    if (recognitionListener == null) {
-                        recognitionListener = new RecognitionListenerAdapter() {
-                            @Override
-                            public void onResults(Bundle results) {
-                                showSpeechResults(results);
-                                stopRecognition();
-                            }
-
-                            @Override
-                            public void onError(int error) {
-                                // stopRecognition() clears the flag first, so errors fired by cancel()/destroy() are ignored
-                                if (!listeningSpeechRecognition)
-                                    return;
-                                stopRecognition();
-                                if (error == SpeechRecognizer.ERROR_NO_MATCH
-                                        || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                                        || error == SpeechRecognizer.ERROR_NETWORK
-                                        || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
-                                    Toast.makeText(MainActivity.this, R.string.speech_no_result, Toast.LENGTH_SHORT).show();
-                            }
-                        };
-                    }
-                    int[] colors = {
-                            ContextCompat.getColor(this, R.color.material_amber_600),
-                            ContextCompat.getColor(this, R.color.material_blue_600),
-                            ContextCompat.getColor(this, R.color.material_deep_purple_600),
-                            ContextCompat.getColor(this, R.color.material_green_600),
-                            ContextCompat.getColor(this, R.color.material_orange_600)
-                    };
-                    recognitionProgressView.setColors(colors);
-                    recognitionProgressView.setSpeechRecognizer(speechRecognizer);
-                    recognitionProgressView.setRecognitionListener(recognitionListener);
-                    recognitionProgressView.postDelayed(() -> startRecognition(), 50);
+                    if (PermissionGate.isUsable(this, Feature.SPEECH))
+                        SpeechSheet.show(getSupportFragmentManager());
+                    else
+                        permissionManager.request(Feature.SPEECH);
 
                 return true;
             } else if (itemId == R.id.action_camera_play) {
@@ -1512,77 +1413,6 @@ public class MainActivity extends AppCompatAssistActivity {
             ex.printStackTrace();
         }
         return super.onOptionsItemSelected(item);
-    }
-
-    private void playRecognitionAnimation() {
-        (findViewById(R.id.main)).setVisibility(View.GONE);
-        recognitionProgressView.setVisibility(View.VISIBLE);
-        recognitionProgressView.play();
-    }
-
-    private void stopRecognitionAnimation() {
-        (findViewById(R.id.main)).setVisibility(View.VISIBLE);
-        recognitionProgressView.setVisibility(View.GONE);
-        recognitionProgressView.stop();
-    }
-
-
-    private void showSpeechResults(Bundle results) {
-        ArrayList<String> matches = results
-                .getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if (matches == null)
-            return;
-        if (mSharedPrefs.isSpeechEnabled()) {
-            SpeechMatcher matcher = new SpeechMatcher(
-                    getString(R.string.button_state_on),
-                    getString(R.string.button_state_off),
-                    UsefulBits.getDisplayLocale(this));
-            SpeechMatch result = matcher.match(matches, mSharedPrefs.getSpeechList());
-            if (result instanceof SpeechMatch.Matched) {
-                SpeechMatch.Matched m = (SpeechMatch.Matched) result;
-                SpeechInfo found = m.getInfo();
-                String actionFound = m.getAction() == SpeechAction.ON ? getString(R.string.button_state_on)
-                        : m.getAction() == SpeechAction.OFF ? getString(R.string.button_state_off) : "Toggle";
-                handleSwitch(found.getSwitchIdx(), found.getSwitchPassword(), m.getAction().getJsonAction(), found.getValue(), found.isSceneOrGroup());
-                Toast.makeText(MainActivity.this, getString(R.string.Speech) + ": " + m.getHeard() + " - " + actionFound, Toast.LENGTH_SHORT).show();
-            } else if (result instanceof SpeechMatch.Disabled) {
-                Toast.makeText(MainActivity.this, getString(R.string.Speech_disabled) + ": " + ((SpeechMatch.Disabled) result).getHeard(), Toast.LENGTH_SHORT).show();
-            } else if (result instanceof SpeechMatch.NotFound) {
-                String heard = ((SpeechMatch.NotFound) result).getHeard();
-                if (heard.isEmpty())
-                    Toast.makeText(MainActivity.this, R.string.speech_no_result, Toast.LENGTH_SHORT).show();
-                else
-                    Toast.makeText(MainActivity.this, getString(R.string.Speech_found) + ": " + heard, Toast.LENGTH_SHORT).show();
-            }
-        }
-    }
-
-    private void startRecognition() {
-        if (PermissionGate.isUsable(this, Feature.SPEECH)) {
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, UsefulBits.getDisplayLocale(this).toLanguageTag());
-            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
-
-            speechRecognizer.startListening(intent);
-            listeningSpeechRecognition = true;
-            playRecognitionAnimation();
-        } else {
-            permissionManager.request(Feature.SPEECH);
-        }
-    }
-
-    private void stopRecognition() {
-        listeningSpeechRecognition = false;
-        if (speechRecognizer != null) {
-            speechRecognizer.stopListening();
-            speechRecognizer.cancel();
-            speechRecognizer.destroy();
-            speechRecognizer = null;
-        }
-        stopRecognitionAnimation();
-        listeningSpeechRecognition = false;
     }
 
     public void showServerDialog() {
@@ -1656,9 +1486,6 @@ public class MainActivity extends AppCompatAssistActivity {
         super.onResume();
 
         setScreenAlwaysOn();
-        if (listeningSpeechRecognition) {
-            startRecognition();
-        }
         setupAutoRefresh();
         if (localNetworkStartPending && !localNetworkLookupRunning && permissionManager.isIdle()) {
             // Pending with nothing in flight (a result got lost): never stay stuck, load now
@@ -1708,10 +1535,6 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
 
     public void onPause() {
-        if (listeningSpeechRecognition) {
-            stopRecognition();
-        }
-
         if (oTalkBackUtil != null) {
             oTalkBackUtil.Stop();
             oTalkBackUtil = null;
@@ -1729,25 +1552,21 @@ public class MainActivity extends AppCompatAssistActivity {
 
     @Override
     public void onBackPressed() {
-        if (listeningSpeechRecognition) {
-            stopRecognition();
+        //handle the back press :D close the drawer first and if the drawer is closed close the activity
+        if (drawer != null && drawer.isDrawerOpen()) {
+            drawer.closeDrawer();
         } else {
-            //handle the back press :D close the drawer first and if the drawer is closed close the activity
-            if (drawer != null && drawer.isDrawerOpen()) {
-                drawer.closeDrawer();
+            if (stackFragments == null || stackFragments.size() <= 1) {
+                MainActivity.super.onBackPressed();
             } else {
-                if (stackFragments == null || stackFragments.size() <= 1) {
-                    MainActivity.super.onBackPressed();
-                } else {
-                    String currentFragment = stackFragments.get(stackFragments.size() - 1);
-                    String previousFragment = stackFragments.get(stackFragments.size() - 2);
-                    changeFragment(previousFragment, true);
-                    stackFragments.remove(currentFragment);
-                }
-
-                stopCameraTimer();
-                invalidateOptionsMenu();
+                String currentFragment = stackFragments.get(stackFragments.size() - 1);
+                String previousFragment = stackFragments.get(stackFragments.size() - 2);
+                changeFragment(previousFragment, true);
+                stackFragments.remove(currentFragment);
             }
+
+            stopCameraTimer();
+            invalidateOptionsMenu();
         }
     }
 
@@ -1781,6 +1600,6 @@ public class MainActivity extends AppCompatAssistActivity {
         if (feature == Feature.QR_SCAN)
             startQrScanner();
         else if (feature == Feature.SPEECH)
-            startRecognition();
+            SpeechSheet.show(getSupportFragmentManager());
     }
 }
