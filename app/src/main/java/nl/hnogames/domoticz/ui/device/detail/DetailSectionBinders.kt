@@ -21,6 +21,7 @@ object DetailSectionBinders {
         DetailSection.TIMERS -> timers
         DetailSection.NOTIFICATIONS -> notifications
         DetailSection.LEVEL_SLIDER -> LevelSliderBinder
+        DetailSection.COLOR -> ColorSectionBinder
         DetailSection.SETPOINT -> SetpointBinder
         DetailSection.MODE -> ModeSelectorBinder
         DetailSection.FOLLOW_SCHEDULE -> FollowScheduleBinder

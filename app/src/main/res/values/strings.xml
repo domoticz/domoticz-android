@@ -1007,6 +1007,8 @@
     <string name="graph_range_year">Year</string>
     <string name="detail_level">Level</string>
     <string name="detail_power">Power</string>
+    <string name="detail_color">Color</string>
+    <string name="detail_color_more">More colors</string>
     <string name="detail_level_value">%1$d%%</string>
     <string name="detail_setpoint_lower">Lower the set point</string>
     <string name="detail_setpoint_raise">Raise the set point</string>

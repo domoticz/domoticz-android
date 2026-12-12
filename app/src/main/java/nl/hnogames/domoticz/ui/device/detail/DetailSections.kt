@@ -7,12 +7,12 @@ import nl.hnogames.domoticz.ui.device.SparkKey
 
 /** The blocks of the device detail sheet, declared in the order the sheet shows them. */
 enum class DetailSection {
-    HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS
+    HEADER, CONTROLS, LEVEL_SLIDER, COLOR, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS
 }
 
 /**
  * What the sheet shows for one device. [sections] is in [DetailSection] order. [controls] are the controls drawn by
- * the card control binders (everything except the setpoint and the mode selector, which have their own section).
+ * the card control binders (everything except the setpoint, the mode selector and the colour swatch, which have their own section).
  */
 data class DetailLayout(
     val sections: List<DetailSection>,
@@ -21,6 +21,8 @@ data class DetailLayout(
     /** False for a protected evohome zone: its setpoint is sent without a password, so the sheet only shows it. */
     val setpointEditable: Boolean,
     val modes: DeviceControl.ModeSelector?,
+    /** The colour of a colour light; null when the device has none. */
+    val color: DeviceControl.ColorSwatch?,
     /** The sensor of the graph section; null when there is none. */
     val graph: SparkKey?
 ) {
@@ -36,7 +38,10 @@ object DetailSections {
     fun of(model: DeviceUiModel): DetailLayout {
         val setpoint = model.controls.filterIsInstance<DeviceControl.Setpoint>().firstOrNull()
         val modes = model.controls.filterIsInstance<DeviceControl.ModeSelector>().firstOrNull()?.takeIf { it.modes.isNotEmpty() }
-        val controls = model.controls.filter { it !is DeviceControl.Setpoint && it !is DeviceControl.ModeSelector }
+        val color = model.controls.filterIsInstance<DeviceControl.ColorSwatch>().firstOrNull()
+        val controls = model.controls.filter {
+            it !is DeviceControl.Setpoint && it !is DeviceControl.ModeSelector && it !is DeviceControl.ColorSwatch
+        }
         val graph = model.spark?.takeIf { model.family in GRAPH_FAMILIES }
         // a protected plain thermostat asks for the password per send; a protected evohome zone is kept read-only like the row
         val editable = setpoint != null && !(model.isProtected && model.isEvohomeZone)
@@ -47,6 +52,7 @@ object DetailSections {
             add(DetailSection.HEADER)
             if (controls.isNotEmpty()) add(DetailSection.CONTROLS)
             if (model.level != null) add(DetailSection.LEVEL_SLIDER)
+            if (color != null) add(DetailSection.COLOR)
             if (setpoint != null) add(DetailSection.SETPOINT)
             if (modes != null) add(DetailSection.MODE)
             if (followSchedule) add(DetailSection.FOLLOW_SCHEDULE)
@@ -57,6 +63,6 @@ object DetailSections {
             if (model.hasTimers) add(DetailSection.TIMERS)
             if (model.hasNotifications) add(DetailSection.NOTIFICATIONS)
         }
-        return DetailLayout(sections, controls, setpoint, editable, modes, graph)
+        return DetailLayout(sections, controls, setpoint, editable, modes, color, graph)
     }
 }

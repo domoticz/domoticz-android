@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.device.detail
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -15,9 +16,11 @@ import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.core.widget.ImageViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -151,6 +154,51 @@ internal object ControlsSectionBinder : DetailSectionBinder {
     }
 
     private const val POWER_TAG = "power"
+}
+
+/** The colour of a colour light and the button that opens the colour picker; a tap on the row does the same. */
+internal object ColorSectionBinder : DetailSectionBinder {
+    private const val OPAQUE = 0xFF000000.toInt()
+    private const val STROKE_DP = 1
+
+    override fun create(parent: ViewGroup): View =
+        LayoutInflater.from(parent.context).inflate(R.layout.item_detail_color, parent, false)
+
+    override fun bind(view: View, layout: DetailLayout, model: DeviceUiModel, send: (DetailIntent) -> Unit) {
+        val swatch = layout.color
+        val button = view.findViewById<MaterialButton>(R.id.detail_color_more)
+        button.setOnClickListener(null)
+        view.setOnClickListener(null)
+        if (swatch == null) {
+            view.visibility = View.GONE
+            return
+        }
+        view.visibility = View.VISIBLE
+        // the swatch is redrawn on every model: the row is kept while the sections stay
+        val image = view.findViewById<ImageView>(R.id.detail_color_swatch)
+        val dot = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setStroke(view.dp(STROKE_DP).coerceAtLeast(1), view.themeColor(com.google.android.material.R.attr.colorOutline, Color.GRAY))
+        }
+        val color = swatch.color
+        if (color != null) {
+            dot.setColor(color or OPAQUE)
+            image.setImageDrawable(null)
+        } else {
+            // white or colour temperature: no colour to show, so the palette glyph on a neutral dot
+            dot.setColor(view.themeColor(com.google.android.material.R.attr.colorSurfaceContainerHighest, Color.LTGRAY))
+            image.setImageDrawable(ContextCompat.getDrawable(view.context, nl.hnogames.domoticzapi.R.drawable.dz_palette))
+            ImageViewCompat.setImageTintList(
+                image, ColorStateList.valueOf(view.themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, Color.DKGRAY))
+            )
+        }
+        image.background = dot
+        val open = { send(DetailIntent.Control(swatch, 0)) }
+        button.setOnClickListener { open() }
+        view.setOnClickListener { open() }
+        // the button is the one accessibility node of the row
+        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
 }
 
 /** The read-only label/value rows of [DetailValues]; each row is read as "label, value". The row views are kept while their count stays. */

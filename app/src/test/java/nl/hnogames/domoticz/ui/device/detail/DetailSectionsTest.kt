@@ -34,8 +34,16 @@ class DetailSectionsTest {
     @Test
     fun colourLightShowsSwatchAndSlider() {
         val l = of(F.colour())
-        assertTrue(LEVEL_SLIDER in l)
-        assertTrue(l.controls.any { it is DeviceControl.Switch } && l.controls.any { it is DeviceControl.ColorSwatch })
+        assertEquals(listOf(HEADER, CONTROLS, LEVEL_SLIDER, COLOR), l.sections.filter { it in setOf(HEADER, CONTROLS, LEVEL_SLIDER, COLOR) })
+        assertTrue(l.controls.single() is DeviceControl.Switch)
+        assertTrue(l.color is DeviceControl.ColorSwatch)
+    }
+
+    @Test
+    fun dimmerAndToggleHaveNoColourSection() {
+        assertFalse(COLOR in of(F.dimmer()))
+        assertFalse(COLOR in of(F.toggle()))
+        assertNull(of(F.dimmer()).color)
     }
 
     @Test
@@ -181,7 +189,7 @@ class DetailSectionsTest {
             assertEquals("${model.family}", sections.distinct(), sections)
         }
         assertEquals(
-            listOf(HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS),
+            listOf(HEADER, CONTROLS, LEVEL_SLIDER, COLOR, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS),
             order
         )
     }
@@ -202,7 +210,7 @@ class DetailSectionsTest {
     fun noModelControlIsDropped() {
         for (model in F.all()) {
             val l = of(model)
-            val shown = l.controls + listOfNotNull(l.setpoint, l.modes)
+            val shown = l.controls + listOfNotNull(l.setpoint, l.modes, l.color)
             assertEquals("${model.family}", model.controls.toSet(), shown.toSet())
         }
     }
