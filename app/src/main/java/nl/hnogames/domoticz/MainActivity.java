@@ -79,6 +79,9 @@ import nl.hnogames.domoticz.containers.QRCodeInfo;
 import nl.hnogames.domoticz.containers.SpeechInfo;
 import nl.hnogames.domoticz.speech.SpeechAction;
 import nl.hnogames.domoticz.speech.SpeechMatch;
+import nl.hnogames.domoticz.speech.SwitchCommand;
+import nl.hnogames.domoticz.speech.SwitchCommandPlan;
+import nl.hnogames.domoticz.speech.SwitchResult;
 import nl.hnogames.domoticz.speech.SpeechMatcher;
 import nl.hnogames.domoticz.fragments.Cameras;
 import nl.hnogames.domoticz.fragments.Logs;
@@ -903,6 +906,10 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void handleSwitch(final int idx, final String password, final int inputJSONAction, final String value, final boolean isSceneOrGroup) {
+        handleSwitch(idx, password, inputJSONAction, value, isSceneOrGroup, null);
+    }
+
+    void handleSwitch(final int idx, final String password, final int inputJSONAction, final String value, final boolean isSceneOrGroup, final SwitchResult result) {
         StaticHelper.getDomoticz(MainActivity.this).getDevice(new DevicesReceiver() {
             @Override
             public void onReceiveDevices(ArrayList<DevicesInfo> mDevicesInfo) {
@@ -910,146 +917,45 @@ public class MainActivity extends AppCompatAssistActivity {
 
             @Override
             public void onReceiveDevice(DevicesInfo mDevicesInfo) {
-                if (mDevicesInfo == null)
+                if (mDevicesInfo == null) {
+                    if (result != null)
+                        result.onFailed("");
                     return;
-
-                int jsonAction;
-                int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
-                int jsonValue = 0;
-
-                if (!isSceneOrGroup) {
-                    if (inputJSONAction < 0) {
-                        if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDS ||
-                                mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDSTOP ||
-                                mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
-                                mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP) {
-                            if (!mDevicesInfo.getStatusBoolean()) {
-                                jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                                if (!UsefulBits.isEmpty(value)) {
-                                    jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                                    jsonValue = 0;
-                                }
-                            } else {
-                                jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                                if (!UsefulBits.isEmpty(value)) {
-                                    jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                                    jsonValue = getSelectorValue(mDevicesInfo, value);
-                                }
-                            }
-                        } else {
-                            if (!mDevicesInfo.getStatusBoolean()) {
-                                jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                                if (!UsefulBits.isEmpty(value)) {
-                                    jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                                    jsonValue = getSelectorValue(mDevicesInfo, value);
-                                }
-                            } else {
-                                jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                                if (!UsefulBits.isEmpty(value)) {
-                                    jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                                    jsonValue = 0;
-                                }
-                            }
-                        }
-                    } else {
-                        if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDS ||
-                                mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDSTOP ||
-                                mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
-                                mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP) {
-                            if (inputJSONAction == 1) {
-                                jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                                if (!UsefulBits.isEmpty(value)) {
-                                    jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                                    jsonValue = 0;
-                                }
-                            } else {
-                                jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                                if (!UsefulBits.isEmpty(value)) {
-                                    jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                                    jsonValue = getSelectorValue(mDevicesInfo, value);
-                                }
-                            }
-                        } else {
-                            if (inputJSONAction == 1) {
-                                jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                                if (!UsefulBits.isEmpty(value)) {
-                                    jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                                    jsonValue = getSelectorValue(mDevicesInfo, value);
-                                }
-                            } else {
-                                jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                                if (!UsefulBits.isEmpty(value)) {
-                                    jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                                    jsonValue = 0;
-                                }
-                            }
-                        }
-                    }
-
-                    switch (mDevicesInfo.getSwitchTypeVal()) {
-                        case DomoticzValues.Device.Type.Value.PUSH_ON_BUTTON:
-                            jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                            break;
-                        case DomoticzValues.Device.Type.Value.PUSH_OFF_BUTTON:
-                            jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                            break;
-                    }
-                } else {
-                    jsonUrl = DomoticzValues.Json.Url.Set.SCENES;
-                    if (inputJSONAction < 0) {
-                        if (!mDevicesInfo.getStatusBoolean()) {
-                            jsonAction = DomoticzValues.Scene.Action.ON;
-                        } else
-                            jsonAction = DomoticzValues.Scene.Action.OFF;
-                    } else {
-                        if (inputJSONAction == 1) {
-                            jsonAction = DomoticzValues.Scene.Action.ON;
-                        } else
-                            jsonAction = DomoticzValues.Scene.Action.OFF;
-                    }
-
-                    if (mDevicesInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
-                        jsonAction = DomoticzValues.Scene.Action.ON;
                 }
 
-                StaticHelper.getDomoticz(MainActivity.this).setAction(idx, jsonUrl, jsonAction, jsonValue, password, new setCommandReceiver() {
+                SwitchCommand command = SwitchCommandPlan.plan(
+                        mDevicesInfo.getSwitchTypeVal(),
+                        mDevicesInfo.getStatusBoolean(),
+                        isSceneOrGroup,
+                        isSceneOrGroup ? mDevicesInfo.getType() : null,
+                        mDevicesInfo.getLevelNames(),
+                        inputJSONAction,
+                        value);
+
+                StaticHelper.getDomoticz(MainActivity.this).setAction(idx, command.getJsonUrl(), command.getJsonAction(), command.getJsonValue(), password, new setCommandReceiver() {
                     @Override
-                    public void onReceiveResult(String result) {
-                        Log.d(TAG, result);
+                    public void onReceiveResult(String commandResult) {
+                        Log.d(TAG, commandResult);
+                        if (result != null)
+                            result.onSent();
                     }
 
                     @Override
                     public void onError(Exception error) {
+                        if (result != null)
+                            result.onFailed(error != null && error.getMessage() != null ? error.getMessage() : "");
                     }
                 });
             }
 
             @Override
             public void onError(Exception error) {
+                if (result != null)
+                    result.onFailed(error != null && error.getMessage() != null ? error.getMessage() : "");
             }
 
         }, idx, isSceneOrGroup);
     }
-
-    private int getSelectorValue(DevicesInfo mDevicesInfo, String value) {
-        if (mDevicesInfo == null || mDevicesInfo.getLevelNames() == null)
-            return 0;
-
-        int jsonValue = 0;
-        if (!UsefulBits.isEmpty(value)) {
-            ArrayList<String> levelNames = mDevicesInfo.getLevelNames();
-            int counter = 0;
-            for (String l : levelNames) {
-                if (l.equals(value))
-                    break;
-                else
-                    counter += 10;
-            }
-            jsonValue = counter;
-        }
-        return jsonValue;
-    }
-
 
     public void refreshFragment() {
         Fragment f = latestFragment;
