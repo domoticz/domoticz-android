@@ -181,6 +181,21 @@ class GraphMathTest {
     }
 
     @Test
+    fun p1ZeroValuesAreNotSummedAndAZeroSumIsMissing() {
+        // a zero v is a value, the tariffs are not summed in its place
+        assertEquals(0f, GraphMath.points(listOf(row("2024-05-01", "v" to "0", "v1" to "2", "v2" to "3")), "counter", GraphRange.MONTH).single().v, 0f)
+        assertNull(GraphMath.combined(mapOf("r1" to "0", "r2" to "0"), GraphRange.MONTH, "r", "r1", "r2"))
+        assertEquals(emptyList<GraphPoint>(), GraphMath.points(listOf(row("2024-05-01", "v1" to "0", "v2" to "0")), "counter", GraphRange.MONTH))
+    }
+
+    @Test
+    fun aWeekCo2RowKeepsItsBand() {
+        val p = GraphMath.points(listOf(row("2024-05-01", "co2" to "600", "co2_min" to "400", "co2_max" to "800")), "counter", GraphRange.WEEK).single()
+        assertEquals(400f, p.lo!!, 0f)
+        assertEquals(800f, p.hi!!, 0f)
+    }
+
+    @Test
     fun kwhMonthAndYearRowsPlotTheDailyValue() {
         for (range in listOf(GraphRange.MONTH, GraphRange.YEAR)) {
             assertEquals(3f, GraphMath.points(listOf(row("2024-05-01", "v" to "3", "c" to "120")), "counter", range).single().v, 0f)

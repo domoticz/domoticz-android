@@ -88,6 +88,8 @@ public class Graph extends BaseGraphFragment {
     private View emptyState;
     private float currentThreshold = 0f;
     private boolean needsRightAxis = false;
+    private boolean rightAxisIsCounter = false;
+    private Integer rightAxisDefaultTextColor;
     private Chip compareChip;
     private boolean compareEnabled = false;
     private ArrayList<GraphPointInfo> mCompareGraphList;
@@ -276,6 +278,11 @@ public class Graph extends BaseGraphFragment {
                                     getActivity().runOnUiThread(() -> {
                                         if (needsRightAxis) {
                                             chart.getAxisRight().setEnabled(true);
+                                            if (rightAxisDefaultTextColor == null)
+                                                rightAxisDefaultTextColor = chart.getAxisRight().getTextColor();
+                                            // the counter total is on the right axis: its labels get the colour of the counter line
+                                            chart.getAxisRight().setTextColor(rightAxisIsCounter
+                                                    ? ContextCompat.getColor(context, R.color.material_indigo_600) : rightAxisDefaultTextColor);
                                             chart.getAxisRight().setValueFormatter(new ValueFormatter() {
                                                 @Override
                                                 public String getFormattedValue(float value) {
@@ -461,21 +468,18 @@ public class Graph extends BaseGraphFragment {
                         }
 
                         Float p1Usage = GraphFieldChoice.usage(range, g.getValue(), g.getFirstValue(), g.getSecondValue());
-                        if (p1Usage != null && !isValidGraphValue(g.getValue())) {
+                        if (p1Usage != null) {
                             // P1 month/year rows have v1 and v2, no v: plot their total
                             addPercentage = true;
                             valuesv.add(new Entry(mydate.getTimeInMillis(), p1Usage));
-                        } else if (isValidGraphValue(g.getValue())) {
-                            addPercentage = true;
-                            valuesv.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getValue())));
-                            if (g.hasValueRange()) {
+                            if (isValidGraphValue(g.getValue()) && g.hasValueRange()) {
                                 addPercentageRange = true;
                                 valuesvMin.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getValueMin())));
                                 valuesvMax.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getValueMax())));
                             }
                         }
 
-                        if (isValidGraphValue(g.getSecondValue()) && GraphFieldChoice.plotsSecondValue(g.getValue(), g.getFirstValue())) {
+                        if (isValidGraphValue(g.getSecondValue()) && GraphFieldChoice.plotsSecondValue(range, g.getValue(), g.getFirstValue(), g.getSecondValue())) {
                             addSecondPercentage = true;
                             valuesv2.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getSecondValue())));
                         }
@@ -563,7 +567,8 @@ public class Graph extends BaseGraphFragment {
             }
 
             // the running total c of a counter dwarfs the daily v in the longer ranges: it gets its own axis
-            boolean counterOnRight = addCounter && (addPercentage || addPowerUsage) && GraphFieldChoice.counterOnRightAxis(range);
+            boolean counterOnRight = GraphFieldChoice.counterOnRightAxis(range, addCounter, addPercentage, addPowerUsage);
+            rightAxisIsCounter = counterOnRight;
             needsRightAxis = (addTemperature && (addHumidity || addBarometer)) || counterOnRight;
 
             if ((addTemperature && !enableFilters) ||
@@ -969,11 +974,9 @@ public class Graph extends BaseGraphFragment {
                             } catch (Exception ignored) {
                             }
                         }
-                        if (isValidGraphValue(g.getValue())) {
-                            try {
-                                cValuesv.add(new Entry(cMydate.getTimeInMillis(), Float.parseFloat(g.getValue())));
-                            } catch (Exception ignored) {
-                            }
+                        Float cUsage = GraphFieldChoice.usage(range, g.getValue(), g.getFirstValue(), g.getSecondValue());
+                        if (cUsage != null) {
+                            cValuesv.add(new Entry(cMydate.getTimeInMillis(), cUsage));
                         }
                         if (isValidGraphValue(g.getSunPower())) {
                             try {
@@ -1035,6 +1038,8 @@ public class Graph extends BaseGraphFragment {
                     ds.setLineWidth(1.5f);
                     ds.setDrawCircles(false);
                     ds.setMode(LineDataSet.Mode.STEPPED);
+                    if (rightAxisIsCounter)
+                        ds.setAxisDependency(YAxis.AxisDependency.RIGHT);
                     dataSets.add(ds);
                 }
                 if (addPercentage && !cValuesv.isEmpty()) {

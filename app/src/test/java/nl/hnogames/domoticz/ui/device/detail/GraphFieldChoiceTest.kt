@@ -28,10 +28,49 @@ class GraphFieldChoiceTest {
     }
 
     @Test
+    fun aZeroVIsMissingDataInTheLongRangesWithoutFallingBackToTheTariffs() {
+        assertNull(GraphFieldChoice.usage("month", "0", "1.2", "0.8"))
+        assertNull(GraphFieldChoice.usage("week", "0", null, null))
+        assertEquals(0f, GraphFieldChoice.usage("day", "0", "1.2", "0.8")!!, 0f)
+        assertNull(GraphFieldChoice.delivery("year", "0", "1", "1"))
+    }
+
+    @Test
+    fun aZeroTariffSumIsDroppedOutsideTheDay() {
+        assertNull(GraphFieldChoice.delivery("month", null, "0", "0"))
+        assertNull(GraphFieldChoice.delivery("month", " ", "0", "0"))
+        assertNull(GraphFieldChoice.usage("year", null, "0", "0"))
+        assertEquals(1f, GraphFieldChoice.delivery("month", null, "0", "1")!!, 0f)
+    }
+
+    @Test
+    fun aBlankVFallsBackToTheTariffSum() {
+        assertEquals(2.0f, GraphFieldChoice.usage("month", null, "1.2", "0.8")!!, 0.0001f)
+        assertEquals(2.0f, GraphFieldChoice.usage("month", "", "1.2", "0.8")!!, 0.0001f)
+    }
+
+    @Test
     fun v2IsASecondLineOnlyNextToV() {
-        assertTrue(GraphFieldChoice.plotsSecondValue("1", "2"))
-        assertTrue(GraphFieldChoice.plotsSecondValue(null, null))
-        assertFalse(GraphFieldChoice.plotsSecondValue(null, "2"))
+        assertTrue(GraphFieldChoice.plotsSecondValue("month", "1", "2", "3"))
+        assertTrue(GraphFieldChoice.plotsSecondValue("month", "0", null, "3"))
+        assertTrue(GraphFieldChoice.plotsSecondValue("month", null, null, null))
+        assertTrue(GraphFieldChoice.plotsSecondValue("day", null, "2", "3"))
+        assertFalse(GraphFieldChoice.plotsSecondValue("month", null, "2", "3"))
+    }
+
+    @Test
+    fun aRowWithOnlyV2IsTheTotalNotAlsoASecondLine() {
+        assertEquals(3f, GraphFieldChoice.usage("month", null, null, "3")!!, 0f)
+        assertFalse(GraphFieldChoice.plotsSecondValue("month", null, null, "3"))
+    }
+
+    @Test
+    fun theCounterNeedsAValueLineToShareTheChartBeforeItMovesRight() {
+        assertTrue(GraphFieldChoice.counterOnRightAxis("month", true, true, false))
+        assertTrue(GraphFieldChoice.counterOnRightAxis("year", true, false, true))
+        assertFalse(GraphFieldChoice.counterOnRightAxis("month", true, false, false))
+        assertFalse(GraphFieldChoice.counterOnRightAxis("month", false, true, true))
+        assertFalse(GraphFieldChoice.counterOnRightAxis("day", true, true, true))
     }
 
     @Test

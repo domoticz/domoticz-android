@@ -21,8 +21,9 @@ object GraphMath {
      * The value fields to try for [sensor] in [range], most specific first: the first list that gives any point is used.
      * A "temp" graph tries each field alone so the field that supplied the values is known (humidity and barometer
      * devices share the "temp" graph). The counter list is what Graph.java reads for a counter: "v" or "v_avg" (the
-     * longer ranges), "eu", "u" or "u_max", "c", "lux" or "lux_avg", "co2" (the day line) or "co2_avg" (the longer ranges, with a co2_min/co2_max band). A P1 row
-     * of the longer ranges has "v1" and "v2" instead of "v": [combined] gives their total.
+     * longer ranges), "eu", "u" or "u_max", "c", "lux" or "lux_avg", "co2" (the day line) or "co2_avg" (the longer
+     * ranges, with a co2_min/co2_max band). A P1 row of the longer ranges has "v1" and "v2" instead of "v":
+     * [combined] gives their total.
      */
     @JvmStatic
     fun valueFields(sensor: String, range: GraphRange): List<List<String>> = when (sensor) {
@@ -45,6 +46,7 @@ object GraphMath {
         "counter" -> when (field) {
             "v_avg" -> "v_min" to "v_max"
             "lux_avg" -> "lux_min" to "lux_max"
+            "co2" -> if (range != GraphRange.DAY) "co2_min" to "co2_max" else null
             "co2_avg" -> "co2_min" to "co2_max"
             else -> null
         }
@@ -59,7 +61,7 @@ object GraphMath {
     /**
      * The value of [total] in [row], else, in the longer ranges, the sum of [a] and [b] (P1: "v" or "v1"+"v2", "r" or
      * "r1"+"r2"; the total of the tariffs, not a line per tariff). One tariff alone counts as the total. The day range
-     * never sums.
+     * never sums. A [total] of "0" is a value, no reason to sum; a sum of 0 is missing data and gives null.
      */
     @JvmStatic
     fun combined(row: Map<String, String?>, range: GraphRange, total: String, a: String, b: String): Float? {
@@ -67,7 +69,9 @@ object GraphMath {
         if (range == GraphRange.DAY) return null
         val x = number(row[a])
         val y = number(row[b])
-        return if (x == null && y == null) null else (x ?: 0f) + (y ?: 0f)
+        if (x == null && y == null) return null
+        val sum = (x ?: 0f) + (y ?: 0f)
+        return if (sum == 0f) null else sum
     }
 
     private fun number(s: String?): Float? {
