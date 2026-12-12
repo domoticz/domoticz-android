@@ -22,8 +22,32 @@ class SecurityPanelViewModel(app: Application) : AndroidViewModel(app) {
     private val _countdown = MutableLiveData("")
     private val _busy = MutableLiveData(false)
     private val _outcome = MutableLiveData<SecurityOutcome?>()
-    private var timer: CountDownTimer? = null
     private var loading = false
+
+    /**
+     * Called when the server accepted an arm or disarm, also when the sheet was dismissed while the send was in flight
+     * (a dismiss ends the countdown, not a send already out). The sheet registers it in every onViewCreated; it posts the
+     * fragment result of the page from here, because the observer of [outcome] is gone after a dismiss and the page would
+     * otherwise never refresh. Chosen over setting the result before the send: the page must not refresh before the server
+     * has the change. Cleared in onCleared.
+     */
+    var onSent: Runnable? = null
+
+    private val runner = SecurityPanelRunner(
+        timers = { total, onTick, onFinish ->
+            val t = object : CountDownTimer(total, 1000) {
+                override fun onTick(millisUntilFinished: Long) = onTick(millisUntilFinished)
+                override fun onFinish() = onFinish()
+            }.start()
+            CountdownHandle { t.cancel() }
+        },
+        sender = { plan, onResult -> send(plan, onResult) },
+        listener = object : SecurityPanelRunner.Listener {
+            override fun onBusy(busy: Boolean) { _busy.value = busy }
+            override fun onCountdown(text: String) { _countdown.value = text }
+            override fun onOutcome(outcome: SecurityOutcome) { _outcome.value = outcome }
+        },
+    )
 
     /** The device name, kept for the title when the page cannot give the device again (after a rotation). */
     var title: String? = null
@@ -61,54 +85,32 @@ class SecurityPanelViewModel(app: Application) : AndroidViewModel(app) {
 
     fun submit(status: Int, pin: String) {
         val settings = _settings.value ?: return
-        if (_busy.value == true) return
-        _busy.value = true
-        when (val plan = SecurityPanelLogic.plan(status, pin, settings.secPassword, settings.secOnDelay, UsefulBits::getMd5String)) {
-            SecurityPlan.WrongPin -> {
-                _outcome.value = SecurityOutcome.WRONG_PIN
-                _busy.value = false
-            }
-            is SecurityPlan.Send ->
-                if (plan.delayMs <= 0) send(plan)
-                else timer = object : CountDownTimer(plan.delayMs, 1000) {
-                    override fun onTick(millisUntilFinished: Long) {
-                        _countdown.value = SecurityPanelLogic.countdownText(millisUntilFinished)
-                    }
-
-                    override fun onFinish() {
-                        timer = null
-                        _countdown.value = ""
-                        send(plan)
-                    }
-                }.start()
-        }
+        if (runner.busy) return
+        runner.run(SecurityPanelLogic.plan(status, pin, settings.secPassword, settings.secOnDelay, UsefulBits::getMd5String))
     }
 
-    private fun send(plan: SecurityPlan.Send) {
+    private fun send(plan: SecurityPlan.Send, onResult: (Boolean) -> Unit) {
         val domoticz = domoticz()
         domoticz.setSecurityPanelAction(plan.status, plan.hash, object : setCommandReceiver {
             override fun onReceiveResult(result: String?) {
-                _outcome.value = SecurityOutcome.DONE
+                // also when the sheet is gone by now: the page still has to refresh
+                onSent?.run()
+                onResult(true)
             }
 
             override fun onError(error: Exception?) {
                 Log.e(TAG, domoticz.getErrorMessage(error))
-                _outcome.value = SecurityOutcome.FAILED
-                _busy.value = false
+                onResult(false)
             }
         })
     }
 
-    /** The sheet was dismissed: a countdown that still runs ends and nothing is sent. */
-    fun cancelCountdown() {
-        timer?.cancel()
-        timer = null
-        _countdown.value = ""
-    }
+    /** A countdown that still runs ends and nothing is sent; the sheet is enabled again. */
+    fun cancelCountdown() = runner.cancelCountdown()
 
     override fun onCleared() {
-        timer?.cancel()
-        timer = null
+        onSent = null
+        runner.cancelCountdown()
     }
 
     private companion object {

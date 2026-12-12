@@ -1,7 +1,6 @@
 package nl.hnogames.domoticz.ui.device.security
 
 import android.app.Dialog
-import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -9,10 +8,9 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.setFragmentResult
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -28,7 +26,7 @@ import nl.hnogames.domoticzapi.DomoticzValues
 /**
  * Bottom sheet of a security panel: the PIN and Arm home, Arm away and Disarm. Only the idx is kept in the arguments;
  * the device (for its name) is asked again from the page ([SecurityPanelHost]). On success the sheet posts [RESULT_KEY]
- * to the page ([listen]) and closes; closing any other way ends a running countdown and sends nothing.
+ * to the page ([listen]) and closes; closing any other way ends a running countdown (when the fragment is cleared, not on a rotation) and sends nothing.
  */
 class SecurityPanelSheet : BottomSheetDialogFragment() {
     private lateinit var model: SecurityPanelViewModel
@@ -62,6 +60,10 @@ class SecurityPanelSheet : BottomSheetDialogFragment() {
             return
         }
         view.findViewById<TextView>(R.id.security_title).text = title
+        // the page refreshes also when the sheet is dismissed before the send is done; a dismiss ends only the countdown
+        // (the ViewModel is cleared with the fragment, a rotation keeps it and its countdown)
+        val resultManager = parentFragmentManager
+        model.onSent = Runnable { resultManager.setFragmentResult(RESULT_KEY, Bundle()) }
 
         val pin = view.findViewById<TextInputEditText>(R.id.securitypin)
         val buttons = listOf(R.id.armhome, R.id.armaway, R.id.disarm).map { view.findViewById<MaterialButton>(it) }
@@ -69,7 +71,7 @@ class SecurityPanelSheet : BottomSheetDialogFragment() {
         countdown.setTextColor(MaterialColors.getColor(countdown, androidx.appcompat.R.attr.colorError))
 
         fun press(status: Int) {
-            ViewCompat.getWindowInsetsController(view)?.hide(WindowInsetsCompat.Type.ime())
+            dialog?.window?.let { WindowInsetsControllerCompat(it, view).hide(WindowInsetsCompat.Type.ime()) }
             model.submit(status, pin.text?.toString().orEmpty())
         }
         buttons[0].setOnClickListener { press(DomoticzValues.Security.Status.ARMHOME) }
@@ -91,7 +93,6 @@ class SecurityPanelSheet : BottomSheetDialogFragment() {
                 SecurityOutcome.WRONG_PIN -> toast(R.string.security_wrong_code)
                 SecurityOutcome.FAILED -> toast(R.string.security_generic_error)
                 SecurityOutcome.DONE -> {
-                    setFragmentResult(RESULT_KEY, Bundle())
                     dismissAllowingStateLoss()
                 }
                 SecurityOutcome.LOAD_FAILED -> {
@@ -106,11 +107,6 @@ class SecurityPanelSheet : BottomSheetDialogFragment() {
 
     private fun toast(res: Int) {
         Toast.makeText(requireContext(), getString(res), Toast.LENGTH_SHORT).show()
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        if (this::model.isInitialized) model.cancelCountdown()
-        super.onDismiss(dialog)
     }
 
     companion object {
