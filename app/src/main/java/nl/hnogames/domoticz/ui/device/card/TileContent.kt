@@ -93,6 +93,13 @@ data class TileContent(
             // a narrow tile has one status line: the extras from secondary are for the wide tile
             val wide = TileSpan.of(model) == 2
             val usage = model.secondary.firstOrNull { it is UiText.Labeled && (it.label as? UiText.Res)?.id == R.string.usage } as? UiText.Labeled
+            if (status is UiText.Raw && ';' in status.text) {
+                // safety net: the mapper turns a ';' record into a headline, but a raw one must never reach the tile
+                val tokens = status.text.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+                val value = usage?.value ?: tokens.firstOrNull()?.let { UiText.Raw(it) }
+                val rest = tokens.drop(1).filter { t -> t.any { it.isLetter() } }
+                return value to (if (wide) joined(rest) else EMPTY)
+            }
             if (status is UiText.Raw) {
                 val parts = status.text.split(", ").filter { it.isNotBlank() }
                 if (parts.size > 1) {

@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.device.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TileContentTest {
@@ -198,5 +199,30 @@ class TileContentTest {
         val c = content(m.fromDevice(sensor(type = "Usage", subType = "Electric", data = "1234 kWh", typeImg = "current") { put("Usage", "500 Watt"); put("CounterToday", "3 kWh") }))
         assertEquals(raw("500W"), c.value)
         assertEquals(UiText.Join(listOf(raw("1234 kWh"), labeled(R.string.today, "3 kWh")), " · "), c.status)
+    }
+
+    @Test fun rawSemicolonStatusIsSplitAndBareNumbersDropped() {
+        val base = m.fromDevice(sensor(type = "Rain", subType = "Rain", data = "0.0 mm", typeImg = "rain") { put("Rain", "12.5"); put("RainRate", "0.5") })
+        val c = content(base.copy(status = raw("1;2 kWh;x;7")))
+        assertEquals(raw("1"), c.value)
+        assertEquals(raw("2 kWh · x"), c.status)
+    }
+
+    @Test fun narrowSemicolonTileHasNoStatus() {
+        val base = m.fromDevice(sensor(type = "Rain", subType = "Rain", data = "0.0 mm", typeImg = "rain") { put("Rain", "12.5") })
+        assertEquals(1, TileSpan.of(base))
+        val c = content(base.copy(status = raw("1;2 kWh;x")))
+        assertEquals(raw("1"), c.value)
+        assertEquals(raw(""), c.status)
+    }
+
+    @Test fun wideWindTileShowsHeadlineAndSecondarySummary() {
+        val model = m.fromDevice(sensor(type = "Wind", subType = "WTGR800", data = "202.5;SSW;10;12;8.0;8.0", typeImg = "wind") {
+            put("Speed", "10"); put("DirectionStr", "SSW"); put("Direction", "202.5"); put("Gust", "12")
+        })
+        assertEquals(2, TileSpan.of(model))
+        val c = content(model)
+        assertEquals(raw("10 SSW"), c.value)
+        assertTrue(';' !in c.status.toString())
     }
 }
