@@ -89,9 +89,16 @@ object DeviceCardModels {
         else -> model
     }
 
-    /** [model] switched on or off; the same model for a device without a switch. */
+    /** [model] switched on or off; a group is on or off and no longer mixed. The same model for anything else (a scene, a sensor). */
     @JvmStatic
     fun withOn(model: DeviceUiModel, on: Boolean): DeviceUiModel {
+        if (model.family == DeviceFamily.GROUP && model.controls.any { it is DeviceControl.OnOff }) {
+            return model.copy(
+                cellState = if (on) CellState.ON else CellState.OFF,
+                status = UiText.Res(if (on) R.string.button_state_on else R.string.button_state_off),
+                isMixed = false
+            )
+        }
         if (model.controls.none { it is DeviceControl.Switch }) return model
         return model.copy(
             cellState = if (on) CellState.ON else CellState.OFF,

@@ -99,6 +99,39 @@ class DeviceCardModelsTest {
         assertEquals(off, DeviceCardModels.withOn(on, false).copy(status = off.status))
     }
 
+    private fun groupDevice(status: String) =
+        m.fromDevice(device(type = "Group", subType = "Group", switchType = null, status = status, data = status, typeImg = "group", idx = 9))
+
+    @Test
+    fun aGroupGoesOnAndOffAtOnce() {
+        val off = groupDevice("Off")
+        val on = DeviceCardModels.withOn(off, true)
+        assertTrue(on.isOn)
+        assertFalse(on.isMixed)
+        assertEquals(UiText.Res(R.string.button_state_on), on.status)
+        assertEquals(listOf<DeviceControl>(DeviceControl.OnOff), on.controls)
+        val back = DeviceCardModels.withOn(on, false)
+        assertFalse(back.isOn)
+        assertEquals(UiText.Res(R.string.button_state_off), back.status)
+        assertTrue(DeviceCardModels.optimistic(off, DeviceCommand(DeviceCommand.Kind.SWITCH, 9, flag = true)).isOn)
+    }
+
+    @Test
+    fun aMixedGroupSwitchedOnIsNoLongerMixed() {
+        val mixed = groupDevice("Mixed")
+        assertTrue(mixed.isMixed)
+        val on = DeviceCardModels.withOn(mixed, true)
+        assertTrue(on.isOn)
+        assertFalse(on.isMixed)
+        assertFalse(DeviceCardModels.withOn(mixed, false).isMixed)
+    }
+
+    @Test
+    fun aSceneIsLeftAlone() {
+        val scene = m.fromDevice(sceneDevice(3))
+        assertSame(scene, DeviceCardModels.withOn(scene, true))
+    }
+
     @Test
     fun aDeviceWithoutASwitchIsLeftAlone() {
         val sensor = m.fromDevice(device(switchTypeVal = 2))
