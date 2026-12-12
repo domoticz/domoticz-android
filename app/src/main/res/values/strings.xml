@@ -305,6 +305,8 @@
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Major (optional)</string>
     <string name="beacon_minor">Minor (optional)</string>
+    <string name="beacon_error_uuid">The UUID is mandatory</string>
+    <string name="beacon_error_number">Enter a number from 0 to 65535</string>
     <string name="beacon_scan">Beacon</string>
     <string name="beacon_scan_desc">Scanning for beacons</string>
     <string name="beacon_notifications">Enable notifications for entering and leaving a beacon region.</string>

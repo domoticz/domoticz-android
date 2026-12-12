@@ -12,6 +12,7 @@ import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -522,6 +523,45 @@ object DialogFactory {
             dialog.window?.let { w -> WindowInsetsControllerCompat(w, edit).show(WindowInsetsCompat.Type.ime()) }
             validate()
         }
+    }
+
+    /**
+     * A form dialog around a custom view (typically outlined [TextInputLayout]s). [createView] gets the dialog's themed context.
+     * [onSubmit] runs on the positive button and returns true when the form is valid (the dialog then closes); on false the
+     * dialog stays open, so [onSubmit] shows its errors inline with [TextInputLayout.setError]. [onShown] runs once the dialog is shown.
+     */
+    fun form(
+        context: Context,
+        title: CharSequence?,
+        positive: CharSequence,
+        negative: CharSequence?,
+        createView: (Context) -> View,
+        onSubmit: () -> Boolean,
+        onShown: (() -> Unit)? = null,
+    ): AlertDialog {
+        val builder = MaterialAlertDialogBuilder(context).setTitle(title)
+        builder.setView(createView(builder.context))
+            .setPositiveButton(positive, null)
+        if (negative != null) builder.setNegativeButton(negative, null)
+        val dialog = builder.create()
+        return safeShow(dialog, context) {
+            // replaces the default click handler, which would always dismiss
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+                if (onSubmit()) dialog.dismiss()
+            }
+            onShown?.invoke()
+        }
+    }
+
+    /** Clears [layout]'s inline error as soon as the user edits [edit]. */
+    internal fun clearErrorOnEdit(layout: TextInputLayout, edit: TextInputEditText) {
+        edit.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                layout.error = null
+            }
+        })
     }
 
     // ---- progress ---------------------------------------------------------------------------------
