@@ -24,7 +24,7 @@ import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.containers.QRCodeInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.QRCodeClickListener;
-import nl.hnogames.domoticz.ui.SwitchDialog;
+import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -150,12 +150,10 @@ public class QRCodeSettingsActivity extends AppCompatAssistActivity implements Q
                 supportedSwitches.add(d);
         }
 
-        SwitchDialog infoDialog = new SwitchDialog(
+        DevicePickerDialog.show(
                 QRCodeSettingsActivity.this, supportedSwitches,
-                R.layout.dialog_switch_logs,
-                StaticHelper.getDomoticz(QRCodeSettingsActivity.this));
-
-        infoDialog.onDismissListener(new SwitchDialog.DismissListener() {
+                StaticHelper.getDomoticz(QRCodeSettingsActivity.this),
+                new DevicePickerDialog.Listener() {
             @Override
             public void onDismiss(int selectedSwitchIDX, String selectedSwitchPassword, String selectedSwitchName, boolean isSceneOrGroup) {
                 qrcodeInfo.setSwitchIdx(selectedSwitchIDX);
@@ -176,8 +174,6 @@ public class QRCodeSettingsActivity extends AppCompatAssistActivity implements Q
                 }
             }
         });
-
-        infoDialog.show();
     }
 
     private void showSelectorDialog(final QRCodeInfo qrcodeInfo, DevicesInfo selector) {

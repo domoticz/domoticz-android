@@ -31,7 +31,7 @@ import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.containers.SpeechInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SpeechClickListener;
-import nl.hnogames.domoticz.ui.SwitchDialog;
+import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -161,12 +161,10 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
                 supportedSwitches.add(d);
         }
 
-        SwitchDialog infoDialog = new SwitchDialog(
+        DevicePickerDialog.show(
                 SpeechSettingsActivity.this, supportedSwitches,
-                R.layout.dialog_switch_logs,
-                StaticHelper.getDomoticz(SpeechSettingsActivity.this));
-
-        infoDialog.onDismissListener(new SwitchDialog.DismissListener() {
+                StaticHelper.getDomoticz(SpeechSettingsActivity.this),
+                new DevicePickerDialog.Listener() {
             @Override
             public void onDismiss(int selectedSwitchIDX, String selectedSwitchPassword, String selectedSwitchName, boolean isSceneOrGroup) {
                 SpeechInfo.setSwitchIdx(selectedSwitchIDX);
@@ -186,7 +184,6 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
                 }
             }
         });
-        infoDialog.show();
     }
 
     private void showSelectorDialog(final SpeechInfo SpeechInfo, DevicesInfo selector) {

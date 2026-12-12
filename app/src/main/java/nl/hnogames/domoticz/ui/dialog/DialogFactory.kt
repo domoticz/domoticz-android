@@ -52,7 +52,7 @@ import java.util.function.Predicate
  * check [AlertDialog.isShowing] if it matters. A shown dialog is dismissed automatically when the
  * host activity (if it is a LifecycleOwner) is destroyed.
  *
- * Threading: every method here (including the private safeShow) must be called on the main thread.
+ * Threading: every method here (including safeShow) must be called on the main thread.
  * Only [ProgressHandle] is thread-safe.
  *
  * The factory owns the dialog's OnShow and OnDismiss listeners (OnShow for button state, OnDismiss to
@@ -99,7 +99,7 @@ object DialogFactory {
      * [onShow] runs once the dialog is shown. Returns the dialog (unshown on failure).
      * Main thread only. Overwrites the dialog's OnShow/OnDismiss listeners (see class docs).
      */
-    private fun safeShow(dialog: AlertDialog, context: Context, onShow: (() -> Unit)? = null): AlertDialog {
+    internal fun safeShow(dialog: AlertDialog, context: Context, onShow: (() -> Unit)? = null): AlertDialog {
         val activity = activityOf(context)
         if (isGone(activity)) return dialog
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle

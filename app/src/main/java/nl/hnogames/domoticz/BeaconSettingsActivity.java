@@ -26,7 +26,7 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.ui.AddBeaconDialog;
-import nl.hnogames.domoticz.ui.SwitchDialog;
+import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -156,12 +156,10 @@ public class BeaconSettingsActivity extends AppCompatAssistActivity implements B
                 supportedSwitches.add(d);
         }
 
-        SwitchDialog infoDialog = new SwitchDialog(
+        DevicePickerDialog.show(
                 BeaconSettingsActivity.this, supportedSwitches,
-                R.layout.dialog_switch_logs,
-                StaticHelper.getDomoticz(BeaconSettingsActivity.this));
-
-        infoDialog.onDismissListener(new SwitchDialog.DismissListener() {
+                StaticHelper.getDomoticz(BeaconSettingsActivity.this),
+                new DevicePickerDialog.Listener() {
             @Override
             public void onDismiss(int selectedSwitchIDX, String selectedSwitchPassword, String selectedSwitchName, boolean isSceneOrGroup) {
                 BeaconInfo.setSwitchIdx(selectedSwitchIDX);
@@ -182,8 +180,6 @@ public class BeaconSettingsActivity extends AppCompatAssistActivity implements B
                 }
             }
         });
-
-        infoDialog.show();
     }
 
     private void showSelectorDialog(final BeaconInfo BeaconInfo, DevicesInfo selector) {

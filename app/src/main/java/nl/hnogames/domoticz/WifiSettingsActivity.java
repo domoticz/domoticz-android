@@ -26,7 +26,7 @@ import nl.hnogames.domoticz.interfaces.WifiClickListener;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
-import nl.hnogames.domoticz.ui.SwitchDialog;
+import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -195,12 +195,10 @@ public class WifiSettingsActivity extends AppCompatAssistActivity implements Wif
                 supportedSwitches.add(d);
         }
 
-        SwitchDialog infoDialog = new SwitchDialog(
+        DevicePickerDialog.show(
                 WifiSettingsActivity.this, supportedSwitches,
-                R.layout.dialog_switch_logs,
-                StaticHelper.getDomoticz(WifiSettingsActivity.this));
-
-        infoDialog.onDismissListener((selectedSwitchIDX, selectedSwitchPassword, selectedSwitchName, isSceneOrGroup) -> {
+                StaticHelper.getDomoticz(WifiSettingsActivity.this),
+                (selectedSwitchIDX, selectedSwitchPassword, selectedSwitchName, isSceneOrGroup) -> {
             WifiInfo.setSwitchIdx(selectedSwitchIDX);
             WifiInfo.setSwitchPassword(selectedSwitchPassword);
             WifiInfo.setSwitchName(selectedSwitchName);
@@ -218,8 +216,6 @@ public class WifiSettingsActivity extends AppCompatAssistActivity implements Wif
                 updateWifi(WifiInfo);
             }
         });
-
-        infoDialog.show();
     }
 
     private void showSelectorDialog(final WifiInfo WifiInfo, DevicesInfo selector) {

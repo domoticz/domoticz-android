@@ -26,7 +26,7 @@ import nl.hnogames.domoticz.interfaces.BluetoothClickListener;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
-import nl.hnogames.domoticz.ui.SwitchDialog;
+import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -173,12 +173,10 @@ public class BluetoothSettingsActivity extends AppCompatAssistActivity implement
                 supportedSwitches.add(d);
         }
 
-        SwitchDialog infoDialog = new SwitchDialog(
+        DevicePickerDialog.show(
                 BluetoothSettingsActivity.this, supportedSwitches,
-                R.layout.dialog_switch_logs,
-                StaticHelper.getDomoticz(BluetoothSettingsActivity.this));
-
-        infoDialog.onDismissListener((selectedSwitchIDX, selectedSwitchPassword, selectedSwitchName, isSceneOrGroup) -> {
+                StaticHelper.getDomoticz(BluetoothSettingsActivity.this),
+                (selectedSwitchIDX, selectedSwitchPassword, selectedSwitchName, isSceneOrGroup) -> {
             BluetoothInfo.setSwitchIdx(selectedSwitchIDX);
             BluetoothInfo.setSwitchPassword(selectedSwitchPassword);
             BluetoothInfo.setSwitchName(selectedSwitchName);
@@ -196,8 +194,6 @@ public class BluetoothSettingsActivity extends AppCompatAssistActivity implement
                 updateBluetooth(BluetoothInfo);
             }
         });
-
-        infoDialog.show();
     }
 
     private void showSelectorDialog(final BluetoothInfo BluetoothInfo, DevicesInfo selector) {

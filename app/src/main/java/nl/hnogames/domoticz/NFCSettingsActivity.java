@@ -24,7 +24,7 @@ import nl.hnogames.domoticz.helpers.TagDispatcher;
 import nl.hnogames.domoticz.helpers.TagDispatcherBuilder;
 import nl.hnogames.domoticz.interfaces.NFCClickListener;
 import nl.hnogames.domoticz.interfaces.OnDiscoveredTagListener;
-import nl.hnogames.domoticz.ui.SwitchDialog;
+import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -169,12 +169,10 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
                 supportedSwitches.add(d);
         }
 
-        SwitchDialog infoDialog = new SwitchDialog(
+        DevicePickerDialog.show(
                 NFCSettingsActivity.this, supportedSwitches,
-                R.layout.dialog_switch_logs,
-                StaticHelper.getDomoticz(NFCSettingsActivity.this));
-
-        infoDialog.onDismissListener((selectedSwitchIDX, selectedSwitchPassword, selectedSwitchName, isSceneOrGroup) -> {
+                StaticHelper.getDomoticz(NFCSettingsActivity.this),
+                (selectedSwitchIDX, selectedSwitchPassword, selectedSwitchName, isSceneOrGroup) -> {
             nfcInfo.setSwitchIdx(selectedSwitchIDX);
             nfcInfo.setSwitchPassword(selectedSwitchPassword);
             nfcInfo.setSwitchName(selectedSwitchName);
@@ -191,8 +189,6 @@ public class NFCSettingsActivity extends AppCompatAssistActivity implements NFCC
                 updateNFC(nfcInfo);
             }
         });
-
-        infoDialog.show();
     }
 
     private void showSelectorDialog(final NFCInfo nfcInfo, DevicesInfo selector) {

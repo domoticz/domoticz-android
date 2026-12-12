@@ -27,7 +27,7 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.interfaces.LocationClickListener;
-import nl.hnogames.domoticz.ui.SwitchDialog;
+import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -164,12 +164,10 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
                 supportedSwitches.add(d);
         }
 
-        SwitchDialog infoDialog = new SwitchDialog(
+        DevicePickerDialog.show(
                 GeoSettingsActivity.this, supportedSwitches,
-                R.layout.dialog_switch_logs,
-                StaticHelper.getDomoticz(GeoSettingsActivity.this));
-
-        infoDialog.onDismissListener((selectedSwitchIDX, selectedSwitchPassword, selectedSwitchName, isSceneOrGroup) -> {
+                StaticHelper.getDomoticz(GeoSettingsActivity.this),
+                (selectedSwitchIDX, selectedSwitchPassword, selectedSwitchName, isSceneOrGroup) -> {
             selectedLocation.setSwitchIdx(selectedSwitchIDX);
             selectedLocation.setSwitchPassword(selectedSwitchPassword);
             selectedLocation.setSwitchName(selectedSwitchName);
@@ -191,8 +189,6 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
                 adapter.notifyDataSetChanged();
             }
         });
-
-        infoDialog.show();
     }
 
     private void showSelectorDialog(final LocationInfo selectedLocation, DevicesInfo selector) {
