@@ -21,7 +21,8 @@ object GraphMath {
      * The value fields to try for [sensor] in [range], most specific first: the first list that gives any point is used.
      * A "temp" graph tries each field alone so the field that supplied the values is known (humidity and barometer
      * devices share the "temp" graph). The counter list is what Graph.java reads for a counter: "v" or "v_avg" (the
-     * longer ranges), "eu", "u" or "u_max", "c", "lux" or "lux_avg" and "co2".
+     * longer ranges), "eu", "u" or "u_max", "c", "lux" or "lux_avg", "co2" (the day line) or "co2_avg" (the longer ranges, with a co2_min/co2_max band). A P1 row
+     * of the longer ranges has "v1" and "v2" instead of "v": [combined] gives their total.
      */
     @JvmStatic
     fun valueFields(sensor: String, range: GraphRange): List<List<String>> = when (sensor) {
@@ -34,7 +35,7 @@ object GraphMath {
         else -> listOf(SparkMath.fieldsFor(sensor))
     }
 
-    private val COUNTER_FIELDS = listOf("v", "v_avg", "eu", "u", "u_max", "c", "lux", "lux_avg", "co2")
+    private val COUNTER_FIELDS = listOf("v", "v_avg", "eu", "u", "u_max", "c", "lux", "lux_avg", "co2", "co2_avg")
 
     /** The (min, max) fields of the band of a row of [sensor] in [range] whose value came from [field]; null when it has none. */
     @JvmStatic
@@ -44,7 +45,7 @@ object GraphMath {
         "counter" -> when (field) {
             "v_avg" -> "v_min" to "v_max"
             "lux_avg" -> "lux_min" to "lux_max"
-            "co2" -> "co2_min" to "co2_max"
+            "co2_avg" -> "co2_min" to "co2_max"
             else -> null
         }
         else -> null
@@ -54,6 +55,20 @@ object GraphMath {
     @JvmStatic
     fun parseDate(d: String?): Long? =
         if (d != null && d.length == 10) SparkMath.parseDate("$d 00:00") else SparkMath.parseDate(d)
+
+    /**
+     * The value of [total] in [row], else, in the longer ranges, the sum of [a] and [b] (P1: "v" or "v1"+"v2", "r" or
+     * "r1"+"r2"; the total of the tariffs, not a line per tariff). One tariff alone counts as the total. The day range
+     * never sums.
+     */
+    @JvmStatic
+    fun combined(row: Map<String, String?>, range: GraphRange, total: String, a: String, b: String): Float? {
+        number(row[total])?.let { return it }
+        if (range == GraphRange.DAY) return null
+        val x = number(row[a])
+        val y = number(row[b])
+        return if (x == null && y == null) null else (x ?: 0f) + (y ?: 0f)
+    }
 
     private fun number(s: String?): Float? {
         val f = s?.trim()?.toFloatOrNull() ?: return null
@@ -74,8 +89,8 @@ object GraphMath {
             var last: String? = null
             for (row in sorted) {
                 val t = parseDate(row.date) ?: continue
-                val f = fields.firstOrNull { number(row.fields[it]) != null } ?: continue
-                val v = number(row.fields[f]) ?: continue
+                val f = fields.firstOrNull { valueOf(row, it, range) != null } ?: continue
+                val v = valueOf(row, f, range) ?: continue
                 last = f
                 val band = bandFor(sensor, range, f)
                 val lo = band?.let { number(row.fields[it.first]) }
@@ -86,6 +101,9 @@ object GraphMath {
         }
         return GraphSeries(emptyList(), null)
     }
+
+    private fun valueOf(row: RawPoint, field: String, range: GraphRange): Float? =
+        if (field == "v") combined(row.fields, range, "v", "v1", "v2") else number(row.fields[field])
 
     /** Min, max and last of [points]; null for none. */
     @JvmStatic

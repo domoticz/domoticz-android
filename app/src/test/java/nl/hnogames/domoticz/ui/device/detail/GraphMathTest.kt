@@ -143,13 +143,48 @@ class GraphMathTest {
         assertEquals(300f, lux.v, 0f)
         assertEquals(10f, lux.lo!!, 0f)
         assertEquals(900f, lux.hi!!, 0f)
-        val co2 = GraphMath.points(listOf(row("2024-05-01", "co2" to "600", "co2_min" to "400", "co2_max" to "800")), "counter", GraphRange.WEEK).single()
+        val co2 = GraphMath.points(listOf(row("2024-05-01", "co2_avg" to "600", "co2_min" to "400", "co2_max" to "800")), "counter", GraphRange.MONTH).single()
+        assertEquals(600f, co2.v, 0f)
         assertEquals(400f, co2.lo!!, 0f)
         assertEquals(800f, co2.hi!!, 0f)
+        // the day line is plain co2, no band
+        assertNull(GraphMath.points(listOf(row("2024-05-01 10:00", "co2" to "600", "co2_min" to "400", "co2_max" to "800")), "counter", GraphRange.DAY).single().lo)
         assertEquals(7f, GraphMath.points(listOf(row("2024-05-01", "u_max" to "7")), "counter", GraphRange.MONTH).single().v, 0f)
         // the plain fields keep no band, and the day graph reads the same fields as the sparkline
         assertNull(GraphMath.points(listOf(row("2024-05-01 10:00", "v" to "5", "v_min" to "2", "v_max" to "9")), "counter", GraphRange.DAY).single().lo)
         assertEquals(4f, GraphMath.points(listOf(row("2024-05-01 10:00", "lux" to "4")), "counter", GraphRange.DAY).single().v, 0f)
+    }
+
+    @Test
+    fun airQualityMonthAndYearRowsPlotCo2Avg() {
+        for (range in listOf(GraphRange.MONTH, GraphRange.YEAR)) {
+            val p = GraphMath.series(listOf(row("2024-05-01", "co2_avg" to "550", "co2_min" to "400", "co2_max" to "900")), "counter", range)
+            assertEquals("co2_avg", p.field)
+            assertEquals(GraphPoint(SparkMathT.t("2024-05-01 00:00"), 550f, 400f, 900f), p.points.single())
+        }
+    }
+
+    @Test
+    fun p1MonthAndYearRowsPlotTheTariffTotal() {
+        for (range in listOf(GraphRange.MONTH, GraphRange.YEAR)) {
+            assertEquals(5f, GraphMath.points(listOf(row("2024-05-01", "v1" to "2", "v2" to "3")), "counter", range).single().v, 0f)
+            assertEquals(2f, GraphMath.points(listOf(row("2024-05-01", "v1" to "2")), "counter", range).single().v, 0f)
+            // a plain v wins
+            assertEquals(7f, GraphMath.points(listOf(row("2024-05-01", "v" to "7", "v1" to "2", "v2" to "3")), "counter", range).single().v, 0f)
+            assertEquals(1.5f, GraphMath.combined(mapOf("r1" to "1", "r2" to "0.5"), range, "r", "r1", "r2")!!, 0f)
+            assertEquals(4f, GraphMath.combined(mapOf("r" to "4", "r1" to "1"), range, "r", "r1", "r2")!!, 0f)
+            assertNull(GraphMath.combined(mapOf("x" to "1"), range, "r", "r1", "r2"))
+        }
+        // the day range never sums
+        assertNull(GraphMath.combined(mapOf("v1" to "2", "v2" to "3"), GraphRange.DAY, "v", "v1", "v2"))
+        assertEquals(emptyList<GraphPoint>(), GraphMath.points(listOf(row("2024-05-01 10:00", "v1" to "2", "v2" to "3")), "counter", GraphRange.DAY))
+    }
+
+    @Test
+    fun kwhMonthAndYearRowsPlotTheDailyValue() {
+        for (range in listOf(GraphRange.MONTH, GraphRange.YEAR)) {
+            assertEquals(3f, GraphMath.points(listOf(row("2024-05-01", "v" to "3", "c" to "120")), "counter", range).single().v, 0f)
+        }
     }
 
     @Test

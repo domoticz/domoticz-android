@@ -22,7 +22,7 @@ object SparkMath {
     /** The value fields to try per graph sensor string, in order (the first one a row has is used). */
     fun fieldsFor(sensor: String): List<String> = when (sensor) {
         "temp" -> listOf("te", "hu", "ba", "se")
-        "counter" -> listOf("v", "eu", "u", "c", "lux")
+        "counter" -> listOf("v", "eu", "u", "c", "lux", "co2")
         "Percentage" -> listOf("v")
         "rain" -> listOf("mm")
         "wind" -> listOf("sp")

@@ -28,6 +28,8 @@ class SparkMathTest {
         assertEquals(21f, v("temp", mapOf("se" to "21")), 0f)
         assertEquals(5f, v("counter", row - "v"), 0f)
         assertEquals(6f, v("counter", row - "v" - "eu"), 0f)
+        // an air-quality sensor has only co2
+        assertEquals(600f, v("counter", mapOf("co2" to "600")), 0f)
         assertEquals(7f, v("counter", row - "v" - "eu" - "u"), 0f)
         assertEquals(8f, v("counter", row - "v" - "eu" - "u" - "c"), 0f)
     }
