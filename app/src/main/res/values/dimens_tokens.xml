@@ -9,7 +9,6 @@
 
     <!-- Device card geometry -->
     <dimen name="device_tile_height">112dp</dimen>
-    <dimen name="device_tile_min_width">168dp</dimen>
     <dimen name="device_icon_cell">40dp</dimen>
     <dimen name="device_badge">16dp</dimen>
     <dimen name="device_card_corner">24dp</dimen>
