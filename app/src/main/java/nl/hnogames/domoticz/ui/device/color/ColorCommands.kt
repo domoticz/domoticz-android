@@ -14,6 +14,7 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.UserInfo
 import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
+import nl.hnogames.domoticzapi.Utils.ColorJson
 
 /**
  * The colour commands of a device page (a kelvin or an RGB colour, the night and full light), shared by the pages that
@@ -106,9 +107,29 @@ class ColorCommands(
         }
     }
 
+    private fun serverId(): String =
+        runCatching { StaticHelper.getServerUtil(context).activeServer.serverUniqueId }.getOrNull().orEmpty()
+
     private fun sendNow(device: DevicesInfo, value: ColorValue, password: String?, final: Boolean, outcome: ColorOutcome?) {
+        sync()?.previewColor(device.idx, if (value is ColorValue.Rgb && value.argb != WHITE) value.argb else null)
+        val brightness = ColorSendPlan.brightnessPercent(device.level, device.maxDimLevel)
+        val server = serverId()
+        val plan = ColorSendPlan.of(value, brightness, ColorJsonSupport.capable(device.jsonObject, server, device.idx))
+        sendPlan(device, plan, password, final, outcome, server)
+    }
+
+    private fun sendPlan(device: DevicesInfo, plan: ColorSendPlan, password: String?, final: Boolean, outcome: ColorOutcome?, server: String) {
+        // a JSON colour the server did not take is sent once more as a hue; only the answer to that one is reported
+        fun fallBack(error: Boolean, result: String?): Boolean {
+            if (plan !is ColorSendPlan.Json || !ColorSendPlan.shouldFallBack(error, result)) return false
+            val next = ColorSendPlan.fallback(plan) ?: return false
+            ColorJsonSupport.markFailed(server, device.idx)
+            sendPlan(device, next, password, final, outcome, server)
+            return true
+        }
         val receiver = object : setCommandReceiver {
             override fun onReceiveResult(result: String) {
+                if (fallBack(false, result)) return
                 if (result.contains("WRONG CODE")) {
                     if (final) {
                         sync()?.revertDevice(device.idx)
@@ -127,6 +148,7 @@ class ColorCommands(
             }
 
             override fun onError(error: Exception) {
+                if (fallBack(true, null)) return
                 if (final) {
                     sync()?.revertDevice(device.idx)
                     if (outcome == null || !outcome.onResult(false, "")) {
@@ -136,21 +158,18 @@ class ColorCommands(
                 }
             }
         }
-        sync()?.previewColor(device.idx, if (value is ColorValue.Rgb && value.argb != WHITE) value.argb else null)
         val domoticz = StaticHelper.getDomoticz(context)
-        when (value) {
-            is ColorValue.Kelvin -> domoticz.setAction(
+        when (plan) {
+            is ColorSendPlan.Kelvin -> domoticz.setAction(
                 device.idx, DomoticzValues.Json.Url.Set.KELVIN, DomoticzValues.Device.Dimmer.Action.KELVIN,
-                value.value, password, receiver
+                plan.value, password, receiver
             )
-            is ColorValue.Rgb -> {
-                val hsv = UsefulBits.rgb2hsv(red(value.argb), green(value.argb), blue(value.argb))
-                if (hsv == null || hsv.isEmpty()) return
-                domoticz.setRGBColorAction(
-                    device.idx, DomoticzValues.Json.Url.Set.RGBCOLOR, Math.round(hsv[0]), device.level,
-                    value.argb == WHITE, password, receiver
-                )
-            }
+            is ColorSendPlan.Json -> domoticz.setColorAction(
+                device.idx, ColorJson.build(3, 0, plan.r, plan.g, plan.b, 0, 0), plan.brightness, password, receiver
+            )
+            is ColorSendPlan.Hue -> domoticz.setRGBColorAction(
+                device.idx, DomoticzValues.Json.Url.Set.RGBCOLOR, plan.hue.toLong(), plan.brightness, plan.white, password, receiver
+            )
         }
     }
 
