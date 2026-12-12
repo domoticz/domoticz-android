@@ -6,9 +6,6 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -18,6 +15,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
@@ -27,8 +25,6 @@ import com.google.android.material.snackbar.Snackbar
 import com.skydoves.colorpickerview.ColorPickerView
 import com.skydoves.colorpickerview.listeners.ColorListener
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.ui.device.DeviceJson
-import nl.hnogames.domoticz.ui.device.card.DebounceScheduler
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 
@@ -38,13 +34,8 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo
  * for the device again, so it survives a rebuild of the process, and closes when the page or the device is gone.
  */
 class ColorLightSheet : BottomSheetDialogFragment() {
-    private var session: ColorSession? = null
-    /** The colour of the last value sent, for the swatch of the result row; null for white or a temperature. */
-    private var shownColor: Int? = null
-    /** The colour of the final value that is waiting for its answer (the swatch shows what was sent, not what came later). */
-    private var pendingColor: Int? = null
-    /** Set while the sheet closes: the result of the last value is then shown by the page, not by a sheet that is going away. */
-    private var closing = false
+    private val model by lazy { ViewModelProvider(this)[ColorLightViewModel::class.java] }
+    private val controller get() = model.controller
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
@@ -66,39 +57,50 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         val mode = ColorLightMode.of(first.subType)
         val commands = host.colorCommands()
         val idx = first.idx
+        model.start(idx, first.isProtected)
+        val controller = model.controller ?: return
         // the page is kept here, not asked again: the final value goes out while the sheet is being dismissed
         val lookup = { host.colorLightDevice(idx) }
-        shownColor = DeviceJson.lampColor(DeviceJson.parse(first.jsonObject))
-        session = ColorSession(first.isProtected, SystemClock::elapsedRealtime, mainScheduler, { host.colorSync()?.refreshDevice(idx) }) { value, final ->
-            shownColor = (value as? ColorValue.Rgb)?.argb?.takeIf { it != ColorCommands.WHITE }
-            if (final) {
-                pendingColor = shownColor
-                view?.findViewById<View>(R.id.color_status)?.isVisible = false
+        controller.sender = object : ColorSender {
+            override fun send(value: ColorValue, final: Boolean, outcome: ColorOutcome?) {
+                if (final) view.findViewById<View>(R.id.color_status).isVisible = false
+                lookup()?.let { commands.send(it, value, final, outcome) }
             }
-            lookup()?.let { commands.send(it, value, final, if (final) colorOutcome(value) else null) }
+
+            override fun refresh() {
+                host.colorSync()?.refreshDevice(idx)
+            }
+        }
+        model.events.observe(viewLifecycleOwner) { event ->
+            if (event == null) return@observe
+            model.consumeEvent()
+            when (event) {
+                is ColorEvent.Applied -> confirm(view, event.argb)
+                is ColorEvent.Refused -> reject(view, event.reason)
+            }
         }
 
         val picker = view.findViewById<ColorPickerView>(R.id.color_picker)
         picker.isVisible = mode.hasPalette
-        picker.setColorListener(ColorListener { color, fromUser -> if (fromUser) session?.onRgb(color) })
+        picker.setColorListener(ColorListener { color, fromUser -> if (fromUser) controller.onRgb(color) })
         keepTouches(picker)
 
         view.findViewById<View>(R.id.color_kelvin_wrapper).isVisible = mode.hasKelvin
         val kelvin = view.findViewById<Slider>(R.id.color_kelvin)
         kelvin.addOnChangeListener { _, value, fromUser ->
-            if (fromUser) session?.onKelvin(value.toInt())
+            if (fromUser) controller.onKelvin(value.toInt())
         }
         kelvin.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
             override fun onStartTrackingTouch(slider: Slider) {}
 
             override fun onStopTrackingTouch(slider: Slider) {
-                session?.release()
+                controller.release()
             }
         })
         keepTouches(kelvin)
 
-        view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, lightOutcome) } }
-        view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, lightOutcome) } }
+        view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, controller.lightOutcome) } }
+        view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, controller.lightOutcome) } }
     }
 
     /**
@@ -119,7 +121,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                     behavior()?.isDraggable = true
                     // after the view took the event, so its last position is the chosen colour
                     // the slider releases from its own touch listener
-                    if (v !is Slider) v.post { session?.release() }
+                    if (v !is Slider) v.post { controller?.release() }
                 }
                 MotionEvent.ACTION_CANCEL -> behavior()?.isDraggable = true
             }
@@ -129,37 +131,14 @@ class ColorLightSheet : BottomSheetDialogFragment() {
 
     private fun startLight(root: View, command: (DevicesInfo) -> Unit) {
         val device = device() ?: return
-        pendingColor = null
-        session?.cancelLive()
+        controller?.startLight()
         root.findViewById<View>(R.id.color_status).isVisible = false
         command(device)
     }
 
     private fun behavior() = (dialog as? BottomSheetDialog)?.behavior
 
-    /** The result of the final colour [value]: a failure clears only that value from the session. */
-    private fun colorOutcome(value: ColorValue): ColorOutcome = object : ColorOutcome {
-        override fun onResult(ok: Boolean, reason: String): Boolean {
-            if (!ok) session?.rejected(value)
-            return show(ok, reason)
-        }
-    }
-
-    /** The result of the night or full light: an accepted one drops the pending colour, a failed one never marks a colour refused. */
-    private val lightOutcome = object : ColorOutcome {
-        override fun onResult(ok: Boolean, reason: String): Boolean {
-            if (ok) session?.reset()
-            return show(ok, reason)
-        }
-    }
-
-    private fun show(ok: Boolean, reason: String): Boolean {
-        val root = view?.takeUnless { closing } ?: return false
-        if (ok) confirm(root) else reject(root, reason)
-        return true
-    }
-
-    private fun confirm(root: View) {
+    private fun confirm(root: View, color: Int?) {
         root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP)
         val dot = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -167,7 +146,6 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 (root.resources.displayMetrics.density).toInt().coerceAtLeast(1),
                 MaterialColors.getColor(root, com.google.android.material.R.attr.colorOutline, Color.GRAY)
             )
-            val color = pendingColor
             setColor(color?.or(OPAQUE) ?: MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurfaceContainerHighest, Color.LTGRAY))
         }
         root.findViewById<ImageView>(R.id.color_swatch).setImageDrawable(dot)
@@ -183,16 +161,20 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
-        // a rebuild (rotation) keeps no state of the sheet: what waits for its pause goes out now
-        session?.flush()
-        session = null
+        // a rebuild (rotation) keeps the state in the ViewModel: what waits for its pause goes out now
+        controller?.flush()
+        controller?.sender = null
         super.onDestroyView()
+        // the page view can go while the page fragment lives on; a sheet without its page must not stay (a rotation keeps it)
+        if (activity?.isChangingConfigurations != true) dismissAllowingStateLoss()
     }
 
     override fun onDismiss(dialog: DialogInterface) {
-        closing = true
-        session?.finish()
-        session = null
+        // DialogFragment.onDestroyView calls this by hand on a rotation, which is no dismiss
+        if (activity?.isChangingConfigurations != true) {
+            model.visible = false
+            controller?.finish()
+        }
         super.onDismiss(dialog)
     }
 
@@ -200,17 +182,6 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         const val TAG = "ColorLightSheet"
         private const val ARG_IDX = "idx"
         private const val OPAQUE = 0xFF000000.toInt()
-
-        private val mainHandler = Handler(Looper.getMainLooper())
-        private val mainScheduler = object : DebounceScheduler {
-            override fun schedule(delayMs: Long, task: Runnable) {
-                mainHandler.postDelayed(task, delayMs)
-            }
-
-            override fun cancel(task: Runnable) {
-                mainHandler.removeCallbacks(task)
-            }
-        }
 
         fun newInstance(idx: Int): ColorLightSheet = ColorLightSheet().apply {
             arguments = Bundle().apply { putInt(ARG_IDX, idx) }
