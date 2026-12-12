@@ -5,12 +5,12 @@ import androidx.recyclerview.widget.RecyclerView
 import com.rubengees.easyheaderfooteradapter.EasyHeaderFooterAdapter
 
 /**
- * Span sizes of the tile grid (Dashboard and Plan): the header and the footer get the full row, every item the span
- * [TilePacking] computed for it. The packing is cached ([PackCache]) and recomputed when the adapter, its
- * [TileSpanSource.spanVersion], its item count or the span count change. Works with the adapter wrapped by an
- * [EasyHeaderFooterAdapter] the same way [DeviceSpanSizeLookup] does.
- */
-class TileSpanSizeLookup(
+ * Span sizes of the tile grids: used by Dashboard, Plan and DomoticzRecyclerFragment.createTileLayoutManager
+ * (Switches, the sensor pages and so on). The header and the footer take the full row, every item the span
+ * [TilePacking] computed for it. [spanAt] is pure and JVM-tested. [PackCache] repacks via [TilePacking.pack] when the
+ * adapter, its [TileSpanSource.spanVersion], its item count or the span count changes, and the lookup then calls
+ * invalidateSpanIndexCache. Works with the adapter wrapped by an [EasyHeaderFooterAdapter].
+ */class TileSpanSizeLookup(
     private val layoutManager: GridLayoutManager,
     private val currentAdapter: () -> RecyclerView.Adapter<*>?,
 ) : GridLayoutManager.SpanSizeLookup() {
