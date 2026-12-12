@@ -2,7 +2,6 @@ package nl.hnogames.domoticz.adapters;
 
 import android.content.Context;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import nl.hnogames.domoticz.R;
@@ -11,7 +10,6 @@ import nl.hnogames.domoticz.ui.device.DeviceKey;
 import nl.hnogames.domoticz.ui.device.EvohomeModes;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
 import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
-import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 
 /**
@@ -84,9 +82,6 @@ public class DeviceCardDispatcher {
             case LIKE:
                 listener.onLikeButtonClick(device, command.getFlag());
                 break;
-            case MODE:
-                showModeDialog(context, device, listener);
-                break;
             case MODE_SET: {
                 List<String> modes = device.getModes();
                 int which = command.getArg();
@@ -109,20 +104,5 @@ public class DeviceCardDispatcher {
             default:
                 break;
         }
-    }
-
-    /**
-     * Asks which mode a thermostat gets (a single choice of its modes, the current one marked) and reports the choice
-     * through {@link switchesClickListener#OnModeChanged}. Nothing is shown for a device without modes.
-     */
-    public static void showModeDialog(Context context, final DevicesInfo device, final switchesClickListener listener) {
-        final List<String> modes = device.getModes();
-        if (modes == null || modes.isEmpty())
-            return;
-        int current = device.getModeId();
-        if (current < 0 || current >= modes.size())
-            current = -1;
-        DialogFactory.singleChoiceImmediate(context, context.getString(R.string.set_mode),
-                new ArrayList<CharSequence>(modes), current, which -> listener.OnModeChanged(device, which, modes.get(which)));
     }
 }

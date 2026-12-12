@@ -88,12 +88,11 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun longPressOpensTheMenuOnlyWhenDragIsOff() {
+    fun longPressOpensTheDetailsOnlyWhenDragIsOff() {
         val all = listOf(toggle(), dimmer(), colour(), push(true), blinds(), blindsPercent("Open"), selector("Off|A", false), security(), evohome(), sensor())
         for (model in all) {
-            assertEquals("${model.family}", DeviceCommand(Kind.MENU, model.key.idx), route(model, DeviceCardEvent.LongPress, false))
+            assertEquals("${model.family}", DeviceCommand(Kind.DETAILS, model.key.idx), route(model, DeviceCardEvent.LongPress, false))
             assertEquals("${model.family}", DeviceCommand.NONE, route(model, DeviceCardEvent.LongPress, true))
-            assertEquals("${model.family}", DeviceMenuItem.INFO, DeviceCardActions.menu(model).first())
         }
     }
 
@@ -232,38 +231,6 @@ class DeviceCardActionsTest {
 
     // region menu
 
-    private fun items(model: DeviceUiModel) = DeviceCardActions.menu(model)
-
-    @Test
-    fun menuAlwaysHasInfoLogAndFavorite() {
-        val bare = sensor().copy(hasTimers = false, hasNotifications = false, cameraIdx = null)
-        assertEquals(listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.FAVORITE), items(bare))
-    }
-
-    @Test
-    fun menuItemsAppearOnlyWhenTheDeviceHasThem() {
-        val base = toggle().copy(hasTimers = false, hasNotifications = false, cameraIdx = null)
-        assertEquals(
-            listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.TIMERS, DeviceMenuItem.FAVORITE),
-            items(base.copy(hasTimers = true))
-        )
-        assertEquals(
-            listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.NOTIFICATIONS, DeviceMenuItem.FAVORITE),
-            items(base.copy(hasNotifications = true))
-        )
-        assertEquals(
-            listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.CAMERA, DeviceMenuItem.FAVORITE),
-            items(base.copy(cameraIdx = 0))
-        )
-        assertEquals(
-            listOf(
-                DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.TIMERS, DeviceMenuItem.NOTIFICATIONS,
-                DeviceMenuItem.CAMERA, DeviceMenuItem.FAVORITE
-            ),
-            items(base.copy(hasTimers = true, hasNotifications = true, cameraIdx = 5))
-        )
-    }
-
     @Test
     fun menuItemsRoute() {
         val full = toggle().copy(hasTimers = true, hasNotifications = true, cameraIdx = 5, isFavorite = false)
@@ -302,19 +269,6 @@ class DeviceCardActionsTest {
     fun cameraIdxZeroIsACamera() {
         val model = mapper(MapperConfig(showCameras = true)).fromDevice(device { put("UsedByCamera", true); put("CameraIdx", "0") })
         assertEquals(DeviceCommand(Kind.CAMERA, model.key.idx, 0), route(model, DeviceCardEvent.Menu(DeviceMenuItem.CAMERA)))
-        assert(DeviceMenuItem.CAMERA in items(model))
-    }
-
-    @Test
-    fun rowsFollowTheMenu() {
-        val model = toggle().copy(hasNotifications = true, isFavorite = true, cameraIdx = null, hasTimers = false)
-        val rows = DeviceCardActions.rows(model)
-        assertEquals(items(model), rows.map { it.item })
-        assertEquals(R.string.button_status_notifications, rows.first { it.item == DeviceMenuItem.NOTIFICATIONS }.label)
-        val fav = rows.last()
-        assertEquals(R.string.remove_from_dashboard, fav.label)
-        assertEquals(true, fav.highlighted)
-        assertEquals(false, rows.first().highlighted)
     }
 
     // endregion
@@ -386,22 +340,10 @@ class DeviceCardActionsTest {
     )
 
     @Test
-    fun aThermostatWithModesHasAModeMenuItemThatOpensTheModeDialog() {
+    fun aThermostatWithModesOpensTheDetailSheetWhichHasTheModeSelector() {
         val model = thermostatWithModes()
         assertEquals(DeviceFamily.THERMOSTAT, model.family)
-        assertEquals(true, DeviceMenuItem.MODE in items(model))
-        assertEquals(DeviceMenuItem.MODE, DeviceCardActions.rows(model).first { it.item == DeviceMenuItem.MODE }.item)
-        assertEquals(DeviceCommand(Kind.MODE, 12), route(model, DeviceCardEvent.Menu(DeviceMenuItem.MODE)))
-        // the body opens the detail sheet, which has the mode selector
         assertEquals(DeviceCommand(Kind.DETAILS, 12), route(model, DeviceCardEvent.Body))
-    }
-
-    @Test
-    fun theModeMenuItemIsOnlyForAThermostatWithModes() {
-        for (model in listOf(thermostat(), evohomeZone(), toggle(), thermostatMode())) {
-            assertEquals("${model.family}", false, DeviceMenuItem.MODE in items(model))
-            assertEquals(DeviceCommand.NONE, route(model, DeviceCardEvent.Menu(DeviceMenuItem.MODE)))
-        }
     }
 
     @Test
@@ -412,9 +354,8 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun thermostatLongPressOpensTheMenuAndDetailsIsItsFirstItem() {
-        assertEquals(DeviceCommand(Kind.MENU, 12), route(thermostat(), DeviceCardEvent.LongPress))
-        assertEquals(DeviceMenuItem.INFO, DeviceCardActions.menu(thermostat()).first())
+    fun thermostatLongPressOpensTheDetails() {
+        assertEquals(DeviceCommand(Kind.DETAILS, 12), route(thermostat(), DeviceCardEvent.LongPress))
         assertEquals(DeviceCommand(Kind.DETAILS, 12), route(thermostat(), DeviceCardEvent.Menu(DeviceMenuItem.INFO)))
     }
 
@@ -458,9 +399,9 @@ class DeviceCardActionsTest {
     }
 
     @Test
-    fun longPressOpensTheMenuOnARowAndDetailsOnATile() {
+    fun longPressOpensTheDetailsOnARowAndOnATile() {
         for (model in listOf(toggle(), dimmer(), thermostat(), groupDevice(), sensor())) {
-            assertEquals("${model.family}", DeviceCommand(Kind.MENU, model.key.idx), route(model, DeviceCardEvent.LongPress))
+            assertEquals("${model.family}", DeviceCommand(Kind.DETAILS, model.key.idx), route(model, DeviceCardEvent.LongPress))
             assertEquals("${model.family}", DeviceCommand(Kind.DETAILS, model.key.idx), tile(model, DeviceCardEvent.LongPress))
         }
     }

@@ -37,7 +37,7 @@ sealed interface FillSource {
 enum class ClickLabel { NONE, ACTIVATE, DETAILS }
 
 /** The label of the long-click action for TalkBack. */
-enum class LongClickLabel { NONE, MORE_OPTIONS, DETAILS }
+enum class LongClickLabel { NONE, DETAILS }
 
 /** The state announced by TalkBack. */
 sealed interface StateText {
@@ -119,11 +119,7 @@ data class DeviceCardState(
                     else -> ClickLabel.NONE
                 },
                 longPressEnabled = !dragEnabled,
-                longClickLabel = when {
-                    dragEnabled -> LongClickLabel.NONE
-                    density == Density.TILE -> LongClickLabel.DETAILS
-                    else -> LongClickLabel.MORE_OPTIONS
-                },
+                longClickLabel = if (dragEnabled) LongClickLabel.NONE else LongClickLabel.DETAILS,
                 stateText = when {
                     model.family == DeviceFamily.GROUP ->
                         if (mixed) null else StateText.OnOff(model.cellState == CellState.ON)

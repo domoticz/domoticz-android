@@ -30,9 +30,8 @@ sealed interface DeviceCardEvent {
  * - [Kind.DIMMER]: [arg] is the level on the device scale, capped at 100.
  * - [Kind.SELECTOR]: [arg] is the value for `onSelectorChange`, the level of the option minus 10 (the fragment adds 10 back).
  * - [Kind.CAMERA]: [arg] is the camera idx. [Kind.LIKE]: [flag] is the new favourite state.
- * - [Kind.MODE]: opens the mode dialog of the device; the choice ends in `OnModeChanged`.
  * - [Kind.INFO]: opens the legacy device info dialog (the Device info row of the sheet).
- * - [Kind.DETAILS]: opens the detail sheet of the device (the Details menu item and the body of a card without an action of its own). [Kind.MENU]: opens the overflow menu, anchored at the card.
+ * - [Kind.DETAILS]: opens the detail sheet of the device (a long press and the body of a card without an action of its own).
  * - [Kind.MODE_SET]: [arg] is the index of the mode to set. [Kind.SETPOINT_SET]: [value] is the setpoint and [flag] is true
  *   for an evohome zone. [Kind.FOLLOW_SCHEDULE]: an evohome zone goes back to its schedule.
  */
@@ -45,7 +44,7 @@ data class DeviceCommand(
 ) {
     enum class Kind {
         NONE, SWITCH, BUTTON, BLIND, DIMMER, SELECTOR, COLOR, SECURITY, EVOHOME_STATE, INFO, LOG, TIMERS, NOTIFICATIONS, CAMERA, LIKE,
-        MODE, DETAILS, MENU, MODE_SET, SETPOINT_SET, FOLLOW_SCHEDULE
+        DETAILS, MODE_SET, SETPOINT_SET, FOLLOW_SCHEDULE
     }
 
     companion object {
@@ -68,12 +67,8 @@ object DeviceCardActions {
         val idx = model.key.idx
         return when (event) {
             DeviceCardEvent.Body -> if (density == Density.TILE) tileBody(model) else body(model)
-            // with drag on the card has no long-click listener and the drag keeps working; otherwise a tile opens the
-            // detail sheet (which has every action of the menu) and a row the overflow menu
-            DeviceCardEvent.LongPress ->
-                if (dragEnabled) DeviceCommand.NONE
-                else if (density == Density.TILE) DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
-                else DeviceCommand(DeviceCommand.Kind.MENU, idx)
+            // with drag on the card has no long-click listener and the drag keeps working; otherwise the detail sheet opens
+            DeviceCardEvent.LongPress -> if (dragEnabled) DeviceCommand.NONE else DeviceCommand(DeviceCommand.Kind.DETAILS, idx)
             is DeviceCardEvent.Control -> control(model, event.control, event.arg)
             is DeviceCardEvent.Level ->
                 if (model.level == null) DeviceCommand.NONE
@@ -170,30 +165,9 @@ object DeviceCardActions {
             DeviceMenuItem.NOTIFICATIONS ->
                 if (model.hasNotifications) DeviceCommand(DeviceCommand.Kind.NOTIFICATIONS, idx) else DeviceCommand.NONE
             DeviceMenuItem.CAMERA -> model.cameraIdx?.let { DeviceCommand(DeviceCommand.Kind.CAMERA, idx, it) } ?: DeviceCommand.NONE
-            DeviceMenuItem.MODE -> if (hasModes(model)) DeviceCommand(DeviceCommand.Kind.MODE, idx) else DeviceCommand.NONE
             DeviceMenuItem.FAVORITE -> DeviceCommand(DeviceCommand.Kind.LIKE, idx, flag = !model.isFavorite)
         }
     }
-
-    /** The overflow menu of [model]: Timers, Notifications and Camera only when the device has them. */
-    @JvmStatic
-    fun menu(model: DeviceUiModel): List<DeviceMenuItem> = buildList {
-        add(DeviceMenuItem.INFO)
-        add(DeviceMenuItem.LOG)
-        if (hasModes(model)) add(DeviceMenuItem.MODE)
-        if (model.hasTimers) add(DeviceMenuItem.TIMERS)
-        if (model.hasNotifications) add(DeviceMenuItem.NOTIFICATIONS)
-        if (model.cameraIdx != null) add(DeviceMenuItem.CAMERA)
-        add(DeviceMenuItem.FAVORITE)
-    }
-
-    /** A thermostat whose device reports modes: the menu has a shortcut to the mode dialog. */
-    private fun hasModes(model: DeviceUiModel): Boolean =
-        model.family == DeviceFamily.THERMOSTAT && model.controls.any { it is DeviceControl.ModeSelector && it.modes.isNotEmpty() }
-
-    /** The popup rows of [menu]. */
-    @JvmStatic
-    fun rows(model: DeviceUiModel): List<MenuRow> = menu(model).map { DeviceMenu.row(it, model.isFavorite) }
 
     const val SELECTOR_OFFSET = 10
 }

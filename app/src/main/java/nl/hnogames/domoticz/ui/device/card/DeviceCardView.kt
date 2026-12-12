@@ -464,7 +464,6 @@ class DeviceCardView @JvmOverloads constructor(
         setActionLabel(
             AccessibilityActionCompat.ACTION_LONG_CLICK,
             when (s.longClickLabel) {
-                LongClickLabel.MORE_OPTIONS -> context.getString(R.string.more_options)
                 LongClickLabel.DETAILS -> context.getString(R.string.details)
                 LongClickLabel.NONE -> null
             }

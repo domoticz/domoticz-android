@@ -109,7 +109,7 @@ class DetailActionsTest {
             assertEquals("$intent", DeviceCommand.NONE, cmd(bare, intent))
         // Details of the menu opens the sheet itself; the sheet's Device info row is the INFO command (the old dialog)
         assertEquals(DeviceCommand(Kind.DETAILS, 3), DeviceCardActions.route(model, DeviceCardEvent.Menu(DeviceMenuItem.INFO), false))
-        for (item in DeviceMenuItem.entries.filter { it != DeviceMenuItem.MODE && it != DeviceMenuItem.INFO }) {
+        for (item in DeviceMenuItem.entries.filter { it != DeviceMenuItem.INFO }) {
             val intent = when (item) {
                 DeviceMenuItem.INFO -> error("skipped")
                 DeviceMenuItem.LOG -> DetailIntent.Log
@@ -117,7 +117,6 @@ class DetailActionsTest {
                 DeviceMenuItem.NOTIFICATIONS -> DetailIntent.Notifications
                 DeviceMenuItem.CAMERA -> DetailIntent.Camera
                 DeviceMenuItem.FAVORITE -> DetailIntent.Favorite
-                DeviceMenuItem.MODE -> error("skipped")
             }
             assertEquals("$item", DeviceCardActions.route(model, DeviceCardEvent.Menu(item), false), cmd(model, intent))
         }

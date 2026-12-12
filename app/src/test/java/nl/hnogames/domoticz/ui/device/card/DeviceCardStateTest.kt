@@ -233,9 +233,9 @@ class DeviceCardStateTest {
     }
 
     @Test
-    fun longClickLabelIsDetailsOnATileAndMoreOptionsOnARow() {
+    fun longClickLabelIsDetailsOnATileAndOnARow() {
         assertEquals(LongClickLabel.DETAILS, DeviceCardState.from(m.fromDevice(device()), Density.TILE, false).longClickLabel)
-        assertEquals(LongClickLabel.MORE_OPTIONS, DeviceCardState.from(m.fromDevice(device()), Density.ROW, false).longClickLabel)
+        assertEquals(LongClickLabel.DETAILS, DeviceCardState.from(m.fromDevice(device()), Density.ROW, false).longClickLabel)
         assertEquals(LongClickLabel.NONE, DeviceCardState.from(m.fromDevice(device()), Density.TILE, true).longClickLabel)
     }
 }

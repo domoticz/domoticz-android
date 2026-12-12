@@ -990,7 +990,6 @@
     <string name="view_switcher">View switcher</string>
     <!-- Device card -->
     <string name="activate">Activate</string>
-    <string name="more_options">More options</string>
     <string name="details">Details</string>
     <string name="detail_device_info">Device info</string>
     <string name="detail_close">Close</string>

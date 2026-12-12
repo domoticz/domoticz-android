@@ -1,6 +1,5 @@
 package nl.hnogames.domoticz.ui.device.card
 
-import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.mapper
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.scene
@@ -61,10 +60,9 @@ class SceneCardActionsTest {
     }
 
     @Test
-    fun longPressOpensTheMenuWhenDragIsOff() {
-        assertEquals(SceneCommand(Kind.MENU, 7), route(sceneModel(), SceneCardEvent.LongPress, drag = false))
-        assertEquals(SceneCommand(Kind.MENU, 9), route(groupModel(), SceneCardEvent.LongPress, drag = false))
-        assertEquals(SceneMenuItem.INFO, SceneCardActions.menu(sceneModel()).first())
+    fun longPressOpensTheDetailsWhenDragIsOff() {
+        assertEquals(SceneCommand(Kind.DETAILS, 7), route(sceneModel(), SceneCardEvent.LongPress, drag = false))
+        assertEquals(SceneCommand(Kind.DETAILS, 9), route(groupModel(), SceneCardEvent.LongPress, drag = false))
         assertEquals(SceneCommand(Kind.DETAILS, 7), route(sceneModel(), SceneCardEvent.Menu(SceneMenuItem.INFO)))
     }
 
@@ -72,19 +70,6 @@ class SceneCardActionsTest {
     fun longPressWithDragOnDoesNothing() {
         assertEquals(SceneCommand.NONE, route(sceneModel(), SceneCardEvent.LongPress, drag = true))
         assertEquals(SceneCommand.NONE, route(groupModel(), SceneCardEvent.LongPress, drag = true))
-    }
-
-    @Test
-    fun overflowMenuWithoutTimers() {
-        assertEquals(listOf(SceneMenuItem.INFO, SceneMenuItem.LOG, SceneMenuItem.FAVORITE), SceneCardActions.menu(sceneModel()))
-        assertEquals(listOf(SceneMenuItem.INFO, SceneMenuItem.LOG, SceneMenuItem.FAVORITE), SceneCardActions.menu(groupModel()))
-    }
-
-    @Test
-    fun overflowMenuWithTimers() {
-        val expected = listOf(SceneMenuItem.INFO, SceneMenuItem.LOG, SceneMenuItem.TIMERS, SceneMenuItem.FAVORITE)
-        assertEquals(expected, SceneCardActions.menu(sceneModel(timers = true)))
-        assertEquals(expected, SceneCardActions.menu(groupModel(timers = true)))
     }
 
     @Test
@@ -105,47 +90,12 @@ class SceneCardActionsTest {
     }
 
     @Test
-    fun favouriteLabelFollowsTheState() {
-        assertEquals(R.string.add_to_dashboard, SceneCardActions.labelRes(SceneMenuItem.FAVORITE, sceneModel(favorite = 0)))
-        assertEquals(R.string.remove_from_dashboard, SceneCardActions.labelRes(SceneMenuItem.FAVORITE, sceneModel(favorite = 1)))
-        assertEquals(R.string.timers, SceneCardActions.labelRes(SceneMenuItem.TIMERS, sceneModel()))
-        assertEquals(R.string.details, SceneCardActions.labelRes(SceneMenuItem.INFO, sceneModel()))
-    }
-
-    @Test
     fun withFavoriteUpdatesTheFlagOnly() {
         val model = sceneModel(favorite = 0)
         val fav = model.withFavorite(true)
         assertEquals(true, fav.isFavorite)
         assertEquals(model.copy(isFavorite = true), fav)
         assertSame(model, model.withFavorite(false))
-    }
-
-    @Test
-    fun menuIconFollowsTheFavouriteState() {
-        val dz = nl.hnogames.domoticzapi.R.drawable.dz_star
-        val fill = nl.hnogames.domoticzapi.R.drawable.dz_star_fill
-        assertEquals(dz, SceneCardActions.iconRes(SceneMenuItem.FAVORITE, sceneModel(favorite = 0)))
-        assertEquals(fill, SceneCardActions.iconRes(SceneMenuItem.FAVORITE, sceneModel(favorite = 1)))
-        assertEquals(nl.hnogames.domoticzapi.R.drawable.dz_info, SceneCardActions.iconRes(SceneMenuItem.INFO, sceneModel(favorite = 1)))
-        assertEquals(nl.hnogames.domoticzapi.R.drawable.dz_schedule, SceneCardActions.iconRes(SceneMenuItem.TIMERS, sceneModel()))
-    }
-
-    @Test
-    fun onlyAFavouritedFavouriteItemIsHighlighted() {
-        for (item in SceneMenuItem.values()) {
-            assertEquals("$item", item == SceneMenuItem.FAVORITE, SceneCardActions.isHighlighted(item, sceneModel(favorite = 1)))
-            assertEquals("$item", false, SceneCardActions.isHighlighted(item, sceneModel(favorite = 0)))
-        }
-    }
-
-    @Test
-    fun rowsAreBuiltFromTheSceneMenu() {
-        val model = groupModel(timers = true, favorite = 1)
-        val rows = SceneCardActions.menu(model).map { SceneCardActions.row(it, model) }
-        assertEquals(listOf(DeviceMenuItem.INFO, DeviceMenuItem.LOG, DeviceMenuItem.TIMERS, DeviceMenuItem.FAVORITE), rows.map { it.item })
-        assertEquals(true, rows.last().highlighted)
-        assertEquals(R.string.remove_from_dashboard, rows.last().label)
     }
 
     private fun mixedGroupModel() = m.fromScene(scene(type = "Group", status = "Mixed", idx = 9))
@@ -158,7 +108,7 @@ class SceneCardActionsTest {
         assertEquals(SceneCommand(Kind.DETAILS, 7), tile(sceneModel(), SceneCardEvent.LongPress))
         assertEquals(SceneCommand(Kind.DETAILS, 9), tile(groupModel(), SceneCardEvent.LongPress))
         // a row does the same
-        assertEquals(SceneCommand(Kind.MENU, 7), route(sceneModel(), SceneCardEvent.LongPress))
+        assertEquals(SceneCommand(Kind.DETAILS, 7), route(sceneModel(), SceneCardEvent.LongPress))
     }
 
     @Test
