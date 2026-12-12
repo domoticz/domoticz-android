@@ -282,6 +282,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 errorHandling(ex);
             }
         }
+        busy = false;
         super.showSpinner(false);
     }
 
@@ -925,6 +926,10 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 @Override
 
                 public void onError(Exception error) {
+                    busy = false;
+                    if (mSwipeRefreshLayout != null)
+                        mSwipeRefreshLayout.setRefreshing(false);
+                    Switches.this.showSpinner(false);
                     errorHandling(error);
                 }
             }, 0, "light");

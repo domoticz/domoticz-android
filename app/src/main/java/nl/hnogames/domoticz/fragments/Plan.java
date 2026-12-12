@@ -236,6 +236,10 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
         }
         if (extendedStatusSwitches.size() <= 0) {
             setMessage(mContext.getString(R.string.no_data_on_domoticz));
+            busy = false;
+            if (mSwipeRefreshLayout != null)
+                mSwipeRefreshLayout.setRefreshing(false);
+            super.showSpinner(false);
         } else {
             final ArrayList<DevicesInfo> supportedSwitches = new ArrayList<>();
             final List<Integer> appSupportedSwitchesValues = StaticHelper.getDomoticz(mContext).getSupportedSwitchesValues();
@@ -1033,6 +1037,10 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
 
                     @Override
                     public void onError(Exception error) {
+                        busy = false;
+                        if (mSwipeRefreshLayout != null)
+                            mSwipeRefreshLayout.setRefreshing(false);
+                        Plan.this.showSpinner(false);
                         errorHandling(error);
                     }
                 }, planID, null);
