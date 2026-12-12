@@ -386,7 +386,7 @@ class DeviceUiMapper @JvmOverloads constructor(
         val isAlert = "alert".equals(d.typeImg, ignoreCase = true)
         val isText = "text".equals(d.typeImg, ignoreCase = true) || isAlert
         val rawData = d.data.orEmpty().replace(" Watt", "W")
-        val multi = ';' in rawData
+        val multi = !isText && ';' in rawData
         val text = if (multi) sensorHeadline(d) else rawData
         val tempSign = config.tempSign
         val windSign = config.windSign

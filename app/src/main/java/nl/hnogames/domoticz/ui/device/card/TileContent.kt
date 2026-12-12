@@ -97,7 +97,7 @@ data class TileContent(
                 // safety net: the mapper turns a ';' record into a headline, but a raw one must never reach the tile
                 val tokens = status.text.split(';').map { it.trim() }.filter { it.isNotEmpty() }
                 val value = usage?.value ?: tokens.firstOrNull()?.let { UiText.Raw(it) }
-                val rest = tokens.drop(1).filter { t -> t.any { it.isLetter() } }
+                val rest = (if (usage != null) tokens else tokens.drop(1)).filter { t -> t.any { it.isLetter() } }
                 return value to (if (wide) joined(rest) else EMPTY)
             }
             if (status is UiText.Raw) {
@@ -109,7 +109,11 @@ data class TileContent(
                 // Data has one part at most: the other values (today, rain, dew point, ...) are in secondary
                 val shown = parts.toMutableSet().also { set -> (usage?.value as? UiText.Raw)?.let { set += it.text } }
                 val extras = if (!wide) emptyList() else model.secondary.filter { it !== usage && !isShown(it, shown) }.map(::plain)
-                if (usage != null) return usage.value to joinedText(parts.map { UiText.Raw(it) } + extras)
+                if (usage != null) {
+                    // the headline is the usage itself: do not repeat it at the start of the status
+                    val own = (usage.value as? UiText.Raw)?.text
+                    return usage.value to joinedText(parts.filter { it != own }.map { UiText.Raw(it) } + extras)
+                }
                 return when {
                     parts.isEmpty() -> null to joinedText(extras)
                     else -> UiText.Raw(parts.first()) to joinedText(extras)
@@ -142,8 +146,14 @@ data class TileContent(
 
         /** A secondary value whose text already is in the Data parts or the headline. */
         private fun isShown(text: UiText, shown: Set<String>): Boolean {
-            val value = if (text is UiText.Labeled) text.value else text
-            return value is UiText.Raw && value.text in shown
+            val value = when {
+                text is UiText.Labeled -> text.value
+                // a "Direction 202.5 SSW" line: its compass word is what a joined wind headline carries
+                text is UiText.Join && (text.parts.firstOrNull() as? UiText.Res)?.id == R.string.direction ->
+                    (text.parts.lastOrNull() as? UiText.Raw)?.text?.substringAfterLast(' ')?.let { UiText.Raw(it) }
+                else -> text
+            }
+            return value is UiText.Raw && value.text.isNotBlank() && shown.any { it == value.text || " $it ".contains(" ${value.text} ") }
         }
 
         private fun joinedText(parts: List<UiText>): UiText = when (parts.size) {

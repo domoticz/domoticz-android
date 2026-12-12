@@ -223,6 +223,21 @@ class TileContentTest {
         assertEquals(2, TileSpan.of(model))
         val c = content(model)
         assertEquals(raw("10 SSW"), c.value)
-        assertTrue(';' !in c.status.toString())
+        assertEquals(UiText.Join(listOf(UiText.Res(R.string.wind_gust), raw("12")), " "), c.status)
+    }
+
+    @Test fun wideP1TileDoesNotRepeatTheUsageInTheStatus() {
+        val model = m.fromDevice(sensor(type = "P1 Smart Meter", subType = "Energy", data = "123;456;0;0;300;20", typeImg = "counter") {
+            put("Usage", "300 Watt"); put("UsageDeliv", "20 Watt"); put("CounterToday", "1.5 kWh")
+        })
+        assertEquals(2, TileSpan.of(model))
+        val c = content(model)
+        assertEquals(raw("280W"), c.value)
+        assertEquals(UiText.Join(listOf(UiText.Res(R.string.today), raw("1.5 kWh")), " "), c.status)
+    }
+
+    @Test fun textTileKeepsItsSemicolons() {
+        val c = content(m.fromDevice(sensor(type = "General", subType = "Text", data = "a;b", typeImg = "text")))
+        assertEquals(raw("a;b"), c.status)
     }
 }

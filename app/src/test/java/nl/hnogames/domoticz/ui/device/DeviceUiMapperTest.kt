@@ -556,8 +556,18 @@ class DeviceUiMapperTest {
     }
 
     @Test
-    fun allTextSemicolonDataHasNoSemicolon() {
+    fun textDeviceKeepsItsSemicolonData() {
+        assertEquals(UiText.Raw("a;b"), semiSensor("General", "Text", "a;b", "text").status)
+    }
+
+    @Test
+    fun alertDeviceKeepsItsSemicolonData() {
+        assertEquals(UiText.Raw("a;b"), semiSensor("General", "Alert", "a;b", "alert").status)
+    }
+
+    @Test
+    fun unknownNonTextTypeWithAllTextSemicolonDataHasNoSemicolon() {
         val model = semiSensor("Foo", "Bar", "abc;def;ghi")
-        texts(model).forEach { assertFalse(it, ';' in it) }
+        assertFalse(';' in model.status.toString())
     }
 }
