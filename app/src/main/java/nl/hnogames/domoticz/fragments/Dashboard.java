@@ -209,7 +209,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                         (UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
                         mSharedPrefs.enableCustomSorting() && !mSharedPrefs.isCustomSortingLocked()) {
                     if (mItemTouchHelper == null) {
-                        mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, true, adapter::onHoldReleased));
+                        mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, adapter::onHoldReleased));
                     }
                     mItemTouchHelper.attachToRecyclerView(gridView);
                     adapter.setDragEnabled(true);
@@ -369,7 +369,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 }
 
                 if (mItemTouchHelper == null) {
-                    mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, true, adapter::onHoldReleased));
+                    mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, adapter::onHoldReleased));
                 }
                 if ((UsefulBits.isEmpty(planName) || planName.length() <= 0) &&
                         (UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&

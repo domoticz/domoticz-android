@@ -152,7 +152,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
                         (UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
                         mSharedPrefs.enableCustomSorting() && !mSharedPrefs.isCustomSortingLocked()) {
                     if (mItemTouchHelper == null) {
-                        mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, true, adapter::onHoldReleased));
+                        mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, adapter::onHoldReleased));
                     }
                     mItemTouchHelper.attachToRecyclerView(gridView);
                     adapter.setDragEnabled(true);
@@ -243,7 +243,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
                 adapter.notifyDataSetChanged();
             }
             if (mItemTouchHelper == null) {
-                mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, true, adapter::onHoldReleased));
+                mItemTouchHelper = new ItemTouchHelper(new SimpleItemTouchHelperCallback(adapter, adapter::onHoldReleased));
             }
             if ((UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) &&
                     mSharedPrefs.enableCustomSorting() && !mSharedPrefs.isCustomSortingLocked()) {

@@ -223,7 +223,7 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
         val current = adapter ?: return
         if (allowed) {
             val helper = touchHelper ?: ItemTouchHelper(
-                SimpleItemTouchHelperCallback(current, true) { holder -> current.onHoldReleased(holder) }
+                SimpleItemTouchHelperCallback(current) { holder -> current.onHoldReleased(holder) }
             ).also { touchHelper = it }
             helper.attachToRecyclerView(gridView)
         } else {

@@ -16,7 +16,6 @@ import nl.hnogames.domoticz.ads.AdSlot;
 
 public class SimpleItemTouchHelperCallback extends Callback {
     private final ItemMoveAdapter mAdapter;
-    private final boolean isGrid;
     private int dragFrom = -1;
     private int dragTo = -1;
     private boolean mOrderChanged = false;
@@ -29,16 +28,15 @@ public class SimpleItemTouchHelperCallback extends Callback {
     /** The holder of the running drag (from the selection until it is cleared), told to the adapter through onDragActive. */
     private RecyclerView.ViewHolder dragHolder = null;
 
-    public SimpleItemTouchHelperCallback(ItemMoveAdapter adapter, boolean isGrid) {
-        this(adapter, isGrid, null);
+    public SimpleItemTouchHelperCallback(ItemMoveAdapter adapter) {
+        this(adapter, null);
     }
 
     /**
      * @param onHoldRelease called when an item is held (which starts the drag) and released without moving it; null for none
      */
-    public SimpleItemTouchHelperCallback(ItemMoveAdapter adapter, boolean isGrid, Consumer<RecyclerView.ViewHolder> onHoldRelease) {
+    public SimpleItemTouchHelperCallback(ItemMoveAdapter adapter, Consumer<RecyclerView.ViewHolder> onHoldRelease) {
         mAdapter = adapter;
-        this.isGrid = isGrid;
         this.onHoldRelease = onHoldRelease;
     }
 
@@ -63,12 +61,8 @@ public class SimpleItemTouchHelperCallback extends Callback {
     public int getMovementFlags(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
         if (AdSlot.isAdViewType(viewHolder.getItemViewType()))
             return 0;
-        if (this.isGrid)
-            return makeFlag(ItemTouchHelper.ACTION_STATE_DRAG,
-                    ItemTouchHelper.DOWN | ItemTouchHelper.UP | ItemTouchHelper.START | ItemTouchHelper.END);
-        else
-            return makeFlag(ItemTouchHelper.ACTION_STATE_DRAG,
-                    ItemTouchHelper.DOWN | ItemTouchHelper.UP);
+        return makeFlag(ItemTouchHelper.ACTION_STATE_DRAG,
+                ItemTouchHelper.DOWN | ItemTouchHelper.UP | ItemTouchHelper.START | ItemTouchHelper.END);
     }
 
     @Override
