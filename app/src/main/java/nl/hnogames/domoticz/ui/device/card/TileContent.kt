@@ -134,7 +134,7 @@ data class TileContent(
             if (text is UiText.Labeled) UiText.Join(listOf(text.label, text.value), " ") else text
 
         /** A secondary value whose text already is in the Data parts or the headline. */
-        internal fun isShown(text: UiText, shown: Set<String>): Boolean {
+        private fun isShown(text: UiText, shown: Set<String>): Boolean {
             val value = if (text is UiText.Labeled) text.value else text
             return value is UiText.Raw && value.text in shown
         }

@@ -25,6 +25,30 @@ class DetailValuesTest {
         assertEquals(listOf(row(R.string.humidity, "Comfortable"), row(R.string.data, "21.5 C\n45 %")), rows(model))
     }
 
+    @Test fun dewPointEqualToTheTemperatureStillShows() {
+        val model = m.fromDevice(sensor(type = "Temp", subType = "LaCrosse TX3", data = "5.4 C", typeImg = "temperature") {
+            put("Temp", 5.4); put("DewPoint", 5.4)
+        })
+        assertEquals(listOf(row(R.string.dewPoint, "5.4 C")), rows(model))
+    }
+
+    @Test fun todayEqualToTheDataKeepsItsRow() {
+        val model = m.fromDevice(sensor(type = "General", subType = "kWh", data = "3.5 kWh", typeImg = "counter") { put("CounterToday", "3.5 kWh") })
+        assertTrue(row(R.string.today, "3.5 kWh") in rows(model))
+    }
+
+    @Test fun textSensorHeaderIsNotSplitForTheDedup() {
+        val model = m.fromDevice(sensor(type = "General", subType = "Text", data = "hot, 5.0 C", typeImg = "text") { put("Temp", 5.0) })
+        assertTrue(rows(model).toString(), row(R.string.temp, "5.0 C") in rows(model))
+    }
+
+    @Test fun slightlyFutureLastUpdateIsJustNow() {
+        assertTrue(isJustNow(-5_000L))
+        assertTrue(isJustNow(0L))
+        assertTrue(isJustNow(59_999L))
+        assertTrue(!isJustNow(60_000L))
+    }
+
     @Test fun secondaryRowEqualToTheHeaderIsSkipped() {
         val model = m.fromDevice(sensor(type = "Temp", subType = "LaCrosse TX3", data = "21.5 C", typeImg = "temperature") { put("Temp", 21.5) })
         assertTrue(rows(model).isEmpty())

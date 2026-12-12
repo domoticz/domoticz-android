@@ -159,7 +159,7 @@ internal object ValuesSectionBinder : DetailSectionBinder {
     /** "Just now" under a minute, "5 minutes ago" for a recent time, a locale date and time for an old one. */
     private fun relative(context: android.content.Context, millis: Long): String {
         val age = System.currentTimeMillis() - millis
-        if (age in 0 until DateUtils.MINUTE_IN_MILLIS) return context.getString(R.string.just_now)
+        if (isJustNow(age)) return context.getString(R.string.just_now)
         return DateUtils.getRelativeDateTimeString(context, millis, DateUtils.MINUTE_IN_MILLIS, DateUtils.WEEK_IN_MILLIS, 0).toString()
     }
 }
@@ -259,3 +259,6 @@ internal object CameraSectionBinder : DetailSectionBinder {
         else request.memoryPolicy(MemoryPolicy.NO_CACHE).placeholder(cache).into(image, callback)
     }
 }
+
+/** A last update under a minute old, or slightly in the future (clock skew), reads "Just now". */
+internal fun isJustNow(ageMillis: Long): Boolean = ageMillis < DateUtils.MINUTE_IN_MILLIS

@@ -4,7 +4,6 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.UiText
-import nl.hnogames.domoticz.ui.device.card.TileContent
 
 /**
  * One label/value row of the VALUES section. [value] is the text to show; when [epochMillis] is set the row is a time and
@@ -25,8 +24,8 @@ object DetailValues {
      */
     @JvmStatic
     fun rows(model: DeviceUiModel): List<DetailRow> = buildList {
-        val shown = headerTexts(model.status)
-        model.secondary.mapNotNullTo(this) { text -> secondaryRow(text)?.takeUnless { TileContent.isShown(it.value, shown) } }
+        val shown = headerTexts(model.status, model.family)
+        model.secondary.mapNotNullTo(this) { text -> secondaryRow(text)?.takeUnless { isImpliedByHeader(it, shown) } }
         zoneStateRow(model)?.let { add(it) }
         statusRow(model)?.let { add(it) }
         val meta = model.meta
@@ -37,10 +36,19 @@ object DetailValues {
     }
 
     /** The texts the header already shows: the Data parts of a Raw status, the value of a Labeled one. */
-    private fun headerTexts(status: UiText): Set<String> = when (status) {
-        is UiText.Raw -> status.text.split(", ").filter { it.isNotBlank() }.toSet()
+    private fun headerTexts(status: UiText, family: DeviceFamily): Set<String> = when (status) {
+        is UiText.Raw -> if (family == DeviceFamily.TEXT) setOf(status.text) else status.text.split(", ").filter { it.isNotBlank() }.toSet()
         is UiText.Labeled -> ((status.value as? UiText.Raw)?.text)?.let { setOf(it) } ?: emptySet()
         else -> emptySet()
+    }
+
+    /** Labels the Data header itself implies (temperature, humidity, barometer): only those rows can repeat it. */
+    private val HEADER_LABELS = setOf(R.string.temp, R.string.humidity, R.string.pressure)
+
+    private fun isImpliedByHeader(row: DetailRow, shown: Set<String>): Boolean {
+        val label = row.label as? UiText.Res ?: return false
+        val value = row.value as? UiText.Raw ?: return false
+        return label.id in HEADER_LABELS && value.text in shown
     }
 
     private fun secondaryRow(text: UiText): DetailRow? = when (text) {
