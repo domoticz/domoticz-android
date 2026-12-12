@@ -21,7 +21,6 @@ import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapte
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
-import java.util.Locale;
 
 import nl.hnogames.domoticz.adapters.SpeechAdapter;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
@@ -371,7 +370,7 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, getResources().getConfiguration().getLocales().get(0).toLanguageTag());
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, UsefulBits.getDisplayLocale(this).toLanguageTag());
 
             speechRecognizer.startListening(intent);
             listeningSpeechRecognition = true;

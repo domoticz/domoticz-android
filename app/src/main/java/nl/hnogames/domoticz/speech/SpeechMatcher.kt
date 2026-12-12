@@ -28,6 +28,7 @@ class SpeechMatcher(onWord: String, offWord: String, private val locale: Locale)
 
     /** Splits a trailing on/off word off the phrase; null when there is none. */
     private fun splitAction(phrase: String): Pair<String, SpeechAction>? {
+        // On/off words are assumed to be single tokens (true for all current translations).
         val idx = phrase.lastIndexOf(' ')
         if (idx < 0) return null
         val word = phrase.substring(idx + 1)

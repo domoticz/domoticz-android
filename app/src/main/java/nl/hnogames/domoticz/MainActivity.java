@@ -79,10 +79,10 @@ import nl.hnogames.domoticz.containers.QRCodeInfo;
 import nl.hnogames.domoticz.containers.SpeechInfo;
 import nl.hnogames.domoticz.speech.SpeechAction;
 import nl.hnogames.domoticz.speech.SpeechMatch;
+import nl.hnogames.domoticz.speech.SpeechMatcher;
 import nl.hnogames.domoticz.speech.SwitchCommand;
 import nl.hnogames.domoticz.speech.SwitchCommandPlan;
 import nl.hnogames.domoticz.speech.SwitchResult;
-import nl.hnogames.domoticz.speech.SpeechMatcher;
 import nl.hnogames.domoticz.fragments.Cameras;
 import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.fragments.Temperature;
@@ -1536,7 +1536,7 @@ public class MainActivity extends AppCompatAssistActivity {
             SpeechMatcher matcher = new SpeechMatcher(
                     getString(R.string.button_state_on),
                     getString(R.string.button_state_off),
-                    Locale.getDefault());
+                    UsefulBits.getDisplayLocale(this));
             SpeechMatch result = matcher.match(matches, mSharedPrefs.getSpeechList());
             if (result instanceof SpeechMatch.Matched) {
                 SpeechMatch.Matched m = (SpeechMatch.Matched) result;
@@ -1548,7 +1548,11 @@ public class MainActivity extends AppCompatAssistActivity {
             } else if (result instanceof SpeechMatch.Disabled) {
                 Toast.makeText(MainActivity.this, getString(R.string.Speech_disabled) + ": " + ((SpeechMatch.Disabled) result).getHeard(), Toast.LENGTH_SHORT).show();
             } else if (result instanceof SpeechMatch.NotFound) {
-                Toast.makeText(MainActivity.this, getString(R.string.Speech_found) + ": " + ((SpeechMatch.NotFound) result).getHeard(), Toast.LENGTH_SHORT).show();
+                String heard = ((SpeechMatch.NotFound) result).getHeard();
+                if (heard.isEmpty())
+                    Toast.makeText(MainActivity.this, R.string.speech_no_result, Toast.LENGTH_SHORT).show();
+                else
+                    Toast.makeText(MainActivity.this, getString(R.string.Speech_found) + ": " + heard, Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -1558,7 +1562,7 @@ public class MainActivity extends AppCompatAssistActivity {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, getResources().getConfiguration().getLocales().get(0).toLanguageTag());
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, UsefulBits.getDisplayLocale(this).toLanguageTag());
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
 
             speechRecognizer.startListening(intent);

@@ -111,4 +111,61 @@ class SpeechMatcherTest {
         assertSame(c, m.info)
         assertEquals(SpeechAction.OFF, m.action)
     }
+
+    @Test
+    fun nullIdOrNameStillMatchesOnTheOther() {
+        val noId = SpeechInfo().apply { name = "Lamp"; isEnabled = true }
+        val noName = SpeechInfo().apply { id = "fan"; isEnabled = true }
+        val none = SpeechInfo().apply { isEnabled = true }
+        val list = listOf(none, noId, noName)
+        assertSame(noId, matched(en.match(listOf("lamp"), list)).info)
+        assertSame(noName, matched(en.match(listOf("fan off"), list)).info)
+        assertTrue(en.match(listOf("zzz"), list) is SpeechMatch.NotFound)
+    }
+
+    @Test
+    fun onWordAloneIsNotSplit() {
+        val m = en.match(listOf("on"), listOf(cmd("lamp")))
+        assertTrue(m is SpeechMatch.NotFound)
+        assertEquals("on", (m as SpeechMatch.NotFound).heard)
+        val c = cmd("on")
+        assertSame(c, matched(en.match(listOf("on"), listOf(c))).info)
+    }
+
+    @Test
+    fun firstAlternativeOnOffBeatsSecondAlternativeExact() {
+        val lamp = cmd("lamp")
+        val other = cmd("lamb")
+        val m = matched(en.match(listOf("lamp on", "lamb"), listOf(other, lamp)))
+        assertSame(lamp, m.info)
+        assertEquals(SpeechAction.ON, m.action)
+    }
+
+    @Test
+    fun enabledOnLaterAlternativeBeatsDisabledOnFirst() {
+        val d = cmd("lamp", enabled = false)
+        val e = cmd("lamb")
+        assertSame(e, matched(en.match(listOf("lamp", "lamb"), listOf(d, e))).info)
+    }
+
+    @Test
+    fun suggestionsAreOrderedCappedAndEnabledOnly() {
+        val best = cmd("kitchen")
+        val second = cmd("kitchens")
+        val third = cmd("kitchenet")
+        val fourth = cmd("kitchenette")
+        val off = cmd("kitchin", enabled = false)
+        val m = en.match(listOf("kitchan"), listOf(fourth, third, off, second, best, cmd("garage")))
+        m as SpeechMatch.NotFound
+        assertEquals(3, m.suggestions.size)
+        assertEquals(false, m.suggestions.contains(off))
+        assertEquals(listOf(best, second, third), m.suggestions)
+    }
+
+    @Test
+    fun turkishLowerCasing() {
+        val tr = SpeechMatcher("a\u00e7", "kapat", Locale("tr"))
+        val c = cmd("I\u015eIK")
+        assertSame(c, matched(tr.match(listOf("\u0131\u015f\u0131k"), listOf(c))).info)
+    }
 }

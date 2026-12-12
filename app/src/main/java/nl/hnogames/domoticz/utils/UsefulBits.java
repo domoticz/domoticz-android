@@ -227,6 +227,24 @@ public class UsefulBits {
 
 
     /**
+     * The locale the app displays in: the user chosen language (parsed like setDisplayLanguage)
+     * or, when none is set, the locale of the current configuration.
+     *
+     * @param context Context
+     * @return Returns the display locale
+     */
+    public static Locale getDisplayLocale(Context context) {
+        String lang = new SharedPrefUtil(context).getDisplayLanguage();
+        if (isEmpty(lang))
+            return context.getResources().getConfiguration().getLocales().get(0);
+        if (lang.equals("zh_CN"))
+            return Locale.SIMPLIFIED_CHINESE;
+        if (lang.equals("zh_TW"))
+            return Locale.TRADITIONAL_CHINESE;
+        return new Locale(lang);
+    }
+
+    /**
      * Get's the display language of the phone
      *
      * @return Returns the phone display language
