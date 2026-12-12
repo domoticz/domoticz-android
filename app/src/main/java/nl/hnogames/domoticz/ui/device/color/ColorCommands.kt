@@ -75,7 +75,7 @@ class ColorCommands(
                         sync()?.revertDevice(device.idx)
                         message(R.string.security_wrong_code)
                     } else if (!SwitchResponse.isOk(result)) {
-                        refused(device, result, outcome)
+                        refused(device, result, outcome, true)
                     } else {
                         sync()?.refreshDevice(device.idx)
                         if (outcome == null || !outcome.onResult(true, "")) {
@@ -136,12 +136,16 @@ class ColorCommands(
     }
 
     /** The server answered, but not with OK: the old state is back and the reason goes to the open sheet, else to the page. */
-    private fun refused(device: DevicesInfo, result: String, outcome: ColorOutcome?) {
+    private fun refused(device: DevicesInfo, result: String, outcome: ColorOutcome?, brightness: Boolean = false) {
         sync()?.revertDevice(device.idx)
         val reason = SwitchResponse.reason(result)
         if (outcome == null || !outcome.onResult(false, reason)) {
-            if (reason.isEmpty()) message(R.string.error_color)
-            else UsefulBits.showSnackbar(context, anchor(), context.getString(R.string.error_color_reason, reason), Snackbar.LENGTH_SHORT)
+            if (reason.isEmpty()) message(if (brightness) R.string.error_brightness else R.string.error_color)
+            else UsefulBits.showSnackbar(
+                context, anchor(),
+                context.getString(if (brightness) R.string.error_brightness_reason else R.string.error_color_reason, reason),
+                Snackbar.LENGTH_SHORT
+            )
         }
     }
 

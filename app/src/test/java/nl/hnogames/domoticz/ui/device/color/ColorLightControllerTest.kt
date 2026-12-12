@@ -42,6 +42,7 @@ class ColorLightControllerTest {
     private val saved = mutableListOf<Int>()
     private var refreshed = 0
     private var shown = true
+    private var saveSender: ColorSender? = null
 
     private fun controller(protectedDevice: Boolean = false, brightness: Int = 100, max: Int = 100) =
         ColorLightController(protectedDevice, { fake.now }, fake, brightness, max, { shown }, { saved += it }) { events += it }.also {
@@ -260,7 +261,75 @@ class ColorLightControllerTest {
         c.brightnessMoved(10)
         c.brightnessReleased()
         assertTrue(levelOutcomes.single()!!.onResult(false, "no"))
-        assertEquals(listOf<ColorEvent>(ColorEvent.Refused("no")), events)
+        assertEquals(listOf<ColorEvent>(ColorEvent.Refused("no", brightness = true)), events)
+    }
+
+    @Test
+    fun releaseWithoutAChangeSendsNoLevel() {
+        val c = controller(brightness = 40)
+        c.brightnessStarted()
+        c.brightnessReleased()
+        c.brightnessStarted()
+        c.brightnessMoved(60)
+        c.brightnessMoved(40)
+        c.brightnessReleased()
+        assertTrue(levels.isEmpty())
+        c.brightnessStarted()
+        c.brightnessMoved(60)
+        c.brightnessReleased()
+        assertEquals(listOf(60), levels)
+    }
+
+    @Test
+    fun finalWithoutASenderStaysPendingForTheNextOne() {
+        val c = controller()
+        c.onKelvin(30)
+        saveSender = c.sender
+        c.sender = null
+        c.finish()
+        c.sender = saveSender
+        assertTrue(sent.isEmpty())
+        c.finish()
+        assertEquals(listOf(ColorValue.Kelvin(30) to true), sent.map { it.value to it.final })
+    }
+
+    @Test
+    fun releaseWithoutASenderStaysPending() {
+        val c = controller()
+        c.onRgb(0xFF112233.toInt())
+        val to = c.sender
+        c.sender = null
+        c.release()
+        fake.advance(5000)
+        c.sender = to
+        c.finish()
+        assertEquals(listOf(ColorValue.Rgb(0xFF112233.toInt()) to true), sent.map { it.value to it.final })
+    }
+
+    @Test
+    fun liveValueWithoutASenderIsSentLater() {
+        val c = controller()
+        val to = c.sender
+        c.sender = null
+        c.onKelvin(30)
+        fake.advance(700)
+        assertTrue(sent.isEmpty())
+        c.sender = to
+        c.finish()
+        assertEquals(listOf(ColorValue.Kelvin(30) to true), sent.map { it.value to it.final })
+    }
+
+    @Test
+    fun levelWithoutASenderStaysPending() {
+        val c = controller(brightness = 100)
+        val to = c.sender
+        c.sender = null
+        c.brightnessMoved(20)
+        c.brightnessReleased()
+        assertTrue(levels.isEmpty())
+        c.sender = to
+        c.brightnessReleased()
+        assertEquals(listOf(20), levels)
     }
 
     @Test

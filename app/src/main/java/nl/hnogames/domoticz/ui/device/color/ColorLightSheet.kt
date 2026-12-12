@@ -82,7 +82,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
             model.consumeEvent()
             when (event) {
                 is ColorEvent.Applied -> confirm(view, event.argb)
-                is ColorEvent.Refused -> reject(view, event.reason)
+                is ColorEvent.Refused -> reject(view, event.reason, event.brightness)
             }
         }
 
@@ -156,7 +156,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     /** The gradient behind the transparent kelvin track: inset by the side padding of the slider, mirrored in RTL. */
     private fun setUpKelvinTrack(root: View, slider: Slider) {
         val track = root.findViewById<View>(R.id.color_kelvin_track)
-        val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        // the view's own direction is not resolved yet in onViewCreated; the configuration's is
+        val rtl = root.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val stops = intArrayOf(0, 25, 50, 75, 100).map { KelvinColors.at(it) }.toIntArray()
         track.background = GradientDrawable(
             if (rtl) GradientDrawable.Orientation.RIGHT_LEFT else GradientDrawable.Orientation.LEFT_RIGHT, stops
@@ -222,20 +223,27 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         root.findViewById<View>(R.id.color_status).isVisible = true
     }
 
-    private fun reject(root: View, reason: String) {
+    private fun reject(root: View, reason: String, brightness: Boolean) {
         root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.KEYBOARD_TAP)
         root.findViewById<View>(R.id.color_status).isVisible = false
-        val text = if (reason.isEmpty()) getString(R.string.error_color) else getString(R.string.error_color_reason, reason)
+        val text = when {
+            brightness && reason.isEmpty() -> getString(R.string.error_brightness)
+            brightness -> getString(R.string.error_brightness_reason, reason)
+            reason.isEmpty() -> getString(R.string.error_color)
+            else -> getString(R.string.error_color_reason, reason)
+        }
         Snackbar.make(root, text, Snackbar.LENGTH_LONG).show()
     }
 
     override fun onDestroyView() {
         // a rebuild (rotation) keeps the state in the ViewModel: what waits for its pause goes out now
         controller?.flush()
-        controller?.sender = null
+        // super calls onDismiss by hand when the sheet was not dismissed (the activity finishes): the final goes out
+        // through the sender, so it is dropped only after that
         super.onDestroyView()
         // the page view can go while the page fragment lives on; a sheet without its page must not stay (a rotation keeps it)
         if (activity?.isChangingConfigurations != true) dismissAllowingStateLoss()
+        controller?.sender = null
     }
 
     override fun onDismiss(dialog: DialogInterface) {

@@ -8,7 +8,8 @@ sealed interface ColorEvent {
     /** The server took a colour; [argb] is the colour for the swatch (null: white, a temperature, or a light command). */
     data class Applied(val argb: Int?) : ColorEvent
 
-    data class Refused(val reason: String) : ColorEvent
+    /** The server refused or failed a command; [brightness] is true when it was the brightness, not the colour. */
+    data class Refused(val reason: String, val brightness: Boolean = false) : ColorEvent
 }
 
 /** Where the controller sends to: the sheet that is open now (it changes with a rotation). */
@@ -53,7 +54,7 @@ class ColorLightController(
     /** The colour of the final value that waits for its answer (the swatch shows what was sent, not what came later). */
     private var pendingColor: Int? = null
 
-    private val session = ColorSession(protectedDevice, clock, scheduler, { sender?.refresh() }) { value, final ->
+    private val session = ColorSession(protectedDevice, clock, scheduler, { sender?.refresh() }, { sender != null }) { value, final ->
         val color = (value as? ColorValue.Rgb)?.argb?.takeIf { it != ColorCommands.WHITE }
         if (final) pendingColor = color
         sender?.send(value, final, brightness, if (final) colorOutcome(value) else null)
@@ -92,12 +93,15 @@ class ColorLightController(
 
     /** The finger left the brightness slider: the level goes out once (a protected device sends it on dismiss). */
     fun brightnessReleased() {
-        if (protectedDevice) level.dragAbandoned() else level.dragStopped(brightness)
+        // a release that left the level where it was sent last has nothing to send
+        if (protectedDevice || brightness == levelSent) level.dragAbandoned() else level.dragStopped(brightness)
     }
 
     private fun sendLevel(pct: Int) {
+        // without a sheet the level goes nowhere: it stays pending
+        val to = sender ?: return
         levelSent = pct
-        sender?.level(ColorSendPlan.rawLevel(pct, maxLevel), levelOutcome(pct))
+        to.level(ColorSendPlan.rawLevel(pct, maxLevel), levelOutcome(pct))
     }
 
     /** The result of the level [pct]: a failure makes the same level go out again on the next release or dismiss. */
@@ -105,7 +109,7 @@ class ColorLightController(
         override fun onResult(ok: Boolean, reason: String): Boolean {
             if (!ok) {
                 if (levelSent == pct) levelSent = -1
-                return post(false, reason)
+                return post(false, reason, true)
             }
             return isShown()
         }
@@ -135,9 +139,9 @@ class ColorLightController(
         return post(ok, reason)
     }
 
-    private fun post(ok: Boolean, reason: String): Boolean {
+    private fun post(ok: Boolean, reason: String, brightness: Boolean = false): Boolean {
         if (!isShown()) return false
-        events(if (ok) ColorEvent.Applied(pendingColor) else ColorEvent.Refused(reason))
+        events(if (ok) ColorEvent.Applied(pendingColor) else ColorEvent.Refused(reason, brightness))
         return true
     }
 }

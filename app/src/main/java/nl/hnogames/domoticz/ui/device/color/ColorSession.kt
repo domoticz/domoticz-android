@@ -15,13 +15,15 @@ sealed interface ColorValue {
  * a protected device sends nothing live and asks for its password once, with that final value.
  * [release] (the finger left the palette or the slider) sends the chosen value as a final one, so the result can be
  * shown while the sheet is open. [send] gets the value and whether it is the final one (the page announces that one);
- * [refresh] asks the page for the real state of the device when the sheet closes after live values only.
+ * [refresh] asks the page for the real state of the device when the sheet closes after live values only. While
+ * [canSend] is false (no sheet to send through) a value is not marked as sent, so it stays pending.
  */
 class ColorSession(
     private val protectedDevice: Boolean,
     clock: () -> Long,
     scheduler: DebounceScheduler,
     private val refresh: () -> Unit = {},
+    private val canSend: () -> Boolean = { true },
     private val send: (ColorValue, Boolean) -> Unit
 ) {
     private var current: ColorValue? = null
@@ -32,6 +34,7 @@ class ColorSession(
     private val rgbLive = SendDebouncer(clock, scheduler) { live(ColorValue.Rgb(it)) }
 
     private fun live(value: ColorValue) {
+        if (!canSend()) return
         lastSent = value
         liveSinceFinal = true
         send(value, false)
@@ -62,6 +65,7 @@ class ColorSession(
     fun release() {
         if (protectedDevice) return
         val value = current ?: return
+        if (!canSend()) return
         // a second release, or a tap that changed nothing, has nothing new to send
         if (!liveSinceFinal && value == lastSent) return
         kelvinLive.cancel()
@@ -102,6 +106,7 @@ class ColorSession(
         kelvinLive.cancel()
         rgbLive.cancel()
         val value = finalValue(current, lastSent)
+        if (value != null && !canSend()) return
         val refreshOnly = shouldRefreshOnDismiss(liveSinceFinal, value != null)
         liveSinceFinal = false
         if (value != null) {
