@@ -90,6 +90,8 @@ data class TileContent(
         /** Usage if present, else the first part of the status; the rest of the status is the status line. */
         private fun sensor(model: DeviceUiModel): Pair<UiText?, UiText> {
             val status = model.status
+            // a narrow tile has one status line: the extras from secondary are for the wide tile
+            val wide = TileSpan.of(model) == 2
             val usage = model.secondary.firstOrNull { it is UiText.Labeled && (it.label as? UiText.Res)?.id == R.string.usage } as? UiText.Labeled
             if (status is UiText.Raw) {
                 val parts = status.text.split(", ").filter { it.isNotBlank() }
@@ -99,7 +101,7 @@ data class TileContent(
                 }
                 // Data has one part at most: the other values (today, rain, dew point, ...) are in secondary
                 val shown = parts.toMutableSet().also { set -> (usage?.value as? UiText.Raw)?.let { set += it.text } }
-                val extras = model.secondary.filter { it !== usage && !isShown(it, shown) }.map(::plain)
+                val extras = if (!wide) emptyList() else model.secondary.filter { it !== usage && !isShown(it, shown) }.map(::plain)
                 if (usage != null) return usage.value to joinedText(parts.map { UiText.Raw(it) } + extras)
                 return when {
                     parts.isEmpty() -> null to joinedText(extras)
@@ -107,7 +109,7 @@ data class TileContent(
                 }
             }
             if (status is UiText.Labeled) {
-                val rest = model.secondary.filter { it !== usage }
+                val rest = if (!wide) emptyList() else model.secondary.filter { it !== usage }
                 return (usage?.value ?: status.value) to (if (rest.isEmpty()) EMPTY else UiText.Join(rest.map(::plain), SEPARATOR))
             }
             return (usage?.value) to status

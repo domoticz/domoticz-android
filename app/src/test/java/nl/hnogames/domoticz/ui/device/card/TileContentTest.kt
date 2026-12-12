@@ -180,6 +180,14 @@ class TileContentTest {
         assertEquals(UiText.Join(listOf(labeled(R.string.rain, "12.5"), labeled(R.string.rainrate, "0.5")), " · "), c.status)
     }
 
+    @Test fun narrowSensorKeepsItsStatusLineClean() {
+        val model = m.fromDevice(sensor(type = "Rain", subType = "Rain", data = "0.0 mm", typeImg = "rain") { put("Rain", "12.5") })
+        assertEquals(1, TileSpan.of(model))
+        val c = content(model)
+        assertEquals(raw("0.0 mm"), c.value)
+        assertEquals(raw(""), c.status)
+    }
+
     @Test fun secondaryValuesAlreadyInDataAreSkipped() {
         val c = content(m.fromDevice(sensor(type = "General", subType = "Counter", data = "5 kWh", typeImg = "counter") { put("CounterToday", "5 kWh"); put("Counter", "900 kWh") }))
         assertEquals(raw("5 kWh"), c.value)
