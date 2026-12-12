@@ -23,6 +23,12 @@ interface DeviceCardCallbacks {
      */
     fun onLevel(m: DeviceUiModel, raw: Int) {}
 
+    /**
+     * The sideways level drag of the card was claimed ([active] true) or ended (false: lifted, cancelled, recycled).
+     * The list keeps the touch helper from starting a reorder while it is active. Does nothing by default.
+     */
+    fun onFillDrag(active: Boolean) {}
+
     /** TalkBack action "Details" of a tile in sort mode (which has no long-press). Does nothing by default. */
     fun onDetails(m: DeviceUiModel) {}
 

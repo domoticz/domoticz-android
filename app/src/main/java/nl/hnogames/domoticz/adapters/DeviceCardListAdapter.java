@@ -106,6 +106,8 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     /** Card models by key, built in {@link #setData}; the adapter only looks them up when binding. */
     private LinkedHashMap<DeviceKey, DeviceUiModel> models = new LinkedHashMap<>();
     private boolean dragEnabled = false;
+    /** A tile's level drag is claimed; the touch helper starts no reorder meanwhile (ItemMoveAdapter.isFillDragActive). */
+    private boolean fillDragActive = false;
     private RecyclerView recyclerView;
     private NativeAdSlot<NativeAd> adSlot;
     /** The ad item of the last {@link #setData} while it is held back (no ad loaded yet). */
@@ -275,9 +277,11 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (dragEnabled == enabled)
             return;
         dragEnabled = enabled;
-        if (!enabled)
+        if (!enabled) {
             // the touch helper is detached mid-drag: its clearView never runs
             onDragActive(false);
+            fillDragActive = false;
+        }
         notifyDataSetChanged();
     }
 
@@ -531,6 +535,11 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         }
 
         @Override
+        public void onFillDrag(boolean active) {
+            fillDragActive = active;
+        }
+
+        @Override
         public void onLevel(DeviceUiModel m, int raw) {
             // A level that was still pending is flushed when the card is rebound or detached, at which point this
             // holder may already show another device (or none): the device comes from the model the card reports,
@@ -638,6 +647,11 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         if (same)
             data = shown;
         notifyItemInserted(at);
+    }
+
+    @Override
+    public boolean isFillDragActive() {
+        return fillDragActive;
     }
 
     @Override
@@ -810,14 +824,17 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
 
     @Override
     public void onViewDetachedFromWindow(@NonNull RecyclerView.ViewHolder holder) {
-        if (holder instanceof CardHolder)
+        if (holder instanceof CardHolder) {
+            fillDragActive = false;
             cancelSpark((CardHolder) holder);
+        }
         super.onViewDetachedFromWindow(holder);
     }
 
     @Override
     public void onViewRecycled(RecyclerView.ViewHolder holder) {
         if (holder instanceof CardHolder) {
+            fillDragActive = false;
             cancelSnapshot((CardHolder) holder);
             cancelSpark((CardHolder) holder);
         }

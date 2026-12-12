@@ -11,4 +11,11 @@ public interface ItemMoveAdapter {
      */
     default void onDragActive(boolean active) {
     }
+
+    /**
+     * A tile's sideways level drag is claimed. The touch helper then must not start a reorder from a late long press.
+     */
+    default boolean isFillDragActive() {
+        return false;
+    }
 }

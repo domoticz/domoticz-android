@@ -135,6 +135,18 @@ class DeviceCardStateTest {
     }
 
     @Test
+    fun sortModeKeepsTheLevelDragAndDefersTheTouchClaim() {
+        val dimmer = m.fromDevice(device(switchTypeVal = 7) { put("LevelInt", 12); put("MaxDimLevel", 15) })
+        val sort = state(dimmer, drag = true)
+        assertEquals(FillSource.Hue(DeviceHue.LIGHT), sort.fillSource)
+        assertTrue(sort.deferTouchClaim)
+        assertFalse(sort.longPressEnabled)
+        val plain = state(dimmer, drag = false)
+        assertFalse(plain.deferTouchClaim)
+        assertTrue(plain.longPressEnabled)
+    }
+
+    @Test
     fun sceneHasNoStateText() {
         assertNull(state(sceneModel()).stateText)
     }

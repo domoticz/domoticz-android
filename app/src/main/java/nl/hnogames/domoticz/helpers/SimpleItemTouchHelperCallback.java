@@ -67,7 +67,8 @@ public class SimpleItemTouchHelperCallback extends Callback {
 
     @Override
     public boolean isLongPressDragEnabled() {
-        return true;
+        // a claimed level drag of a tile must not turn into a reorder (the gesture detector may still fire a long press)
+        return !mAdapter.isFillDragActive();
     }
 
     @Override

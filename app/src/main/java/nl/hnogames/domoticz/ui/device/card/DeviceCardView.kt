@@ -166,7 +166,7 @@ class DeviceCardView @JvmOverloads constructor(
         // a level that was stepped but not sent yet belongs to the card it was set on
         if (prevKey != null && prevKey != model.key) {
             debouncer.flush()
-            dragging = false
+            endFillDrag()
             tracker.cancel()
         }
         val s = DeviceCardState.from(model, Density.TILE, dragEnabled)
@@ -179,7 +179,7 @@ class DeviceCardView @JvmOverloads constructor(
     /** Empties the card, for a row that has no model: no text, badges, controls or clicks, so no stale content stays. */
     fun clear() {
         debouncer.flush()
-        dragging = false
+        endFillDrag()
         tracker.cancel()
         ViewCompat.setAccessibilityDelegate(this, null)
         model = null
@@ -248,15 +248,15 @@ class DeviceCardView @JvmOverloads constructor(
         val m = model
         val level = m?.level
         if (m == null || level == null) return super.onTouchEvent(event)
-        // in sort mode a hold starts the reorder drag of the touch helper, so a tile does not also set its level: it
-        // returns here, before ACTION_DOWN asks the parents not to intercept (that would keep the helper from the drag)
-        if (state?.longPressEnabled == false) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 tracker.down(event.x, event.y, shownFraction, width.toFloat(), layoutDirection == LAYOUT_DIRECTION_RTL)
                 super.onTouchEvent(event)
-                // keep scrolling parents (list, swipe refresh, pager) from taking the gesture until it is decided
-                parent?.requestDisallowInterceptTouchEvent(true)
+                // keep scrolling parents (list, swipe refresh, pager) from taking the gesture until it is decided. Not in
+                // sort mode: there the list must keep feeding the touch helper's gesture detector, so that a hold still
+                // starts the reorder (the helper then intercepts and this card gets CANCEL, which sends no level). The
+                // claim below asks the parents then, the detector having dropped its long press after the touch slop.
+                if (state?.deferTouchClaim != true) parent?.requestDisallowInterceptTouchEvent(true)
                 releasedToParent = false
                 return true
             }
@@ -270,6 +270,7 @@ class DeviceCardView @JvmOverloads constructor(
                     parent?.requestDisallowInterceptTouchEvent(false)
                 }
                 if (move.claimed) {
+                    if (!dragging) callbacks?.onFillDrag(true)
                     dragging = true
                     parent?.requestDisallowInterceptTouchEvent(true)
                     cancelLongPress()
@@ -288,7 +289,7 @@ class DeviceCardView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 if (dragging) {
-                    dragging = false
+                    endFillDrag()
                     val raw = tracker.up(level.max)
                     if (raw != null) {
                         debouncer.cancel()
@@ -304,7 +305,7 @@ class DeviceCardView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_CANCEL -> {
                 if (dragging) {
-                    dragging = false
+                    endFillDrag()
                     tracker.cancel()
                     restoreFill(level)
                     return true
@@ -336,14 +337,21 @@ class DeviceCardView @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         if (dragging) {
             // a recycled card must not keep the dragged value shown: back to the pending or bound level
-            dragging = false
+            endFillDrag()
             model?.level?.let { restoreFill(it, animate = false) }
         }
-        dragging = false
         tracker.cancel()
         // the user's last step is not lost when the card scrolls away within the idle time
         debouncer.flush()
         super.onDetachedFromWindow()
+    }
+
+    /** Ends the level drag and tells the list, which holds the touch helper's reorder back while it runs. */
+    private fun endFillDrag() {
+        if (dragging) {
+            dragging = false
+            callbacks?.onFillDrag(false)
+        }
     }
 
     /** Shows the pending level, or else the bound one, after a drag that sends nothing. */
@@ -434,7 +442,7 @@ class DeviceCardView @JvmOverloads constructor(
                 true
             }
         } else {
-            // while dragging is on the card must not consume the long press
+            // sort mode: the card has no long-click, the touch helper takes the hold (reorder; released still: Details)
             setOnLongClickListener(null)
             isLongClickable = false
         }

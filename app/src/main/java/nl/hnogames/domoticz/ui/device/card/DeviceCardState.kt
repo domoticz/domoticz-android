@@ -67,8 +67,16 @@ data class DeviceCardState(
     val onOffSelection: OnOffSelection,
     val clickable: Boolean,
     val clickLabel: ClickLabel,
-    /** False while dragging is on: the card then has no long-click listener so the drag keeps working. */
+    /**
+     * False while dragging is on: the card then has no long-click listener, so the hold goes to the touch helper
+     * (reorder) and a hold-release opens Details. The sideways level drag is not affected, see [deferTouchClaim].
+     */
     val longPressEnabled: Boolean,
+    /**
+     * True while dragging (sort mode) is on: the card must not ask its parents to stop intercepting on DOWN, so the
+     * list keeps feeding the touch helper until the level drag claims the gesture.
+     */
+    val deferTouchClaim: Boolean,
     /** What a long press does: a tile opens Details, a row the overflow menu. */
     val longClickLabel: LongClickLabel,
     val stateText: StateText?,
@@ -119,6 +127,7 @@ data class DeviceCardState(
                     else -> ClickLabel.NONE
                 },
                 longPressEnabled = !dragEnabled,
+                deferTouchClaim = dragEnabled,
                 longClickLabel = if (dragEnabled) LongClickLabel.NONE else LongClickLabel.DETAILS,
                 stateText = when {
                     model.family == DeviceFamily.GROUP ->
