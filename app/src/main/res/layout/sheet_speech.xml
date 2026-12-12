@@ -25,7 +25,8 @@
                 android:layout_width="160dp"
                 android:layout_height="160dp"
                 android:layout_gravity="center_horizontal"
-                android:clipChildren="false">
+                android:clipChildren="true"
+                android:clipToPadding="true">
 
                 <View
                     android:id="@+id/speech_halo"

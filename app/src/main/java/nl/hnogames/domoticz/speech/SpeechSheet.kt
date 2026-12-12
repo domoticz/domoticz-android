@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.forEach
@@ -85,8 +86,6 @@ class SpeechSheet : BottomSheetDialogFragment() {
         val suggestions = view.findViewById<ChipGroup>(R.id.speech_suggestions)
         val commands = view.findViewById<ChipGroup>(R.id.speech_commands)
         val commandsEmpty = view.findViewById<View>(R.id.speech_commands_empty)
-        haloView.pivotX = haloView.layoutParams.width * resources.displayMetrics.density / 2f
-        haloView.pivotY = haloView.pivotX
 
         mic.setOnClickListener { model.toggleListening() }
         tryAgain.setOnClickListener { model.start() }
@@ -218,8 +217,11 @@ class SpeechSheet : BottomSheetDialogFragment() {
             handler.removeCallbacks(startPulse)
             handler.postDelayed(startPulse, NO_LEVEL_MS)
             pulseOff()
-            val scale = 1f + HALO_GROWTH * level
-            haloView.animate().alpha(HALO_ALPHA).scaleX(scale).scaleY(scale).setDuration(LEVEL_ANIM_MS).start()
+            val scale = 1f + HALO_GROWTH * level.coerceIn(0f, 1f)
+            // ignore tiny jitter so the halo stays calm
+            if (kotlin.math.abs(scale - haloView.scaleX) < MIN_SCALE_STEP && haloView.alpha == HALO_ALPHA) return@observe
+            haloView.animate().alpha(HALO_ALPHA).scaleX(scale).scaleY(scale)
+                .setDuration(LEVEL_ANIM_MS).setInterpolator(DecelerateInterpolator()).start()
         }
 
         // a rotation keeps the recognizer that runs; a sheet that is restored without it starts idle
@@ -232,9 +234,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
         h.animate().cancel()
         pulse = ObjectAnimator.ofPropertyValuesHolder(
             h,
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.35f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.35f),
-            PropertyValuesHolder.ofFloat(View.ALPHA, HALO_ALPHA, 0.05f)
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, PULSE_MAX_SCALE),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, PULSE_MAX_SCALE),
+            PropertyValuesHolder.ofFloat(View.ALPHA, HALO_ALPHA, 0.12f)
         ).apply {
             duration = PULSE_MS
             repeatCount = ObjectAnimator.INFINITE
@@ -250,7 +252,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
     }
 
     private fun haloRest() {
-        halo?.animate()?.alpha(0f)?.scaleX(1f)?.scaleY(1f)?.setDuration(LEVEL_ANIM_MS)?.start()
+        halo?.animate()?.alpha(0f)?.scaleX(1f)?.scaleY(1f)?.setDuration(LEVEL_ANIM_MS)?.setInterpolator(DecelerateInterpolator())?.start()
     }
 
     override fun onResume() {
@@ -287,10 +289,12 @@ class SpeechSheet : BottomSheetDialogFragment() {
         private const val MAX_COMMANDS = 8
         private const val NO_LEVEL_MS = 600L
         private const val CLOSE_AFTER_SENT_MS = 1500L
-        private const val LEVEL_ANIM_MS = 80L
-        private const val PULSE_MS = 1100L
+        private const val LEVEL_ANIM_MS = 120L
+        private const val PULSE_MS = 1600L
         private const val HALO_ALPHA = 0.28f
-        private const val HALO_GROWTH = 0.5f
+        private const val HALO_GROWTH = 0.5f // 96dp * 1.5 = 144dp, inside the 160dp frame
+        private const val PULSE_MAX_SCALE = 1.25f
+        private const val MIN_SCALE_STEP = 0.03f
 
         /** Opens the sheet on [fm] (the activity's); does nothing while one is open. */
         @JvmStatic
