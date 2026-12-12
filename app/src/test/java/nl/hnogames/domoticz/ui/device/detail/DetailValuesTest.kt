@@ -21,7 +21,19 @@ class DetailValuesTest {
         val model = m.fromDevice(sensor(type = "Temp + Humidity", subType = "THGN122", data = "21.5 C, 45 %", typeImg = "temperature") {
             put("Temp", 21.5); put("HumidityStatus", "Comfortable")
         })
-        assertEquals(listOf(row(R.string.temp, "21.5 C"), row(R.string.humidity, "Comfortable"), row(R.string.data, "21.5 C\n45 %")), rows(model))
+        // the temperature is a Data part: it is not listed again as a row
+        assertEquals(listOf(row(R.string.humidity, "Comfortable"), row(R.string.data, "21.5 C\n45 %")), rows(model))
+    }
+
+    @Test fun secondaryRowEqualToTheHeaderIsSkipped() {
+        val model = m.fromDevice(sensor(type = "Temp", subType = "LaCrosse TX3", data = "21.5 C", typeImg = "temperature") { put("Temp", 21.5) })
+        assertTrue(rows(model).isEmpty())
+    }
+
+    @Test fun textSensorIsNotSplitOnCommas() {
+        val text = "one, two, three " + "x".repeat(60)
+        val model = m.fromDevice(sensor(type = "General", subType = "Text", data = text, typeImg = "text"))
+        assertEquals(listOf(row(R.string.data, text)), rows(model))
     }
 
     @Test fun electricMeterWithKwh() {

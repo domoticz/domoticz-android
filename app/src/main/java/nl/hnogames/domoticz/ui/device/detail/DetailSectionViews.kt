@@ -151,7 +151,7 @@ internal object ValuesSectionBinder : DetailSectionBinder {
             val value = row.epochMillis?.let { relative(context, it) } ?: row.value.resolve(context).toString()
             item.findViewById<TextView>(R.id.detail_value_label).text = label
             item.findViewById<TextView>(R.id.detail_value_text).text = value
-            item.contentDescription = "$label, $value"
+            item.contentDescription = "$label, ${value.replace("\n", ", ")}"
         }
         container.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
     }

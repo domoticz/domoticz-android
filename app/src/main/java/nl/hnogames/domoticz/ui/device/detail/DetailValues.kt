@@ -1,8 +1,10 @@
 package nl.hnogames.domoticz.ui.device.detail
 
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.UiText
+import nl.hnogames.domoticz.ui.device.card.TileContent
 
 /**
  * One label/value row of the VALUES section. [value] is the text to show; when [epochMillis] is set the row is a time and
@@ -23,12 +25,20 @@ object DetailValues {
      */
     @JvmStatic
     fun rows(model: DeviceUiModel): List<DetailRow> = buildList {
-        model.secondary.mapNotNullTo(this) { secondaryRow(it) }
+        val shown = headerTexts(model.status)
+        model.secondary.mapNotNullTo(this) { text -> secondaryRow(text)?.takeUnless { TileContent.isShown(it.value, shown) } }
         statusRow(model)?.let { add(it) }
         val meta = model.meta
         meta.lastUpdateMillis?.let { add(DetailRow(UiText.Res(R.string.last_update), UiText.Raw(""), it)) }
         meta.battery?.let { add(DetailRow(UiText.Res(R.string.battery_level), UiText.Raw("$it $BATTERY_UNIT_PERCENT"))) }
         meta.signal?.let { add(DetailRow(UiText.Res(R.string.signal_level), UiText.Raw(it.toString()))) }
+    }
+
+    /** The texts the header already shows: the Data parts of a Raw status, the value of a Labeled one. */
+    private fun headerTexts(status: UiText): Set<String> = when (status) {
+        is UiText.Raw -> status.text.split(", ").filter { it.isNotBlank() }.toSet()
+        is UiText.Labeled -> ((status.value as? UiText.Raw)?.text)?.let { setOf(it) } ?: emptySet()
+        else -> emptySet()
     }
 
     private fun secondaryRow(text: UiText): DetailRow? = when (text) {
@@ -44,6 +54,10 @@ object DetailValues {
     /** The whole Data text, one part per line, for a sensor whose header would show it cut off or in one run. */
     private fun statusRow(model: DeviceUiModel): DetailRow? {
         val status = model.status as? UiText.Raw ?: return null
+        // a text sensor keeps its text as it is: a comma in it is not a separator
+        if (model.family == DeviceFamily.TEXT) {
+            return if (status.text.length > LONG_STATUS) DetailRow(UiText.Res(R.string.data), status) else null
+        }
         val parts = status.text.split(", ").filter { it.isNotBlank() }
         if (parts.size < 2 && status.text.length <= LONG_STATUS) return null
         return DetailRow(UiText.Res(R.string.data), UiText.Raw(parts.joinToString("\n")))
