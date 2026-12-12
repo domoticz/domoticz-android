@@ -180,4 +180,36 @@ class ColorSessionTest {
         s.release()
         assertEquals(emptyList<Any>(), sent)
     }
+
+    @Test
+    fun refusedFinalIsSentAgainOnSameRelease() {
+        val s = session()
+        s.onKelvin(30)
+        s.release()
+        s.rejected()
+        s.release()
+        assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Kelvin(30) to true, ColorValue.Kelvin(30) to true), sent)
+    }
+
+    @Test
+    fun refusedFinalIsSentAgainOnDismiss() {
+        val s = session()
+        s.onRgb(7)
+        s.release()
+        s.rejected()
+        s.finish()
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun liveReleaseLiveSameValueReleaseSendsTwice() {
+        val s = session()
+        s.onKelvin(30)
+        fake.advance(1000)
+        s.release()
+        s.onKelvin(30)
+        fake.advance(1000)
+        s.release()
+        assertEquals(2, sent.count { it.second })
+    }
 }

@@ -72,6 +72,14 @@ class ColorSession(
     }
 
     /**
+     * The server refused or failed the final value: it is not what the device shows, so the same value released (or
+     * dismissed) again goes out again.
+     */
+    fun rejected() {
+        lastSent = null
+    }
+
+    /**
      * The sheet was dismissed: the last value goes out once more only when it did not go out yet. Live values that
      * were never followed by a final one make the page refresh the device instead.
      */

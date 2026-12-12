@@ -142,6 +142,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
             if (ok) {
                 confirm(root)
             } else {
+                session?.rejected()
                 reject(root, reason)
             }
             return true
