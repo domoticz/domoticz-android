@@ -20,6 +20,7 @@ public class GraphPointInfo {
     private float ta = Float.NaN;
     private float tm = Float.NaN;
     private String v;
+    private String v1;
     private String v2;
     private String r1;
     private String r2;
@@ -37,6 +38,7 @@ public class GraphPointInfo {
     private String co2_min;
     private String co2_max;
     private String co2;
+    private String co2_avg;
 
     private String lux;
     private String lux_min;
@@ -76,6 +78,8 @@ public class GraphPointInfo {
         if (row.has("lux_avg"))
             lux_avg = row.getString("lux_avg");
 
+        if (row.has("v1"))
+            v1 = row.getString("v1");
         if (row.has("v2"))
             v2 = row.getString("v2");
         if (row.has("r1"))
@@ -113,6 +117,8 @@ public class GraphPointInfo {
             co2_max = row.getString("co2_max");
         if (row.has("co2_min"))
             co2_min = row.getString("co2_min");
+        if (row.has("co2_avg"))
+            co2_avg = row.getString("co2_avg");
     }
 
     @Override
@@ -143,6 +149,11 @@ public class GraphPointInfo {
 
     public String getValue() {
         return v;
+    }
+
+    /** The first tariff of a P1 row of the longer ranges ("v1"); its "v" is absent there. */
+    public String getFirstValue() {
+        return v1;
     }
 
     public String getSecondValue() {
@@ -238,6 +249,11 @@ public class GraphPointInfo {
 
     public String getCo2() {
         return co2;
+    }
+
+    /** The average of an air-quality row of the longer ranges ("co2_avg"); its "co2" is absent there. */
+    public String getCo2Avg() {
+        return co2_avg;
     }
 
     public String getCo2Max() {
