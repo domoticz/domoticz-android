@@ -80,8 +80,15 @@ class ColorSession(
         if (lastSent == value) lastSent = null
     }
 
+    /** Drops the live values that wait for their pause, so none goes out after a command that replaces them. */
+    fun cancelLive() {
+        kelvinLive.cancel()
+        rgbLive.cancel()
+    }
+
     /** The night or full light was accepted: what was chosen before is gone, so nothing is pending or resent on dismiss. */
     fun reset() {
+        cancelLive()
         current = null
         lastSent = null
         liveSinceFinal = false

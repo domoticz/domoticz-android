@@ -123,6 +123,7 @@ class ColorCommands(
         fun fallBack(error: Boolean, result: String?): Boolean {
             if (plan !is ColorSendPlan.Json || !ColorSendPlan.shouldFallBack(error, result)) return false
             val next = ColorSendPlan.fallback(plan) ?: return false
+            // any server ERR marks the device for the session (the JSON colour is not tried for it again)
             ColorJsonSupport.markFailed(server, device.idx)
             sendPlan(device, next, password, final, outcome, server)
             return true
@@ -148,7 +149,7 @@ class ColorCommands(
             }
 
             override fun onError(error: Exception) {
-                if (fallBack(true, null)) return
+                // a transport error says nothing about the JSON colour: no retry, no mark, only the failure is reported
                 if (final) {
                     sync()?.revertDevice(device.idx)
                     if (outcome == null || !outcome.onResult(false, "")) {

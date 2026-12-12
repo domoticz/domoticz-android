@@ -24,6 +24,12 @@ class ColorSendPlanTest {
         assertEquals(300, ColorSendPlan.hueOf((rgb(255, 0, 255)).argb))
         assertEquals(0, ColorSendPlan.hueOf((rgb(128, 128, 128)).argb))
         assertTrue(ColorSendPlan.hueOf((rgb(255, 0, 1)).argb) in 0..359)
+        assertEquals(60, ColorSendPlan.hueOf((rgb(255, 255, 0)).argb))
+        assertEquals(180, ColorSendPlan.hueOf((rgb(0, 255, 255)).argb))
+        // 359.76 degrees rounds to 360 and wraps to 0; 359 and 358 stay
+        assertEquals(0, ColorSendPlan.hueOf((rgb(255, 0, 1)).argb))
+        assertEquals(359, ColorSendPlan.hueOf((rgb(255, 0, 4)).argb))
+        assertEquals(358, ColorSendPlan.hueOf((rgb(255, 0, 8)).argb))
     }
 
     @Test
@@ -52,7 +58,7 @@ class ColorSendPlanTest {
 
     @Test
     fun fallBackDecision() {
-        assertTrue(ColorSendPlan.shouldFallBack(true, null))
+        assertFalse(ColorSendPlan.shouldFallBack(true, null))
         assertTrue(ColorSendPlan.shouldFallBack(false, "{\"status\":\"ERR\"}"))
         assertTrue(ColorSendPlan.shouldFallBack(false, null))
         assertFalse(ColorSendPlan.shouldFallBack(false, "{\"status\":\"OK\"}"))
@@ -63,10 +69,11 @@ class ColorSendPlanTest {
     fun brightnessIsClamped() {
         assertEquals(100, ColorSendPlan.brightnessPercent(15, 15))
         assertEquals(53, ColorSendPlan.brightnessPercent(8, 15))
-        assertEquals(1, ColorSendPlan.brightnessPercent(0, 15))
+        assertEquals(100, ColorSendPlan.brightnessPercent(0, 15))
         assertEquals(100, ColorSendPlan.brightnessPercent(99, 15))
         assertEquals(40, ColorSendPlan.brightnessPercent(40, 100))
-        assertEquals(1, ColorSendPlan.brightnessPercent(0, 100))
+        assertEquals(100, ColorSendPlan.brightnessPercent(0, 100))
+        assertEquals(1, ColorSendPlan.brightnessPercent(1, 100))
         assertEquals(100, ColorSendPlan.brightnessPercent(500, 100))
     }
 

@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.device.color
 
+import nl.hnogames.domoticz.speech.SwitchResponse
 import nl.hnogames.domoticz.ui.device.DeviceJson
 import java.util.concurrent.ConcurrentHashMap
 
@@ -32,11 +33,14 @@ sealed interface ColorSendPlan {
             else -> null
         }
 
-        /** An error, or an answer that is not OK, unless it is a refusal of the passcode (another way would be refused too). */
+        /**
+         * An answer that is not OK, unless it is a refusal of the passcode (another way would be refused too). A transport
+         * error is no refusal: the server never answered, so there is nothing to retry or to remember.
+         */
         fun shouldFallBack(error: Boolean, result: String?): Boolean {
-            if (error) return true
+            if (error) return false
             if (result != null && result.contains("WRONG CODE")) return false
-            return !nl.hnogames.domoticz.speech.SwitchResponse.isOk(result)
+            return !SwitchResponse.isOk(result)
         }
 
         /** Hue of an ARGB colour in degrees, 0..359 (0 for grey). */
@@ -56,8 +60,9 @@ sealed interface ColorSendPlan {
             return Math.round(if (h < 0f) h + 360f else h) % 360
         }
 
-        /** The device level (0..[max]) as a percentage, 1..100. */
+        /** The device level (0..[max]) as a percentage, 1..100; level 0 (off, or unknown) gives 100 so a colour turns the lamp on bright. */
         fun brightnessPercent(level: Int, max: Int): Int {
+            if (level <= 0) return 100
             val top = if (max <= 0) 100 else max
             return Math.round(level.coerceIn(0, top) * 100f / top).coerceIn(1, 100)
         }

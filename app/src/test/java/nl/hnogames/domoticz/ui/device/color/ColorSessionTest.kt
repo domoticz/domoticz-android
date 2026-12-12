@@ -62,6 +62,18 @@ class ColorSessionTest {
     }
 
     @Test
+    fun resetDropsPendingLiveValues() {
+        val s = session()
+        s.onKelvin(30)
+        s.reset()
+        fake.advance(5000)
+        s.onRgb(0xFF112233.toInt())
+        s.reset()
+        fake.advance(5000)
+        assertEquals(emptyList<Any>(), sent)
+    }
+
+    @Test
     fun dismissAfterTheLiveSendDoesNotSendAgain() {
         val s = session()
         s.onKelvin(30)

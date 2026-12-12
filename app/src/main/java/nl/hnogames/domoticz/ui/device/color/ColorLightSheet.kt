@@ -130,6 +130,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     private fun startLight(root: View, command: (DevicesInfo) -> Unit) {
         val device = device() ?: return
         pendingColor = null
+        session?.cancelLive()
         root.findViewById<View>(R.id.color_status).isVisible = false
         command(device)
     }
