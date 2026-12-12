@@ -93,14 +93,22 @@ class ColorSessionTest {
     }
 
     @Test
-    fun protectedDeviceSendsOnlyOnDismiss() {
+    fun protectedDeviceSendsNothingOnDismissAndCommitGivesTheLastValue() {
         val s = session(protectedDevice = true)
         s.onRgb(0xFF112233.toInt())
         s.onRgb(0xFF445566.toInt())
         fake.advance(5000)
         assertEquals(emptyList<Any>(), sent)
         s.finish()
-        assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Rgb(0xFF445566.toInt()) to true), sent)
+        assertEquals(emptyList<Any>(), sent)
+        assertEquals(ColorValue.Rgb(0xFF445566.toInt()), s.staged)
+    }
+
+    @Test
+    fun restoredValueIsStaged() {
+        val s = session(protectedDevice = true)
+        s.restore(ColorValue.Kelvin(40))
+        assertEquals(ColorValue.Kelvin(40), s.staged)
     }
 
     @Test

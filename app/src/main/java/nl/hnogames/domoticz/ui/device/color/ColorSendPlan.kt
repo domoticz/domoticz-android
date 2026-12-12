@@ -16,7 +16,14 @@ sealed interface ColorSendPlan {
 
     data class Kelvin(val value: Int) : ColorSendPlan
 
+    /** What an explicit Set sends: the colour (when one is staged) and the level (when it changed and no colour carries it). */
+    data class SetPlan(val sendColour: Boolean, val sendLevel: Boolean)
+
     companion object {
+        /** An RGB colour (JSON or hue) carries the brightness; a kelvin value, or no colour at all, needs the level on its own. */
+        fun setPlan(value: ColorValue?, brightnessChanged: Boolean): SetPlan =
+            SetPlan(value != null, brightnessChanged && value !is ColorValue.Rgb)
+
         fun of(value: ColorValue, brightness: Int, jsonCapable: Boolean): ColorSendPlan = when (value) {
             is ColorValue.Kelvin -> Kelvin(value.value)
             is ColorValue.Rgb -> {

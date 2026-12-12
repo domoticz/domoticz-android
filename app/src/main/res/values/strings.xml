@@ -732,6 +732,8 @@
     <string name="error_brightness">Could not change the brightness</string>
     <string name="error_brightness_reason">Could not change the brightness: %1$s</string>
     <string name="color_applied">Color set</string>
+    <string name="color_done">Done</string>
+    <string name="color_apply">Set</string>
     <string name="error_state">Could not change the state</string>
     <string name="error_timer">Could not show the timers</string>
     <string name="error_notifications">Could not show the notifications</string>

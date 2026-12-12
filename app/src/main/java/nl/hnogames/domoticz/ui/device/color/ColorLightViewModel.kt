@@ -11,7 +11,8 @@ import androidx.lifecycle.SavedStateHandle
 import nl.hnogames.domoticz.ui.device.card.DebounceScheduler
 
 /** Holds the state of one colour sheet ([ColorLightController]) and the result that is waiting to be shown over a rotation. */
-class ColorLightViewModel(app: Application, private val state: SavedStateHandle) : AndroidViewModel(app) {
+class ColorLightViewModel(app: Application, state: SavedStateHandle) : AndroidViewModel(app) {
+    private val saved = ColorLightState(state)
     private val _events = MutableLiveData<ColorEvent?>()
 
     var controller: ColorLightController? = null
@@ -22,9 +23,16 @@ class ColorLightViewModel(app: Application, private val state: SavedStateHandle)
 
     /** The selected tab of a light with colour and white (true: White); null until chosen, then it survives a rebuilt process. */
     var whiteTab: Boolean?
-        get() = state.get<Boolean>(KEY_WHITE)
+        get() = saved.whiteTab
         set(value) {
-            state[KEY_WHITE] = value
+            saved.whiteTab = value
+        }
+
+    /** True while the passcode prompt of Set is open (only this flag is kept, never the passcode), so a rotation asks again. */
+    var askingPasscode: Boolean
+        get() = saved.askingPasscode
+        set(value) {
+            saved.askingPasscode = value
         }
 
     val events: LiveData<ColorEvent?> = _events
@@ -32,10 +40,10 @@ class ColorLightViewModel(app: Application, private val state: SavedStateHandle)
     /** Creates the controller once; a second call, also after a rotation, does nothing. */
     fun start(idx: Int, protectedDevice: Boolean, levelPercent: Int, maxLevel: Int) {
         if (controller != null) return
-        val brightness = state.get<Int>(KEY_BRIGHTNESS) ?: levelPercent
+        val brightness = saved.brightness ?: levelPercent
         controller = ColorLightController(
             protectedDevice, SystemClock::elapsedRealtime, mainScheduler, brightness, maxLevel,
-            { visible }, { state[KEY_BRIGHTNESS] = it }
+            { visible }, { saved.brightness = it }, levelPercent, saved.staged, { saved.staged = it }
         ) { _events.value = it }
     }
 
@@ -48,8 +56,6 @@ class ColorLightViewModel(app: Application, private val state: SavedStateHandle)
     }
 
     private companion object {
-        const val KEY_WHITE = "white"
-        const val KEY_BRIGHTNESS = "brightness"
         val mainHandler = Handler(Looper.getMainLooper())
         val mainScheduler = object : DebounceScheduler {
             override fun schedule(delayMs: Long, task: Runnable) {

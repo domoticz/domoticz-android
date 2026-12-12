@@ -97,4 +97,24 @@ class ColorSendPlanTest {
         assertEquals(1, ColorSendPlan.rawLevel(1, 15))  // round would give 0, which is off
         assertEquals(15, ColorSendPlan.rawLevel(100, 15))
     }
+
+    @Test
+    fun setOnAnRgbLampSendsOneColourCarryingTheBrightness() {
+        val value = ColorValue.Rgb(0xFF102030.toInt())
+        assertEquals(ColorSendPlan.SetPlan(sendColour = true, sendLevel = false), ColorSendPlan.setPlan(value, true))
+        assertEquals(40, (ColorSendPlan.of(value, 40, true) as ColorSendPlan.Json).brightness)
+        assertEquals(40, (ColorSendPlan.of(value, 40, false) as ColorSendPlan.Hue).brightness)
+    }
+
+    @Test
+    fun setOnAKelvinLampSendsTheKelvinAndTheLevel() {
+        assertEquals(ColorSendPlan.SetPlan(true, true), ColorSendPlan.setPlan(ColorValue.Kelvin(30), true))
+        assertEquals(ColorSendPlan.SetPlan(true, false), ColorSendPlan.setPlan(ColorValue.Kelvin(30), false))
+    }
+
+    @Test
+    fun setWithoutAColourSendsOnlyAChangedLevel() {
+        assertEquals(ColorSendPlan.SetPlan(false, true), ColorSendPlan.setPlan(null, true))
+        assertEquals(ColorSendPlan.SetPlan(false, false), ColorSendPlan.setPlan(null, false))
+    }
 }

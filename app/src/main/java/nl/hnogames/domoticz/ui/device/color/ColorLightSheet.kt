@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import androidx.appcompat.app.AlertDialog
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -27,8 +28,10 @@ import com.skydoves.colorpickerview.ColorPickerView
 import com.skydoves.colorpickerview.listeners.ColorListener
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceJson
+import nl.hnogames.domoticz.ui.dialog.DialogFactory
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import java.util.function.Consumer
 
 /**
  * Bottom sheet to set the colour of a colour light: the palette for RGB, a kelvin slider (0..100) for WW, both for RGBWW,
@@ -38,6 +41,9 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo
 class ColorLightSheet : BottomSheetDialogFragment() {
     private val model by lazy { ViewModelProvider(this)[ColorLightViewModel::class.java] }
     private val controller get() = model.controller
+
+    /** The passcode prompt of Set while it is open; dismissed (not cancelled) with the view, so a rotation keeps the flag. */
+    private var passcodeDialog: AlertDialog? = null
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
@@ -77,13 +83,39 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 host.colorSync()?.refreshDevice(idx)
             }
         }
+        val action = view.findViewById<MaterialButton>(R.id.color_action)
+        val cancel = view.findViewById<MaterialButton>(R.id.color_cancel)
         model.events.observe(viewLifecycleOwner) { event ->
             if (event == null) return@observe
             model.consumeEvent()
             when (event) {
                 is ColorEvent.Applied -> confirm(view, event.argb)
-                is ColorEvent.Refused -> reject(view, event.reason, event.brightness)
+                is ColorEvent.Refused -> {
+                    action.isEnabled = true
+                    reject(view, event.reason, event.brightness)
+                }
+                ColorEvent.WrongCode -> {
+                    action.isEnabled = true
+                    reject(view, getString(R.string.security_wrong_code))
+                }
+                ColorEvent.Committed -> {
+                    model.visible = false
+                    dismissAllowingStateLoss()
+                }
             }
+        }
+        if (first.isProtected) {
+            // nothing is sent live: Set asks for the passcode once and sends it all, Cancel (and dismiss) sends nothing
+            action.setText(R.string.color_apply)
+            cancel.isVisible = true
+            cancel.setOnClickListener { dismissAllowingStateLoss() }
+            action.setOnClickListener {
+                if (controller.commit().isEmpty) dismissAllowingStateLoss() else askPasscode(view, commands, lookup)
+            }
+            if (model.askingPasscode) askPasscode(view, commands, lookup)
+        } else {
+            action.setText(R.string.color_done)
+            action.setOnClickListener { dismissAllowingStateLoss() }
         }
 
         val picker = view.findViewById<ColorPickerView>(R.id.color_picker)
@@ -151,6 +183,32 @@ class ColorLightSheet : BottomSheetDialogFragment() {
 
         view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, controller.lightOutcome) } }
         view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, controller.lightOutcome) } }
+    }
+
+    /** Asks for the passcode of Set. Only the flag is kept over a rotation; the entered text goes straight to the commands. */
+    private fun askPasscode(root: View, commands: ColorCommands, lookup: () -> DevicesInfo?) {
+        passcodeDialog?.dismiss()
+        model.askingPasscode = true
+        val title = getString(R.string.welcome_remote_server_password)
+        passcodeDialog = DialogFactory.password(
+            requireContext(), title, null, title, getString(android.R.string.ok), getString(android.R.string.cancel),
+            Consumer { password ->
+                model.askingPasscode = false
+                passcodeDialog = null
+                val device = lookup()
+                val ctl = controller
+                if (device == null || ctl == null) return@Consumer
+                val commit = ctl.commit()
+                root.findViewById<View>(R.id.color_status).isVisible = false
+                root.findViewById<View>(R.id.color_action).isEnabled = false
+                commands.sendAuthorized(device, commit.value, commit.brightness, commit.brightnessChanged, password, ctl.setOutcome(commit))
+            },
+            null,
+            Runnable {
+                model.askingPasscode = false
+                passcodeDialog = null
+            }
+        )
     }
 
     /** The gradient behind the transparent kelvin track: inset by the side padding of the slider, mirrored in RTL. */
@@ -223,7 +281,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         root.findViewById<View>(R.id.color_status).isVisible = true
     }
 
-    private fun reject(root: View, reason: String, brightness: Boolean) {
+    private fun reject(root: View, reason: String, brightness: Boolean = false) {
         root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.KEYBOARD_TAP)
         root.findViewById<View>(R.id.color_status).isVisible = false
         val text = when {
@@ -238,6 +296,9 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     override fun onDestroyView() {
         // a rebuild (rotation) keeps the state in the ViewModel: what waits for its pause goes out now
         controller?.flush()
+        // dismiss, not cancel: the cancel listener would clear the flag that makes a rotation ask again
+        passcodeDialog?.dismiss()
+        passcodeDialog = null
         // super calls onDismiss by hand when the sheet was not dismissed (the activity finishes): the final goes out
         // through the sender, so it is dropped only after that
         super.onDestroyView()

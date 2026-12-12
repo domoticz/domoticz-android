@@ -91,14 +91,15 @@ class ColorLightControllerTest {
     }
 
     @Test
-    fun protectedDeviceSendsNothingLive() {
+    fun protectedDeviceSendsNothingLiveNorOnDismiss() {
         val c = controller(protectedDevice = true)
         c.onKelvin(10)
         fake.advance(5000)
         c.release()
         assertTrue(sent.isEmpty())
         c.finish()
-        assertEquals(listOf(ColorValue.Kelvin(10) to true), sent.map { it.value to it.final })
+        assertTrue(sent.isEmpty())
+        assertEquals(ColorValue.Kelvin(10), c.commit().value)
     }
 
     @Test
@@ -237,15 +238,59 @@ class ColorLightControllerTest {
     }
 
     @Test
-    fun protectedBrightnessIsSentOnceOnDismiss() {
+    fun protectedBrightnessIsNotSentOnDismissButCommitSaysItChanged() {
         val c = controller(protectedDevice = true, brightness = 100)
         c.brightnessStarted()
         c.brightnessMoved(20)
         c.brightnessReleased()
         fake.advance(5000)
-        assertTrue(levels.isEmpty())
         c.finish()
-        assertEquals(listOf(20), levels)
+        assertTrue(levels.isEmpty())
+        assertEquals(ColorLightController.Commit(null, 20, true), c.commit())
+    }
+
+    @Test
+    fun commitOfAnUntouchedSheetIsEmpty() {
+        assertTrue(controller(protectedDevice = true).commit().isEmpty)
+    }
+
+    @Test
+    fun brightnessIsComparedWithTheDeviceLevelAfterARebuild() {
+        val c = ColorLightController(true, { fake.now }, fake, 30, 100, { shown }, {}, 80, ColorValue.Kelvin(5), {}) { events += it }
+        assertEquals(ColorLightController.Commit(ColorValue.Kelvin(5), 30, true), c.commit())
+    }
+
+    @Test
+    fun stagedValueIsReportedForSaving() {
+        val staged = mutableListOf<ColorValue?>()
+        val c = ColorLightController(true, { fake.now }, fake, 100, 100, { shown }, {}, 100, null, { staged += it }) { events += it }
+        c.onRgb(7)
+        c.onKelvin(9)
+        assertEquals(listOf<ColorValue?>(ColorValue.Rgb(7), ColorValue.Kelvin(9)), staged)
+    }
+
+    @Test
+    fun setOutcomeCommitsAndRemembersTheLevel() {
+        val c = controller(protectedDevice = true, brightness = 100)
+        c.brightnessMoved(20)
+        val commit = c.commit()
+        val out = c.setOutcome(commit)
+        assertFalse(out.onResult(true, ""))
+        assertEquals(listOf<ColorEvent>(ColorEvent.Committed), events)
+        assertFalse(c.commit().brightnessChanged)
+    }
+
+    @Test
+    fun setOutcomeWrongCodeAndRefusalKeepTheSheet() {
+        val c = controller(protectedDevice = true, brightness = 100)
+        c.brightnessMoved(20)
+        val out = c.setOutcome(c.commit())
+        assertTrue(out.onWrongCode())
+        assertTrue(out.onLevelResult(false, "no"))
+        assertEquals(listOf(ColorEvent.WrongCode, ColorEvent.Refused("no", true)), events)
+        assertTrue(c.commit().brightnessChanged)
+        shown = false
+        assertFalse(out.onWrongCode())
     }
 
     @Test

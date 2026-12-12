@@ -10,6 +10,12 @@ sealed interface ColorEvent {
 
     /** The server refused or failed a command; [brightness] is true when it was the brightness, not the colour. */
     data class Refused(val reason: String, val brightness: Boolean = false) : ColorEvent
+
+    /** The server did not take the passcode of Set: the sheet stays open to try again. */
+    data object WrongCode : ColorEvent
+
+    /** Set was taken by the server: the sheet closes. */
+    data object Committed : ColorEvent
 }
 
 /** Where the controller sends to: the sheet that is open now (it changes with a rotation). */
@@ -37,14 +43,17 @@ class ColorLightController(
     private val maxLevel: Int = 100,
     private val isShown: () -> Boolean = { true },
     private val onBrightness: (Int) -> Unit = {},
+    deviceBrightness: Int = initialBrightness,
+    initialValue: ColorValue? = null,
+    private val onValue: (ColorValue?) -> Unit = {},
     private val events: (ColorEvent) -> Unit
 ) {
     /** The brightness chosen on the slider, percent 1..100; every colour sent carries it. */
     var brightness = initialBrightness.coerceIn(1, 100)
         private set
 
-    /** The percent of the last level sent (or the one the sheet started with); a protected device sends on dismiss if it differs. */
-    private var levelSent = brightness
+    /** The percent of the last level sent (or the one the device had when the sheet opened); Set sends the brightness if it differs. */
+    private var levelSent = deviceBrightness.coerceIn(1, 100)
 
     private val level = LevelEditState(clock, scheduler) { pct -> sendLevel(pct) }.also { it.isProtected = protectedDevice }
 
@@ -60,9 +69,19 @@ class ColorLightController(
         sender?.send(value, final, brightness, if (final) colorOutcome(value) else null)
     }
 
-    fun onRgb(argb: Int) = session.onRgb(argb)
+    init {
+        session.restore(initialValue)
+    }
 
-    fun onKelvin(k: Int) = session.onKelvin(k)
+    fun onRgb(argb: Int) {
+        session.onRgb(argb)
+        if (protectedDevice) onValue(session.staged)
+    }
+
+    fun onKelvin(k: Int) {
+        session.onKelvin(k)
+        if (protectedDevice) onValue(session.staged)
+    }
 
     fun release() = session.release()
 
@@ -75,9 +94,39 @@ class ColorLightController(
     fun finish() {
         level.dragAbandoned()
         level.teardown()
-        // a protected device asks for its password once, with the final value
-        if (protectedDevice && brightness != levelSent) sendLevel(brightness)
+        // a protected device sends nothing here, only Set does; the session drops what was staged
         session.finish()
+    }
+
+    /** What an explicit Set sends: the staged colour (null: none chosen) and the brightness, which [brightnessChanged] says to send. */
+    data class Commit(val value: ColorValue?, val brightness: Int, val brightnessChanged: Boolean) {
+        val isEmpty get() = value == null && !brightnessChanged
+    }
+
+    fun commit() = Commit(session.staged, brightness, brightness != levelSent)
+
+    /**
+     * The result of a Set: the server took everything (the sheet closes, and the page announces it), refused it (the
+     * sheet shows why) or did not accept the passcode (the sheet stays open for another try).
+     */
+    fun setOutcome(commit: Commit): ColorOutcome = object : ColorOutcome {
+        override fun onResult(ok: Boolean, reason: String): Boolean = result(ok, reason, false)
+
+        override fun onLevelResult(ok: Boolean, reason: String): Boolean = result(ok, reason, true)
+
+        override fun onWrongCode(): Boolean {
+            if (!isShown()) return false
+            events(ColorEvent.WrongCode)
+            return true
+        }
+
+        private fun result(ok: Boolean, reason: String, level: Boolean): Boolean {
+            if (!ok) return post(false, reason, level)
+            if (commit.brightnessChanged) levelSent = commit.brightness
+            if (isShown()) events(ColorEvent.Committed)
+            // the page announces it: the sheet closes
+            return false
+        }
     }
 
     /** The finger is on the brightness slider. */

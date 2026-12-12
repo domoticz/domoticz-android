@@ -58,6 +58,42 @@ class ColorCommands(
     }
 
     /**
+     * The explicit Set of a protected device: the staged colour [value] (null: none) and, when [brightnessChanged], the
+     * [brightness] (percent), all with the one [password] that was asked for, so there is no second prompt. A colour
+     * that carries the brightness (RGB, as JSON or hue) is the only command; a kelvin one, or no colour, is followed by
+     * the level. [outcome] gets one result: the first failure, a wrong code, or the success of the last command.
+     */
+    fun sendAuthorized(
+        device: DevicesInfo, value: ColorValue?, brightness: Int, brightnessChanged: Boolean, password: String, outcome: ColorOutcome
+    ) {
+        val raw = ColorSendPlan.rawLevel(brightness, device.maxDimLevel)
+        val setLevel = {
+            level(device, raw, password, object : ColorOutcome {
+                override fun onResult(ok: Boolean, reason: String): Boolean = outcome.onLevelResult(ok, reason)
+
+                override fun onWrongCode(): Boolean = outcome.onWrongCode()
+            })
+        }
+        val plan = ColorSendPlan.setPlan(value, brightnessChanged)
+        if (value == null) {
+            if (plan.sendLevel) setLevel() else outcome.onResult(true, "")
+            return
+        }
+        val levelAfter = plan.sendLevel
+        sendNow(device, value, password, true, brightness, object : ColorOutcome {
+            override fun onResult(ok: Boolean, reason: String): Boolean {
+                if (ok && levelAfter) {
+                    setLevel()
+                    return true
+                }
+                return outcome.onResult(ok, reason)
+            }
+
+            override fun onWrongCode(): Boolean = outcome.onWrongCode()
+        })
+    }
+
+    /**
      * Sets the dim level [raw] (on the device's own scale) of [device], the way the cards do (switches, dim level). A
      * protected device asks for its password when [password] is null. A refusal or an error puts the old state back and
      * is reported to [outcome] first; a success refreshes the device and is announced when nobody showed it.
@@ -73,7 +109,7 @@ class ColorCommands(
                 override fun onReceiveResult(result: String) {
                     if (result.contains("WRONG CODE")) {
                         sync()?.revertDevice(device.idx)
-                        message(R.string.security_wrong_code)
+                        if (outcome?.onWrongCode() != true) message(R.string.security_wrong_code)
                     } else if (!SwitchResponse.isOk(result)) {
                         refused(device, result, outcome, true)
                     } else {
@@ -116,7 +152,7 @@ class ColorCommands(
                 override fun onReceiveResult(result: String) {
                     if (result.contains("WRONG CODE")) {
                         sync()?.revertDevice(device.idx)
-                        message(R.string.security_wrong_code)
+                        if (outcome?.onWrongCode() != true) message(R.string.security_wrong_code)
                     } else if (!SwitchResponse.isOk(result)) {
                         refused(device, result, outcome)
                     } else {
@@ -176,7 +212,7 @@ class ColorCommands(
                 if (result.contains("WRONG CODE")) {
                     if (final) {
                         sync()?.revertDevice(device.idx)
-                        message(R.string.security_wrong_code)
+                        if (outcome?.onWrongCode() != true) message(R.string.security_wrong_code)
                     }
                 } else if (final) {
                     if (SwitchResponse.isOk(result)) {

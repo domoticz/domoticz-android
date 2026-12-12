@@ -11,8 +11,8 @@ sealed interface ColorValue {
 
 /**
  * The sending rules of one open colour sheet. A device without a password sends live: a value goes out after a pause
- * ([SendDebouncer]). [finish] (the sheet is dismissed) sends the last value, only if it is not what went out already;
- * a protected device sends nothing live and asks for its password once, with that final value.
+ * ([SendDebouncer]). [finish] (the sheet is dismissed) sends the last value, only if it is not what went out already.
+ * A protected device sends nothing at all: it only stages the value, which [staged] gives to an explicit Set.
  * [release] (the finger left the palette or the slider) sends the chosen value as a final one, so the result can be
  * shown while the sheet is open. [send] gets the value and whether it is the final one (the page announces that one);
  * [refresh] asks the page for the real state of the device when the sheet closes after live values only. While
@@ -29,6 +29,14 @@ class ColorSession(
     private var current: ColorValue? = null
     private var lastSent: ColorValue? = null
     private var liveSinceFinal = false
+
+    /** The value the user chose last (staged on a protected device, which sends it with Set only). */
+    val staged: ColorValue? get() = current
+
+    /** Takes back a staged value after the sheet was rebuilt (nothing is sent for it). */
+    fun restore(value: ColorValue?) {
+        current = value
+    }
 
     private val kelvinLive = SendDebouncer(clock, scheduler) { live(ColorValue.Kelvin(it)) }
     private val rgbLive = SendDebouncer(clock, scheduler) { live(ColorValue.Rgb(it)) }
@@ -103,6 +111,8 @@ class ColorSession(
      * were never followed by a final one make the page refresh the device instead.
      */
     fun finish() {
+        // a protected device sends only with Set; dismissing drops what was staged
+        if (protectedDevice) return
         kelvinLive.cancel()
         rgbLive.cancel()
         val value = finalValue(current, lastSent)
