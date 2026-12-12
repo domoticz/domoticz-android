@@ -332,6 +332,11 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         addDebugText("onSceneClick");
         addDebugText("Set " + idx + " to " + action);
         final SceneInfo clickedScene = getScene(idx);
+        if (clickedScene == null) {
+            // the list changed under the tap: reload instead of failing
+            refreshFragment();
+            return;
+        }
         if (clickedScene.isProtected()) {
             PasswordDialog passwordDialog = new PasswordDialog(
                     getActivity(), StaticHelper.getDomoticz(mContext));

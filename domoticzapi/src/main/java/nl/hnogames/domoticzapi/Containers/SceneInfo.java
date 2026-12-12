@@ -35,7 +35,7 @@ public class SceneInfo implements Comparable, Serializable {
             favorite = row.getInt("Favorite");
         if (row.has("Description")) Description = row.getString("Description");
 
-        isProtected = row.getBoolean("Protected");
+        isProtected = row.optBoolean("Protected", false);
         if (row.has("HardwareID"))
             hardwareID = row.getInt("HardwareID");
         if (row.has("LastUpdate"))
@@ -144,7 +144,7 @@ public class SceneInfo implements Comparable, Serializable {
     }
 
     public boolean hasTimers() {
-        return timers;
+        return timers != null && timers;
     }
 
     public String getType() {

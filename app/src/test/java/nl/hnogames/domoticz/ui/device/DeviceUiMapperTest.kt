@@ -4,7 +4,9 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.device
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.mapper
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.scene
+import nl.hnogames.domoticzapi.Containers.SceneInfo
 import nl.hnogames.domoticzapi.DomoticzIcons
+import org.json.JSONObject
 import nl.hnogames.domoticzapi.R as ApiR
 import nl.hnogames.domoticz.ui.device.card.TileSpan
 import org.junit.Assert.assertEquals
@@ -461,6 +463,15 @@ class DeviceUiMapperTest {
         assertEquals(DeviceFamily.SCENE, scene.family)
         assertEquals(listOf<DeviceControl>(DeviceControl.Activate), scene.controls)
         assertEquals(DeviceKey(KeySource.SCENE, 8), scene.key)
+    }
+
+    @Test
+    fun aSceneWithoutTimersAndProtectedStillMapsToAModel() {
+        val info = SceneInfo(JSONObject("{\"idx\":\"4\",\"Name\":\"Kitchen\",\"Type\":\"Group\",\"Status\":\"On\"}"))
+        val model = m.fromScene(info)
+        assertEquals(DeviceFamily.GROUP, model.family)
+        assertFalse(model.isProtected)
+        assertFalse(model.hasTimers)
     }
 
     @Test
