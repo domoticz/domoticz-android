@@ -13,22 +13,27 @@ sealed interface ColorValue {
  * The sending rules of one open colour sheet. A device without a password sends live: a value goes out after a pause
  * ([SendDebouncer]). [finish] (the sheet is dismissed) sends the last value, only if it is not what went out already;
  * a protected device sends nothing live and asks for its password once, with that final value.
- * [send] gets the value and whether it is the final one (the page announces that one).
+ * [release] (the finger left the palette or the slider) sends the chosen value as a final one, so the result can be
+ * shown while the sheet is open. [send] gets the value and whether it is the final one (the page announces that one);
+ * [refresh] asks the page for the real state of the device when the sheet closes after live values only.
  */
 class ColorSession(
     private val protectedDevice: Boolean,
     clock: () -> Long,
     scheduler: DebounceScheduler,
+    private val refresh: () -> Unit = {},
     private val send: (ColorValue, Boolean) -> Unit
 ) {
     private var current: ColorValue? = null
     private var lastSent: ColorValue? = null
+    private var liveSinceFinal = false
 
     private val kelvinLive = SendDebouncer(clock, scheduler) { live(ColorValue.Kelvin(it)) }
     private val rgbLive = SendDebouncer(clock, scheduler) { live(ColorValue.Rgb(it)) }
 
     private fun live(value: ColorValue) {
         lastSent = value
+        liveSinceFinal = true
         send(value, false)
     }
 
@@ -50,16 +55,43 @@ class ColorSession(
         rgbLive.flush()
     }
 
-    /** The sheet was dismissed: the last value goes out once more only when it did not go out yet. */
-    fun finish() {
+    /**
+     * The finger left the palette or the slider: the chosen value goes out now as the final one. Nothing for a
+     * protected device, which sends once (with its password) when the sheet is dismissed.
+     */
+    fun release() {
+        if (protectedDevice) return
+        val value = current ?: return
         kelvinLive.cancel()
         rgbLive.cancel()
-        val value = finalValue(current, lastSent) ?: return
         lastSent = value
+        liveSinceFinal = false
         send(value, true)
     }
 
+    /**
+     * The sheet was dismissed: the last value goes out once more only when it did not go out yet. Live values that
+     * were never followed by a final one make the page refresh the device instead.
+     */
+    fun finish() {
+        kelvinLive.cancel()
+        rgbLive.cancel()
+        val value = finalValue(current, lastSent)
+        val refreshOnly = shouldRefreshOnDismiss(liveSinceFinal, value != null)
+        liveSinceFinal = false
+        if (value != null) {
+            lastSent = value
+            send(value, true)
+        } else if (refreshOnly) {
+            refresh()
+        }
+    }
+
     companion object {
+        /** Whether closing the sheet refreshes the device: live values went out and no final value follows (a final one refreshes itself). */
+        @JvmStatic
+        fun shouldRefreshOnDismiss(liveSinceFinal: Boolean, finalPending: Boolean): Boolean = liveSinceFinal && !finalPending
+
         /** The value to send on dismiss: the last one chosen, unless nothing was chosen or it was sent already. */
         @JvmStatic
         fun finalValue(current: ColorValue?, lastSent: ColorValue?): ColorValue? = current?.takeIf { it != lastSent }

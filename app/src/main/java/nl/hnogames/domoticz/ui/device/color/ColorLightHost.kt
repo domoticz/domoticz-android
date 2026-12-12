@@ -8,4 +8,7 @@ interface ColorLightHost {
     fun colorLightDevice(idx: Int): DevicesInfo?
 
     fun colorCommands(): ColorCommands
+
+    /** The card list of the page, which shows a colour ahead of the answer and refreshes one device; null before it exists. */
+    fun colorSync(): ColorDeviceSync?
 }

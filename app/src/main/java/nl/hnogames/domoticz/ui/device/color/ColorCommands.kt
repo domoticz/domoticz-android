@@ -7,6 +7,7 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.speech.SwitchResponse
 import nl.hnogames.domoticz.ui.PasswordDialog
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
@@ -17,15 +18,15 @@ import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 /**
  * The colour commands of a device page (a kelvin or an RGB colour, the night and full light), shared by the pages that
  * show device cards. The page supplies what is its own: [anchor] and [activity] for the messages, [currentUser] for the
- * rights check, [onSent] for a final command the server took (the page refreshes), [onFailed] for an error and
- * [onNoRights] for a user without rights.
+ * rights check, [sync] to show a colour ahead of the answer and to refresh the one device afterwards (not the whole
+ * list), [onFailed] for an error and [onNoRights] for a user without rights.
  */
 class ColorCommands(
     private val context: Context,
     private val anchor: () -> View?,
     private val activity: () -> Activity?,
     private val currentUser: () -> UserInfo?,
-    private val onSent: (String) -> Unit,
+    private val sync: () -> ColorDeviceSync?,
     private val onFailed: (Exception) -> Unit,
     private val onNoRights: () -> Unit
 ) {
@@ -42,59 +43,97 @@ class ColorCommands(
 
     /**
      * Sends [value] to [device]. A live value ([final] false) goes out silently; the final one is announced and asks for
-     * the password of a protected device (which has no live values).
+     * the password of a protected device (which has no live values). The card and the Details sheet show the colour
+     * at once; a final command that the server took refreshes the device, one it refused puts the old state back
+     * and is reported to [outcome] (the page shows it when the sheet is gone).
      */
-    fun send(device: DevicesInfo, value: ColorValue, final: Boolean) {
+    fun send(device: DevicesInfo, value: ColorValue, final: Boolean, outcome: ColorOutcome? = null) {
         if (final && device.isProtected) {
-            withPassword { password -> sendNow(device, value, password, true) }
+            withPassword { password -> sendNow(device, value, password, true, outcome) }
         } else {
-            sendNow(device, value, null, final)
+            sendNow(device, value, null, final, outcome)
         }
     }
 
-    fun night(device: DevicesInfo) = light(device, DomoticzValues.Json.Url.Set.NIGHTLIGHT, R.string.switch_night)
+    fun night(device: DevicesInfo, outcome: ColorOutcome? = null) =
+        light(device, DomoticzValues.Json.Url.Set.NIGHTLIGHT, R.string.switch_night, outcome)
 
-    fun full(device: DevicesInfo) = light(device, DomoticzValues.Json.Url.Set.FULLLIGHT, R.string.switch_full)
+    fun full(device: DevicesInfo, outcome: ColorOutcome? = null) =
+        light(device, DomoticzValues.Json.Url.Set.FULLLIGHT, R.string.switch_full, outcome)
 
-    private fun light(device: DevicesInfo, jsonUrl: Int, label: Int) {
+    private fun light(device: DevicesInfo, jsonUrl: Int, label: Int, outcome: ColorOutcome?) {
         if (device.isProtected) {
-            withPassword { password -> sendLight(device, jsonUrl, label, password) }
+            withPassword { password -> sendLight(device, jsonUrl, label, password, outcome) }
         } else {
-            sendLight(device, jsonUrl, label, null)
+            sendLight(device, jsonUrl, label, null, outcome)
         }
     }
 
-    private fun sendLight(device: DevicesInfo, jsonUrl: Int, label: Int, password: String?) {
+    private fun sendLight(device: DevicesInfo, jsonUrl: Int, label: Int, password: String?, outcome: ColorOutcome?) {
+        sync()?.previewColor(device.idx, null)
         StaticHelper.getDomoticz(context).setAction(
             device.idx, jsonUrl, DomoticzValues.Device.Switch.Action.ON, 0, password,
             object : setCommandReceiver {
                 override fun onReceiveResult(result: String) {
-                    if (result.contains("WRONG CODE")) message(R.string.security_wrong_code)
-                    else announce(context.getString(label) + ": " + device.name)
+                    if (result.contains("WRONG CODE")) {
+                        sync()?.revertDevice(device.idx)
+                        message(R.string.security_wrong_code)
+                    } else if (!SwitchResponse.isOk(result)) {
+                        refused(device, result, outcome)
+                    } else {
+                        sync()?.refreshDevice(device.idx)
+                        if (outcome == null || !outcome.onResult(true, "")) announce(context.getString(label) + ": " + device.name)
+                    }
                 }
 
-                override fun onError(error: Exception) = failed(password)
+                override fun onError(error: Exception) {
+                    sync()?.revertDevice(device.idx)
+                    failed(password)
+                }
             })
     }
 
-    private fun sendNow(device: DevicesInfo, value: ColorValue, password: String?, final: Boolean) {
+    /** The server answered, but not with OK: the old state is back and the reason goes to the open sheet, else to the page. */
+    private fun refused(device: DevicesInfo, result: String, outcome: ColorOutcome?) {
+        sync()?.revertDevice(device.idx)
+        val reason = SwitchResponse.reason(result)
+        if (outcome == null || !outcome.onResult(false, reason)) {
+            if (reason.isEmpty()) message(R.string.error_color)
+            else UsefulBits.showSnackbar(context, anchor(), context.getString(R.string.error_color_reason, reason), Snackbar.LENGTH_SHORT)
+        }
+    }
+
+    private fun sendNow(device: DevicesInfo, value: ColorValue, password: String?, final: Boolean, outcome: ColorOutcome?) {
         val receiver = object : setCommandReceiver {
             override fun onReceiveResult(result: String) {
                 if (result.contains("WRONG CODE")) {
-                    if (final) message(R.string.security_wrong_code)
+                    if (final) {
+                        sync()?.revertDevice(device.idx)
+                        message(R.string.security_wrong_code)
+                    }
                 } else if (final) {
-                    announce(context.getString(R.string.color_set) + ": " + device.name, R.string.color_set)
-                    onSent(result)
+                    if (SwitchResponse.isOk(result)) {
+                        sync()?.refreshDevice(device.idx)
+                        if (outcome == null || !outcome.onResult(true, "")) {
+                            announce(context.getString(R.string.color_set) + ": " + device.name, R.string.color_set)
+                        }
+                    } else {
+                        refused(device, result, outcome)
+                    }
                 }
             }
 
             override fun onError(error: Exception) {
                 if (final) {
-                    failed(password)
-                    onFailed(error)
+                    sync()?.revertDevice(device.idx)
+                    if (outcome == null || !outcome.onResult(false, "")) {
+                        failed(password)
+                        onFailed(error)
+                    }
                 }
             }
         }
+        sync()?.previewColor(device.idx, if (value is ColorValue.Rgb && value.argb != WHITE) value.argb else null)
         val domoticz = StaticHelper.getDomoticz(context)
         when (value) {
             is ColorValue.Kelvin -> domoticz.setAction(

@@ -57,6 +57,7 @@ import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardEvent;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
+import nl.hnogames.domoticz.ui.device.color.ColorDeviceSync;
 import nl.hnogames.domoticz.ui.device.card.Density;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
 import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
@@ -68,6 +69,7 @@ import nl.hnogames.domoticz.ui.device.spark.SparkLoader;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
+import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 /**
@@ -86,7 +88,7 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
  * ids through.
  */
 public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
-        implements ItemMoveAdapter, DeviceCardDispatcher.OptimisticSink, AdVisibility, TileSpanSource {
+        implements ItemMoveAdapter, DeviceCardDispatcher.OptimisticSink, AdVisibility, TileSpanSource, ColorDeviceSync {
     private static final String TAG = DeviceCardListAdapter.class.getSimpleName();
     /** View type of a device card (a grid tile); must differ from {@link AdSlot#VIEW_TYPE_AD_TILE}. */
     static final int VIEW_TYPE_CARD_TILE = 2;
@@ -341,6 +343,84 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         else
             rebind(key, PAYLOAD_STATE);
         notifyDetail(key);
+    }
+
+    /**
+     * Shows a colour that was just sent on the card and in the open Details sheet, before the answer. Only the card
+     * model changes, never the device, so {@link #revertDevice} (or the refresh) puts the real state back.
+     */
+    @Override
+    public void previewColor(int idx, Integer argb) {
+        DeviceKey key = new DeviceKey(KeySource.DEVICE, idx);
+        DeviceUiModel model = models.get(key);
+        if (model == null)
+            return;
+        DeviceUiModel updated = DeviceCardModels.withColor(model, argb);
+        if (updated == model)
+            return;
+        models.put(key, updated);
+        rebind(key, PAYLOAD_STATE);
+        notifyDetail(key);
+    }
+
+    @Override
+    public void revertDevice(int idx) {
+        DevicesInfo device = colorLightDevice(idx);
+        if (device != null)
+            updateDevice(device);
+    }
+
+    /**
+     * Fetches the one device from the server (not the list) and shows what it reports. The fetched object replaces the
+     * old one in the list, so the next map of that device (a repeated updateDevice) shows the same state. A failed
+     * fetch puts the held state back.
+     */
+    @Override
+    public void refreshDevice(final int idx) {
+        if (destroyed)
+            return;
+        StaticHelper.getDomoticz(context).getDevice(new DevicesReceiver() {
+            @Override
+            public void onReceiveDevices(ArrayList<DevicesInfo> devices) {
+            }
+
+            @Override
+            public void onReceiveDevice(DevicesInfo fresh) {
+                if (destroyed)
+                    return;
+                if (fresh == null) {
+                    revertDevice(idx);
+                    return;
+                }
+                replaceDevice(fresh);
+                updateDevice(fresh);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                revertDevice(idx);
+            }
+        }, idx, false);
+    }
+
+    /** Puts {@code fresh} in the place of the device with the same key, in the list and in the shown list. */
+    private void replaceDevice(DevicesInfo fresh) {
+        DeviceKey key = DeviceCardModels.keyOf(fresh);
+        replaceIn(data, key, fresh);
+        if (filteredData != data)
+            replaceIn(filteredData, key, fresh);
+    }
+
+    private static void replaceIn(ArrayList<DevicesInfo> list, DeviceKey key, DevicesInfo fresh) {
+        if (list == null)
+            return;
+        for (int i = 0; i < list.size(); i++) {
+            DevicesInfo item = list.get(i);
+            if (!AdSlot.isAd(item.getIdx()) && DeviceCardModels.keyOf(item).equals(key)) {
+                list.set(i, fresh);
+                return;
+            }
+        }
     }
 
     /** Hands the current value of a device with a sparkline to the loader, which appends it to the series; no fetch. */

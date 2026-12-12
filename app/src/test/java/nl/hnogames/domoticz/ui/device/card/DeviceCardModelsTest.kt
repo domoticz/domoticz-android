@@ -202,4 +202,40 @@ class DeviceCardModelsTest {
         assertEquals(3, (chosen.controls.single() as DeviceControl.Selector).selectedIndex)
         assertSame(d, DeviceCardModels.optimistic(d, DeviceCommand(DeviceCommand.Kind.BLIND, 1, 35)))
     }
+
+    private fun lamp(level: Int = 40) =
+        m.fromDevice(device(subType = "RGB", switchTypeVal = 7) { put("LevelInt", level); put("MaxDimLevel", 100) })
+
+    @Test
+    fun withColorSetsTheColourOnTheModelAndTheSwatchAndKeepsTheRest() {
+        val before = lamp()
+        val after = DeviceCardModels.withColor(before, 0xFF336699.toInt())
+        assertEquals(0xFF336699.toInt(), after.lampColor)
+        assertEquals(DeviceControl.ColorSwatch(0xFF336699.toInt()), after.controls.filterIsInstance<DeviceControl.ColorSwatch>().single())
+        assertEquals(before.copy(lampColor = after.lampColor, controls = after.controls), after)
+        assertEquals(before.controls.first(), after.controls.first())
+        assertEquals(before.level, after.level)
+        assertEquals(before.cellState, after.cellState)
+    }
+
+    @Test
+    fun withColorNullClearsTheColour() {
+        val coloured = DeviceCardModels.withColor(lamp(), 0xFF336699.toInt())
+        val white = DeviceCardModels.withColor(coloured, null)
+        assertNull(white.lampColor)
+        assertEquals(DeviceControl.ColorSwatch(null), white.controls.filterIsInstance<DeviceControl.ColorSwatch>().single())
+    }
+
+    @Test
+    fun withColorAndALevelMovesTheLevelToo() {
+        val after = DeviceCardModels.withColor(lamp(40), 0xFF336699.toInt(), 70)
+        assertEquals(70, after.level!!.raw)
+        assertEquals(0xFF336699.toInt(), after.lampColor)
+    }
+
+    @Test
+    fun withColorLeavesADeviceWithoutASwatchAlone() {
+        val dim = dimmer()
+        assertSame(dim, DeviceCardModels.withColor(dim, 0xFF336699.toInt()))
+    }
 }

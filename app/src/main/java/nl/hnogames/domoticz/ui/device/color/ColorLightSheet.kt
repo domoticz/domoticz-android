@@ -1,21 +1,33 @@
 package nl.hnogames.domoticz.ui.device.color
 
+import android.annotation.SuppressLint
 import android.content.DialogInterface
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.slider.Slider
+import com.google.android.material.snackbar.Snackbar
 import com.skydoves.colorpickerview.ColorPickerView
 import com.skydoves.colorpickerview.listeners.ColorListener
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.card.DebounceScheduler
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
@@ -27,6 +39,10 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo
  */
 class ColorLightSheet : BottomSheetDialogFragment() {
     private var session: ColorSession? = null
+    /** The colour of the last value sent, for the swatch of the result row; null for white or a temperature. */
+    private var shownColor: Int? = null
+    /** Set while the sheet closes: the result of the last value is then shown by the page, not by a sheet that is going away. */
+    private var closing = false
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
@@ -50,21 +66,94 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         val idx = first.idx
         // the page is kept here, not asked again: the final value goes out while the sheet is being dismissed
         val lookup = { host.colorLightDevice(idx) }
-        session = ColorSession(first.isProtected, SystemClock::elapsedRealtime, mainScheduler) { value, final ->
-            lookup()?.let { commands.send(it, value, final) }
+        shownColor = DeviceJson.lampColor(DeviceJson.parse(first.jsonObject))
+        session = ColorSession(first.isProtected, SystemClock::elapsedRealtime, mainScheduler, { host.colorSync()?.refreshDevice(idx) }) { value, final ->
+            shownColor = (value as? ColorValue.Rgb)?.argb?.takeIf { it != ColorCommands.WHITE }
+            lookup()?.let { commands.send(it, value, final, if (final) outcome else null) }
         }
 
         val picker = view.findViewById<ColorPickerView>(R.id.color_picker)
         picker.isVisible = mode.hasPalette
         picker.setColorListener(ColorListener { color, fromUser -> if (fromUser) session?.onRgb(color) })
+        keepTouches(picker)
 
         view.findViewById<View>(R.id.color_kelvin_wrapper).isVisible = mode.hasKelvin
-        view.findViewById<Slider>(R.id.color_kelvin).addOnChangeListener { _, value, fromUser ->
+        val kelvin = view.findViewById<Slider>(R.id.color_kelvin)
+        kelvin.addOnChangeListener { _, value, fromUser ->
             if (fromUser) session?.onKelvin(value.toInt())
         }
+        kelvin.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {}
 
-        view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { lookup()?.let(commands::night) }
-        view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { lookup()?.let(commands::full) }
+            override fun onStopTrackingTouch(slider: Slider) {
+                session?.release()
+            }
+        })
+        keepTouches(kelvin)
+
+        view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { lookup()?.let { commands.night(it, outcome) } }
+        view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { lookup()?.let { commands.full(it, outcome) } }
+    }
+
+    /**
+     * The sheet drags, and so does the scroll view in it, on every vertical move: a drag on the palette moved the sheet
+     * and the palette got ACTION_CANCEL, so the selection stopped following the finger. While a finger is on the
+     * palette or the slider the sheet is not draggable and the parents do not intercept; the handle still drags.
+     * The end of the touch is a release: the chosen value goes out as the final one.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun keepTouches(target: View) {
+        target.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    behavior()?.isDraggable = false
+                }
+                MotionEvent.ACTION_UP -> {
+                    behavior()?.isDraggable = true
+                    // after the view took the event, so its last position is the chosen colour
+                    v.post { session?.release() }
+                }
+                MotionEvent.ACTION_CANCEL -> behavior()?.isDraggable = true
+            }
+            false
+        }
+    }
+
+    private fun behavior() = (dialog as? BottomSheetDialog)?.behavior
+
+    private val outcome = object : ColorOutcome {
+        override fun onResult(ok: Boolean, reason: String): Boolean {
+            val root = view?.takeUnless { closing } ?: return false
+            if (ok) {
+                confirm(root)
+            } else {
+                reject(root, reason)
+            }
+            return true
+        }
+    }
+
+    private fun confirm(root: View) {
+        root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP)
+        val dot = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setStroke(
+                (root.resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                MaterialColors.getColor(root, com.google.android.material.R.attr.colorOutline, Color.GRAY)
+            )
+            val color = shownColor
+            setColor(color?.or(OPAQUE) ?: MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurfaceContainerHighest, Color.LTGRAY))
+        }
+        root.findViewById<ImageView>(R.id.color_swatch).setImageDrawable(dot)
+        root.findViewById<TextView>(R.id.color_caption).setText(R.string.color_applied)
+        root.findViewById<View>(R.id.color_status).isVisible = true
+    }
+
+    private fun reject(root: View, reason: String) {
+        root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.KEYBOARD_TAP)
+        val text = if (reason.isEmpty()) getString(R.string.error_color) else getString(R.string.error_color_reason, reason)
+        Snackbar.make(root, text, Snackbar.LENGTH_LONG).show()
     }
 
     override fun onDestroyView() {
@@ -75,6 +164,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDismiss(dialog: DialogInterface) {
+        closing = true
         session?.finish()
         session = null
         super.onDismiss(dialog)
@@ -83,6 +173,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "ColorLightSheet"
         private const val ARG_IDX = "idx"
+        private const val OPAQUE = 0xFF000000.toInt()
 
         private val mainHandler = Handler(Looper.getMainLooper())
         private val mainScheduler = object : DebounceScheduler {

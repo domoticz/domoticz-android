@@ -108,4 +108,55 @@ class ColorSessionTest {
         s.flush()
         assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Kelvin(10) to false), sent)
     }
+
+    private var refreshed = 0
+
+    private fun sessionWithRefresh() =
+        ColorSession(false, { fake.now }, fake, { refreshed++ }) { v, final -> sent += v to final }
+
+    @Test
+    fun releaseSendsTheChosenValueAsFinalAndDismissSendsNothingMore() {
+        val s = sessionWithRefresh()
+        s.onRgb(0xFF112233.toInt())
+        s.release()
+        assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Rgb(0xFF112233.toInt()) to true), sent)
+        fake.advance(5000)
+        s.finish()
+        assertEquals(1, sent.size)
+        assertEquals(0, refreshed)
+    }
+
+    @Test
+    fun releaseWithoutAChoiceOrOnAProtectedDeviceSendsNothing() {
+        session().release()
+        val p = session(protectedDevice = true)
+        p.onKelvin(30)
+        p.release()
+        assertEquals(emptyList<Any>(), sent)
+    }
+
+    @Test
+    fun dismissAfterLiveValuesOnlyRefreshes() {
+        val s = sessionWithRefresh()
+        s.onKelvin(30)
+        fake.advance(5000)
+        assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Kelvin(30) to false), sent)
+        s.finish()
+        assertEquals(1, sent.size)
+        assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun dismissWithoutAnyChangeDoesNotRefresh() {
+        val s = sessionWithRefresh()
+        s.finish()
+        assertEquals(0, refreshed)
+    }
+
+    @Test
+    fun refreshOnDismissDecision() {
+        assertEquals(true, ColorSession.shouldRefreshOnDismiss(liveSinceFinal = true, finalPending = false))
+        assertEquals(false, ColorSession.shouldRefreshOnDismiss(liveSinceFinal = true, finalPending = true))
+        assertEquals(false, ColorSession.shouldRefreshOnDismiss(liveSinceFinal = false, finalPending = false))
+    }
 }

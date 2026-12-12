@@ -123,6 +123,22 @@ object DeviceCardModels {
         return withOn(updated, clamped > 0).copy(status = updated.status)
     }
 
+    /**
+     * [model] showing the lamp colour [argb] (null for white or a colour temperature, which have no colour to show),
+     * on the card and on the swatch control of the Details sheet. A [level] also moves the level like [withLevel]. The
+     * same model for a device without a colour swatch (a plain dimmer, a sensor).
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun withColor(model: DeviceUiModel, argb: Int?, level: Int? = null): DeviceUiModel {
+        if (model.controls.none { it is DeviceControl.ColorSwatch }) return model
+        val colored = model.copy(
+            lampColor = argb,
+            controls = model.controls.map { if (it is DeviceControl.ColorSwatch) DeviceControl.ColorSwatch(argb) else it }
+        )
+        return if (level != null) withLevel(colored, level) else colored
+    }
+
     /** [model] with the option of the real Domoticz [level] selected; the same model when it has no such option. */
     @JvmStatic
     fun withSelectorLevel(model: DeviceUiModel, level: Int): DeviceUiModel {

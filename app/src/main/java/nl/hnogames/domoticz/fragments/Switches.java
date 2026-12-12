@@ -35,6 +35,7 @@ import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
 import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
 import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.ui.device.color.ColorCommands;
+import nl.hnogames.domoticz.ui.device.color.ColorDeviceSync;
 import nl.hnogames.domoticz.ui.device.color.ColorLightHost;
 import nl.hnogames.domoticz.ui.device.color.ColorLightSheet;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
@@ -395,6 +396,11 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         return adapter == null ? null : adapter.colorLightDevice(idx);
     }
 
+    @Override
+    public ColorDeviceSync colorSync() {
+        return adapter;
+    }
+
     private ColorCommands colorCommands;
 
     /** The colour commands of the colour sheet, shared with the other device pages. */
@@ -403,10 +409,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         if (colorCommands == null) {
             colorCommands = new ColorCommands(mContext, () -> frameLayout, this::getActivity,
                     () -> getCurrentUser(mContext, StaticHelper.getDomoticz(mContext)),
-                    result -> {
-                        getSwitchesData();
-                        return kotlin.Unit.INSTANCE;
-                    },
+                    () -> adapter,
                     error -> {
                         errorHandling(error);
                         return kotlin.Unit.INSTANCE;
