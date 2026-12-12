@@ -257,6 +257,19 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     }
 
     private void processDevices(ArrayList<DevicesInfo> devicesInfos) {
+        try {
+            processDevicesInner(devicesInfos);
+        } catch (Exception ex) {
+            Log.e("Devices", "processDevices failed", ex);
+            busy = false;
+            if (mSwipeRefreshLayout != null)
+                mSwipeRefreshLayout.setRefreshing(false);
+            if (getView() != null)
+                super.showSpinner(false);
+        }
+    }
+
+    private void processDevicesInner(ArrayList<DevicesInfo> devicesInfos) {
         extendedStatusSwitches = new ArrayList<>();
         for (DevicesInfo switchInfo : devicesInfos) {
             successHandling(switchInfo.toString(), false);
@@ -275,6 +288,8 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             if (mSwipeRefreshLayout != null)
                 mSwipeRefreshLayout.setRefreshing(false);
             super.showSpinner(false);
+            if (stale && getView() != null)
+                processDashboard();
         } else {
             final ArrayList<DevicesInfo> supportedSwitches = new ArrayList<>();
             final List<Integer> appSupportedSwitchesValues = StaticHelper.getDomoticz(mContext).getSupportedSwitchesValues();
@@ -285,7 +300,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 int switchTypeVal = mExtendedStatusInfo.getSwitchTypeVal();
                 String switchType = mExtendedStatusInfo.getSwitchType();
 
-                if (!name.startsWith(Domoticz.HIDDEN_CHARACTER) &&
+                if ((name == null || !name.startsWith(Domoticz.HIDDEN_CHARACTER)) &&
                         (appSupportedSwitchesValues.contains(switchTypeVal) && appSupportedSwitchesNames.contains(switchType)) ||
                         UsefulBits.isEmpty(switchType)) {
                     if (UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) {
@@ -351,6 +366,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
     // add dynamic list view
     private void createListView(ArrayList<DevicesInfo> switches) {
+        busy = false; // clear on every exit path, even when the view is gone
         if (switches == null)
             return;
         if (getView() != null) {
@@ -394,7 +410,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             }
 
             this.Filter(filter);
-            busy = false;
             super.showSpinner(false);
             // a favourite changed on another screen while this fetch ran: its answer may predate the change
             if (stale && getView() != null)

@@ -223,6 +223,19 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
     }
 
     private void processDevices(ArrayList<DevicesInfo> devicesInfos) {
+        try {
+            processDevicesInner(devicesInfos);
+        } catch (Exception ex) {
+            Log.e("Devices", "processDevices failed", ex);
+            busy = false;
+            if (mSwipeRefreshLayout != null)
+                mSwipeRefreshLayout.setRefreshing(false);
+            if (getView() != null)
+                super.showSpinner(false);
+        }
+    }
+
+    private void processDevicesInner(ArrayList<DevicesInfo> devicesInfos) {
         extendedStatusSwitches = new ArrayList<>();
         for (DevicesInfo switchInfo : devicesInfos) {
             successHandling(switchInfo.toString(), false);
@@ -250,7 +263,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                 int switchTypeVal = mExtendedStatusInfo.getSwitchTypeVal();
                 String switchType = mExtendedStatusInfo.getSwitchType();
 
-                if (!name.startsWith(Domoticz.HIDDEN_CHARACTER) &&
+                if ((name == null || !name.startsWith(Domoticz.HIDDEN_CHARACTER)) &&
                         (appSupportedSwitchesValues.contains(switchTypeVal) && appSupportedSwitchesNames.contains(switchType)) ||
                         UsefulBits.isEmpty(switchType)) {
                     if (UsefulBits.isEmpty(super.getSort()) || super.getSort().equals(mContext.getString(R.string.filterOn_all))) {
@@ -300,6 +313,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
 
     // add dynamic list view
     private void createListView(ArrayList<DevicesInfo> switches) {
+        busy = false; // clear on every exit path, even when the view is gone
         if (switches == null)
             return;
         if (getView() != null) {
@@ -342,7 +356,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             }
 
             this.Filter(filter);
-            busy = false;
             super.showSpinner(false);
         }
     }

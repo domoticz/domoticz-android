@@ -277,7 +277,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 }
 
                 this.Filter(filter);
-                busy = false;
             } catch (Exception ex) {
                 errorHandling(ex);
             }
