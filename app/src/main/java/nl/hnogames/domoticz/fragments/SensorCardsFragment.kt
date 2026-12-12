@@ -351,12 +351,6 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
         CameraUtil.ProcessImage(ctx, device.cameraIdx, name)
     }
 
-    /** A long press is the Details sheet, as on every tile. */
-    override fun onItemLongClicked(device: DevicesInfo): Boolean {
-        onDetailsRequested(device)
-        return true
-    }
-
     override fun onItemClicked(v: View?, position: Int) {
         // the card handles its own tap (see DeviceCardActions)
     }

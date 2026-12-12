@@ -11,9 +11,6 @@ object DetailSectionBinders {
     private val notifications =
         RowBinder(R.string.button_status_notifications, DeviceMenu.iconRes(DeviceMenuItem.NOTIFICATIONS, false), DetailIntent.Notifications)
 
-    /** Opens the legacy device info dialog, which keeps the Night and Full buttons. */
-    private val info = RowBinder(R.string.detail_device_info, DeviceMenu.iconRes(DeviceMenuItem.INFO, false), DetailIntent.Info)
-
     /** The binder for [section]. */
     @JvmStatic
     fun forSection(section: DetailSection): DetailSectionBinder? = when (section) {
@@ -23,7 +20,6 @@ object DetailSectionBinders {
         DetailSection.LOG -> log
         DetailSection.TIMERS -> timers
         DetailSection.NOTIFICATIONS -> notifications
-        DetailSection.INFO -> info
         DetailSection.LEVEL_SLIDER -> LevelSliderBinder
         DetailSection.SETPOINT -> SetpointBinder
         DetailSection.MODE -> ModeSelectorBinder

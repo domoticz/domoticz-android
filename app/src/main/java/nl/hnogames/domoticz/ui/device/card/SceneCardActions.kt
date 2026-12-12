@@ -23,7 +23,7 @@ sealed interface SceneCardEvent {
  */
 data class SceneCommand(val kind: Kind, val idx: Int = 0, val flag: Boolean = false) {
     /** [DETAILS] opens the detail sheet. */
-    enum class Kind { NONE, SCENE_CLICK, INFO, LOG, TIMERS, LIKE, DETAILS }
+    enum class Kind { NONE, SCENE_CLICK, LOG, TIMERS, LIKE, DETAILS }
 
     companion object {
         val NONE = SceneCommand(Kind.NONE)

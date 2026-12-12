@@ -33,18 +33,14 @@ public interface switchesClickListener {
 
     void onItemClicked(View v, int position);
 
-    boolean onItemLongClicked(DevicesInfo device);
-
     void onCameraFullScreenClick(DevicesInfo device, String name);
 
     void OnModeChanged(DevicesInfo utility, int id, String mode);
 
     /**
-     * The details of a device were asked for (the device detail sheet). A page without a sheet shows the info dialog.
+     * The details of a device were asked for (the device detail sheet).
      */
-    default void onDetailsRequested(DevicesInfo device) {
-        onItemLongClicked(device);
-    }
+    void onDetailsRequested(DevicesInfo device);
 
     /**
      * A setpoint was chosen in the detail sheet; {@code evohome} is true for an evohome zone. Does nothing by default.

@@ -64,9 +64,6 @@ public class DeviceCardDispatcher {
             case EVOHOME_STATE:
                 listener.onStateButtonClick(device, R.array.evohome_state_names, EvohomeModes.ACTIONS);
                 break;
-            case INFO:
-                listener.onItemLongClicked(device);
-                break;
             case LOG:
                 listener.onLogButtonClick(device);
                 break;

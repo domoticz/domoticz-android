@@ -558,9 +558,7 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Kytkimet</string>
-    <string name="txt_notAvailable">N/A</string>
     <string name="idx">IDX</string>
-    <string name="placeholder_value">255</string>
     <string name="color_set">Väriksi määritetty</string>
     <string name="state_set">Tilaksi määritetty</string>
     <string name="error_favorite">Suosikkia ei voitu asettaa</string>

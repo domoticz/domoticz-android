@@ -18,9 +18,9 @@ class DetailSectionsTest {
     private fun of(model: DeviceUiModel) = DetailSections.of(model)
 
     @Test
-    fun toggleShowsSwitchLogAndInfo() {
+    fun toggleShowsSwitchValuesAndLog() {
         val l = of(F.toggle())
-        assertEquals(listOf(HEADER, CONTROLS, LOG, INFO), l.sections)
+        assertEquals(listOf(HEADER, CONTROLS, VALUES, LOG), l.sections)
         assertTrue(l.controls.single() is DeviceControl.Switch)
     }
 
@@ -62,7 +62,7 @@ class DetailSectionsTest {
     @Test
     fun thermostatShowsSetpointModeAndGraph() {
         val l = of(F.thermostat(modes = true))
-        assertEquals(listOf(HEADER, SETPOINT, MODE, GRAPH, LOG, INFO), l.sections)
+        assertEquals(listOf(HEADER, SETPOINT, MODE, VALUES, GRAPH, LOG), l.sections)
         assertTrue(l.setpointEditable)
         assertEquals(SparkKey(12, "temp"), l.graph)
         assertEquals(listOf("Off", "Heat"), l.modes!!.modes)
@@ -88,7 +88,7 @@ class DetailSectionsTest {
     @Test
     fun thermostatModeShowsOnlyModes() {
         val l = of(F.thermostatMode())
-        assertEquals(listOf(HEADER, MODE, LOG, INFO), l.sections)
+        assertEquals(listOf(HEADER, MODE, VALUES, LOG), l.sections)
     }
 
     @Test
@@ -118,7 +118,7 @@ class DetailSectionsTest {
     @Test
     fun sceneShowsActivateLogTimers() {
         val l = of(F.scene(timers = true))
-        assertEquals(listOf(HEADER, CONTROLS, VALUES, LOG, TIMERS, INFO), l.sections)
+        assertEquals(listOf(HEADER, CONTROLS, VALUES, LOG, TIMERS), l.sections)
         assertTrue(l.controls.single() == DeviceControl.Activate)
     }
 
@@ -134,7 +134,7 @@ class DetailSectionsTest {
         val base = F.toggle().copy(hasTimers = false, hasNotifications = false, cameraIdx = null)
         val none = of(base)
         assertFalse(TIMERS in none || NOTIFICATIONS in none || CAMERA in none)
-        assertEquals(listOf(HEADER, CONTROLS, CAMERA, LOG, TIMERS, NOTIFICATIONS, INFO), of(base.copy(hasTimers = true, hasNotifications = true, cameraIdx = 4)).sections)
+        assertEquals(listOf(HEADER, CONTROLS, VALUES, CAMERA, LOG, TIMERS, NOTIFICATIONS), of(base.copy(hasTimers = true, hasNotifications = true, cameraIdx = 4)).sections)
         assertTrue(TIMERS in of(base.copy(hasTimers = true)))
         assertTrue(NOTIFICATIONS in of(base.copy(hasNotifications = true)))
         assertTrue(CAMERA in of(base.copy(cameraIdx = 4)))
@@ -150,9 +150,9 @@ class DetailSectionsTest {
     }
 
     @Test
-    fun plainSwitchHasValuesOnlyWithLastUpdateOrBattery() {
+    fun plainSwitchAlwaysHasValuesForTheIdx() {
         val toggle = F.toggle()
-        assertFalse(VALUES in of(toggle))
+        assertTrue(VALUES in of(toggle))
         assertTrue(VALUES in of(toggle.copy(meta = toggle.meta.copy(lastUpdateMillis = 1_000L))))
         assertTrue(VALUES in of(toggle.copy(meta = toggle.meta.copy(battery = 80))))
         assertTrue(VALUES in of(toggle.copy(meta = toggle.meta.copy(signal = 7))))
@@ -163,13 +163,13 @@ class DetailSectionsTest {
         assertTrue(VALUES in of(F.scene()))
         assertTrue(VALUES in of(F.group()))
         val scene = F.scene()
-        assertFalse(VALUES in of(scene.copy(meta = scene.meta.copy(lastUpdateMillis = null))))
+        assertTrue(VALUES in of(scene.copy(meta = scene.meta.copy(lastUpdateMillis = null))))
     }
 
     @Test
     fun valuesComeAfterTheControlsAndBeforeTheGraph() {
         val model = F.thermostat(modes = true).copy(meta = F.thermostat().meta.copy(lastUpdateMillis = 5L))
-        assertEquals(listOf(HEADER, SETPOINT, MODE, VALUES, GRAPH, LOG, INFO), of(model).sections)
+        assertEquals(listOf(HEADER, SETPOINT, MODE, VALUES, GRAPH, LOG), of(model).sections)
     }
 
     @Test
@@ -181,19 +181,19 @@ class DetailSectionsTest {
             assertEquals("${model.family}", sections.distinct(), sections)
         }
         assertEquals(
-            listOf(HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS, INFO),
+            listOf(HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS),
             order
         )
     }
 
     @Test
-    fun everyFamilyHasHeaderAndInfo() {
+    fun everyFamilyHasHeaderValuesAndLog() {
         val models = F.all()
         assertEquals(DeviceFamily.entries.toSet() - DeviceFamily.UNKNOWN, models.map { it.family }.toSet())
         for (model in models + F.toggle().copy(family = DeviceFamily.UNKNOWN, controls = emptyList())) {
             val sections = of(model).sections
             assertEquals("${model.family}", HEADER, sections.first())
-            assertEquals("${model.family}", INFO, sections.last())
+            assertTrue("${model.family}", VALUES in sections)
             assertTrue("${model.family}", LOG in sections)
         }
     }

@@ -533,9 +533,7 @@
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Перемикачі</string>
-    <string name="txt_notAvailable">Недоступно</string>
     <string name="idx">IDX</string>
-    <string name="placeholder_value">255</string>
     <string name="color_set">Колір для</string>
     <string name="state_set">Встановити стан для</string>
     <string name="error_favorite">Не вдалося установити улюблений</string>

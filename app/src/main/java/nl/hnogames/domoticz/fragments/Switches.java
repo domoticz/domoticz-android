@@ -48,7 +48,6 @@ import nl.hnogames.domoticz.ui.device.card.DeviceStateUpdater;
 import nl.hnogames.domoticz.ui.device.card.SwitchPolarity;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.SecurityPanelDialog;
-import nl.hnogames.domoticz.ui.SwitchInfoDialog;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.CameraUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
@@ -301,27 +300,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         return result;
     }
 
-    private void showInfoDialog(final DevicesInfo mSwitch) {
-        SwitchInfoDialog infoDialog = new SwitchInfoDialog(
-                mContext,
-                StaticHelper.getDomoticz(mContext),
-                mSwitch,
-                R.layout.dialog_switch_info);
-        infoDialog.setIdx(String.valueOf(mSwitch.getIdx()));
-        infoDialog.setLastUpdate(mSwitch.getLastUpdate());
-        try {
-            infoDialog.setColorLight(mSwitch.getSubType().startsWith(DomoticzValues.Device.SubType.Name.RGB) || mSwitch.getSubType().startsWith(DomoticzValues.Device.SubType.Name.WW));
-        } catch (Exception ex) {
-        }
-        infoDialog.setSignalLevel(String.valueOf(mSwitch.getSignalLevel()));
-        infoDialog.setBatteryLevel(String.valueOf(mSwitch.getBatteryLevel()));
-        infoDialog.setIsFavorite(mSwitch.getFavoriteBoolean());
-        infoDialog.show();
-        infoDialog.onDismissListener((isChanged, isFavorite) -> {
-            if (isChanged) changeFavorite(mSwitch, isFavorite);
-        });
-    }
-
     private void changeFavorite(final DevicesInfo mSwitch, final boolean isFavorite) {
         if (busy)
             return;
@@ -487,12 +465,6 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     @Override
     public void onItemClicked(View v, int position) {
         // the card handles its own tap (see DeviceCardActions), nothing is expanded any more
-    }
-
-    @Override
-    public boolean onItemLongClicked(DevicesInfo device) {
-        showInfoDialog(device);
-        return true;
     }
 
     @Override

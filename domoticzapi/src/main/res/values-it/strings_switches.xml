@@ -3,9 +3,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
   <!-- only temporarily to suppress the missing translations errors for now!! -->
   <string name="title_switches">Interruttori</string>
-  <string name="txt_notAvailable">N/D</string>
   <string name="idx">IDX</string>
-  <string name="placeholder_value">255</string>
   <string name="color_set">Colori per</string>
   <string name="state_set">Stati per</string>
   <string name="error_favorite">Impossibile da aggiungere ai favoriti</string>

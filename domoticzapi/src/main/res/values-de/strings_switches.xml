@@ -3,9 +3,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
   <!-- only temporarily to suppress the missing translations errors for now!! -->
   <string name="title_switches">Schalter</string>
-  <string name="txt_notAvailable">N/A</string>
   <string name="idx">IDX</string>
-  <string name="placeholder_value">255</string>
   <string name="color_set">Farbe einstellen für</string>
   <string name="state_set">Zustand gesetzt für</string>
   <string name="error_favorite">konnte Favorite nicht einstellen</string>

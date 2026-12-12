@@ -33,7 +33,6 @@ sealed interface DetailIntent {
     data object Timers : DetailIntent
     data object Notifications : DetailIntent
     data object Camera : DetailIntent
-    data object Info : DetailIntent
 }
 
 /**
@@ -60,8 +59,6 @@ object DetailActions {
             DetailIntent.Timers -> menu(model, DeviceMenuItem.TIMERS)
             DetailIntent.Notifications -> menu(model, DeviceMenuItem.NOTIFICATIONS)
             DetailIntent.Camera -> menu(model, DeviceMenuItem.CAMERA)
-            // the Device info row opens the old dialog: the Details menu item of the card would open this sheet again
-            DetailIntent.Info -> DeviceCommand(DeviceCommand.Kind.INFO, idx)
         }
     }
 
@@ -72,7 +69,6 @@ object DetailActions {
         DetailIntent.Favorite -> sceneMenu(model, SceneMenuItem.FAVORITE)
         DetailIntent.Log -> sceneMenu(model, SceneMenuItem.LOG)
         DetailIntent.Timers -> sceneMenu(model, SceneMenuItem.TIMERS)
-        DetailIntent.Info -> SceneCommand(SceneCommand.Kind.INFO, model.key.idx)
         is DetailIntent.Level, is DetailIntent.Setpoint, DetailIntent.FollowSchedule, DetailIntent.Notifications, DetailIntent.Camera ->
             SceneCommand.NONE
     }

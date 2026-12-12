@@ -13,7 +13,7 @@ class DetailSectionBindersTest {
     fun theSheetDrawsEverySection() {
         for (section in listOf(
             DetailSection.HEADER, DetailSection.CONTROLS, DetailSection.CAMERA, DetailSection.LOG,
-            DetailSection.TIMERS, DetailSection.NOTIFICATIONS, DetailSection.INFO,
+            DetailSection.TIMERS, DetailSection.NOTIFICATIONS,
             DetailSection.LEVEL_SLIDER, DetailSection.SETPOINT, DetailSection.MODE, DetailSection.FOLLOW_SCHEDULE,
             DetailSection.VALUES, DetailSection.GRAPH
         )) assertNotNull("$section", DetailSectionBinders.forSection(section))
@@ -33,7 +33,7 @@ class DetailSectionBindersTest {
 
     @Test
     fun theRowsHaveTheirOwnBinderAndABinderIsTheSameEachTime() {
-        val rows = listOf(DetailSection.LOG, DetailSection.TIMERS, DetailSection.NOTIFICATIONS, DetailSection.INFO)
+        val rows = listOf(DetailSection.LOG, DetailSection.TIMERS, DetailSection.NOTIFICATIONS)
         for (a in rows) {
             assertSame("$a", DetailSectionBinders.forSection(a), DetailSectionBinders.forSection(a))
             for (b in rows) if (a != b) assertNotSame("$a $b", DetailSectionBinders.forSection(a), DetailSectionBinders.forSection(b))

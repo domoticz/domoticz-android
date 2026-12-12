@@ -591,9 +591,7 @@
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Interrupteurs</string>
-    <string name="txt_notAvailable">N/A</string>
     <string name="idx">IDX</string>
-    <string name="placeholder_value">255</string>
     <string name="color_set">Couleur pour</string>
     <string name="state_set">État défini pour</string>
     <string name="error_favorite">Impossible d\'ajouter en favoris</string>

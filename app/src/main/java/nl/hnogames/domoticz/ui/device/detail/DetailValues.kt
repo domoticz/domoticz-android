@@ -19,7 +19,7 @@ object DetailValues {
     private const val BATTERY_UNIT_PERCENT = "%"
 
     /**
-     * Every secondary value as a row, then the full status when it is long or has several parts, then last update,
+     * Every secondary value as a row, then the full status when it is long or has several parts, then hardware, the idx, last update,
      * battery and signal when the device reports them. Empty when there is nothing to show.
      */
     @JvmStatic
@@ -30,6 +30,7 @@ object DetailValues {
         statusRow(model)?.let { add(it) }
         val meta = model.meta
         if (meta.hardwareName.isNotBlank()) add(DetailRow(UiText.Res(R.string.hardware), UiText.Raw(meta.hardwareName)))
+        add(DetailRow(UiText.Res(R.string.idx), UiText.Raw(model.key.idx.toString())))
         meta.lastUpdateMillis?.let { add(DetailRow(UiText.Res(R.string.last_update), UiText.Raw(""), it)) }
         meta.battery?.let { add(DetailRow(UiText.Res(R.string.battery_level), UiText.Raw("$it $BATTERY_UNIT_PERCENT"))) }
         meta.signal?.let { add(DetailRow(UiText.Res(R.string.signal_level), UiText.Raw(it.toString()))) }

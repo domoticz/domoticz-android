@@ -37,7 +37,6 @@ import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.ScenesClickListener;
 import nl.hnogames.domoticz.ui.PasswordDialog;
-import nl.hnogames.domoticz.ui.SceneInfoDialog;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.SerializableManager;
@@ -284,25 +283,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         return clickedScene;
     }
 
-    private void showInfoDialog(final SceneInfo mSceneInfo) {
-        SceneInfoDialog infoDialog = new SceneInfoDialog(
-                getActivity(),
-                mSceneInfo,
-                R.layout.dialog_scene_info);
-        infoDialog.setIdx(String.valueOf(mSceneInfo.getIdx()));
-        infoDialog.setLastUpdate(mSceneInfo.getLastUpdate());
-        infoDialog.setIsFavorite(mSceneInfo.getFavoriteBoolean());
-        infoDialog.show();
-        infoDialog.onDismissListener(new SceneInfoDialog.DismissListener() {
-
-            @Override
-
-            public void onDismiss(boolean isChanged, boolean isFavorite) {
-                if (isChanged) changeFavorite(mSceneInfo, isFavorite);
-            }
-        });
-    }
-
     private void changeFavorite(final SceneInfo mSceneInfo, final boolean isFavorite) {
         addDebugText("changeFavorite");
         addDebugText("Set idx " + mSceneInfo.getIdx() + " favorite to " + isFavorite);
@@ -393,13 +373,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
                     ((MainActivity) getActivity()).Talk(R.string.error_logs);
             }
         });
-    }
-
-    @Override
-
-    public boolean onItemLongClicked(int idx) {
-        showInfoDialog(getScene(idx));
-        return true;
     }
 
     @Override

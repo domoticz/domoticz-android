@@ -259,9 +259,6 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             case SCENE_CLICK:
                 listener.onSceneClick(command.getIdx(), command.getFlag());
                 break;
-            case INFO:
-                listener.onItemLongClicked(command.getIdx());
-                break;
             case DETAILS:
                 listener.onDetailsRequested(command.getIdx());
                 break;

@@ -16,20 +16,21 @@ class DetailValuesTest {
 
     private fun rows(model: DeviceUiModel) = DetailValues.rows(model)
     private fun row(label: Int, value: String) = DetailRow(UiText.Res(label), UiText.Raw(value))
+    private fun idx(model: DeviceUiModel) = row(R.string.idx, model.key.idx.toString())
 
     @Test fun temperatureAndHumidity() {
         val model = m.fromDevice(sensor(type = "Temp + Humidity", subType = "THGN122", data = "21.5 C, 45 %", typeImg = "temperature") {
             put("Temp", 21.5); put("HumidityStatus", "Comfortable")
         })
         // the temperature is a Data part: it is not listed again as a row
-        assertEquals(listOf(row(R.string.humidity, "Comfortable"), row(R.string.data, "21.5 C\n45 %")), rows(model))
+        assertEquals(listOf(row(R.string.humidity, "Comfortable"), row(R.string.data, "21.5 C\n45 %"), idx(model)), rows(model))
     }
 
     @Test fun dewPointEqualToTheTemperatureStillShows() {
         val model = m.fromDevice(sensor(type = "Temp", subType = "LaCrosse TX3", data = "5.4 C", typeImg = "temperature") {
             put("Temp", 5.4); put("DewPoint", 5.4)
         })
-        assertEquals(listOf(row(R.string.dewPoint, "5.4 C")), rows(model))
+        assertEquals(listOf(row(R.string.dewPoint, "5.4 C"), idx(model)), rows(model))
     }
 
     @Test fun todayEqualToTheDataKeepsItsRow() {
@@ -51,13 +52,13 @@ class DetailValuesTest {
 
     @Test fun secondaryRowEqualToTheHeaderIsSkipped() {
         val model = m.fromDevice(sensor(type = "Temp", subType = "LaCrosse TX3", data = "21.5 C", typeImg = "temperature") { put("Temp", 21.5) })
-        assertTrue(rows(model).isEmpty())
+        assertEquals(listOf(idx(model)), rows(model))
     }
 
     @Test fun textSensorIsNotSplitOnCommas() {
         val text = "one, two, three " + "x".repeat(60)
         val model = m.fromDevice(sensor(type = "General", subType = "Text", data = text, typeImg = "text"))
-        assertEquals(listOf(row(R.string.data, text)), rows(model))
+        assertEquals(listOf(row(R.string.data, text), idx(model)), rows(model))
     }
 
     @Test fun electricMeterWithKwh() {
@@ -65,7 +66,7 @@ class DetailValuesTest {
             put("Usage", "500 Watt"); put("CounterToday", "3.5 kWh"); put("CounterDelivToday", "1 kWh"); put("Counter", "9000")
         })
         assertEquals(
-            listOf(row(R.string.usage, "500W"), row(R.string.today, "3.5 kWh"), row(R.string.delivery, "1 kWh"), row(R.string.total, "9000")),
+            listOf(row(R.string.usage, "500W"), row(R.string.today, "3.5 kWh"), row(R.string.delivery, "1 kWh"), row(R.string.total, "9000"), idx(model)),
             rows(model)
         )
     }
@@ -82,27 +83,27 @@ class DetailValuesTest {
 
     @Test fun rain() {
         val model = m.fromDevice(sensor(type = "Rain", subType = "Rain1", data = "0 mm", typeImg = "rain") { put("Rain", "1.5"); put("RainRate", "0.2") })
-        assertEquals(listOf(row(R.string.rain, "1.5"), row(R.string.rainrate, "0.2")), rows(model))
+        assertEquals(listOf(row(R.string.rain, "1.5"), row(R.string.rainrate, "0.2"), idx(model)), rows(model))
     }
 
     @Test fun evohomeZoneListsItsSetpointStateAndHardware() {
         val zoneState = UiText.ArrayMapped(R.array.evohome_zone_states, R.array.evohome_zone_state_names, "TemporaryOverride")
         assertEquals(
-            listOf(row(R.string.set_point, "21.0 C"), DetailRow(UiText.Res(R.string.status), zoneState), row(R.string.hardware, "evohome")),
+            listOf(row(R.string.set_point, "21.0 C"), DetailRow(UiText.Res(R.string.status), zoneState), row(R.string.hardware, "evohome"), idx(F.evohomeZone())),
             rows(F.evohomeZone()).filter { it.epochMillis == null }
         )
     }
 
-    @Test fun hardwareComesAfterTheValuesAndBeforeLastUpdate() {
+    @Test fun hardwareAndTheIdxComeAfterTheValuesAndBeforeLastUpdate() {
         val base = m.fromDevice(sensor(type = "Rain", subType = "Rain1", data = "0 mm", typeImg = "rain") { put("Rain", "1.5") })
         val r = rows(base.copy(meta = base.meta.copy(lastUpdateMillis = 42L, hardwareName = "OpenZWave")))
-        assertEquals(listOf(row(R.string.rain, "1.5"), row(R.string.hardware, "OpenZWave")), r.take(2))
-        assertEquals(UiText.Res(R.string.last_update), r[2].label)
+        assertEquals(listOf(row(R.string.rain, "1.5"), row(R.string.hardware, "OpenZWave"), idx(base)), r.take(3))
+        assertEquals(UiText.Res(R.string.last_update), r[3].label)
     }
 
     @Test fun blankHardwareIsNotShown() {
         val base = F.toggle()
-        assertTrue(rows(base.copy(meta = base.meta.copy(lastUpdateMillis = null, hardwareName = "  "))).isEmpty())
+        assertEquals(listOf(idx(base)), rows(base.copy(meta = base.meta.copy(lastUpdateMillis = null, hardwareName = "  "))))
     }
 
     @Test fun forecastIsBare() {
@@ -113,11 +114,12 @@ class DetailValuesTest {
     @Test fun longStatusIsShownWhole() {
         val text = "a".repeat(80)
         val model = m.fromDevice(sensor(type = "General", subType = "Text", data = text, typeImg = "text"))
-        assertEquals(listOf(row(R.string.data, text)), rows(model))
+        assertEquals(listOf(row(R.string.data, text), idx(model)), rows(model))
     }
 
     @Test fun shortTextStatusIsNotRepeated() {
-        assertTrue(rows(m.fromDevice(sensor(type = "General", subType = "Text", data = "hello", typeImg = "text"))).isEmpty())
+        val model = m.fromDevice(sensor(type = "General", subType = "Text", data = "hello", typeImg = "text"))
+        assertEquals(listOf(idx(model)), rows(model))
     }
 
     @Test fun lastUpdateBatteryAndSignalFollowTheValues() {
@@ -127,6 +129,7 @@ class DetailValuesTest {
         assertEquals(
             listOf(
                 row(R.string.rain, "1.5"),
+                idx(model),
                 DetailRow(UiText.Res(R.string.last_update), UiText.Raw(""), 42L),
                 row(R.string.battery_level, "80 %"),
                 row(R.string.signal_level, "7")
@@ -138,18 +141,20 @@ class DetailValuesTest {
     @Test fun unknownBatteryAndSignalAreNotShown() {
         val base = F.toggle()
         val model = base.copy(meta = base.meta.copy(lastUpdateMillis = null, battery = null, signal = null))
-        assertTrue(rows(model).isEmpty())
+        assertEquals(listOf(idx(model)), rows(model))
     }
 
-    @Test fun sceneShowsOnlyItsLastUpdate() {
-        val r = rows(F.scene())
-        assertEquals(1, r.size)
-        assertEquals(UiText.Res(R.string.last_update), r.single().label)
-        assertTrue(r.single().epochMillis != null)
-    }
-
-    @Test fun sceneWithoutLastUpdateHasNoRows() {
+    @Test fun sceneShowsItsIdxAndLastUpdate() {
         val scene = F.scene()
-        assertTrue(rows(scene.copy(meta = scene.meta.copy(lastUpdateMillis = null))).isEmpty())
+        val r = rows(scene)
+        assertEquals(2, r.size)
+        assertEquals(idx(scene), r[0])
+        assertEquals(UiText.Res(R.string.last_update), r[1].label)
+        assertTrue(r[1].epochMillis != null)
+    }
+
+    @Test fun sceneWithoutLastUpdateShowsOnlyTheIdx() {
+        val scene = F.scene()
+        assertEquals(listOf(idx(scene)), rows(scene.copy(meta = scene.meta.copy(lastUpdateMillis = null))))
     }
 }

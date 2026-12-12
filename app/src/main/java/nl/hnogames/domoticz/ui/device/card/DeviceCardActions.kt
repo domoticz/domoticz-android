@@ -30,7 +30,6 @@ sealed interface DeviceCardEvent {
  * - [Kind.DIMMER]: [arg] is the level on the device scale, capped at 100.
  * - [Kind.SELECTOR]: [arg] is the value for `onSelectorChange`, the level of the option minus 10 (the fragment adds 10 back).
  * - [Kind.CAMERA]: [arg] is the camera idx. [Kind.LIKE]: [flag] is the new favourite state.
- * - [Kind.INFO]: opens the legacy device info dialog (the Device info row of the sheet).
  * - [Kind.DETAILS]: opens the detail sheet of the device (a long press and the body of a card without an action of its own).
  * - [Kind.MODE_SET]: [arg] is the index of the mode to set. [Kind.SETPOINT_SET]: [value] is the setpoint and [flag] is true
  *   for an evohome zone. [Kind.FOLLOW_SCHEDULE]: an evohome zone goes back to its schedule.
@@ -43,7 +42,7 @@ data class DeviceCommand(
     val value: Double = Double.NaN
 ) {
     enum class Kind {
-        NONE, SWITCH, BUTTON, BLIND, DIMMER, SELECTOR, COLOR, SECURITY, EVOHOME_STATE, INFO, LOG, TIMERS, NOTIFICATIONS, CAMERA, LIKE,
+        NONE, SWITCH, BUTTON, BLIND, DIMMER, SELECTOR, COLOR, SECURITY, EVOHOME_STATE, LOG, TIMERS, NOTIFICATIONS, CAMERA, LIKE,
         DETAILS, MODE_SET, SETPOINT_SET, FOLLOW_SCHEDULE
     }
 

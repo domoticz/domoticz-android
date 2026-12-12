@@ -97,17 +97,16 @@ class DetailActionsTest {
     }
 
     @Test
-    fun logTimersNotificationsCameraAndInfoMatchTheMenu() {
+    fun logTimersNotificationsCameraMatchTheMenu() {
         val model = F.toggle().copy(hasTimers = true, hasNotifications = true, cameraIdx = 4)
         assertEquals(DeviceCommand(Kind.LOG, 3), cmd(model, DetailIntent.Log))
         assertEquals(DeviceCommand(Kind.TIMERS, 3), cmd(model, DetailIntent.Timers))
         assertEquals(DeviceCommand(Kind.NOTIFICATIONS, 3), cmd(model, DetailIntent.Notifications))
         assertEquals(DeviceCommand(Kind.CAMERA, 3, 4), cmd(model, DetailIntent.Camera))
-        assertEquals(DeviceCommand(Kind.INFO, 3), cmd(model, DetailIntent.Info))
         val bare = model.copy(hasTimers = false, hasNotifications = false, cameraIdx = null)
         for (intent in listOf(DetailIntent.Timers, DetailIntent.Notifications, DetailIntent.Camera))
             assertEquals("$intent", DeviceCommand.NONE, cmd(bare, intent))
-        // Details of the menu opens the sheet itself; the sheet's Device info row is the INFO command (the old dialog)
+        // Details of the menu opens the sheet itself
         assertEquals(DeviceCommand(Kind.DETAILS, 3), DeviceCardActions.route(model, DeviceCardEvent.Menu(DeviceMenuItem.INFO), false))
         for (item in DeviceMenuItem.entries.filter { it != DeviceMenuItem.INFO }) {
             val intent = when (item) {
@@ -131,7 +130,6 @@ class DetailActionsTest {
         assertEquals(SceneCommand(SceneCommand.Kind.SCENE_CLICK, 9, false), DetailActions.sceneCommand(group, DetailIntent.Control(DeviceControl.OnOff, ARG_OFF)))
         assertEquals(SceneCommand(SceneCommand.Kind.LOG, 7), DetailActions.sceneCommand(scene, DetailIntent.Log))
         assertEquals(SceneCommand(SceneCommand.Kind.TIMERS, 7), DetailActions.sceneCommand(scene, DetailIntent.Timers))
-        assertEquals(SceneCommand(SceneCommand.Kind.INFO, 7), DetailActions.sceneCommand(scene, DetailIntent.Info))
         assertEquals(SceneCommand(SceneCommand.Kind.LIKE, 7, true), DetailActions.sceneCommand(scene.copy(isFavorite = false), DetailIntent.Favorite))
         assertEquals(SceneCommand(SceneCommand.Kind.LIKE, 7, false), DetailActions.sceneCommand(scene.copy(isFavorite = true), DetailIntent.Favorite))
         assertEquals(SceneCommand.NONE, DetailActions.sceneCommand(F.scene(timers = false).copy(hasTimers = false), DetailIntent.Timers))

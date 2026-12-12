@@ -533,9 +533,7 @@
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Prepínače</string>
-    <string name="txt_notAvailable">Nedostupný</string>
     <string name="idx">IDX</string>
-    <string name="placeholder_value">255</string>
     <string name="color_set">Nastaviť farbu pre</string>
     <string name="state_set">Nastaviť stav pre</string>
     <string name="error_favorite">Nepodarilo sa nastaviť obľúbené</string>

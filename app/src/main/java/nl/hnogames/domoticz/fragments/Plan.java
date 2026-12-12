@@ -50,7 +50,6 @@ import nl.hnogames.domoticz.ui.device.color.ColorLightSheet;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
-import nl.hnogames.domoticz.ui.DeviceInfoDialog;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.SecurityPanelDialog;
 import nl.hnogames.domoticz.ui.ThermostatCommands;
@@ -339,31 +338,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             this.Filter(filter);
             busy = false;
             super.showSpinner(false);
-        }
-    }
-
-    private void showInfoDialog(final DevicesInfo mSwitch, int idx) {
-        if (mSwitch != null) {
-            DeviceInfoDialog infoDialog = new DeviceInfoDialog(
-                    mContext,
-                    StaticHelper.getDomoticz(mContext),
-                    mSwitch,
-                    R.layout.dialog_switch_info);
-            infoDialog.setIdx(String.valueOf(mSwitch.getIdx()));
-            try {
-                if (mSwitch != null && !UsefulBits.isEmpty(mSwitch.getSubType()))
-                    infoDialog.setColorLight(mSwitch.getSubType().startsWith(DomoticzValues.Device.SubType.Name.RGB) || mSwitch.getSubType().startsWith(DomoticzValues.Device.SubType.Name.WW));
-            } catch (Exception ex) {
-            }
-            infoDialog.setLastUpdate(mSwitch.getLastUpdate());
-            infoDialog.setSignalLevel(String.valueOf(mSwitch.getSignalLevel()));
-            infoDialog.setBatteryLevel(String.valueOf(mSwitch.getBatteryLevel()));
-            infoDialog.setIsFavorite(mSwitch.getFavoriteBoolean());
-            infoDialog.show();
-            infoDialog.onDismissListener((isChanged, isFavorite) -> {
-                if (isChanged)
-                    changeFavorite(mSwitch, isFavorite);
-            });
         }
     }
 
@@ -735,13 +709,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
     @Override
 
     public void onItemClicked(View v, int position) {
-    }
-
-    @Override
-
-    public boolean onItemLongClicked(DevicesInfo device) {
-        showInfoDialog(device, device.getIdx());
-        return true;
     }
 
     @Override
