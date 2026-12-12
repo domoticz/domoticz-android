@@ -544,6 +544,8 @@ object DialogFactory {
             .setPositiveButton(positive, null)
         if (negative != null) builder.setNegativeButton(negative, null)
         val dialog = builder.create()
+        // the dialog shrinks above the keyboard instead of being covered
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         return safeShow(dialog, context) {
             // replaces the default click handler, which would always dismiss
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
