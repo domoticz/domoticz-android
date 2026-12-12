@@ -59,14 +59,18 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         val mode = ColorLightMode.of(first.subType)
         val commands = host.colorCommands()
         val idx = first.idx
-        model.start(idx, first.isProtected)
+        model.start(idx, first.isProtected, ColorSendPlan.brightnessPercent(first.level, first.maxDimLevel), first.maxDimLevel)
         val controller = model.controller ?: return
         // the page is kept here, not asked again: the final value goes out while the sheet is being dismissed
         val lookup = { host.colorLightDevice(idx) }
         controller.sender = object : ColorSender {
-            override fun send(value: ColorValue, final: Boolean, outcome: ColorOutcome?) {
+            override fun send(value: ColorValue, final: Boolean, brightness: Int, outcome: ColorOutcome?) {
                 if (final) view.findViewById<View>(R.id.color_status).isVisible = false
-                lookup()?.let { commands.send(it, value, final, outcome) }
+                lookup()?.let { commands.send(it, value, final, brightness, outcome) }
+            }
+
+            override fun level(raw: Int, outcome: ColorOutcome?) {
+                lookup()?.let { commands.level(it, raw, null, outcome) }
             }
 
             override fun refresh() {
@@ -125,6 +129,25 @@ class ColorLightSheet : BottomSheetDialogFragment() {
             }
         })
         keepTouches(kelvin)
+
+        val brightness = view.findViewById<Slider>(R.id.color_brightness)
+        brightness.setLabelFormatter { value -> getString(R.string.detail_level_value, value.toInt()) }
+        brightness.value = controller.brightness.toFloat()
+        brightness.clearOnChangeListeners()
+        brightness.clearOnSliderTouchListeners()
+        brightness.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) controller.brightnessMoved(value.toInt())
+        }
+        brightness.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {
+                controller.brightnessStarted()
+            }
+
+            override fun onStopTrackingTouch(slider: Slider) {
+                controller.brightnessReleased()
+            }
+        })
+        keepTouches(brightness)
 
         view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, controller.lightOutcome) } }
         view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, controller.lightOutcome) } }

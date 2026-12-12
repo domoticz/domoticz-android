@@ -152,6 +152,7 @@
     <string name="color_kelvin">White temperature</string>
     <string name="color_mode_colour">Color</string>
     <string name="color_mode_white">White</string>
+    <string name="color_brightness">Brightness</string>
     <string name="no_data_on_domoticz">No data on Domoticz server</string>
     <string name="row_icon_description">row icon</string>
     <string name="error_image_description">Error image</string>

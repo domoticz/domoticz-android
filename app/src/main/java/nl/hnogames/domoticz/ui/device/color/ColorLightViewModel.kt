@@ -30,9 +30,13 @@ class ColorLightViewModel(app: Application, private val state: SavedStateHandle)
     val events: LiveData<ColorEvent?> = _events
 
     /** Creates the controller once; a second call, also after a rotation, does nothing. */
-    fun start(idx: Int, protectedDevice: Boolean) {
+    fun start(idx: Int, protectedDevice: Boolean, levelPercent: Int, maxLevel: Int) {
         if (controller != null) return
-        controller = ColorLightController(protectedDevice, SystemClock::elapsedRealtime, mainScheduler, { visible }) { _events.value = it }
+        val brightness = state.get<Int>(KEY_BRIGHTNESS) ?: levelPercent
+        controller = ColorLightController(
+            protectedDevice, SystemClock::elapsedRealtime, mainScheduler, brightness, maxLevel,
+            { visible }, { state[KEY_BRIGHTNESS] = it }
+        ) { _events.value = it }
     }
 
     fun consumeEvent() {
@@ -45,6 +49,7 @@ class ColorLightViewModel(app: Application, private val state: SavedStateHandle)
 
     private companion object {
         const val KEY_WHITE = "white"
+        const val KEY_BRIGHTNESS = "brightness"
         val mainHandler = Handler(Looper.getMainLooper())
         val mainScheduler = object : DebounceScheduler {
             override fun schedule(delayMs: Long, task: Runnable) {

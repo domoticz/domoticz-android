@@ -88,4 +88,13 @@ class ColorSendPlanTest {
         assertFalse(ColorJsonSupport.capable("{}", "s", 5))
         ColorJsonSupport.clear()
     }
+
+    @Test
+    fun rawLevelScalesThePercent() {
+        assertEquals(100, ColorSendPlan.rawLevel(100, 0))
+        assertEquals(50, ColorSendPlan.rawLevel(50, -1))
+        assertEquals(16, ColorSendPlan.rawLevel(50, 32))
+        assertEquals(1, ColorSendPlan.rawLevel(1, 15))  // round would give 0, which is off
+        assertEquals(15, ColorSendPlan.rawLevel(100, 15))
+    }
 }

@@ -60,6 +60,12 @@ sealed interface ColorSendPlan {
             return Math.round(if (h < 0f) h + 360f else h) % 360
         }
 
+        /** The raw device level of [percent] (1..100) on a scale of 0..[max]; a [max] of 0 or less counts as 100; never 0, which would switch the light off. */
+        fun rawLevel(percent: Int, max: Int): Int {
+            val top = if (max <= 0) 100 else max
+            return Math.round(percent.coerceIn(1, 100) * top / 100f).coerceAtLeast(1)
+        }
+
         /** The device level (0..[max]) as a percentage, 1..100; level 0 (off, or unknown) gives 100 so a colour turns the lamp on bright. */
         fun brightnessPercent(level: Int, max: Int): Int {
             if (level <= 0) return 100

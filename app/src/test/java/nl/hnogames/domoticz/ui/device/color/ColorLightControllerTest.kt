@@ -32,19 +32,27 @@ class ColorLightControllerTest {
         }
     }
 
-    private class Sent(val value: ColorValue, val final: Boolean, val outcome: ColorOutcome?)
+    private class Sent(val value: ColorValue, val final: Boolean, val brightness: Int, val outcome: ColorOutcome?)
 
     private val fake = Fake()
     private val sent = mutableListOf<Sent>()
     private val events = mutableListOf<ColorEvent>()
+    private val levels = mutableListOf<Int>()
+    private val levelOutcomes = mutableListOf<ColorOutcome?>()
+    private val saved = mutableListOf<Int>()
     private var refreshed = 0
     private var shown = true
 
-    private fun controller(protectedDevice: Boolean = false) =
-        ColorLightController(protectedDevice, { fake.now }, fake, { shown }) { events += it }.also {
+    private fun controller(protectedDevice: Boolean = false, brightness: Int = 100, max: Int = 100) =
+        ColorLightController(protectedDevice, { fake.now }, fake, brightness, max, { shown }, { saved += it }) { events += it }.also {
             it.sender = object : ColorSender {
-                override fun send(value: ColorValue, final: Boolean, outcome: ColorOutcome?) {
-                    sent += Sent(value, final, outcome)
+                override fun send(value: ColorValue, final: Boolean, brightness: Int, outcome: ColorOutcome?) {
+                    sent += Sent(value, final, brightness, outcome)
+                }
+
+                override fun level(raw: Int, outcome: ColorOutcome?) {
+                    levels += raw
+                    levelOutcomes += outcome
                 }
 
                 override fun refresh() {
@@ -188,5 +196,79 @@ class ColorLightControllerTest {
         c.onKelvin(31)
         c.finish()
         assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun brightnessReleaseSendsTheRawLevelOnce() {
+        val c = controller(brightness = 40, max = 32)
+        c.brightnessStarted()
+        c.brightnessMoved(50)
+        c.brightnessMoved(75)
+        fake.advance(5000)
+        assertTrue(levels.isEmpty())
+        c.brightnessReleased()
+        fake.advance(5000)
+        c.finish()
+        assertEquals(listOf(24), levels)
+        assertEquals(listOf(75), saved.takeLast(1))
+    }
+
+    @Test
+    fun brightnessByKeysGoesOutAfterThePause() {
+        val c = controller(max = 0)
+        c.brightnessMoved(30)
+        c.brightnessMoved(31)
+        fake.advance(700)
+        assertEquals(listOf(31), levels)
+    }
+
+    @Test
+    fun laterColourCarriesTheNewBrightness() {
+        val c = controller(brightness = 80)
+        c.onRgb(0xFF102030.toInt())
+        c.release()
+        assertEquals(80, sent.last().brightness)
+        c.brightnessMoved(35)
+        c.brightnessReleased()
+        c.onRgb(0xFF405060.toInt())
+        c.release()
+        assertEquals(35, sent.last().brightness)
+    }
+
+    @Test
+    fun protectedBrightnessIsSentOnceOnDismiss() {
+        val c = controller(protectedDevice = true, brightness = 100)
+        c.brightnessStarted()
+        c.brightnessMoved(20)
+        c.brightnessReleased()
+        fake.advance(5000)
+        assertTrue(levels.isEmpty())
+        c.finish()
+        assertEquals(listOf(20), levels)
+    }
+
+    @Test
+    fun protectedUntouchedBrightnessSendsNothing() {
+        val c = controller(protectedDevice = true)
+        c.finish()
+        assertTrue(levels.isEmpty())
+    }
+
+    @Test
+    fun refusedLevelPostsAnEvent() {
+        val c = controller()
+        c.brightnessMoved(10)
+        c.brightnessReleased()
+        assertTrue(levelOutcomes.single()!!.onResult(false, "no"))
+        assertEquals(listOf<ColorEvent>(ColorEvent.Refused("no")), events)
+    }
+
+    @Test
+    fun acceptedLevelIsSilent() {
+        val c = controller()
+        c.brightnessMoved(10)
+        c.brightnessReleased()
+        assertTrue(levelOutcomes.single()!!.onResult(true, ""))
+        assertTrue(events.isEmpty())
     }
 }

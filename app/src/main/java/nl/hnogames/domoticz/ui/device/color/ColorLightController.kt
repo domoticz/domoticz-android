@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.device.color
 
 import nl.hnogames.domoticz.ui.device.card.DebounceScheduler
+import nl.hnogames.domoticz.ui.device.detail.LevelEditState
 
 /** What the colour sheet shows: the result of a final command (also one that arrived while the sheet was rebuilt). */
 sealed interface ColorEvent {
@@ -12,7 +13,11 @@ sealed interface ColorEvent {
 
 /** Where the controller sends to: the sheet that is open now (it changes with a rotation). */
 interface ColorSender {
-    fun send(value: ColorValue, final: Boolean, outcome: ColorOutcome?)
+    /** [brightness] is the percent chosen on the brightness slider, which a colour keeps. */
+    fun send(value: ColorValue, final: Boolean, brightness: Int, outcome: ColorOutcome?)
+
+    /** Sets the dim level [raw] (the device's own scale); the page asks for the password of a protected device. */
+    fun level(raw: Int, outcome: ColorOutcome?)
 
     /** Asks the page for the real state of the device. */
     fun refresh()
@@ -24,12 +29,24 @@ interface ColorSender {
  * them (a result nobody shows is reported to the page by [ColorCommands]). Pure, tested on the JVM.
  */
 class ColorLightController(
-    protectedDevice: Boolean,
+    private val protectedDevice: Boolean,
     clock: () -> Long,
     scheduler: DebounceScheduler,
+    initialBrightness: Int = 100,
+    private val maxLevel: Int = 100,
     private val isShown: () -> Boolean = { true },
+    private val onBrightness: (Int) -> Unit = {},
     private val events: (ColorEvent) -> Unit
 ) {
+    /** The brightness chosen on the slider, percent 1..100; every colour sent carries it. */
+    var brightness = initialBrightness.coerceIn(1, 100)
+        private set
+
+    /** The percent of the last level sent (or the one the sheet started with); a protected device sends on dismiss if it differs. */
+    private var levelSent = brightness
+
+    private val level = LevelEditState(clock, scheduler) { pct -> sendLevel(pct) }.also { it.isProtected = protectedDevice }
+
     /** The open sheet's way to the page; null while there is no sheet (between a rotation's destroy and create). */
     var sender: ColorSender? = null
 
@@ -39,7 +56,7 @@ class ColorLightController(
     private val session = ColorSession(protectedDevice, clock, scheduler, { sender?.refresh() }) { value, final ->
         val color = (value as? ColorValue.Rgb)?.argb?.takeIf { it != ColorCommands.WHITE }
         if (final) pendingColor = color
-        sender?.send(value, final, if (final) colorOutcome(value) else null)
+        sender?.send(value, final, brightness, if (final) colorOutcome(value) else null)
     }
 
     fun onRgb(argb: Int) = session.onRgb(argb)
@@ -48,9 +65,51 @@ class ColorLightController(
 
     fun release() = session.release()
 
-    fun flush() = session.flush()
+    fun flush() {
+        session.flush()
+        level.dragAbandoned()
+        level.teardown()
+    }
 
-    fun finish() = session.finish()
+    fun finish() {
+        level.dragAbandoned()
+        level.teardown()
+        // a protected device asks for its password once, with the final value
+        if (protectedDevice && brightness != levelSent) sendLevel(brightness)
+        session.finish()
+    }
+
+    /** The finger is on the brightness slider. */
+    fun brightnessStarted() = level.dragStarted()
+
+    /** The brightness slider moved to [pct], by the finger or by keys or TalkBack. */
+    fun brightnessMoved(pct: Int) {
+        brightness = pct.coerceIn(1, 100)
+        onBrightness(brightness)
+        // a protected device sends nothing live, see ColorSession
+        if (!protectedDevice) level.movedByUser(brightness)
+    }
+
+    /** The finger left the brightness slider: the level goes out once (a protected device sends it on dismiss). */
+    fun brightnessReleased() {
+        if (protectedDevice) level.dragAbandoned() else level.dragStopped(brightness)
+    }
+
+    private fun sendLevel(pct: Int) {
+        levelSent = pct
+        sender?.level(ColorSendPlan.rawLevel(pct, maxLevel), levelOutcome(pct))
+    }
+
+    /** The result of the level [pct]: a failure makes the same level go out again on the next release or dismiss. */
+    private fun levelOutcome(pct: Int): ColorOutcome = object : ColorOutcome {
+        override fun onResult(ok: Boolean, reason: String): Boolean {
+            if (!ok) {
+                if (levelSent == pct) levelSent = -1
+                return post(false, reason)
+            }
+            return isShown()
+        }
+    }
 
     /** Night or full light starts: what waits is dropped and no colour is pending. */
     fun startLight() {

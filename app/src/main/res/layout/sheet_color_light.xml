@@ -121,6 +121,25 @@
                     app:trackStopIndicatorSize="0dp" />
             </FrameLayout>
 
+            <TextView
+                android:id="@+id/color_brightness_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/color_brightness"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/color_brightness"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/color_brightness"
+                android:stepSize="1"
+                android:value="100"
+                android:valueFrom="1"
+                android:valueTo="100" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -46,14 +46,52 @@ class ColorCommands(
      * Sends [value] to [device]. A live value ([final] false) goes out silently; the final one is announced and asks for
      * the password of a protected device (which has no live values). The card and the Details sheet show the colour
      * at once; a final command that the server took refreshes the device, one it refused puts the old state back
-     * and is reported to [outcome] (the page shows it when the sheet is gone).
+     * and is reported to [outcome] (the page shows it when the sheet is gone). A colour goes out with [brightness]
+     * (percent) when the sheet has a brightness chosen, else with the level the device has.
      */
-    fun send(device: DevicesInfo, value: ColorValue, final: Boolean, outcome: ColorOutcome? = null) {
+    fun send(device: DevicesInfo, value: ColorValue, final: Boolean, brightness: Int? = null, outcome: ColorOutcome? = null) {
         if (final && device.isProtected) {
-            withPassword { password -> sendNow(device, value, password, true, outcome) }
+            withPassword { password -> sendNow(device, value, password, true, brightness, outcome) }
         } else {
-            sendNow(device, value, null, final, outcome)
+            sendNow(device, value, null, final, brightness, outcome)
         }
+    }
+
+    /**
+     * Sets the dim level [raw] (on the device's own scale) of [device], the way the cards do (switches, dim level). A
+     * protected device asks for its password when [password] is null. A refusal or an error puts the old state back and
+     * is reported to [outcome] first; a success refreshes the device and is announced when nobody showed it.
+     */
+    fun level(device: DevicesInfo, raw: Int, password: String?, outcome: ColorOutcome? = null) {
+        if (device.isProtected && password == null) {
+            withPassword { level(device, raw, it, outcome) }
+            return
+        }
+        StaticHelper.getDomoticz(context).setAction(
+            device.idx, DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Dimmer.Action.DIM_LEVEL, raw, password,
+            object : setCommandReceiver {
+                override fun onReceiveResult(result: String) {
+                    if (result.contains("WRONG CODE")) {
+                        sync()?.revertDevice(device.idx)
+                        message(R.string.security_wrong_code)
+                    } else if (!SwitchResponse.isOk(result)) {
+                        refused(device, result, outcome)
+                    } else {
+                        sync()?.refreshDevice(device.idx)
+                        if (outcome == null || !outcome.onResult(true, "")) {
+                            announce(context.getString(R.string.color_brightness) + ": " + device.name)
+                        }
+                    }
+                }
+
+                override fun onError(error: Exception) {
+                    sync()?.revertDevice(device.idx)
+                    if (outcome == null || !outcome.onResult(false, "")) {
+                        failed(password)
+                        onFailed(error)
+                    }
+                }
+            })
     }
 
     fun night(device: DevicesInfo, outcome: ColorOutcome? = null) =
@@ -110,9 +148,9 @@ class ColorCommands(
     private fun serverId(): String =
         runCatching { StaticHelper.getServerUtil(context).activeServer.serverUniqueId }.getOrNull().orEmpty()
 
-    private fun sendNow(device: DevicesInfo, value: ColorValue, password: String?, final: Boolean, outcome: ColorOutcome?) {
+    private fun sendNow(device: DevicesInfo, value: ColorValue, password: String?, final: Boolean, chosen: Int?, outcome: ColorOutcome?) {
         sync()?.previewColor(device.idx, if (value is ColorValue.Rgb && value.argb != WHITE) value.argb else null)
-        val brightness = ColorSendPlan.brightnessPercent(device.level, device.maxDimLevel)
+        val brightness = chosen ?: ColorSendPlan.brightnessPercent(device.level, device.maxDimLevel)
         val server = serverId()
         val plan = ColorSendPlan.of(value, brightness, ColorJsonSupport.capable(device.jsonObject, server, device.idx))
         sendPlan(device, plan, password, final, outcome, server)
