@@ -175,17 +175,17 @@ class ColorCommands(
         val brightness = chosen ?: ColorSendPlan.brightnessPercent(device.level, device.maxDimLevel)
         val server = serverId()
         val plan = ColorSendPlan.of(value, brightness, ColorJsonSupport.capable(device.jsonObject, server, device.idx))
-        sendPlan(device, plan, password, final, outcome, server)
+        sendPlan(device, plan, password, final, outcome, server, value)
     }
 
-    private fun sendPlan(device: DevicesInfo, plan: ColorSendPlan, password: String?, final: Boolean, outcome: ColorOutcome?, server: String) {
+    private fun sendPlan(device: DevicesInfo, plan: ColorSendPlan, password: String?, final: Boolean, outcome: ColorOutcome?, server: String, value: ColorValue) {
         // a JSON colour the server did not take is sent once more as a hue; only the answer to that one is reported
         fun fallBack(error: Boolean, result: String?): Boolean {
             if (plan !is ColorSendPlan.Json || !ColorSendPlan.shouldFallBack(error, result)) return false
             val next = ColorSendPlan.fallback(plan) ?: return false
             // any server ERR marks the device for the session (the JSON colour is not tried for it again)
             ColorJsonSupport.markFailed(server, device.idx)
-            sendPlan(device, next, password, final, outcome, server)
+            sendPlan(device, next, password, final, outcome, server, value)
             return true
         }
         val receiver = object : setCommandReceiver {
@@ -198,6 +198,8 @@ class ColorCommands(
                     }
                 } else if (final) {
                     if (SwitchResponse.isOk(result)) {
+                        // only a final colour the server took is remembered (not live values, not night or full)
+                        runCatching { RecentColorStore.of(context).add(value) }
                         sync()?.refreshDevice(device.idx)
                         if (outcome == null || !outcome.onResult(true, "")) {
                             announce(context.getString(R.string.color_set) + ": " + device.name, R.string.color_set)
