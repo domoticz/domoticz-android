@@ -373,6 +373,9 @@ class DeviceUiMapper @JvmOverloads constructor(
     private fun spark(d: DevicesInfo): SparkKey? =
         GraphSensorResolver.forSparkline(d.type, d.subType)?.let { SparkKey(d.idx, it) }
 
+    /** 4.0 as "4", 4.5 as "4.5". */
+    private fun plainNumber(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+
     /** Every other device: sensors, meters, weather and text. The primary text is Data, the rest goes to [Core.secondary]. */
     private fun defaultSensor(d: DevicesInfo): Core {
         val isAlert = "alert".equals(d.typeImg, ignoreCase = true)
@@ -399,6 +402,7 @@ class DeviceUiMapper @JvmOverloads constructor(
             labeled(R.string.delivery, d.counterDelivToday)
         }
         if (!d.counter.isNullOrEmpty() && d.counter != d.data) labeled(R.string.total, d.counter)
+        if (!d.counterDeliv.isNullOrEmpty()) labeled(R.string.total_delivery, d.counterDeliv)
         if (d.type == "Wind") {
             informative = true
             lines.add(UiText.Join(listOf(UiText.Res(R.string.direction), UiText.Raw("${d.direction.orEmpty()} ${d.directionStr.orEmpty()}".trim())), " "))
@@ -413,7 +417,7 @@ class DeviceUiMapper @JvmOverloads constructor(
         }
         if (!d.forecastStr.isNullOrEmpty()) lines.add(UiText.Raw(d.forecastStr))
         if (!d.speed.isNullOrEmpty()) labeled(R.string.speed, withUnit(d.speed, windSign))
-        if (d.dewPoint > 0) labeled(R.string.dewPoint, withUnit(d.dewPoint, tempSign))
+        if (!d.dewPoint.isNaN()) labeled(R.string.dewPoint, withUnit(plainNumber(d.dewPoint), tempSign))
         if (!d.temperature.isNaN()) {
             informative = true
             labeled(R.string.temp, withUnit(d.temperature, tempSign))

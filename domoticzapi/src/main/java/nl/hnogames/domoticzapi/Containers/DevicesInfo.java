@@ -72,7 +72,7 @@ public class DevicesInfo implements Comparable, Serializable {
     private String Chill;
     private String Speed;
 
-    private long DewPoint;
+    private double DewPoint = Double.NaN;
     private long Temp;
     private int Barometer;
 
@@ -131,12 +131,11 @@ public class DevicesInfo implements Comparable, Serializable {
                 Mode = 0;
             }
         }
-        if (row.has("DewPoint")) {
-            try {
-                DewPoint = row.getLong("DewPoint");
-            } catch (Exception ex) {
-                DewPoint = 0;
-            }
+        // NaN when the device has no dew point: 0 and negative values are real readings
+        try {
+            DewPoint = row.has("DewPoint") ? row.getDouble("DewPoint") : Double.NaN;
+        } catch (Exception ex) {
+            DewPoint = Double.NaN;
         }
         if (row.has("Temp")) {
             try {
@@ -767,7 +766,7 @@ public class DevicesInfo implements Comparable, Serializable {
         return Barometer;
     }
 
-    public long getDewPoint() {
+    public double getDewPoint() {
         return DewPoint;
     }
 

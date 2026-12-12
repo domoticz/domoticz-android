@@ -343,6 +343,7 @@
     <string name="energy_outside_temp">Outside Temperature</string>
     <string name="energy_coming_soon">Energy dashboard coming soon</string>
     <string name="delivery">Delivery</string>
+    <string name="total_delivery">Total delivery</string>
     <string name="usage">Usage</string>
     <string name="today">Today</string>
     <string name="total">Total</string>

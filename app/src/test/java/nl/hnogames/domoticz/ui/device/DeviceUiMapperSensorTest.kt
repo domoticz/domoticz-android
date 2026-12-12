@@ -262,6 +262,31 @@ class DeviceUiMapperSensorTest {
     }
 
     @Test
+    fun negativeAndZeroDewPointAreShownAndAbsentIsNot() {
+        fun dew(block: org.json.JSONObject.() -> Unit) = celsius.fromDevice(sensor(type = "Temp + Humidity", subType = "THGN122", data = "1 C", typeImg = "temperature") { put("Temp", 1.0); block() })
+            .secondary.filter { it is UiText.Labeled && it.label == UiText.Res(R.string.dewPoint) }
+        assertEquals(listOf<UiText>(labeled(R.string.dewPoint, "-3 C")), dew { put("DewPoint", -3) })
+        assertEquals(listOf<UiText>(labeled(R.string.dewPoint, "-2.5 C")), dew { put("DewPoint", -2.5) })
+        assertEquals(listOf<UiText>(labeled(R.string.dewPoint, "0 C")), dew { put("DewPoint", 0) })
+        assertTrue(dew { }.isEmpty())
+    }
+
+    @Test
+    fun barometerOfZeroIsNotShown() {
+        val model = celsius.fromDevice(sensor(type = "Temp + Humidity + Baro", subType = "THB1", data = "1 C", typeImg = "temperature") { put("Temp", 1.0); put("Barometer", 0) })
+        assertTrue(model.secondary.none { it is UiText.Labeled && it.label == UiText.Res(R.string.pressure) })
+    }
+
+    @Test
+    fun deliveredTotalIsALabeledRow() {
+        val model = m.fromDevice(sensor(type = "P1 Smart Meter", subType = "Energy", data = "1234 kWh", typeImg = "counter") {
+            put("Counter", "9000"); put("CounterDeliv", "120.5 kWh")
+        })
+        assertEquals(listOf<UiText>(labeled(R.string.total, "9000"), labeled(R.string.total_delivery, "120.5 kWh")), model.secondary)
+        assertTrue(m.fromDevice(sensor(type = "P1 Smart Meter", subType = "Energy", data = "1 kWh", typeImg = "counter") { put("CounterDeliv", "") }).secondary.isEmpty())
+    }
+
+    @Test
     fun weatherLines() {
         val model = celsius.fromDevice(sensor(type = "Wind", subType = "WTGR800", data = "5;NW;7;8;20;12", typeImg = "wind") {
             put("Direction", "315"); put("DirectionStr", "NW"); put("Speed", "7"); put("Chill", "3.5")

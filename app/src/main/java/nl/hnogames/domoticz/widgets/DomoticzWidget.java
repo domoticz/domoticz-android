@@ -356,7 +356,7 @@ public class DomoticzWidget extends AppWidgetProvider {
         }
 
         // Dew Point - only if NOT a temp sensor (additional data)
-        long dewPoint = device.getDewPoint();
+        long dewPoint = Double.isNaN(device.getDewPoint()) ? 0 : (long) device.getDewPoint();
         if (dewPoint != 0 && device.getType() != null && !device.getType().contains("Temp")) {
             String dewStr = "Dew " + dewPoint + "°C";
             if (!mainStatus.contains(String.valueOf(dewPoint))) {
