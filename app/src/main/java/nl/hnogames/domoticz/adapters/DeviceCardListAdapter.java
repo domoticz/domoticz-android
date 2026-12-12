@@ -60,7 +60,6 @@ import nl.hnogames.domoticz.ui.device.card.Density;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
 import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
 import nl.hnogames.domoticz.ui.device.card.DeviceMenuItem;
-import nl.hnogames.domoticz.ui.device.card.DeviceMenuPopup;
 import nl.hnogames.domoticz.ui.device.card.TileSpan;
 import nl.hnogames.domoticz.ui.device.card.TileSpanSource;
 import nl.hnogames.domoticz.ui.device.spark.SparkLive;
@@ -478,11 +477,6 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         dispatcher.dispatch(device, command);
     }
 
-    private void showMenu(final DevicesInfo device, final DeviceUiModel model, View anchor) {
-        DeviceMenuPopup.INSTANCE.show(anchor, DeviceCardActions.rows(model), item ->
-                dispatch(device, DeviceCardActions.route(model, new DeviceCardEvent.Menu(item), dragEnabled)));
-    }
-
     private class CardHolder extends RecyclerView.ViewHolder implements DeviceCardCallbacks {
         final DeviceCardView card;
         /** Device and camera of the last snapshot request on this card; a payload rebind loads again only when they change. */
@@ -505,11 +499,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             if (model == null)
                 return;
             DeviceCommand command = DeviceCardActions.route(model, event, dragEnabled, Density.TILE);
-            // the menu is anchored at the card, which only the holder knows
-            if (command.getKind() == DeviceCommand.Kind.MENU)
-                showMenu(device, model, card);
-            else
-                dispatch(device, command);
+            dispatch(device, command);
         }
 
         @Override
@@ -533,14 +523,6 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
             if (model != null)
                 dispatch(device, DeviceCardActions.route(model, new DeviceCardEvent.Menu(DeviceMenuItem.INFO), dragEnabled));
-        }
-
-        @Override
-        public void onMenu(DeviceUiModel m) {
-            DevicesInfo device = currentDevice(this);
-            DeviceUiModel model = device != null ? models.get(DeviceCardModels.keyOf(device)) : null;
-            if (model != null)
-                showMenu(device, model, card);
         }
 
         @Override

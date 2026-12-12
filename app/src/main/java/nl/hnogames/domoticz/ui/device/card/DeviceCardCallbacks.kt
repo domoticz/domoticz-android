@@ -3,7 +3,7 @@ package nl.hnogames.domoticz.ui.device.card
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 
-/** What a [DeviceCardView] reports. The favourite action is not on the card face, it is an item of the menu. */
+/** What a [DeviceCardView] reports. The favourite action is not on the card face, it is in the detail sheet. */
 interface DeviceCardCallbacks {
     /** Tap on the card body. */
     fun onBody(m: DeviceUiModel)
@@ -25,9 +25,6 @@ interface DeviceCardCallbacks {
 
     /** TalkBack action "Details" of a tile in sort mode (which has no long-press). Does nothing by default. */
     fun onDetails(m: DeviceUiModel) {}
-
-    /** TalkBack action "More options" of a tile in sort mode: the overflow menu, anchored at the card. Does nothing by default. */
-    fun onMenu(m: DeviceUiModel) {}
 
     /** Tap on the camera snapshot of the card. Does nothing by default. */
     fun onSnapshot(m: DeviceUiModel) {}

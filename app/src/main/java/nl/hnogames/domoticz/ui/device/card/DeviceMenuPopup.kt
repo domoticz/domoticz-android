@@ -20,25 +20,13 @@ import com.google.android.material.shape.ShapeAppearanceModel
 import nl.hnogames.domoticz.R
 
 /**
- * The overflow menu of a device card: a rounded surface-container popup with an icon and a label per row.
- * A [ListPopupWindow] rather than a PopupMenu because PopupMenu only shows icons from API 29 (minSdk is 26) and
- * its look cannot be set up per menu. Colours come from the theme of the anchor, so every theme and Dynamic
+ * The rounded surface-container popup of the dropdown selectors: a list of choices ([showOptions]).
+ * A [ListPopupWindow] rather than a PopupMenu because its look cannot be set up per menu. Colours come from the theme of the anchor, so every theme and Dynamic
  * Color get a matching popup, and no global popup style changes.
  */
 object DeviceMenuPopup {
-    fun interface Listener {
-        fun onPick(item: DeviceMenuItem)
-    }
-
-    @JvmStatic
-    fun show(anchor: View, rows: List<MenuRow>, listener: Listener) {
-        val context = anchor.context
-        val popupRows = rows.map { PopupRow(context.getString(it.label), it.icon, it.highlighted) }
-        showRows(anchor, popupRows) { position -> listener.onPick(rows[position].item) }
-    }
-
     /**
-     * A list of choices in the same popup, without icons; the entry at [selectedIndex] (when not null) is tinted with
+     * A list of choices, without icons; the entry at [selectedIndex] (when not null) is tinted with
      * the primary colour. [onPick] gets the position of the chosen entry.
      */
     @JvmStatic

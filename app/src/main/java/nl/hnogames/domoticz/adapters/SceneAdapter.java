@@ -4,7 +4,6 @@ package nl.hnogames.domoticz.adapters;
 import android.content.Context;
 import android.util.Log;
 import android.view.LayoutInflater;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Filter;
 
@@ -40,7 +39,6 @@ import nl.hnogames.domoticz.ui.device.card.SceneCardActions;
 import nl.hnogames.domoticz.ui.device.card.SceneCardEvent;
 import nl.hnogames.domoticz.ui.device.card.SceneCommand;
 import nl.hnogames.domoticz.ui.device.card.SceneMenuItem;
-import nl.hnogames.domoticz.ui.device.card.SceneMenuPopup;
 import nl.hnogames.domoticz.ui.device.card.SceneModels;
 import nl.hnogames.domoticz.ui.device.card.SpanVersionObserver;
 import nl.hnogames.domoticz.ui.device.card.TileSpanSource;
@@ -281,19 +279,9 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         }
     }
 
-    /** Routes an event of the card; the menu command is shown at the card, everything else is dispatched. */
-    private void route(DeviceUiModel model, SceneCardEvent event, DeviceCardView card) {
-        SceneCommand command = SceneCardActions.route(model, event, dragEnabled, Density.TILE);
-        if (command.getKind() == SceneCommand.Kind.MENU)
-            showMenu(model, card);
-        else
-            dispatch(command);
-    }
-
-    private void showMenu(final DeviceUiModel model, View anchor) {
-        final List<SceneMenuItem> items = SceneCardActions.menu(model);
-        SceneMenuPopup.show(anchor, model, items, item ->
-                dispatch(SceneCardActions.route(model, new SceneCardEvent.Menu(item), dragEnabled)));
+    /** Routes an event of the card to its command and dispatches it. */
+    private void route(DeviceUiModel model, SceneCardEvent event) {
+        dispatch(SceneCardActions.route(model, event, dragEnabled, Density.TILE));
     }
 
     private class CardHolder extends RecyclerView.ViewHolder implements DeviceCardCallbacks {
@@ -308,35 +296,28 @@ public class SceneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         public void onBody(DeviceUiModel m) {
             DeviceUiModel current = currentModel(this);
             if (current != null)
-                route(current, SceneCardEvent.Body.INSTANCE, card);
+                route(current, SceneCardEvent.Body.INSTANCE);
         }
 
         @Override
         public void onLongPress(DeviceUiModel m) {
             DeviceUiModel current = currentModel(this);
             if (current != null)
-                route(current, SceneCardEvent.LongPress.INSTANCE, card);
-        }
-
-        @Override
-        public void onMenu(DeviceUiModel m) {
-            DeviceUiModel current = currentModel(this);
-            if (current != null)
-                showMenu(current, card);
+                route(current, SceneCardEvent.LongPress.INSTANCE);
         }
 
         @Override
         public void onDetails(DeviceUiModel m) {
             DeviceUiModel current = currentModel(this);
             if (current != null)
-                route(current, new SceneCardEvent.Menu(SceneMenuItem.INFO), card);
+                route(current, new SceneCardEvent.Menu(SceneMenuItem.INFO));
         }
 
         @Override
         public void onControl(DeviceUiModel m, DeviceControl c, int arg) {
             DeviceUiModel current = currentModel(this);
             if (current != null)
-                route(current, new SceneCardEvent.Control(c, arg), card);
+                route(current, new SceneCardEvent.Control(c, arg));
         }
     }
 
