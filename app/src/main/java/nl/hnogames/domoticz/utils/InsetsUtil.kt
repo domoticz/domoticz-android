@@ -267,20 +267,6 @@ object InsetsUtil {
     }
 
     /**
-     * Dialog windows are not edge to edge; this makes a dialog with text fields shrink above the
-     * keyboard (keeping the requested state flags) instead of being covered by it.
-     */
-    @JvmField
-    val IME_RESIZE_ON_SHOW = android.content.DialogInterface.OnShowListener { d ->
-        (d as? android.app.Dialog)?.window?.let { w ->
-            w.setSoftInputMode(
-                (w.attributes.softInputMode and android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE) or
-                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            )
-        }
-    }
-
-    /**
      * Bottom bar that extends under the navigation bar: its bottom padding and minimum height grow
      * by the inset once, so the menu items keep their size instead of being squashed. Left/right
      * insets are left to the parent (the content area already pads for those).
