@@ -75,7 +75,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 pendingColor = shownColor
                 view?.findViewById<View>(R.id.color_status)?.isVisible = false
             }
-            lookup()?.let { commands.send(it, value, final, if (final) outcome else null) }
+            lookup()?.let { commands.send(it, value, final, if (final) colorOutcome(value) else null) }
         }
 
         val picker = view.findViewById<ColorPickerView>(R.id.color_picker)
@@ -97,8 +97,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         })
         keepTouches(kelvin)
 
-        view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, outcome) } }
-        view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, outcome) } }
+        view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, lightOutcome) } }
+        view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, lightOutcome) } }
     }
 
     /**
@@ -136,17 +136,26 @@ class ColorLightSheet : BottomSheetDialogFragment() {
 
     private fun behavior() = (dialog as? BottomSheetDialog)?.behavior
 
-    private val outcome = object : ColorOutcome {
+    /** The result of the final colour [value]: a failure clears only that value from the session. */
+    private fun colorOutcome(value: ColorValue): ColorOutcome = object : ColorOutcome {
         override fun onResult(ok: Boolean, reason: String): Boolean {
-            val root = view?.takeUnless { closing } ?: return false
-            if (ok) {
-                confirm(root)
-            } else {
-                session?.rejected()
-                reject(root, reason)
-            }
-            return true
+            if (!ok) session?.rejected(value)
+            return show(ok, reason)
         }
+    }
+
+    /** The result of the night or full light: an accepted one drops the pending colour, a failed one never marks a colour refused. */
+    private val lightOutcome = object : ColorOutcome {
+        override fun onResult(ok: Boolean, reason: String): Boolean {
+            if (ok) session?.reset()
+            return show(ok, reason)
+        }
+    }
+
+    private fun show(ok: Boolean, reason: String): Boolean {
+        val root = view?.takeUnless { closing } ?: return false
+        if (ok) confirm(root) else reject(root, reason)
+        return true
     }
 
     private fun confirm(root: View) {

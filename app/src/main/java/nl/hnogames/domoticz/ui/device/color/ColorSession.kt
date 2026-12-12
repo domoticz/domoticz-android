@@ -72,11 +72,19 @@ class ColorSession(
     }
 
     /**
-     * The server refused or failed the final value: it is not what the device shows, so the same value released (or
+     * The server refused or failed the final [value]: it is not what the device shows, so the same value released (or
      * dismissed) again goes out again.
      */
-    fun rejected() {
+    fun rejected(value: ColorValue) {
+        // a late refusal of an older send must not clear a newer one
+        if (lastSent == value) lastSent = null
+    }
+
+    /** The night or full light was accepted: what was chosen before is gone, so nothing is pending or resent on dismiss. */
+    fun reset() {
+        current = null
         lastSent = null
+        liveSinceFinal = false
     }
 
     /**

@@ -186,7 +186,7 @@ class ColorSessionTest {
         val s = session()
         s.onKelvin(30)
         s.release()
-        s.rejected()
+        s.rejected(ColorValue.Kelvin(30))
         s.release()
         assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Kelvin(30) to true, ColorValue.Kelvin(30) to true), sent)
     }
@@ -196,9 +196,9 @@ class ColorSessionTest {
         val s = session()
         s.onRgb(7)
         s.release()
-        s.rejected()
+        s.rejected(ColorValue.Rgb(7))
         s.finish()
-        assertEquals(2, sent.size)
+        assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Rgb(7) to true, ColorValue.Rgb(7) to true), sent)
     }
 
     @Test
@@ -211,5 +211,49 @@ class ColorSessionTest {
         fake.advance(1000)
         s.release()
         assertEquals(2, sent.count { it.second })
+    }
+
+    @Test
+    fun lateRefusalOfOlderFinalKeepsNewer() {
+        val s = session()
+        s.onKelvin(10)
+        s.release()
+        s.onKelvin(20)
+        s.release()
+        s.rejected(ColorValue.Kelvin(10))
+        sent.clear()
+        s.finish()
+        assertEquals(emptyList<Any>(), sent)
+    }
+
+    @Test
+    fun resetAfterLightDropsPendingColour() {
+        val s = session()
+        s.onKelvin(30)
+        s.release()
+        s.onKelvin(40)
+        s.reset()
+        sent.clear()
+        s.finish()
+        assertEquals(emptyList<Any>(), sent)
+    }
+
+    @Test
+    fun reselectSameColourAfterResetSends() {
+        val s = session()
+        s.onRgb(7)
+        s.release()
+        s.reset()
+        s.onRgb(7)
+        s.release()
+        assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Rgb(7) to true, ColorValue.Rgb(7) to true), sent)
+    }
+
+    @Test
+    fun rejectedWithoutPriorSendIsHarmless() {
+        val s = session()
+        s.rejected(ColorValue.Kelvin(1))
+        s.finish()
+        assertEquals(emptyList<Any>(), sent)
     }
 }
