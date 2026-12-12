@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.ui.dialog
 
-/** One row of the device picker. */
-data class DevicePickerRow(val idx: Int, val name: String, val type: String)
+/** One row of the device picker; [pos] is the index in the source list (idx alone is not unique across devices and scenes). */
+data class DevicePickerRow(val idx: Int, val name: String, val type: String, val pos: Int = 0)
 
 /** Pure filtering for [DevicePickerDialog]. */
 object DevicePickerFilter {

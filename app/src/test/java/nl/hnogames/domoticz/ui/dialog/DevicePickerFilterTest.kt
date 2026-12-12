@@ -29,4 +29,14 @@ class DevicePickerFilterTest {
     @Test fun noMatchIsEmpty() {
         assertEquals(emptyList<DevicePickerRow>(), DevicePickerFilter.filter(rows, "zzz"))
     }
+
+    @Test fun sameIdxDifferentTypeBothSurviveInOrder() {
+        val same = listOf(
+            DevicePickerRow(5, "Scene Five", "Scene", 0),
+            DevicePickerRow(5, "Lamp Five", "Light/Switch", 1),
+        )
+        assertEquals(same, DevicePickerFilter.filter(same, "5"))
+        assertEquals(same, DevicePickerFilter.filter(same, "five"))
+        assertEquals(listOf(same[1]), DevicePickerFilter.filter(same, "lamp"))
+    }
 }

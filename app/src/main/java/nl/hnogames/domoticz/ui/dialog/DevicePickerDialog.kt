@@ -6,12 +6,16 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
@@ -40,7 +44,7 @@ object DevicePickerDialog {
         val subtle = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurfaceVariant, 0)
         val primary = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurface, 0)
 
-        val all = devices.map { DevicePickerRow(it.idx, it.name ?: "", it.type ?: "") }
+        val all = devices.mapIndexed { position, it -> DevicePickerRow(it.idx, it.name ?: "", it.type ?: "", position) }
         var shown: List<DevicePickerRow> = all
         var dialog: AlertDialog? = null
 
@@ -50,20 +54,35 @@ object DevicePickerDialog {
         }
         val input = TextInputEditText(inputLayout.context).apply {
             setSingleLine()
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
         }
         inputLayout.addView(input)
+        inputLayout.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        input.setOnEditorActionListener { v, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                WindowInsetsControllerCompat(dialog?.window ?: return@setOnEditorActionListener true, v)
+                    .hide(WindowInsetsCompat.Type.ime())
+                true
+            } else false
+        }
 
-        val listHeight = (300 * density).toInt()
+        val maxListHeight = (300 * density).toInt()
         val list = ListView(ctx).apply {
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, listHeight)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         val empty = TextView(ctx).apply {
             gravity = Gravity.CENTER
             setTextColor(subtle)
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, listHeight)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        val frame = FrameLayout(ctx).apply {
+        // 300dp tall, but shrinks to whatever room is left (small/landscape screens, keyboard open)
+        val frame = object : FrameLayout(ctx) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val avail = MeasureSpec.getSize(heightMeasureSpec)
+                val h = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) maxListHeight else minOf(maxListHeight, avail)
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+            }
+        }.apply {
             addView(list)
             addView(empty)
         }
@@ -72,7 +91,7 @@ object DevicePickerDialog {
         val adapter = object : BaseAdapter() {
             override fun getCount() = shown.size
             override fun getItem(position: Int) = shown[position]
-            override fun getItemId(position: Int) = shown[position].idx.toLong()
+            override fun getItemId(position: Int) = shown[position].pos.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val row = convertView as? LinearLayout ?: LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
@@ -109,7 +128,7 @@ object DevicePickerDialog {
 
         list.setOnItemClickListener { _, _, position, _ ->
             val picked = shown.getOrNull(position) ?: return@setOnItemClickListener
-            val device = devices.firstOrNull { it.idx == picked.idx } ?: return@setOnItemClickListener
+            val device = devices.getOrNull(picked.pos) ?: return@setOnItemClickListener
             if (!device.isProtected) {
                 listener.onDismiss(device.idx, null, device.name, device.isSceneOrGroup)
             } else {
@@ -132,6 +151,8 @@ object DevicePickerDialog {
             addView(frame)
         }
         builder.setView(content)
-        return DialogFactory.safeShow(builder.create(), context).also { dialog = it }
+        val created = builder.create()
+        created.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        return DialogFactory.safeShow(created, context).also { dialog = it }
     }
 }
