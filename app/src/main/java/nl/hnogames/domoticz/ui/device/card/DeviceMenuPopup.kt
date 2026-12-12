@@ -21,8 +21,8 @@ import nl.hnogames.domoticz.R
 
 /**
  * The rounded surface-container popup of the dropdown selectors: a list of choices ([showOptions]).
- * A [ListPopupWindow] rather than a PopupMenu because its look cannot be set up per menu. Colours come from the theme of the anchor, so every theme and Dynamic
- * Color get a matching popup, and no global popup style changes.
+ * A [ListPopupWindow] rather than a PopupMenu because its look cannot be set up per menu. Colours come from the
+ * theme of the anchor, so every theme and Dynamic Color get a matching popup, and no global popup style changes.
  */
 object DeviceMenuPopup {
     /**

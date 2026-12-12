@@ -10,7 +10,8 @@ import com.rubengees.easyheaderfooteradapter.EasyHeaderFooterAdapter
  * [TilePacking] computed for it. [spanAt] is pure and JVM-tested. [PackCache] repacks via [TilePacking.pack] when the
  * adapter, its [TileSpanSource.spanVersion], its item count or the span count changes, and the lookup then calls
  * invalidateSpanIndexCache. Works with the adapter wrapped by an [EasyHeaderFooterAdapter].
- */class TileSpanSizeLookup(
+ */
+class TileSpanSizeLookup(
     private val layoutManager: GridLayoutManager,
     private val currentAdapter: () -> RecyclerView.Adapter<*>?,
 ) : GridLayoutManager.SpanSizeLookup() {
