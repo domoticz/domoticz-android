@@ -15,8 +15,8 @@ import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -118,6 +118,9 @@ internal object ControlsSectionBinder : DetailSectionBinder {
         val container = view as LinearLayout
         val sendControl: (DeviceControl, Int) -> Unit = { control, arg -> send(DetailIntent.Control(control, arg)) }
         val power = layout.controls.singleOrNull() as? DeviceControl.Switch
+        // the power row pads itself so its ripple runs full width; the other controls keep the container padding
+        val side = if (power != null) 0 else container.dp(24)
+        container.setPadding(side, container.paddingTop, side, container.paddingBottom)
         if (power != null) {
             bindPower(container, power, model, sendControl)
             return
@@ -147,8 +150,10 @@ internal object ControlsSectionBinder : DetailSectionBinder {
         val row = container.getChildAt(0)
         val toggle = row.findViewById<MaterialSwitch>(R.id.dz_switch)
         SwitchBinder.bind(toggle, power, model, send)
+        // SwitchBinder describes the switch by the device name on every bind; here it is the row's "Power" label, set after it
+        toggle.contentDescription = container.context.getString(R.string.detail_power)
         row.setOnClickListener { toggle.toggle() }
-        // the switch is the one accessibility node; the label is linked to it
+        // the switch is the one accessibility node ("Power, switch, on/off"); the row and its label are not separate stops
         row.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         container.visibility = View.VISIBLE
     }
@@ -196,7 +201,11 @@ internal object ColorSectionBinder : DetailSectionBinder {
         val open = { send(DetailIntent.Control(swatch, 0)) }
         button.setOnClickListener { open() }
         view.setOnClickListener { open() }
-        // the button is the one accessibility node of the row
+        // the button is the one accessibility node of the row and tells the current colour; the label and swatch are not stops
+        val more = view.context.getString(R.string.detail_color_more)
+        button.contentDescription =
+            if (color != null) view.context.getString(R.string.detail_color_more_current, more, String.format("#%06X", color and 0xFFFFFF)) else more
+        view.findViewById<View>(R.id.detail_color_label).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 }
