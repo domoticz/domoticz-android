@@ -402,7 +402,7 @@ class DeviceUiMapper @JvmOverloads constructor(
             labeled(R.string.delivery, d.counterDelivToday)
         }
         if (!d.counter.isNullOrEmpty() && d.counter != d.data) labeled(R.string.total, d.counter)
-        if (!d.counterDeliv.isNullOrEmpty()) labeled(R.string.total_delivery, d.counterDeliv)
+        if (!d.counterDeliv.isNullOrBlank() && d.counterDeliv.trim().toDoubleOrNull() != 0.0) labeled(R.string.total_delivery, d.counterDeliv)
         if (d.type == "Wind") {
             informative = true
             lines.add(UiText.Join(listOf(UiText.Res(R.string.direction), UiText.Raw("${d.direction.orEmpty()} ${d.directionStr.orEmpty()}".trim())), " "))

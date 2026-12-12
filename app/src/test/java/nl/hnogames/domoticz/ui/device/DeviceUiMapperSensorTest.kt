@@ -280,10 +280,11 @@ class DeviceUiMapperSensorTest {
     @Test
     fun deliveredTotalIsALabeledRow() {
         val model = m.fromDevice(sensor(type = "P1 Smart Meter", subType = "Energy", data = "1234 kWh", typeImg = "counter") {
-            put("Counter", "9000"); put("CounterDeliv", "120.5 kWh")
+            put("Counter", "9000"); put("CounterDeliv", "120.500")
         })
-        assertEquals(listOf<UiText>(labeled(R.string.total, "9000"), labeled(R.string.total_delivery, "120.5 kWh")), model.secondary)
+        assertEquals(listOf<UiText>(labeled(R.string.total, "9000"), labeled(R.string.total_delivery, "120.500")), model.secondary)
         assertTrue(m.fromDevice(sensor(type = "P1 Smart Meter", subType = "Energy", data = "1 kWh", typeImg = "counter") { put("CounterDeliv", "") }).secondary.isEmpty())
+        assertTrue(m.fromDevice(sensor(type = "P1 Smart Meter", subType = "Energy", data = "1 kWh", typeImg = "counter") { put("CounterDeliv", "0.000") }).secondary.isEmpty())
     }
 
     @Test
