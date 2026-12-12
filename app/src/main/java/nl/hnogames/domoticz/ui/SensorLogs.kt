@@ -11,6 +11,7 @@ import nl.hnogames.domoticz.GraphActivity
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.ui.dialog.DialogFactory
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.LogKind
@@ -75,7 +76,7 @@ object SensorLogs {
                 if (switchesLogs.isEmpty()) {
                     Toast.makeText(context, "No logs found.", Toast.LENGTH_LONG).show()
                 } else {
-                    SwitchLogInfoDialog(context, switchesLogs, R.layout.dialog_switch_logs).show()
+                    DialogFactory.adapterList(context, context.getString(R.string.button_status_log), DialogFactory.logAdapter(context, switchesLogs))
                 }
             }
 

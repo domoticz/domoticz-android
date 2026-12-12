@@ -11,7 +11,10 @@ import java.util.ArrayList;
 
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.adapters.NotificationsAdapter;
+import nl.hnogames.domoticz.adapters.TimersAdapter;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.ui.device.LogKind;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -55,7 +58,7 @@ public final class DeviceDetailDialogs {
                 if (switchesLogs.size() <= 0) {
                     Toast.makeText(context, "No logs found.", Toast.LENGTH_LONG).show();
                 } else {
-                    new SwitchLogInfoDialog(context, switchesLogs, R.layout.dialog_switch_logs).show();
+                    DialogFactory.adapterList(context, context.getString(R.string.button_status_log), DialogFactory.logAdapter(context, switchesLogs));
                 }
             }
 
@@ -75,7 +78,7 @@ public final class DeviceDetailDialogs {
                 if (switchTimers.size() <= 0) {
                     Toast.makeText(context, "No timer found.", Toast.LENGTH_LONG).show();
                 } else {
-                    new SwitchTimerInfoDialog(context, switchTimers, R.layout.dialog_switch_logs).show();
+                    DialogFactory.adapterList(context, context.getString(R.string.timers), new TimersAdapter(context, switchTimers));
                 }
             }
 
@@ -95,7 +98,7 @@ public final class DeviceDetailDialogs {
                 if (notifications.size() <= 0) {
                     Toast.makeText(context, "No notifications found.", Toast.LENGTH_LONG).show();
                 } else {
-                    new NotificationInfoDialog(context, notifications).show();
+                    DialogFactory.adapterList(context, context.getString(R.string.category_notification), new NotificationsAdapter(context, notifications));
                 }
             }
 

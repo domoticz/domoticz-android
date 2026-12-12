@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.SceneAdapter;
+import nl.hnogames.domoticz.adapters.TimersAdapter;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
@@ -37,8 +38,7 @@ import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.ScenesClickListener;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.SceneInfoDialog;
-import nl.hnogames.domoticz.ui.SwitchLogInfoDialog;
-import nl.hnogames.domoticz.ui.SwitchTimerInfoDialog;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -425,11 +425,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         if (switchLogs.size() <= 0) {
             Toast.makeText(mContext, "No timer found.", Toast.LENGTH_LONG).show();
         } else {
-            SwitchTimerInfoDialog infoDialog = new SwitchTimerInfoDialog(
-                    mContext,
-                    switchLogs,
-                    R.layout.dialog_switch_logs);
-            infoDialog.show();
+            DialogFactory.adapterList(mContext, getString(R.string.timers), new TimersAdapter(mContext, switchLogs));
         }
     }
 
@@ -437,11 +433,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         if (switchLogs.size() <= 0) {
             Toast.makeText(getContext(), "No logs found.", Toast.LENGTH_LONG).show();
         } else {
-            SwitchLogInfoDialog infoDialog = new SwitchLogInfoDialog(
-                    getActivity(),
-                    switchLogs,
-                    R.layout.dialog_switch_logs);
-            infoDialog.show();
+            DialogFactory.adapterList(getActivity(), getString(R.string.button_status_log), DialogFactory.logAdapter(getActivity(), switchLogs));
         }
     }
 

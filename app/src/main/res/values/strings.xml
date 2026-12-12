@@ -774,6 +774,7 @@
     <string name="timer_weekend">Weekend</string>
     <string name="timer_other">Other</string>
     <string name="timers">Timers</string>
+    <string name="dialog_list_empty">Nothing to show</string>
     <string name="first">First</string>
     <string name="second">Second</string>
     <string name="third">Third</string>
