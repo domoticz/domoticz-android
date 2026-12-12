@@ -55,6 +55,32 @@
                     android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/color_mode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:visibility="gone"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/color_mode_colour"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/color_mode_colour" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/color_mode_white"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/color_mode_white" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
             <com.skydoves.colorpickerview.ColorPickerView
                 android:id="@+id/color_picker"
                 android:layout_width="250dp"
@@ -69,8 +95,14 @@
                 android:id="@+id/color_kelvin_wrapper"
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/wwslider">
+                android:layout_marginTop="16dp">
+
+                <View
+                    android:id="@+id/color_kelvin_track"
+                    android:layout_width="match_parent"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center_vertical"
+                    android:importantForAccessibility="no" />
 
                 <com.google.android.material.slider.Slider
                     android:id="@+id/color_kelvin"
@@ -82,7 +114,11 @@
                     android:value="50"
                     android:valueFrom="0"
                     android:valueTo="100"
-                    app:trackColor="@android:color/transparent" />
+                    app:tickVisible="false"
+                    app:trackColorActive="@android:color/transparent"
+                    app:trackColorInactive="@android:color/transparent"
+                    app:trackHeight="16dp"
+                    app:trackStopIndicatorSize="0dp" />
             </FrameLayout>
 
             <LinearLayout

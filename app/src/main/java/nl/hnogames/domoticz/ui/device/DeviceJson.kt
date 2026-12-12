@@ -47,6 +47,13 @@ internal object DeviceJson {
         return if (v == null || v < 0 || v == NO_SIGNAL) null else v
     }
 
+    /** True when the `Color` of the device is in mode 2 (a colour temperature), so a light with colour and white starts on White. */
+    fun lampIsWhiteMode(j: JSONObject): Boolean {
+        val o: Any? = j.opt("Color")
+        val c = (o as? JSONObject) ?: (o as? String)?.let { try { JSONObject(it) } catch (e: Exception) { null } } ?: return false
+        return c.optInt("m", 0) == 2
+    }
+
     /** ARGB of an RGB or custom colour; null for white, colour temperature, unknown or absent colours. */
     fun lampColor(j: JSONObject): Int? {
         val o: Any? = j.opt("Color")

@@ -19,12 +19,14 @@ import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.slider.Slider
 import com.google.android.material.snackbar.Snackbar
 import com.skydoves.colorpickerview.ColorPickerView
 import com.skydoves.colorpickerview.listeners.ColorListener
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 
@@ -81,12 +83,37 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         }
 
         val picker = view.findViewById<ColorPickerView>(R.id.color_picker)
-        picker.isVisible = mode.hasPalette
         picker.setColorListener(ColorListener { color, fromUser -> if (fromUser) controller.onRgb(color) })
         keepTouches(picker)
 
-        view.findViewById<View>(R.id.color_kelvin_wrapper).isVisible = mode.hasKelvin
+        val kelvinWrapper = view.findViewById<View>(R.id.color_kelvin_wrapper)
         val kelvin = view.findViewById<Slider>(R.id.color_kelvin)
+        setUpKelvinTrack(view, kelvin)
+
+        // a light with colour and white shows one of them at a time; the others show what they have
+        val toggle = view.findViewById<MaterialButtonToggleGroup>(R.id.color_mode)
+        fun showTab(white: Boolean) {
+            picker.isVisible = mode.hasPalette && (mode != ColorLightMode.RGBWW || !white)
+            kelvinWrapper.isVisible = mode.hasKelvin && (mode != ColorLightMode.RGBWW || white)
+        }
+        if (mode == ColorLightMode.RGBWW) {
+            val white = model.whiteTab ?: DeviceJson.lampIsWhiteMode(DeviceJson.parse(first.jsonObject))
+            toggle.isVisible = true
+            toggle.clearOnButtonCheckedListeners()
+            toggle.check(if (white) R.id.color_mode_white else R.id.color_mode_colour)
+            toggle.addOnButtonCheckedListener { _, id, checked ->
+                if (!checked) return@addOnButtonCheckedListener
+                val isWhite = id == R.id.color_mode_white
+                model.whiteTab = isWhite
+                showTab(isWhite)
+            }
+            showTab(white)
+        } else {
+            showTab(false)
+        }
+
+        kelvin.clearOnChangeListeners()
+        kelvin.clearOnSliderTouchListeners()
         kelvin.addOnChangeListener { _, value, fromUser ->
             if (fromUser) controller.onKelvin(value.toInt())
         }
@@ -101,6 +128,25 @@ class ColorLightSheet : BottomSheetDialogFragment() {
 
         view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, controller.lightOutcome) } }
         view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, controller.lightOutcome) } }
+    }
+
+    /** The gradient behind the transparent kelvin track: inset by the side padding of the slider, mirrored in RTL. */
+    private fun setUpKelvinTrack(root: View, slider: Slider) {
+        val track = root.findViewById<View>(R.id.color_kelvin_track)
+        val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val stops = intArrayOf(0, 25, 50, 75, 100).map { KelvinColors.at(it) }.toIntArray()
+        track.background = GradientDrawable(
+            if (rtl) GradientDrawable.Orientation.RIGHT_LEFT else GradientDrawable.Orientation.LEFT_RIGHT, stops
+        ).apply { cornerRadius = 8f * root.resources.displayMetrics.density }
+        slider.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val pad = slider.trackSidePadding
+            val lp = track.layoutParams as ViewGroup.MarginLayoutParams
+            if (lp.marginStart != pad || lp.marginEnd != pad) {
+                lp.marginStart = pad
+                lp.marginEnd = pad
+                track.layoutParams = lp
+            }
+        }
     }
 
     /**
