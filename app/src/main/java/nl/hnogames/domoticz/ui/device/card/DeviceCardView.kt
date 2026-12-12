@@ -66,8 +66,6 @@ class DeviceCardView @JvmOverloads constructor(
     private var dragging = false
     /** The long press of the current touch has fired; the level drag is not claimed after it. */
     private var longPressFired = false
-    /** Event time of the touch down of the current touch, for [ClickGuard]. */
-    private var downTime = 0L
     /**
      * The tracker rejected the touch as a scroll and the card has given the parents the gesture back
      * (requestDisallowInterceptTouchEvent(false)); set once per touch so that is done only once.
@@ -233,10 +231,9 @@ class DeviceCardView @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             longPressFired = false
-            downTime = event.eventTime
         } else if (event.actionMasked == MotionEvent.ACTION_UP && isClickable && !dragging &&
-            ClickGuard.suppressClick(
-                longPressFired, event.eventTime - downTime, ViewConfiguration.getLongPressTimeout().toLong()
+            HoldClickGuard.suppressClick(
+                longPressFired, event.eventTime - event.downTime, ViewConfiguration.getLongPressTimeout().toLong()
             )
         ) {
             // a hold is not a tap: after the long press, or in sort mode (the touch helper takes the hold and the card
@@ -256,7 +253,6 @@ class DeviceCardView @JvmOverloads constructor(
         if (state?.longPressEnabled == false) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                longPressFired = false
                 tracker.down(event.x, event.y, shownFraction, width.toFloat(), layoutDirection == LAYOUT_DIRECTION_RTL)
                 super.onTouchEvent(event)
                 // keep scrolling parents (list, swipe refresh, pager) from taking the gesture until it is decided
