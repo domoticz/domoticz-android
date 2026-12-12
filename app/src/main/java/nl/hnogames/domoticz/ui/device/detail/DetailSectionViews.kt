@@ -20,6 +20,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import com.squareup.picasso.Callback
@@ -29,6 +30,7 @@ import com.squareup.picasso.Picasso
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.ui.device.DeviceColors
+import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.card.CellRole
 import nl.hnogames.domoticz.ui.device.card.Density
@@ -36,6 +38,7 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCardState
 import nl.hnogames.domoticz.ui.device.card.DeviceMenu
 import nl.hnogames.domoticz.ui.device.card.DeviceMenuItem
 import nl.hnogames.domoticz.ui.device.card.controls.ControlBinders
+import nl.hnogames.domoticz.ui.device.card.controls.SwitchBinder
 import nl.hnogames.domoticz.ui.device.resolve
 import nl.hnogames.domoticz.utils.CameraUtil
 import nl.hnogames.domoticz.utils.DeviceIconBinder
@@ -110,6 +113,12 @@ internal object ControlsSectionBinder : DetailSectionBinder {
 
     override fun bind(view: View, layout: DetailLayout, model: DeviceUiModel, send: (DetailIntent) -> Unit) {
         val container = view as LinearLayout
+        val sendControl: (DeviceControl, Int) -> Unit = { control, arg -> send(DetailIntent.Control(control, arg)) }
+        val power = layout.controls.singleOrNull() as? DeviceControl.Switch
+        if (power != null) {
+            bindPower(container, power, model, sendControl)
+            return
+        }
         val rendered = layout.controls.filter { ControlBinders.forControl(it) != null }
         val kinds = rendered.map { ControlBinders.kindOf(it) }
         if (kinds != container.tag) {
@@ -121,12 +130,27 @@ internal object ControlsSectionBinder : DetailSectionBinder {
             }
             container.tag = kinds
         }
-        val sendControl: (nl.hnogames.domoticz.ui.device.DeviceControl, Int) -> Unit = { control, arg ->
-            send(DetailIntent.Control(control, arg))
-        }
         rendered.forEachIndexed { i, c -> ControlBinders.forControl(c)!!.bind(container.getChildAt(i), c, model, sendControl) }
         container.visibility = if (rendered.isEmpty()) View.GONE else View.VISIBLE
     }
+
+    /** A lone on/off switch is a labelled full-width row; a tap anywhere on it toggles the switch, which sends as the bare switch does. */
+    private fun bindPower(container: LinearLayout, power: DeviceControl.Switch, model: DeviceUiModel, send: (DeviceControl, Int) -> Unit) {
+        if (container.tag != POWER_TAG) {
+            container.removeAllViews()
+            container.addView(LayoutInflater.from(container.context).inflate(R.layout.item_detail_power, container, false))
+            container.tag = POWER_TAG
+        }
+        val row = container.getChildAt(0)
+        val toggle = row.findViewById<MaterialSwitch>(R.id.dz_switch)
+        SwitchBinder.bind(toggle, power, model, send)
+        row.setOnClickListener { toggle.toggle() }
+        // the switch is the one accessibility node; the label is linked to it
+        row.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        container.visibility = View.VISIBLE
+    }
+
+    private const val POWER_TAG = "power"
 }
 
 /** The read-only label/value rows of [DetailValues]; each row is read as "label, value". The row views are kept while their count stays. */
