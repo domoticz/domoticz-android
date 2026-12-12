@@ -88,7 +88,10 @@ class ColorCommands(
 
                 override fun onError(error: Exception) {
                     sync()?.revertDevice(device.idx)
-                    failed(password)
+                    if (outcome == null || !outcome.onResult(false, "")) {
+                        failed(password)
+                        onFailed(error)
+                    }
                 }
             })
     }

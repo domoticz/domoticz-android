@@ -62,6 +62,8 @@ class ColorSession(
     fun release() {
         if (protectedDevice) return
         val value = current ?: return
+        // a second release, or a tap that changed nothing, has nothing new to send
+        if (!liveSinceFinal && value == lastSent) return
         kelvinLive.cancel()
         rgbLive.cancel()
         lastSent = value

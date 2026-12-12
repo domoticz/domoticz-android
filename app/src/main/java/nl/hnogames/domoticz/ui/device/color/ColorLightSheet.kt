@@ -41,6 +41,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     private var session: ColorSession? = null
     /** The colour of the last value sent, for the swatch of the result row; null for white or a temperature. */
     private var shownColor: Int? = null
+    /** The colour of the final value that is waiting for its answer (the swatch shows what was sent, not what came later). */
+    private var pendingColor: Int? = null
     /** Set while the sheet closes: the result of the last value is then shown by the page, not by a sheet that is going away. */
     private var closing = false
 
@@ -69,6 +71,10 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         shownColor = DeviceJson.lampColor(DeviceJson.parse(first.jsonObject))
         session = ColorSession(first.isProtected, SystemClock::elapsedRealtime, mainScheduler, { host.colorSync()?.refreshDevice(idx) }) { value, final ->
             shownColor = (value as? ColorValue.Rgb)?.argb?.takeIf { it != ColorCommands.WHITE }
+            if (final) {
+                pendingColor = shownColor
+                view?.findViewById<View>(R.id.color_status)?.isVisible = false
+            }
             lookup()?.let { commands.send(it, value, final, if (final) outcome else null) }
         }
 
@@ -91,8 +97,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         })
         keepTouches(kelvin)
 
-        view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { lookup()?.let { commands.night(it, outcome) } }
-        view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { lookup()?.let { commands.full(it, outcome) } }
+        view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, outcome) } }
+        view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, outcome) } }
     }
 
     /**
@@ -112,12 +118,20 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 MotionEvent.ACTION_UP -> {
                     behavior()?.isDraggable = true
                     // after the view took the event, so its last position is the chosen colour
-                    v.post { session?.release() }
+                    // the slider releases from its own touch listener
+                    if (v !is Slider) v.post { session?.release() }
                 }
                 MotionEvent.ACTION_CANCEL -> behavior()?.isDraggable = true
             }
             false
         }
+    }
+
+    private fun startLight(root: View, command: (DevicesInfo) -> Unit) {
+        val device = device() ?: return
+        pendingColor = null
+        root.findViewById<View>(R.id.color_status).isVisible = false
+        command(device)
     }
 
     private fun behavior() = (dialog as? BottomSheetDialog)?.behavior
@@ -142,7 +156,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 (root.resources.displayMetrics.density).toInt().coerceAtLeast(1),
                 MaterialColors.getColor(root, com.google.android.material.R.attr.colorOutline, Color.GRAY)
             )
-            val color = shownColor
+            val color = pendingColor
             setColor(color?.or(OPAQUE) ?: MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurfaceContainerHighest, Color.LTGRAY))
         }
         root.findViewById<ImageView>(R.id.color_swatch).setImageDrawable(dot)
@@ -152,6 +166,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
 
     private fun reject(root: View, reason: String) {
         root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.KEYBOARD_TAP)
+        root.findViewById<View>(R.id.color_status).isVisible = false
         val text = if (reason.isEmpty()) getString(R.string.error_color) else getString(R.string.error_color_reason, reason)
         Snackbar.make(root, text, Snackbar.LENGTH_LONG).show()
     }

@@ -159,4 +159,25 @@ class ColorSessionTest {
         assertEquals(false, ColorSession.shouldRefreshOnDismiss(liveSinceFinal = true, finalPending = true))
         assertEquals(false, ColorSession.shouldRefreshOnDismiss(liveSinceFinal = false, finalPending = false))
     }
+
+    @Test
+    fun secondReleaseSendsNothing() {
+        val s = session()
+        s.onKelvin(30)
+        s.release()
+        s.release()
+        assertEquals(listOf<Pair<ColorValue, Boolean>>(ColorValue.Kelvin(30) to true), sent)
+    }
+
+    @Test
+    fun tapWithoutChangeSendsNothing() {
+        val s = session()
+        s.release()
+        assertEquals(emptyList<Any>(), sent)
+        s.onRgb(5)
+        s.release()
+        sent.clear()
+        s.release()
+        assertEquals(emptyList<Any>(), sent)
+    }
 }

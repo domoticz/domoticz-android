@@ -373,7 +373,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     /**
      * Fetches the one device from the server (not the list) and shows what it reports. The fetched object replaces the
      * old one in the list, so the next map of that device (a repeated updateDevice) shows the same state. A failed
-     * fetch puts the held state back.
+     * fetch keeps the state shown (the command itself reverts when it failed).
      */
     @Override
     public void refreshDevice(final int idx) {
@@ -388,17 +388,15 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             public void onReceiveDevice(DevicesInfo fresh) {
                 if (destroyed)
                     return;
-                if (fresh == null) {
-                    revertDevice(idx);
+                if (fresh == null)
                     return;
-                }
                 replaceDevice(fresh);
                 updateDevice(fresh);
             }
 
             @Override
             public void onError(Exception error) {
-                revertDevice(idx);
+                // the command was taken: the optimistic state stays, only a refused command reverts
             }
         }, idx, false);
     }
