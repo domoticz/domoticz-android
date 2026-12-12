@@ -53,6 +53,7 @@ import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.ui.GraphMarkerView;
+import nl.hnogames.domoticz.ui.device.detail.GraphFieldChoice;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.GraphPointInfo;
@@ -459,7 +460,12 @@ public class Graph extends BaseGraphFragment {
                             }
                         }
 
-                        if (isValidGraphValue(g.getValue())) {
+                        Float p1Usage = GraphFieldChoice.usage(range, g.getValue(), g.getFirstValue(), g.getSecondValue());
+                        if (p1Usage != null && !isValidGraphValue(g.getValue())) {
+                            // P1 month/year rows have v1 and v2, no v: plot their total
+                            addPercentage = true;
+                            valuesv.add(new Entry(mydate.getTimeInMillis(), p1Usage));
+                        } else if (isValidGraphValue(g.getValue())) {
                             addPercentage = true;
                             valuesv.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getValue())));
                             if (g.hasValueRange()) {
@@ -469,14 +475,15 @@ public class Graph extends BaseGraphFragment {
                             }
                         }
 
-                        if (isValidGraphValue(g.getSecondValue())) {
+                        if (isValidGraphValue(g.getSecondValue()) && GraphFieldChoice.plotsSecondValue(g.getValue(), g.getFirstValue())) {
                             addSecondPercentage = true;
                             valuesv2.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getSecondValue())));
                         }
 
-                        if (isValidGraphValue(g.getPowerDelivery())) {
+                        Float p1Delivery = GraphFieldChoice.delivery(range, g.getPowerDelivery(), g.getPowerReturn(), g.getSecondPowerReturn());
+                        if (p1Delivery != null) {
                             addPowerDelivery = true;
-                            valueeg.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getPowerDelivery())));
+                            valueeg.add(new Entry(mydate.getTimeInMillis(), p1Delivery));
                         }
 
                         if (isValidGraphValue(g.getPowerUsage())) {
@@ -514,9 +521,10 @@ public class Graph extends BaseGraphFragment {
                             valuesmm.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getRain())));
                         }
 
-                        if (isValidGraphValue(g.getCo2())) {
+                        String co2Text = GraphFieldChoice.co2(g.getCo2(), g.getCo2Avg());
+                        if (isValidGraphValue(co2Text)) {
                             addCO2 = true;
-                            valuesco2.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(g.getCo2())));
+                            valuesco2.add(new Entry(mydate.getTimeInMillis(), Float.parseFloat(co2Text)));
                         }
 
                         if (isValidGraphValue(g.getCo2Min())) {
@@ -554,7 +562,9 @@ public class Graph extends BaseGraphFragment {
                 }
             }
 
-            needsRightAxis = addTemperature && (addHumidity || addBarometer);
+            // the running total c of a counter dwarfs the daily v in the longer ranges: it gets its own axis
+            boolean counterOnRight = addCounter && (addPercentage || addPowerUsage) && GraphFieldChoice.counterOnRightAxis(range);
+            needsRightAxis = (addTemperature && (addHumidity || addBarometer)) || counterOnRight;
 
             if ((addTemperature && !enableFilters) ||
                     (filterLabels != null && filterLabels.contains(((TextView) view.findViewById(R.id.legend_temperature)).getText().toString()))) {
@@ -631,6 +641,8 @@ public class Graph extends BaseGraphFragment {
                 dataSet.setLineWidth(2);
                 dataSet.setDrawCircles(false);
                 dataSet.setMode(LineDataSet.Mode.STEPPED);
+                if (counterOnRight)
+                    dataSet.setAxisDependency(YAxis.AxisDependency.RIGHT);
                 entries.add(dataSet);
             }
 
@@ -981,9 +993,10 @@ public class Graph extends BaseGraphFragment {
                             } catch (Exception ignored) {
                             }
                         }
-                        if (isValidGraphValue(g.getCo2())) {
+                        String cCo2 = GraphFieldChoice.co2(g.getCo2(), g.getCo2Avg());
+                        if (isValidGraphValue(cCo2)) {
                             try {
-                                cValuesCO2.add(new Entry(cMydate.getTimeInMillis(), Float.parseFloat(g.getCo2())));
+                                cValuesCO2.add(new Entry(cMydate.getTimeInMillis(), Float.parseFloat(cCo2)));
                             } catch (Exception ignored) {
                             }
                         }
