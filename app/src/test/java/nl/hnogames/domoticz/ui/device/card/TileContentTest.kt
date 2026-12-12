@@ -226,6 +226,31 @@ class TileContentTest {
         assertEquals(UiText.Join(listOf(UiText.Res(R.string.wind_gust), raw("12")), " "), c.status)
     }
 
+    @Test fun windGustEqualToSpeedStaysWhileSpeedAndDirectionAreHidden() {
+        val model = m.fromDevice(sensor(type = "Wind", subType = "WTGR800", data = "202.5;SSW;10;10;8.0;8.0", typeImg = "wind") {
+            put("Speed", "10"); put("DirectionStr", "SSW"); put("Direction", "202.5"); put("Gust", "10")
+        })
+        val c = content(model)
+        assertEquals(raw("10 SSW"), c.value)
+        assertEquals(UiText.Join(listOf(UiText.Res(R.string.wind_gust), raw("10")), " "), c.status)
+    }
+
+    @Test fun windWithoutACompassWordKeepsTheDirectionLine() {
+        val model = m.fromDevice(sensor(type = "Wind", subType = "WTGR800", data = "202.5;;10;12;8.0;8.0", typeImg = "wind") {
+            put("Speed", "10"); put("DirectionStr", ""); put("Direction", "202.5"); put("Gust", "12")
+        })
+        val c = content(model)
+        val status = c.status.toString()
+        assertTrue(status, status.contains("202.5"))
+    }
+
+    @Test fun rawSemicolonStatusWithUsageKeepsTokenZero() {
+        val base = m.fromDevice(sensor(type = "Usage", subType = "Electric", data = "1234 kWh", typeImg = "current") { put("Usage", "500 Watt"); put("CounterToday", "3 kWh") })
+        val c = content(base.copy(status = raw("abc;def kWh")))
+        assertEquals(raw("500W"), c.value)
+        assertEquals(raw("abc · def kWh"), c.status)
+    }
+
     @Test fun wideP1TileDoesNotRepeatTheUsageInTheStatus() {
         val model = m.fromDevice(sensor(type = "P1 Smart Meter", subType = "Energy", data = "123;456;0;0;300;20", typeImg = "counter") {
             put("Usage", "300 Watt"); put("UsageDeliv", "20 Watt"); put("CounterToday", "1.5 kWh")

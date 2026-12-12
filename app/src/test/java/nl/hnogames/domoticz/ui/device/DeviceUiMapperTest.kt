@@ -569,5 +569,6 @@ class DeviceUiMapperTest {
     fun unknownNonTextTypeWithAllTextSemicolonDataHasNoSemicolon() {
         val model = semiSensor("Foo", "Bar", "abc;def;ghi")
         assertFalse(';' in model.status.toString())
+        assertFalse(texts(model).any { ';' in it })
     }
 }

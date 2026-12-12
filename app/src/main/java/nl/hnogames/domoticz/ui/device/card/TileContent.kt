@@ -144,16 +144,26 @@ data class TileContent(
         private fun plain(text: UiText): UiText =
             if (text is UiText.Labeled) UiText.Join(listOf(text.label, text.value), " ") else text
 
-        /** A secondary value whose text already is in the Data parts or the headline. */
+        /**
+         * A secondary value whose text already is in the Data parts or the headline. Exact match by default; only the
+         * Speed value and the Direction compass word may appear as a whole word inside a joined wind headline.
+         */
         private fun isShown(text: UiText, shown: Set<String>): Boolean {
+            var loose = false
             val value = when {
-                text is UiText.Labeled -> text.value
+                text is UiText.Labeled -> {
+                    loose = (text.label as? UiText.Res)?.id == R.string.speed
+                    text.value
+                }
                 // a "Direction 202.5 SSW" line: its compass word is what a joined wind headline carries
-                text is UiText.Join && (text.parts.firstOrNull() as? UiText.Res)?.id == R.string.direction ->
-                    (text.parts.lastOrNull() as? UiText.Raw)?.text?.substringAfterLast(' ')?.let { UiText.Raw(it) }
+                text is UiText.Join && (text.parts.firstOrNull() as? UiText.Res)?.id == R.string.direction -> {
+                    loose = true
+                    (text.parts.lastOrNull() as? UiText.Raw)?.text?.substringAfterLast(' ')?.takeIf { w -> w.any { it.isLetter() } }?.let { UiText.Raw(it) }
+                }
                 else -> text
             }
-            return value is UiText.Raw && value.text.isNotBlank() && shown.any { it == value.text || " $it ".contains(" ${value.text} ") }
+            return value is UiText.Raw && value.text.isNotBlank() &&
+                shown.any { it == value.text || (loose && " $it ".contains(" ${value.text} ")) }
         }
 
         private fun joinedText(parts: List<UiText>): UiText = when (parts.size) {
