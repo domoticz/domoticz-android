@@ -172,6 +172,8 @@ class DeviceCardView @JvmOverloads constructor(
         val s = DeviceCardState.from(model, Density.TILE, dragEnabled)
         this.model = model
         this.state = s
+        // a drag cannot go on without a level: end it here, UP or CANCEL would not reach the end any more
+        if (model.level == null) endFillDrag()
         this.callbacks = cb
         bindTile(model, s, prevKey, prevCamera)
     }
@@ -247,6 +249,14 @@ class DeviceCardView @JvmOverloads constructor(
         }
         val m = model
         val level = m?.level
+        if (dragging && (m == null || level == null) &&
+            (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)
+        ) {
+            // a rebind dropped the level mid-drag: end the drag so the list gets its reorder back, nothing to send
+            endFillDrag()
+            tracker.cancel()
+            return true
+        }
         if (m == null || level == null) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

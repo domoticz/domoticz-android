@@ -825,6 +825,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     @Override
     public void onViewDetachedFromWindow(@NonNull RecyclerView.ViewHolder holder) {
         if (holder instanceof CardHolder) {
+            // adapter-wide flag: any holder detach or recycle clears it on purpose, a safety net against a stuck flag
             fillDragActive = false;
             cancelSpark((CardHolder) holder);
         }
@@ -834,6 +835,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
     @Override
     public void onViewRecycled(RecyclerView.ViewHolder holder) {
         if (holder instanceof CardHolder) {
+            // adapter-wide flag: any holder detach or recycle clears it on purpose, a safety net against a stuck flag
             fillDragActive = false;
             cancelSnapshot((CardHolder) holder);
             cancelSpark((CardHolder) holder);
