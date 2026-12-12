@@ -129,6 +129,11 @@ class DeviceUiMapper @JvmOverloads constructor(
 
     private fun classify(d: DevicesInfo, json: org.json.JSONObject): Core {
         val switchType = d.switchType
+        // a scene or group row is never a device switch, whatever SwitchType the server sent with it
+        when (d.type) {
+            DomoticzValues.Scene.Type.GROUP -> return group(d)
+            DomoticzValues.Scene.Type.SCENE -> return scene(d)
+        }
         if (d.switchTypeVal == 0 && switchType == null) return classifyByType(d)
         if (switchType == null) return defaultSensor(d)
         return when (d.switchTypeVal) {

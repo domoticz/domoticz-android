@@ -452,6 +452,18 @@ class DeviceUiMapperTest {
     }
 
     @Test
+    fun aGroupOrSceneRowWithASwitchTypeStaysAGroupOrScene() {
+        val group = m.fromDevice(device(type = "Group", subType = "Group", switchTypeVal = 0, switchType = "On/Off", status = "On", idx = 9))
+        assertEquals(DeviceFamily.GROUP, group.family)
+        assertEquals(listOf<DeviceControl>(DeviceControl.OnOff), group.controls)
+        assertEquals(DeviceKey(KeySource.SCENE, 9), group.key)
+        val scene = m.fromDevice(device(type = "Scene", subType = "Scene", switchTypeVal = 0, switchType = "On/Off", status = "Off", idx = 8))
+        assertEquals(DeviceFamily.SCENE, scene.family)
+        assertEquals(listOf<DeviceControl>(DeviceControl.Activate), scene.controls)
+        assertEquals(DeviceKey(KeySource.SCENE, 8), scene.key)
+    }
+
+    @Test
     fun sceneAndGroupDevicesUseTheSceneKeySource() {
         val scene = m.fromDevice(device(type = "Scene", subType = "Scene", switchType = null, status = "Off", data = "Activate", typeImg = "scene", idx = 8))
         assertEquals(DeviceFamily.SCENE, scene.family)
