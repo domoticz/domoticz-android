@@ -165,4 +165,30 @@ class TileContentTest {
         assertEquals(DeviceFamily.UNKNOWN, model.family)
         assertEquals(raw("Open"), content(model).status)
     }
+
+    private fun labeled(label: Int, value: String) = UiText.Join(listOf(UiText.Res(label), raw(value)), " ")
+
+    @Test fun wideSensorGetsTwoStatusLines() {
+        val wide = m.fromDevice(sensor(type = "Rain", subType = "Rain", data = "0.0 mm", typeImg = "rain") { put("Rain", "12.5"); put("RainRate", "0.5") })
+        assertEquals(2, content(wide).statusMaxLines)
+        assertEquals(1, content(m.fromDevice(sensor(data = "21.5 C") { put("Temp", 21.5) })).statusMaxLines)
+    }
+
+    @Test fun oneDataPartTakesTheOtherValuesFromSecondary() {
+        val c = content(m.fromDevice(sensor(type = "Rain", subType = "Rain", data = "0.0 mm", typeImg = "rain") { put("Rain", "12.5"); put("RainRate", "0.5") }))
+        assertEquals(raw("0.0 mm"), c.value)
+        assertEquals(UiText.Join(listOf(labeled(R.string.rain, "12.5"), labeled(R.string.rainrate, "0.5")), " · "), c.status)
+    }
+
+    @Test fun secondaryValuesAlreadyInDataAreSkipped() {
+        val c = content(m.fromDevice(sensor(type = "General", subType = "Counter", data = "5 kWh", typeImg = "counter") { put("CounterToday", "5 kWh"); put("Counter", "900 kWh") }))
+        assertEquals(raw("5 kWh"), c.value)
+        assertEquals(labeled(R.string.total, "900 kWh"), c.status)
+    }
+
+    @Test fun usageKeepsItsHeadlineAndAddsTheRest() {
+        val c = content(m.fromDevice(sensor(type = "Usage", subType = "Electric", data = "1234 kWh", typeImg = "current") { put("Usage", "500 Watt"); put("CounterToday", "3 kWh") }))
+        assertEquals(raw("500W"), c.value)
+        assertEquals(UiText.Join(listOf(raw("1234 kWh"), labeled(R.string.today, "3 kWh")), " · "), c.status)
+    }
 }

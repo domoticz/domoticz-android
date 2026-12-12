@@ -43,8 +43,8 @@ data class TileContent(
 
         fun of(model: DeviceUiModel): TileContent {
             val offline = Badge.UNREACHABLE in model.badges
-            val wideText = model.family == DeviceFamily.TEXT && TileSpan.of(model) == 2
-            val maxLines = if (wideText) 2 else 1
+            // a wide tile (long text, alert, a sensor with several values) has room for a second status line
+            val maxLines = if (TileSpan.of(model) == 2) 2 else 1
             val role = roleOf(model, offline)
             if (offline) return TileContent(null, UiText.Res(R.string.tile_status_unreachable), 1, role)
             val (value, status) = when (model.family) {
@@ -93,10 +93,17 @@ data class TileContent(
             val usage = model.secondary.firstOrNull { it is UiText.Labeled && (it.label as? UiText.Res)?.id == R.string.usage } as? UiText.Labeled
             if (status is UiText.Raw) {
                 val parts = status.text.split(", ").filter { it.isNotBlank() }
-                if (usage != null) return usage.value to joined(parts)
+                if (parts.size > 1) {
+                    if (usage != null) return usage.value to joined(parts)
+                    return UiText.Raw(parts.first()) to joined(parts.drop(1))
+                }
+                // Data has one part at most: the other values (today, rain, dew point, ...) are in secondary
+                val shown = parts.toMutableSet().also { set -> (usage?.value as? UiText.Raw)?.let { set += it.text } }
+                val extras = model.secondary.filter { it !== usage && !isShown(it, shown) }.map(::plain)
+                if (usage != null) return usage.value to joinedText(parts.map { UiText.Raw(it) } + extras)
                 return when {
-                    parts.isEmpty() -> null to EMPTY
-                    else -> UiText.Raw(parts.first()) to joined(parts.drop(1))
+                    parts.isEmpty() -> null to joinedText(extras)
+                    else -> UiText.Raw(parts.first()) to joinedText(extras)
                 }
             }
             if (status is UiText.Labeled) {
@@ -123,6 +130,18 @@ data class TileContent(
         /** "Set point 21.5 C": a labeled value without the colon. */
         private fun plain(text: UiText): UiText =
             if (text is UiText.Labeled) UiText.Join(listOf(text.label, text.value), " ") else text
+
+        /** A secondary value whose text already is in the Data parts or the headline. */
+        private fun isShown(text: UiText, shown: Set<String>): Boolean {
+            val value = if (text is UiText.Labeled) text.value else text
+            return value is UiText.Raw && value.text in shown
+        }
+
+        private fun joinedText(parts: List<UiText>): UiText = when (parts.size) {
+            0 -> EMPTY
+            1 -> parts.first()
+            else -> UiText.Join(parts, SEPARATOR)
+        }
 
         private fun joined(parts: List<String>): UiText = if (parts.isEmpty()) EMPTY else UiText.Raw(parts.joinToString(SEPARATOR))
 
