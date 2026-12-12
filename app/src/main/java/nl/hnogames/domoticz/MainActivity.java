@@ -77,6 +77,9 @@ import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.app.RefreshFragment;
 import nl.hnogames.domoticz.containers.QRCodeInfo;
 import nl.hnogames.domoticz.containers.SpeechInfo;
+import nl.hnogames.domoticz.speech.SpeechAction;
+import nl.hnogames.domoticz.speech.SpeechMatch;
+import nl.hnogames.domoticz.speech.SpeechMatcher;
 import nl.hnogames.domoticz.fragments.Cameras;
 import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.fragments.Temperature;
@@ -1623,45 +1626,23 @@ public class MainActivity extends AppCompatAssistActivity {
                 .getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         if (matches == null)
             return;
-        int jsonAction = -1;
-        String actionFound = "Toggle";
-        String SPEECH_ID = matches.get(0).toLowerCase().trim();
         if (mSharedPrefs.isSpeechEnabled()) {
-            ArrayList<SpeechInfo> qrList = mSharedPrefs.getSpeechList();
-            SpeechInfo foundSPEECH = null;
-            if (qrList != null && qrList.size() > 0) {
-                for (SpeechInfo n : qrList) {
-                    if (n.getId().equals(SPEECH_ID))
-                        foundSPEECH = n;
-                }
-            }
-            if (foundSPEECH == null) {
-                if (SPEECH_ID.endsWith(getString(R.string.button_state_off).toLowerCase())) {
-                    actionFound = getString(R.string.button_state_off);
-                    SPEECH_ID = SPEECH_ID.replace(getString(R.string.button_state_off).toLowerCase(), "").trim();
-                    jsonAction = 0;
-                } else if (SPEECH_ID.endsWith(getString(R.string.button_state_on).toLowerCase())) {
-                    actionFound = getString(R.string.button_state_on);
-                    SPEECH_ID = SPEECH_ID.replace(getString(R.string.button_state_on).toLowerCase(), "").trim();
-                    jsonAction = 1;
-                }
-
-                if (qrList != null && qrList.size() > 0) {
-                    for (SpeechInfo n : qrList) {
-                        if (n.getId().equals(SPEECH_ID))
-                            foundSPEECH = n;
-                    }
-                }
-            }
-
-            if (foundSPEECH != null && foundSPEECH.isEnabled()) {
-                handleSwitch(foundSPEECH.getSwitchIdx(), foundSPEECH.getSwitchPassword(), jsonAction, foundSPEECH.getValue(), foundSPEECH.isSceneOrGroup());
-                Toast.makeText(MainActivity.this, getString(R.string.Speech) + ": " + SPEECH_ID + " - " + actionFound, Toast.LENGTH_SHORT).show();
-            } else {
-                if (foundSPEECH == null)
-                    Toast.makeText(MainActivity.this, getString(R.string.Speech_found) + ": " + SPEECH_ID, Toast.LENGTH_SHORT).show();
-                else
-                    Toast.makeText(MainActivity.this, getString(R.string.Speech_disabled) + ": " + SPEECH_ID, Toast.LENGTH_SHORT).show();
+            SpeechMatcher matcher = new SpeechMatcher(
+                    getString(R.string.button_state_on),
+                    getString(R.string.button_state_off),
+                    Locale.getDefault());
+            SpeechMatch result = matcher.match(matches, mSharedPrefs.getSpeechList());
+            if (result instanceof SpeechMatch.Matched) {
+                SpeechMatch.Matched m = (SpeechMatch.Matched) result;
+                SpeechInfo found = m.getInfo();
+                String actionFound = m.getAction() == SpeechAction.ON ? getString(R.string.button_state_on)
+                        : m.getAction() == SpeechAction.OFF ? getString(R.string.button_state_off) : "Toggle";
+                handleSwitch(found.getSwitchIdx(), found.getSwitchPassword(), m.getAction().getJsonAction(), found.getValue(), found.isSceneOrGroup());
+                Toast.makeText(MainActivity.this, getString(R.string.Speech) + ": " + m.getHeard() + " - " + actionFound, Toast.LENGTH_SHORT).show();
+            } else if (result instanceof SpeechMatch.Disabled) {
+                Toast.makeText(MainActivity.this, getString(R.string.Speech_disabled) + ": " + ((SpeechMatch.Disabled) result).getHeard(), Toast.LENGTH_SHORT).show();
+            } else if (result instanceof SpeechMatch.NotFound) {
+                Toast.makeText(MainActivity.this, getString(R.string.Speech_found) + ": " + ((SpeechMatch.NotFound) result).getHeard(), Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -1671,7 +1652,8 @@ public class MainActivity extends AppCompatAssistActivity {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, getResources().getConfiguration().getLocales().get(0).toLanguageTag());
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
 
             speechRecognizer.startListening(intent);
             listeningSpeechRecognition = true;
