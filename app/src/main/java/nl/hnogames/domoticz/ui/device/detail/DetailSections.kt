@@ -7,7 +7,7 @@ import nl.hnogames.domoticz.ui.device.SparkKey
 
 /** The blocks of the device detail sheet, declared in the order the sheet shows them. */
 enum class DetailSection {
-    HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS, INFO
+    HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS, INFO
 }
 
 /**
@@ -50,6 +50,7 @@ object DetailSections {
             if (setpoint != null) add(DetailSection.SETPOINT)
             if (modes != null) add(DetailSection.MODE)
             if (followSchedule) add(DetailSection.FOLLOW_SCHEDULE)
+            if (DetailValues.rows(model).isNotEmpty()) add(DetailSection.VALUES)
             if (graph != null) add(DetailSection.GRAPH)
             if (model.cameraIdx != null) add(DetailSection.CAMERA)
             add(DetailSection.LOG)

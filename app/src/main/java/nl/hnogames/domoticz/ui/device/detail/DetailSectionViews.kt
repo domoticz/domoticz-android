@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.device.detail
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -126,6 +127,38 @@ internal object ControlsSectionBinder : DetailSectionBinder {
         rendered.forEachIndexed { i, c -> ControlBinders.forControl(c)!!.bind(container.getChildAt(i), c, model, sendControl) }
         container.visibility = if (rendered.isEmpty()) View.GONE else View.VISIBLE
     }
+}
+
+/** The read-only label/value rows of [DetailValues]; each row is read as "label, value". The row views are kept while their count stays. */
+internal object ValuesSectionBinder : DetailSectionBinder {
+    override fun create(parent: ViewGroup): View = LinearLayout(parent.context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dp(SPACE_DP), 0, dp(SPACE_DP))
+    }
+
+    override fun bind(view: View, layout: DetailLayout, model: DeviceUiModel, send: (DetailIntent) -> Unit) {
+        val container = view as LinearLayout
+        val context = view.context
+        val rows = DetailValues.rows(model)
+        if (container.childCount != rows.size) {
+            container.removeAllViews()
+            val inflater = LayoutInflater.from(context)
+            repeat(rows.size) { container.addView(inflater.inflate(R.layout.item_detail_value, container, false)) }
+        }
+        rows.forEachIndexed { i, row ->
+            val item = container.getChildAt(i)
+            val label = row.label.resolve(context).toString()
+            val value = row.epochMillis?.let { relative(context, it) } ?: row.value.resolve(context).toString()
+            item.findViewById<TextView>(R.id.detail_value_label).text = label
+            item.findViewById<TextView>(R.id.detail_value_text).text = value
+            item.contentDescription = "$label, $value"
+        }
+        container.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** "5 minutes ago" for a recent time, a locale date and time for an old one. */
+    private fun relative(context: android.content.Context, millis: Long): String =
+        DateUtils.getRelativeDateTimeString(context, millis, DateUtils.MINUTE_IN_MILLIS, DateUtils.WEEK_IN_MILLIS, 0).toString()
 }
 
 /** A tappable row that opens something else for the device: its log, timers, notifications or the info dialog. */

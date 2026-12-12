@@ -83,6 +83,7 @@
     <string name="signal_level">Signal level</string>
     <string name="battery_level">Battery level</string>
     <string name="data">Data</string>
+    <string name="detail_forecast">Forecast</string>
     <string name="temperature">Temperature</string>
     <string name="status">Status</string>
     <string name="switch_rgb_wwcolor">RGB color or warm white</string>

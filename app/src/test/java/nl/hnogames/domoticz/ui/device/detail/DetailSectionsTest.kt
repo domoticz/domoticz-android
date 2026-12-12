@@ -1,9 +1,11 @@
 package nl.hnogames.domoticz.ui.device.detail
 
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.SparkKey
+import nl.hnogames.domoticz.ui.device.UiText
 import nl.hnogames.domoticz.ui.device.detail.DetailFixtures as F
 import nl.hnogames.domoticz.ui.device.detail.DetailSection.*
 import org.junit.Assert.assertEquals
@@ -116,7 +118,7 @@ class DetailSectionsTest {
     @Test
     fun sceneShowsActivateLogTimers() {
         val l = of(F.scene(timers = true))
-        assertEquals(listOf(HEADER, CONTROLS, LOG, TIMERS, INFO), l.sections)
+        assertEquals(listOf(HEADER, CONTROLS, VALUES, LOG, TIMERS, INFO), l.sections)
         assertTrue(l.controls.single() == DeviceControl.Activate)
     }
 
@@ -139,6 +141,38 @@ class DetailSectionsTest {
     }
 
     @Test
+    fun sensorWithSecondaryValuesHasValuesBeforeTheGraph() {
+        val model = F.sensor().copy(secondary = listOf(UiText.Labeled(UiText.Res(R.string.humidity), UiText.Raw("Dry"))))
+        val sections = of(model).sections
+        assertTrue(VALUES in sections)
+        assertTrue(sections.indexOf(VALUES) < sections.indexOf(GRAPH))
+        assertTrue(sections.indexOf(VALUES) > sections.indexOf(HEADER))
+    }
+
+    @Test
+    fun plainSwitchHasValuesOnlyWithLastUpdateOrBattery() {
+        val toggle = F.toggle()
+        assertFalse(VALUES in of(toggle))
+        assertTrue(VALUES in of(toggle.copy(meta = toggle.meta.copy(lastUpdateMillis = 1_000L))))
+        assertTrue(VALUES in of(toggle.copy(meta = toggle.meta.copy(battery = 80))))
+        assertTrue(VALUES in of(toggle.copy(meta = toggle.meta.copy(signal = 7))))
+    }
+
+    @Test
+    fun sceneAndGroupShowValuesForTheirLastUpdate() {
+        assertTrue(VALUES in of(F.scene()))
+        assertTrue(VALUES in of(F.group()))
+        val scene = F.scene()
+        assertFalse(VALUES in of(scene.copy(meta = scene.meta.copy(lastUpdateMillis = null))))
+    }
+
+    @Test
+    fun valuesComeAfterTheControlsAndBeforeTheGraph() {
+        val model = F.thermostat(modes = true).copy(meta = F.thermostat().meta.copy(lastUpdateMillis = 5L))
+        assertEquals(listOf(HEADER, SETPOINT, MODE, VALUES, GRAPH, LOG, INFO), of(model).sections)
+    }
+
+    @Test
     fun sectionsAreInFixedOrder() {
         val order = DetailSection.entries
         for (model in F.all().map { it.copy(hasTimers = true, hasNotifications = true, cameraIdx = 2) }) {
@@ -147,7 +181,7 @@ class DetailSectionsTest {
             assertEquals("${model.family}", sections.distinct(), sections)
         }
         assertEquals(
-            listOf(HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS, INFO),
+            listOf(HEADER, CONTROLS, LEVEL_SLIDER, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS, INFO),
             order
         )
     }

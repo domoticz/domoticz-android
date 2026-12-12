@@ -15,7 +15,7 @@ class DetailSectionBindersTest {
             DetailSection.HEADER, DetailSection.CONTROLS, DetailSection.CAMERA, DetailSection.LOG,
             DetailSection.TIMERS, DetailSection.NOTIFICATIONS, DetailSection.INFO,
             DetailSection.LEVEL_SLIDER, DetailSection.SETPOINT, DetailSection.MODE, DetailSection.FOLLOW_SCHEDULE,
-            DetailSection.GRAPH
+            DetailSection.VALUES, DetailSection.GRAPH
         )) assertNotNull("$section", DetailSectionBinders.forSection(section))
     }
 
