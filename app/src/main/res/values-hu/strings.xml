@@ -43,7 +43,6 @@
     <string name="data">Adat</string>
     <string name="temperature">Hőmérséklet</string>
     <string name="status">Állapot</string>
-    <string name="switch_rgb_wwcolor">RGB színek, vagy meleg fehér</string>
     <string name="set_point">Munkapont</string>
     <string name="set_point_min">Setpoint minimum értéke</string>
     <string name="set_point_min_description">Minimum hőmérséklet, amit beállíthatsz a termosztáton</string>

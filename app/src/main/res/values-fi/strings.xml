@@ -43,7 +43,6 @@
     <string name="data">Tiedot</string>
     <string name="temperature">Lämpötila</string>
     <string name="status">Tila</string>
-    <string name="switch_rgb_wwcolor">RGB color or warm white</string>
     <string name="set_point">Asetusarvo</string>
     <string name="set_point_min">Pienin asetusarvo</string>
     <string name="set_point_min_description">Alin lämpötila joka termostaatille voidaan antaa</string>

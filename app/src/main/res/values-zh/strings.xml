@@ -43,7 +43,6 @@
     <string name="data">資料</string>
     <string name="temperature">溫度</string>
     <string name="status">狀態</string>
-    <string name="switch_rgb_wwcolor">RGB color or warm white</string>
     <string name="set_point">Set point</string>
     <string name="set_point_min">Set point min value</string>
     <string name="set_point_min_description">Min temperature that you can set for your thermostat</string>

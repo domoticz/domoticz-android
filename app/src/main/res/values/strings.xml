@@ -94,7 +94,6 @@
     <string name="detail_forecast">Forecast</string>
     <string name="temperature">Temperature</string>
     <string name="status">Status</string>
-    <string name="switch_rgb_wwcolor">RGB color or warm white</string>
     <string name="set_mode">Mode</string>
     <string name="set_point">Set point</string>
     <string name="set_point_min">Set point min value</string>
@@ -150,6 +149,7 @@
     <string name="filter_range">Set range</string>
     <string name="filter_graph_empty">Please specify a filter</string>
     <string name="choose_color">Choose color</string>
+    <string name="color_kelvin">White temperature</string>
     <string name="no_data_on_domoticz">No data on Domoticz server</string>
     <string name="row_icon_description">row icon</string>
     <string name="error_image_description">Error image</string>

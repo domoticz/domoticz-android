@@ -43,7 +43,6 @@
     <string name="data">Datos</string>
     <string name="temperature">Temperatura</string>
     <string name="status">Estado</string>
-    <string name="switch_rgb_wwcolor">Color RGB o blanco cálido</string>
     <string name="set_point">Definir un punto</string>
     <string name="set_point_min">Valor de consigna mín</string>
     <string name="set_point_min_description">Temperatura mínima que puede fijar para su termostato</string>

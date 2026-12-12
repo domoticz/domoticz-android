@@ -43,7 +43,6 @@
     <string name="data">数据</string>
     <string name="temperature">温度</string>
     <string name="status">状态</string>
-    <string name="switch_rgb_wwcolor">RGB color or warm white</string>
     <string name="set_point">设置点</string>
     <string name="set_point_min">设置点的最小值</string>
     <string name="set_point_min_description">你可以为你的温控器设置的最小温度</string>

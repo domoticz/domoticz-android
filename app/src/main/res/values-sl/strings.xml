@@ -43,7 +43,6 @@
     <string name="data">Podatki</string>
     <string name="temperature">Temperatura</string>
     <string name="status">Stanje</string>
-    <string name="switch_rgb_wwcolor">RGB color or warm white</string>
     <string name="set_point">Nastavljena vrednost</string>
     <string name="set_point_min">Minimalna nastavljena vrednost</string>
     <string name="set_point_min_description">Termostat ne omogoča nastavitev tako nizke temperature</string>

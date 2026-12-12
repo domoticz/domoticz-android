@@ -43,7 +43,6 @@
     <string name="data">Veri</string>
     <string name="temperature">Sıcaklık</string>
     <string name="status">Durum</string>
-    <string name="switch_rgb_wwcolor">RGB color or warm white</string>
     <string name="set_point">Ayar noktası</string>
     <string name="set_point_min">En küçük değer ayarı</string>
     <string name="set_point_min_description">Termostatınıza ayarlayabileceğiniz minimum sıcaklık</string>

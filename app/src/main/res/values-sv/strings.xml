@@ -43,7 +43,6 @@
     <string name="data">Data</string>
     <string name="temperature">Temperatur</string>
     <string name="status">Status</string>
-    <string name="switch_rgb_wwcolor">RGB-färg eller varmvit</string>
     <string name="set_point">Börvärde</string>
     <string name="set_point_min">Sätt punkt för minsta värde</string>
     <string name="set_point_min_description">Min temperatur du kan sätta för termostaten</string>

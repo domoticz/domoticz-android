@@ -43,7 +43,6 @@
     <string name="data">État</string>
     <string name="temperature">Température</string>
     <string name="status">Statut</string>
-    <string name="switch_rgb_wwcolor">Couleur RVB ou blanc chaud</string>
     <string name="set_point">Définir un point</string>
     <string name="set_point_min">Définir la valeur minimale du point </string>
     <string name="set_point_min_description">Température minimum configurable sur votre thermostat</string>

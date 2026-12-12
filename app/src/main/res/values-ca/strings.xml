@@ -43,7 +43,6 @@
     <string name="data">Dades</string>
     <string name="temperature">Temperatura</string>
     <string name="status">Estat</string>
-    <string name="switch_rgb_wwcolor">RGB color o blanc càlid</string>
     <string name="set_point">Consigna</string>
     <string name="set_point_min">Consigna valor min</string>
     <string name="set_point_min_description">Temperatura min que es pot establir pel termòstat</string>

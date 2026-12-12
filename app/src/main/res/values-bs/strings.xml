@@ -43,7 +43,6 @@
     <string name="data">Podaci</string>
     <string name="temperature">Temperatura</string>
     <string name="status">Status</string>
-    <string name="switch_rgb_wwcolor">RGB boja ili topla bijela</string>
     <string name="set_point">Odabir vrijednosti</string>
     <string name="set_point_min">Odaberi minimalnu vrijednost</string>
     <string name="set_point_min_description">Minimalna temperatura koju možete odabrati na vašem termostatu</string>

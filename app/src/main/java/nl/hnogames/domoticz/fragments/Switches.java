@@ -4,11 +4,9 @@ package nl.hnogames.domoticz.fragments;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Context;
-import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,8 +17,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.snackbar.Snackbar;
 import com.google.common.reflect.TypeToken;
-import com.skydoves.colorpickerview.ColorPickerDialog;
-import com.skydoves.colorpickerview.listeners.ColorEnvelopeListener;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,6 +34,9 @@ import nl.hnogames.domoticz.ui.device.DeviceKey;
 import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
 import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
 import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
+import nl.hnogames.domoticz.ui.device.color.ColorCommands;
+import nl.hnogames.domoticz.ui.device.color.ColorLightHost;
+import nl.hnogames.domoticz.ui.device.color.ColorLightSheet;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
@@ -48,10 +47,8 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
 import nl.hnogames.domoticz.ui.device.card.DeviceStateUpdater;
 import nl.hnogames.domoticz.ui.device.card.SwitchPolarity;
 import nl.hnogames.domoticz.ui.PasswordDialog;
-import nl.hnogames.domoticz.ui.RGBWWColorPickerDialog;
 import nl.hnogames.domoticz.ui.SecurityPanelDialog;
 import nl.hnogames.domoticz.ui.SwitchInfoDialog;
-import nl.hnogames.domoticz.ui.WWColorPickerDialog;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.CameraUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
@@ -63,7 +60,7 @@ import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Switches extends DomoticzRecyclerFragment implements DomoticzFragmentListener,
-        switchesClickListener, DeviceDetailHost {
+        switchesClickListener, DeviceDetailHost, ColorLightHost {
 
     @SuppressWarnings("unused")
     private static final String TAG = Switches.class.getSimpleName();
@@ -403,201 +400,38 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onColorButtonClick(final DevicesInfo device) {
-        if (device.getSubType().contains(DomoticzValues.Device.SubType.Name.WW) && device.getSubType().contains(DomoticzValues.Device.SubType.Name.RGB)) {
-            RGBWWColorPickerDialog colorDialog = new RGBWWColorPickerDialog(mContext,
-                    device.getIdx());
-            colorDialog.show();
-            colorDialog.onDismissListener(new RGBWWColorPickerDialog.DismissListener() {
-                @Override
-                public void onDismiss(final int value, final boolean isRGB) {
-                    if (device.isProtected()) {
-                        PasswordDialog passwordDialog = new PasswordDialog(
-                                mContext, StaticHelper.getDomoticz(mContext));
-                        passwordDialog.show();
-                        passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
-                            @Override
-                            public void onDismiss(String password) {
-                                if (!isRGB)
-                                    setKelvinColor(value, device, password, true);
-                                else
-                                    setRGBColor(value, device, password, true);
-                            }
-
-                            @Override
-                            public void onCancel() {
-                            }
-                        });
-                    } else {
-                        if (!isRGB)
-                            setKelvinColor(value, device, null, true);
-                        else
-                            setRGBColor(value, device, null, true);
-                    }
-                }
-
-                @Override
-                public void onChangeRGBColor(int color) {
-                    if (!device.isProtected())
-                        setRGBColor(color, device, null, false);
-                }
-
-                @Override
-                public void onChangeKelvinColor(int kelvin) {
-                    if (!device.isProtected())
-                        setKelvinColor(kelvin, device, null, false);
-                }
-            });
-        } else if (device.getSubType().startsWith(DomoticzValues.Device.SubType.Name.WW)) {
-            WWColorPickerDialog colorDialog = new WWColorPickerDialog(mContext,
-                    device.getIdx());
-            colorDialog.show();
-            colorDialog.onDismissListener(new WWColorPickerDialog.DismissListener() {
-                @Override
-                public void onDismiss(final int kelvin) {
-                    if (device.isProtected()) {
-                        PasswordDialog passwordDialog = new PasswordDialog(
-                                mContext, StaticHelper.getDomoticz(mContext));
-                        passwordDialog.show();
-                        passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
-                            @Override
-                            public void onDismiss(String password) {
-                                setKelvinColor(kelvin, device, password, true);
-                            }
-
-                            @Override
-                            public void onCancel() {
-                            }
-                        });
-                    } else
-                        setKelvinColor(kelvin, device, null, true);
-                }
-
-                @Override
-                public void onChangeColor(int kelvin) {
-                    if (!device.isProtected())
-                        setKelvinColor(kelvin, device, null, false);
-                }
-            });
-        } else {
-            ColorPickerDialog.Builder builder = new ColorPickerDialog.Builder(getContext());
-            builder.setTitle(getString(R.string.choose_color));
-            builder.setPositiveButton(getString(R.string.ok), (ColorEnvelopeListener) (envelope, fromUser) -> {
-                if (device.isProtected()) {
-                    PasswordDialog passwordDialog = new PasswordDialog(
-                            mContext, StaticHelper.getDomoticz(mContext));
-                    passwordDialog.show();
-                    passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
-                        @Override
-                        public void onDismiss(String password) {
-                            setRGBColor(envelope.getColor(), device, password, true);
-                        }
-
-                        @Override
-                        public void onCancel() {
-                        }
-                    });
-                } else
-                    setRGBColor(envelope.getColor(), device, null, true);
-            });
-            builder.setNegativeButton(getString(R.string.cancel), (dialogInterface, i) -> dialogInterface.dismiss());
-            builder.show();
-        }
-    }
-
-    private void setKelvinColor(int kelvin, final DevicesInfo device, final String password, final boolean selected) {
-        StaticHelper.getDomoticz(mContext).setAction(device.getIdx(),
-                DomoticzValues.Json.Url.Set.KELVIN,
-                DomoticzValues.Device.Dimmer.Action.KELVIN,
-                kelvin,
-                password,
-                new setCommandReceiver() {
-                    @Override
-
-                    public void onReceiveResult(String result) {
-                        if (result.contains("WRONG CODE")) {
-                            UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                            if (getActivity() instanceof MainActivity)
-                                ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                        } else {
-                            if (device == null)
-                                return;
-                            if (selected) {
-                                UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.color_set) + ": " + device.getName(), Snackbar.LENGTH_SHORT);
-                                if (getActivity() instanceof MainActivity)
-                                    ((MainActivity) getActivity()).Talk(R.string.color_set);
-                            }
-                        }
-                    }
-
-                    @Override
-
-                    public void onError(Exception error) {
-                        if (selected) {
-                            if (!UsefulBits.isEmpty(password)) {
-                                UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                                if (getActivity() instanceof MainActivity)
-                                    ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                            } else {
-                                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_color, Snackbar.LENGTH_SHORT);
-                                if (getActivity() instanceof MainActivity)
-                                    ((MainActivity) getActivity()).Talk(R.string.error_color);
-                            }
-                        }
-                    }
-                });
-    }
-
-    private void setRGBColor(int selectedColor, final DevicesInfo device, final String password, final boolean selected) {
-        double[] hsv = UsefulBits.rgb2hsv(Color.red(selectedColor), Color.green(selectedColor), Color.blue(selectedColor));
-        if (hsv == null || hsv.length <= 0)
+        if (device == null || !colorCommands().allowed())
             return;
+        ColorLightSheet.show(this, device.getIdx());
+    }
 
-        if (selected) {
-            Log.v(TAG, "Selected HVS Color: h:" + hsv[0] + " v:" + hsv[1] + " s:" + hsv[2] + " color: " + selectedColor);
-            addDebugText("Selected HVS Color: h:" + hsv[0] + " v:" + hsv[1] + " s:" + hsv[2] + " color: " + selectedColor);
+    @Override
+    public DevicesInfo colorLightDevice(int idx) {
+        return adapter == null ? null : adapter.colorLightDevice(idx);
+    }
+
+    private ColorCommands colorCommands;
+
+    /** The colour commands of the colour sheet, shared with the other device pages. */
+    @Override
+    public ColorCommands colorCommands() {
+        if (colorCommands == null) {
+            colorCommands = new ColorCommands(mContext, () -> frameLayout, this::getActivity,
+                    () -> getCurrentUser(mContext, StaticHelper.getDomoticz(mContext)),
+                    result -> {
+                        getSwitchesData();
+                        return kotlin.Unit.INSTANCE;
+                    },
+                    error -> {
+                        errorHandling(error);
+                        return kotlin.Unit.INSTANCE;
+                    },
+                    () -> {
+                        refreshFragment();
+                        return kotlin.Unit.INSTANCE;
+                    });
         }
-
-        boolean isWhite = false;
-        long hue = Math.round(hsv[0]);
-        if (selectedColor == -1) {
-            isWhite = true;
-        }
-
-        StaticHelper.getDomoticz(mContext).setRGBColorAction(device.getIdx(),
-                DomoticzValues.Json.Url.Set.RGBCOLOR,
-                hue,
-                device.getLevel(),
-                isWhite,
-                password,
-                new setCommandReceiver() {
-                    @Override
-
-                    public void onReceiveResult(String result) {
-                        if (device == null)
-                            return;
-                        if (selected) {
-                            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.color_set) + ": " + device.getName(), Snackbar.LENGTH_SHORT);
-                            if (getActivity() instanceof MainActivity)
-                                ((MainActivity) getActivity()).Talk(R.string.color_set);
-                        }
-                    }
-
-                    @Override
-
-                    public void onError(Exception error) {
-                        if (selected) {
-                            if (!UsefulBits.isEmpty(password)) {
-                                UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                                if (getActivity() instanceof MainActivity)
-                                    ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                            } else {
-                                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_color, Snackbar.LENGTH_SHORT);
-                                if (getActivity() instanceof MainActivity)
-                                    ((MainActivity) getActivity()).Talk(R.string.error_color);
-                            }
-                        }
-                    }
-                });
+        return colorCommands;
     }
 
     @Override

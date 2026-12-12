@@ -43,7 +43,6 @@
     <string name="data">נתונים</string>
     <string name="temperature">טמפרטורה</string>
     <string name="status">מצב</string>
-    <string name="switch_rgb_wwcolor">RGB color or warm white</string>
     <string name="set_point">כיוון</string>
     <string name="set_point_min">ערך מינימלי</string>
     <string name="set_point_min_description">טמפרטורה מינימלית שבאפשרותך להגדיר עבור התרמוסטט שלך</string>

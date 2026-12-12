@@ -43,7 +43,6 @@
     <string name="data">Дані</string>
     <string name="temperature">Температура</string>
     <string name="status">Статус</string>
-    <string name="switch_rgb_wwcolor">Колір RGB або теплий білий</string>
     <string name="set_point">Термостат</string>
     <string name="set_point_min">Мінімальне значення термостату</string>
     <string name="set_point_min_description">Мінімальна температура, яку можна встановити на термостаті</string>

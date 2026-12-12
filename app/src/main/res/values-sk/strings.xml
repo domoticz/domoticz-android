@@ -43,7 +43,6 @@
     <string name="data">Dáta</string>
     <string name="temperature">Teplota</string>
     <string name="status">Stav</string>
-    <string name="switch_rgb_wwcolor">Farby RGB alebo teplá biela</string>
     <string name="set_point">Nastaviť bod</string>
     <string name="set_point_min">Nastav min. hodnotu</string>
     <string name="set_point_min_description">Minimálna hodnota, ktorú bude možné nastaviť na termostate</string>

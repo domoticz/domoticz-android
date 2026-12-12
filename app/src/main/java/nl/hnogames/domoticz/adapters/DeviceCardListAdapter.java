@@ -42,6 +42,7 @@ import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
 import nl.hnogames.domoticz.ui.device.DeviceControl;
 import nl.hnogames.domoticz.ui.device.DeviceKey;
+import nl.hnogames.domoticz.ui.device.KeySource;
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper;
 import nl.hnogames.domoticz.ui.device.DeviceUiModel;
 import nl.hnogames.domoticz.ui.device.MapperConfig;
@@ -462,6 +463,11 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             return null;
         DevicesInfo device = filteredData.get(position);
         return AdSlot.isAd(device.getIdx()) ? null : device;
+    }
+
+    /** The device (not a scene) with {@code idx} in the current list, or null: the colour sheet looks its device up again. */
+    public DevicesInfo colorLightDevice(int idx) {
+        return findDevice(new DeviceKey(KeySource.DEVICE, idx));
     }
 
     /** The device of {@code key} in the current list, or null. */
