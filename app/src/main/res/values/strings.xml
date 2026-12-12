@@ -806,6 +806,7 @@
     <string name="direction">Direction</string>
     <string name="humidity">Hum</string>
     <string name="barometer">Baro</string>
+    <string name="wind_gust">Gust</string>
     <string name="speed">Speed</string>
     <string name="rain">Rain</string>
     <string name="rainrate">Rain Rate</string>

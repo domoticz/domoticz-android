@@ -30,6 +30,9 @@ internal object DeviceJson {
 
     fun haveTimeout(j: JSONObject): Boolean = j.optBoolean("HaveTimeout", false)
 
+    /** `Gust` of a wind device, in the server's wind unit; null when absent or blank. */
+    fun gust(j: JSONObject): String? = j.opt("Gust")?.toString()?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+
     fun selectorStyle(j: JSONObject): Int = j.optInt("SelectorStyle", 0)
 
     fun battery(j: JSONObject): Int? {

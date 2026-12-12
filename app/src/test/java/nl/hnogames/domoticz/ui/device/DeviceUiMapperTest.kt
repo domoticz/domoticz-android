@@ -511,4 +511,53 @@ class DeviceUiMapperTest {
         assertEquals(map(7) { put("LevelInt", 30) }, map(7) { put("LevelInt", 30) })
         assertTrue(map(7) { put("LevelInt", 30) } != map(7) { put("LevelInt", 31) })
     }
+
+    private fun texts(model: DeviceUiModel): List<String> = (listOf(model.status) + model.secondary).map { it.toString() }
+    private fun semiSensor(type: String, subType: String, data: String, typeImg: String? = null, extra: JSONObject.() -> Unit = {}) =
+        m.fromDevice(DeviceFixtures.sensor(type = type, subType = subType, data = data, typeImg = typeImg, extra = extra))
+
+    @Test
+    fun windSemicolonDataBecomesSpeedAndDirection() {
+        val model = semiSensor("Wind", "WTGR800", "202.5;SSW;10;12;8.0;8.0", "wind") { put("Speed", "10"); put("DirectionStr", "SSW"); put("Gust", "12") }
+        val status = model.status as UiText.Raw
+        assertTrue(status.text.startsWith("10") && status.text.endsWith("SSW"))
+        assertTrue(model.secondary.any { it is UiText.Labeled && (it.label as? UiText.Res)?.id == R.string.wind_gust })
+        texts(model).forEach { assertFalse(it, ';' in it) }
+    }
+
+    @Test
+    fun windWithoutSpeedShowsTheDirection() {
+        val model = semiSensor("Wind", "WTGR800", "202.5;SSW;10;12", "wind") { put("DirectionStr", "SSW") }
+        assertEquals(UiText.Raw("SSW"), model.status)
+    }
+
+    @Test
+    fun p1SemicolonDataShowsNetUsage() {
+        val model = semiSensor("P1 Smart Meter", "Energy", "123;456;0;0;300;20", "counter") { put("Usage", "300 Watt"); put("UsageDeliv", "20 Watt") }
+        assertEquals(UiText.Raw("280W"), model.status)
+    }
+
+    @Test
+    fun gasSemicolonDataShowsCounterToday() {
+        val model = semiSensor("Gas", "Gas", "1234;5", "counter") { put("CounterToday", "0.5 m3") }
+        assertEquals(UiText.Raw("0.5 m3"), model.status)
+    }
+
+    @Test
+    fun rainSemicolonDataShowsRain() {
+        val model = semiSensor("Rain", "Rain", "0;12.3", "rain") { put("Rain", "12.3") }
+        assertEquals(UiText.Raw("12.3"), model.status)
+    }
+
+    @Test
+    fun unknownSemicolonDataShowsTheFirstNumber() {
+        assertEquals(UiText.Raw("5"), semiSensor("Foo", "Bar", "5;abc;7").status)
+        assertEquals(UiText.Raw("5"), semiSensor("Foo", "Bar", "abc;5;7").status)
+    }
+
+    @Test
+    fun allTextSemicolonDataHasNoSemicolon() {
+        val model = semiSensor("Foo", "Bar", "abc;def;ghi")
+        texts(model).forEach { assertFalse(it, ';' in it) }
+    }
 }

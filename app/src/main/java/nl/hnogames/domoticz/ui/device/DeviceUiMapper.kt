@@ -385,7 +385,9 @@ class DeviceUiMapper @JvmOverloads constructor(
     private fun defaultSensor(d: DevicesInfo): Core {
         val isAlert = "alert".equals(d.typeImg, ignoreCase = true)
         val isText = "text".equals(d.typeImg, ignoreCase = true) || isAlert
-        val text = d.data.orEmpty().replace(" Watt", "W")
+        val rawData = d.data.orEmpty().replace(" Watt", "W")
+        val multi = ';' in rawData
+        val text = if (multi) sensorHeadline(d) else rawData
         val tempSign = config.tempSign
         val windSign = config.windSign
         val lines = ArrayList<UiText>()
@@ -398,6 +400,7 @@ class DeviceUiMapper @JvmOverloads constructor(
             informative = true
             lines.add(UiText.Labeled(UiText.Res(R.string.usage), UiText.Raw(netUsage(d))))
         }
+        if (multi && d.type == "Wind") DeviceJson.gust(DeviceJson.parse(d.jsonObject))?.let { labeled(R.string.wind_gust, withUnit(it, windSign)) }
         if (!d.counterToday.isNullOrEmpty()) {
             informative = true
             labeled(R.string.today, d.counterToday)
@@ -450,6 +453,30 @@ class DeviceUiMapper @JvmOverloads constructor(
             family = if (isText) DeviceFamily.TEXT else DeviceFamily.SENSOR, tap = TapAction.OPEN_SHEET, status = UiText.Raw(text),
             icon = icon, cell = cell, category = category, secondary = lines, spark = spark(d)
         )
+    }
+
+    /**
+     * The one-part headline of a sensor whose Data is a ';'-separated record ("202.5;SSW;10;12;8.0;8.0"): the record itself is
+     * never shown. Built from the named JSON fields, then the first numeric token, then the first non-empty token.
+     */
+    private fun sensorHeadline(d: DevicesInfo): String {
+        val tokens = d.data.orEmpty().replace(" Watt", "W").split(';').map { it.trim() }.filter { it.isNotEmpty() }
+        val type = d.type.orEmpty()
+        val sub = d.subType.orEmpty()
+        val named: String? = when {
+            type == "Wind" -> {
+                val speed = d.speed?.takeIf { it.isNotBlank() }?.let { "$it ${config.windSign}".trim() }
+                listOfNotNull(speed, d.directionStr?.takeIf { it.isNotBlank() }).joinToString(" ").ifEmpty { null }
+            }
+            type == "P1 Smart Meter" || type == "Energy" || sub == "kWh" ->
+                if (!d.usage.isNullOrEmpty()) netUsage(d) else d.counterToday?.takeIf { it.isNotBlank() }
+            type == "Gas" || type == "RFXMeter" || sub == "Gas" || sub == "RFXMeter counter" || sub == "Counter Incremental" || sub == "Counter" ->
+                d.counterToday?.takeIf { it.isNotBlank() } ?: d.counter?.takeIf { it.isNotBlank() }
+            type == "Rain" -> d.rain?.takeIf { it.isNotBlank() } ?: tokens.firstOrNull()
+            else -> null
+        }
+        if (named != null) return named
+        return tokens.firstOrNull { it.toDoubleOrNull() != null } ?: tokens.firstOrNull().orEmpty()
     }
 
     /** Usage minus delivery for meters that report both (DashboardAdapter:483-497), otherwise the usage as reported. */
