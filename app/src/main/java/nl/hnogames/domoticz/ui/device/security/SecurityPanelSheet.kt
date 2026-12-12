@@ -105,6 +105,12 @@ class SecurityPanelSheet : BottomSheetDialogFragment() {
         model.load()
     }
 
+    override fun onDestroyView() {
+        super.onDestroyView()
+        // the page view can go while the page fragment lives on; a sheet without its page must not stay (a rotation keeps it)
+        if (activity?.isChangingConfigurations != true) dismissAllowingStateLoss()
+    }
+
     private fun toast(res: Int) {
         Toast.makeText(requireContext(), getString(res), Toast.LENGTH_SHORT).show()
     }

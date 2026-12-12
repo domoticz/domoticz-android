@@ -91,10 +91,12 @@ class SecurityPanelViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun send(plan: SecurityPlan.Send, onResult: (Boolean) -> Unit) {
         val domoticz = domoticz()
+        // a dismiss clears onSent; the callback captured when the send started still refreshes the page
+        val late = onSent
         domoticz.setSecurityPanelAction(plan.status, plan.hash, object : setCommandReceiver {
             override fun onReceiveResult(result: String?) {
                 // also when the sheet is gone by now: the page still has to refresh
-                onSent?.run()
+                (onSent ?: late)?.run()
                 onResult(true)
             }
 
@@ -104,9 +106,6 @@ class SecurityPanelViewModel(app: Application) : AndroidViewModel(app) {
             }
         })
     }
-
-    /** A countdown that still runs ends and nothing is sent; the sheet is enabled again. */
-    fun cancelCountdown() = runner.cancelCountdown()
 
     override fun onCleared() {
         onSent = null
