@@ -298,7 +298,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_scenes">Scenes</string>
     <!-- Security -->
-    <string name="title_security_panel">Security Panel</string>
     <string name="security_pin">Pin code</string>
     <string name="security_disarm">Disarm</string>
     <string name="security_arm_home">Arm home</string>

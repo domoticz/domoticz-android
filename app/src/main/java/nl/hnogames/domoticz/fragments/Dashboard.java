@@ -52,7 +52,8 @@ import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.ThermostatCommands;
-import nl.hnogames.domoticz.ui.SecurityPanelDialog;
+import nl.hnogames.domoticz.ui.device.security.SecurityPanelHost;
+import nl.hnogames.domoticz.ui.device.security.SecurityPanelSheet;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.CameraUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
@@ -68,7 +69,7 @@ import nl.hnogames.domoticzapi.Interfaces.SunRiseReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Dashboard extends DomoticzDashboardFragment implements DomoticzFragmentListener,
-        switchesClickListener, DeviceDetailHost, ColorLightHost {
+        switchesClickListener, DeviceDetailHost, ColorLightHost, SecurityPanelHost {
 
     private static final String TAG = Dashboard.class.getSimpleName();
     private final int planID = 0;
@@ -91,6 +92,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     @Override
     public void onAttach(Context context) {
         super.onAttach(context);
+        SecurityPanelSheet.listen(this, this::processDashboard);//refresh after the security sheet
         onAttachFragment(this);
         mContext = context;
         setActionbar(getString(R.string.title_dashboard));
@@ -667,6 +669,11 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     }
 
     @Override
+    public DevicesInfo securityPanelDevice(int idx) {
+        return colorLightDevice(idx);
+    }
+
+    @Override
     public DevicesInfo colorLightDevice(int idx) {
         return adapter == null ? null : adapter.colorLightDevice(idx);
     }
@@ -725,13 +732,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     @Override
 
     public void onSecurityPanelButtonClick(DevicesInfo device) {
-        SecurityPanelDialog securityDialog = new SecurityPanelDialog(
-                mContext, StaticHelper.getDomoticz(mContext),
-                device);
-        securityDialog.show();
-        securityDialog.onDismissListener(() -> {
-            processDashboard();//refresh
-        });
+        SecurityPanelSheet.show(this, device.getIdx());
     }
 
     @Override

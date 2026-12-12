@@ -298,7 +298,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_scenes">场景</string>
     <!-- Security -->
-    <string name="title_security_panel">安全面板</string>
     <string name="security_pin">Pin码</string>
     <string name="security_disarm">解除</string>
     <string name="security_arm_home">到家</string>

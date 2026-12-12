@@ -301,7 +301,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_scenes">Сцени</string>
     <!-- Security -->
-    <string name="title_security_panel">Панель охорони</string>
     <string name="security_pin">PIN-код</string>
     <string name="security_disarm">Зняття з охорони</string>
     <string name="security_arm_home">Часткова постановка на охорону</string>

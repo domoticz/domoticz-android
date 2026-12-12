@@ -299,7 +299,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_scenes">Сцени</string>
     <!-- Security -->
-    <string name="title_security_panel">Панел на сигурността</string>
     <string name="security_pin">Пин код</string>
     <string name="security_disarm">Disarm</string>
     <string name="security_arm_home">Arm home</string>

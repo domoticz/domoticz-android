@@ -299,7 +299,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_scenes">Sahneler</string>
     <!-- Security -->
-    <string name="title_security_panel">Güvenlik paneli</string>
     <string name="security_pin">Şifre</string>
     <string name="security_disarm">Devredışı</string>
     <string name="security_arm_home">Kur Evde</string>

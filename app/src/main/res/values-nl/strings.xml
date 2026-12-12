@@ -359,7 +359,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_scenes">Scènes</string>
     <!-- Security -->
-    <string name="title_security_panel">Beveiligingspaneel</string>
     <string name="security_pin">Pincode</string>
     <string name="security_disarm">Uitschakelen</string>
     <string name="security_arm_home">Deels inschakelen</string>

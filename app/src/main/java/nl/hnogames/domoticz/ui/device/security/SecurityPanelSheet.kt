@@ -1,0 +1,140 @@
+package nl.hnogames.domoticz.ui.device.security
+
+import android.app.Dialog
+import android.content.DialogInterface
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.setFragmentResult
+import androidx.lifecycle.ViewModelProvider
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.TextInputEditText
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.detail.SheetShow
+import nl.hnogames.domoticzapi.DomoticzValues
+
+/**
+ * Bottom sheet of a security panel: the PIN and Arm home, Arm away and Disarm. Only the idx is kept in the arguments;
+ * the device (for its name) is asked again from the page ([SecurityPanelHost]). On success the sheet posts [RESULT_KEY]
+ * to the page ([listen]) and closes; closing any other way ends a running countdown and sends nothing.
+ */
+class SecurityPanelSheet : BottomSheetDialogFragment() {
+    private lateinit var model: SecurityPanelViewModel
+
+    override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
+
+    private fun host(): SecurityPanelHost? = parentFragment as? SecurityPanelHost
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val dialog = super.onCreateDialog(savedInstanceState)
+        // the PIN field and the buttons stay above the keyboard
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        (dialog as? BottomSheetDialog)?.behavior?.apply {
+            skipCollapsed = true
+            state = BottomSheetBehavior.STATE_EXPANDED
+        }
+        return dialog
+    }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(R.layout.sheet_security_panel, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        model = ViewModelProvider(this)[SecurityPanelViewModel::class.java]
+        val name = host()?.securityPanelDevice(requireArguments().getInt(ARG_IDX))?.name
+        if (name != null) model.title = name
+        val title = model.title
+        if (title == null) {
+            dismissAllowingStateLoss()
+            return
+        }
+        view.findViewById<TextView>(R.id.security_title).text = title
+
+        val pin = view.findViewById<TextInputEditText>(R.id.securitypin)
+        val buttons = listOf(R.id.armhome, R.id.armaway, R.id.disarm).map { view.findViewById<MaterialButton>(it) }
+        val countdown = view.findViewById<TextView>(R.id.countdown)
+        countdown.setTextColor(MaterialColors.getColor(countdown, androidx.appcompat.R.attr.colorError))
+
+        fun press(status: Int) {
+            ViewCompat.getWindowInsetsController(view)?.hide(WindowInsetsCompat.Type.ime())
+            model.submit(status, pin.text?.toString().orEmpty())
+        }
+        buttons[0].setOnClickListener { press(DomoticzValues.Security.Status.ARMHOME) }
+        buttons[1].setOnClickListener { press(DomoticzValues.Security.Status.ARMAWAY) }
+        buttons[2].setOnClickListener { press(DomoticzValues.Security.Status.DISARM) }
+
+        fun fields() {
+            val on = model.settings.value != null && model.busy.value != true
+            buttons.forEach { it.isEnabled = on }
+            pin.isEnabled = on
+        }
+        model.settings.observe(viewLifecycleOwner) { fields() }
+        model.busy.observe(viewLifecycleOwner) { fields() }
+        model.countdown.observe(viewLifecycleOwner) { countdown.text = it }
+        model.outcome.observe(viewLifecycleOwner) { outcome ->
+            if (outcome == null) return@observe
+            model.consumeOutcome()
+            when (outcome) {
+                SecurityOutcome.WRONG_PIN -> toast(R.string.security_wrong_code)
+                SecurityOutcome.FAILED -> toast(R.string.security_generic_error)
+                SecurityOutcome.DONE -> {
+                    setFragmentResult(RESULT_KEY, Bundle())
+                    dismissAllowingStateLoss()
+                }
+                SecurityOutcome.LOAD_FAILED -> {
+                    val anchor = parentFragment?.view ?: requireActivity().findViewById(android.R.id.content)
+                    Snackbar.make(anchor, R.string.security_load_error, Snackbar.LENGTH_SHORT).show()
+                    dismissAllowingStateLoss()
+                }
+            }
+        }
+        model.load()
+    }
+
+    private fun toast(res: Int) {
+        Toast.makeText(requireContext(), getString(res), Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDismiss(dialog: DialogInterface) {
+        if (this::model.isInitialized) model.cancelCountdown()
+        super.onDismiss(dialog)
+    }
+
+    companion object {
+        const val TAG = "SecurityPanelSheet"
+        const val RESULT_KEY = "security_panel_result"
+        private const val ARG_IDX = "idx"
+
+        fun newInstance(idx: Int): SecurityPanelSheet = SecurityPanelSheet().apply {
+            arguments = Bundle().apply { putInt(ARG_IDX, idx) }
+        }
+
+        /** Opens the sheet of device [idx] on [page], which must be a [SecurityPanelHost]. Does nothing while one is open. */
+        @JvmStatic
+        fun show(page: Fragment, idx: Int) {
+            if (page !is SecurityPanelHost || !page.isAdded) return
+            val fm = page.childFragmentManager
+            if (fm.isStateSaved || fm.isDestroyed) return
+            SheetShow.show(fm, newInstance(idx), TAG)
+        }
+
+        /** Calls [onDone] on [page] when a sheet of it has sent its command; register in the page's onAttach. */
+        @JvmStatic
+        fun listen(page: Fragment, onDone: Runnable) {
+            page.childFragmentManager.setFragmentResultListener(RESULT_KEY, page) { _, _ -> onDone.run() }
+        }
+    }
+}

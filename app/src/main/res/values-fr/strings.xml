@@ -359,7 +359,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_scenes">Scènes</string>
     <!-- Security -->
-    <string name="title_security_panel">Panneau de sécurité</string>
     <string name="security_pin">Code Pin</string>
     <string name="security_disarm">Désarmer</string>
     <string name="security_arm_home">Armement partiel</string>
