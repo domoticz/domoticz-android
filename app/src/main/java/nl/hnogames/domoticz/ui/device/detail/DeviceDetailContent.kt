@@ -43,6 +43,11 @@ class DeviceDetailContent(context: Context, private val onIntent: (DetailIntent)
         view.setTag(R.id.detail_graph_store, store)
     }
 
+    /** The log and timer previews of the sheet, for their sections; set before the first [render]. */
+    fun setHistoryStore(store: HistoryPreviewStore?) {
+        view.setTag(R.id.detail_history_store, store)
+    }
+
     /** The drag handle belongs to the bottom sheet only. */
     fun setDragHandleVisible(visible: Boolean) {
         handle.visibility = if (visible) View.VISIBLE else View.GONE

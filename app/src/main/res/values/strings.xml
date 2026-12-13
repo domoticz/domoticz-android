@@ -1073,6 +1073,13 @@
     <string name="history_empty_log">No log entries</string>
     <string name="history_empty_timers">No timers</string>
     <string name="history_empty_notifications">No notifications</string>
+    <string name="history_error_timers">Could not show the timers</string>
+    <string name="history_next">Next: %1$s</string>
+    <string name="history_no_active_timers">No active timers</string>
+    <plurals name="timer_count">
+        <item quantity="one">%1$d timer</item>
+        <item quantity="other">%1$d timers</item>
+    </plurals>
     <string name="timer_month_day">Every month on day %1$d</string>
     <string name="timer_month_weekday">%1$s %2$s of every month</string>
     <string name="timer_year_day">Every year on %1$s</string>

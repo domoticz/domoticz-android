@@ -12,5 +12,7 @@
     <item type="id" name="dz_control_holder" />
     <!-- Tag key of the detail sheet content: the GraphStore of the sheet -->
     <item type="id" name="detail_graph_store" />
+    <!-- Tag key of the detail sheet content: the HistoryPreviewStore of the sheet -->
+    <item type="id" name="detail_history_store" />
 </resources>
 

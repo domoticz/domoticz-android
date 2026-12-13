@@ -6,8 +6,6 @@ import nl.hnogames.domoticz.ui.device.card.DeviceMenuItem
 
 /** The binder of each detail section. A section without a binder renders nothing. */
 object DetailSectionBinders {
-    private val log = RowBinder(R.string.button_status_log, DeviceMenu.iconRes(DeviceMenuItem.LOG, false), DetailIntent.Log)
-    private val timers = RowBinder(R.string.timers, DeviceMenu.iconRes(DeviceMenuItem.TIMERS, false), DetailIntent.Timers)
     private val notifications =
         RowBinder(R.string.button_status_notifications, DeviceMenu.iconRes(DeviceMenuItem.NOTIFICATIONS, false), DetailIntent.Notifications)
 
@@ -17,8 +15,8 @@ object DetailSectionBinders {
         DetailSection.HEADER -> HeaderBinder
         DetailSection.CONTROLS -> ControlsSectionBinder
         DetailSection.CAMERA -> CameraSectionBinder
-        DetailSection.LOG -> log
-        DetailSection.TIMERS -> timers
+        DetailSection.LOG -> LogPreviewBinder
+        DetailSection.TIMERS -> TimerPreviewBinder
         DetailSection.NOTIFICATIONS -> notifications
         DetailSection.LEVEL_SLIDER -> LevelSliderBinder
         DetailSection.COLOR -> ColorSectionBinder

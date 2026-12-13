@@ -42,6 +42,7 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
         this.content = content
         // the graphs fetched so far live as long as the sheet does, also over a rotation
         content.setGraphStore(ViewModelProvider(this)[DetailGraphViewModel::class.java].store)
+        content.setHistoryStore(ViewModelProvider(this)[DetailHistoryViewModel::class.java].store)
         val density = context.resources.displayMetrics.density
         return if (useSideSheet(context.resources.configuration.screenWidthDp)) {
             content.setDragHandleVisible(false)
