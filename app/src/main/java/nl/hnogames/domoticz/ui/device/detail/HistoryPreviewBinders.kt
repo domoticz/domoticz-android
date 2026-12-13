@@ -42,9 +42,9 @@ internal abstract class PreviewRowBinder(
     private val intent: DetailIntent,
     private val kind: PreviewKind
 ) : DetailSectionBinder {
-    /** What to show for [state]: the count (or null), the lines (empty for none) and whether it is a status line (loading, error). */
     private class Bound(val model: DeviceUiModel, val subject: HistorySubject, val key: PreviewKey)
 
+    /** What to show for [state]: the count (or null), the lines (empty for none) and whether it is a status line (loading, error). */
     protected class Content(val count: CharSequence?, val lines: List<CharSequence>, val status: Boolean = false)
 
     protected abstract fun content(view: View, model: DeviceUiModel, subject: HistorySubject, state: PreviewState): Content
@@ -78,7 +78,7 @@ internal abstract class PreviewRowBinder(
     override fun bind(view: View, layout: DetailLayout, model: DeviceUiModel, send: (DetailIntent) -> Unit) {
         view.setOnClickListener(null)
         view.setOnClickListener { send(intent) }
-        val subject = HistoryPreviewLines.subjectOf(model)
+        val subject = HistoryPreviewLines.subjectOf(model, view.context.getString(R.string.button_state_off))
         val store = findHistoryStore(view)
         view.setTag(R.id.detail_history_store, store)
         view.tag = null

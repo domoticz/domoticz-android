@@ -156,17 +156,24 @@ class HistoryPreviewTest {
 
     @Test
     fun aSelectorSubjectHasTheFullLevelNames() {
-        assertEquals(listOf("Off", "A", "B"), HistoryPreviewLines.subjectOf(selector).levelNames)
+        assertEquals(listOf("Off", "A", "B"), HistoryPreviewLines.subjectOf(selector, "Off").levelNames)
         // Off hidden: the options start at level 10, the names still go by level / 10
-        val hidden = HistoryPreviewLines.subjectOf(hiddenSelector).levelNames!!
+        val hidden = HistoryPreviewLines.subjectOf(hiddenSelector, "Off").levelNames!!
         assertEquals(listOf("A", "B"), hidden.drop(1))
-        assertNull(HistoryPreviewLines.subjectOf(DetailFixtures.toggle()).levelNames)
+        assertNull(HistoryPreviewLines.subjectOf(DetailFixtures.toggle(), "Off").levelNames)
+    }
+
+    @Test
+    fun aHiddenOffLevelZeroLogUsesThePassedLabel() {
+        val s = HistoryPreviewLines.subjectOf(hiddenSelector, "Uit")
+        val entry = LogFormatter.format(logRow(1, "2024-03-05 10:00:00", "Set Level: 0 %"), zone, s.levelNames)
+        assertEquals(UiText.Raw("Uit"), entry.title)
     }
 
     @Test
     fun aSelectorPreviewNamesTheLevels() {
         for (m in listOf(selector, hiddenSelector)) {
-            val s = HistoryPreviewLines.subjectOf(m)
+            val s = HistoryPreviewLines.subjectOf(m, "Off")
             val entry = LogFormatter.format(logRow(1, "2024-03-05 10:00:00", "Set Level: 20 %"), zone, s.levelNames)
             assertEquals(UiText.Raw("B"), entry.title)
             val line = HistoryPreviewLines.timers(listOf(spec(level = 10)), s, clock, Locale.US)
@@ -176,7 +183,7 @@ class HistoryPreviewTest {
 
     @Test
     fun aSelectorLogPreviewInTheStoreUsesTheNames() {
-        val s = HistoryPreviewLines.subjectOf(hiddenSelector)
+        val s = HistoryPreviewLines.subjectOf(hiddenSelector, "Off")
         val key = store.key(hiddenSelector, PreviewKind.LOG)
         store.state(key, s)
         source.logCb!!(Outcome.Rows(listOf(logRow(1, "2024-03-05 10:00:00", "Set Level: 10 %"))))

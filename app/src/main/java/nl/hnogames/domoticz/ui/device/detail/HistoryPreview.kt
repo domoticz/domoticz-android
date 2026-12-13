@@ -69,13 +69,13 @@ object HistoryPreviewLines {
     /**
      * The subject of [model] as the history sheet builds it, so the previews name selector levels the same way. The model
      * has the options only: level = index * 10 (Off hidden: the options start at index 1), so the list is rebuilt as the
-     * full level list the formatters index by level / 10. Index 0 is never read (level 0 is Off), so a hidden Off gets "Off".
+     * full level list the formatters index by level / 10. Index 0 is never read (level 0 is Off), so a hidden Off gets [offLabel] (the localized Off).
      */
-    fun subjectOf(model: DeviceUiModel): HistorySubject {
+    fun subjectOf(model: DeviceUiModel, offLabel: String): HistorySubject {
         val options = model.controls.filterIsInstance<DeviceControl.Selector>().firstOrNull()?.options
         val names = options?.takeIf { it.isNotEmpty() }?.let { opts ->
             val byIndex = opts.associate { it.level / 10 to it.label }
-            (0..byIndex.keys.max()).map { byIndex[it] ?: "Off" }
+            (0..byIndex.keys.max()).map { byIndex[it] ?: offLabel }
         }
         return DeviceHistory.subjectOf(model, null, names)
     }
