@@ -29,6 +29,8 @@ class HistorySubjectTest {
         assertFalse(s.timersAreScene)
         assertTrue(s.dimmer)
         assertFalse(HistorySubject.of(model(DeviceFamily.TOGGLE)).dimmer)
+        assertTrue(HistorySubject.of(model(DeviceFamily.BLINDS_PERCENT)).dimmer)
+        assertFalse(HistorySubject.of(model(DeviceFamily.SELECTOR)).dimmer)
     }
 
     @Test

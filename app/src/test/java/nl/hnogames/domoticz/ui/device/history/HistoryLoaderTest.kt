@@ -127,6 +127,10 @@ class HistoryLoaderTest {
 
         assertFalse(HistoryErrors.isNoResult(null))
         assertFalse(HistoryErrors.isNoResult(RuntimeException("No value for result")))
+        assertFalse(HistoryErrors.isNoResult(JSONException("No value for Result in row")))
+        assertFalse(HistoryErrors.isNoResult(JSONException("Value result of type String cannot be converted to JSONArray")))
+        assertTrue(HistoryErrors.isNoResult(JSONException("No value for result")))
+        assertTrue(HistoryErrors.isNoResult(JSONException("JSONObject[\"result\"] not found.")))
         assertFalse(HistoryErrors.isNoResult(JSONException("Value x of type String cannot be converted to JSONArray")))
         loader.load(HistoryTab.TIMERS)
         source.timerCb!!(Outcome.Failed(JSONException("Unterminated array")))
@@ -174,6 +178,33 @@ class HistoryLoaderTest {
         source.notificationCb!!(Outcome.Rows(listOf(NotificationInfo(JSONObject().put("idx", 1).put("Params", "a;b").put("Priority", 0)))))
         val n = (loader.state(HistoryTab.NOTIFICATIONS) as TabState.Ready).items.single() as HistoryItem.Notification
         assertEquals(nl.hnogames.domoticz.ui.device.UiText.Raw("a b"), n.row.title)
+    }
+
+    @Test
+    fun idsFollowTheServerIdx() {
+        loader.load(HistoryTab.TIMERS)
+        source.timerCb!!(Outcome.Rows(listOf(SwitchTimerInfo(JSONObject().put("idx", 3).put("Active", "true").put("Time", "07:30").put("Type", 2).put("Days", 0x80).put("Cmd", 0)))))
+        assertEquals("timer:3", (loader.state(HistoryTab.TIMERS) as TabState.Ready).items.single().id)
+        loader.load(HistoryTab.NOTIFICATIONS)
+        source.notificationCb!!(Outcome.Rows(listOf(NotificationInfo(JSONObject().put("idx", 9).put("Params", "a").put("Priority", 0)))))
+        assertEquals("notification:9", (loader.state(HistoryTab.NOTIFICATIONS) as TabState.Ready).items.single().id)
+        loader.load(HistoryTab.LOG)
+        source.logCb!!(Outcome.Rows(listOf(logRow(5, "2024-03-05 10:00:00"), logRow(5, "2024-03-05 09:00:00"))))
+        val ids = (loader.state(HistoryTab.LOG) as TabState.Ready).items.map { it.id }
+        assertTrue(ids[0].startsWith("day:"))
+        assertEquals(listOf("log:5", "log:5#2"), ids.drop(1))
+    }
+
+    @Test
+    fun staleResultAfterRetryIsIgnored() {
+        loader.load(HistoryTab.LOG)
+        val first = source.logCb!!
+        first(Outcome.Failed(RuntimeException("boom")))
+        loader.retry(HistoryTab.LOG)
+        first(Outcome.Rows(listOf(logRow(1, "2024-03-05 10:00:00"))))
+        assertEquals(TabState.Loading, loader.state(HistoryTab.LOG))
+        source.logCb!!(Outcome.Empty)
+        assertEquals(TabState.Empty, loader.state(HistoryTab.LOG))
     }
 
     @Test

@@ -47,7 +47,8 @@ data class HistorySubject(
             timers = model.hasTimers,
             notifications = model.hasNotifications,
             levelNames = levelNames,
-            dimmer = model.family == DeviceFamily.DIMMER || model.family == DeviceFamily.COLOR_LIGHT
+            dimmer = model.family == DeviceFamily.DIMMER || model.family == DeviceFamily.COLOR_LIGHT ||
+                model.family == DeviceFamily.BLINDS_PERCENT
         )
 
         /** Scenes have the scene log, text devices the text log, sensors and thermostats a graph instead (none); the rest the switch log. */

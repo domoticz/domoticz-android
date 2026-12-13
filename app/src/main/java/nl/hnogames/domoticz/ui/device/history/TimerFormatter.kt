@@ -29,12 +29,13 @@ data class TimerSpec(
     val color: String?,
     val random: Boolean,
     val date: String?,
-    val active: Boolean
+    val active: Boolean,
+    val idx: Int = 0
 ) {
     companion object {
         fun from(t: SwitchTimerInfo) = TimerSpec(
             type = t.type, time = t.time, days = t.days, mDay = t.monthDay, month = t.month, occurrence = t.occurence,
-            cmd = t.cmd, level = t.level, color = t.color, random = t.randomness, date = t.date, active = t.isActive
+            cmd = t.cmd, level = t.level, color = t.color, random = t.randomness, date = t.date, active = t.isActive, idx = t.idx
         )
     }
 }
@@ -135,12 +136,15 @@ object TimerFormatter {
 
     /**
      * [dimmer]: the timer belongs to a dimmer, so a level above 0 is a "set level" action (other devices store a level too, but it means nothing).
+     * [levelNames]: the selector level names; a level above 0 then shows the name at index level / 10 (as [LogFormatter] does).
      * [dayMonth] gives the day-month pattern of a locale for yearly timers.
      */
-    fun format(t: TimerSpec, locale: Locale, dimmer: Boolean = false, dayMonth: DayMonthPattern = DayMonthPattern.PLATFORM): TimerRow = TimerRow(
+    fun format(t: TimerSpec, locale: Locale, dimmer: Boolean = false, dayMonth: DayMonthPattern = DayMonthPattern.PLATFORM,
+        levelNames: List<String>? = null
+    ): TimerRow = TimerRow(
         title = title(t),
         schedule = schedule(t, locale, dayMonth),
-        action = action(t, dimmer),
+        action = action(t, dimmer, levelNames),
         random = t.random,
         active = t.active
     )
@@ -154,11 +158,12 @@ object TimerFormatter {
 
     private fun isZeroOffset(time: String) = time.isEmpty() || time.all { it == '0' || it == ':' }
 
-    private fun action(t: TimerSpec, dimmer: Boolean): UiText {
+    private fun action(t: TimerSpec, dimmer: Boolean, levelNames: List<String>?): UiText {
         if (t.cmd == 1) return UiText.Res(R.string.button_state_off)
         val color = LogFormatter.colorOf(t.color)
         return when {
             color != null -> UiText.Res(ColorNames.of(color))
+            t.level > 0 && levelNames?.getOrNull(t.level / 10) != null -> UiText.Raw(levelNames!![t.level / 10])
             dimmer && t.level > 0 -> UiText.Res(R.string.history_set_level, t.level)
             else -> UiText.Res(R.string.button_state_on)
         }
@@ -239,7 +244,7 @@ fun interface DayMonthPattern {
         val PLATFORM = DayMonthPattern { locale ->
             try {
                 android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM")
-            } catch (e: Throwable) {
+            } catch (e: RuntimeException) {
                 null
             }
         }

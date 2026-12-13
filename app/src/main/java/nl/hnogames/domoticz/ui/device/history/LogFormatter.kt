@@ -18,7 +18,9 @@ data class LogEntry(
     val rawDate: String,
     val title: UiText,
     val user: String?,
-    val color: ColorValue?
+    val color: ColorValue?,
+    /** The server idx of the row, when it has one. */
+    val idx: Int? = null
 )
 
 object LogFormatter {
@@ -26,14 +28,14 @@ object LogFormatter {
     private val SET_LEVEL = Regex("""Set Level:\s*(\d+)\s*%?""", RegexOption.IGNORE_CASE)
 
     fun format(row: SwitchLogInfo, zone: ZoneId, levelNames: List<String>?): LogEntry =
-        format(row.status, row.data, row.color, row.user, row.date, zone, levelNames)
+        format(row.status, row.data, row.color, row.user, row.date, zone, levelNames, row.idx)
 
     /**
      * Title rules, in order: On and Off; "Set Level: n %" (the selector name at index n / 10 when [levelNames] has one,
      * as the selector card does, else "Level n%"); a colour (the Color value, or Data holding colour JSON) named by [ColorNames];
      * anything else as is. The colour is also kept in [LogEntry.color].
      */
-    fun format(status: String?, data: String?, colorJson: String?, user: String?, date: String?, zone: ZoneId, levelNames: List<String>?): LogEntry {
+    fun format(status: String?, data: String?, colorJson: String?, user: String?, date: String?, zone: ZoneId, levelNames: List<String>?, idx: Int? = null): LogEntry {
         val color = colorOf(colorJson) ?: colorOf(data)
         val text = status?.trim().orEmpty().ifEmpty { data?.trim().orEmpty() }
         val level = SET_LEVEL.matchEntire(text)?.groupValues?.get(1)?.toIntOrNull()
@@ -50,7 +52,7 @@ object LogFormatter {
         } catch (e: Exception) {
             null
         }
-        return LogEntry(millis, raw, title, user?.takeIf { it.isNotBlank() }, color)
+        return LogEntry(millis, raw, title, user?.takeIf { it.isNotBlank() }, color, idx)
     }
 
     internal fun colorOf(json: String?): ColorValue? {

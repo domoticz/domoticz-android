@@ -995,6 +995,16 @@ public class Domoticz {
                 BasicAuthDetected, queue);
     }
 
+    /**
+     * The exception for a reply whose "status" is ERR (with its "message" when present), else null.
+     */
+    static Exception resultError(JSONObject response) {
+        if (!"ERR".equalsIgnoreCase(response.optString(DomoticzValues.Json.Field.STATUS)))
+            return null;
+        String message = response.optString("message", "");
+        return new Exception("Domoticz returned ERR" + (message.isEmpty() ? "" : ": " + message));
+    }
+
     private void GetResultRequest(@Nullable final JSONParserInterface parser,
                                   final String url,
                                   boolean retry) {
@@ -1002,6 +1012,12 @@ public class Domoticz {
             @Override
             public void onDone(JSONObject response) {
                 try {
+                    Exception resultError = resultError(response);
+                    if (resultError != null) {
+                        if (parser != null)
+                            parser.onError(resultError);
+                        return;
+                    }
                     String jsonString = response.getString(DomoticzValues.Json.Field.RESULT);
                     if (parser != null)
                         parser.parseResult(jsonString);
@@ -1022,6 +1038,12 @@ public class Domoticz {
             @Override
             public void onDone(JSONObject response) {
                 try {
+                    Exception resultError = resultError(response);
+                    if (resultError != null) {
+                        if (parser != null)
+                            parser.onError(resultError);
+                        return;
+                    }
                     String jsonString = response.getString(DomoticzValues.Json.Field.RESULT);
                     if (parser != null)
                         parser.parseResult(jsonString);

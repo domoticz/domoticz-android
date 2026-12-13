@@ -14,7 +14,19 @@ class TimerFormatterTest {
         level: Int = 0, color: String? = null, random: Boolean = false, date: String? = null, active: Boolean = true
     ) = TimerSpec(type, time, days, mDay, month, occurrence, cmd, level, color, random, date, active)
 
-    private fun row(t: TimerSpec, l: Locale = Locale.US, dimmer: Boolean = false) = TimerFormatter.format(t, l, dimmer)
+    private fun row(t: TimerSpec, l: Locale = Locale.US, dimmer: Boolean = false, levelNames: List<String>? = null) =
+        TimerFormatter.format(t, l, dimmer, { null }, levelNames)
+
+    @Test
+    fun selectorTimerShowsTheLevelName() {
+        val names = listOf("Off", "TV", "Music")
+        assertEquals(UiText.Raw("Music"), row(spec(level = 20), levelNames = names).action)
+        // no name at that index, level 0 or no names: the usual action
+        assertEquals(UiText.Res(R.string.button_state_on), row(spec(level = 90), levelNames = names).action)
+        assertEquals(UiText.Res(R.string.button_state_on), row(spec(level = 0), levelNames = names).action)
+        assertEquals(UiText.Res(R.string.button_state_on), row(spec(level = 20)).action)
+        assertEquals(UiText.Res(R.string.button_state_off), row(spec(level = 20, cmd = 1), levelNames = names).action)
+    }
 
     @Test
     fun clockTypeTitleIsTheTime() {
@@ -74,7 +86,7 @@ class TimerFormatterTest {
     }
 
     private fun yearlyText(l: Locale, pattern: String? = null) =
-        TimerFormatter.format(spec(type = 12, month = 3, mDay = 5), l, false) { pattern }.schedule
+        TimerFormatter.format(spec(type = 12, month = 3, mDay = 5), l, false, { pattern }).schedule
 
     @Test
     fun yearlyWithoutPlatformPatternNeverLeavesLiterals() {
