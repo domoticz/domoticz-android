@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.device.card
 
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.color.ColorCommands
 import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 import nl.hnogames.domoticz.ui.device.color.ColorValue
 import nl.hnogames.domoticz.R
@@ -210,9 +211,9 @@ class DeviceCardModelsTest {
         m.fromDevice(device(subType = "RGB", switchTypeVal = 7) { put("LevelInt", level); put("MaxDimLevel", 100) })
 
     @Test
-    fun withColorSetsTheColourOnTheModelAndTheSwatchAndKeepsTheRest() {
+    fun withColorValueSetsTheColourOnTheModelAndTheSwatchAndKeepsTheRest() {
         val before = lamp()
-        val after = DeviceCardModels.withColor(before, 0xFF336699.toInt())
+        val after = DeviceCardModels.withColorValue(before, ColorValue.Rgb(0xFF336699.toInt()), null)
         assertEquals(0xFF336699.toInt(), after.lampColor)
         assertEquals(DeviceControl.ColorSwatch(0xFF336699.toInt()), after.controls.filterIsInstance<DeviceControl.ColorSwatch>().single())
         assertEquals(before.copy(lampColor = after.lampColor, controls = after.controls), after)
@@ -222,9 +223,9 @@ class DeviceCardModelsTest {
     }
 
     @Test
-    fun withColorNullClearsTheColour() {
-        val coloured = DeviceCardModels.withColor(lamp(), 0xFF336699.toInt())
-        val white = DeviceCardModels.withColor(coloured, null)
+    fun withColorValueNullClearsTheColour() {
+        val coloured = DeviceCardModels.withColorValue(lamp(), ColorValue.Rgb(0xFF336699.toInt()), null)
+        val white = DeviceCardModels.withColorValue(coloured, null, null)
         assertNull(white.lampColor)
         assertEquals(DeviceControl.ColorSwatch(null), white.controls.filterIsInstance<DeviceControl.ColorSwatch>().single())
     }
@@ -241,7 +242,7 @@ class DeviceCardModelsTest {
 
     @Test
     fun aKelvinPreviewSetsTheKelvinAndClearsTheColour() {
-        val coloured = DeviceCardModels.withColor(lamp(), 0xFF336699.toInt())
+        val coloured = DeviceCardModels.withColorValue(lamp(), ColorValue.Rgb(0xFF336699.toInt()), null)
         val after = DeviceCardModels.withColorValue(coloured, ColorValue.Kelvin(30), null)
         assertEquals(30, swatch(after).kelvin)
         assertNull(swatch(after).color)
@@ -256,25 +257,55 @@ class DeviceCardModelsTest {
     }
 
     @Test
-    fun withColorAndALevelMovesTheLevelToo() {
-        val after = DeviceCardModels.withColor(lamp(40), 0xFF336699.toInt(), 70)
+    fun withColorValueAndALevelMovesTheLevelToo() {
+        val after = DeviceCardModels.withColorValue(lamp(40), ColorValue.Rgb(0xFF336699.toInt()), 70)
         assertEquals(70, after.level!!.raw)
         assertEquals(0xFF336699.toInt(), after.lampColor)
     }
 
     @Test
-    fun withColorLeavesADeviceWithoutASwatchAlone() {
+    fun withColorValueLeavesADeviceWithoutASwatchAlone() {
         val dim = dimmer()
-        assertSame(dim, DeviceCardModels.withColor(dim, 0xFF336699.toInt()))
+        assertSame(dim, DeviceCardModels.withColorValue(dim, ColorValue.Rgb(0xFF336699.toInt()), null))
     }
 
     @Test
-    fun withColorKeepsTheModeOfTheSwatch() {
+    fun withColorValueKeepsTheModeOfTheSwatch() {
         val ww = m.fromDevice(device(subType = "RGBWW", switchTypeVal = 7) { put("LevelInt", 40); put("MaxDimLevel", 100) })
-        val after = DeviceCardModels.withColor(ww, 0xFF336699.toInt())
+        val after = DeviceCardModels.withColorValue(ww, ColorValue.Rgb(0xFF336699.toInt()), null)
         assertEquals(
             DeviceControl.ColorSwatch(0xFF336699.toInt(), ColorLightMode.RGBWW),
             after.controls.filterIsInstance<DeviceControl.ColorSwatch>().single()
         )
+    }
+
+    @Test
+    fun withColorValueNullAndNullClearsBothColourAndKelvin() {
+        val white = lamp().let { it.copy(controls = it.controls.map { c -> if (c is DeviceControl.ColorSwatch) DeviceControl.ColorSwatch(0xFF336699.toInt(), c.mode, 30) else c }, lampColor = 0xFF336699.toInt()) }
+        val after = DeviceCardModels.withColorValue(white, null, null)
+        assertNull(after.lampColor)
+        assertNull(swatch(after).color)
+        assertNull(swatch(after).kelvin)
+    }
+
+    @Test
+    fun withColorValueAppliesANonNullLevel() {
+        val after = DeviceCardModels.withColorValue(lamp(40), ColorValue.Kelvin(30), 80)
+        assertEquals(80, after.level!!.raw)
+        assertEquals(30, swatch(after).kelvin)
+    }
+
+    @Test
+    fun withColorValueReturnsTheSameInstanceWithoutASwatch() {
+        val dim = dimmer()
+        assertSame(dim, DeviceCardModels.withColorValue(dim, ColorValue.Kelvin(30), 50))
+    }
+
+    @Test
+    fun withColorValueWhiteRgbIsKelvin50AndNoLampColor() {
+        val after = DeviceCardModels.withColorValue(lamp(), ColorValue.Rgb(ColorCommands.WHITE), null)
+        assertEquals(50, swatch(after).kelvin)
+        assertNull(swatch(after).color)
+        assertNull(after.lampColor)
     }
 }

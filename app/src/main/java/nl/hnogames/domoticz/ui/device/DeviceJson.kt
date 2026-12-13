@@ -66,7 +66,7 @@ internal object DeviceJson {
         val c = (o as? JSONObject) ?: (o as? String)?.let { try { JSONObject(it) } catch (e: Exception) { null } } ?: return null
         return when (c.optInt("m", 0)) {
             1 -> NEUTRAL_KELVIN
-            2 -> if (!c.has("t")) null else Math.round(c.optInt("t", 0).coerceIn(0, 255) * KELVIN_MAX / 255f)
+            2 -> if (!c.has("t") || c.isNull("t")) null else Math.round(c.optInt("t", 0).coerceIn(0, 255) * KELVIN_MAX / 255f)
             else -> null
         }
     }

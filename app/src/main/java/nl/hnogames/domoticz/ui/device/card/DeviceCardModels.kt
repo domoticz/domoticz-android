@@ -127,22 +127,6 @@ object DeviceCardModels {
     }
 
     /**
-     * [model] showing the lamp colour [argb] (null for white or a colour temperature, which have no colour to show),
-     * on the card and on the swatch control of the Details sheet. A [level] also moves the level like [withLevel]. The
-     * same model for a device without a colour swatch (a plain dimmer, a sensor).
-     */
-    @JvmStatic
-    @JvmOverloads
-    fun withColor(model: DeviceUiModel, argb: Int?, level: Int? = null): DeviceUiModel {
-        if (model.controls.none { it is DeviceControl.ColorSwatch }) return model
-        val colored = model.copy(
-            lampColor = argb,
-            controls = model.controls.map { if (it is DeviceControl.ColorSwatch) it.copy(color = argb, kelvin = null) else it }
-        )
-        return if (level != null) withLevel(colored, level) else colored
-    }
-
-    /**
      * [model] showing [value]: an RGB colour sets the colour and clears the white; a kelvin sets the white and clears the
      * colour; white (opaque white RGB) is the neutral white, as the mapper shows a white lamp; null shows nothing known.
      * A [level] also moves the level like [withLevel]. The same model for a device without a colour swatch.

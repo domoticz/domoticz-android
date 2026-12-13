@@ -41,6 +41,7 @@ class DeviceJsonTest {
         assertNull(DeviceJson.lampKelvin(lamp("""{"m":3,"r":1,"g":2,"b":3}""")))
         assertNull(DeviceJson.lampKelvin(lamp("""{"m":4,"r":0,"g":0,"b":0,"cw":0,"ww":255}""")))
         assertNull(DeviceJson.lampKelvin(lamp("""{"m":2}""")))
+        assertNull(DeviceJson.lampKelvin(lamp("""{"m":2,"t":null}""")))
         assertNull(DeviceJson.lampKelvin(lamp("not json")))
         assertNull(DeviceJson.lampKelvin(lamp(null)))
     }
