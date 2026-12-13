@@ -53,7 +53,7 @@ object LogFormatter {
         return LogEntry(millis, raw, title, user?.takeIf { it.isNotBlank() }, color)
     }
 
-    private fun colorOf(json: String?): ColorValue? {
+    internal fun colorOf(json: String?): ColorValue? {
         val s = json?.trim()
         if (s.isNullOrEmpty() || !s.startsWith("{")) return null
         val j = try { JSONObject().put("Color", JSONObject(s)) } catch (e: Exception) { return null }

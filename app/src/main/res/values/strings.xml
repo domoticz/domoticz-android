@@ -798,8 +798,8 @@
     <string name="before_austronomical_twilight_end">Before Austronomical Twilight End</string>
     <string name="after_austronomical_twilight_end">After Austronomical Twilight End</string>
     <string name="timer_every_days">Every day</string>
-    <string name="timer_working_days">Working days</string>
-    <string name="timer_weekend">Weekend</string>
+    <string name="timer_working_days">Weekdays</string>
+    <string name="timer_weekend">Weekends</string>
     <string name="timer_other">Other</string>
     <string name="timers">Timers</string>
     <string name="dialog_list_empty">Nothing to show</string>
@@ -1069,4 +1069,10 @@
     <string name="history_set_level">Level %1$d%%</string>
     <string name="history_yesterday">Yesterday</string>
     <string name="history_by_user">by %1$s</string>
+    <string name="timer_month_day">Every month on day %1$d</string>
+    <string name="timer_month_weekday">%1$s %2$s of every month</string>
+    <string name="timer_year_day">Every year on %1$s</string>
+    <string name="timer_year_weekday">%1$s %2$s of %3$s every year</string>
+    <string name="timer_random">Random</string>
+    <string name="timer_inactive">Inactive</string>
 </resources>
