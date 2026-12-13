@@ -25,4 +25,17 @@ class ServerErrorsTest {
         assertFalse(ServerErrors.isServerErr(null))
         assertNull(ServerErrors.serverMessage(Exception()))
     }
+
+    @Test
+    fun textWithoutContextIsTheRawMessage() {
+        assertEquals("x", ServerErrors.text(null, "x"))
+        assertEquals("", ServerErrors.text(null, ""))
+    }
+
+    @Test
+    fun messageFallsBackWithoutContextAndEmptyServerMessage() {
+        assertEquals("fb", ServerErrors.message(null, Exception("Domoticz returned ERR"), "fb"))
+        assertEquals("x", ServerErrors.message(null, Exception("Domoticz returned ERR: x"), "fb"))
+        assertEquals("fb", ServerErrors.message(null, Exception("timeout"), "fb"))
+    }
 }

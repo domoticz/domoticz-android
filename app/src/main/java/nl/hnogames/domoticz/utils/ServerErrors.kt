@@ -36,5 +36,5 @@ object ServerErrors {
     /** The localized text when [e] is an ERR reply, else [fallback]. */
     @JvmStatic
     fun message(context: Context?, e: Throwable?, fallback: String?): String? =
-        serverMessage(e)?.let { text(context, it) } ?: fallback
+        serverMessage(e)?.let { text(context, it) }?.takeIf { it.isNotEmpty() } ?: fallback
 }
