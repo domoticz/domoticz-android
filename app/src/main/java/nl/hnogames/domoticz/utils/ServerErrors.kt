@@ -22,14 +22,19 @@ object ServerErrors {
         return m.substring(PREFIX.length).removePrefix(":").trim()
     }
 
-    /** The localized text for [serverMessage] (as [serverMessage] returned it). */
+    /**
+     * The localized text for [serverMessage] (as [serverMessage] returned it); the raw message when [context] is null
+     * (a detached fragment).
+     */
     @JvmStatic
-    fun text(context: Context, serverMessage: String): String =
-        if (serverMessage.isEmpty()) context.getString(R.string.server_error_no_message)
-        else context.getString(R.string.server_error, serverMessage)
+    fun text(context: Context?, serverMessage: String): String = when {
+        context == null -> serverMessage
+        serverMessage.isEmpty() -> context.getString(R.string.server_error_no_message)
+        else -> context.getString(R.string.server_error, serverMessage)
+    }
 
     /** The localized text when [e] is an ERR reply, else [fallback]. */
     @JvmStatic
-    fun message(context: Context, e: Throwable?, fallback: String?): String? =
+    fun message(context: Context?, e: Throwable?, fallback: String?): String? =
         serverMessage(e)?.let { text(context, it) } ?: fallback
 }

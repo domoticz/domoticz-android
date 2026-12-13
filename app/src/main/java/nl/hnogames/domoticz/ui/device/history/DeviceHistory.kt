@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.device.history
 import androidx.fragment.app.Fragment
 import nl.hnogames.domoticz.ui.SensorLogs
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource
+import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.KeySource
@@ -64,6 +65,6 @@ object DeviceHistory {
         } else {
             HistorySubject.defaultLog(model)
         }
-        return HistorySubject.of(model, log, levelNames)
+        return HistorySubject.of(model, log, levelNames.takeIf { model.family == DeviceFamily.SELECTOR })
     }
 }

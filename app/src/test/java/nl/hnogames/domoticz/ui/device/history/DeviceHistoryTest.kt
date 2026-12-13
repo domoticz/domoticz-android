@@ -43,4 +43,30 @@ class DeviceHistoryTest {
         val s = DeviceHistory.subjectOf(model(DeviceFamily.SENSOR), SensorLogRoute.Graph("temp", 1, "Temperature"), null)
         assertNull(s.log)
     }
+
+    @Test
+    fun aSceneKeyKeepsTheSceneLogEvenWithARoute() {
+        val scene = model(DeviceFamily.SCENE).copy(key = DeviceKey(KeySource.SCENE, 3))
+        assertEquals(LogSource.SCENE, DeviceHistory.subjectOf(scene, SensorLogRoute.TextLog, null).log)
+    }
+
+    @Test
+    fun aSensorWithoutARouteHasNoLogTab() {
+        val s = DeviceHistory.subjectOf(model(DeviceFamily.SENSOR), null, null)
+        assertNull(s.log)
+        assertEquals(false, HistoryTab.LOG in s.tabs)
+    }
+
+    @Test
+    fun noTimersRemovesTheTimersTab() {
+        val withTimers = model(DeviceFamily.TOGGLE).copy(hasTimers = true)
+        assertEquals(true, HistoryTab.TIMERS in DeviceHistory.subjectOf(withTimers, null, null).tabs)
+        assertEquals(false, HistoryTab.TIMERS in DeviceHistory.subjectOf(withTimers.copy(hasTimers = false), null, null).tabs)
+    }
+
+    @Test
+    fun aDimmerDoesNotPassItsLevelNames() {
+        val s = DeviceHistory.subjectOf(model(DeviceFamily.DIMMER), null, listOf("Off", "A"))
+        assertNull(s.levelNames)
+    }
 }
