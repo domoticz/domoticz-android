@@ -1069,6 +1069,11 @@
     <string name="history_set_level">Level %1$d%%</string>
     <string name="history_yesterday">Yesterday</string>
     <string name="history_by_user">by %1$s</string>
+    <string name="history_loading">Loading history</string>
+    <string name="history_error_log">Could not show the log</string>
+    <string name="history_empty_log">No log entries</string>
+    <string name="history_empty_timers">No timers</string>
+    <string name="history_empty_notifications">No notifications</string>
     <string name="timer_month_day">Every month on day %1$d</string>
     <string name="timer_month_weekday">%1$s %2$s of every month</string>
     <string name="timer_year_day">Every year on %1$s</string>
