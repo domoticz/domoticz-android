@@ -5,12 +5,15 @@ import nl.hnogames.domoticz.ads.AdSlot
 import nl.hnogames.domoticz.ui.device.CellState
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
+import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.KeySource
 import nl.hnogames.domoticz.ui.device.Level
 import nl.hnogames.domoticz.ui.device.UiText
+import nl.hnogames.domoticz.ui.device.color.ColorCommands
+import nl.hnogames.domoticz.ui.device.color.ColorValue
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.DomoticzValues
 
@@ -135,6 +138,28 @@ object DeviceCardModels {
         val colored = model.copy(
             lampColor = argb,
             controls = model.controls.map { if (it is DeviceControl.ColorSwatch) it.copy(color = argb, kelvin = null) else it }
+        )
+        return if (level != null) withLevel(colored, level) else colored
+    }
+
+    /**
+     * [model] showing [value]: an RGB colour sets the colour and clears the white; a kelvin sets the white and clears the
+     * colour; white (opaque white RGB) is the neutral white, as the mapper shows a white lamp; null shows nothing known.
+     * A [level] also moves the level like [withLevel]. The same model for a device without a colour swatch.
+     */
+    @JvmStatic
+    fun withColorValue(model: DeviceUiModel, value: ColorValue?, level: Int?): DeviceUiModel {
+        if (model.controls.none { it is DeviceControl.ColorSwatch }) return model
+        var argb: Int? = null
+        var kelvin: Int? = null
+        when (value) {
+            is ColorValue.Rgb -> if (value.argb == ColorCommands.WHITE) kelvin = DeviceJson.NEUTRAL_KELVIN else argb = value.argb
+            is ColorValue.Kelvin -> kelvin = value.value
+            null -> Unit
+        }
+        val colored = model.copy(
+            lampColor = argb,
+            controls = model.controls.map { if (it is DeviceControl.ColorSwatch) it.copy(color = argb, kelvin = kelvin) else it }
         )
         return if (level != null) withLevel(colored, level) else colored
     }

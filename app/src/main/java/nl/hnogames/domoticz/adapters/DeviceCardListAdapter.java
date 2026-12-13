@@ -58,6 +58,7 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCardCallbacks;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardEvent;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
 import nl.hnogames.domoticz.ui.device.color.ColorDeviceSync;
+import nl.hnogames.domoticz.ui.device.color.ColorValue;
 import nl.hnogames.domoticz.ui.device.card.Density;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardView;
 import nl.hnogames.domoticz.ui.device.card.DeviceCommand;
@@ -350,12 +351,12 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
      * model changes, never the device, so {@link #revertDevice} (or the refresh) puts the real state back.
      */
     @Override
-    public void previewColor(int idx, Integer argb) {
+    public void previewColor(int idx, ColorValue value) {
         DeviceKey key = new DeviceKey(KeySource.DEVICE, idx);
         DeviceUiModel model = models.get(key);
         if (model == null)
             return;
-        DeviceUiModel updated = DeviceCardModels.withColor(model, argb);
+        DeviceUiModel updated = DeviceCardModels.withColorValue(model, value, null);
         if (updated == model)
             return;
         models.put(key, updated);

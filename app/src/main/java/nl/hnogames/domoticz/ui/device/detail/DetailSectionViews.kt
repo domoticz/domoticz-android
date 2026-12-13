@@ -184,7 +184,6 @@ internal object ColorSectionBinder : DetailSectionBinder {
         }
         view.visibility = View.VISIBLE
         val context = view.context
-        val color = swatch.color
         val current = swatch.current?.let { if (it is ColorValue.Rgb) ColorValue.Rgb(it.argb or OPAQUE) else it }
         // the swatch is redrawn on every model: the row is kept while the sections stay
         val dot = ColorChipRow.dot(image, current?.let { ColorChipRow.swatchColor(it) })

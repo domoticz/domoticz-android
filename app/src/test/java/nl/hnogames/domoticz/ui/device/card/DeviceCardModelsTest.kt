@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.ui.device.card
 
+import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.color.ColorLightMode
+import nl.hnogames.domoticz.ui.device.color.ColorValue
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ads.AdSlot
 import nl.hnogames.domoticz.ui.device.CellState
@@ -225,6 +227,32 @@ class DeviceCardModelsTest {
         val white = DeviceCardModels.withColor(coloured, null)
         assertNull(white.lampColor)
         assertEquals(DeviceControl.ColorSwatch(null), white.controls.filterIsInstance<DeviceControl.ColorSwatch>().single())
+    }
+
+    private fun swatch(m: DeviceUiModel) = m.controls.filterIsInstance<DeviceControl.ColorSwatch>().single()
+
+    @Test
+    fun anRgbPreviewClearsTheKelvinOfAWhiteLamp() {
+        val white = lamp().let { it.copy(controls = it.controls.map { c -> if (c is DeviceControl.ColorSwatch) DeviceControl.ColorSwatch(null, c.mode, 100) else c }) }
+        val after = DeviceCardModels.withColorValue(white, ColorValue.Rgb(0xFF336699.toInt()), null)
+        assertNull(swatch(after).kelvin)
+        assertEquals(0xFF336699.toInt(), swatch(after).color)
+    }
+
+    @Test
+    fun aKelvinPreviewSetsTheKelvinAndClearsTheColour() {
+        val coloured = DeviceCardModels.withColor(lamp(), 0xFF336699.toInt())
+        val after = DeviceCardModels.withColorValue(coloured, ColorValue.Kelvin(30), null)
+        assertEquals(30, swatch(after).kelvin)
+        assertNull(swatch(after).color)
+        assertNull(after.lampColor)
+    }
+
+    @Test
+    fun aWhitePreviewShowsTheNeutralWhite() {
+        val after = DeviceCardModels.withColorValue(lamp(), ColorValue.Rgb(-1), null)
+        assertNull(swatch(after).color)
+        assertEquals(50, swatch(after).kelvin)
     }
 
     @Test

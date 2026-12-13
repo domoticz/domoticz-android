@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.speech.SwitchResponse
 import nl.hnogames.domoticz.ui.PasswordDialog
+import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.UserInfo
@@ -127,7 +128,7 @@ class ColorCommands(
     }
 
     private fun sendLight(device: DevicesInfo, jsonUrl: Int, label: Int, password: String?, outcome: ColorOutcome?) {
-        sync()?.previewColor(device.idx, null)
+        sync()?.previewColor(device.idx, ColorValue.Kelvin(DeviceJson.NEUTRAL_KELVIN))
         StaticHelper.getDomoticz(context).setAction(
             device.idx, jsonUrl, DomoticzValues.Device.Switch.Action.ON, 0, password,
             object : setCommandReceiver {
@@ -171,7 +172,7 @@ class ColorCommands(
         runCatching { StaticHelper.getServerUtil(context).activeServer.serverUniqueId }.getOrNull().orEmpty()
 
     private fun sendNow(device: DevicesInfo, value: ColorValue, password: String?, final: Boolean, chosen: Int?, outcome: ColorOutcome?) {
-        sync()?.previewColor(device.idx, if (value is ColorValue.Rgb && value.argb != WHITE) value.argb else null)
+        sync()?.previewColor(device.idx, value)
         val brightness = chosen ?: ColorSendPlan.brightnessPercent(device.level, device.maxDimLevel)
         val server = serverId()
         val plan = ColorSendPlan.of(value, brightness, ColorJsonSupport.capable(device.jsonObject, server, device.idx))

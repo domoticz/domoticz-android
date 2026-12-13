@@ -2,8 +2,8 @@ package nl.hnogames.domoticz.ui.device.color
 
 /** What a page does with the card and the Details sheet of a colour light while a colour is sent (implemented by the device list adapter). */
 interface ColorDeviceSync {
-    /** Shows [argb] (null: white or a colour temperature) on the card and the Details sheet of device [idx] at once. */
-    fun previewColor(idx: Int, argb: Int?)
+    /** Shows [value] (null: nothing known) on the card and the Details sheet of device [idx] at once. */
+    fun previewColor(idx: Int, value: ColorValue?)
 
     /** Fetches device [idx] alone from the server and shows its real state; the whole list is not loaded. */
     fun refreshDevice(idx: Int)

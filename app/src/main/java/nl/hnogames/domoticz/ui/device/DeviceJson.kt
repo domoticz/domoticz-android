@@ -21,7 +21,7 @@ import java.util.Locale
 internal object DeviceJson {
     private const val NO_BATTERY = 255
     private const val NO_SIGNAL = 12
-    private const val NEUTRAL_KELVIN = 50
+    internal const val NEUTRAL_KELVIN = 50
     private const val KELVIN_MAX = 100
 
     fun parse(json: String?): JSONObject = try {
@@ -66,7 +66,7 @@ internal object DeviceJson {
         val c = (o as? JSONObject) ?: (o as? String)?.let { try { JSONObject(it) } catch (e: Exception) { null } } ?: return null
         return when (c.optInt("m", 0)) {
             1 -> NEUTRAL_KELVIN
-            2 -> Math.round(c.optInt("t", 0).coerceIn(0, 255) * KELVIN_MAX / 255f)
+            2 -> if (!c.has("t")) null else Math.round(c.optInt("t", 0).coerceIn(0, 255) * KELVIN_MAX / 255f)
             else -> null
         }
     }
