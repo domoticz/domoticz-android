@@ -38,6 +38,7 @@ import nl.hnogames.domoticz.ui.device.card.TileSpanSizeLookup;
 import nl.hnogames.domoticz.ui.filterbar.ChipBar;
 import nl.hnogames.domoticz.ui.filterbar.FilterKey;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
+import nl.hnogames.domoticz.utils.ServerErrors;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.utils.ViewUtils;
@@ -303,7 +304,7 @@ public class DomoticzRecyclerFragment extends Fragment {
             if (errorMessage.contains("No value for result")) {
                 setMessage(getString(R.string.no_data_on_domoticz));
             } else {
-                setErrorMessage(errorMessage);
+                setErrorMessage(ServerErrors.message(getContext(), error, errorMessage));
             }
         } else {
             if (frameLayout != null) {

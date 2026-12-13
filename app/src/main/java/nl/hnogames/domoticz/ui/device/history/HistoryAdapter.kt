@@ -68,8 +68,8 @@ class HistoryAdapter(private val locale: Locale) : ListAdapter<HistoryItem, Recy
             setOrHide(supporting, row.supporting)
             setOrHide(trailing, row.trailing)
             bindLead(row)
-            itemView.alpha = if (row.inactive) INACTIVE_ALPHA else 1f
-            itemView.contentDescription = listOfNotNull(row.title, row.supporting, row.trailing, row.extra)
+            lead.alpha = if (row.inactive) INACTIVE_ALPHA else 1f
+            itemView.contentDescription = listOfNotNull(row.title, row.supporting, row.trailing)
                 .filter { it.isNotEmpty() }.joinToString(", ")
         }
 
@@ -101,15 +101,14 @@ class HistoryAdapter(private val locale: Locale) : ListAdapter<HistoryItem, Recy
         }
     }
 
-    /** One entry ready to show. [extra] only goes into the description (a timer that is inactive). */
+    /** One entry ready to show; an [inactive] timer says so in its supporting text and only its icon is dimmed. */
     private class Row(
         val title: CharSequence,
         val supporting: CharSequence?,
         val trailing: CharSequence?,
         val color: nl.hnogames.domoticz.ui.device.color.ColorValue?,
         val icon: Int,
-        val inactive: Boolean,
-        val extra: CharSequence?
+        val inactive: Boolean
     )
 
     private object Diff : DiffUtil.ItemCallback<HistoryItem>() {
@@ -141,26 +140,27 @@ class HistoryAdapter(private val locale: Locale) : ListAdapter<HistoryItem, Recy
                 val time = e.epochMillis?.let { DateFormat.getTimeFormat(ctx).format(Date(it)) } ?: e.rawDate.substringAfter(' ', "")
                 Row(
                     e.title.resolve(ctx), e.user?.let { ctx.getString(R.string.history_by_user, it) }, time, e.color,
-                    R.drawable.info_24px, false, null
+                    R.drawable.info_24px, false
                 )
             }
             is HistoryItem.Timer -> {
                 val r = item.row
                 val schedule = r.schedule.resolve(ctx)
-                val supporting = if (r.random) schedule.toString() + SEPARATOR + ctx.getString(R.string.timer_random) else schedule
-                Row(
-                    r.title.resolve(ctx), supporting, r.action.resolve(ctx), null, R.drawable.date_range_24px,
-                    !r.active, if (r.active) null else ctx.getString(R.string.timer_inactive)
-                )
+                val supporting = buildList {
+                    add(schedule.toString())
+                    if (r.random) add(ctx.getString(R.string.timer_random))
+                    if (!r.active) add(ctx.getString(R.string.timer_inactive))
+                }.joinToString(SEPARATOR)
+                Row(r.title.resolve(ctx), supporting, r.action.resolve(ctx), null, R.drawable.date_range_24px, !r.active)
             }
             is HistoryItem.Notification -> {
                 val r = item.row
                 Row(
                     r.title.resolve(ctx), r.priority.resolve(ctx).toString() + SEPARATOR + r.systems.resolve(ctx), null, null,
-                    R.drawable.notification_important_24px, false, null
+                    R.drawable.notification_important_24px, false
                 )
             }
-            is HistoryItem.DayHeader -> Row("", null, null, null, R.drawable.info_24px, false, null)
+            is HistoryItem.DayHeader -> Row("", null, null, null, R.drawable.info_24px, false)
         }
     }
 }

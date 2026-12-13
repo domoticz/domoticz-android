@@ -27,6 +27,7 @@ import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
+import nl.hnogames.domoticz.utils.ServerErrors;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.DomoticzValues;
@@ -174,7 +175,7 @@ public class DomoticzCardFragment extends Fragment {
             if (errorMessage.contains("No value for result")) {
                 setMessage(getString(R.string.no_data_on_domoticz));
             } else {
-                setErrorMessage(errorMessage);
+                setErrorMessage(ServerErrors.message(getContext(), error, errorMessage));
             }
         } else {
             if (frameLayout != null) {

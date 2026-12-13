@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.device.history
 
 import android.util.Log
+import nl.hnogames.domoticz.utils.ServerErrors
 import nl.hnogames.domoticzapi.Containers.NotificationInfo
 import nl.hnogames.domoticzapi.Containers.SwitchLogInfo
 import nl.hnogames.domoticzapi.Containers.SwitchTimerInfo
@@ -15,7 +16,8 @@ sealed interface TabState {
     data object Idle : TabState
     data object Loading : TabState
     data object Empty : TabState
-    data object Error : TabState
+    /** [server] is the message of a status ERR reply of the server ("" without one); null for any other failure. */
+    data class Error(val server: String? = null) : TabState
     data class Ready(val items: List<HistoryItem>) : TabState
 }
 
@@ -102,7 +104,7 @@ class HistoryLoader(
     fun load(tab: HistoryTab) {
         if (closed || tab !in subject.tabs) return
         val s = state(tab)
-        if (s != TabState.Idle && s != TabState.Error) return
+        if (s != TabState.Idle && s !is TabState.Error) return
         val gen = (generation[tab] ?: 0) + 1
         generation[tab] = gen
         set(tab, TabState.Loading)
@@ -115,7 +117,7 @@ class HistoryLoader(
 
     /** Loads [tab] again, but only after an error. */
     fun retry(tab: HistoryTab) {
-        if (state(tab) == TabState.Error) load(tab)
+        if (state(tab) is TabState.Error) load(tab)
     }
 
     fun close() {
@@ -130,10 +132,10 @@ class HistoryLoader(
                 TabState.Ready(build(outcome.rows))
             } catch (e: Exception) {
                 logError(tab, e)
-                TabState.Error
+                TabState.Error()
             }
             Outcome.Empty -> TabState.Empty
-            is Outcome.Failed -> if (HistoryErrors.isNoResult(outcome.error)) TabState.Empty else TabState.Error
+            is Outcome.Failed -> if (HistoryErrors.isNoResult(outcome.error)) TabState.Empty else TabState.Error(ServerErrors.serverMessage(outcome.error))
         }
         set(tab, next)
     }

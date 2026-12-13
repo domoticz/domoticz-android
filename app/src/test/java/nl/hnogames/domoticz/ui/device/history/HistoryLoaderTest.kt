@@ -76,7 +76,7 @@ class HistoryLoaderTest {
         loader.retry(HistoryTab.LOG)
         assertEquals(1, source.logCalls)
         source.logCb!!(Outcome.Failed(RuntimeException("boom")))
-        assertEquals(TabState.Error, loader.state(HistoryTab.LOG))
+        assertEquals(TabState.Error(), loader.state(HistoryTab.LOG))
         loader.retry(HistoryTab.LOG)
         assertEquals(2, source.logCalls)
         assertEquals(TabState.Loading, loader.state(HistoryTab.LOG))
@@ -134,10 +134,10 @@ class HistoryLoaderTest {
         assertFalse(HistoryErrors.isNoResult(JSONException("Value x of type String cannot be converted to JSONArray")))
         loader.load(HistoryTab.TIMERS)
         source.timerCb!!(Outcome.Failed(JSONException("Unterminated array")))
-        assertEquals(TabState.Error, loader.state(HistoryTab.TIMERS))
+        assertEquals(TabState.Error(), loader.state(HistoryTab.TIMERS))
         loader.load(HistoryTab.NOTIFICATIONS)
         source.notificationCb!!(Outcome.Failed(java.io.IOException("timeout")))
-        assertEquals(TabState.Error, loader.state(HistoryTab.NOTIFICATIONS))
+        assertEquals(TabState.Error(), loader.state(HistoryTab.NOTIFICATIONS))
     }
 
     @Test
