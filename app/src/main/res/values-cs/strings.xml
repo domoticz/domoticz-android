@@ -535,7 +535,6 @@
     <string name="color_set">Nastavení barvy</string>
     <string name="state_set">Nastavení stavu</string>
     <string name="error_favorite">Nemohu nastavit oblíbené</string>
-    <string name="error_logs">Nelze najít žádné protokoly pro zobrazení</string>
     <string name="error_color">Nelze změnit barvu</string>
     <string name="error_state">Stav nelze změnit</string>
     <string name="error_timer">Nelze zobrazit časovače</string>
@@ -549,8 +548,6 @@
     <string name="follow_schedule">Sledovat plán</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Příkaz</string>
-    <string name="type">Typ</string>
     <string name="notapplicable">Není k dispozici</string>
     <string name="timer_before_sunset">Před západem slunce</string>
     <string name="timer_after_sunset">Po západu slunce</string>

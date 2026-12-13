@@ -7,7 +7,6 @@
   <string name="color_set">Kleur ingesteld voor</string>
   <string name="state_set">Ingesteld voor</string>
   <string name="error_favorite">Kan niet als favoriet instellen</string>
-  <string name="error_logs">Kan geen logs ophalen</string>
   <string name="error_color">Kan de kleur niet wijzigen</string>
   <string name="error_state">Kan de status niet wijzigen</string>
   <string name="error_timer">Kan de timers niet ophalen</string>

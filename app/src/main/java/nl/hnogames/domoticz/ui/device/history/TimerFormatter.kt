@@ -42,7 +42,7 @@ data class TimerSpec(
 
 data class TimerRow(val title: UiText, val schedule: UiText, val action: UiText, val random: Boolean, val active: Boolean)
 
-/** Domoticz timer types and day masks, ported from TimersAdapter. */
+/** Domoticz timer types and day masks, as the server sends them. */
 internal object TimerTypes {
     const val ON_TIME = 2
     const val FIXED = 5

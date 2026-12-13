@@ -7,7 +7,6 @@
   <string name="color_set">Szín beállítva</string>
   <string name="state_set">Állapot beállítása</string>
   <string name="error_favorite">Nem sikerült kedvencnek beállítani</string>
-  <string name="error_logs">Nem találok megjeleníthető naplót</string>
   <string name="error_color">Nem tudtam megváltoztatni a színt</string>
   <string name="error_state">Nem tudtam megváltoztatni az állapotot</string>
   <string name="error_timer">Az időzítők mutatása nem lehetséges</string>

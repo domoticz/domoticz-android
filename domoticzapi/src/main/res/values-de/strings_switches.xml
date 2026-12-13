@@ -7,7 +7,6 @@
   <string name="color_set">Farbe einstellen für</string>
   <string name="state_set">Zustand gesetzt für</string>
   <string name="error_favorite">konnte Favorite nicht einstellen</string>
-  <string name="error_logs">konnte keine Logs zum Anzeigen finden</string>
   <string name="error_color">Konnte Farbe nicht ändern</string>
   <string name="error_state">Konnte den Zustand nicht wechseln</string>
   <string name="error_timer">Konnte Timer nicht anzeigen</string>

@@ -7,7 +7,6 @@
   <string name="color_set">Färguppsättning för</string>
   <string name="state_set">Läge för</string>
   <string name="error_favorite">Kunde inte ange favorit</string>
-  <string name="error_logs">Kunde inte hitta några loggar att visa</string>
   <string name="error_color">Kunde inte ändra färg</string>
   <string name="error_state">Kunde inte ändra läge</string>
   <string name="error_timer">Kunde inte visa timers</string>

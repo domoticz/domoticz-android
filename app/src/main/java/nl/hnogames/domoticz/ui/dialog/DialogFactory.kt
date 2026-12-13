@@ -10,16 +10,10 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.widget.ArrayAdapter
-import android.widget.FrameLayout
-import android.widget.ListAdapter
-import android.widget.ListView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -32,12 +26,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticzapi.Containers.SwitchLogInfo
 import java.util.function.BiConsumer
 import java.util.function.Consumer
 import java.util.function.IntConsumer
@@ -257,54 +249,6 @@ object DialogFactory {
     ): AlertDialog = message(context, title, context.getString(message), positive, onClose, scrollable, icon)
 
     // ---- lists ------------------------------------------------------------------------------------
-
-    /**
-     * Read-only list of rows from [adapter] (timers, logs, notifications) with an OK button. An adapter without
-     * rows shows a line of empty text instead.
-     */
-    @JvmStatic
-    @JvmOverloads
-    fun adapterList(
-        context: Context,
-        title: CharSequence?,
-        adapter: ListAdapter,
-        positive: CharSequence = context.getString(android.R.string.ok),
-        onClose: Runnable? = null,
-    ): AlertDialog {
-        val builder = MaterialAlertDialogBuilder(context)
-            .setTitle(title)
-            .setPositiveButton(positive) { _, _ -> onClose?.run() }
-        if (onClose != null) builder.setOnCancelListener { onClose.run() }
-        val ctx = builder.context
-        val density = ctx.resources.displayMetrics.density
-        val list = ListView(ctx).apply {
-            this.adapter = adapter
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (300 * density).toInt())
-        }
-        val empty = TextView(ctx).apply {
-            setText(R.string.dialog_list_empty)
-            gravity = Gravity.CENTER
-            setTextColor(MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurfaceVariant, 0))
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (300 * density).toInt())
-        }
-        val frame = FrameLayout(ctx).apply {
-            addView(list)
-            addView(empty)
-        }
-        list.emptyView = empty
-        builder.setView(frame)
-        return safeShow(builder.create(), context)
-    }
-
-    /** One "date: data" line per log entry, for [adapterList]. */
-    @JvmStatic
-    fun logAdapter(context: Context, logs: List<SwitchLogInfo>): ListAdapter =
-        ArrayAdapter(
-            context,
-            android.R.layout.simple_list_item_1,
-            android.R.id.text1,
-            logs.map { it.date + ": " + it.data },
-        )
 
     /** Plain list: tapping an entry reports its index and closes the dialog. */
     @JvmStatic

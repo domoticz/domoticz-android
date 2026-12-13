@@ -533,7 +533,6 @@
     <string name="color_set">Cor definida para</string>
     <string name="state_set">Estado definido para</string>
     <string name="error_favorite">Não foi possível definir favoritos</string>
-    <string name="error_logs">Não foi possível encontrar qualquer logs para mostrar</string>
     <string name="error_color">Não é possível alterar a cor</string>
     <string name="error_state">Não é possivel alterar o estado</string>
     <string name="error_timer">Não é possível mostrar os temporizadores</string>
@@ -547,8 +546,6 @@
     <string name="follow_schedule">Siga a agenda</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Comando</string>
-    <string name="type">Tipo</string>
     <string name="notapplicable">N/D</string>
     <string name="timer_before_sunset">Antes do pôr do sol</string>
     <string name="timer_after_sunset">Após o pôr do sol</string>

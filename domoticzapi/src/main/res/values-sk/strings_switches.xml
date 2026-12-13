@@ -7,7 +7,6 @@
   <string name="color_set">Nastaviť farbu pre</string>
   <string name="state_set">Nastaviť stav pre</string>
   <string name="error_favorite">Nepodarilo sa nastaviť obľúbené</string>
-  <string name="error_logs">Nepodarilo sa nájsť žiadne záznamy na zobrazenie</string>
   <string name="error_color">Farba sa nedá zmeniť</string>
   <string name="error_state">Stav sa nedá zmeniť</string>
   <string name="error_timer">Nepodarilo sa zobraziť časovače</string>

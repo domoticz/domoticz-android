@@ -535,7 +535,6 @@
     <string name="color_set">Ustawiono kolor dla</string>
     <string name="state_set">Ustawiono stan dla</string>
     <string name="error_favorite">Nie można ustawić jako ulubiony</string>
-    <string name="error_logs">Nie można odnaleźć żadnych logów do wyświetlenia</string>
     <string name="error_color">Nie można zmienić koloru</string>
     <string name="error_state">Nie można zmienić stanu</string>
     <string name="error_timer">Nie można pokazać planów czasowych</string>
@@ -549,8 +548,6 @@
     <string name="follow_schedule">Zgodnie z harmonogramem</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Komenda</string>
-    <string name="type">Typ</string>
     <string name="notapplicable">Niedostępny</string>
     <string name="timer_before_sunset">Przed zachodem słońca</string>
     <string name="timer_after_sunset">Po zachodzie słońca</string>

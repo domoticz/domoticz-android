@@ -7,7 +7,6 @@
   <string name="color_set">Farge satt for</string>
   <string name="state_set">Status satt for</string>
   <string name="error_favorite">Kan ikke angi favoritt</string>
-  <string name="error_logs">Finner ikke noen logger å vise</string>
   <string name="error_color">Kunne ikke endre fargen</string>
   <string name="error_state">Kan ikke endre status</string>
   <string name="error_timer">Kunne ikke vise tidtakerne</string>

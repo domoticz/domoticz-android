@@ -7,7 +7,6 @@
   <string name="color_set">Colori per</string>
   <string name="state_set">Stati per</string>
   <string name="error_favorite">Impossibile da aggiungere ai favoriti</string>
-  <string name="error_logs">Log da visualizzare non trovato</string>
   <string name="error_color">Impossibile cambiare colore</string>
   <string name="error_state">Impossibile cambiare lo stato</string>
   <string name="error_timer">Impossibile visualizzare i tempi</string>

@@ -535,7 +535,6 @@
     <string name="color_set">Цвета для</string>
     <string name="state_set">Состояние включено для</string>
     <string name="error_favorite">Не удалось установить любимые</string>
-    <string name="error_logs">Не удалось найти какие-либо журналы</string>
     <string name="error_color">Не удалось изменить цвет</string>
     <string name="error_state">Не удалось изменить состояние</string>
     <string name="error_timer">Не удалось показать таймеры</string>
@@ -549,8 +548,6 @@
     <string name="follow_schedule">Следовать расписанию</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Команда</string>
-    <string name="type">Тип</string>
     <string name="notapplicable">Недоступно</string>
     <string name="timer_before_sunset">Перед закатом</string>
     <string name="timer_after_sunset">После заката</string>

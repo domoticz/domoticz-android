@@ -533,7 +533,6 @@
     <string name="color_set">Sæt farve til</string>
     <string name="state_set">Sæt status for</string>
     <string name="error_favorite">Kunne ikke indstille foretrukne</string>
-    <string name="error_logs">Kunne ikke finde nogen logfiler til at vise</string>
     <string name="error_color">Kunne ikke ændre farven</string>
     <string name="error_state">Kunne ikke ændre tilstanden</string>
     <string name="error_timer">Kunne ikke vise timerne</string>
@@ -547,8 +546,6 @@
     <string name="follow_schedule">Følg tidsplan</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Kommando</string>
-    <string name="type">Type</string>
     <string name="notapplicable">Ikke tilgængelig</string>
     <string name="timer_before_sunset">Før solnedgang</string>
     <string name="timer_after_sunset">Efter solnedgang</string>

@@ -533,7 +533,6 @@
     <string name="color_set">Färguppsättning för</string>
     <string name="state_set">Läge för</string>
     <string name="error_favorite">Kunde inte ange favorit</string>
-    <string name="error_logs">Kunde inte hitta några loggar att visa</string>
     <string name="error_color">Kunde inte ändra färg</string>
     <string name="error_state">Kunde inte ändra läge</string>
     <string name="error_timer">Kunde inte visa timers</string>
@@ -547,8 +546,6 @@
     <string name="follow_schedule">Följ schemat</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Kommando</string>
-    <string name="type">Typ</string>
     <string name="notapplicable">Ej tillänglig</string>
     <string name="timer_before_sunset">Före solnedgången</string>
     <string name="timer_after_sunset">Efter solnedgången</string>

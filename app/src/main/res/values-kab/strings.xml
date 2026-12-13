@@ -533,7 +533,6 @@
     <string name="color_set">Tagrumma n initen iw</string>
     <string name="state_set">Addad yettwasbeden iw </string>
     <string name="error_favorite">Dawezɣi ad ttwasbeden inarafen</string>
-    <string name="error_logs">Dawezɣi tifin n iɣmisen ayettwabeqqḍen</string>
     <string name="error_color">Dawezɣi abedel n ini</string>
     <string name="error_state">Dawezɣi abedel n waddad</string>
     <string name="error_timer">Dawezɣi asnaɛti n tamsedat</string>
@@ -547,8 +546,6 @@
     <string name="follow_schedule">Eddu d timirant</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Taladna</string>
-    <string name="type">Anaw</string>
     <string name="notapplicable">N/A</string>
     <string name="timer_before_sunset">Send ad d-yali yiṭij</string>
     <string name="timer_after_sunset">Seld yerɣli yiṭij</string>

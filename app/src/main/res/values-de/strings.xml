@@ -593,7 +593,6 @@
     <string name="color_set">Farbe einstellen für</string>
     <string name="state_set">Zustand gesetzt für</string>
     <string name="error_favorite">konnte Favorite nicht einstellen</string>
-    <string name="error_logs">konnte keine Logs zum Anzeigen finden</string>
     <string name="error_color">Konnte Farbe nicht ändern</string>
     <string name="error_state">Konnte den Zustand nicht wechseln</string>
     <string name="error_timer">Konnte Timer nicht anzeigen</string>
@@ -607,8 +606,6 @@
     <string name="follow_schedule">Zeitplan folgen</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Befehl</string>
-    <string name="type">Type</string>
     <string name="notapplicable">N/A</string>
     <string name="timer_before_sunset">vor Sonnenuntergang</string>
     <string name="timer_after_sunset">Nach Sonnenuntergang</string>

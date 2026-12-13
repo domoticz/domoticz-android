@@ -593,7 +593,6 @@
     <string name="color_set">Colori per</string>
     <string name="state_set">Stati per</string>
     <string name="error_favorite">Impossibile da aggiungere ai favoriti</string>
-    <string name="error_logs">Log da visualizzare non trovato</string>
     <string name="error_color">Impossibile cambiare colore</string>
     <string name="error_state">Impossibile cambiare lo stato</string>
     <string name="error_timer">Impossibile visualizzare i tempi</string>
@@ -607,8 +606,6 @@
     <string name="follow_schedule">Segui la programmazione</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Comando</string>
-    <string name="type">Tipo</string>
     <string name="notapplicable">N/D</string>
     <string name="timer_before_sunset">Prima del tramonto</string>
     <string name="timer_after_sunset">Dopo il tramonto</string>

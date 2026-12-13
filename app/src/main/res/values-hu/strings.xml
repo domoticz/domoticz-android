@@ -533,7 +533,6 @@
     <string name="color_set">Szín beállítva</string>
     <string name="state_set">Állapot beállítása</string>
     <string name="error_favorite">Nem sikerült kedvencnek beállítani</string>
-    <string name="error_logs">Nem találok megjeleníthető naplót</string>
     <string name="error_color">Nem tudtam megváltoztatni a színt</string>
     <string name="error_state">Nem tudtam megváltoztatni az állapotot</string>
     <string name="error_timer">Az időzítők mutatása nem lehetséges</string>
@@ -547,8 +546,6 @@
     <string name="follow_schedule">Ütemterv követése</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Parancs</string>
-    <string name="type">Típus</string>
     <string name="notapplicable">N/A</string>
     <string name="timer_before_sunset">Naplemente előtt</string>
     <string name="timer_after_sunset">Napnyugta után</string>

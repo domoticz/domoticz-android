@@ -535,7 +535,6 @@
     <string name="color_set">Barva za</string>
     <string name="state_set">Stanje za</string>
     <string name="error_favorite">Ni bilo mogoče nastaviti priljubljenih</string>
-    <string name="error_logs">Ni dnevnikov za prikaz</string>
     <string name="error_color">Ne morem spremeniti barve</string>
     <string name="error_state">Ne morem spremeniti stanja</string>
     <string name="error_timer">Ne morem prikazati časovnikov</string>
@@ -549,8 +548,6 @@
     <string name="follow_schedule">Sledi urniku</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Ukaz</string>
-    <string name="type">Vrsta</string>
     <string name="notapplicable">Ni na voljo</string>
     <string name="timer_before_sunset">Pred sončnim zahodom</string>
     <string name="timer_after_sunset">Po sončnem zahodu</string>

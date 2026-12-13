@@ -535,7 +535,6 @@
     <string name="color_set">Колір для</string>
     <string name="state_set">Встановити стан для</string>
     <string name="error_favorite">Не вдалося установити улюблений</string>
-    <string name="error_logs">Не вдалося знайти будь-яких журналів, щоб показати</string>
     <string name="error_color">Не вдалося змінити колір</string>
     <string name="error_state">Не вдалося змінити стан</string>
     <string name="error_timer">Не вдалося показати таймер</string>
@@ -549,8 +548,6 @@
     <string name="follow_schedule">Слідувати графіку</string>
     <!-- Timer -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
-    <string name="command">Команди</string>
-    <string name="type">Тип</string>
     <string name="notapplicable">Недоступно</string>
     <string name="timer_before_sunset">До заходу сонця</string>
     <string name="timer_after_sunset">Після заходу сонця</string>
