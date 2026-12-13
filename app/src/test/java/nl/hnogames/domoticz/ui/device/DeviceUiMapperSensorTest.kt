@@ -382,6 +382,17 @@ class DeviceUiMapperSensorTest {
     }
 
     @Test
+    fun whiteLampsGiveTheirKelvin() {
+        val warm = lamp("""{"m":2,"t":255}""")
+        assertNull(warm.lampColor)
+        assertEquals(DeviceControl.ColorSwatch(null, nl.hnogames.domoticz.ui.device.color.ColorLightMode.RGB, 100), warm.controls[1])
+        assertEquals(nl.hnogames.domoticz.ui.device.color.ColorValue.Kelvin(0), (lamp("""{"m":2,"t":0}""").controls[1] as DeviceControl.ColorSwatch).current)
+        assertEquals(50, (lamp("""{"m":1}""").controls[1] as DeviceControl.ColorSwatch).kelvin)
+        assertNull((lamp("""{"m":3,"r":1,"g":2,"b":3}""").controls[1] as DeviceControl.ColorSwatch).kelvin)
+        assertNull((lamp(null).controls[1] as DeviceControl.ColorSwatch).current)
+    }
+
+    @Test
     fun otherColourModesGiveNoLampColour() {
         assertNull(lamp("""{"m":2,"t":200,"r":0,"g":0,"b":0}""").lampColor)
         assertNull(lamp("""{"m":1}""").lampColor)

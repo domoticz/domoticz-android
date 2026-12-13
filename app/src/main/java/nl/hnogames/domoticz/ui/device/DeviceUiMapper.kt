@@ -221,10 +221,11 @@ class DeviceUiMapper @JvmOverloads constructor(
         val sub = d.subType.orEmpty()
         val colour = sub.startsWith(DomoticzValues.Device.SubType.Name.RGB) || sub.startsWith(DomoticzValues.Device.SubType.Name.WW)
         val lamp = if (colour) DeviceJson.lampColor(json) else null
+        val kelvin = if (colour && lamp == null) DeviceJson.lampKelvin(json) else null
         return Core(
             family = if (colour) DeviceFamily.COLOR_LIGHT else DeviceFamily.DIMMER, tap = TapAction.TOGGLE,
             status = status(d), icon = DomoticzIcons.getDeviceIcon(d), cell = cell(on), category = DeviceCategory.LIGHT,
-            controls = if (colour) listOf(DeviceControl.Switch(on), DeviceControl.ColorSwatch(lamp, nl.hnogames.domoticz.ui.device.color.ColorLightMode.of(d.subType))) else listOf(DeviceControl.Switch(on)),
+            controls = if (colour) listOf(DeviceControl.Switch(on), DeviceControl.ColorSwatch(lamp, nl.hnogames.domoticz.ui.device.color.ColorLightMode.of(d.subType), kelvin)) else listOf(DeviceControl.Switch(on)),
             level = levelOf(d), lampColor = lamp
         )
     }

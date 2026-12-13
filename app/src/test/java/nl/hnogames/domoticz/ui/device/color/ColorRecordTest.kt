@@ -1,8 +1,6 @@
 package nl.hnogames.domoticz.ui.device.color
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColorRecordTest {
@@ -13,10 +11,10 @@ class ColorRecordTest {
 
     @Test
     fun onlyAFinalOkIsRecorded() {
-        assertTrue(ColorRecord.shouldRecord(true, false, ok, hue))
-        assertTrue(ColorRecord.shouldRecord(true, false, ok, json))
-        assertTrue(ColorRecord.shouldRecord(true, false, ok, ColorSendPlan.Kelvin(40)))
-        assertFalse(ColorRecord.shouldRecord(false, false, ok, hue))
+        assertEquals(ColorRecord.Step.RECORD, ColorRecord.decide(true, false, ok, hue))
+        assertEquals(ColorRecord.Step.RECORD, ColorRecord.decide(true, false, ok, json))
+        assertEquals(ColorRecord.Step.RECORD, ColorRecord.decide(true, false, ok, ColorSendPlan.Kelvin(40)))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(false, false, ok, hue))
     }
 
     @Test
@@ -31,13 +29,13 @@ class ColorRecordTest {
 
     @Test
     fun nothingIsRecordedOnAWrongCodeOrAFailure() {
-        assertFalse(ColorRecord.shouldRecord(true, false, """{"status":"ERR","message":"WRONG CODE"}""", json))
-        assertFalse(ColorRecord.shouldRecord(true, false, "WRONG CODE", hue))
-        assertFalse(ColorRecord.shouldRecord(true, false, err, hue))
-        assertFalse(ColorRecord.shouldRecord(true, false, err, ColorSendPlan.Kelvin(40)))
-        assertFalse(ColorRecord.shouldRecord(true, true, null, hue))
-        assertFalse(ColorRecord.shouldRecord(true, true, null, json))
-        assertFalse(ColorRecord.shouldRecord(true, false, null, hue))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, false, """{"status":"ERR","message":"WRONG CODE"}""", json))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, false, "WRONG CODE", hue))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, false, err, hue))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, false, err, ColorSendPlan.Kelvin(40)))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, true, null, hue))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, true, null, json))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, false, null, hue))
         assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, false, err, hue))
     }
 

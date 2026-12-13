@@ -23,8 +23,4 @@ object ColorRecord {
         SwitchResponse.isOk(result) -> Step.RECORD
         else -> Step.NONE
     }
-
-    /** True only for a final OK; the answer to a failed JSON try is not (the hue retry's answer is, once). */
-    fun shouldRecord(final: Boolean, error: Boolean, result: String?, plan: ColorSendPlan): Boolean =
-        decide(final, error, result, plan) == Step.RECORD
 }

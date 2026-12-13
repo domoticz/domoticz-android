@@ -124,7 +124,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         val picker = view.findViewById<ColorPickerView>(R.id.color_picker)
         val kelvin = view.findViewById<Slider>(R.id.color_kelvin)
         // what the header shows before anything was chosen: the colour the lamp has
-        val deviceColor = DeviceJson.lampColor(DeviceJson.parse(first.jsonObject))?.let { ColorValue.Rgb(it) }
+        val deviceJson = DeviceJson.parse(first.jsonObject)
+        val deviceColor = ColorValue.of(DeviceJson.lampColor(deviceJson), DeviceJson.lampKelvin(deviceJson))
         val chips = ColorChipRow(view.findViewById(R.id.color_chips))
         var whiteTab = false
         fun showChips() {

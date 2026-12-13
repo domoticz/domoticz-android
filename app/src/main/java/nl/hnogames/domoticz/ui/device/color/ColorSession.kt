@@ -7,6 +7,11 @@ import nl.hnogames.domoticz.ui.device.card.SendDebouncer
 sealed interface ColorValue {
     data class Kelvin(val value: Int) : ColorValue
     data class Rgb(val argb: Int) : ColorValue
+
+    companion object {
+        /** The colour [argb] if there is one, else the white [kelvin]; null when neither is known. */
+        fun of(argb: Int?, kelvin: Int?): ColorValue? = argb?.let { Rgb(it) } ?: kelvin?.let { Kelvin(it) }
+    }
 }
 
 /**

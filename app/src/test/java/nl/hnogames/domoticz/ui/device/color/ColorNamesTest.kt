@@ -61,6 +61,12 @@ class ColorNamesTest {
     }
 
     @Test
+    fun aVeryDarkSaturatedColourIsStillNamedBlack() {
+        // documented simplification: only the brightness counts, so (35, 0, 0) is Black
+        assertEquals(R.string.color_name_black, name(0xFF230000.toInt()))
+    }
+
+    @Test
     fun whitesAreNamedByTemperature() {
         assertEquals(R.string.color_name_cool_white, ColorNames.of(ColorValue.Kelvin(0)))
         assertEquals(R.string.color_name_neutral_white, ColorNames.of(ColorValue.Kelvin(50)))

@@ -21,6 +21,8 @@ import java.util.Locale
 internal object DeviceJson {
     private const val NO_BATTERY = 255
     private const val NO_SIGNAL = 12
+    private const val NEUTRAL_KELVIN = 50
+    private const val KELVIN_MAX = 100
 
     fun parse(json: String?): JSONObject = try {
         if (json.isNullOrBlank()) JSONObject() else JSONObject(json)
@@ -52,6 +54,21 @@ internal object DeviceJson {
         val o: Any? = j.opt("Color")
         val c = (o as? JSONObject) ?: (o as? String)?.let { try { JSONObject(it) } catch (e: Exception) { null } } ?: return false
         return c.optInt("m", 0) == 2
+    }
+
+    /**
+     * The white of a lamp on the app's 0..100 kelvin scale (0 cool, 100 warm, as KelvinColors and setkelvinlevel), from the
+     * `Color` JSON: mode 2 (temperature) maps `t` 0..255 linearly (Domoticz: 0 cold, 255 warm; setkelvinlevel itself sends
+     * kelvin * 255 / 100 as `t`), mode 1 (white) is neutral. Null for any other mode, or when there is no `Color`.
+     */
+    fun lampKelvin(j: JSONObject): Int? {
+        val o: Any? = j.opt("Color")
+        val c = (o as? JSONObject) ?: (o as? String)?.let { try { JSONObject(it) } catch (e: Exception) { null } } ?: return null
+        return when (c.optInt("m", 0)) {
+            1 -> NEUTRAL_KELVIN
+            2 -> Math.round(c.optInt("t", 0).coerceIn(0, 255) * KELVIN_MAX / 255f)
+            else -> null
+        }
     }
 
     /** ARGB of an RGB or custom colour; null for white, colour temperature, unknown or absent colours. */

@@ -185,11 +185,11 @@ internal object ColorSectionBinder : DetailSectionBinder {
         view.visibility = View.VISIBLE
         val context = view.context
         val color = swatch.color
-        val current = color?.let { ColorValue.Rgb(it or OPAQUE) }
+        val current = swatch.current?.let { if (it is ColorValue.Rgb) ColorValue.Rgb(it.argb or OPAQUE) else it }
         // the swatch is redrawn on every model: the row is kept while the sections stay
-        val dot = ColorChipRow.dot(image, color?.let { it or OPAQUE })
-        if (color == null) {
-            // white or colour temperature: no colour to show, so the palette glyph on a neutral dot
+        val dot = ColorChipRow.dot(image, current?.let { ColorChipRow.swatchColor(it) })
+        if (current == null) {
+            // unknown colour: the palette glyph on a neutral dot
             image.setImageDrawable(ContextCompat.getDrawable(context, nl.hnogames.domoticzapi.R.drawable.dz_palette))
             ImageViewCompat.setImageTintList(
                 image, ColorStateList.valueOf(view.themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, Color.DKGRAY))
@@ -210,6 +210,7 @@ internal object ColorSectionBinder : DetailSectionBinder {
         ViewCompat.setAccessibilityDelegate(image, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
                 info.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_CLICK, context.getString(R.string.choose_color)))
             }
         })
