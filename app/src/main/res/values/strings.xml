@@ -1066,4 +1066,7 @@
     <string name="low_battery">Low battery</string>
     <string name="tile_status_unreachable">Unreachable</string>
     <string name="tile_status_scene">Scene</string>
+    <string name="history_set_level">Level %1$d%%</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_by_user">by %1$s</string>
 </resources>
