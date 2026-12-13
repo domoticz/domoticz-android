@@ -210,7 +210,9 @@ class DetailSectionsTest {
             val sections = of(model).sections
             assertEquals("${model.family}", HEADER, sections.first())
             assertTrue("${model.family}", VALUES in sections)
-            assertEquals("${model.family}", of(model).graph.let { it == null || GraphRange.available(it.sensor).isEmpty() }, LOG in sections)
+            // the fixtures of the sensor and thermostat families carry a graph with ranges, so they show no log row; all others do
+            val graphFamily = model.family == DeviceFamily.SENSOR || model.family == DeviceFamily.THERMOSTAT
+            assertEquals("${model.family}", !graphFamily, LOG in sections)
         }
     }
 

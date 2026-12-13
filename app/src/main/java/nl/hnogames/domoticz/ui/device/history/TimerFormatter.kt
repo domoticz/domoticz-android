@@ -211,16 +211,20 @@ object TimerFormatter {
     private fun monthDay(t: TimerSpec, locale: Locale, dayMonth: DayMonthPattern): UiText {
         if (t.month !in 1..12) return UiText.Raw("")
         val md = MonthDay.of(t.month, t.mDay.coerceIn(1, Month.of(t.month).length(true)))
-        val date = md.atYear(PLACEHOLDER_YEAR)
+        return UiText.Raw(dayMonth(md.atYear(PLACEHOLDER_YEAR), locale, dayMonth))
+    }
+
+    /** [date] as day and month (no year) in the pattern of [dayMonth], else the medium date pattern of [locale] without its year. */
+    internal fun dayMonth(date: LocalDate, locale: Locale, dayMonth: DayMonthPattern = DayMonthPattern.PLATFORM): String {
         val given = dayMonth.patternOf(locale)?.takeIf { it.isNotBlank() }
         if (given != null) {
             try {
-                return UiText.Raw(DateTimeFormatter.ofPattern(given, locale).format(date))
+                return DateTimeFormatter.ofPattern(given, locale).format(date)
             } catch (e: Exception) {
                 // fall through to the stripped pattern
             }
         }
-        return UiText.Raw(DateTimeFormatter.ofPattern(strippedPattern(locale), locale).format(date))
+        return DateTimeFormatter.ofPattern(strippedPattern(locale), locale).format(date)
     }
 
     /** The medium date pattern without its year; "d MMM" when stripping leaves a literal (pt "d 'de' MMM 'de'", ru "d MMM 'г'.") or nothing. */

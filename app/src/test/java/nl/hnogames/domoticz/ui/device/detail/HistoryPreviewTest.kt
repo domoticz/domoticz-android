@@ -2,16 +2,20 @@ package nl.hnogames.domoticz.ui.device.detail
 
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.UiText
+import nl.hnogames.domoticz.ui.device.history.DayMonthPattern
 import nl.hnogames.domoticz.ui.device.history.HistorySource
 import nl.hnogames.domoticz.ui.device.history.HistorySubject
 import nl.hnogames.domoticz.ui.device.history.LogEntry
+import nl.hnogames.domoticz.ui.device.history.LogFormatter
 import nl.hnogames.domoticz.ui.device.history.Outcome
 import nl.hnogames.domoticz.ui.device.history.TimerSpec
 import nl.hnogames.domoticzapi.Containers.NotificationInfo
 import nl.hnogames.domoticzapi.Containers.SwitchLogInfo
 import nl.hnogames.domoticzapi.Containers.SwitchTimerInfo
+import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,10 +32,12 @@ class HistoryPreviewTest {
 
     private fun entry(epoch: Long?, title: String) = LogEntry(epoch, "", UiText.Raw(title), null, null)
 
-    private fun spec(type: Int = 2, time: String = "07:00", days: Int = 0x80, cmd: Int = 0, active: Boolean = true) =
-        TimerSpec(type, time, days, 0, 0, 0, cmd, 0, null, false, null, active)
+    private fun spec(
+        type: Int = 2, time: String = "07:00", days: Int = 0x80, cmd: Int = 0, active: Boolean = true, level: Int = 0, date: String? = null
+    ) = TimerSpec(type, time, days, 0, 0, 0, cmd, level, null, false, date, active)
 
     private val subject = HistorySubject.of(DetailFixtures.toggle())
+    private val noPattern = DayMonthPattern { null }
 
     // region plan
 
@@ -94,10 +100,87 @@ class HistoryPreviewTest {
     }
 
     @Test
-    fun nextTimerRelativeToTheSun() {
-        val line = HistoryPreviewLines.timers(listOf(spec(type = 4, time = "00:00")), subject, clock, Locale.US)
-        val day = UiText.Join(listOf(UiText.Res(R.string.today), UiText.Res(R.string.timer_after_sunset)), ", ")
+    fun nextTimerWithinAWeekShowsTheWeekday() {
+        // 6 days out (Mon 11 March) is still a weekday
+        val line = HistoryPreviewLines.timers(listOf(spec(time = "07:00", days = 0x01)), subject, clock, Locale.US, dayMonth = noPattern)
+        val day = UiText.Join(listOf(UiText.Raw("Mon"), UiText.Raw("07:00")), " ")
         assertEquals(UiText.Join(listOf(day, UiText.Res(R.string.button_state_on)), " · "), line.next)
+    }
+
+    @Test
+    fun nextTimerFurtherOutShowsTheDate() {
+        // a timer on a fixed date, 10 days out
+        val line = HistoryPreviewLines.timers(listOf(spec(date = "2024-03-15")), subject, clock, Locale.US, dayMonth = noPattern)
+        val day = UiText.Join(listOf(UiText.Raw("Mar 15"), UiText.Raw("07:00")), " ")
+        assertEquals(UiText.Join(listOf(day, UiText.Res(R.string.button_state_on)), " · "), line.next)
+        // the pattern of the platform is used when there is one
+        val given = HistoryPreviewLines.timers(listOf(spec(date = "2024-03-15")), subject, clock, Locale.US, dayMonth = { "d MMM" })
+        assertEquals(UiText.Raw("15 Mar"), ((given.next as UiText.Join).parts[0] as UiText.Join).parts[0])
+    }
+
+    @Test
+    fun nextTimerAtTheEdgeOfTheWeekdayWindow() {
+        // 7 days out (Tue 12 March) has the same weekday as today: a date
+        val line = HistoryPreviewLines.timers(listOf(spec(date = "2024-03-12")), subject, clock, Locale.US, dayMonth = noPattern)
+        assertEquals(UiText.Raw("Mar 12"), ((line.next as UiText.Join).parts[0] as UiText.Join).parts[0])
+    }
+
+    @Test
+    fun theTimeFollowsTheDeviceClock() {
+        val specs = listOf(spec(time = "18:30", cmd = 1))
+        fun time(is24: Boolean) = (((HistoryPreviewLines.timers(specs, subject, clock, Locale.US, is24).next as UiText.Join).parts[0] as UiText.Join).parts[1])
+        assertEquals(UiText.Raw("18:30"), time(true))
+        assertEquals(UiText.Raw("6:30 PM"), time(false))
+    }
+
+    @Test
+    fun aSunTimerTodayIsOnlyItsLabel() {
+        val line = HistoryPreviewLines.timers(listOf(spec(type = 4, time = "00:00")), subject, clock, Locale.US)
+        assertEquals(UiText.Join(listOf(UiText.Res(R.string.timer_after_sunset), UiText.Res(R.string.button_state_on)), " · "), line.next)
+    }
+
+    @Test
+    fun aSunTimerOnALaterDayKeepsItsDay() {
+        // only on Wednesdays (bit 2): the next is tomorrow
+        val line = HistoryPreviewLines.timers(listOf(spec(type = 4, time = "00:00", days = 0x04)), subject, clock, Locale.US)
+        val day = UiText.Join(listOf(UiText.Raw("Wed"), UiText.Res(R.string.timer_after_sunset)), ", ")
+        assertEquals(UiText.Join(listOf(day, UiText.Res(R.string.button_state_on)), " · "), line.next)
+    }
+
+    // endregion
+
+    // region selector
+
+    private val selector = DetailFixtures.selector()
+    private val hiddenSelector = DetailFixtures.selector(hidden = true)
+
+    @Test
+    fun aSelectorSubjectHasTheFullLevelNames() {
+        assertEquals(listOf("Off", "A", "B"), HistoryPreviewLines.subjectOf(selector).levelNames)
+        // Off hidden: the options start at level 10, the names still go by level / 10
+        val hidden = HistoryPreviewLines.subjectOf(hiddenSelector).levelNames!!
+        assertEquals(listOf("A", "B"), hidden.drop(1))
+        assertNull(HistoryPreviewLines.subjectOf(DetailFixtures.toggle()).levelNames)
+    }
+
+    @Test
+    fun aSelectorPreviewNamesTheLevels() {
+        for (m in listOf(selector, hiddenSelector)) {
+            val s = HistoryPreviewLines.subjectOf(m)
+            val entry = LogFormatter.format(logRow(1, "2024-03-05 10:00:00", "Set Level: 20 %"), zone, s.levelNames)
+            assertEquals(UiText.Raw("B"), entry.title)
+            val line = HistoryPreviewLines.timers(listOf(spec(level = 10)), s, clock, Locale.US)
+            assertEquals(UiText.Raw("A"), (line.next as UiText.Join).parts[1])
+        }
+    }
+
+    @Test
+    fun aSelectorLogPreviewInTheStoreUsesTheNames() {
+        val s = HistoryPreviewLines.subjectOf(hiddenSelector)
+        val key = store.key(hiddenSelector, PreviewKind.LOG)
+        store.state(key, s)
+        source.logCb!!(Outcome.Rows(listOf(logRow(1, "2024-03-05 10:00:00", "Set Level: 10 %"))))
+        assertEquals(UiText.Raw("A"), (store.state(key, s) as PreviewState.Log).entries.single().title)
     }
 
     @Test
@@ -182,6 +265,66 @@ class HistoryPreviewTest {
         store.close()
         assertEquals(PreviewState.Loading, store.state(logKey, subject))
         assertEquals(0, source.logCalls)
+    }
+
+    @Test
+    fun closeDropsAnAnswerInFlight() {
+        val heard = ArrayList<PreviewState>()
+        store.setListener("view") { _, s -> heard.add(s) }
+        store.state(logKey, subject)
+        store.close()
+        source.logCb!!(Outcome.Rows(listOf(logRow(1, "2024-03-05 10:00:00"))))
+        assertTrue(heard.isEmpty())
+        assertEquals(PreviewState.Loading, store.state(logKey, subject))
+    }
+
+    @Test
+    fun aSynchronousAnswerDuringStateIsReturned() {
+        val sync = object : HistorySource {
+            override fun log(subject: HistorySubject, cb: (Outcome<SwitchLogInfo>) -> Unit) = cb(Outcome.Rows(listOf(logRow(1, "2024-03-05 10:00:00"))))
+            override fun timers(subject: HistorySubject, cb: (Outcome<SwitchTimerInfo>) -> Unit) = cb(Outcome.Empty)
+            override fun notifications(subject: HistorySubject, cb: (Outcome<NotificationInfo>) -> Unit) {}
+        }
+        val s = HistoryPreviewStore(sync, { "srv" }, zone)
+        val heard = ArrayList<PreviewState>()
+        s.setListener("view") { _, st -> heard.add(st) }
+        val state = s.state(s.key(model, PreviewKind.LOG), subject)
+        assertEquals(1, (state as PreviewState.Log).entries.size)
+        assertTrue("the caller gets it as the return value", heard.isEmpty())
+        assertEquals(PreviewState.Timers(emptyList()), s.state(s.key(model, PreviewKind.TIMERS), subject))
+        assertEquals(2, s.requests)
+    }
+
+    @Test
+    fun noResultFailureIsEmpty() {
+        store.state(logKey, subject)
+        source.logCb!!(Outcome.Failed(JSONException("No value for result")))
+        assertEquals(PreviewState.Empty, store.state(logKey, subject))
+        store.state(timersKey, subject)
+        source.timerCb!!(Outcome.Failed(JSONException("No value for result")))
+        assertEquals(PreviewState.Timers(emptyList()), store.state(timersKey, subject))
+    }
+
+    @Test
+    fun aBuildExceptionIsAnError() {
+        val broken = object : SwitchLogInfo(JSONObject().put("idx", 1).put("Date", "2024-03-05 10:00:00").put("Status", "On")) {
+            override fun getStatus(): String = throw IllegalStateException("boom")
+        }
+        store.state(logKey, subject)
+        source.logCb!!(Outcome.Rows(listOf(broken)))
+        assertEquals(PreviewState.Error, store.state(logKey, subject))
+    }
+
+    @Test
+    fun aDifferentServerMakesANewRequest() {
+        var server = "a"
+        val s = HistoryPreviewStore(source, { server }, zone)
+        s.state(s.key(model, PreviewKind.LOG), subject)
+        s.state(s.key(model, PreviewKind.LOG), subject)
+        assertEquals(1, source.logCalls)
+        server = "b"
+        assertNotEquals(PreviewState.Error, s.state(s.key(model, PreviewKind.LOG), subject))
+        assertEquals(2, source.logCalls)
     }
 
     // endregion

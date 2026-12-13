@@ -1,9 +1,12 @@
 package nl.hnogames.domoticz.ui.device.detail
 
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.UiText
+import nl.hnogames.domoticz.ui.device.history.DayMonthPattern
+import nl.hnogames.domoticz.ui.device.history.DeviceHistory
 import nl.hnogames.domoticz.ui.device.history.HistoryErrors
 import nl.hnogames.domoticz.ui.device.history.HistorySource
 import nl.hnogames.domoticz.ui.device.history.HistorySubject
@@ -14,10 +17,12 @@ import nl.hnogames.domoticz.ui.device.history.NextTimer
 import nl.hnogames.domoticz.ui.device.history.Outcome
 import nl.hnogames.domoticz.ui.device.history.TimerFormatter
 import nl.hnogames.domoticz.ui.device.history.TimerSpec
+import nl.hnogames.domoticzapi.Containers.SwitchLogInfo
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** What a preview of the detail sheet asks the server for. Notifications have no preview, so no request. */
@@ -61,35 +66,58 @@ object HistoryPreviewLines {
     fun latest(entries: List<LogEntry>): List<LogEntry> =
         entries.sortedWith(compareByDescending<LogEntry> { it.epochMillis != null }.thenByDescending { it.epochMillis ?: 0L }).take(LOG_LINES)
 
+    /**
+     * The subject of [model] as the history sheet builds it, so the previews name selector levels the same way. The model
+     * has the options only: level = index * 10 (Off hidden: the options start at index 1), so the list is rebuilt as the
+     * full level list the formatters index by level / 10. Index 0 is never read (level 0 is Off), so a hidden Off gets "Off".
+     */
+    fun subjectOf(model: DeviceUiModel): HistorySubject {
+        val options = model.controls.filterIsInstance<DeviceControl.Selector>().firstOrNull()?.options
+        val names = options?.takeIf { it.isNotEmpty() }?.let { opts ->
+            val byIndex = opts.associate { it.level / 10 to it.label }
+            (0..byIndex.keys.max()).map { byIndex[it] ?: "Off" }
+        }
+        return DeviceHistory.subjectOf(model, null, names)
+    }
+
     /** [count] timers in all; [next] is the text after "Next: ", null when no timer is active. */
     data class TimerLine(val count: Int, val next: UiText?)
 
-    fun timers(specs: List<TimerSpec>, subject: HistorySubject, clock: Clock, locale: Locale): TimerLine {
+    /** A timer further out than this many days shows its date, not its weekday (the weekday would be ambiguous). */
+    private const val WEEKDAY_DAYS = 6
+
+    fun timers(
+        specs: List<TimerSpec>, subject: HistorySubject, clock: Clock, locale: Locale, is24Hour: Boolean = true,
+        dayMonth: DayMonthPattern = DayMonthPattern.PLATFORM
+    ): TimerLine {
         val summary = NextTimer.summary(specs, clock)
         val today = LocalDate.now(clock)
+        fun day(date: LocalDate): UiText = when {
+            date == today -> UiText.Res(R.string.today)
+            ChronoUnit.DAYS.between(today, date) <= WEEKDAY_DAYS -> UiText.Raw(date.format(DateTimeFormatter.ofPattern("EEE", locale)))
+            else -> UiText.Raw(TimerFormatter.dayMonth(date, locale, dayMonth))
+        }
         val next: UiText? = when (val n = summary.next) {
             NextFire.None -> null
             is NextFire.At -> {
                 val row = TimerFormatter.format(n.timer, locale, subject.dimmer, levelNames = subject.levelNames)
-                val time = n.time.format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT))
-                val day = if (n.time.toLocalDate() == today) UiText.Res(R.string.today) else UiText.Raw(weekday(n.time.toLocalDate(), locale))
-                UiText.Join(listOf(UiText.Join(listOf(day, UiText.Raw(time)), " "), row.action), " · ")
+                val time = n.time.format(if (is24Hour) DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT) else DateTimeFormatter.ofPattern("h:mm a", locale))
+                UiText.Join(listOf(UiText.Join(listOf(day(n.time.toLocalDate()), UiText.Raw(time)), " "), row.action), " · ")
             }
             is NextFire.SunRelative -> {
+                // the sun time of the day is only approximate: today it is no more than the label, a later day keeps its day
                 val row = TimerFormatter.format(n.timer, locale, subject.dimmer, levelNames = subject.levelNames)
-                val day = if (n.date == today) UiText.Res(R.string.today) else UiText.Raw(weekday(n.date, locale))
-                UiText.Join(listOf(UiText.Join(listOf(day, row.title), ", "), row.action), " · ")
+                val at = if (n.date == today) row.title else UiText.Join(listOf(day(n.date), row.title), ", ")
+                UiText.Join(listOf(at, row.action), " · ")
             }
         }
         return TimerLine(summary.count, next)
     }
-
-    private fun weekday(date: LocalDate, locale: Locale) = date.format(DateTimeFormatter.ofPattern("EEE", locale))
 }
 
 /**
- * The previews of one detail sheet, by [PreviewKey]: a preview is requested once and kept, so a rebind, a rotation or a
- * model change asks for nothing. A failure is kept too (no retry; the tap opens the history, which loads on its own).
+ * The previews of one detail sheet, by [PreviewKey]: a preview is requested once per (server, device, kind) and kept, so
+ * a rebind, a rotation or a model change asks for nothing. A failure is kept too (no retry; the tap opens the history, which loads on its own).
  * Lives in a ViewModel of the sheet; [close] drops results still on their way. Main thread only.
  */
 class HistoryPreviewStore(
@@ -141,7 +169,7 @@ class HistoryPreviewStore(
         listeners.clear()
     }
 
-    private fun logState(rows: List<nl.hnogames.domoticzapi.Containers.SwitchLogInfo>, subject: HistorySubject): PreviewState {
+    private fun logState(rows: List<SwitchLogInfo>, subject: HistorySubject): PreviewState {
         val entries = HistoryPreviewLines.latest(rows.map { LogFormatter.format(it, zone, subject.levelNames) })
         return if (entries.isEmpty()) PreviewState.Empty else PreviewState.Log(entries)
     }
