@@ -27,6 +27,8 @@ class HistorySubjectTest {
         assertEquals(listOf(HistoryTab.LOG, HistoryTab.TIMERS, HistoryTab.NOTIFICATIONS), s.tabs)
         assertEquals(7, s.idx)
         assertFalse(s.timersAreScene)
+        assertTrue(s.dimmer)
+        assertFalse(HistorySubject.of(model(DeviceFamily.TOGGLE)).dimmer)
     }
 
     @Test

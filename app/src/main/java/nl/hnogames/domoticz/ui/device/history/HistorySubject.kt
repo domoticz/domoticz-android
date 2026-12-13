@@ -21,7 +21,9 @@ data class HistorySubject(
     val log: LogSource?,
     val timers: Boolean,
     val notifications: Boolean,
-    val levelNames: List<String>?
+    val levelNames: List<String>?,
+    /** A dimmer or colour light: a timer level above 0 is a "set level" action. */
+    val dimmer: Boolean = false
 ) {
     val tabs: List<HistoryTab>
         get() = buildList {
@@ -44,7 +46,8 @@ data class HistorySubject(
             log = log,
             timers = model.hasTimers,
             notifications = model.hasNotifications,
-            levelNames = levelNames
+            levelNames = levelNames,
+            dimmer = model.family == DeviceFamily.DIMMER || model.family == DeviceFamily.COLOR_LIGHT
         )
 
         /** Scenes have the scene log, text devices the text log, sensors and thermostats a graph instead (none); the rest the switch log. */
