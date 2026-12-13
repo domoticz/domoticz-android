@@ -84,6 +84,16 @@ class ColorSession(
     }
 
     /**
+     * A ready-made value (a preset chip) is chosen: it replaces what waits and goes out at once as the final one, unless
+     * it is what went out already. A protected device only stages it.
+     */
+    fun choose(value: ColorValue) {
+        cancelLive()
+        current = value
+        release()
+    }
+
+    /**
      * The server refused or failed the final [value]: it is not what the device shows, so the same value released (or
      * dismissed) again goes out again.
      */

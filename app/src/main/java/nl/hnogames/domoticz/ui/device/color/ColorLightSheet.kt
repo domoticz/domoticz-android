@@ -2,7 +2,6 @@ package nl.hnogames.domoticz.ui.device.color
 
 import android.annotation.SuppressLint
 import android.content.DialogInterface
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
@@ -21,7 +20,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.slider.Slider
 import com.google.android.material.snackbar.Snackbar
 import com.skydoves.colorpickerview.ColorPickerView
@@ -44,6 +42,9 @@ class ColorLightSheet : BottomSheetDialogFragment() {
 
     /** The passcode prompt of Set while it is open; dismissed (not cancelled) with the view, so a rotation keeps the flag. */
     private var passcodeDialog: AlertDialog? = null
+
+    /** Rebuilds the recent colour chips (after a value was recorded, or the tab changed); null before the view exists. */
+    private var refreshChips: (() -> Unit)? = null
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
@@ -71,7 +72,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         val lookup = { host.colorLightDevice(idx) }
         controller.sender = object : ColorSender {
             override fun send(value: ColorValue, final: Boolean, brightness: Int, outcome: ColorOutcome?) {
-                if (final) view.findViewById<View>(R.id.color_status).isVisible = false
+                if (final) view.findViewById<View>(R.id.color_result).isVisible = false
                 lookup()?.let { commands.send(it, value, final, brightness, outcome) }
             }
 
@@ -91,7 +92,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
             if (event == null) return@observe
             model.consumeEvent()
             when (event) {
-                is ColorEvent.Applied -> confirm(view, event.argb)
+                is ColorEvent.Applied -> confirm(view)
                 is ColorEvent.Refused -> {
                     action.isEnabled = true
                     reject(view, event.reason, event.brightness)
@@ -121,11 +122,36 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         }
 
         val picker = view.findViewById<ColorPickerView>(R.id.color_picker)
-        picker.setColorListener(ColorListener { color, fromUser -> if (fromUser) controller.onRgb(color) })
+        val kelvin = view.findViewById<Slider>(R.id.color_kelvin)
+        // what the header shows before anything was chosen: the colour the lamp has
+        val deviceColor = DeviceJson.lampColor(DeviceJson.parse(first.jsonObject))?.let { ColorValue.Rgb(it) }
+        val chips = ColorChipRow(view.findViewById(R.id.color_chips))
+        var whiteTab = false
+        fun showChips() {
+            // a light with colour and white offers the chips of the tab it shows
+            val chipMode = if (mode == ColorLightMode.RGBWW) (if (whiteTab) ColorLightMode.WW else ColorLightMode.RGB) else mode
+            val list = ColorPresets.chips(RecentColorStore.of(requireContext()).list(), chipMode)
+            chips.bind(list, controller.chosen ?: deviceColor) { value ->
+                controller.applyPreset(value)
+                // moved by code: the listeners ignore it (fromUser is false), so nothing is sent twice
+                when (value) {
+                    is ColorValue.Rgb -> runCatching { picker.selectByHsvColor(value.argb) }
+                    is ColorValue.Kelvin -> kelvin.value = value.value.toFloat().coerceIn(kelvin.valueFrom, kelvin.valueTo)
+                }
+                showHeader(view, controller.chosen ?: deviceColor)
+                showChips()
+            }
+        }
+        refreshChips = ::showChips
+        picker.setColorListener(ColorListener { color, fromUser ->
+            if (fromUser) {
+                controller.onRgb(color)
+                showHeader(view, controller.chosen)
+            }
+        })
         keepTouches(picker)
 
         val kelvinWrapper = view.findViewById<View>(R.id.color_kelvin_wrapper)
-        val kelvin = view.findViewById<Slider>(R.id.color_kelvin)
         setUpKelvinTrack(view, kelvin)
 
         // a light with colour and white shows one of them at a time; the others show what they have
@@ -144,8 +170,11 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 val isWhite = id == R.id.color_mode_white
                 model.whiteTab = isWhite
                 showTab(isWhite)
+                whiteTab = isWhite
+                showChips()
             }
             showTab(white)
+            whiteTab = white
         } else {
             showTab(false)
         }
@@ -153,7 +182,10 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         kelvin.clearOnChangeListeners()
         kelvin.clearOnSliderTouchListeners()
         kelvin.addOnChangeListener { _, value, fromUser ->
-            if (fromUser) controller.onKelvin(value.toInt())
+            if (fromUser) {
+                controller.onKelvin(value.toInt())
+                showHeader(view, controller.chosen)
+            }
         }
         kelvin.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
             override fun onStartTrackingTouch(slider: Slider) {}
@@ -163,6 +195,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
             }
         })
         keepTouches(kelvin)
+        showHeader(view, controller.chosen ?: deviceColor)
+        showChips()
 
         val brightness = view.findViewById<Slider>(R.id.color_brightness)
         brightness.setLabelFormatter { value -> getString(R.string.detail_level_value, value.toInt()) }
@@ -204,7 +238,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                     return@Consumer
                 }
                 val commit = ctl.commit()
-                root.findViewById<View>(R.id.color_status).isVisible = false
+                root.findViewById<View>(R.id.color_result).isVisible = false
                 root.findViewById<View>(R.id.color_action).isEnabled = false
                 root.announceForAccessibility(getString(R.string.color_sending))
                 val outcome = ctl.beginCommit(commit)
@@ -274,36 +308,45 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     private fun startLight(root: View, command: (DevicesInfo) -> Unit) {
         val device = device() ?: return
         controller?.startLight()
-        root.findViewById<View>(R.id.color_status).isVisible = false
+        root.findViewById<View>(R.id.color_result).isVisible = false
         command(device)
+    }
+
+    /** The always visible current colour: the dot and its name (a kelvin value shows the colour of its track). */
+    private fun showHeader(root: View, value: ColorValue?) {
+        val dot = ColorChipRow.dot(root, value?.let { ColorChipRow.swatchColor(it) })
+        root.findViewById<ImageView>(R.id.color_swatch).setImageDrawable(dot)
+        val name = if (value == null) NO_COLOR else getString(ColorNames.of(value))
+        val text = getString(R.string.color_current, name)
+        root.findViewById<TextView>(R.id.color_current).text = text
+        root.findViewById<ImageView>(R.id.color_swatch).contentDescription = text
     }
 
     private fun behavior() = (dialog as? BottomSheetDialog)?.behavior
 
-    private fun confirm(root: View, color: Int?) {
+    private fun confirm(root: View) {
         root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP)
-        val dot = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setStroke(
-                (root.resources.displayMetrics.density).toInt().coerceAtLeast(1),
-                MaterialColors.getColor(root, com.google.android.material.R.attr.colorOutline, Color.GRAY)
-            )
-            setColor(color?.or(OPAQUE) ?: MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurfaceContainerHighest, Color.LTGRAY))
+        showResult(root, getString(R.string.color_applied))
+        // the value is recorded by now: it is a chip of its own
+        refreshChips?.invoke()
+    }
+
+    private fun showResult(root: View, text: String) {
+        root.findViewById<TextView>(R.id.color_result).apply {
+            this.text = text
+            isVisible = true
         }
-        root.findViewById<ImageView>(R.id.color_swatch).setImageDrawable(dot)
-        root.findViewById<TextView>(R.id.color_caption).setText(R.string.color_applied)
-        root.findViewById<View>(R.id.color_status).isVisible = true
     }
 
     private fun reject(root: View, reason: String, brightness: Boolean = false) {
         root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.KEYBOARD_TAP)
-        root.findViewById<View>(R.id.color_status).isVisible = false
         val text = when {
             brightness && reason.isEmpty() -> getString(R.string.error_brightness)
             brightness -> getString(R.string.error_brightness_reason, reason)
             reason.isEmpty() -> getString(R.string.error_color)
             else -> getString(R.string.error_color_reason, reason)
         }
+        showResult(root, text)
         Snackbar.make(root, text, Snackbar.LENGTH_LONG).show()
     }
 
@@ -313,6 +356,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         // dismiss, not cancel: the cancel listener would clear the flag that makes a rotation ask again
         passcodeDialog?.dismiss()
         passcodeDialog = null
+        refreshChips = null
         // super calls onDismiss by hand when the sheet was not dismissed (the activity finishes): the final goes out
         // through the sender, so it is dropped only after that
         super.onDestroyView()
@@ -333,7 +377,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "ColorLightSheet"
         private const val ARG_IDX = "idx"
-        private const val OPAQUE = 0xFF000000.toInt()
+        /** Shown as the name while the lamp's colour is not known. */
+        private const val NO_COLOR = "\u2014"
 
         fun newInstance(idx: Int): ColorLightSheet = ColorLightSheet().apply {
             arguments = Bundle().apply { putInt(ARG_IDX, idx) }

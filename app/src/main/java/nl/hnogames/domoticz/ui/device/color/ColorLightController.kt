@@ -85,6 +85,15 @@ class ColorLightController(
 
     fun release() = session.release()
 
+    /** The value chosen last (staged on a protected device); null when nothing was chosen since the sheet opened. */
+    val chosen: ColorValue? get() = session.staged
+
+    /** A preset chip was tapped: sent as a final value at once, or only staged on a protected device. */
+    fun applyPreset(value: ColorValue) {
+        session.choose(value)
+        if (protectedDevice) onValue(session.staged)
+    }
+
     fun flush() {
         session.flush()
         level.dragAbandoned()

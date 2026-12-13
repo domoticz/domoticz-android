@@ -49,6 +49,9 @@ object RecentColors {
         }
     }
 
+    /** True when [a] and [b] are one colour for the recents (the same rules as [add]); used to mark the chip of the current colour. */
+    fun matches(a: ColorValue, b: ColorValue): Boolean = same(normalize(a), normalize(b))
+
     private fun isHex(c: Char) = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
 
     private fun normalize(v: ColorValue): ColorValue = if (v is ColorValue.Rgb) ColorValue.Rgb(v.argb or OPAQUE) else v

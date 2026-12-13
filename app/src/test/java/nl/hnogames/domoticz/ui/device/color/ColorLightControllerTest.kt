@@ -419,4 +419,47 @@ class ColorLightControllerTest {
         assertTrue(levelOutcomes.single()!!.onResult(true, ""))
         assertTrue(events.isEmpty())
     }
+
+    @Test
+    fun presetSendsOneFinalAndARepeatSendsNothing() {
+        val c = controller()
+        val red = ColorValue.Rgb(0xFFFF0000.toInt())
+        c.applyPreset(red)
+        assertEquals(listOf(red to true), sent.map { it.value to it.final })
+        c.applyPreset(red)
+        c.release()
+        c.finish()
+        assertEquals(1, sent.size)
+        assertEquals(red, c.chosen)
+    }
+
+    @Test
+    fun presetReplacesAWaitingLiveValue() {
+        val c = controller()
+        c.onKelvin(20)
+        c.applyPreset(ColorValue.Kelvin(60))
+        fake.advance(5000)
+        assertEquals(listOf(ColorValue.Kelvin(60) to true), sent.map { it.value to it.final })
+    }
+
+    @Test
+    fun aRefusedPresetCanBeAppliedAgain() {
+        val c = controller()
+        val v = ColorValue.Kelvin(60)
+        c.applyPreset(v)
+        sent.single().outcome!!.onResult(false, "no")
+        c.applyPreset(v)
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun protectedPresetOnlyStages() {
+        val c = controller(protectedDevice = true)
+        val v = ColorValue.Rgb(0xFF00FF00.toInt())
+        c.applyPreset(v)
+        fake.advance(5000)
+        c.finish()
+        assertTrue(sent.isEmpty())
+        assertEquals(v, c.commit().value)
+    }
 }
