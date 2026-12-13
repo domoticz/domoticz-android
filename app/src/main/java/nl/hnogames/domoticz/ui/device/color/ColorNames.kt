@@ -22,8 +22,8 @@ object ColorNames {
         val b = ColorCommands.blue(argb)
         val max = maxOf(r, g, b)
         val min = minOf(r, g, b)
-        // black is no colour to name
-        if (max == 0) return R.string.color_name_black
+        // a near-black grey is black, not a neutral white
+        if (max / 255f < 0.15f) return R.string.color_name_black
         if ((max - min) / max.toFloat() < 0.15f) return R.string.color_name_neutral_white
         return when (ColorSendPlan.hueOf(argb)) {
             in 15 until 45 -> R.string.color_name_orange

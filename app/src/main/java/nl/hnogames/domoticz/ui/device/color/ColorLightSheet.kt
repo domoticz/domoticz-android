@@ -316,7 +316,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     private fun showHeader(root: View, value: ColorValue?) {
         val dot = ColorChipRow.dot(root, value?.let { ColorChipRow.swatchColor(it) })
         root.findViewById<ImageView>(R.id.color_swatch).setImageDrawable(dot)
-        val name = if (value == null) NO_COLOR else getString(ColorNames.of(value))
+        val name = if (value == null) getString(R.string.color_unknown) else getString(ColorNames.of(value))
         val text = getString(R.string.color_current, name)
         root.findViewById<TextView>(R.id.color_current).text = text
         root.findViewById<ImageView>(R.id.color_swatch).contentDescription = text
@@ -346,7 +346,8 @@ class ColorLightSheet : BottomSheetDialogFragment() {
             reason.isEmpty() -> getString(R.string.error_color)
             else -> getString(R.string.error_color_reason, reason)
         }
-        showResult(root, text)
+        // an error is announced once, by the Snackbar; a stale "Applied" line must not stay beside it
+        root.findViewById<View>(R.id.color_result).isVisible = false
         Snackbar.make(root, text, Snackbar.LENGTH_LONG).show()
     }
 
@@ -377,8 +378,6 @@ class ColorLightSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "ColorLightSheet"
         private const val ARG_IDX = "idx"
-        /** Shown as the name while the lamp's colour is not known. */
-        private const val NO_COLOR = "\u2014"
 
         fun newInstance(idx: Int): ColorLightSheet = ColorLightSheet().apply {
             arguments = Bundle().apply { putInt(ARG_IDX, idx) }

@@ -40,4 +40,10 @@ class ColorRecordTest {
         assertFalse(ColorRecord.shouldRecord(true, false, null, hue))
         assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(true, false, err, hue))
     }
+
+    @Test
+    fun aLiveJsonColourIsRetriedAsHueButNeverRecorded() {
+        assertEquals(ColorRecord.Step.RETRY_AS_HUE, ColorRecord.decide(false, false, err, json))
+        assertEquals(ColorRecord.Step.NONE, ColorRecord.decide(false, false, ok, json))
+    }
 }

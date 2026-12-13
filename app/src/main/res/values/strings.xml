@@ -746,6 +746,7 @@
     <string name="color_name_magenta">Magenta</string>
     <string name="color_name_pink">Pink</string>
     <string name="color_name_cool_white">Cool white</string>
+    <string name="color_unknown">Unknown</string>
     <string name="color_current">Current color: %s</string>
     <string name="color_recent">Recent colors</string>
     <string name="color_chip_apply">Apply %1$s</string>

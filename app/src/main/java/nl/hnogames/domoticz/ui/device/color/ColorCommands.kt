@@ -180,17 +180,15 @@ class ColorCommands(
 
     private fun sendPlan(device: DevicesInfo, plan: ColorSendPlan, password: String?, final: Boolean, outcome: ColorOutcome?, server: String, value: ColorValue) {
         // a JSON colour the server did not take is sent once more as a hue; only the answer to that one is reported
-        fun fallBack(error: Boolean, result: String?): Boolean {
-            if (plan !is ColorSendPlan.Json || !ColorSendPlan.shouldFallBack(error, result)) return false
-            val next = ColorSendPlan.fallback(plan) ?: return false
-            // any server ERR marks the device for the session (the JSON colour is not tried for it again)
-            ColorJsonSupport.markFailed(server, device.idx)
-            sendPlan(device, next, password, final, outcome, server, value)
-            return true
-        }
         val receiver = object : setCommandReceiver {
             override fun onReceiveResult(result: String) {
-                if (fallBack(false, result)) return
+                val step = ColorRecord.decide(final, false, result, plan)
+                if (step == ColorRecord.Step.RETRY_AS_HUE) {
+                    // any server ERR marks the device for the session (the JSON colour is not tried for it again)
+                    ColorJsonSupport.markFailed(server, device.idx)
+                    sendPlan(device, ColorSendPlan.fallback(plan) ?: return, password, final, outcome, server, value)
+                    return
+                }
                 if (result.contains("WRONG CODE")) {
                     if (final) {
                         sync()?.revertDevice(device.idx)
@@ -200,7 +198,7 @@ class ColorCommands(
                     if (SwitchResponse.isOk(result)) {
                         // only a final colour the server took is remembered (not live values, not night or full), under
                         // the server it was sent to
-                        if (ColorRecord.shouldRecord(final, false, result, plan)) runCatching { RecentColorStore.of(context, server).add(value) }
+                        if (step == ColorRecord.Step.RECORD) runCatching { RecentColorStore.of(context, server).add(value) }
                         sync()?.refreshDevice(device.idx)
                         if (outcome == null || !outcome.onResult(true, "")) {
                             announce(context.getString(R.string.color_set) + ": " + device.name, R.string.color_set)

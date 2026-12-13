@@ -16,8 +16,9 @@ object ColorRecord {
     }
 
     fun decide(final: Boolean, error: Boolean, result: String?, plan: ColorSendPlan): Step = when {
-        !final -> Step.NONE
+        // a JSON colour the server did not take goes out again as a hue, live or final
         plan is ColorSendPlan.Json && ColorSendPlan.shouldFallBack(error, result) && ColorSendPlan.fallback(plan) != null -> Step.RETRY_AS_HUE
+        !final -> Step.NONE
         error || result == null || result.contains("WRONG CODE") -> Step.NONE
         SwitchResponse.isOk(result) -> Step.RECORD
         else -> Step.NONE

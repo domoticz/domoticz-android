@@ -48,6 +48,8 @@ class ColorNamesTest {
     @Test
     fun blackIsNotAWhite() {
         assertEquals(R.string.color_name_black, hue(0, 0, 0))
+        assertEquals(R.string.color_name_black, hue(30, 30, 30))
+        assertEquals(R.string.color_name_neutral_white, hue(60, 60, 60))
     }
 
     @Test
