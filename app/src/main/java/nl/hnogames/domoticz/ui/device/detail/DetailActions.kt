@@ -11,6 +11,7 @@ import nl.hnogames.domoticz.ui.device.card.SceneCardActions
 import nl.hnogames.domoticz.ui.device.card.SceneCardEvent
 import nl.hnogames.domoticz.ui.device.card.SceneCommand
 import nl.hnogames.domoticz.ui.device.card.SceneMenuItem
+import nl.hnogames.domoticz.ui.device.color.ColorValue
 
 /** Something the user did in the detail sheet. */
 sealed interface DetailIntent {
@@ -25,6 +26,9 @@ sealed interface DetailIntent {
 
     /** An evohome zone goes back to its schedule. */
     data object FollowSchedule : DetailIntent
+
+    /** A colour chip of the colour section was tapped. */
+    data class ColorPreset(val value: ColorValue) : DetailIntent
 
     /** Toggles the favourite flag. */
     data object Favorite : DetailIntent
@@ -54,6 +58,12 @@ object DetailActions {
             DetailIntent.FollowSchedule ->
                 if (model.isEvohomeZone && hasSetpoint(model) && editable(model)) DeviceCommand(DeviceCommand.Kind.FOLLOW_SCHEDULE, idx)
                 else DeviceCommand.NONE
+            is DetailIntent.ColorPreset ->
+                if (model.controls.none { it is DeviceControl.ColorSwatch }) DeviceCommand.NONE
+                else when (val v = intent.value) {
+                    is ColorValue.Rgb -> DeviceCommand(DeviceCommand.Kind.COLOR_PRESET, idx, arg = v.argb)
+                    is ColorValue.Kelvin -> DeviceCommand(DeviceCommand.Kind.COLOR_PRESET, idx, arg = v.value, flag = true)
+                }
             DetailIntent.Favorite -> menu(model, DeviceMenuItem.FAVORITE)
             DetailIntent.Log -> menu(model, DeviceMenuItem.LOG)
             DetailIntent.Timers -> menu(model, DeviceMenuItem.TIMERS)
@@ -69,7 +79,7 @@ object DetailActions {
         DetailIntent.Favorite -> sceneMenu(model, SceneMenuItem.FAVORITE)
         DetailIntent.Log -> sceneMenu(model, SceneMenuItem.LOG)
         DetailIntent.Timers -> sceneMenu(model, SceneMenuItem.TIMERS)
-        is DetailIntent.Level, is DetailIntent.Setpoint, DetailIntent.FollowSchedule, DetailIntent.Notifications, DetailIntent.Camera ->
+        is DetailIntent.Level, is DetailIntent.Setpoint, is DetailIntent.ColorPreset, DetailIntent.FollowSchedule, DetailIntent.Notifications, DetailIntent.Camera ->
             SceneCommand.NONE
     }
 

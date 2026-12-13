@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.device
 
+import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.device
 import nl.hnogames.domoticz.ui.device.DeviceFixtures.mapper
@@ -527,4 +528,13 @@ class DeviceUiMapperSensorTest {
     }
 
     // endregion
+
+    @Test
+    fun theSwatchCarriesTheModeOfTheSubType() {
+        fun mode(sub: String) =
+            (m.fromDevice(device(subType = sub, switchTypeVal = 7) { }).controls[1] as DeviceControl.ColorSwatch).mode
+        assertEquals(ColorLightMode.RGB, mode("RGB"))
+        assertEquals(ColorLightMode.WW, mode("WW"))
+        assertEquals(ColorLightMode.RGBWW, mode("RGBWW"))
+    }
 }

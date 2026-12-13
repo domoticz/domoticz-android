@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.device.card
 
+import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ads.AdSlot
 import nl.hnogames.domoticz.ui.device.CellState
@@ -237,5 +238,15 @@ class DeviceCardModelsTest {
     fun withColorLeavesADeviceWithoutASwatchAlone() {
         val dim = dimmer()
         assertSame(dim, DeviceCardModels.withColor(dim, 0xFF336699.toInt()))
+    }
+
+    @Test
+    fun withColorKeepsTheModeOfTheSwatch() {
+        val ww = m.fromDevice(device(subType = "RGBWW", switchTypeVal = 7) { put("LevelInt", 40); put("MaxDimLevel", 100) })
+        val after = DeviceCardModels.withColor(ww, 0xFF336699.toInt())
+        assertEquals(
+            DeviceControl.ColorSwatch(0xFF336699.toInt(), ColorLightMode.RGBWW),
+            after.controls.filterIsInstance<DeviceControl.ColorSwatch>().single()
+        )
     }
 }

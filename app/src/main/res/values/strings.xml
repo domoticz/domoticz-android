@@ -746,6 +746,7 @@
     <string name="color_name_magenta">Magenta</string>
     <string name="color_name_pink">Pink</string>
     <string name="color_name_cool_white">Cool white</string>
+    <string name="color_choose_other">Choose another color</string>
     <string name="color_unknown">Unknown</string>
     <string name="color_current">Current color: %s</string>
     <string name="color_recent">Recent colors</string>
@@ -1053,8 +1054,6 @@
     <string name="detail_level">Level</string>
     <string name="detail_power">Power</string>
     <string name="detail_color">Color</string>
-    <string name="detail_color_more">More colors</string>
-    <string name="detail_color_more_current">%1$s, current color %2$s</string>
     <string name="detail_level_value">%1$d%%</string>
     <string name="detail_setpoint_lower">Lower the set point</string>
     <string name="detail_setpoint_raise">Raise the set point</string>

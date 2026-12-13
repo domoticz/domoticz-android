@@ -19,7 +19,8 @@ import nl.hnogames.domoticz.R
  * ring) and what a tap does.
  */
 class ColorChipRow(private val container: LinearLayout) {
-    fun bind(values: List<ColorValue>, current: ColorValue?, onTap: (ColorValue) -> Unit) {
+    /** [onMore], when given, adds a trailing "+" chip. */
+    fun bind(values: List<ColorValue>, current: ColorValue?, onMore: (() -> Unit)? = null, onTap: (ColorValue) -> Unit) {
         container.removeAllViews()
         val inflater = LayoutInflater.from(container.context)
         val checked = checkedIndex(values, current)
@@ -31,6 +32,18 @@ class ColorChipRow(private val container: LinearLayout) {
             asButton(chip)
             chip.setOnClickListener { onTap(value) }
             container.addView(chip)
+        }
+        if (onMore != null) {
+            val more = inflater.inflate(R.layout.item_color_chip, container, false)
+            more.findViewById<ImageView>(R.id.color_chip_dot).apply {
+                setImageResource(R.drawable.add_24px)
+                scaleType = ImageView.ScaleType.CENTER
+                background = dot(more, null)
+            }
+            more.contentDescription = container.context.getString(R.string.color_choose_other)
+            asButton(more)
+            more.setOnClickListener { onMore() }
+            container.addView(more)
         }
     }
 

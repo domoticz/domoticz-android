@@ -224,7 +224,7 @@ class DeviceUiMapper @JvmOverloads constructor(
         return Core(
             family = if (colour) DeviceFamily.COLOR_LIGHT else DeviceFamily.DIMMER, tap = TapAction.TOGGLE,
             status = status(d), icon = DomoticzIcons.getDeviceIcon(d), cell = cell(on), category = DeviceCategory.LIGHT,
-            controls = if (colour) listOf(DeviceControl.Switch(on), DeviceControl.ColorSwatch(lamp)) else listOf(DeviceControl.Switch(on)),
+            controls = if (colour) listOf(DeviceControl.Switch(on), DeviceControl.ColorSwatch(lamp, nl.hnogames.domoticz.ui.device.color.ColorLightMode.of(d.subType))) else listOf(DeviceControl.Switch(on)),
             level = levelOf(d), lampColor = lamp
         )
     }

@@ -37,6 +37,7 @@ import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.ui.device.color.ColorCommands;
 import nl.hnogames.domoticz.ui.device.color.ColorDeviceSync;
 import nl.hnogames.domoticz.ui.device.color.ColorLightHost;
+import nl.hnogames.domoticz.ui.device.color.ColorValue;
 import nl.hnogames.domoticz.ui.device.color.ColorLightSheet;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
@@ -377,6 +378,14 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     @Override
     public void onLikeButtonClick(DevicesInfo device, boolean checked) {
         changeFavorite(device, checked);
+    }
+
+    @Override
+    public void onColorPreset(final DevicesInfo device, final int value, final boolean kelvin) {
+        if (device == null || !colorCommands().allowed())
+            return;
+        // a protected lamp asks for its password in send(); a colour the server takes is recorded there
+        colorCommands().send(device, kelvin ? new ColorValue.Kelvin(value) : new ColorValue.Rgb(value), true, null, null);
     }
 
     @Override

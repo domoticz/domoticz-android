@@ -58,6 +58,9 @@ public class DeviceCardDispatcher {
             case COLOR:
                 listener.onColorButtonClick(device);
                 break;
+            case COLOR_PRESET:
+                listener.onColorPreset(device, command.getArg(), command.getFlag());
+                break;
             case SECURITY:
                 listener.onSecurityPanelButtonClick(device);
                 break;

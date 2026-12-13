@@ -134,7 +134,7 @@ object DeviceCardModels {
         if (model.controls.none { it is DeviceControl.ColorSwatch }) return model
         val colored = model.copy(
             lampColor = argb,
-            controls = model.controls.map { if (it is DeviceControl.ColorSwatch) DeviceControl.ColorSwatch(argb) else it }
+            controls = model.controls.map { if (it is DeviceControl.ColorSwatch) it.copy(color = argb) else it }
         )
         return if (level != null) withLevel(colored, level) else colored
     }

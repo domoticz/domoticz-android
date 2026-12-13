@@ -70,7 +70,8 @@ sealed interface DeviceControl {
 
     data class Blinds(val hasStop: Boolean) : DeviceControl
 
-    data class ColorSwatch(val color: Int?) : DeviceControl
+    /** The lamp colour ([color] null for white or a colour temperature) and what the lamp takes ([mode]). */
+    data class ColorSwatch(val color: Int?, val mode: nl.hnogames.domoticz.ui.device.color.ColorLightMode = nl.hnogames.domoticz.ui.device.color.ColorLightMode.RGB) : DeviceControl
 
     /** [Option.level] is the real Domoticz level (index in the full list times 10), also when Off is hidden. */
     data class Selector(val options: List<Option>, val selectedIndex: Int?, val style: Style) : DeviceControl {

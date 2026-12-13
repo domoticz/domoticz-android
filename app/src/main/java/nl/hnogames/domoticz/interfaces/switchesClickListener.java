@@ -53,4 +53,11 @@ public interface switchesClickListener {
      */
     default void onFollowSchedule(DevicesInfo device) {
     }
+
+    /**
+     * A colour was chosen from a chip of the detail sheet: an ARGB colour, or a kelvin value (0..100) when
+     * {@code kelvin} is true. Does nothing by default.
+     */
+    default void onColorPreset(DevicesInfo device, int value, boolean kelvin) {
+    }
 }

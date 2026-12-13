@@ -33,4 +33,19 @@ class DeviceCardDispatcherTest {
         dispatcher.dispatch(device, DeviceCommand(DeviceCommand.Kind.SETPOINT_SET, 12, value = 21.5))
         assertEquals(listOf("onSetpointChange"), calls)
     }
+
+    @Test
+    fun aColourPresetReachesTheListenerWithItsValue() {
+        val args = ArrayList<List<Any?>>()
+        val recording: switchesClickListener = Proxy.newProxyInstance(
+            javaClass.classLoader, arrayOf(switchesClickListener::class.java)
+        ) { _, method, a ->
+            if (method.name == "onColorPreset") args.add(listOf(a[1], a[2]))
+            null
+        } as switchesClickListener
+        val d = DeviceCardDispatcher(null, recording) { _, _ -> }
+        d.dispatch(device, DeviceCommand(DeviceCommand.Kind.COLOR_PRESET, 12, arg = 0xFF336699.toInt()))
+        d.dispatch(device, DeviceCommand(DeviceCommand.Kind.COLOR_PRESET, 12, arg = 40, flag = true))
+        assertEquals(listOf(listOf<Any?>(0xFF336699.toInt(), false), listOf<Any?>(40, true)), args)
+    }
 }

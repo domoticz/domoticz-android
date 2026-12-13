@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.device.detail
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -41,6 +42,11 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCardState
 import nl.hnogames.domoticz.ui.device.card.DeviceMenu
 import nl.hnogames.domoticz.ui.device.card.DeviceMenuItem
 import nl.hnogames.domoticz.ui.device.card.controls.ControlBinders
+import nl.hnogames.domoticz.ui.device.color.ColorChipRow
+import nl.hnogames.domoticz.ui.device.color.ColorNames
+import nl.hnogames.domoticz.ui.device.color.ColorPresets
+import nl.hnogames.domoticz.ui.device.color.ColorValue
+import nl.hnogames.domoticz.ui.device.color.RecentColorStore
 import nl.hnogames.domoticz.ui.device.card.controls.SwitchBinder
 import nl.hnogames.domoticz.ui.device.resolve
 import nl.hnogames.domoticz.utils.CameraUtil
@@ -161,52 +167,59 @@ internal object ControlsSectionBinder : DetailSectionBinder {
     private const val POWER_TAG = "power"
 }
 
-/** The colour of a colour light and the button that opens the colour picker; a tap on the row does the same. */
+/** The colour of a colour light: its name, a swatch that opens the colour picker, and the recent colours as chips. */
 internal object ColorSectionBinder : DetailSectionBinder {
     private const val OPAQUE = 0xFF000000.toInt()
-    private const val STROKE_DP = 1
 
     override fun create(parent: ViewGroup): View =
         LayoutInflater.from(parent.context).inflate(R.layout.item_detail_color, parent, false)
 
     override fun bind(view: View, layout: DetailLayout, model: DeviceUiModel, send: (DetailIntent) -> Unit) {
         val swatch = layout.color
-        val button = view.findViewById<MaterialButton>(R.id.detail_color_more)
-        button.setOnClickListener(null)
-        view.setOnClickListener(null)
+        val image = view.findViewById<ImageView>(R.id.detail_color_swatch)
+        image.setOnClickListener(null)
         if (swatch == null) {
             view.visibility = View.GONE
             return
         }
         view.visibility = View.VISIBLE
-        // the swatch is redrawn on every model: the row is kept while the sections stay
-        val image = view.findViewById<ImageView>(R.id.detail_color_swatch)
-        val dot = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setStroke(view.dp(STROKE_DP).coerceAtLeast(1), view.themeColor(com.google.android.material.R.attr.colorOutline, Color.GRAY))
-        }
+        val context = view.context
         val color = swatch.color
-        if (color != null) {
-            dot.setColor(color or OPAQUE)
-            image.setImageDrawable(null)
-        } else {
+        val current = color?.let { ColorValue.Rgb(it or OPAQUE) }
+        // the swatch is redrawn on every model: the row is kept while the sections stay
+        val dot = ColorChipRow.dot(image, color?.let { it or OPAQUE })
+        if (color == null) {
             // white or colour temperature: no colour to show, so the palette glyph on a neutral dot
-            dot.setColor(view.themeColor(com.google.android.material.R.attr.colorSurfaceContainerHighest, Color.LTGRAY))
-            image.setImageDrawable(ContextCompat.getDrawable(view.context, nl.hnogames.domoticzapi.R.drawable.dz_palette))
+            image.setImageDrawable(ContextCompat.getDrawable(context, nl.hnogames.domoticzapi.R.drawable.dz_palette))
             ImageViewCompat.setImageTintList(
                 image, ColorStateList.valueOf(view.themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, Color.DKGRAY))
             )
+        } else {
+            image.setImageDrawable(null)
         }
-        image.background = dot
+        image.background = LayerDrawable(arrayOf(dot)).apply {
+            val inset = view.dp(4)
+            setLayerInset(0, inset, inset, inset, inset)
+        }
+        val name = if (current == null) context.getString(R.string.color_unknown) else context.getString(ColorNames.of(current))
+        val text = context.getString(R.string.color_current, name)
+        view.findViewById<TextView>(R.id.detail_color_current).text = text
+        image.contentDescription = text
         val open = { send(DetailIntent.Control(swatch, 0)) }
-        button.setOnClickListener { open() }
-        view.setOnClickListener { open() }
-        // the button is the one accessibility node of the row and tells the current colour; the label and swatch are not stops
-        val more = view.context.getString(R.string.detail_color_more)
-        button.contentDescription =
-            if (color != null) view.context.getString(R.string.detail_color_more_current, more, String.format("#%06X", color and 0xFFFFFF)) else more
+        image.setOnClickListener { open() }
+        ViewCompat.setAccessibilityDelegate(image, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_CLICK, context.getString(R.string.choose_color)))
+            }
+        })
         view.findViewById<View>(R.id.detail_color_label).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        view.findViewById<View>(R.id.detail_color_current).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        // the chips of this lamp's kind: the recent colours of the active server, else the presets
+        val chips = ColorPresets.chips(RecentColorStore.of(context).list(), swatch.mode)
+        ColorChipRow(view.findViewById(R.id.detail_color_chips)).bind(chips, current, { open() }) { value ->
+            send(DetailIntent.ColorPreset(value))
+        }
     }
 }
 

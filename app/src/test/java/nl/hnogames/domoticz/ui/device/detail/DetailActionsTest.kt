@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.device.detail
 
+import nl.hnogames.domoticz.ui.device.color.ColorValue
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.card.DeviceCardActions
@@ -144,5 +145,15 @@ class DetailActionsTest {
         assertEquals(true, DeviceCommand.NONE.value.isNaN())
         // the value takes part in equality
         assertEquals(false, DeviceCommand(Kind.SETPOINT_SET, 1, value = 20.0) == DeviceCommand(Kind.SETPOINT_SET, 1, value = 21.0))
+    }
+
+    @Test
+    fun aColourPresetIsOnlyForALampWithASwatch() {
+        val rgb = ColorValue.Rgb(0xFFFF8800.toInt())
+        assertEquals(DeviceCommand(Kind.COLOR_PRESET, 1, arg = 0xFFFF8800.toInt()), cmd(F.colour(), DetailIntent.ColorPreset(rgb)))
+        assertEquals(DeviceCommand(Kind.COLOR_PRESET, 1, arg = 40, flag = true), cmd(F.colour(), DetailIntent.ColorPreset(ColorValue.Kelvin(40))))
+        assertEquals(DeviceCommand.NONE, cmd(F.dimmer(), DetailIntent.ColorPreset(rgb)))
+        assertEquals(DeviceCommand.NONE, cmd(F.scene(), DetailIntent.ColorPreset(rgb)))
+        assertEquals(SceneCommand.NONE, DetailActions.sceneCommand(F.scene(), DetailIntent.ColorPreset(rgb)))
     }
 }

@@ -33,6 +33,7 @@ sealed interface DeviceCardEvent {
  * - [Kind.DETAILS]: opens the detail sheet of the device (a long press and the body of a card without an action of its own).
  * - [Kind.MODE_SET]: [arg] is the index of the mode to set. [Kind.SETPOINT_SET]: [value] is the setpoint and [flag] is true
  *   for an evohome zone. [Kind.FOLLOW_SCHEDULE]: an evohome zone goes back to its schedule.
+ * - [Kind.COLOR_PRESET]: a colour chosen in the detail sheet; [arg] is the ARGB colour, or the kelvin value when [flag] is true.
  */
 data class DeviceCommand(
     val kind: Kind,
@@ -43,7 +44,7 @@ data class DeviceCommand(
 ) {
     enum class Kind {
         NONE, SWITCH, BUTTON, BLIND, DIMMER, SELECTOR, COLOR, SECURITY, EVOHOME_STATE, LOG, TIMERS, NOTIFICATIONS, CAMERA, LIKE,
-        DETAILS, MODE_SET, SETPOINT_SET, FOLLOW_SCHEDULE
+        DETAILS, MODE_SET, SETPOINT_SET, FOLLOW_SCHEDULE, COLOR_PRESET
     }
 
     companion object {
