@@ -42,7 +42,7 @@ import nl.hnogames.domoticz.ui.device.color.ColorLightSheet;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
-import nl.hnogames.domoticz.ui.DeviceDetailDialogs;
+import nl.hnogames.domoticz.ui.device.history.DeviceHistory;
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
 import nl.hnogames.domoticz.ui.device.card.BlindActions;
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
@@ -372,7 +372,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onLogButtonClick(DevicesInfo device) {
-        DeviceDetailDialogs.showLogs(mContext, frameLayout, getActivity(), device);
+        DeviceHistory.showLog(this, device);
     }
 
     @Override
@@ -433,12 +433,12 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onTimerButtonClick(DevicesInfo device) {
-        DeviceDetailDialogs.showTimers(mContext, frameLayout, getActivity(), device);
+        DeviceHistory.showTimers(this, device);
     }
 
     @Override
     public void onNotificationButtonClick(DevicesInfo device) {
-        DeviceDetailDialogs.showNotifications(mContext, frameLayout, getActivity(), device);
+        DeviceHistory.showNotifications(this, device);
     }
 
     @Override

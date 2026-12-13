@@ -21,11 +21,11 @@ import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener
 import nl.hnogames.domoticz.interfaces.switchesClickListener
-import nl.hnogames.domoticz.ui.DeviceDetailDialogs
 import nl.hnogames.domoticz.ui.SensorLogs
 import nl.hnogames.domoticz.ui.ThermostatCommands
 import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.LogKind
+import nl.hnogames.domoticz.ui.device.history.DeviceHistory
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels
 import nl.hnogames.domoticz.ui.device.detail.DetailIntent
 import nl.hnogames.domoticz.ui.device.detail.DetailLookup
@@ -335,16 +335,15 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
     }
 
     override fun onLogButtonClick(device: DevicesInfo) {
-        val context = ctx ?: return
-        SensorLogs.show(context, frameLayout, activity, device, logKind)
+        SensorLogs.show(this, device, logKind)
     }
 
     override fun onNotificationButtonClick(device: DevicesInfo) {
-        DeviceDetailDialogs.showNotifications(ctx, frameLayout, activity, device)
+        DeviceHistory.showNotifications(this, device)
     }
 
     override fun onTimerButtonClick(device: DevicesInfo) {
-        DeviceDetailDialogs.showTimers(ctx, frameLayout, activity, device)
+        DeviceHistory.showTimers(this, device)
     }
 
     override fun onCameraFullScreenClick(device: DevicesInfo, name: String?) {

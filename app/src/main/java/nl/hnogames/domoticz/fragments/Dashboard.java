@@ -25,7 +25,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import nl.hnogames.domoticz.MainActivity;
-import nl.hnogames.domoticz.ui.DeviceDetailDialogs;
+import nl.hnogames.domoticz.ui.device.history.DeviceHistory;
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
 import nl.hnogames.domoticz.ui.device.DeviceKey;
 import nl.hnogames.domoticz.ui.device.card.BlindActions;
@@ -674,7 +674,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
     @Override
     public void onLogButtonClick(DevicesInfo device) {
-        DeviceDetailDialogs.showLogs(mContext, frameLayout, getActivity(), device);
+        DeviceHistory.showLog(this, device);
     }
 
     @Override
@@ -735,12 +735,12 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
     @Override
     public void onTimerButtonClick(DevicesInfo device) {
-        DeviceDetailDialogs.showTimers(mContext, frameLayout, getActivity(), device);
+        DeviceHistory.showTimers(this, device);
     }
 
     @Override
     public void onNotificationButtonClick(DevicesInfo device) {
-        DeviceDetailDialogs.showNotifications(mContext, frameLayout, getActivity(), device);
+        DeviceHistory.showNotifications(this, device);
     }
 
     @Override

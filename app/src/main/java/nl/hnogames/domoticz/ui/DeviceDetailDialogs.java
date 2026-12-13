@@ -15,7 +15,6 @@ import nl.hnogames.domoticz.adapters.NotificationsAdapter;
 import nl.hnogames.domoticz.adapters.TimersAdapter;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
-import nl.hnogames.domoticz.ui.device.LogKind;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.Containers.NotificationInfo;
@@ -40,12 +39,8 @@ public final class DeviceDetailDialogs {
      * @param activity       the host activity, which speaks the error aloud when it is the MainActivity; may be null
      */
     public static void showLogs(final Context context, final View snackbarAnchor, final Activity activity, DevicesInfo device) {
-        // a sensor has no switch log (it would say "No logs found"): its text log or history graph opens instead
-        LogKind sensorKind = SensorLogs.kindOf(device);
-        if (sensorKind != null)
-            SensorLogs.show(context, snackbarAnchor, activity, device, sensorKind);
-        else
-            showSwitchLogs(context, snackbarAnchor, activity, device);
+        // no page here for the sensor routes of SensorLogs (see DeviceHistory.showLog); superseded, removed next
+        showSwitchLogs(context, snackbarAnchor, activity, device);
     }
 
     /** The switch log of the device (getSwitchLogs). */

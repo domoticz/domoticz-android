@@ -9,7 +9,6 @@ import android.os.Parcelable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
@@ -23,7 +22,6 @@ import java.util.ArrayList;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.adapters.SceneAdapter;
-import nl.hnogames.domoticz.adapters.TimersAdapter;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
@@ -35,19 +33,15 @@ import nl.hnogames.domoticz.ui.device.detail.DetailLookup;
 import nl.hnogames.domoticz.ui.device.detail.DetailObservers;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost;
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
+import nl.hnogames.domoticz.ui.device.history.DeviceHistory;
 import nl.hnogames.domoticz.interfaces.ScenesClickListener;
 import nl.hnogames.domoticz.ui.PasswordDialog;
-import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;
-import nl.hnogames.domoticzapi.Containers.SwitchLogInfo;
-import nl.hnogames.domoticzapi.Containers.SwitchTimerInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver;
-import nl.hnogames.domoticzapi.Interfaces.SwitchLogReceiver;
-import nl.hnogames.domoticzapi.Interfaces.SwitchTimerReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragmentListener,
@@ -363,56 +357,24 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
     }
 
     @Override
-
     public void onLogButtonClick(int idx) {
-        StaticHelper.getDomoticz(mContext).getSceneLogs(idx, new SwitchLogReceiver() {
-            @Override
-            public void onReceiveSwitches(ArrayList<SwitchLogInfo> switchesLogs) {
-                showLogDialog(switchesLogs);
-            }
-
-            @Override
-            public void onError(Exception error) {
-                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_logs, Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.error_logs);
-            }
-        });
+        SceneInfo scene = getScene(idx);
+        if (scene == null) {
+            // the list changed under the tap: reload instead of failing
+            refreshFragment();
+            return;
+        }
+        DeviceHistory.showSceneLog(this, scene);
     }
 
     @Override
     public void onTimerButtonClick(int idx) {
-        StaticHelper.getDomoticz(mContext).getSwitchTimers(idx, new SwitchTimerReceiver() {
-            @Override
-
-            public void onReceiveSwitchTimers(ArrayList<SwitchTimerInfo> switchTimers) {
-                if (switchTimers != null)
-                    showTimerDialog(switchTimers);
-            }
-
-            @Override
-            public void onError(Exception error) {
-                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_timer, Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.error_timer);
-            }
-        }, true);
-    }
-
-    private void showTimerDialog(ArrayList<SwitchTimerInfo> switchLogs) {
-        if (switchLogs.size() <= 0) {
-            Toast.makeText(mContext, "No timer found.", Toast.LENGTH_LONG).show();
-        } else {
-            DialogFactory.adapterList(mContext, getString(R.string.timers), new TimersAdapter(mContext, switchLogs));
+        SceneInfo scene = getScene(idx);
+        if (scene == null) {
+            refreshFragment();
+            return;
         }
-    }
-
-    private void showLogDialog(ArrayList<SwitchLogInfo> switchLogs) {
-        if (switchLogs.size() <= 0) {
-            Toast.makeText(getContext(), "No logs found.", Toast.LENGTH_LONG).show();
-        } else {
-            DialogFactory.adapterList(getActivity(), getString(R.string.button_status_log), DialogFactory.logAdapter(getActivity(), switchLogs));
-        }
+        DeviceHistory.showSceneTimers(this, scene);
     }
 
     public void setScene(SceneInfo clickedScene, boolean action, String password) {
