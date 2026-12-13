@@ -70,7 +70,7 @@ class DetailSectionsTest {
     @Test
     fun thermostatShowsSetpointModeAndGraph() {
         val l = of(F.thermostat(modes = true))
-        assertEquals(listOf(HEADER, SETPOINT, MODE, VALUES, GRAPH, LOG), l.sections)
+        assertEquals(listOf(HEADER, SETPOINT, MODE, VALUES, GRAPH), l.sections)
         assertTrue(l.setpointEditable)
         assertEquals(SparkKey(12, "temp"), l.graph)
         assertEquals(listOf("Off", "Heat"), l.modes!!.modes)
@@ -110,8 +110,9 @@ class DetailSectionsTest {
         assertTrue(GRAPH in of(F.sensor(spark = true)))
         assertFalse(GRAPH in of(F.sensor(spark = false)))
         assertNull(of(F.sensor(spark = false)).graph)
-        // a sensor keeps its log
+        // a sensor keeps its log without a graph; with a graph the graph shows the history
         assertTrue(LOG in of(F.sensor(spark = false)))
+        assertFalse(LOG in of(F.sensor(spark = true)))
     }
 
     @Test
@@ -177,7 +178,7 @@ class DetailSectionsTest {
     @Test
     fun valuesComeAfterTheControlsAndBeforeTheGraph() {
         val model = F.thermostat(modes = true).copy(meta = F.thermostat().meta.copy(lastUpdateMillis = 5L))
-        assertEquals(listOf(HEADER, SETPOINT, MODE, VALUES, GRAPH, LOG), of(model).sections)
+        assertEquals(listOf(HEADER, SETPOINT, MODE, VALUES, GRAPH), of(model).sections)
     }
 
     @Test
@@ -195,14 +196,21 @@ class DetailSectionsTest {
     }
 
     @Test
-    fun everyFamilyHasHeaderValuesAndLog() {
+    fun graphWithoutRangesKeepsTheLogRow() {
+        val model = F.sensor(spark = true)
+        assertFalse(LOG in of(model))
+        assertTrue(LOG in of(model.copy(spark = SparkKey(1, "unknown"))))
+    }
+
+    @Test
+    fun everyFamilyHasHeaderAndValuesAndLogOnlyWithoutGraph() {
         val models = F.all()
         assertEquals(DeviceFamily.entries.toSet() - DeviceFamily.UNKNOWN, models.map { it.family }.toSet())
         for (model in models + F.toggle().copy(family = DeviceFamily.UNKNOWN, controls = emptyList())) {
             val sections = of(model).sections
             assertEquals("${model.family}", HEADER, sections.first())
             assertTrue("${model.family}", VALUES in sections)
-            assertTrue("${model.family}", LOG in sections)
+            assertEquals("${model.family}", of(model).graph.let { it == null || GraphRange.available(it.sensor).isEmpty() }, LOG in sections)
         }
     }
 

@@ -59,7 +59,8 @@ object DetailSections {
             if (DetailValues.rows(model).isNotEmpty()) add(DetailSection.VALUES)
             if (graph != null) add(DetailSection.GRAPH)
             if (model.cameraIdx != null) add(DetailSection.CAMERA)
-            add(DetailSection.LOG)
+            // the graph section carries the history; without ranges it hides itself, so the log row stays
+            if (graph == null || GraphRange.available(graph.sensor).isEmpty()) add(DetailSection.LOG)
             if (model.hasTimers) add(DetailSection.TIMERS)
             if (model.hasNotifications) add(DetailSection.NOTIFICATIONS)
         }
