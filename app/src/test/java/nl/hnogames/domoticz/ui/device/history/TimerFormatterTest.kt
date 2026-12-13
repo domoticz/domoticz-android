@@ -73,6 +73,30 @@ class TimerFormatterTest {
         assertEquals(UiText.Res(R.string.first), (row(spec(type = 11, occurrence = 1, days = 1)).schedule as UiText.Res).args[0])
     }
 
+    private fun yearlyText(l: Locale, pattern: String? = null) =
+        TimerFormatter.format(spec(type = 12, month = 3, mDay = 5), l, false) { pattern }.schedule
+
+    @Test
+    fun yearlyWithoutPlatformPatternNeverLeavesLiterals() {
+        for (l in listOf(Locale.forLanguageTag("pt-BR"), Locale.forLanguageTag("ru"), Locale.forLanguageTag("bg"), Locale.forLanguageTag("uk"))) {
+            val text = ((yearlyText(l) as UiText.Res).args[0] as UiText.Raw).text
+            assertFalse("$l: $text", text.contains('\'') || text.endsWith(" de") || text.endsWith("г."))
+        }
+        assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("5 mar.")), yearlyText(Locale.forLanguageTag("pt-BR")))
+        assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("05.03.")), yearlyText(Locale.GERMANY))
+        assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("03/05")), yearlyText(Locale.JAPAN))
+    }
+
+    @Test
+    fun yearlyWithProvidedPattern() {
+        assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("5 de mar.")), yearlyText(Locale.forLanguageTag("pt-BR"), "d 'de' MMM"))
+        assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("5 мар.")), yearlyText(Locale.forLanguageTag("ru"), "d MMM"))
+        assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("5. März")), yearlyText(Locale.GERMANY, "d. MMM"))
+        assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("3月5日")), yearlyText(Locale.JAPAN, "M月d日"))
+        // a pattern that does not compile falls back to the stripped one
+        assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("Mar 5")), yearlyText(Locale.US, "bad {"))
+    }
+
     @Test
     fun yearly() {
         assertEquals(UiText.Res(R.string.timer_year_day, UiText.Raw("Mar 5")), row(spec(type = 12, month = 3, mDay = 5), Locale.US).schedule)

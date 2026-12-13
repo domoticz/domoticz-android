@@ -84,8 +84,10 @@ class NextTimerTest {
     fun yearly() {
         val feb29 = spec(type = 12, month = 2, mDay = 29)
         assertEquals(at("2024-02-29T07:30", feb29), NextTimer.next(listOf(feb29), clock("2024-01-10T12:00:00")))
-        // after the leap day the next one is more than 400 days away
-        assertEquals(NextFire.None, NextTimer.next(listOf(feb29), clock("2024-03-10T12:00:00")))
+        // after the leap day the next one is years away
+        assertEquals(at("2028-02-29T07:30", feb29), NextTimer.next(listOf(feb29), clock("2024-03-10T12:00:00")))
+        // 2100 is not a leap year: 2096 to 2104 is the longest gap
+        assertEquals(at("2104-02-29T07:30", feb29), NextTimer.next(listOf(feb29), clock("2096-03-10T12:00:00")))
         val yw = spec(type = 13, month = 3, occurrence = 1, days = 0x01)
         assertEquals(at("2025-03-03T07:30", yw), NextTimer.next(listOf(yw), clock("2024-03-10T12:00:00")))
     }
@@ -96,6 +98,8 @@ class NextTimerTest {
         assertEquals(at("2024-03-20T07:30", future), NextTimer.next(listOf(future), clock("2024-03-05T12:00:00")))
         val us = spec(type = 5, date = "03-20-2024")
         assertEquals(at("2024-03-20T07:30", us), NextTimer.next(listOf(us), clock("2024-03-05T12:00:00")))
+        val slash = spec(type = 5, date = "2024/03/20")
+        assertEquals(at("2024-03-20T07:30", slash), NextTimer.next(listOf(slash), clock("2024-03-05T12:00:00")))
         val past = spec(type = 5, date = "2024-03-01")
         assertEquals(NextFire.None, NextTimer.next(listOf(past), clock("2024-03-05T12:00:00")))
     }

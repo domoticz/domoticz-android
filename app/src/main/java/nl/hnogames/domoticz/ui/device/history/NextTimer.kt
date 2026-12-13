@@ -19,11 +19,12 @@ sealed interface NextFire {
 data class TimerSummary(val count: Int, val activeCount: Int, val next: NextFire)
 
 object NextTimer {
-    private const val HORIZON_DAYS = 400
+    private const val HORIZON_DAYS = 2930 // a bit over 8 years: a yearly 29 February timer can be 8 years away (2096 to 2104)
 
     /**
      * The next timer to fire after now, among the active ones, searching day by day up to [HORIZON_DAYS] days. The earliest date
-     * wins; on that date a clock timer wins over a sun timer. A sun timer counts from its first allowed day, today included.
+     * wins; on that date a clock timer wins over a sun timer. A sun timer counts from its first allowed day, today included,
+     * so a [NextFire.SunRelative] for today is approximate: its time (from the sun) may already have passed.
      */
     fun next(timers: List<TimerSpec>, clock: Clock): NextFire {
         val active = timers.filter { it.active }

@@ -62,7 +62,9 @@ internal object TimerTypes {
     const val SAT_SUN = 0x60
 
     /** Relative to the sun: sunrise, sunset (0, 1, 3, 4), sun at south and the twilights (14..27). */
-    fun isSun(type: Int) = type in intArrayOf(0, 1, 3, 4) || type in 14..27
+    fun isSun(type: Int) = type in SUN_TYPES || type in 14..27
+
+    private val SUN_TYPES = setOf(0, 1, 3, 4)
 
     fun label(type: Int): Int = when (type) {
         0 -> R.string.timer_before_sunrise
@@ -113,9 +115,9 @@ internal object TimerTypes {
         else -> days and (1 shl (dow.value - 1)) != 0
     }
 
-    /** "yyyy-MM-dd", else "MM-dd-yyyy"; a trailing time is ignored. Null when blank or neither. */
+    /** "yyyy-MM-dd", else "MM-dd-yyyy" ("/" works as the separator too); a trailing time is ignored. Null when blank or neither. */
     fun fixedDate(raw: String?): LocalDate? {
-        val s = raw?.trim()?.substringBefore(' ')?.substringBefore('T')?.takeIf { it.isNotEmpty() } ?: return null
+        val s = raw?.trim()?.substringBefore(' ')?.substringBefore('T')?.takeIf { it.isNotEmpty() }?.replace('/', '-') ?: return null
         return try {
             LocalDate.parse(s, DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.ROOT))
         } catch (e: Exception) {
@@ -133,10 +135,11 @@ object TimerFormatter {
 
     /**
      * [dimmer]: the timer belongs to a dimmer, so a level above 0 is a "set level" action (other devices store a level too, but it means nothing).
+     * [dayMonth] gives the day-month pattern of a locale for yearly timers.
      */
-    fun format(t: TimerSpec, locale: Locale, dimmer: Boolean = false): TimerRow = TimerRow(
+    fun format(t: TimerSpec, locale: Locale, dimmer: Boolean = false, dayMonth: DayMonthPattern = DayMonthPattern.PLATFORM): TimerRow = TimerRow(
         title = title(t),
-        schedule = schedule(t, locale),
+        schedule = schedule(t, locale, dayMonth),
         action = action(t, dimmer),
         random = t.random,
         active = t.active
@@ -161,7 +164,7 @@ object TimerFormatter {
         }
     }
 
-    private fun schedule(t: TimerSpec, locale: Locale): UiText {
+    private fun schedule(t: TimerSpec, locale: Locale, dayMonth: DayMonthPattern): UiText {
         if (!t.date.isNullOrBlank()) {
             val d = TimerTypes.fixedDate(t.date) ?: return UiText.Raw(t.date.trim())
             return UiText.Raw(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(d))
@@ -170,7 +173,7 @@ object TimerFormatter {
             TimerTypes.ODD_DAYS, TimerTypes.EVEN_DAYS, TimerTypes.ODD_WEEKS, TimerTypes.EVEN_WEEKS -> UiText.Res(TimerTypes.label(t.type))
             TimerTypes.MONTHLY -> UiText.Res(R.string.timer_month_day, t.mDay)
             TimerTypes.MONTHLY_WEEKDAY -> UiText.Res(R.string.timer_month_weekday, occurrence(t.occurrence), dayNames(t.days, locale))
-            TimerTypes.YEARLY -> UiText.Res(R.string.timer_year_day, monthDay(t, locale))
+            TimerTypes.YEARLY -> UiText.Res(R.string.timer_year_day, monthDay(t, locale, dayMonth))
             TimerTypes.YEARLY_WEEKDAY -> UiText.Res(
                 R.string.timer_year_weekday, occurrence(t.occurrence), dayNames(t.days, locale), monthName(t.month, locale)
             )
@@ -199,13 +202,46 @@ object TimerFormatter {
     private fun monthName(month: Int, locale: Locale): UiText =
         if (month in 1..12) UiText.Raw(Month.of(month).getDisplayName(TextStyle.FULL_STANDALONE, locale)) else UiText.Raw("")
 
-    /** The medium date pattern of [locale] without its year, e.g. "Mar 5" or "5 Mar". */
-    private fun monthDay(t: TimerSpec, locale: Locale): UiText {
+    /** The day and month of the timer in the pattern of [dayMonth], else the medium date pattern of [locale] without its year. */
+    private fun monthDay(t: TimerSpec, locale: Locale, dayMonth: DayMonthPattern): UiText {
         if (t.month !in 1..12) return UiText.Raw("")
         val md = MonthDay.of(t.month, t.mDay.coerceIn(1, Month.of(t.month).length(true)))
-        val pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.MEDIUM, null, IsoChronology.INSTANCE, locale)
+        val date = md.atYear(PLACEHOLDER_YEAR)
+        val given = dayMonth.patternOf(locale)?.takeIf { it.isNotBlank() }
+        if (given != null) {
+            try {
+                return UiText.Raw(DateTimeFormatter.ofPattern(given, locale).format(date))
+            } catch (e: Exception) {
+                // fall through to the stripped pattern
+            }
+        }
+        return UiText.Raw(DateTimeFormatter.ofPattern(strippedPattern(locale), locale).format(date))
+    }
+
+    /** The medium date pattern without its year; "d MMM" when stripping leaves a literal (pt "d 'de' MMM 'de'", ru "d MMM 'г'.") or nothing. */
+    internal fun strippedPattern(locale: Locale): String {
+        val medium = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.MEDIUM, null, IsoChronology.INSTANCE, locale)
+        val stripped = medium
             .replace(Regex("""y+[年년]?[\s,./-]*"""), "")
             .trim().trimEnd(',', '/', '-', ' ').trimStart(',', '/', '-', ' ')
-        return UiText.Raw(DateTimeFormatter.ofPattern(pattern, locale).format(md.atYear(PLACEHOLDER_YEAR)))
+        return if (stripped.isEmpty() || '\'' in stripped) FALLBACK_PATTERN else stripped
+    }
+
+    private const val FALLBACK_PATTERN = "d MMM"
+}
+
+/** The pattern that shows the day and month of a locale, or null when unknown. */
+fun interface DayMonthPattern {
+    fun patternOf(locale: Locale): String?
+
+    companion object {
+        /** Android's best pattern for "dMMM"; null off Android (plain JVM tests), which makes the formatter strip the medium date pattern. */
+        val PLATFORM = DayMonthPattern { locale ->
+            try {
+                android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM")
+            } catch (e: Throwable) {
+                null
+            }
+        }
     }
 }
