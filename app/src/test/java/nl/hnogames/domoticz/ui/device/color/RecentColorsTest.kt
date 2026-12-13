@@ -46,8 +46,19 @@ class RecentColorsTest {
     }
 
     @Test
-    fun kelvinIsComparedExactly() {
-        assertEquals(2, RecentColors.add(listOf<ColorValue>(ColorValue.Kelvin(40)), ColorValue.Kelvin(41)).size)
+    fun kelvinWithinThreeMerges() {
+        assertEquals(listOf<ColorValue>(ColorValue.Kelvin(43)), RecentColors.add(listOf<ColorValue>(ColorValue.Kelvin(40)), ColorValue.Kelvin(43)))
+        assertEquals(listOf<ColorValue>(ColorValue.Kelvin(37)), RecentColors.add(listOf<ColorValue>(ColorValue.Kelvin(40)), ColorValue.Kelvin(37)))
+        assertEquals(2, RecentColors.add(listOf<ColorValue>(ColorValue.Kelvin(40)), ColorValue.Kelvin(44)).size)
+        assertEquals(2, RecentColors.add(listOf<ColorValue>(ColorValue.Kelvin(40)), ColorValue.Kelvin(36)).size)
+    }
+
+    @Test
+    fun rgbNeedsSixHexDigitsWithoutSign() {
+        assertTrue(RecentColors.decode("r:-12345").isEmpty())
+        assertTrue(RecentColors.decode("r:+12345").isEmpty())
+        assertTrue(RecentColors.decode("r:-1234F").isEmpty())
+        assertEquals(listOf<ColorValue>(rgb(0xAbCdEf)), RecentColors.decode("r:AbCdEf"))
     }
 
     @Test

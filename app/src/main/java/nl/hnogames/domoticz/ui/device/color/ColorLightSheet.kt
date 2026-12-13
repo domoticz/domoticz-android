@@ -207,7 +207,15 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 root.findViewById<View>(R.id.color_status).isVisible = false
                 root.findViewById<View>(R.id.color_action).isEnabled = false
                 root.announceForAccessibility(getString(R.string.color_sending))
-                commands.sendAuthorized(device, commit.value, commit.brightness, commit.brightnessChanged, password, ctl.beginCommit(commit))
+                val outcome = ctl.beginCommit(commit)
+                try {
+                    commands.sendAuthorized(device, commit.value, commit.brightness, commit.brightnessChanged, password, outcome)
+                } catch (e: Exception) {
+                    // no result will come: give Set back
+                    ctl.abortCommit()
+                    root.findViewById<View>(R.id.color_action).isEnabled = true
+                    reject(root, "")
+                }
             },
             null,
             Runnable {

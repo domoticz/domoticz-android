@@ -112,6 +112,11 @@ class ColorLightController(
     var committing = false
         private set
 
+    /** The Set could not even be started (the send threw): no result will come, so the mark is cleared. */
+    fun abortCommit() {
+        committing = false
+    }
+
     /** Marks the Set of [commit] as in flight and returns the [setOutcome] that clears the mark on any result. */
     fun beginCommit(commit: Commit): ColorOutcome {
         committing = true

@@ -198,8 +198,9 @@ class ColorCommands(
                     }
                 } else if (final) {
                     if (SwitchResponse.isOk(result)) {
-                        // only a final colour the server took is remembered (not live values, not night or full)
-                        runCatching { RecentColorStore.of(context).add(value) }
+                        // only a final colour the server took is remembered (not live values, not night or full), under
+                        // the server it was sent to
+                        if (ColorRecord.shouldRecord(final, false, result, plan)) runCatching { RecentColorStore.of(context, server).add(value) }
                         sync()?.refreshDevice(device.idx)
                         if (outcome == null || !outcome.onResult(true, "")) {
                             announce(context.getString(R.string.color_set) + ": " + device.name, R.string.color_set)
