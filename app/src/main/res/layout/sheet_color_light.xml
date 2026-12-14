@@ -167,6 +167,10 @@
                 android:id="@+id/color_chips_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="-24dp"
+                android:layout_marginEnd="-24dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:clipToPadding="false"
                 android:overScrollMode="never"
                 android:scrollbars="none">
