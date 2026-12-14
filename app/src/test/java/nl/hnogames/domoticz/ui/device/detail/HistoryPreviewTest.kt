@@ -110,18 +110,18 @@ class HistoryPreviewTest {
     @Test
     fun nextTimerFurtherOutShowsTheDate() {
         // a timer on a fixed date, 10 days out
-        val line = HistoryPreviewLines.timers(listOf(spec(date = "2024-03-15")), subject, clock, Locale.US, dayMonth = noPattern)
+        val line = HistoryPreviewLines.timers(listOf(spec(type = 5, date = "2024-03-15")), subject, clock, Locale.US, dayMonth = noPattern)
         val day = UiText.Join(listOf(UiText.Raw("Mar 15"), UiText.Raw("07:00")), " ")
         assertEquals(UiText.Join(listOf(day, UiText.Res(R.string.button_state_on)), " · "), line.next)
         // the pattern of the platform is used when there is one
-        val given = HistoryPreviewLines.timers(listOf(spec(date = "2024-03-15")), subject, clock, Locale.US, dayMonth = { "d MMM" })
+        val given = HistoryPreviewLines.timers(listOf(spec(type = 5, date = "2024-03-15")), subject, clock, Locale.US, dayMonth = { "d MMM" })
         assertEquals(UiText.Raw("15 Mar"), ((given.next as UiText.Join).parts[0] as UiText.Join).parts[0])
     }
 
     @Test
     fun nextTimerAtTheEdgeOfTheWeekdayWindow() {
         // 7 days out (Tue 12 March) has the same weekday as today: a date
-        val line = HistoryPreviewLines.timers(listOf(spec(date = "2024-03-12")), subject, clock, Locale.US, dayMonth = noPattern)
+        val line = HistoryPreviewLines.timers(listOf(spec(type = 5, date = "2024-03-12")), subject, clock, Locale.US, dayMonth = noPattern)
         assertEquals(UiText.Raw("Mar 12"), ((line.next as UiText.Join).parts[0] as UiText.Join).parts[0])
     }
 

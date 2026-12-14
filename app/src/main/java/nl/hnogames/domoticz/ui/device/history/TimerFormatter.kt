@@ -170,12 +170,13 @@ object TimerFormatter {
     }
 
     private fun schedule(t: TimerSpec, locale: Locale, dayMonth: DayMonthPattern): UiText {
-        if (!t.date.isNullOrBlank()) {
+        if (t.type == TimerTypes.FIXED && !t.date.isNullOrBlank()) {
             val d = TimerTypes.fixedDate(t.date) ?: return UiText.Raw(t.date.trim())
             return UiText.Raw(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(d))
         }
         return when (t.type) {
-            TimerTypes.ODD_DAYS, TimerTypes.EVEN_DAYS, TimerTypes.ODD_WEEKS, TimerTypes.EVEN_WEEKS -> UiText.Res(TimerTypes.label(t.type))
+            TimerTypes.ODD_DAYS, TimerTypes.EVEN_DAYS -> UiText.Res(TimerTypes.label(t.type))
+            TimerTypes.ODD_WEEKS, TimerTypes.EVEN_WEEKS -> UiText.Join(listOf(UiText.Res(TimerTypes.label(t.type)), days(t.days, locale)), " ")
             TimerTypes.MONTHLY -> UiText.Res(R.string.timer_month_day, t.mDay)
             TimerTypes.MONTHLY_WEEKDAY -> UiText.Res(R.string.timer_month_weekday, occurrence(t.occurrence), dayNames(t.days, locale))
             TimerTypes.YEARLY -> UiText.Res(R.string.timer_year_day, monthDay(t, locale, dayMonth))

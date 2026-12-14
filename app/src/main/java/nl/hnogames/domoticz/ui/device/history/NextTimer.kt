@@ -61,13 +61,13 @@ object NextTimer {
     }
 
     private fun firesOn(t: TimerSpec, day: LocalDate): Boolean {
-        if (!t.date.isNullOrBlank()) return TimerTypes.fixedDate(t.date) == day
         return when (t.type) {
-            TimerTypes.FIXED -> false
+            // the server uses the date of a FIXED timer only, and the parity of the day of the month (not the days mask) for 6 and 7
+            TimerTypes.FIXED -> TimerTypes.fixedDate(t.date) == day
             TimerTypes.ODD_DAYS -> day.dayOfMonth % 2 == 1
             TimerTypes.EVEN_DAYS -> day.dayOfMonth % 2 == 0
-            TimerTypes.ODD_WEEKS -> day.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) % 2 == 1
-            TimerTypes.EVEN_WEEKS -> day.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) % 2 == 0
+            TimerTypes.ODD_WEEKS -> TimerTypes.allows(t.days, day.dayOfWeek) && day.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) % 2 == 1
+            TimerTypes.EVEN_WEEKS -> TimerTypes.allows(t.days, day.dayOfWeek) && day.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) % 2 == 0
             TimerTypes.MONTHLY -> day.dayOfMonth == t.mDay
             TimerTypes.MONTHLY_WEEKDAY -> weekdayOccurrence(t, day)
             TimerTypes.YEARLY -> day.monthValue == t.month && day.dayOfMonth == t.mDay

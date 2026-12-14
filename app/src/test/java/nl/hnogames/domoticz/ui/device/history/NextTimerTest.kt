@@ -66,6 +66,25 @@ class NextTimerTest {
     }
 
     @Test
+    fun oddAndEvenWeeksAlsoNeedTheDayMask() {
+        // 2024-03-05 is a Tuesday in even week 10; odd week 11 starts Monday 2024-03-11
+        val evenMonday = spec(type = 9, days = 0x01)
+        assertEquals(at("2024-03-18T07:30", evenMonday), NextTimer.next(listOf(evenMonday), clock("2024-03-05T12:00:00")))
+        val oddFriday = spec(type = 8, days = 0x10)
+        assertEquals(at("2024-03-15T07:30", oddFriday), NextTimer.next(listOf(oddFriday), clock("2024-03-05T12:00:00")))
+    }
+
+    @Test
+    fun theDateOnlyCountsForFixedTimers() {
+        val daily = spec(type = 2, date = "2024-03-20")
+        assertEquals(at("2024-03-05T18:00", daily.copy(time = "18:00")), NextTimer.next(listOf(daily.copy(time = "18:00")), clock("2024-03-05T12:00:00")))
+        val oddDays = spec(type = 6, date = "2024-03-20")
+        assertEquals(at("2024-03-05T07:30", oddDays), NextTimer.next(listOf(oddDays), clock("2024-03-05T06:00:00")))
+        // a fixed timer without a date never fires
+        assertEquals(NextFire.None, NextTimer.next(listOf(spec(type = 5)), clock("2024-03-05T12:00:00")))
+    }
+
+    @Test
     fun monthlyOnDay31SkipsShortMonths() {
         val t = spec(type = 10, mDay = 31)
         assertEquals(at("2024-05-31T07:30", t), NextTimer.next(listOf(t), clock("2024-04-02T12:00:00")))

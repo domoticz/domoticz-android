@@ -52,8 +52,15 @@ class TimerFormatterTest {
     fun theLabelsOfTheOtherTypes() {
         assertEquals(UiText.Res(R.string.odd_day_numbers), row(spec(type = 6)).schedule)
         assertEquals(UiText.Res(R.string.even_day_numbers), row(spec(type = 7)).schedule)
-        assertEquals(UiText.Res(R.string.odd_week_numbers), row(spec(type = 8)).schedule)
-        assertEquals(UiText.Res(R.string.even_week_numbers), row(spec(type = 9)).schedule)
+        // the week types also check the days mask, so the days are shown too
+        assertEquals(
+            UiText.Join(listOf(UiText.Res(R.string.odd_week_numbers), UiText.Res(R.string.timer_every_days)), " "),
+            row(spec(type = 8)).schedule
+        )
+        assertEquals(
+            UiText.Join(listOf(UiText.Res(R.string.even_week_numbers), UiText.Raw("Mon")), " "),
+            row(spec(type = 9, days = 0x01)).schedule
+        )
         assertEquals(UiText.Res(R.string.notapplicable), UiText.Res(TimerTypes.label(99)))
         assertEquals(UiText.Res(R.string.timer_fixed), UiText.Res(TimerTypes.label(5)))
     }
@@ -126,6 +133,12 @@ class TimerFormatterTest {
         assertEquals(expected, row(spec(type = 5, date = "2024-03-05")).schedule)
         assertEquals(expected, row(spec(type = 5, date = "03-05-2024")).schedule)
         assertEquals(UiText.Raw("garbage"), row(spec(type = 5, date = "garbage")).schedule)
+    }
+
+    @Test
+    fun theDateOfANonFixedTimerIsIgnored() {
+        assertEquals(UiText.Res(R.string.timer_every_days), row(spec(type = 2, date = "2024-03-05")).schedule)
+        assertEquals(UiText.Res(R.string.odd_day_numbers), row(spec(type = 6, date = "2024-03-05")).schedule)
     }
 
     @Test
