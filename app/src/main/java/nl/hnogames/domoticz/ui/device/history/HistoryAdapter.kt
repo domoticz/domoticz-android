@@ -9,11 +9,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.color.ColorChipRow
 import nl.hnogames.domoticz.ui.device.resolve
@@ -24,17 +27,30 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** The rows of one history tab: day headers and entries, compared by [HistoryItem.id]. */
-class HistoryAdapter(private val locale: Locale) : ListAdapter<HistoryItem, RecyclerView.ViewHolder>(Diff) {
+/**
+ * The rows of one history tab: day headers and entries, compared by [HistoryItem.id]. With [canToggle] a timer row has a
+ * switch and a tap on the row calls [onToggle] with the server idx of the timer and the value it should get.
+ */
+class HistoryAdapter(
+    private val locale: Locale,
+    private val canToggle: Boolean = false,
+    private val onToggle: (timerIdx: Int, active: Boolean) -> Unit = { _, _ -> }
+) : ListAdapter<HistoryItem, RecyclerView.ViewHolder>(Diff) {
 
-    override fun getItemViewType(position: Int): Int = if (getItem(position) is HistoryItem.DayHeader) TYPE_DAY else TYPE_ENTRY
+    override fun getItemViewType(position: Int): Int = when (getItem(position)) {
+        is HistoryItem.DayHeader -> TYPE_DAY
+        is HistoryItem.Timer -> if (canToggle) TYPE_TIMER else TYPE_ENTRY
+        else -> TYPE_ENTRY
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return if (viewType == TYPE_DAY) {
             DayHolder(inflater.inflate(R.layout.item_history_day, parent, false) as TextView)
+        } else if (viewType == TYPE_TIMER) {
+            EntryHolder(inflater.inflate(R.layout.item_history_timer, parent, false), onToggle)
         } else {
-            EntryHolder(inflater.inflate(R.layout.item_history_entry, parent, false))
+            EntryHolder(inflater.inflate(R.layout.item_history_entry, parent, false), onToggle)
         }
     }
 
@@ -55,15 +71,44 @@ class HistoryAdapter(private val locale: Locale) : ListAdapter<HistoryItem, Recy
         }
     }
 
-    private class EntryHolder(view: View) : RecyclerView.ViewHolder(view) {
+    private class EntryHolder(view: View, private val onToggle: (Int, Boolean) -> Unit) : RecyclerView.ViewHolder(view) {
+        /** Only in the timer layout: the row is the control, this shows its state. */
+        private val toggle: MaterialSwitch? = view.findViewById(R.id.history_timer_switch)
+        private var timer: HistoryItem.Timer? = null
+
         private val lead: ImageView = view.findViewById(R.id.history_lead)
         private val title: TextView = view.findViewById(R.id.history_entry_title)
         private val supporting: TextView = view.findViewById(R.id.history_entry_text)
         private val trailing: TextView = view.findViewById(R.id.history_entry_trailing)
 
+        init {
+            if (toggle != null) {
+                view.setOnClickListener {
+                    timer?.takeIf { !it.busy }?.let { onToggle(it.spec.idx, !it.spec.active) }
+                }
+                ViewCompat.setAccessibilityDelegate(view, object : AccessibilityDelegateCompat() {
+                    override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        val t = timer ?: return
+                        info.className = "android.widget.Switch"
+                        info.isCheckable = true
+                        info.isChecked = t.spec.active
+                        info.isEnabled = !t.busy
+                    }
+                })
+            }
+        }
+
         fun bind(item: HistoryItem) {
             val ctx = itemView.context
-            val row = describe(ctx, item)
+            timer = item as? HistoryItem.Timer
+            val row = describe(ctx, item, toggle != null)
+            if (toggle != null) {
+                val t = timer
+                toggle.isChecked = t?.spec?.active == true
+                toggle.isEnabled = t?.busy != true
+                itemView.isEnabled = t?.busy != true
+            }
             title.text = row.title
             setOrHide(supporting, row.supporting)
             setOrHide(trailing, row.trailing)
@@ -119,6 +164,7 @@ class HistoryAdapter(private val locale: Locale) : ListAdapter<HistoryItem, Recy
     companion object {
         private const val TYPE_DAY = 0
         private const val TYPE_ENTRY = 1
+        private const val TYPE_TIMER = 2
         private const val INACTIVE_ALPHA = 0.38f
         private const val SEPARATOR = " · "
 
@@ -134,7 +180,7 @@ class HistoryAdapter(private val locale: Locale) : ListAdapter<HistoryItem, Recy
             }
         }
 
-        private fun describe(ctx: Context, item: HistoryItem): Row = when (item) {
+        private fun describe(ctx: Context, item: HistoryItem, switchShown: Boolean): Row = when (item) {
             is HistoryItem.Log -> {
                 val e = item.entry
                 val time = e.epochMillis?.let { DateFormat.getTimeFormat(ctx).format(Date(it)) } ?: e.rawDate.substringAfter(' ', "")
@@ -149,7 +195,7 @@ class HistoryAdapter(private val locale: Locale) : ListAdapter<HistoryItem, Recy
                 val supporting = buildList {
                     add(schedule.toString())
                     if (r.random) add(ctx.getString(R.string.timer_random))
-                    if (!r.active) add(ctx.getString(R.string.timer_inactive))
+                    if (!r.active && !switchShown) add(ctx.getString(R.string.timer_inactive))
                 }.joinToString(SEPARATOR)
                 Row(r.title.resolve(ctx), supporting, r.action.resolve(ctx), null, R.drawable.date_range_24px, !r.active)
             }

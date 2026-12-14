@@ -1086,4 +1086,6 @@
     <string name="timer_year_weekday">%1$s %2$s of %3$s every year</string>
     <string name="timer_random">Random</string>
     <string name="timer_inactive">Inactive</string>
+    <string name="timer_toggle_forbidden">Only admin users can change timers</string>
+    <string name="timer_toggle_failed">Could not change the timer</string>
 </resources>

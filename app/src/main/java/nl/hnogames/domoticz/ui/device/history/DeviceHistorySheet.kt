@@ -12,16 +12,21 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.tabs.TabLayout
+import nl.hnogames.domoticz.MainActivity
+import nl.hnogames.domoticz.PlanActivity
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.ui.device.KeySource
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 import nl.hnogames.domoticz.utils.ServerErrors
 import nl.hnogames.domoticz.utils.UsefulBits
+import nl.hnogames.domoticzapi.Domoticz
 
 /**
  * Bottom sheet with the log, timers and notifications of one device or scene: a tab for each, one list. A tab loads when it
@@ -74,7 +79,7 @@ class DeviceHistorySheet : BottomSheetDialogFragment() {
         subject = s
         val requested = requireArguments().getString(ARG_TAB)?.let { n -> HistoryTab.values().firstOrNull { it.name == n } } ?: s.tabs.first()
         model = ViewModelProvider(this)[DeviceHistoryViewModel::class.java]
-        model.start(s, requested)
+        model.start(s, requested, currentRights())
 
         val title = view.findViewById<TextView>(R.id.history_title)
         title.text = s.name
@@ -82,7 +87,7 @@ class DeviceHistorySheet : BottomSheetDialogFragment() {
         ViewCompat.setAccessibilityPaneTitle(view, s.name)
 
         val list = view.findViewById<RecyclerView>(R.id.history_list)
-        val adapter = HistoryAdapter(UsefulBits.getDisplayLocale(requireContext()))
+        val adapter = HistoryAdapter(UsefulBits.getDisplayLocale(requireContext()), model.canToggle) { idx, on -> model.toggleTimer(idx, on) }
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
         list.itemAnimator = null
@@ -106,6 +111,28 @@ class DeviceHistorySheet : BottomSheetDialogFragment() {
             view.announceForAccessibility(getString(R.string.history_loading))
         }
         model.view.observe(viewLifecycleOwner) { render(view, adapter, it) }
+        model.failures.observe(viewLifecycleOwner) { event -> event.take()?.let { showFailure(view, it) } }
+    }
+
+    /** The rights of the current user as the dashboard pages find them (the config of the page's activity); null when unknown. */
+    private fun currentRights(): Int? = runCatching {
+        val config = when (val a = activity) {
+            is MainActivity -> a.config
+            is PlanActivity -> a.config
+            else -> null
+        }
+        val user = StaticHelper.getDomoticz(requireContext()).getUserCredentials(Domoticz.Authentication.USERNAME)
+        TimerTogglePolicy.rightsOf(config, user)
+    }.getOrNull()
+
+    private fun showFailure(root: View, f: TimerFailure) {
+        val ctx = requireContext()
+        val text = when {
+            f.forbidden -> getString(R.string.timer_toggle_forbidden)
+            f.refusal != null -> ServerErrors.text(ctx, f.refusal)
+            else -> ServerErrors.message(ctx, f.error, getString(R.string.timer_toggle_failed))
+        }
+        Snackbar.make(root.findViewById(R.id.history_root), text.orEmpty(), Snackbar.LENGTH_LONG).show()
     }
 
     private fun render(root: View, adapter: HistoryAdapter, v: HistoryView) {
