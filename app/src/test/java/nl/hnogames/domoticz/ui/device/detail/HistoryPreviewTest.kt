@@ -8,6 +8,8 @@ import nl.hnogames.domoticz.ui.device.history.HistorySubject
 import nl.hnogames.domoticz.ui.device.history.LogEntry
 import nl.hnogames.domoticz.ui.device.history.LogFormatter
 import nl.hnogames.domoticz.ui.device.history.Outcome
+import nl.hnogames.domoticz.ui.device.history.TimerEdit
+import nl.hnogames.domoticz.ui.device.history.TimerEdits
 import nl.hnogames.domoticz.ui.device.history.TimerSpec
 import nl.hnogames.domoticzapi.Containers.NotificationInfo
 import nl.hnogames.domoticzapi.Containers.SwitchLogInfo
@@ -334,5 +336,64 @@ class HistoryPreviewTest {
         assertEquals(2, source.logCalls)
     }
 
+    // region timer edits
+
+    private fun timerRow(idx: Int, time: String) =
+        SwitchTimerInfo(JSONObject().put("idx", idx).put("Active", "true").put("Time", time).put("Type", 2).put("Days", 0x80).put("Cmd", 0))
+
+    private val bus = TimerEdits()
+    private val editStore = HistoryPreviewStore(source, { "srv" }, zone, bus)
+    private fun edit(server: String = "srv", owner: Int = model.key.idx, source: nl.hnogames.domoticz.ui.device.KeySource = model.key.source, idx: Int = 3, active: Boolean = false) =
+        TimerEdit(server, source, owner, idx, active)
+
+    private fun settledTimers(): PreviewState.Timers {
+        editStore.state(timersKey, subject)
+        source.timerCb!!(Outcome.Rows(listOf(timerRow(3, "07:00"), timerRow(4, "09:00"))))
+        return editStore.state(timersKey, subject) as PreviewState.Timers
+    }
+
+    @Test
+    fun anEditPatchesTheSettledTimersAndChangesTheNextTimer() {
+        val before = settledTimers()
+        val heard = ArrayList<PreviewState>()
+        editStore.setListener(this) { _, s -> heard.add(s) }
+        val nextBefore = HistoryPreviewLines.timers(before.specs, subject, clock, Locale.US).next
+        bus.publish(edit())
+        val after = editStore.state(timersKey, subject) as PreviewState.Timers
+        assertEquals(listOf(false, true), after.specs.map { it.active })
+        assertEquals(listOf<PreviewState>(after), heard)
+        assertNotEquals(nextBefore, HistoryPreviewLines.timers(after.specs, subject, clock, Locale.US).next)
+        // the same value again changes nothing
+        bus.publish(edit())
+        assertEquals(1, heard.size)
+    }
+
+    @Test
+    fun editsOfOtherServersDevicesOrUnsettledKeysAreIgnored() {
+        // unsettled: nothing to patch, and no request is made by the edit
+        bus.publish(edit())
+        assertEquals(0, source.timerCalls)
+        val before = settledTimers()
+        val heard = ArrayList<PreviewState>()
+        editStore.setListener(this) { _, s -> heard.add(s) }
+        bus.publish(edit(server = "other"))
+        bus.publish(edit(owner = model.key.idx + 1))
+        bus.publish(edit(source = nl.hnogames.domoticz.ui.device.KeySource.SCENE))
+        bus.publish(edit(idx = 99))
+        assertEquals(before, editStore.state(timersKey, subject))
+        assertTrue(heard.isEmpty())
+    }
+
+    @Test
+    fun closeUnsubscribes() {
+        settledTimers()
+        val heard = ArrayList<PreviewState>()
+        editStore.setListener(this) { _, s -> heard.add(s) }
+        editStore.close()
+        bus.publish(edit())
+        assertTrue(heard.isEmpty())
+    }
+
+    // endregion
     // endregion
 }

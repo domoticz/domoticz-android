@@ -15,6 +15,8 @@ import nl.hnogames.domoticz.ui.device.history.LogFormatter
 import nl.hnogames.domoticz.ui.device.history.NextFire
 import nl.hnogames.domoticz.ui.device.history.NextTimer
 import nl.hnogames.domoticz.ui.device.history.Outcome
+import nl.hnogames.domoticz.ui.device.history.TimerEdit
+import nl.hnogames.domoticz.ui.device.history.TimerEdits
 import nl.hnogames.domoticz.ui.device.history.TimerFormatter
 import nl.hnogames.domoticz.ui.device.history.TimerSpec
 import nl.hnogames.domoticzapi.Containers.SwitchLogInfo
@@ -124,12 +126,14 @@ class HistoryPreviewStore(
     private val source: HistorySource,
     private val serverKey: () -> String,
     private val zone: ZoneId,
+    edits: TimerEdits = TimerEdits.shared,
 ) {
     private val settled = HashMap<PreviewKey, PreviewState>()
     private val requested = HashSet<PreviewKey>()
     private val listeners = LinkedHashMap<Any, (PreviewKey, PreviewState) -> Unit>()
     private var starting = false
     private var closed = false
+    private val unsubscribe: () -> Unit = edits.subscribe { onEdit(it) }
 
     /** The number of requests made so far. */
     var requests = 0
@@ -166,7 +170,19 @@ class HistoryPreviewStore(
 
     fun close() {
         closed = true
+        unsubscribe()
         listeners.clear()
+    }
+
+    /** A timer of a settled Timers preview was enabled or disabled elsewhere (the History sheet): patch it and tell the views. */
+    private fun onEdit(edit: TimerEdit) {
+        if (closed || edit.serverKey != serverKey()) return
+        val key = PreviewKey(edit.serverKey, DeviceKey(edit.source, edit.ownerIdx), PreviewKind.TIMERS)
+        val state = settled[key] as? PreviewState.Timers ?: return
+        if (state.specs.none { it.idx == edit.timerIdx && it.active != edit.active }) return
+        val patched = PreviewState.Timers(state.specs.map { if (it.idx == edit.timerIdx) it.copy(active = edit.active) else it })
+        settled[key] = patched
+        listeners.values.toList().forEach { it(key, patched) }
     }
 
     private fun logState(rows: List<SwitchLogInfo>, subject: HistorySubject): PreviewState {
