@@ -174,9 +174,12 @@ class HistoryPreviewStore(
         listeners.clear()
     }
 
-    /** A timer of a settled Timers preview was enabled or disabled elsewhere (the History sheet): patch it and tell the views. */
+    /**
+     * A timer of a settled Timers preview was enabled or disabled elsewhere (the History sheet): patch it and tell the views.
+     * No check of the active server: the key embeds the edit's server, so a revert for a previous server still lands on its own entry.
+     */
     private fun onEdit(edit: TimerEdit) {
-        if (closed || edit.serverKey != serverKey()) return
+        if (closed) return
         val key = PreviewKey(edit.serverKey, DeviceKey(edit.source, edit.ownerIdx), PreviewKind.TIMERS)
         val state = settled[key] as? PreviewState.Timers ?: return
         if (state.specs.none { it.idx == edit.timerIdx && it.active != edit.active }) return

@@ -385,6 +385,19 @@ class HistoryPreviewTest {
     }
 
     @Test
+    fun aRevertForTheServerBeforeASwitchStillPatchesItsEntry() {
+        var server = "srv"
+        val store = HistoryPreviewStore(source, { server }, zone, bus)
+        store.state(timersKey, subject)
+        source.timerCb!!(Outcome.Rows(listOf(timerRow(3, "07:00"), timerRow(4, "09:00"))))
+        bus.publish(edit(active = false))
+        server = "other"
+        bus.publish(edit(active = true))
+        val state = store.state(timersKey, subject) as PreviewState.Timers
+        assertEquals(listOf(true, true), state.specs.map { it.active })
+    }
+
+    @Test
     fun closeUnsubscribes() {
         settledTimers()
         val heard = ArrayList<PreviewState>()

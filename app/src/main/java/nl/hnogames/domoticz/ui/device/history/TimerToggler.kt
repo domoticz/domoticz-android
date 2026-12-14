@@ -10,14 +10,14 @@ data class TimerFailure(val refusal: String?, val error: Exception?, val forbidd
 
 /**
  * Enables or disables the timers of [subject]: the row flips at once in [loader] (and is published on [edits]), and flips
- * back when the server refuses or fails. A timer with a request under way ignores further taps. Main thread only.
+ * back when the server refuses or fails. [serverKey] is read at each toggle (the server the request goes to). A timer with a request under way ignores further taps. Main thread only.
  * After [close] a late answer still rolls back and publishes the reverted value, but no UI callback runs.
  */
 class TimerToggler(
     private val loader: HistoryLoader,
     private val writer: TimerWriter,
     private val edits: TimerEdits,
-    private val serverKey: String,
+    private val serverKey: () -> String,
     private val subject: HistorySubject
 ) {
     private val waiting = LinkedHashSet<Int>()
@@ -41,7 +41,8 @@ class TimerToggler(
             waiting.remove(timerIdx)
             return
         }
-        publish(timerIdx, active)
+        val server = serverKey()
+        publish(server, timerIdx, active)
         changed()
         var answered = false
         writer.setActive(subject, timerIdx, active) { outcome ->
@@ -50,21 +51,21 @@ class TimerToggler(
             waiting.remove(timerIdx)
             when (outcome) {
                 WriteOutcome.Ok -> changed()
-                is WriteOutcome.Refused -> rollback(timerIdx, previous, TimerFailure(outcome.message.orEmpty(), null, false))
-                is WriteOutcome.Failed -> rollback(timerIdx, previous, TimerFailure(null, outcome.error, outcome.forbidden))
+                is WriteOutcome.Refused -> rollback(server, timerIdx, previous, TimerFailure(outcome.message.orEmpty(), null, false))
+                is WriteOutcome.Failed -> rollback(server, timerIdx, previous, TimerFailure(null, outcome.error, outcome.forbidden))
             }
         }
     }
 
-    private fun rollback(timerIdx: Int, previous: Boolean, failure: TimerFailure) {
+    private fun rollback(server: String, timerIdx: Int, previous: Boolean, failure: TimerFailure) {
         loader.setTimerActive(timerIdx, previous)
-        publish(timerIdx, previous)
+        publish(server, timerIdx, previous)
         changed()
         if (!closed) onFailure?.invoke(failure)
     }
 
-    private fun publish(timerIdx: Int, active: Boolean) =
-        edits.publish(TimerEdit(serverKey, subject.source, subject.idx, timerIdx, active))
+    private fun publish(server: String, timerIdx: Int, active: Boolean) =
+        edits.publish(TimerEdit(server, subject.source, subject.idx, timerIdx, active))
 
     private fun changed() {
         if (!closed) onPendingChanged?.invoke(pending)

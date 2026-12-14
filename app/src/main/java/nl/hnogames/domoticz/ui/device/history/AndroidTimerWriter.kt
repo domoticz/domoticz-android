@@ -35,7 +35,10 @@ class AndroidTimerWriter(private val app: Application) : TimerWriter {
         internal fun failedOf(error: Exception?): WriteOutcome =
             WriteOutcome.Failed(error, error is VolleyError && error.networkResponse?.statusCode == 403)
 
-        /** [outcome] when the server is still the one the request started on, else a failure. */
+        /**
+         * [outcome] when the server is still the one the request started on, else a failure. A late OK from a previous server
+         * is a failure on purpose: the sheet shows that server's timers and is stale.
+         */
         internal fun sameServer(started: String, now: String, outcome: WriteOutcome): WriteOutcome =
             if (started == now) outcome else WriteOutcome.Failed(IllegalStateException("The server changed during the request"))
     }

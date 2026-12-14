@@ -55,13 +55,20 @@ class DeviceHistoryViewModel(app: Application, private val handle: SavedStateHan
         l.setListener { tab, state -> if (tab == selected) shown.value = viewOf(tab, state) }
         loader = l
         canToggle = subject.timers && TimerTogglePolicy.allowed(rights)
-        val serverKey = runCatching { StaticHelper.getServerUtil(app).activeServer.serverUniqueId }.getOrNull().orEmpty()
+        val serverKey = { runCatching { StaticHelper.getServerUtil(app).activeServer.serverUniqueId }.getOrNull().orEmpty() }
         val t = TimerToggler(l, AndroidTimerWriter(app), TimerEdits.shared, serverKey, subject)
         t.onPendingChanged = {
             val tab = selected
             if (tab == HistoryTab.TIMERS) shown.value = viewOf(tab, l.state(tab))
         }
-        t.onFailure = { failed.value = OneShot(it) }
+        t.onFailure = {
+            failed.value = OneShot(it)
+            if (it.forbidden && canToggle) {
+                // not an admin after all: drop the switch, the row falls back to the non-admin layout
+                canToggle = false
+                selected?.let { tab -> shown.value = viewOf(tab, l.state(tab)) }
+            }
+        }
         toggler = t
         val saved = handle.get<String>(KEY_TAB)?.let { name -> HistoryTab.values().firstOrNull { it.name == name } }
         val first = saved?.takeIf { it in subject.tabs } ?: subject.initialTab(requested) ?: return

@@ -33,9 +33,18 @@ import java.util.TimeZone
  */
 class HistoryAdapter(
     private val locale: Locale,
-    private val canToggle: Boolean = false,
+    canToggle: Boolean = false,
     private val onToggle: (timerIdx: Int, active: Boolean) -> Unit = { _, _ -> }
 ) : ListAdapter<HistoryItem, RecyclerView.ViewHolder>(Diff) {
+
+    /** Whether a timer row has a switch; changing it rebuilds the rows. */
+    @get:android.annotation.SuppressLint("NotifyDataSetChanged") // the view types change, so every row is rebuilt
+    var canToggle: Boolean = canToggle
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyDataSetChanged()
+        }
 
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is HistoryItem.DayHeader -> TYPE_DAY
@@ -75,6 +84,7 @@ class HistoryAdapter(
         /** Only in the timer layout: the row is the control, this shows its state. */
         private val toggle: MaterialSwitch? = view.findViewById(R.id.history_timer_switch)
         private var timer: HistoryItem.Timer? = null
+        private var boundId: String? = null
 
         private val lead: ImageView = view.findViewById(R.id.history_lead)
         private val title: TextView = view.findViewById(R.id.history_entry_title)
@@ -102,10 +112,18 @@ class HistoryAdapter(
         fun bind(item: HistoryItem) {
             val ctx = itemView.context
             timer = item as? HistoryItem.Timer
+            val previousId = boundId
+            boundId = item.id
             val row = describe(ctx, item, toggle != null)
             if (toggle != null) {
                 val t = timer
+                val recycled = previousId != item.id
                 toggle.isChecked = t?.spec?.active == true
+                // another row in a recycled holder must not animate the thumb
+                if (recycled) toggle.jumpDrawablesToCurrentState()
+                ViewCompat.setStateDescription(
+                    itemView, ctx.getString(if (t?.spec?.active == true) R.string.button_state_on else R.string.button_state_off)
+                )
                 toggle.isEnabled = t?.busy != true
                 itemView.isEnabled = t?.busy != true
             }

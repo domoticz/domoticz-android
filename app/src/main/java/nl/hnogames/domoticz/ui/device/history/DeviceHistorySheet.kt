@@ -147,6 +147,7 @@ class DeviceHistorySheet : BottomSheetDialogFragment() {
         if (content.height > content.minimumHeight) content.minimumHeight = content.height
         val tabChanged = shownTab != null && shownTab != v.tab
         shownTab = v.tab
+        adapter.canToggle = model.canToggle
         adapter.submitList(items) { if (tabChanged) list.scrollToPosition(0) }
         list.visibility = if (v.state is TabState.Ready) View.VISIBLE else View.GONE
         loading.visibility = if (v.state == TabState.Loading || v.state == TabState.Idle) View.VISIBLE else View.GONE

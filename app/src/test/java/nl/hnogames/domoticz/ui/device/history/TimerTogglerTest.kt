@@ -43,7 +43,8 @@ class TimerTogglerTest {
     private val published = ArrayList<TimerEdit>()
     private val failures = ArrayList<TimerFailure>()
     private val pendingSeen = ArrayList<Set<Int>>()
-    private val toggler = TimerToggler(loader, writer, edits, "srv", subject).also {
+    private var server = "srv"
+    private val toggler = TimerToggler(loader, writer, edits, { server }, subject).also {
         edits.subscribe { e -> published.add(e) }
         it.onFailure = { f -> failures.add(f) }
         it.onPendingChanged = { p -> pendingSeen.add(p) }
@@ -61,6 +62,19 @@ class TimerTogglerTest {
         assertEquals(setOf(3), toggler.pending)
         assertEquals(listOf(Triple(3, false, writer.calls[0].third)), writer.calls)
         assertEquals(listOf(edit(3, false)), published)
+    }
+
+    @Test
+    fun theServerIsReadAtEachToggleAndUsedForItsRollback() {
+        server = "a"
+        toggler.toggle(3, false)
+        server = "b"
+        toggler.toggle(4, true)
+        writer.calls[0].third(WriteOutcome.Refused("no"))
+        assertEquals(
+            listOf(TimerEdit("a", KeySource.DEVICE, 7, 3, false), TimerEdit("b", KeySource.DEVICE, 7, 4, true), TimerEdit("a", KeySource.DEVICE, 7, 3, true)),
+            published
+        )
     }
 
     @Test
