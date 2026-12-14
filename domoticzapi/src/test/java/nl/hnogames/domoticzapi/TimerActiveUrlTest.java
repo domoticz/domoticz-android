@@ -2,6 +2,7 @@ package nl.hnogames.domoticzapi;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
@@ -42,5 +43,14 @@ public class TimerActiveUrlTest {
         assertEquals(4, codes.size());
         assertNotEquals(DomoticzValues.Json.Url.Request.SWITCHTIMER, Domoticz.timerActiveRequest(false, true));
         assertNotEquals(DomoticzValues.Json.Url.Request.SCENETIMER, Domoticz.timerActiveRequest(true, true));
+    }
+
+    @Test
+    public void eachCodeMapsToItsPath() {
+        assertEquals(BASE + "enabletimer&idx=", DomoticzUrls.timerActivePath(DomoticzValues.Json.Url.Request.ENABLE_TIMER));
+        assertEquals(BASE + "disabletimer&idx=", DomoticzUrls.timerActivePath(DomoticzValues.Json.Url.Request.DISABLE_TIMER));
+        assertEquals(BASE + "enablescenetimer&idx=", DomoticzUrls.timerActivePath(DomoticzValues.Json.Url.Request.ENABLE_SCENE_TIMER));
+        assertEquals(BASE + "disablescenetimer&idx=", DomoticzUrls.timerActivePath(DomoticzValues.Json.Url.Request.DISABLE_SCENE_TIMER));
+        assertNull(DomoticzUrls.timerActivePath(DomoticzValues.Json.Url.Request.SWITCHTIMER));
     }
 }

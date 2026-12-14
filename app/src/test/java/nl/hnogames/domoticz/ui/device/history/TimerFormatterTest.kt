@@ -61,6 +61,9 @@ class TimerFormatterTest {
             UiText.Join(listOf(UiText.Res(R.string.even_week_numbers), UiText.Raw("Mon")), " "),
             row(spec(type = 9, days = 0x01)).schedule
         )
+        // no days selected: the label alone, without a trailing space
+        assertEquals(UiText.Res(R.string.odd_week_numbers), row(spec(type = 8, days = 0)).schedule)
+        assertEquals(UiText.Res(R.string.even_week_numbers), row(spec(type = 9, days = 0)).schedule)
         assertEquals(UiText.Res(R.string.notapplicable), UiText.Res(TimerTypes.label(99)))
         assertEquals(UiText.Res(R.string.timer_fixed), UiText.Res(TimerTypes.label(5)))
     }

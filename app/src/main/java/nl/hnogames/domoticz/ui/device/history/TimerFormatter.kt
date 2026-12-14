@@ -176,7 +176,9 @@ object TimerFormatter {
         }
         return when (t.type) {
             TimerTypes.ODD_DAYS, TimerTypes.EVEN_DAYS -> UiText.Res(TimerTypes.label(t.type))
-            TimerTypes.ODD_WEEKS, TimerTypes.EVEN_WEEKS -> UiText.Join(listOf(UiText.Res(TimerTypes.label(t.type)), days(t.days, locale)), " ")
+            TimerTypes.ODD_WEEKS, TimerTypes.EVEN_WEEKS ->
+                if (t.days == 0) UiText.Res(TimerTypes.label(t.type))
+                else UiText.Join(listOf(UiText.Res(TimerTypes.label(t.type)), days(t.days, locale)), " ")
             TimerTypes.MONTHLY -> UiText.Res(R.string.timer_month_day, t.mDay)
             TimerTypes.MONTHLY_WEEKDAY -> UiText.Res(R.string.timer_month_weekday, occurrence(t.occurrence), dayNames(t.days, locale))
             TimerTypes.YEARLY -> UiText.Res(R.string.timer_year_day, monthDay(t, locale, dayMonth))

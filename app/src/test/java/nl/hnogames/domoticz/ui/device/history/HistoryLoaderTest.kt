@@ -235,6 +235,30 @@ class HistoryLoaderTest {
     }
 
     @Test
+    fun setTimerActiveIsNullWhenClosed() {
+        loader.load(HistoryTab.TIMERS)
+        source.timerCb!!(Outcome.Rows(listOf(timerRow(3, true))))
+        val before = loader.state(HistoryTab.TIMERS)
+        loader.close()
+        assertNull(loader.setTimerActive(3, false))
+        assertEquals(before, loader.state(HistoryTab.TIMERS))
+    }
+
+    @Test
+    fun setTimerActiveIsNullForEmptyAndErrorTabs() {
+        loader.load(HistoryTab.TIMERS)
+        source.timerCb!!(Outcome.Empty)
+        assertNull(loader.setTimerActive(3, false))
+        assertEquals(TabState.Empty, loader.state(HistoryTab.TIMERS))
+        val failing = FakeSource()
+        val l2 = HistoryLoader(subject, failing, clock, zone, Locale.US) { null }
+        l2.load(HistoryTab.TIMERS)
+        failing.timerCb!!(Outcome.Failed(java.io.IOException("x")))
+        assertNull(l2.setTimerActive(3, false))
+        assertEquals(TabState.Error(), l2.state(HistoryTab.TIMERS))
+    }
+
+    @Test
     fun staleResultAfterRetryIsIgnored() {
         loader.load(HistoryTab.LOG)
         val first = source.logCb!!

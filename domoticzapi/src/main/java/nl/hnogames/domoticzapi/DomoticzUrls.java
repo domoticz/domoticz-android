@@ -305,6 +305,22 @@ public class DomoticzUrls {
         }
     }
 
+    /** The path (ending in "idx=") of one of the four enable/disable timer request codes; null for any other code. */
+    static String timerActivePath(int request) {
+        switch (request) {
+            case DomoticzValues.Json.Url.Request.ENABLE_TIMER:
+                return DomoticzValues.Url.Category.ENABLE_TIMER;
+            case DomoticzValues.Json.Url.Request.DISABLE_TIMER:
+                return DomoticzValues.Url.Category.DISABLE_TIMER;
+            case DomoticzValues.Json.Url.Request.ENABLE_SCENE_TIMER:
+                return DomoticzValues.Url.Category.ENABLE_SCENE_TIMER;
+            case DomoticzValues.Json.Url.Request.DISABLE_SCENE_TIMER:
+                return DomoticzValues.Url.Category.DISABLE_SCENE_TIMER;
+            default:
+                return null;
+        }
+    }
+
     public String getJsonGetUrl(int jsonGetUrl) {
         String url;
         switch (jsonGetUrl) {
@@ -400,19 +416,10 @@ public class DomoticzUrls {
                 break;
 
             case DomoticzValues.Json.Url.Request.ENABLE_TIMER:
-                url = DomoticzValues.Url.Category.ENABLE_TIMER;
-                break;
-
             case DomoticzValues.Json.Url.Request.DISABLE_TIMER:
-                url = DomoticzValues.Url.Category.DISABLE_TIMER;
-                break;
-
             case DomoticzValues.Json.Url.Request.ENABLE_SCENE_TIMER:
-                url = DomoticzValues.Url.Category.ENABLE_SCENE_TIMER;
-                break;
-
             case DomoticzValues.Json.Url.Request.DISABLE_SCENE_TIMER:
-                url = DomoticzValues.Url.Category.DISABLE_SCENE_TIMER;
+                url = timerActivePath(jsonGetUrl);
                 break;
 
             case DomoticzValues.Json.Url.Request.SETSECURITY:
