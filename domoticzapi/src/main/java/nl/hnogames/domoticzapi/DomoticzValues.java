@@ -287,6 +287,10 @@ public class DomoticzValues {
                 int TEMPGRAPHS = 52;
                 int SCENETIMER = 53;
                 int ENERGY_DASHBOARD = 54;
+                int ENABLE_TIMER = 55;
+                int DISABLE_TIMER = 56;
+                int ENABLE_SCENE_TIMER = 57;
+                int DISABLE_SCENE_TIMER = 58;
             }
 
             @SuppressWarnings("SpellCheckingInspection")
@@ -407,6 +411,10 @@ public class DomoticzValues {
             String TEXTLOG = "/json.htm?type=command&param=gettextlog&idx=";
             String SCENELOG = "/json.htm?type=command&param=getscenelog&idx=";
             String SWITCHTIMER = "/json.htm?type=command&param=gettimers&idx=";
+            String ENABLE_TIMER = "/json.htm?type=command&param=enabletimer&idx=";
+            String DISABLE_TIMER = "/json.htm?type=command&param=disabletimer&idx=";
+            String ENABLE_SCENE_TIMER = "/json.htm?type=command&param=enablescenetimer&idx=";
+            String DISABLE_SCENE_TIMER = "/json.htm?type=command&param=disablescenetimer&idx=";
             String SCENETIMER = "/json.htm?type=command&param=getscenetimers&idx=";
         }
 

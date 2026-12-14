@@ -399,6 +399,22 @@ public class DomoticzUrls {
                 url = DomoticzValues.Url.Category.SCENETIMER;
                 break;
 
+            case DomoticzValues.Json.Url.Request.ENABLE_TIMER:
+                url = DomoticzValues.Url.Category.ENABLE_TIMER;
+                break;
+
+            case DomoticzValues.Json.Url.Request.DISABLE_TIMER:
+                url = DomoticzValues.Url.Category.DISABLE_TIMER;
+                break;
+
+            case DomoticzValues.Json.Url.Request.ENABLE_SCENE_TIMER:
+                url = DomoticzValues.Url.Category.ENABLE_SCENE_TIMER;
+                break;
+
+            case DomoticzValues.Json.Url.Request.DISABLE_SCENE_TIMER:
+                url = DomoticzValues.Url.Category.DISABLE_SCENE_TIMER;
+                break;
+
             case DomoticzValues.Json.Url.Request.SETSECURITY:
                 url = DomoticzValues.Url.System.SETSECURITY;
                 break;

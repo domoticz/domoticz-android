@@ -575,6 +575,20 @@ public class Domoticz {
         GetResultRequest(parser, url, true);
     }
 
+    /** The Json.Url.Request code of the command that sets a switch or scene timer active or inactive. */
+    static int timerActiveRequest(boolean scene, boolean active) {
+        if (scene) {
+            return active ? DomoticzValues.Json.Url.Request.ENABLE_SCENE_TIMER : DomoticzValues.Json.Url.Request.DISABLE_SCENE_TIMER;
+        }
+        return active ? DomoticzValues.Json.Url.Request.ENABLE_TIMER : DomoticzValues.Json.Url.Request.DISABLE_TIMER;
+    }
+
+    public void setTimerActive(int timerIdx, boolean scene, boolean active, setCommandReceiver receiver) {
+        setCommandParser parser = new setCommandParser(receiver);
+        String url = mDomoticzUrls.constructGetUrl(timerActiveRequest(scene, active)) + timerIdx;
+        GetRequest(parser, url, true);
+    }
+
     public void getNotifications(int idx, NotificationReceiver notificationReceiver) {
         NotificationsParser parser = new NotificationsParser(notificationReceiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.NOTIFICATIONS) + idx;
