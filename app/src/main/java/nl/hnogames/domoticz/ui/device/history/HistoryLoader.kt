@@ -34,7 +34,8 @@ sealed interface HistoryItem {
         override val id: String get() = "log:$key"
     }
 
-    data class Timer(val row: TimerRow, val spec: TimerSpec) : HistoryItem {
+    /** [busy]: a request to flip the active state of the timer is under way. */
+    data class Timer(val row: TimerRow, val spec: TimerSpec, val busy: Boolean = false) : HistoryItem {
         override val id: String get() = "timer:${spec.idx}"
     }
 
@@ -118,6 +119,22 @@ class HistoryLoader(
     /** Loads [tab] again, but only after an error. */
     fun retry(tab: HistoryTab) {
         if (state(tab) is TabState.Error) load(tab)
+    }
+
+    /**
+     * Sets the active state of the timer with server idx [timerIdx] in the Ready timers tab and notifies the listener.
+     * Returns the previous value, or null when the tab is not Ready or has no such row (nothing changes then).
+     */
+    fun setTimerActive(timerIdx: Int, active: Boolean): Boolean? {
+        if (closed) return null
+        val ready = state(HistoryTab.TIMERS) as? TabState.Ready ?: return null
+        val at = ready.items.indexOfFirst { it is HistoryItem.Timer && it.spec.idx == timerIdx }
+        if (at < 0) return null
+        val old = ready.items[at] as HistoryItem.Timer
+        val items = ready.items.toMutableList()
+        items[at] = old.copy(row = old.row.copy(active = active), spec = old.spec.copy(active = active))
+        set(HistoryTab.TIMERS, TabState.Ready(items))
+        return old.spec.active
     }
 
     fun close() {

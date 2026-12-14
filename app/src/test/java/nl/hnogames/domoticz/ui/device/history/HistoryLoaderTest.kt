@@ -8,6 +8,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Clock
@@ -193,6 +194,44 @@ class HistoryLoaderTest {
         val ids = (loader.state(HistoryTab.LOG) as TabState.Ready).items.map { it.id }
         assertTrue(ids[0].startsWith("day:"))
         assertEquals(listOf("log:5", "log:5#2"), ids.drop(1))
+    }
+
+    private fun timerRow(idx: Int, active: Boolean) =
+        SwitchTimerInfo(JSONObject().put("idx", idx).put("Active", active.toString()).put("Time", "07:30").put("Type", 2).put("Days", 0x80).put("Cmd", 0))
+
+    @Test
+    fun setTimerActiveFlipsTheRowAndNotifies() {
+        loader.load(HistoryTab.TIMERS)
+        source.timerCb!!(Outcome.Rows(listOf(timerRow(3, true), timerRow(4, false))))
+        val seen = ArrayList<TabState>()
+        loader.setListener { tab, s -> if (tab == HistoryTab.TIMERS) seen.add(s) }
+        assertEquals(true, loader.setTimerActive(3, false))
+        assertEquals(1, seen.size)
+        val items = (loader.state(HistoryTab.TIMERS) as TabState.Ready).items.map { it as HistoryItem.Timer }
+        assertEquals(listOf("timer:3", "timer:4"), items.map { it.id })
+        assertEquals(false, items[0].spec.active)
+        assertEquals(false, items[0].row.active)
+        assertEquals(false, items[0].busy)
+        assertEquals(false, items[1].spec.active)
+        assertEquals(false, loader.setTimerActive(4, true))
+        val again = (loader.state(HistoryTab.TIMERS) as TabState.Ready).items.map { it as HistoryItem.Timer }
+        assertEquals(true, again[1].spec.active)
+        assertEquals(true, again[1].row.active)
+        assertEquals(false, again[0].spec.active)
+    }
+
+    @Test
+    fun setTimerActiveNeedsAReadyTabAndAKnownRow() {
+        assertNull(loader.setTimerActive(3, false))
+        loader.load(HistoryTab.TIMERS)
+        assertNull(loader.setTimerActive(3, false))
+        source.timerCb!!(Outcome.Rows(listOf(timerRow(3, true))))
+        val before = loader.state(HistoryTab.TIMERS)
+        var calls = 0
+        loader.setListener { _, _ -> calls++ }
+        assertNull(loader.setTimerActive(99, false))
+        assertEquals(0, calls)
+        assertEquals(before, loader.state(HistoryTab.TIMERS))
     }
 
     @Test
