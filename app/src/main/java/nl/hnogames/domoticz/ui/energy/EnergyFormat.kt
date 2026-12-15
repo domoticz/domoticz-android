@@ -6,11 +6,12 @@ import java.util.Locale
 /** Locale aware display strings for the energy screen. */
 class EnergyFormat(private val locale: Locale) {
     private fun number(v: Double, decimals: Int): String {
+        if (!v.isFinite()) return "–"
         val f = NumberFormat.getNumberInstance(locale)
         f.minimumFractionDigits = decimals
         f.maximumFractionDigits = decimals
         f.isGroupingUsed = true
-        val rounded = java.math.BigDecimal(v).setScale(decimals, java.math.RoundingMode.HALF_EVEN)
+        val rounded = java.math.BigDecimal.valueOf(v).setScale(decimals, java.math.RoundingMode.HALF_EVEN)
         return f.format(if (rounded.signum() == 0) 0.0 else v)
     }
 

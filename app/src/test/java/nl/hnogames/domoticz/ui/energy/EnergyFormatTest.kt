@@ -51,4 +51,12 @@ class EnergyFormatTest {
         assertEquals("99%", en.percent(99.0))
         assertEquals("99%", de.percent(99.0))
     }
+
+    @Test
+    fun nonFiniteDoesNotThrow() {
+        assertEquals("– kWh", en.kwh(Double.NaN))
+        assertEquals("– kW", en.power(Double.POSITIVE_INFINITY))
+        assertEquals("– kW", en.power(Double.NaN))
+        assertEquals("– kW", en.power(Double.NEGATIVE_INFINITY))
+    }
 }

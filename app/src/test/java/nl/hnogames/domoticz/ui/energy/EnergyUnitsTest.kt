@@ -63,4 +63,15 @@ class EnergyUnitsTest {
         val l = p("50 Liter")!!
         assertEquals(l, EnergyUnits.liters(l, true))
     }
+
+    @Test
+    fun hugeValuesAreRejectedOrHandled() {
+        assertNull(EnergyUnits.parse("9".repeat(400) + " Watt"))
+        assertNull(EnergyUnits.parse("9".repeat(400)))
+        val big = Quantity(1e306, EnergyUnit.KW)
+        assertNull(EnergyUnits.watts(big))
+        assertNull(EnergyUnits.kwh(Quantity(Double.POSITIVE_INFINITY, EnergyUnit.KWH)))
+        val m3 = Quantity(1e306, EnergyUnit.M3)
+        assertEquals(m3, EnergyUnits.liters(m3, true))
+    }
 }

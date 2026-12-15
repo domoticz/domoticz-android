@@ -24,6 +24,7 @@ object EnergyUnits {
     fun parse(text: String?): Quantity? {
         val m = PATTERN.matchEntire(text?.trim().orEmpty()) ?: return null
         val value = m.groupValues[1].toDoubleOrNull() ?: return null
+        if (!value.isFinite()) return null
         val unitText = m.groupValues[2]
         val unit = if (unitText.isEmpty()) EnergyUnit.NONE
         else UNITS[unitText.lowercase(java.util.Locale.ROOT)] ?: return null
@@ -35,16 +36,19 @@ object EnergyUnits {
         EnergyUnit.W -> q.value
         EnergyUnit.KW -> q.value * 1000.0
         else -> null
-    }
+    }?.takeIf { it.isFinite() }
 
     /** kWh; a unitless counter is taken as kWh. Null for other units. */
     fun kwh(q: Quantity?): Double? = when (q?.unit) {
         EnergyUnit.KWH, EnergyUnit.NONE -> q.value
         EnergyUnit.WH -> q.value / 1000.0
         else -> null
-    }
+    }?.takeIf { it.isFinite() }
 
-    /** With [convertM3ToLiter] a m3 quantity becomes liters; everything else is returned unchanged. */
-    fun liters(q: Quantity, convertM3ToLiter: Boolean): Quantity =
-        if (convertM3ToLiter && q.unit == EnergyUnit.M3) Quantity(q.value * 1000.0, EnergyUnit.LITER) else q
+    /** With [convertM3ToLiter] a m3 quantity becomes liters; everything else (including an overflowing conversion) is returned unchanged. */
+    fun liters(q: Quantity, convertM3ToLiter: Boolean): Quantity {
+        if (!convertM3ToLiter || q.unit != EnergyUnit.M3) return q
+        val l = q.value * 1000.0
+        return if (l.isFinite()) Quantity(l, EnergyUnit.LITER) else q
+    }
 }
