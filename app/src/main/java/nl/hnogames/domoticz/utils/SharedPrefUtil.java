@@ -957,7 +957,7 @@ public class SharedPrefUtil {
         editor.putStringSet(PREF_NAVIGATION_ITEMS, selections).apply();
     }
 
-    public String[] getNavigationIcons() {
+    public int[] getNavigationIcons() {
         if (!prefs.contains(PREF_NAVIGATION_ITEMS)) setNavigationDefaults();
         TypedArray icons = mContext.getResources().obtainTypedArray(R.array.drawer_icons);
         String[] allNames = mContext.getResources().getStringArray(R.array.drawer_actions);
@@ -966,12 +966,15 @@ public class SharedPrefUtil {
         try {
             if (selections == null)
                 return null;
-            List<String> result = new ArrayList<>();
+            List<Integer> result = new ArrayList<>();
             for (int i = 0; i < allNames.length && i < icons.length(); i++) {
                 if (selections.contains(allNames[i]))
-                    result.add(icons.getString(i));
+                    result.add(icons.getResourceId(i, 0));
             }
-            return result.toArray(new String[0]);
+            int[] ids = new int[result.size()];
+            for (int i = 0; i < ids.length; i++)
+                ids[i] = result.get(i);
+            return ids;
         } finally {
             icons.recycle();
         }

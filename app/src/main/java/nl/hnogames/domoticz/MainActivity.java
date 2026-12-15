@@ -25,11 +25,13 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.widget.SearchView;
 import androidx.appcompat.widget.Toolbar;
 import androidx.biometric.BiometricPrompt;
+import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.core.graphics.Insets;
+import androidx.core.view.GravityCompat;
 import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.work.OneTimeWorkRequest;
@@ -38,17 +40,8 @@ import androidx.work.WorkManager;
 import com.google.android.gms.analytics.HitBuilders;
 import com.google.android.gms.analytics.Tracker;
 import com.google.android.material.appbar.CollapsingToolbarLayout;
+import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.snackbar.Snackbar;
-import com.mikepenz.google_material_typeface_library.GoogleMaterial;
-import com.mikepenz.materialdrawer.AccountHeader;
-import com.mikepenz.materialdrawer.AccountHeaderBuilder;
-import com.mikepenz.materialdrawer.Drawer;
-import com.mikepenz.materialdrawer.DrawerBuilder;
-import com.mikepenz.materialdrawer.model.DividerDrawerItem;
-import com.mikepenz.materialdrawer.model.PrimaryDrawerItem;
-import com.mikepenz.materialdrawer.model.ProfileDrawerItem;
-import com.mikepenz.materialdrawer.model.SecondaryDrawerItem;
-import com.mikepenz.materialdrawer.model.interfaces.IDrawerItem;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -79,6 +72,15 @@ import nl.hnogames.domoticz.speech.SpeechSheet;
 import nl.hnogames.domoticz.speech.SwitchExecutor;
 import nl.hnogames.domoticz.service.WifiReceiver;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
+import nl.hnogames.domoticz.navigation.DrawerAccounts;
+import nl.hnogames.domoticz.navigation.DrawerDestinations;
+import nl.hnogames.domoticz.navigation.NavCaps;
+import nl.hnogames.domoticz.navigation.NavDrawer;
+import nl.hnogames.domoticz.navigation.NavEntry;
+import nl.hnogames.domoticz.navigation.ConfigUser;
+import nl.hnogames.domoticz.navigation.ServerRow;
+import nl.hnogames.domoticz.navigation.UserClick;
+import nl.hnogames.domoticz.navigation.UserRow;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.utils.GCMUtils;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
@@ -120,8 +122,11 @@ public class MainActivity extends AppCompatAssistActivity {
     private Timer cameraRefreshTimer = null;
     private Timer autoRefreshTimer = null;
     private Fragment latestFragment = null;
-    private Drawer drawer;
-    private AccountHeader accountHeader;
+    private DrawerLayout drawerLayout;
+    private ActionBarDrawerToggle drawerToggle;
+    private NavDrawer navDrawer;
+    // Config the drawer was last rendered with (users of the active server)
+    private ConfigInfo drawerConfig;
     // System bar + cutout insets from the last dispatch (null until the first one arrives)
     private Insets lastBarInsets;
     // Fragment whose own bottom bar already extends under the navigation bar (MainPager, TemperatureMainPager)
@@ -161,6 +166,7 @@ public class MainActivity extends AppCompatAssistActivity {
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         toolbarLayout = findViewById(R.id.collapsingToolbar);
+        setupNavigationDrawer();
 
         TypedValue typedValue = new TypedValue();
         getTheme().resolveAttribute(R.attr.toolbarTextColor, typedValue, true);
@@ -199,14 +205,13 @@ public class MainActivity extends AppCompatAssistActivity {
 
     /**
      * MainActivity layout: CoordinatorLayout with a collapsing AppBarLayout (handles the top inset itself),
-     * a FrameLayout (R.id.main) holding the fragments, which scroll themselves, a FAB anchored to the app bar, plus the materialdrawer.
+     * a FrameLayout (R.id.main) holding the fragments, which scroll themselves, a FAB anchored to the app bar, plus the navigation drawer (DrawerLayout with a NavigationView).
      * <ul>
      * <li>Content gets the left/right cutout inset; the bottom inset is applied exactly once: by the list
      * (see {@link InsetsUtil#padBottomForHostedList}) when the fragment has no bottom bar, otherwise by the fragment's BottomNavigationView
      * (see {@link #setBottomBarOwner}).</li>
      * <li>The toolbar gets the side inset as well (its parent CollapsingToolbarLayout consumes insets).</li>
-     * <li>The drawer header and list get the real status bar / navigation bar insets instead of the
-     * library's fixed status bar height.</li>
+     * <li>The NavigationView gets the side cutout and navigation bar insets as padding (see {@link #applyDrawerInsets}).</li>
      * </ul>
      */
     @Override
@@ -366,44 +371,23 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     /**
-     * materialdrawer 6.1.2 pads its header with a fixed status bar height and ignores the navigation bar.
-     * Replace that with the measured insets (taller with a cutout, nothing under the gesture bar).
+     * The NavigationView handles the status bar inset itself (top of its menu); the side cutout and the
+     * navigation bar inset are added here as padding on the NavigationView, so its container colour
+     * still fills the area behind the system bars.
      */
     private void applyDrawerInsets() {
-        if (lastBarInsets == null || drawer == null) return;
-        if (accountHeader != null && accountHeader.getView() != null) {
-            View header = accountHeader.getView();
-            View guide = header.findViewById(com.mikepenz.materialdrawer.R.id.material_drawer_statusbar_guideline);
-            View inner = header.findViewById(com.mikepenz.materialdrawer.R.id.material_drawer_account_header);
-            if (guide != null && inner != null
-                    && guide.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
-                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams glp =
-                        (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) guide.getLayoutParams();
-                int delta = lastBarInsets.top - glp.guideBegin;
-                if (delta != 0) {
-                    glp.guideBegin = lastBarInsets.top;
-                    guide.setLayoutParams(glp);
-                    ViewGroup.LayoutParams ilp = inner.getLayoutParams();
-                    ilp.height += delta;
-                    inner.setLayoutParams(ilp);
-                }
-            }
-        }
-        RecyclerView list = drawer.getRecyclerView();
-        View footer = drawer.getStickyFooter();
-        if (footer != null) {
-            padBottomOnce(footer, lastBarInsets.bottom);
-        } else if (list != null) {
-            list.setClipToPadding(false);
-            padBottomOnce(list, lastBarInsets.bottom);
-        }
-    }
-
-    private static void padBottomOnce(View v, int inset) {
-        Object base = v.getTag(R.id.tag_insets_initial);
-        int baseBottom = base instanceof Integer ? (Integer) base : v.getPaddingBottom();
-        v.setTag(R.id.tag_insets_initial, baseBottom);
-        v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), baseBottom + inset);
+        if (lastBarInsets == null) return;
+        NavigationView navView = findViewById(R.id.nav_view);
+        if (navView == null) return;
+        boolean rtl = ViewCompat.getLayoutDirection(navView) == ViewCompat.LAYOUT_DIRECTION_RTL;
+        Object base = navView.getTag(R.id.tag_insets_initial);
+        int[] initial = base instanceof int[] ? (int[]) base
+                : new int[]{navView.getPaddingLeft(), navView.getPaddingRight(), navView.getPaddingBottom()};
+        navView.setTag(R.id.tag_insets_initial, initial);
+        // the drawer sits at the start edge: only that side meets a cutout
+        int left = rtl ? initial[0] : initial[0] + lastBarInsets.left;
+        int right = rtl ? initial[1] + lastBarInsets.right : initial[1];
+        navView.setPadding(left, navView.getPaddingTop(), right, initial[2] + lastBarInsets.bottom);
     }
 
     @Override
@@ -949,6 +933,8 @@ public class MainActivity extends AppCompatAssistActivity {
 
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        if (drawerToggle != null)
+            drawerToggle.onConfigurationChanged(newConfig);
         Fragment f = latestFragment;
         if ((f instanceof DomoticzDashboardFragment)) {
             ((DomoticzDashboardFragment) f).setGridViewLayout();
@@ -962,6 +948,8 @@ public class MainActivity extends AppCompatAssistActivity {
         try {
             FragmentTransaction tx = getSupportFragmentManager().beginTransaction();
             latestFragment = Fragment.instantiate(MainActivity.this, fragment);
+            if (navDrawer != null)
+                navDrawer.setSelected(fragment);
             tx.replace(R.id.main, latestFragment);
             tx.commitAllowingStateLoss();
             com.google.android.material.appbar.AppBarLayout appBar = findViewById(R.id.appBar);
@@ -1078,205 +1066,175 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
 
-    public void drawNavigationMenu(final ConfigInfo mConfig) {
-        ConfigInfo config = mConfig;
-        List<String> allUsers = new ArrayList<>();
+    /** Builds the navigation drawer once; {@link #drawNavigationMenu} only re-renders it. */
+    private void setupNavigationDrawer() {
+        drawerLayout = findViewById(R.id.drawer_layout);
+        NavigationView navView = findViewById(R.id.nav_view);
+        drawerToggle = new ActionBarDrawerToggle(this, drawerLayout, toolbar, R.string.drawer_open, R.string.drawer_close);
+        drawerLayout.addDrawerListener(drawerToggle);
+        drawerToggle.syncState();
+        drawerToggle.onConfigurationChanged(getResources().getConfiguration());
+        navDrawer = new NavDrawer(navView, () -> {
+            drawerLayout.closeDrawer(GravityCompat.START);
+            return kotlin.Unit.INSTANCE;
+        }, new NavDrawer.Listener() {
+            @Override
+            public void onDestination(String fragment) {
+                if (searchViewAction != null) {
+                    searchViewAction.setQuery("", false);
+                    searchViewAction.clearFocus();
+                }
+                changeFragment(fragment, true);
+                stopCameraTimer();
+            }
 
-        if (config == null)
-            config = StaticHelper.getServerUtil(this).getActiveServer().getConfigInfo(this);
+            @Override
+            public void onSettings() {
+                if (searchViewAction != null) {
+                    searchViewAction.setQuery("", false);
+                    searchViewAction.clearFocus();
+                }
+                OpenSettings();
+            }
 
-        ProfileDrawerItem loggedinAccount = new ProfileDrawerItem()
-                .withName("Logged in")
-                .withEmail(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.USERNAME))
-                .withIcon(R.mipmap.ic_launcher);
-        allUsers.add(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.USERNAME));
-
-        TypedValue typedValue = new TypedValue();
-        Resources.Theme theme = getTheme();
-        theme.resolveAttribute(R.attr.graphTextColor, typedValue, true);
-
-        // Create the AccountHeader
-        final ConfigInfo finalConfig = config;
-        AccountHeader headerResult = accountHeader = new AccountHeaderBuilder()
-                .withActivity(this)
-                .addProfiles(loggedinAccount)
-                .withTextColor(typedValue.data)
-                .withOnlyMainProfileImageVisible(true)
-                .withOnAccountHeaderListener((view, profile, current) -> {
-                    if (!current) {
-                        if (!EntitlementRepository.isPremium()) {
-                            if (frameLayout != null) {
-                                Snackbar.make(frameLayout, getString(R.string.category_account) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
-                                        .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> recreate()))
-                                        .show();
-                            }
-                            return false;
-                        } else {
-                            PasswordDialog passwordDialog = new PasswordDialog(MainActivity.this, null);
-                            passwordDialog.show();
-                            passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
-                                @Override
-                                public void onDismiss(String password) {
-                                    if (UsefulBits.isEmpty(password)) {
-                                        UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                                        Talk(R.string.security_wrong_code);
-                                        drawNavigationMenu(finalConfig);
-                                    } else {
-                                        for (UserInfo user : finalConfig.getUsers()) {
-                                            if (user.getUsername().equals(profile.getEmail().getText())) {
-                                                String md5Pass = UsefulBits.getMd5String(password);
-                                                if (md5Pass.equals(user.getPassword())) {
-                                                    StaticHelper.getDomoticz(MainActivity.this).LogOff();
-                                                    StaticHelper.getDomoticz(MainActivity.this).setUserCredentials(user.getUsername(), password);
-                                                    initScreen();
-                                                } else {
-                                                    UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                                                    drawNavigationMenu(finalConfig);
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                @Override
-                                public void onCancel() {
-                                }
-                            });
-                        }
-
-                        drawNavigationMenu(finalConfig);
+            @Override
+            public void onServer(String name) {
+                for (ServerInfo s : StaticHelper.getServerUtil(MainActivity.this).getEnabledServerList()) {
+                    String serverName = s.getServerName() != null ? s.getServerName() : getString(R.string.unknown);
+                    if (serverName.equals(name)) {
+                        ServerInfo active = StaticHelper.getServerUtil(MainActivity.this).getActiveServer();
+                        boolean isActive = active != null && active.getServerName() != null
+                                && active.getServerName().equals(s.getServerName());
+                        // re-selecting the active server does nothing
+                        if (DrawerAccounts.onServerClick(isActive))
+                            switchToServer(s);
+                        return;
                     }
-                    return false;
-                })
-                .build();
-
-        if (config != null && config.getUsers() != null) {
-            for (UserInfo user : config.getUsers()) {
-                if (!allUsers.contains(user.getUsername())) {
-                    ProfileDrawerItem profile = new ProfileDrawerItem().withName(user.getRightsValue(this)
-                            ).withEmail(user.getUsername())
-                            .withIcon(nl.hnogames.domoticzapi.R.drawable.dz_group_fill)
-                            .withEnabled(user.isEnabled());
-                    allUsers.add(user.getUsername());
-                    headerResult.addProfiles(profile);
                 }
             }
-        }
-        drawer = new DrawerBuilder()
-                .withActivity(this)
-                .withActionBarDrawerToggle(true)
-                .withAccountHeader(headerResult)
-                .withToolbar(toolbar)
-                .withSelectedItem(-1)
-                .withDrawerItems(getDrawerItems())
-                .withOnDrawerItemClickListener((view, position, drawerItem) -> {
-                    if (drawerItem != null) {
-                        if (searchViewAction != null) {
-                            searchViewAction.setQuery("", false);
-                            searchViewAction.clearFocus();
-                        }
-                        if (drawerItem.getTag() != null && String.valueOf(drawerItem.getTag()).equals("Settings")) {
-                            OpenSettings();
-                        } else if (drawerItem.getTag() != null) {
-                            changeFragment(String.valueOf(drawerItem.getTag()), true);
-                            stopCameraTimer();
-                            invalidateOptionsMenu();
+
+            @Override
+            public void onUser(String username) {
+                String current = StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.USERNAME);
+                UserClick click = DrawerAccounts.onUserClick(username.equals(current), EntitlementRepository.isPremium());
+                if (click == UserClick.UPSELL) {
+                    if (frameLayout != null) {
+                        Snackbar.make(frameLayout, getString(R.string.category_account) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
+                                .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> recreate()))
+                                .show();
+                    }
+                } else if (click == UserClick.ASK_PASSWORD && drawerConfig != null && drawerConfig.getUsers() != null) {
+                    for (UserInfo user : drawerConfig.getUsers()) {
+                        if (username.equals(user.getUsername())) {
+                            askPasswordAndSwitchUser(user);
+                            break;
                         }
                     }
-                    return false;
-                })
-                .build();
-        drawer.addStickyFooterItem(createSecondaryDrawerItem(this.getString(R.string.action_settings), "gmd_settings", "Settings"));
+                }
+            }
+        });
         applyDrawerInsets();
+    }
+
+    public void drawNavigationMenu(final ConfigInfo mConfig) {
+        ConfigInfo config = mConfig;
+        if (config == null && StaticHelper.getServerUtil(this).getActiveServer() != null)
+            config = StaticHelper.getServerUtil(this).getActiveServer().getConfigInfo(this);
+        drawerConfig = config;
+        if (navDrawer == null) return;
+
+        String username = StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.USERNAME);
+
+        // Servers: null names show as "unknown"
+        List<String> serverNames = new ArrayList<>();
+        for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList())
+            serverNames.add(s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
+        ServerInfo activeServer = StaticHelper.getServerUtil(this).getActiveServer();
+        String activeName = activeServer == null ? null
+                : (activeServer.getServerName() != null ? activeServer.getServerName() : getString(R.string.unknown));
+        List<ServerRow> servers = DrawerAccounts.servers(serverNames, activeName, mSharedPrefs.isMultiServerEnabled());
+
+        // Users: the current one first, then the other config users (never with a null username)
+        List<ConfigUser> configUsers = new ArrayList<>();
+        if (config != null && config.getUsers() != null) {
+            for (UserInfo user : config.getUsers()) {
+                if (user.getUsername() == null) continue;
+                configUsers.add(new ConfigUser(user.getUsername(), user.getRightsValue(this), user.isEnabled()));
+            }
+        }
+        List<UserRow> users = DrawerAccounts.users(username, configUsers);
+
+        navDrawer.render(buildDrawerDestinations(username), activeName != null ? activeName : getString(R.string.unknown),
+                username != null ? username : "", servers, users);
+    }
+
+    private List<List<NavEntry>> buildDrawerDestinations(String username) {
+        if (mConfigInfo == null)
+            return new ArrayList<>();
+
+        String[] titles = mSharedPrefs.getNavigationActions();
+        String[] fragments = mSharedPrefs.getNavigationFragments();
+        int[] iconRes = mSharedPrefs.getNavigationIcons();
+        if (titles == null || fragments == null || iconRes == null)
+            return new ArrayList<>();
+
+        // the last config user whose username equals the credentials decides the rights
+        Integer userRights = null;
+        try {
+            if (mConfigInfo.getUsers() != null) {
+                for (UserInfo u : mConfigInfo.getUsers()) {
+                    if (u.getUsername() != null && u.getUsername().equals(username))
+                        userRights = u.getRights();
+                }
+            }
+        } catch (Exception ignored) {
+            userRights = null;
+        }
+
+        List<Integer> icons = new ArrayList<>();
+        for (int icon : iconRes)
+            icons.add(icon);
+        NavCaps caps = new NavCaps(true, mConfigInfo.isEnableTabLights(), mConfigInfo.isEnableTabScenes(),
+                mConfigInfo.isEnableTabTemp(), mConfigInfo.isEnableTabWeather(), mConfigInfo.isEnableTabUtility(), userRights);
+        // the arrays are already filtered by the user's selection, so every title is visible
+        return DrawerDestinations.build(Arrays.asList(titles), Arrays.asList(fragments), icons,
+                new java.util.HashSet<>(Arrays.asList(titles)), caps);
+    }
+
+    /** Asks for the password of [user] and logs in as that user when it matches. */
+    private void askPasswordAndSwitchUser(UserInfo user) {
+        final ConfigInfo finalConfig = drawerConfig;
+        PasswordDialog passwordDialog = new PasswordDialog(MainActivity.this, null);
+        passwordDialog.show();
+        passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
+            @Override
+            public void onDismiss(String password) {
+                if (UsefulBits.isEmpty(password)) {
+                    UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
+                    Talk(R.string.security_wrong_code);
+                    drawNavigationMenu(finalConfig);
+                } else {
+                    String md5Pass = UsefulBits.getMd5String(password);
+                    if (md5Pass.equals(user.getPassword())) {
+                        StaticHelper.getDomoticz(MainActivity.this).LogOff();
+                        StaticHelper.getDomoticz(MainActivity.this).setUserCredentials(user.getUsername(), password);
+                        initScreen();
+                    } else {
+                        UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
+                        drawNavigationMenu(finalConfig);
+                    }
+                }
+            }
+
+            @Override
+            public void onCancel() {
+            }
+        });
     }
 
     public void OpenSettings() {
         stopCameraTimer();
         startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), iSettingsResultCode);
-    }
-
-    private List<IDrawerItem> getDrawerItems() {
-        List<IDrawerItem> drawerItems = new ArrayList<>();
-        if (mConfigInfo == null)
-            return drawerItems;
-
-        String[] drawerActions = mSharedPrefs.getNavigationActions();
-        String[] fragments = mSharedPrefs.getNavigationFragments();
-        String[] ICONS = mSharedPrefs.getNavigationIcons();
-
-        UserInfo user = null;
-        try {
-            if (mConfigInfo != null && mConfigInfo.getUsers() != null) {
-                for (UserInfo u : mConfigInfo.getUsers()) {
-                    if (u.getUsername().equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.USERNAME)))
-                        user = u;
-                }
-            }
-        } catch (Exception ignored) {
-        }
-
-        // Groups are separated by dividers, but only between groups that actually have items
-        List<List<IDrawerItem>> groups = new ArrayList<>();
-
-        List<IDrawerItem> group = new ArrayList<>();
-        for (int i = 0; i < drawerActions.length; i++)
-            if (fragments[i].contains("fragments.Dashboard") ||
-                    (fragments[i].contains("fragments.Switch") && (mConfigInfo != null && mConfigInfo.isEnableTabLights())) ||
-                    (fragments[i].contains("fragments.Scene") && (mConfigInfo != null && mConfigInfo.isEnableTabScenes())))
-                group.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
-        groups.add(group);
-
-        group = new ArrayList<>();
-        for (int i = 0; i < drawerActions.length; i++)
-            if ((fragments[i].contains("fragments.Temperature") && (mConfigInfo != null && mConfigInfo.isEnableTabTemp())) ||
-                    (fragments[i].contains("fragments.Weather") && (mConfigInfo != null && mConfigInfo.isEnableTabWeather())))
-                group.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
-        groups.add(group);
-
-        group = new ArrayList<>();
-        for (int i = 0; i < drawerActions.length; i++) {
-            if ((fragments[i].contains("fragments.Plans")) ||
-                    (fragments[i].contains("fragments.Utilities") && (mConfigInfo != null && mConfigInfo.isEnableTabUtility())))
-                group.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
-        }
-        groups.add(group);
-
-        group = new ArrayList<>();
-        try {
-            if (user != null && user.getRights() >= 2) {
-                for (int i = 0; i < drawerActions.length; i++) {
-                    if (fragments[i].contains("fragments.Camera"))
-                        group.add(createPrimaryDrawerItem(drawerActions[i], ICONS[i], fragments[i]));
-                }
-            }
-        } catch (Exception ex) {
-        }
-        groups.add(group);
-
-        for (List<IDrawerItem> g : groups) {
-            if (g.isEmpty())
-                continue;
-            if (!drawerItems.isEmpty())
-                drawerItems.add(new DividerDrawerItem());
-            drawerItems.addAll(g);
-        }
-        return drawerItems;
-    }
-
-    private SecondaryDrawerItem createSecondaryDrawerItem(String title, String icon, String fragmentID) {
-        SecondaryDrawerItem item = new SecondaryDrawerItem();
-        item.withName(title)
-                .withIcon(GoogleMaterial.Icon.valueOf(icon))
-                .withTag(fragmentID);
-        return item;
-    }
-
-    private PrimaryDrawerItem createPrimaryDrawerItem(String title, String icon, String fragmentID) {
-        PrimaryDrawerItem item = new PrimaryDrawerItem();
-        item.withName(title)
-                .withIcon(GoogleMaterial.Icon.valueOf(icon))
-                .withTag(fragmentID);
-        return item;
     }
 
     @Override
@@ -1357,6 +1315,8 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
 
     public boolean onOptionsItemSelected(MenuItem item) {
+        if (drawerToggle != null && drawerToggle.onOptionsItemSelected(item))
+            return true;
         try {
             int itemId = item.getItemId();
             if (itemId == R.id.action_refresh) {
@@ -1415,6 +1375,16 @@ public class MainActivity extends AppCompatAssistActivity {
         return super.onOptionsItemSelected(item);
     }
 
+    private void switchToServer(ServerInfo s) {
+        String message = String.format(getString(R.string.switch_to_server), s.getServerName());
+        showSnackbar(message);
+        StaticHelper.getServerUtil(MainActivity.this).setActiveServer(s);
+        StaticHelper.getDomoticz(MainActivity.this).getSessionUtil().clearSessionCookie();
+
+        fromSettings = true;
+        MainActivity.this.recreate();
+    }
+
     public void showServerDialog() {
         int count = 0;
         int selectionId = -1;
@@ -1436,13 +1406,7 @@ public class MainActivity extends AppCompatAssistActivity {
                         CharSequence text = serverItems.get(which);
                         for (ServerInfo s : StaticHelper.getServerUtil(MainActivity.this).getEnabledServerList()) {
                             if (s.getServerName() != null && s.getServerName().contentEquals(text)) {
-                                String message = String.format(getString(R.string.switch_to_server), s.getServerName());
-                                showSnackbar(message);
-                                StaticHelper.getServerUtil(MainActivity.this).setActiveServer(s);
-                                StaticHelper.getDomoticz(MainActivity.this).getSessionUtil().clearSessionCookie();
-
-                                fromSettings = true;
-                                MainActivity.this.recreate();
+                                switchToServer(s);
                             }
                         }
                     } catch (Exception ex) {
@@ -1553,8 +1517,8 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
     public void onBackPressed() {
         //handle the back press :D close the drawer first and if the drawer is closed close the activity
-        if (drawer != null && drawer.isDrawerOpen()) {
-            drawer.closeDrawer();
+        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START);
         } else {
             if (stackFragments == null || stackFragments.size() <= 1) {
                 MainActivity.super.onBackPressed();

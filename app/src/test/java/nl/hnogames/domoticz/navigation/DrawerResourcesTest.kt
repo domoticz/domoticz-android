@@ -23,6 +23,26 @@ class DrawerResourcesTest {
     }
 
     @Test
+    fun drawerIconsAreExistingDrawables() {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File("src/main/res/values/drawer_actions.xml"))
+        val arrays = doc.documentElement.getElementsByTagName("array")
+        var icons: Element? = null
+        for (i in 0 until arrays.length) {
+            val node = arrays.item(i) as Element
+            if (node.getAttribute("name") == "drawer_icons") icons = node
+        }
+        val items = icons!!.getElementsByTagName("item")
+        assertTrue(items.length > 0)
+        for (i in 0 until items.length) {
+            val value = items.item(i).textContent.trim()
+            assertTrue("$value is not a @drawable/ reference", value.startsWith("@drawable/"))
+            val file = File("src/main/res/drawable/${value.removePrefix("@drawable/")}.xml")
+            assertTrue("$value has no file ${file.path}", file.exists())
+        }
+    }
+
+    @Test
     fun drawerArraysHaveEqualLength() {
         val titles = itemCount("drawer_actions")
         assertTrue(titles > 0)

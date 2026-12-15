@@ -279,6 +279,19 @@
         <item name="paddingRightSystemWindowInsets">false</item>
     </style>
 
+    <!-- Navigation drawer: M3 roles only, so every theme (Scoop themes, dynamic colour) resolves it. Container = colorSurfaceContainerLow, items = colorOnSurfaceVariant, active indicator = colorSecondaryContainer with colorOnSecondaryContainer, dividers = colorOutlineVariant. -->
+    <style name="ThemeOverlay.Dz.NavigationView" parent="ThemeOverlay.Material3.NavigationView">
+        <item name="android:listDivider">?attr/colorOutlineVariant</item>
+    </style>
+
+    <style name="Widget.Dz.NavigationView" parent="Widget.Material3.NavigationView">
+        <item name="android:background">?attr/colorSurfaceContainerLow</item>
+        <item name="itemTextColor">@color/nav_item_text</item>
+        <item name="itemIconTint">@color/nav_item_icon</item>
+        <item name="itemShapeFillColor">?attr/colorSecondaryContainer</item>
+        <item name="materialThemeOverlay">@style/ThemeOverlay.Dz.NavigationView</item>
+    </style>
+
     <style name="AppThemeDefault" parent="Base.AppTheme.Light">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryDark">@color/primary_dark</item>

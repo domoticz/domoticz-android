@@ -34,6 +34,10 @@
     <string name="long_description">Control and monitor devices at home (lights, switches, sensors, energy data and more) using the Domoticz home automation system. Automate devices and access them remotely from your Android device.</string>
     <string name="drawer_open">Open navigation drawer</string>
     <string name="drawer_close">Close navigation drawer</string>
+    <string name="drawer_logged_in">Logged in</string>
+    <string name="drawer_switch_account">Switch server or user</string>
+    <string name="drawer_servers">Servers</string>
+    <string name="drawer_users">Users</string>
     <string name="msg_please_wait">Please wait…</string>
     <string name="changelog">Changelog</string>
     <string name="button_state_on">On</string>

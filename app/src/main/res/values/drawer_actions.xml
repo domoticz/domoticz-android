@@ -60,13 +60,13 @@
     </string-array>
 
     <array name="drawer_icons" translatable="false">
-        <item>gmd_dashboard</item>
-        <item>gmd_lightbulb_outline</item>
-        <item>gmd_view_carousel</item>
-        <item>gmd_opacity</item>
-        <item>gmd_wb_sunny</item>
-        <item>gmd_dvr</item>
-        <item>gmd_location_city</item>
-        <item>gmd_camera</item>
+        <item>@drawable/dashboard_24px</item>
+        <item>@drawable/nav_switches_24px</item>
+        <item>@drawable/view_carousel_24px</item>
+        <item>@drawable/opacity_24px</item>
+        <item>@drawable/wb_sunny_24px</item>
+        <item>@drawable/nav_utilities_24px</item>
+        <item>@drawable/nav_plans_24px</item>
+        <item>@drawable/nav_cameras_24px</item>
     </array>
 </resources>
