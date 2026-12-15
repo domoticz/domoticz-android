@@ -259,7 +259,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/co2max"
-                android:textColor="@color/md_red_400"
+                android:textColor="@color/graph_red"
                 android:visibility="gone" />
 
             <TextView
@@ -283,7 +283,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/Luxmax"
-                android:textColor="@color/md_red_400"
+                android:textColor="@color/graph_red"
                 android:visibility="gone" />
 
             <TextView
@@ -291,7 +291,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/LuxAvg"
-                android:textColor="@color/md_yellow_400"
+                android:textColor="@color/graph_yellow"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>

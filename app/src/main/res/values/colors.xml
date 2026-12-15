@@ -23,6 +23,10 @@
 
     <color name="black">#ff000000</color>
     <color name="white">#ffffffff</color>
+    <color name="graph_range_line">#E3F2FD</color>
+    <color name="graph_range_fill">#64B5F6</color>
+    <color name="graph_red">#EF5350</color>
+    <color name="graph_yellow">#FFEE58</color>
     <color name="white60">#a0ffffff</color>
     <color name="darker_gray">@android:color/darker_gray</color>
     <color name="light_gray">@android:color/secondary_text_dark</color>

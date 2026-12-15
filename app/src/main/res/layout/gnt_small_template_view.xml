@@ -83,7 +83,7 @@
                             android:layout_marginBottom="@dimen/gnt_no_margin"
                             android:background="?attr/md_background_color"
                             android:lines="1"
-                            android:textColor="?attr/material_drawer_primary_text"
+                            android:textColor="?attr/colorOnSurface"
                             android:textSize="@dimen/gnt_text_size_large"
                             android:textStyle="bold"
                             app:layout_constraintBottom_toBottomOf="parent"

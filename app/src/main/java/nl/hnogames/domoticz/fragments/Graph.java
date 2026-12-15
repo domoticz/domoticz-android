@@ -595,16 +595,16 @@ public class Graph extends BaseGraphFragment {
                 if (addTemperatureRange) {
                     dataSet = new LineDataSet(valuestMax, "Max");
                     dataSet.setLineWidth(2);
-                    dataSet.setColor(ContextCompat.getColor(context, com.mikepenz.materialize.R.color.md_blue_50));
+                    dataSet.setColor(ContextCompat.getColor(context, R.color.graph_range_line));
                     dataSet.setDrawCircles(false);
                     dataSet.setMode(smoothMode());
                     dataSet.setDrawFilled(true);
-                    dataSet.setFillColor(com.mikepenz.materialize.R.color.md_blue_300);
+                    dataSet.setFillColor(ContextCompat.getColor(context, R.color.graph_range_fill));
                     entries.add(dataSet);
 
                     dataSet = new LineDataSet(valuestMin, "Min");
                     dataSet.setLineWidth(2);
-                    dataSet.setColor(ContextCompat.getColor(context, com.mikepenz.materialize.R.color.md_blue_50));
+                    dataSet.setColor(ContextCompat.getColor(context, R.color.graph_range_line));
                     dataSet.setDrawCircles(false);
                     dataSet.setMode(smoothMode());
                     dataSet.setFillAlpha(255);
@@ -688,16 +688,16 @@ public class Graph extends BaseGraphFragment {
                 if (addPercentageRange) {
                     dataSet = new LineDataSet(valuesvMax, "Max");
                     dataSet.setLineWidth(2);
-                    dataSet.setColor(ContextCompat.getColor(context, com.mikepenz.materialize.R.color.md_blue_50));
+                    dataSet.setColor(ContextCompat.getColor(context, R.color.graph_range_line));
                     dataSet.setDrawCircles(false);
                     dataSet.setMode(smoothMode());
                     dataSet.setDrawFilled(true);
-                    dataSet.setFillColor(com.mikepenz.materialize.R.color.md_blue_300);
+                    dataSet.setFillColor(ContextCompat.getColor(context, R.color.graph_range_fill));
                     entries.add(dataSet);
 
                     dataSet = new LineDataSet(valuesvMin, "Min");
                     dataSet.setLineWidth(2);
-                    dataSet.setColor(ContextCompat.getColor(context, com.mikepenz.materialize.R.color.md_blue_50));
+                    dataSet.setColor(ContextCompat.getColor(context, R.color.graph_range_line));
                     dataSet.setDrawCircles(false);
                     dataSet.setMode(smoothMode());
                     dataSet.setFillAlpha(255);
@@ -796,7 +796,7 @@ public class Graph extends BaseGraphFragment {
             if ((addCO2Max && !enableFilters) ||
                     (filterLabels != null && filterLabels.contains(((TextView) view.findViewById(R.id.legend_co2max)).getText().toString()))) {
                 LineDataSet dataSet = new LineDataSet(valuesco2max, ((TextView) view.findViewById(R.id.legend_co2max)).getText().toString());
-                dataSet.setColor(ContextCompat.getColor(context, com.mikepenz.materialize.R.color.md_red_400));
+                dataSet.setColor(ContextCompat.getColor(context, R.color.graph_red));
                 dataSet.setLineWidth(2);
                 dataSet.setDrawCircles(false);
                 dataSet.setMode(smoothMode());
@@ -829,7 +829,7 @@ public class Graph extends BaseGraphFragment {
             if ((addLuxMax && !enableFilters) ||
                     (filterLabels != null && filterLabels.contains(((TextView) view.findViewById(R.id.legend_Luxmax)).getText().toString()))) {
                 LineDataSet dataSet = new LineDataSet(valuesLuxmax, ((TextView) view.findViewById(R.id.legend_Luxmax)).getText().toString());
-                dataSet.setColor(ContextCompat.getColor(context, com.mikepenz.materialize.R.color.md_red_400));
+                dataSet.setColor(ContextCompat.getColor(context, R.color.graph_red));
                 dataSet.setLineWidth(2);
                 dataSet.setDrawCircles(false);
                 dataSet.setMode(smoothMode());
@@ -839,7 +839,7 @@ public class Graph extends BaseGraphFragment {
             if ((addLuxAvg && !enableFilters) ||
                     (filterLabels != null && filterLabels.contains(((TextView) view.findViewById(R.id.legend_LuxAvg)).getText().toString()))) {
                 LineDataSet dataSet = new LineDataSet(valuesLuxAvg, ((TextView) view.findViewById(R.id.legend_LuxAvg)).getText().toString());
-                dataSet.setColor(ContextCompat.getColor(context, com.mikepenz.materialize.R.color.md_yellow_400));
+                dataSet.setColor(ContextCompat.getColor(context, R.color.graph_yellow));
                 dataSet.setLineWidth(2);
                 dataSet.setDrawCircles(false);
                 dataSet.setMode(smoothMode());

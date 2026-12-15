@@ -292,7 +292,7 @@
         <item name="graphTextColor">@color/grey_900</item>
         <item name="preferenceIconColor">@color/primary_accent</item>
         <item name="editTextTextColor">@color/grey_900</item>
-        <item name="floatingActionBar">@color/material_drawer_background</item>
+        <item name="floatingActionBar">@color/white</item>
         <item name="floatingActionBarText">@color/grey_900</item>
         <item name="highlightColor">@color/primary_accent</item>
         <item name="incomingTextColor">@color/grey_900</item>
@@ -338,7 +338,7 @@
         <item name="graphTextColor">@color/grey_900</item>
         <item name="preferenceIconColor">@color/primary_accent</item>
         <item name="editTextTextColor">@color/grey_900</item>
-        <item name="floatingActionBar">@color/material_drawer_background</item>
+        <item name="floatingActionBar">@color/white</item>
         <item name="floatingActionBarText">@color/grey_900</item>
         <item name="highlightColor">@color/primary_accent</item>
         <item name="incomingTextColor">@color/grey_900</item>

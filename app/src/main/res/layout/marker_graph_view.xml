@@ -10,7 +10,7 @@
         android:id="@+id/marker_date"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="@color/md_white_1000"
+        android:textColor="@color/white"
         android:textSize="11sp"
         android:textStyle="bold" />
 
@@ -18,6 +18,6 @@
         android:id="@+id/marker_value"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="@color/md_white_1000"
+        android:textColor="@color/white"
         android:textSize="12sp" />
 </LinearLayout>
