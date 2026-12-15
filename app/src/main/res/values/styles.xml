@@ -33,13 +33,6 @@
         <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="bottomSheetDialogTheme">@style/AppTheme.BottomSheetDialog</item>
-        <item name="material_drawer_background">@color/material_drawer_background</item>
-        <item name="material_drawer_primary_text">@color/material_drawer_primary_text</item>
-        <item name="material_drawer_secondary_text">@color/material_drawer_primary_text</item>
-        <item name="material_drawer_hint_text">@color/material_drawer_primary_text</item>
-        <item name="material_drawer_divider">@color/material_drawer_divider</item>
-        <item name="material_drawer_selected">@color/material_drawer_selected</item>
-        <item name="material_drawer_header_selection_text">@color/material_drawer_header_selection_text</item>
         <item name="toolbarTextColor">@color/white</item>
         <item name="appToolbarOverlay">@style/AppThemeToolbarStyle</item>
         <item name="listviewRowBackground">@color/white</item>
@@ -82,11 +75,6 @@
         <item name="bottomSheetDialogTheme">@style/AppTheme.BottomSheetDialog</item>
         <item name="android:actionBarStyle">@style/AppThemeDarkActionBar</item>
         <item name="actionBarStyle">@style/AppThemeDarkActionBar</item>
-        <item name="material_drawer_primary_text">@color/white</item>
-        <item name="material_drawer_primary_icon">@color/white</item>
-        <item name="material_drawer_secondary_text">@color/white</item>
-        <item name="material_drawer_hint_text">@color/white</item>
-        <item name="material_drawer_header_selection_text">@color/white</item>
         <item name="toolbarTextColor">@color/white</item>
         <item name="appToolbarOverlay">@style/AppThemeToolbarStyle</item>
         <item name="graphTextColor">@color/white</item>
@@ -170,15 +158,6 @@
         <item name="toolbarStyle">@style/AppTheme.Toolbar.DayNight</item>
 
         <item name="colorAccent">?attr/colorPrimary</item>
-        <item name="material_drawer_background">?attr/colorSurface</item>
-        <item name="material_drawer_primary_text">?attr/colorOnSurface</item>
-        <item name="material_drawer_primary_icon">?attr/colorPrimary</item>
-        <item name="material_drawer_secondary_text">?attr/colorOnSurfaceVariant</item>
-        <item name="material_drawer_hint_text">?attr/colorOnSurfaceVariant</item>
-        <item name="material_drawer_divider">?attr/colorOutlineVariant</item>
-        <item name="material_drawer_selected">?attr/colorSecondaryContainer</item>
-        <item name="material_drawer_selected_text">?attr/colorPrimary</item>
-        <item name="material_drawer_header_selection_text">?attr/colorOnSurface</item>
         <item name="toolbarBackground">?attr/colorSurfaceContainer</item>
         <item name="toolbarTextColor">?attr/colorOnSurface</item>
         <item name="appToolbarOverlay">@style/AppThemeDayNightToolbarStyle</item>
@@ -296,8 +275,6 @@
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryDark">@color/primary_dark</item>
         <item name="colorAccent">@color/primary</item>
-        <item name="material_drawer_primary_icon">@color/material_drawer_selected_text</item>
-        <item name="material_drawer_selected_text">@color/material_drawer_selected_text</item>
         <item name="colorControlHighlight">@color/primary</item>
         <item name="toolbarBackground">@color/primary</item>
         <item name="recyclerBackground">@color/background_grey</item>
@@ -342,8 +319,6 @@
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryDark">@color/primary_dark</item>
         <item name="colorAccent">@color/primary</item>
-        <item name="material_drawer_primary_icon">@color/material_drawer_selected_text</item>
-        <item name="material_drawer_selected_text">@color/material_drawer_selected_text</item>
         <item name="colorControlHighlight">@color/primary</item>
         <item name="toolbarBackground">@color/primary</item>
         <item name="recyclerBackground">@color/background_grey</item>
@@ -390,10 +365,6 @@
         <item name="colorAccent">@color/alt1_accent</item>
         <item name="md_background_color">@color/secondary_dark</item>
         <item name="android:windowBackground">@color/secondary_dark</item>
-        <item name="material_drawer_background">@color/secondary_dark</item>
-        <item name="material_drawer_divider">@color/secondary</item>
-        <item name="material_drawer_selected">@color/secondary_dark</item>
-        <item name="material_drawer_selected_text">@color/alt1_accent</item>
         <item name="colorControlHighlight">@color/alt1_accent</item>
         <item name="toolbarBackground">@color/secondary</item>
         <item name="recyclerBackground">@color/secondary_dark</item>
@@ -442,10 +413,6 @@
         <item name="android:windowBackground">@color/alt2_dark</item>
         <item name="floatingActionBar">@color/alt2_accent</item>
         <item name="floatingActionBarText">@color/white</item>
-        <item name="material_drawer_background">@color/alt2_dark</item>
-        <item name="material_drawer_divider">@color/secondary</item>
-        <item name="material_drawer_selected">@color/alt2_dark</item>
-        <item name="material_drawer_selected_text">@color/alt2_accent</item>
         <item name="colorControlHighlight">@color/alt2_accent</item>
         <item name="toolbarBackground">@color/alt2</item>
         <item name="recyclerBackground">@color/alt2_dark</item>
@@ -488,8 +455,6 @@
         <item name="colorPrimary">@color/alt3</item>
         <item name="colorPrimaryDark">@color/alt3_dark</item>
         <item name="colorAccent">@color/alt3</item>
-        <item name="material_drawer_primary_icon">@color/alt3_light</item>
-        <item name="material_drawer_selected_text">@color/alt3_accent</item>
         <item name="colorControlHighlight">@color/alt3</item>
         <item name="toolbarBackground">@color/alt3</item>
         <item name="recyclerBackground">@color/alt3_background</item>
@@ -536,10 +501,6 @@
         <item name="colorAccent">@color/alt4_accent</item>
         <item name="md_background_color">@color/alt4_dark</item>
         <item name="android:windowBackground">@color/alt4_dark</item>
-        <item name="material_drawer_background">@color/alt4_dark</item>
-        <item name="material_drawer_divider">@color/alt4</item>
-        <item name="material_drawer_selected">@color/alt4_dark</item>
-        <item name="material_drawer_selected_text">@color/alt4_accent</item>
         <item name="colorControlHighlight">@color/alt4_accent</item>
         <item name="toolbarBackground">@color/alt4</item>
         <item name="recyclerBackground">@color/alt4_dark</item>
@@ -586,10 +547,6 @@
         <item name="colorAccent">@color/alt5_accent</item>
         <item name="md_background_color">@color/alt5_dark</item>
         <item name="android:windowBackground">@color/alt5_dark</item>
-        <item name="material_drawer_background">@color/alt5_dark</item>
-        <item name="material_drawer_divider">@color/alt5_dark</item>
-        <item name="material_drawer_selected">@color/alt5</item>
-        <item name="material_drawer_selected_text">@color/white</item>
         <item name="colorControlHighlight">@color/alt5_accent</item>
         <item name="toolbarBackground">@color/alt5_dark</item>
         <item name="recyclerBackground">@color/alt5_dark2</item>

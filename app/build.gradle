@@ -182,11 +182,9 @@ dependencies {
     implementation 'com.squareup.picasso:picasso:2.71828'
     implementation 'me.dm7.barcodescanner:zxing:1.9.8'
     implementation 'com.github.jd-alexander:LikeButton:0.2.3'
-    implementation 'com.mikepenz:google-material-typeface:2.2.0.3.original@aar'
     implementation 'com.alexvasilkov:gesture-views:2.10.0'
 
     implementation 'com.github.rubengees:easy-header-footer-adapter:3.0.0@aar'
-    implementation "com.mikepenz:materialdrawer:6.1.2"
 
     implementation ('com.adevinta.android:leku:13.1.0') {
         exclude group: 'com.google.android.gms'

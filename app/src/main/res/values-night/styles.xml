@@ -22,10 +22,6 @@
         <item name="colorAccent">@color/secondary_accent</item>
         <item name="md_background_color">@color/secondary_dark</item>
         <item name="android:windowBackground">@color/secondary_dark</item>
-        <item name="material_drawer_background">@color/secondary_dark</item>
-        <item name="material_drawer_divider">@color/secondary</item>
-        <item name="material_drawer_selected">@color/secondary_dark</item>
-        <item name="material_drawer_selected_text">@color/secondary_accent</item>
         <item name="colorControlHighlight">@color/alt1_accent</item>
         <item name="toolbarBackground">@color/secondary</item>
         <item name="recyclerBackground">@color/secondary_dark</item>

@@ -29,7 +29,7 @@ public class AutoMainScreen extends Screen {
     public Template onGetTemplate() {
         ItemList.Builder gridBuilder = new ItemList.Builder();
 
-        // Dashboard - gmd_dashboard
+        // Dashboard - dashboard
         gridBuilder.addItem(new GridItem.Builder()
                 .setImage(new CarIcon.Builder(IconCompat.createWithResource(
                         getCarContext(), R.drawable.ic_auto_dashboard)).build())
@@ -37,7 +37,7 @@ public class AutoMainScreen extends Screen {
                 .setOnClickListener(this::navigateToDashboard)
                 .build());
 
-        // Switches - gmd_lightbulb_outline
+        // Switches - lightbulb_outline
         gridBuilder.addItem(new GridItem.Builder()
                 .setImage(new CarIcon.Builder(IconCompat.createWithResource(
                         getCarContext(), R.drawable.ic_auto_lightbulb)).build())
@@ -45,7 +45,7 @@ public class AutoMainScreen extends Screen {
                 .setOnClickListener(this::navigateToSwitches)
                 .build());
 
-        // Scenes - gmd_view_carousel
+        // Scenes - view_carousel
         gridBuilder.addItem(new GridItem.Builder()
                 .setImage(new CarIcon.Builder(IconCompat.createWithResource(
                         getCarContext(), R.drawable.ic_auto_scenes)).build())
@@ -53,7 +53,7 @@ public class AutoMainScreen extends Screen {
                 .setOnClickListener(this::navigateToScenes)
                 .build());
 
-        // Temperature - gmd_opacity
+        // Temperature - opacity
         gridBuilder.addItem(new GridItem.Builder()
                 .setImage(new CarIcon.Builder(IconCompat.createWithResource(
                         getCarContext(), R.drawable.ic_auto_temperature)).build())
@@ -61,7 +61,7 @@ public class AutoMainScreen extends Screen {
                 .setOnClickListener(this::navigateToTemperature)
                 .build());
 
-        // Weather - gmd_wb_sunny
+        // Weather - wb_sunny
         gridBuilder.addItem(new GridItem.Builder()
                 .setImage(new CarIcon.Builder(IconCompat.createWithResource(
                         getCarContext(), R.drawable.ic_auto_weather)).build())
@@ -69,7 +69,7 @@ public class AutoMainScreen extends Screen {
                 .setOnClickListener(this::navigateToWeather)
                 .build());
 
-        // Utilities - gmd_dvr
+        // Utilities - dvr
         gridBuilder.addItem(new GridItem.Builder()
                 .setImage(new CarIcon.Builder(IconCompat.createWithResource(
                         getCarContext(), R.drawable.ic_auto_utilities)).build())
