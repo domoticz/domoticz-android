@@ -19,11 +19,6 @@ object DrawerAccounts {
         return enabledServerNames.mapIndexed { i, name -> ServerRow(name, i == activeIndex) }
     }
 
-    /** Index of the first server whose id equals [activeId], or -1 when there is none (null ids never match). */
-    @JvmStatic
-    fun activeIndex(serverIds: List<String?>, activeId: String?): Int =
-        if (activeId == null) -1 else serverIds.indexOf(activeId)
-
     /** Whether the header has anything to switch to. */
     @JvmStatic
     fun canSwitch(serverCount: Int, userCount: Int): Boolean = serverCount > 0 || userCount > 1
@@ -45,8 +40,7 @@ object DrawerAccounts {
 
     /** Switching user is a premium feature and needs the password of the chosen user. */
     @JvmStatic
-    @JvmOverloads
-    fun onUserClick(isCurrent: Boolean, isPremium: Boolean, isEnabled: Boolean = true): UserClick = when {
+    fun onUserClick(isCurrent: Boolean, isPremium: Boolean, isEnabled: Boolean): UserClick = when {
         isCurrent -> UserClick.NONE
         !isPremium -> UserClick.UPSELL
         !isEnabled -> UserClick.DISABLED

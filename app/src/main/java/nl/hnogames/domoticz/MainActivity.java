@@ -1107,8 +1107,8 @@ public class MainActivity extends AppCompatAssistActivity {
 
             @Override
             public void onServer(int index) {
-                List<ServerInfo> enabled = StaticHelper.getServerUtil(MainActivity.this).getEnabledServerList();
-                if (index < 0 || index >= enabled.size()) return;
+                List<ServerInfo> enabled = drawerServers;
+                if (enabled == null || index < 0 || index >= enabled.size()) return;
                 ServerInfo s = enabled.get(index);
                 // re-selecting the active server does nothing
                 if (DrawerAccounts.onServerClick(isActiveServer(s)))
@@ -1139,6 +1139,9 @@ public class MainActivity extends AppCompatAssistActivity {
         applyDrawerInsets();
     }
 
+    /** The enabled servers the drawer rows were drawn from; row indexes refer to this list. */
+    private List<ServerInfo> drawerServers;
+
     /** True when [s] is the active server, by unique id or instance; a null server name does not matter. */
     private boolean isActiveServer(ServerInfo s) {
         ServerInfo active = StaticHelper.getServerUtil(this).getActiveServer();
@@ -1167,7 +1170,9 @@ public class MainActivity extends AppCompatAssistActivity {
         // Servers: null names show as "unknown"
         List<String> serverNames = new ArrayList<>();
         int activeIndex = -1;
-        for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList()) {
+        List<ServerInfo> enabledServers = new ArrayList<>(StaticHelper.getServerUtil(this).getEnabledServerList());
+        drawerServers = enabledServers;
+        for (ServerInfo s : enabledServers) {
             if (activeIndex < 0 && isActiveServer(s))
                 activeIndex = serverNames.size();
             serverNames.add(s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
@@ -1411,31 +1416,21 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     public void showServerDialog() {
-        int count = 0;
+        final List<ServerInfo> enabled = new ArrayList<>(StaticHelper.getServerUtil(this).getEnabledServerList());
         int selectionId = -1;
-
-        for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList()) {
-            if (StaticHelper.getServerUtil(this).getActiveServer() != null &&
-                    StaticHelper.getServerUtil(this).getActiveServer().getServerName().equals(s.getServerName()))
-                selectionId = count;
-            count++;
-        }
-
-        //show dialog with servers
-        final java.util.List<CharSequence> serverItems = new java.util.ArrayList<>();
-        for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList())
+        final List<CharSequence> serverItems = new ArrayList<>();
+        for (int i = 0; i < enabled.size(); i++) {
+            ServerInfo s = enabled.get(i);
+            if (selectionId < 0 && isActiveServer(s))
+                selectionId = i;
             serverItems.add(s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
+        }
         DialogFactory.singleChoice(this, getString(R.string.choose_server), serverItems, selectionId,
                 getString(R.string.ok), null, which -> {
-                    try {
-                        CharSequence text = serverItems.get(which);
-                        for (ServerInfo s : StaticHelper.getServerUtil(MainActivity.this).getEnabledServerList()) {
-                            if (s.getServerName() != null && s.getServerName().contentEquals(text)) {
-                                switchToServer(s);
-                            }
-                        }
-                    } catch (Exception ex) {
-                    }
+                    if (which < 0 || which >= enabled.size()) return;
+                    ServerInfo s = enabled.get(which);
+                    if (DrawerAccounts.onServerClick(isActiveServer(s)))
+                        switchToServer(s);
                 });
     }
 

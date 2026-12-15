@@ -45,10 +45,10 @@ class DrawerAccountsTest {
 
     @Test
     fun userClickDecisionTable() {
-        assertEquals(UserClick.NONE, DrawerAccounts.onUserClick(isCurrent = true, isPremium = true))
-        assertEquals(UserClick.NONE, DrawerAccounts.onUserClick(isCurrent = true, isPremium = false))
-        assertEquals(UserClick.UPSELL, DrawerAccounts.onUserClick(isCurrent = false, isPremium = false))
-        assertEquals(UserClick.ASK_PASSWORD, DrawerAccounts.onUserClick(isCurrent = false, isPremium = true))
+        assertEquals(UserClick.NONE, DrawerAccounts.onUserClick(isCurrent = true, isPremium = true, isEnabled = true))
+        assertEquals(UserClick.NONE, DrawerAccounts.onUserClick(isCurrent = true, isPremium = false, isEnabled = true))
+        assertEquals(UserClick.UPSELL, DrawerAccounts.onUserClick(isCurrent = false, isPremium = false, isEnabled = true))
+        assertEquals(UserClick.ASK_PASSWORD, DrawerAccounts.onUserClick(isCurrent = false, isPremium = true, isEnabled = true))
     }
 
     @Test
@@ -71,13 +71,6 @@ class DrawerAccountsTest {
             listOf(ServerRow("Home", false), ServerRow("Cabin", false)),
             DrawerAccounts.servers(names, -1, true)
         )
-    }
-
-    @Test
-    fun activeIndexMatchesByIdAndIgnoresNull() {
-        assertEquals(1, DrawerAccounts.activeIndex(listOf("a", "b"), "b"))
-        assertEquals(-1, DrawerAccounts.activeIndex(listOf("a", "b"), "c"))
-        assertEquals(-1, DrawerAccounts.activeIndex(listOf(null, "b"), null))
     }
 
     @Test
