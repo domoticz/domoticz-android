@@ -502,6 +502,10 @@ public class DomoticzUrls {
                 url = DomoticzValues.Url.System.ENERGY_DASHBOARD;
                 break;
 
+            case DomoticzValues.Json.Url.Request.ENERGY_BALANCE:
+                url = DomoticzValues.Url.System.ENERGY_BALANCE;
+                break;
+
             default:
                 throw new NullPointerException("getJsonGetUrl: No known JSON URL specified");
         }

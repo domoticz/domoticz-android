@@ -30,6 +30,8 @@ import nl.hnogames.domoticzapi.Interfaces.CameraReceiver;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.DownloadUpdateServerReceiver;
+import nl.hnogames.domoticzapi.Containers.EnergyBalanceInfo;
+import nl.hnogames.domoticzapi.Interfaces.EnergyBalanceReceiver;
 import nl.hnogames.domoticzapi.Interfaces.EnergyDashboardReceiver;
 import nl.hnogames.domoticzapi.Interfaces.EventReceiver;
 import nl.hnogames.domoticzapi.Interfaces.GraphDataReceiver;
@@ -63,6 +65,7 @@ import nl.hnogames.domoticzapi.Parsers.CameraParser;
 import nl.hnogames.domoticzapi.Parsers.ConfigParser;
 import nl.hnogames.domoticzapi.Parsers.DevicesParser;
 import nl.hnogames.domoticzapi.Parsers.DownloadUpdateParser;
+import nl.hnogames.domoticzapi.Parsers.EnergyBalanceParser;
 import nl.hnogames.domoticzapi.Parsers.EnergyDashboardParser;
 import nl.hnogames.domoticzapi.Parsers.EventsParser;
 import nl.hnogames.domoticzapi.Parsers.GraphDataParser;
@@ -796,6 +799,14 @@ public class Domoticz {
     public void getEnergyDashboard(EnergyDashboardReceiver receiver) {
         EnergyDashboardParser parser = new EnergyDashboardParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.ENERGY_DASHBOARD);
+        Log.v(TAG, url);
+        GetRequest(parser, url, true);
+    }
+
+    public void getEnergyBalance(String day, boolean series, EnergyBalanceReceiver receiver) {
+        EnergyBalanceParser parser = new EnergyBalanceParser(receiver);
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.ENERGY_BALANCE)
+                + EnergyBalanceInfo.query(day, series);
         Log.v(TAG, url);
         GetRequest(parser, url, true);
     }

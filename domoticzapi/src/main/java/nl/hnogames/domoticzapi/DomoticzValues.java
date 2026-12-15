@@ -291,6 +291,7 @@ public class DomoticzValues {
                 int DISABLE_TIMER = 56;
                 int ENABLE_SCENE_TIMER = 57;
                 int DISABLE_SCENE_TIMER = 58;
+                int ENERGY_BALANCE = 59;
             }
 
             @SuppressWarnings("SpellCheckingInspection")
@@ -536,6 +537,7 @@ public class DomoticzValues {
             String LOGOFF = "/json.htm?type=command&param=dologout";
             String LOG = "/json.htm?type=command&param=addlogmessage&message=";
             String ENERGY_DASHBOARD = "/json.htm?type=command&param=getenergydashboarddevices";
+            String ENERGY_BALANCE = "/json.htm?type=command&param=getenergybalance";
         }
 
         interface Event {
