@@ -268,6 +268,9 @@
         <item name="itemTextColor">@color/nav_item_text</item>
         <item name="itemIconTint">@color/nav_item_icon</item>
         <item name="itemShapeFillColor">?attr/colorSecondaryContainer</item>
+        <item name="itemMinHeight">56dp</item>
+        <item name="itemShapeInsetTop">2dp</item>
+        <item name="itemShapeInsetBottom">2dp</item>
         <item name="materialThemeOverlay">@style/ThemeOverlay.Dz.NavigationView</item>
     </style>
 

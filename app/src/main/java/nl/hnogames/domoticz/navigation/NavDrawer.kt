@@ -2,10 +2,14 @@ package nl.hnogames.domoticz.navigation
 
 import android.view.Menu
 import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.get
+import androidx.core.view.isVisible
 import androidx.core.view.size
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.navigation.NavigationView
 import nl.hnogames.domoticz.R
 
@@ -32,6 +36,13 @@ class NavDrawer(
     private val userView: TextView = header.findViewById(R.id.nav_header_user)
     private val chevron: View = header.findViewById(R.id.nav_header_chevron)
 
+    private val settings: View = LayoutInflater.from(context).inflate(R.layout.nav_drawer_settings, navView, false)
+    private val menuView: View? = (0 until navView.childCount).map { navView.getChildAt(it) }
+        .firstOrNull { it is RecyclerView }
+    private val headerPaddingTop = header.paddingTop
+    private var insetTop = 0
+    private var insetBottom = 0
+
     private var groups: List<List<NavEntry>> = emptyList()
     private var servers: List<ServerRow> = emptyList()
     private var users: List<UserRow> = emptyList()
@@ -39,11 +50,43 @@ class NavDrawer(
     private var showingAccounts = false
 
     init {
+        navView.addView(settings)
+        settings.findViewById<View>(R.id.nav_settings_item).setOnClickListener {
+            listener.onSettings()
+            onClose?.invoke()
+        }
         header.setOnClickListener {
             showingAccounts = !showingAccounts
             renderMenu()
         }
         navView.setNavigationItemSelectedListener { item -> onItemSelected(item) }
+    }
+
+    /**
+     * Applies the system bar insets: the status bar inset goes above the header, the navigation bar
+     * inset below the pinned Settings row.
+     */
+    fun setInsets(top: Int, bottom: Int) {
+        insetTop = top
+        insetBottom = bottom
+        header.setPadding(header.paddingLeft, headerPaddingTop + top, header.paddingRight, header.paddingBottom)
+        settings.setPadding(settings.paddingLeft, settings.paddingTop, settings.paddingRight, bottom)
+        updateListMargin()
+    }
+
+    /** Keeps the scrolling list above the pinned Settings row (or the navigation bar when it is hidden). */
+    private fun updateListMargin() {
+        val lp = menuView?.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        if (settings.isVisible) {
+            settings.measure(
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            lp.bottomMargin = settings.measuredHeight
+        } else {
+            lp.bottomMargin = insetBottom
+        }
+        menuView.layoutParams = lp
     }
 
     /** Re-renders the header and menu from the given model. */
@@ -73,22 +116,21 @@ class NavDrawer(
     private fun renderMenu() {
         val menu = navView.menu
         menu.clear()
+        // the pinned Settings row only belongs to the destination list
+        settings.isVisible = !showingAccounts
+        updateListMargin()
         if (showingAccounts) renderAccounts(menu) else renderDestinations(menu)
         chevron.animate().rotation(if (showingAccounts) 180f else 0f).setDuration(150).start()
         applySelection()
     }
 
     private fun renderDestinations(menu: Menu) {
-        groups.forEachIndexed { index, group ->
-            group.forEachIndexed { order, entry ->
-                menu.add(index + 1, entry.id, order, entry.title).apply {
-                    setIcon(entry.iconRes)
-                    isCheckable = true
-                }
+        DrawerMenuPlan.plan(groups).forEach { item ->
+            menu.add(item.groupId, item.itemId, item.order, item.entry.title).apply {
+                setIcon(item.entry.iconRes)
+                isCheckable = true
             }
         }
-        // Settings has its own last group and is never checked
-        menu.add(SETTINGS_GROUP, SETTINGS_ID, 0, R.string.action_settings).setIcon(R.drawable.settings_24px)
     }
 
     private fun renderAccounts(menu: Menu) {
@@ -120,16 +162,13 @@ class NavDrawer(
         val menu = navView.menu
         for (i in 0 until menu.size) {
             val item = menu[i]
-            if (item.groupId != SETTINGS_GROUP) item.isChecked = id != null && item.itemId == id
+            item.isChecked = id != null && item.itemId == id
         }
     }
 
     private fun onItemSelected(item: MenuItem): Boolean {
         val id = item.itemId
         when {
-            id == SETTINGS_ID -> {
-                listener.onSettings()
-            }
             showingAccounts && id >= USER_BASE -> {
                 users.getOrNull(id - USER_BASE)?.let { listener.onUser(it.username) }
                 showingAccounts = false
@@ -150,9 +189,7 @@ class NavDrawer(
     }
 
     private companion object {
-        const val SETTINGS_GROUP = 1000
         const val ACCOUNT_GROUP = 1001
-        const val SETTINGS_ID = 1000
         const val SERVER_SECTION_ID = 1001
         const val USER_SECTION_ID = 1002
         const val SERVER_BASE = 2000

@@ -387,7 +387,9 @@ public class MainActivity extends AppCompatAssistActivity {
         // the drawer sits at the start edge: only that side meets a cutout
         int left = rtl ? initial[0] : initial[0] + lastBarInsets.left;
         int right = rtl ? initial[1] + lastBarInsets.right : initial[1];
-        navView.setPadding(left, navView.getPaddingTop(), right, initial[2] + lastBarInsets.bottom);
+        // top and bottom insets are handled by the drawer itself: the header and the pinned Settings row
+        navView.setPadding(left, navView.getPaddingTop(), right, initial[2]);
+        if (navDrawer != null) navDrawer.setInsets(lastBarInsets.top, lastBarInsets.bottom);
     }
 
     @Override

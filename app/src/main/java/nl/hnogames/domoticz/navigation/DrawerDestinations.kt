@@ -67,3 +67,20 @@ object DrawerDestinations {
     fun idForFragment(groups: List<List<NavEntry>>, className: String?): Int? =
         groups.asSequence().flatten().firstOrNull { it.fragment == className }?.id
 }
+
+/** One menu item to add to the drawer: [groupId] and [order] are the values passed to Menu.add. */
+data class PlannedItem(val groupId: Int, val itemId: Int, val order: Int, val entry: NavEntry)
+
+object DrawerMenuPlan {
+    /**
+     * Flattens the groups into menu items. MenuBuilder sorts all items by order across groups, so the
+     * order is one running counter over every group; group ids (1-based) only drive the dividers.
+     */
+    @JvmStatic
+    fun plan(groups: List<List<NavEntry>>): List<PlannedItem> {
+        var order = 0
+        return groups.flatMapIndexed { index, group ->
+            group.map { PlannedItem(index + 1, it.id, order++, it) }
+        }
+    }
+}
