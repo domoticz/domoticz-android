@@ -38,6 +38,7 @@ import com.github.mikephil.charting.formatter.ValueFormatter;
 import com.github.mikephil.charting.interfaces.datasets.ILineDataSet;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.color.MaterialColors;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -123,6 +124,14 @@ public class Graph extends BaseGraphFragment {
             type = data.getString("TYPE", "temp");
             axisYLabel = data.getString("TITLE", "Temp");
         }
+    }
+
+    /**
+     * The Min series is filled opaque to mask the band under the Min line, so it has to match what the
+     * chart sits on: the window background of the hosting activity (the chart itself has no background).
+     */
+    private int rangeMaskColor() {
+        return MaterialColors.getColor(chart, android.R.attr.windowBackground, ContextCompat.getColor(context, R.color.white));
     }
 
     @SuppressLint("InflateParams")
@@ -608,7 +617,7 @@ public class Graph extends BaseGraphFragment {
                     dataSet.setDrawCircles(false);
                     dataSet.setMode(smoothMode());
                     dataSet.setFillAlpha(255);
-                    dataSet.setFillColor(R.color.white);
+                    dataSet.setFillColor(rangeMaskColor());
                     dataSet.setDrawFilled(true);
                     entries.add(dataSet);
                 }
@@ -701,7 +710,7 @@ public class Graph extends BaseGraphFragment {
                     dataSet.setDrawCircles(false);
                     dataSet.setMode(smoothMode());
                     dataSet.setFillAlpha(255);
-                    dataSet.setFillColor(R.color.white);
+                    dataSet.setFillColor(rangeMaskColor());
                     dataSet.setDrawFilled(true);
                     entries.add(dataSet);
                 }
