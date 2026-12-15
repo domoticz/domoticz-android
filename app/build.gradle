@@ -192,7 +192,6 @@ dependencies {
         exclude group: 'com.google.android.gms'
         exclude group: 'androidx.appcompat'
     }
-    implementation 'com.github.zagum:SpeechRecognitionView:1.2.2'
     implementation "com.github.skydoves:colorpickerview:2.5.0"
     implementation 'com.github.paolorotolo:appintro:v5.1.0'
     implementation 'com.isupatches:wisefy:4.0.0'
