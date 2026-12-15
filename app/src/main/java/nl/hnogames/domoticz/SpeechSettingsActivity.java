@@ -1,26 +1,20 @@
 
 package nl.hnogames.domoticz;
 
-import android.content.Intent;
 import android.os.Bundle;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ListView;
-import android.widget.Toast;
 
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
-import androidx.core.content.ContextCompat;
 
-import com.github.zagum.speechrecognitionview.RecognitionProgressView;
-import com.github.zagum.speechrecognitionview.adapters.RecognitionListenerAdapter;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 import nl.hnogames.domoticz.adapters.SpeechAdapter;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
@@ -29,6 +23,9 @@ import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.containers.SpeechInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.speech.SpeechCapture;
+import nl.hnogames.domoticz.speech.SpeechMatcher;
+import nl.hnogames.domoticz.speech.SpeechSheet;
 import nl.hnogames.domoticz.interfaces.SpeechClickListener;
 import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
 import nl.hnogames.domoticz.utils.DeviceUtils;
@@ -48,10 +45,6 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
     private ArrayList<SpeechInfo> SpeechList;
     private SpeechAdapter adapter;
 
-    private SpeechRecognizer speechRecognizer;
-    private RecognitionProgressView recognitionProgressView;
-    private RecognitionListenerAdapter recognitionListener;
-    private boolean listeningSpeechRecognition = false;
     private Toolbar toolbar;
 
     private PermissionManager permissionManager;
@@ -65,8 +58,9 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
         super.onCreate(savedInstanceState);
         permissionManager = PermissionManager.forActivity(this, (feature, granted) -> {
             if (granted && feature == Feature.SPEECH)
-                startRecognition();
+                SpeechSheet.showCapture(getSupportFragmentManager());
         });
+        SpeechSheet.listenCapture(getSupportFragmentManager(), this, this::processResult);
         setContentView(R.layout.activity_speech_settings);
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
@@ -292,104 +286,14 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
             finish();
             return true;
         } else if (itemId == R.id.action_speech) {
-                if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                    Toast.makeText(this, R.string.speech_not_available, Toast.LENGTH_SHORT).show();
-                    return true;
-                }
-                if (speechRecognizer == null)
-                    speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-                if (recognitionProgressView == null)
-                    recognitionProgressView = findViewById(R.id.recognition_view);
-                if (recognitionListener == null) {
-                    recognitionListener = new RecognitionListenerAdapter() {
-                        @Override
-                        public void onResults(Bundle results) {
-                            showSpeechResults(results);
-                            stopRecognition();
-                        }
-
-                        @Override
-                        public void onError(int error) {
-                            // stopRecognition() clears the flag first, so errors fired by cancel()/destroy() are ignored
-                            if (!listeningSpeechRecognition)
-                                return;
-                            stopRecognition();
-                            if (error == SpeechRecognizer.ERROR_NO_MATCH
-                                    || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                                    || error == SpeechRecognizer.ERROR_NETWORK
-                                    || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
-                                Toast.makeText(SpeechSettingsActivity.this, R.string.speech_no_result, Toast.LENGTH_SHORT).show();
-                        }
-                    };
-                }
-
-                int[] colors = {
-                        ContextCompat.getColor(this, R.color.material_amber_600),
-                        ContextCompat.getColor(this, R.color.material_blue_600),
-                        ContextCompat.getColor(this, R.color.material_deep_purple_600),
-                        ContextCompat.getColor(this, R.color.material_green_600),
-                        ContextCompat.getColor(this, R.color.material_orange_600)
-                };
-                recognitionProgressView.setColors(colors);
-                recognitionProgressView.setSpeechRecognizer(speechRecognizer);
-                recognitionProgressView.setRecognitionListener(recognitionListener);
-                recognitionProgressView.postDelayed(new Runnable() {
-                    @Override
-                    public void run() {
-                        startRecognition();
-                    }
-                }, 50);
-
+            if (PermissionGate.isUsable(this, Feature.SPEECH))
+                SpeechSheet.showCapture(getSupportFragmentManager());
+            else
+                permissionManager.request(Feature.SPEECH);
             return true;
         }
 
         return super.onOptionsItemSelected(item);
-    }
-
-    private void playRecognitionAnimation() {
-        findViewById(R.id.main).setVisibility(View.GONE);
-        recognitionProgressView.setVisibility(View.VISIBLE);
-        recognitionProgressView.play();
-    }
-
-    private void stopRecognitionAnimation() {
-        findViewById(R.id.main).setVisibility(View.VISIBLE);
-        recognitionProgressView.setVisibility(View.GONE);
-        recognitionProgressView.stop();
-    }
-
-    private void showSpeechResults(Bundle results) {
-        ArrayList<String> matches = results
-                .getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if (matches != null)
-            processResult(matches.get(0).toLowerCase());
-    }
-
-    private void startRecognition() {
-        if (PermissionGate.isUsable(this, Feature.SPEECH)) {
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, UsefulBits.getDisplayLocale(this).toLanguageTag());
-
-            speechRecognizer.startListening(intent);
-            listeningSpeechRecognition = true;
-            playRecognitionAnimation();
-        } else {
-            permissionManager.request(Feature.SPEECH);
-        }
-    }
-
-    private void stopRecognition() {
-        listeningSpeechRecognition = false;
-        if (speechRecognizer != null) {
-            speechRecognizer.stopListening();
-            speechRecognizer.cancel();
-            speechRecognizer.destroy();
-            speechRecognizer = null;
-        }
-        stopRecognitionAnimation();
-        listeningSpeechRecognition = false;
     }
 
     private void removeSpeechFromListView(SpeechInfo SpeechInfo) {
@@ -400,35 +304,19 @@ public class SpeechSettingsActivity extends AppCompatAssistActivity implements S
         adapter.notifyDataSetChanged();
     }
 
-    /* Called when the second activity's finishes */
+    /* Called with the phrase the user chose in the speech sheet */
     protected void processResult(final String speechText) {
-        boolean newTagFound = true;
-        if (SpeechList != null && SpeechList.size() > 0) {
-            for (SpeechInfo n : SpeechList) {
-                if (n.getId().equals(speechText)) {
-                    newTagFound = false;
-                    break;
-                }
-            }
-        }
-
-        if (newTagFound) {
-            UsefulBits.showSnackbar(SpeechSettingsActivity.this, coordinatorLayout, getString(R.string.Speech_saved) + ": " + speechText, Snackbar.LENGTH_SHORT);
+        final Locale locale = UsefulBits.getDisplayLocale(this);
+        final SpeechMatcher matcher = new SpeechMatcher("", "", locale);
+        if (!SpeechCapture.exists(speechText, SpeechList, matcher::normalize)) {
+            final String phrase = matcher.normalize(speechText);
+            UsefulBits.showSnackbar(SpeechSettingsActivity.this, coordinatorLayout, getString(R.string.Speech_saved) + ": " + phrase, Snackbar.LENGTH_SHORT);
             SpeechInfo SpeechInfo = new SpeechInfo();
-            SpeechInfo.setId(speechText);
-            SpeechInfo.setName(speechText);
+            SpeechInfo.setId(phrase);
+            SpeechInfo.setName(phrase);
             updateSpeech(SpeechInfo);
         } else {
             UsefulBits.showSnackbar(this, coordinatorLayout, R.string.Speech_exists, Snackbar.LENGTH_SHORT);
-        }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (listeningSpeechRecognition) {
-            stopRecognition();
-        } else {
-            super.onBackPressed();
         }
     }
 }

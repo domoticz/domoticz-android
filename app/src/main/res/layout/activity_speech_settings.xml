@@ -21,13 +21,6 @@
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <com.github.zagum.speechrecognitionview.RecognitionProgressView
-        android:id="@+id/recognition_view"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:visibility="gone" />
-
     <LinearLayout
         android:id="@+id/main"
         android:layout_width="match_parent"
