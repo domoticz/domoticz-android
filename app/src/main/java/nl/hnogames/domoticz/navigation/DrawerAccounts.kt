@@ -9,15 +9,24 @@ data class ConfigUser(val username: String, val label: String, val enabled: Bool
 /** A user row in the drawer. [label] is null for the logged in user. */
 data class UserRow(val username: String, val label: String?, val enabled: Boolean, val current: Boolean)
 
-enum class UserClick { NONE, UPSELL, ASK_PASSWORD }
+enum class UserClick { NONE, UPSELL, DISABLED, ASK_PASSWORD }
 
 object DrawerAccounts {
     /** Server rows, only when multi-server is on and more than one server is enabled. */
     @JvmStatic
-    fun servers(enabledServerNames: List<String>, activeName: String?, multiServerEnabled: Boolean): List<ServerRow> {
+    fun servers(enabledServerNames: List<String>, activeIndex: Int, multiServerEnabled: Boolean): List<ServerRow> {
         if (!multiServerEnabled || enabledServerNames.size <= 1) return emptyList()
-        return enabledServerNames.map { ServerRow(it, it == activeName) }
+        return enabledServerNames.mapIndexed { i, name -> ServerRow(name, i == activeIndex) }
     }
+
+    /** Index of the first server whose id equals [activeId], or -1 when there is none (null ids never match). */
+    @JvmStatic
+    fun activeIndex(serverIds: List<String?>, activeId: String?): Int =
+        if (activeId == null) -1 else serverIds.indexOf(activeId)
+
+    /** Whether the header has anything to switch to. */
+    @JvmStatic
+    fun canSwitch(serverCount: Int, userCount: Int): Boolean = serverCount > 0 || userCount > 1
 
     /** The current user first, then the other config users, deduplicated by username. */
     @JvmStatic
@@ -36,9 +45,11 @@ object DrawerAccounts {
 
     /** Switching user is a premium feature and needs the password of the chosen user. */
     @JvmStatic
-    fun onUserClick(isCurrent: Boolean, isPremium: Boolean): UserClick = when {
+    @JvmOverloads
+    fun onUserClick(isCurrent: Boolean, isPremium: Boolean, isEnabled: Boolean = true): UserClick = when {
         isCurrent -> UserClick.NONE
         !isPremium -> UserClick.UPSELL
+        !isEnabled -> UserClick.DISABLED
         else -> UserClick.ASK_PASSWORD
     }
 

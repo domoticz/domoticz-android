@@ -1074,6 +1074,12 @@ public class MainActivity extends AppCompatAssistActivity {
         NavigationView navView = findViewById(R.id.nav_view);
         drawerToggle = new ActionBarDrawerToggle(this, drawerLayout, toolbar, R.string.drawer_open, R.string.drawer_close);
         drawerLayout.addDrawerListener(drawerToggle);
+        drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerClosed(View drawerView) {
+                if (navDrawer != null) navDrawer.onDrawerClosed();
+            }
+        });
         drawerToggle.syncState();
         drawerToggle.onConfigurationChanged(getResources().getConfiguration());
         navDrawer = new NavDrawer(navView, () -> {
@@ -1100,25 +1106,20 @@ public class MainActivity extends AppCompatAssistActivity {
             }
 
             @Override
-            public void onServer(String name) {
-                for (ServerInfo s : StaticHelper.getServerUtil(MainActivity.this).getEnabledServerList()) {
-                    String serverName = s.getServerName() != null ? s.getServerName() : getString(R.string.unknown);
-                    if (serverName.equals(name)) {
-                        ServerInfo active = StaticHelper.getServerUtil(MainActivity.this).getActiveServer();
-                        boolean isActive = active != null && active.getServerName() != null
-                                && active.getServerName().equals(s.getServerName());
-                        // re-selecting the active server does nothing
-                        if (DrawerAccounts.onServerClick(isActive))
-                            switchToServer(s);
-                        return;
-                    }
-                }
+            public void onServer(int index) {
+                List<ServerInfo> enabled = StaticHelper.getServerUtil(MainActivity.this).getEnabledServerList();
+                if (index < 0 || index >= enabled.size()) return;
+                ServerInfo s = enabled.get(index);
+                // re-selecting the active server does nothing
+                if (DrawerAccounts.onServerClick(isActiveServer(s)))
+                    switchToServer(s);
             }
 
             @Override
             public void onUser(String username) {
                 String current = StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.USERNAME);
-                UserClick click = DrawerAccounts.onUserClick(username.equals(current), EntitlementRepository.isPremium());
+                UserClick click = DrawerAccounts.onUserClick(username.equals(current), EntitlementRepository.isPremium(),
+                        isConfigUserEnabled(username));
                 if (click == UserClick.UPSELL) {
                     if (frameLayout != null) {
                         Snackbar.make(frameLayout, getString(R.string.category_account) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
@@ -1138,6 +1139,22 @@ public class MainActivity extends AppCompatAssistActivity {
         applyDrawerInsets();
     }
 
+    /** True when [s] is the active server, by unique id or instance; a null server name does not matter. */
+    private boolean isActiveServer(ServerInfo s) {
+        ServerInfo active = StaticHelper.getServerUtil(this).getActiveServer();
+        if (active == null || s == null) return false;
+        if (active == s) return true;
+        return active.getServerUniqueId() != null && active.getServerUniqueId().equals(s.getServerUniqueId());
+    }
+
+    private boolean isConfigUserEnabled(String username) {
+        if (drawerConfig == null || drawerConfig.getUsers() == null) return true;
+        for (UserInfo user : drawerConfig.getUsers()) {
+            if (username.equals(user.getUsername())) return user.isEnabled();
+        }
+        return true;
+    }
+
     public void drawNavigationMenu(final ConfigInfo mConfig) {
         ConfigInfo config = mConfig;
         if (config == null && StaticHelper.getServerUtil(this).getActiveServer() != null)
@@ -1149,12 +1166,16 @@ public class MainActivity extends AppCompatAssistActivity {
 
         // Servers: null names show as "unknown"
         List<String> serverNames = new ArrayList<>();
-        for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList())
+        int activeIndex = -1;
+        for (ServerInfo s : StaticHelper.getServerUtil(this).getEnabledServerList()) {
+            if (activeIndex < 0 && isActiveServer(s))
+                activeIndex = serverNames.size();
             serverNames.add(s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
+        }
         ServerInfo activeServer = StaticHelper.getServerUtil(this).getActiveServer();
         String activeName = activeServer == null ? null
                 : (activeServer.getServerName() != null ? activeServer.getServerName() : getString(R.string.unknown));
-        List<ServerRow> servers = DrawerAccounts.servers(serverNames, activeName, mSharedPrefs.isMultiServerEnabled());
+        List<ServerRow> servers = DrawerAccounts.servers(serverNames, activeIndex, mSharedPrefs.isMultiServerEnabled());
 
         // Users: the current one first, then the other config users (never with a null username)
         List<ConfigUser> configUsers = new ArrayList<>();
@@ -1205,6 +1226,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
     /** Asks for the password of [user] and logs in as that user when it matches. */
     private void askPasswordAndSwitchUser(UserInfo user) {
+        if (!user.isEnabled()) return;
         final ConfigInfo finalConfig = drawerConfig;
         PasswordDialog passwordDialog = new PasswordDialog(MainActivity.this, null);
         passwordDialog.show();
@@ -1378,7 +1400,8 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void switchToServer(ServerInfo s) {
-        String message = String.format(getString(R.string.switch_to_server), s.getServerName());
+        String message = String.format(getString(R.string.switch_to_server),
+                s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
         showSnackbar(message);
         StaticHelper.getServerUtil(MainActivity.this).setActiveServer(s);
         StaticHelper.getDomoticz(MainActivity.this).getSessionUtil().clearSessionCookie();

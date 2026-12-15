@@ -6,6 +6,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.get
 import androidx.core.view.isVisible
 import androidx.core.view.size
@@ -26,7 +28,7 @@ class NavDrawer(
     interface Listener {
         fun onDestination(fragment: String)
         fun onSettings()
-        fun onServer(name: String)
+        fun onServer(index: Int)
         fun onUser(username: String)
     }
 
@@ -56,10 +58,35 @@ class NavDrawer(
             onClose?.invoke()
         }
         header.setOnClickListener {
-            showingAccounts = !showingAccounts
-            renderMenu()
+            if (canSwitch()) {
+                showingAccounts = !showingAccounts
+                renderMenu()
+            }
         }
         navView.setNavigationItemSelectedListener { item -> onItemSelected(item) }
+    }
+
+    private fun canSwitch() = DrawerAccounts.canSwitch(servers.size, users.size)
+
+    /** Shows the destinations again; call when the drawer closes so it reopens on them. */
+    fun onDrawerClosed() {
+        if (showingAccounts) {
+            showingAccounts = false
+            renderMenu()
+        }
+    }
+
+    private fun updateHeaderSwitching() {
+        val can = canSwitch()
+        header.isClickable = can
+        header.isFocusable = can
+        chevron.isVisible = can
+        ViewCompat.replaceAccessibilityAction(
+            header,
+            AccessibilityActionCompat.ACTION_CLICK,
+            if (can) context.getString(R.string.drawer_switch_account) else null,
+            null
+        )
     }
 
     /**
@@ -103,7 +130,8 @@ class NavDrawer(
         serverView.text = serverName
         userView.text = username
         // nothing to switch to: leave the account list
-        if (servers.isEmpty() && users.size <= 1) showingAccounts = false
+        if (!canSwitch()) showingAccounts = false
+        updateHeaderSwitching()
         renderMenu()
     }
 
@@ -175,7 +203,7 @@ class NavDrawer(
                 renderMenu()
             }
             showingAccounts && id >= SERVER_BASE -> {
-                servers.getOrNull(id - SERVER_BASE)?.let { listener.onServer(it.name) }
+                if (servers.getOrNull(id - SERVER_BASE) != null) listener.onServer(id - SERVER_BASE)
                 showingAccounts = false
                 renderMenu()
             }
