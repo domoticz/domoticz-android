@@ -13,6 +13,9 @@ sealed interface SpeechUiState {
     data class Failed(val name: String, val action: SpeechAction, val reason: String) : SpeechUiState
     data class NotUnderstood(val heard: String, val suggestions: List<SpeechInfo>) : SpeechUiState
     data class Disabled(val name: String) : SpeechUiState
+
+    /** Capture mode: a new phrase was recorded; [exists] when a stored command has it already. */
+    data class Captured(val text: String, val exists: Boolean) : SpeechUiState
     data class Error(val kind: SpeechErrorKind) : SpeechUiState
 
     /** No recognizer on the device. */
@@ -30,6 +33,9 @@ sealed interface SpeechEvent {
     data class SendFailed(val reason: String) : SpeechEvent
     data class Heard(val match: SpeechMatch) : SpeechEvent
     data class RecognizerError(val kind: SpeechErrorKind) : SpeechEvent
+
+    /** Capture mode: the phrase that was heard, for the settings to store. */
+    data class Captured(val text: String, val exists: Boolean) : SpeechEvent
 
     /** A command chosen by hand (a chip). */
     data class Run(val name: String, val action: SpeechAction) : SpeechEvent
@@ -55,6 +61,11 @@ object SpeechReducer {
             SpeechEvent.NoRecognizer -> SpeechUiState.Unavailable
             SpeechEvent.NoPermission -> SpeechUiState.NoPermission
             SpeechEvent.SendOk, is SpeechEvent.SendFailed -> state
+            is SpeechEvent.Captured -> when {
+                !state.recognizing() -> state
+                event.text.isEmpty() -> SpeechUiState.Error(SpeechErrorKind.RETRY)
+                else -> SpeechUiState.Captured(event.text, event.exists)
+            }
             is SpeechEvent.Run -> SpeechUiState.Sending(event.name, event.action)
             is SpeechEvent.RecognizerError -> when {
                 !state.recognizing() -> state

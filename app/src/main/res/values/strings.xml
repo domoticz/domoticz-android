@@ -716,6 +716,7 @@
     <string name="Speech_edit">Edit Speech Command</string>
     <string name="Speech_name">Give this Speech Command a proper name. </string>
     <string name="Speech_exists">Speech Command already registered. </string>
+    <string name="Speech_found">New voice command heard</string>
     <string name="Speech_saved">Saved a New Speech Command. </string>
     <string name="Speech_desc">Do a new voice command. </string>
     <string name="Speech">Speech</string>
@@ -949,6 +950,8 @@
     <string name="speech_toggle">Toggle</string>
     <string name="speech_mic_start_description">Start listening</string>
     <string name="speech_mic_stop_description">Stop listening</string>
+    <string name="speech_use_phrase">Use this command</string>
+    <string name="speech_network_error_capture">Speech recognition needs a connection</string>
     <string name="activity_settings">Change theme</string>
     <string name="daynight_off">day</string>
     <string name="daynight_on">night</string>

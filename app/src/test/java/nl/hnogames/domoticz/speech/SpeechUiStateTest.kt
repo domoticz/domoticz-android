@@ -99,4 +99,26 @@ class SpeechUiStateTest {
         assertEquals(SpeechUiState.Unavailable, reduce(SpeechUiState.Idle, SpeechEvent.NoRecognizer))
         assertEquals(SpeechUiState.NoPermission, reduce(SpeechUiState.Idle, SpeechEvent.NoPermission))
     }
+
+    @Test fun capturedWhileRecognizing() {
+        assertEquals(SpeechUiState.Captured("lamp", false), reduce(listening, SpeechEvent.Captured("lamp", false)))
+        assertEquals(SpeechUiState.Captured("lamp", true), reduce(SpeechUiState.Processing, SpeechEvent.Captured("lamp", true)))
+    }
+
+    @Test fun capturedIgnoredOutsideRecognizing() {
+        assertSame(SpeechUiState.Idle, reduce(SpeechUiState.Idle, SpeechEvent.Captured("lamp", false)))
+        val sending = SpeechUiState.Sending("lamp", SpeechAction.ON)
+        assertSame(sending, reduce(sending, SpeechEvent.Captured("lamp", false)))
+    }
+
+    @Test fun emptyCaptureIsARetry() =
+        assertEquals(SpeechUiState.Error(SpeechErrorKind.RETRY), reduce(listening, SpeechEvent.Captured("", false)))
+
+    @Test fun cancelKeepsCaptured() {
+        val captured = SpeechUiState.Captured("lamp", false)
+        assertSame(captured, reduce(captured, SpeechEvent.Cancel))
+    }
+
+    @Test fun startFromCapturedListens() =
+        assertEquals(listening, reduce(SpeechUiState.Captured("lamp", false), SpeechEvent.Start))
 }

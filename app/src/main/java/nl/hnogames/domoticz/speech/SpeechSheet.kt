@@ -13,6 +13,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.os.bundleOf
 import androidx.core.view.forEach
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.ViewModelProvider
@@ -61,6 +62,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         model = ViewModelProvider(this)[SpeechViewModel::class.java]
+        val capture = arguments?.getBoolean(ARG_CAPTURE) == true
+        model.captureMode = capture
         // delivered through the view's lifecycle, so the model never holds an activity; a send that ends while
         // there is no view (rotation) is delivered by the next view
         model.sent.observe(viewLifecycleOwner) { pending ->
@@ -81,6 +84,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
         val progress = view.findViewById<CircularProgressIndicator>(R.id.speech_result_progress)
         val icon = view.findViewById<ImageView>(R.id.speech_result_icon)
         val tryAgain = view.findViewById<MaterialButton>(R.id.speech_try_again)
+        val useButton = view.findViewById<MaterialButton>(R.id.speech_use)
+        val commandsLabel = view.findViewById<View>(R.id.speech_commands_label)
         val openSettings = view.findViewById<MaterialButton>(R.id.speech_open_settings)
         val suggestionsLabel = view.findViewById<View>(R.id.speech_suggestions_label)
         val suggestions = view.findViewById<ChipGroup>(R.id.speech_suggestions)
@@ -89,6 +94,11 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         mic.setOnClickListener { model.toggleListening() }
         tryAgain.setOnClickListener { model.start() }
+        useButton.setOnClickListener {
+            val captured = model.current as? SpeechUiState.Captured ?: return@setOnClickListener
+            parentFragmentManager.setFragmentResult(CAPTURE_KEY, bundleOf(EXTRA_TEXT to captured.text))
+            dismissAllowingStateLoss()
+        }
         openSettings.setOnClickListener { PermissionManager.openAppSettings(requireContext()) }
 
         fun chip(info: SpeechInfo): Chip = Chip(requireContext()).apply {
@@ -98,8 +108,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         val enabled = model.commands().take(MAX_COMMANDS)
         enabled.forEach { commands.addView(chip(it)) }
-        commands.visibility = if (enabled.isEmpty()) View.GONE else View.VISIBLE
-        commandsEmpty.visibility = if (enabled.isEmpty()) View.VISIBLE else View.GONE
+        commands.visibility = if (capture || enabled.isEmpty()) View.GONE else View.VISIBLE
+        commandsEmpty.visibility = if (capture || enabled.isNotEmpty()) View.GONE else View.VISIBLE
+        if (capture) commandsLabel.visibility = View.GONE
 
         fun actionLabel(action: SpeechAction) = getString(
             when (action) {
@@ -111,7 +122,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         fun errorText(kind: SpeechErrorKind) = getString(
             when (kind) {
-                SpeechErrorKind.NETWORK -> R.string.speech_network_error
+                SpeechErrorKind.NETWORK ->
+                    if (capture) R.string.speech_network_error_capture else R.string.speech_network_error
                 SpeechErrorKind.BUSY -> R.string.speech_busy
                 SpeechErrorKind.LANGUAGE -> R.string.speech_not_available
                 else -> R.string.speech_no_result
@@ -146,16 +158,21 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Failed -> getString(R.string.speech_send_failed)
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
                 is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
+                is SpeechUiState.Captured -> getString(if (state.exists) R.string.Speech_exists else R.string.Speech_found)
                 is SpeechUiState.Error -> errorText(state.kind)
                 SpeechUiState.Unavailable -> getString(R.string.speech_not_available)
                 SpeechUiState.NoPermission -> getString(R.string.speech_permission_needed)
             }
+            // a polite live region: the phrase is read out with the status
+            status.contentDescription = if (state is SpeechUiState.Captured)
+                getString(R.string.speech_heard, state.text) + ". " + status.text else null
             status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
 
             val partialText = when (state) {
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Failed -> state.reason // only the server's own message, empty otherwise
                 is SpeechUiState.Disabled -> state.name
+                is SpeechUiState.Captured -> state.text
                 else -> if (listening) model.partial.value.orEmpty() else ""
             }
             partial.text = partialText
@@ -190,12 +207,14 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 else -> icon.visibility = View.GONE
             }
 
-            tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed)
+            tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed ||
+                state is SpeechUiState.Captured)
                 View.VISIBLE else View.GONE
+            useButton.visibility = if (state is SpeechUiState.Captured && !state.exists) View.VISIBLE else View.GONE
             openSettings.visibility = if (state is SpeechUiState.NoPermission) View.VISIBLE else View.GONE
 
             suggestions.removeAllViews()
-            if (state is SpeechUiState.NotUnderstood && state.suggestions.isNotEmpty()) {
+            if (!capture && state is SpeechUiState.NotUnderstood && state.suggestions.isNotEmpty()) {
                 state.suggestions.forEach { suggestions.addView(chip(it)) }
                 suggestions.visibility = View.VISIBLE
                 suggestionsLabel.visibility = View.VISIBLE
@@ -286,6 +305,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "SpeechSheet"
         const val RESULT_KEY = "speech_sent"
+        const val CAPTURE_KEY = "speech_captured"
+        const val EXTRA_TEXT = "text"
+        private const val ARG_CAPTURE = "capture"
         private const val MAX_COMMANDS = 8
         private const val NO_LEVEL_MS = 600L
         private const val CLOSE_AFTER_SENT_MS = 1500L
@@ -301,6 +323,21 @@ class SpeechSheet : BottomSheetDialogFragment() {
         fun show(fm: FragmentManager) {
             if (fm.isStateSaved || fm.isDestroyed) return
             SheetShow.show(fm, SpeechSheet(), TAG)
+        }
+
+        /** Opens the sheet in capture mode: the phrase that was heard goes to [listenCapture], nothing is sent. */
+        @JvmStatic
+        fun showCapture(fm: FragmentManager) {
+            if (fm.isStateSaved || fm.isDestroyed) return
+            SheetShow.show(fm, SpeechSheet().apply { arguments = bundleOf(ARG_CAPTURE to true) }, TAG)
+        }
+
+        /** Calls [onText] on [fm] with the phrase the user chose in the capture sheet; [owner] bounds the listener. */
+        @JvmStatic
+        fun listenCapture(fm: FragmentManager, owner: androidx.lifecycle.LifecycleOwner, onText: androidx.core.util.Consumer<String>) {
+            fm.setFragmentResultListener(CAPTURE_KEY, owner) { _, bundle ->
+                bundle.getString(EXTRA_TEXT)?.let { onText.accept(it) }
+            }
         }
 
         /** Calls [onDone] on [fm] when a command was sent by the sheet; [owner] bounds the listener. */

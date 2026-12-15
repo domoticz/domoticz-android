@@ -29,6 +29,9 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     private var recognizer: SpeechRecognizer? = null
     private var languageDropped = false
 
+    /** Capture mode (the settings record a new command): results are not matched but handed over as a phrase. */
+    var captureMode = false
+
     val state: LiveData<SpeechUiState> = _state
     val level: LiveData<Float> = _level
     val partial: LiveData<String> = _partial
@@ -167,6 +170,11 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
             ctx.getString(R.string.button_state_off),
             UsefulBits.getDisplayLocale(app)
         )
+        if (captureMode) {
+            val phrase = SpeechCapture.phrase(matches, matcher::normalize)
+            post(SpeechEvent.Captured(phrase, SpeechCapture.exists(phrase, SharedPrefUtil(app).speechList, matcher::normalize)))
+            return
+        }
         val match = matcher.match(matches, SharedPrefUtil(app).speechList)
         post(SpeechEvent.Heard(match))
         (current as? SpeechUiState.Sending)?.let {
