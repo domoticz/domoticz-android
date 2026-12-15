@@ -1,0 +1,16 @@
+{
+  "result": [
+    {"idx": "1417", "Name": "Energy meter", "Type": "P1 Smart Meter", "SubType": "Energy", "SwitchTypeVal": 0, "Usage": "705 Watt", "UsageDeliv": "0 Watt", "CounterToday": "34.606 kWh", "CounterDelivToday": "0.000 kWh", "Counter": "20146.088", "CounterDeliv": "5620.832", "Data": "11623363;8522725;1682235;3938597;705;0", "Favorite": 1, "HardwareID": 5, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "1434", "Name": "Gas", "Type": "P1 Smart Meter", "SubType": "Gas", "SwitchTypeVal": 0, "CounterToday": "0.044 m3", "Counter": "6189.728", "Data": "6189.728", "Favorite": 1, "HardwareID": 5, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "1536", "Name": "Water", "Type": "RFXMeter", "SubType": "RFXMeter counter", "SwitchTypeVal": 2, "CounterToday": "50 Liter", "Counter": "949.880 m3", "Data": "949.880 m3", "Favorite": 1, "HardwareID": 7, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "1661", "Name": "Solar", "Type": "General", "SubType": "kWh", "SwitchTypeVal": 4, "Usage": "6 Watt", "CounterToday": "-0.000 kWh", "Data": "0.000 kWh", "Favorite": 1, "HardwareID": 7, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "2169", "Name": "Battery power", "Type": "Usage", "SubType": "Electric", "SwitchTypeVal": 0, "Usage": "0 Watt", "Data": "0 Watt", "Favorite": 1, "HardwareID": 7, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "2170", "Name": "Battery SoC", "Type": "General", "SubType": "Percentage", "SwitchTypeVal": 0, "Data": "99%", "Favorite": 1, "HardwareID": 7, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "1452", "Name": "Outside", "Type": "Temp", "SubType": "LaCrosse TX3", "SwitchTypeVal": 0, "Temp": 11.0, "Data": "11.0 C", "Favorite": 1, "HardwareID": 7, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "1672", "Name": "Heating mode", "Type": "General", "SubType": "Text", "SwitchTypeVal": 0, "Data": "Heating - heatpump only", "Favorite": 1, "HardwareID": 7, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "2174", "Name": "Car charger", "Type": "Usage", "SubType": "Electric", "SwitchTypeVal": 0, "Usage": "0 Watt", "Data": "0 Watt", "Favorite": 1, "HardwareID": 7, "LastUpdate": "2026-12-15 10:00:00", "Used": 1},
+    {"idx": "1685", "Name": "Heater", "Type": "Usage", "SubType": "Electric", "SwitchTypeVal": 0, "Usage": "332 Watt", "Data": "332 Watt", "Favorite": 1, "HardwareID": 7, "LastUpdate": "2026-12-15 10:00:00", "Used": 1}
+  ],
+  "status": "OK",
+  "title": "Devices"
+}
