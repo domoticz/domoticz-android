@@ -1,10 +1,14 @@
-
 package nl.hnogames.domoticzapi.Containers;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Container for Energy Dashboard configuration
@@ -12,7 +16,10 @@ import java.io.Serializable;
  */
 public class EnergyDashboardInfo implements Serializable {
 
+    public static final int NO_DEVICE = -1;
+
     private boolean convertWaterM3ToLiter;
+    private boolean degreeDaysWeighted;
     private boolean displayFlowWithLines;
     private boolean displayOutsideTemp;
     private boolean displayTime;
@@ -25,17 +32,24 @@ public class EnergyDashboardInfo implements Serializable {
     private String extra3Field;
     private String extra3Icon;
 
-    private int idBatterySoc;
-    private int idBatteryWatt;
-    private int idExtra1;
-    private int idExtra2;
-    private int idExtra3;
-    private int idGas;
-    private int idOutsideTempSensor;
-    private int idP1;
-    private int idSolar;
-    private int idTextSensor;
-    private int idWater;
+    private int idBatterySoc = NO_DEVICE;
+    private int idBatteryWatt = NO_DEVICE;
+    private int idBatteryVolt = NO_DEVICE;
+    private int idBatteryEnergyIn = NO_DEVICE;
+    private int idBatteryEnergyOut = NO_DEVICE;
+    private int idExtra1 = NO_DEVICE;
+    private int idExtra2 = NO_DEVICE;
+    private int idExtra3 = NO_DEVICE;
+    private int idGas = NO_DEVICE;
+    private int idOutsideTempSensor = NO_DEVICE;
+    private int idP1 = NO_DEVICE;
+    private int idSolar = NO_DEVICE;
+    private int idTextSensor = NO_DEVICE;
+    private int idWater = NO_DEVICE;
+    private int[] idAirco = new int[0];
+
+    public EnergyDashboardInfo() {
+    }
 
     public EnergyDashboardInfo(JSONObject row) throws JSONException {
         mapFields(row);
@@ -49,70 +63,143 @@ public class EnergyDashboardInfo implements Serializable {
         }
     }
 
-    private void mapFields(JSONObject row) throws JSONException {
-        // Check if we have the result object containing ESettings
-        if (row.has("result")) {
-            JSONObject result = row.getJSONObject("result");
+    /**
+     * Tolerant parse. Accepts {result:{ESettings:{..}}}, {ESettings:{..}} or the ESettings object itself.
+     */
+    public static EnergyDashboardInfo parse(JSONObject root) {
+        EnergyDashboardInfo info = new EnergyDashboardInfo();
+        if (root != null)
+            info.mapFields(root);
+        return info;
+    }
 
-            if (result.has("ESettings")) {
-                JSONObject eSettings = result.getJSONObject("ESettings");
+    private void mapFields(JSONObject root) {
+        JSONObject s = root;
+        JSONObject result = root.optJSONObject("result");
+        if (result != null)
+            s = result;
+        JSONObject es = s.optJSONObject("ESettings");
+        if (es != null)
+            s = es;
+        else if (s != root || root.has("ESettings"))
+            return; // wrapper present but no settings
 
-                // Boolean fields
-                if (eSettings.has("ConvertWaterM3ToLiter"))
-                    convertWaterM3ToLiter = eSettings.getBoolean("ConvertWaterM3ToLiter");
-                if (eSettings.has("DisplayFlowWithLines"))
-                    displayFlowWithLines = eSettings.getBoolean("DisplayFlowWithLines");
-                if (eSettings.has("DisplayOutsideTemp"))
-                    displayOutsideTemp = eSettings.getBoolean("DisplayOutsideTemp");
-                if (eSettings.has("DisplayTime"))
-                    displayTime = eSettings.getBoolean("DisplayTime");
-                if (eSettings.has("UseCustomIcons"))
-                    useCustomIcons = eSettings.getBoolean("UseCustomIcons");
+        convertWaterM3ToLiter = optBool(s, "ConvertWaterM3ToLiter");
+        degreeDaysWeighted = optBool(s, "DegreeDaysWeighted");
+        displayFlowWithLines = optBool(s, "DisplayFlowWithLines");
+        displayOutsideTemp = optBool(s, "DisplayOutsideTemp");
+        displayTime = optBool(s, "DisplayTime");
+        useCustomIcons = optBool(s, "UseCustomIcons");
 
-                // String fields
-                if (eSettings.has("Extra1Field"))
-                    extra1Field = eSettings.getString("Extra1Field");
-                if (eSettings.has("Extra1Icon"))
-                    extra1Icon = eSettings.getString("Extra1Icon");
-                if (eSettings.has("Extra2Field"))
-                    extra2Field = eSettings.getString("Extra2Field");
-                if (eSettings.has("Extra2Icon"))
-                    extra2Icon = eSettings.getString("Extra2Icon");
-                if (eSettings.has("Extra3Field"))
-                    extra3Field = eSettings.getString("Extra3Field");
-                if (eSettings.has("Extra3Icon"))
-                    extra3Icon = eSettings.getString("Extra3Icon");
+        extra1Field = optStr(s, "Extra1Field");
+        extra1Icon = optStr(s, "Extra1Icon");
+        extra2Field = optStr(s, "Extra2Field");
+        extra2Icon = optStr(s, "Extra2Icon");
+        extra3Field = optStr(s, "Extra3Field");
+        extra3Icon = optStr(s, "Extra3Icon");
 
-                // Integer fields (device IDs)
-                if (eSettings.has("idBatterySoc"))
-                    idBatterySoc = eSettings.getInt("idBatterySoc");
-                if (eSettings.has("idBatteryWatt"))
-                    idBatteryWatt = eSettings.getInt("idBatteryWatt");
-                if (eSettings.has("idExtra1"))
-                    idExtra1 = eSettings.getInt("idExtra1");
-                if (eSettings.has("idExtra2"))
-                    idExtra2 = eSettings.getInt("idExtra2");
-                if (eSettings.has("idExtra3"))
-                    idExtra3 = eSettings.getInt("idExtra3");
-                if (eSettings.has("idGas"))
-                    idGas = eSettings.getInt("idGas");
-                if (eSettings.has("idOutsideTempSensor"))
-                    idOutsideTempSensor = eSettings.getInt("idOutsideTempSensor");
-                if (eSettings.has("idP1"))
-                    idP1 = eSettings.getInt("idP1");
-                if (eSettings.has("idSolar"))
-                    idSolar = eSettings.getInt("idSolar");
-                if (eSettings.has("idTextSensor"))
-                    idTextSensor = eSettings.getInt("idTextSensor");
-                if (eSettings.has("idWater"))
-                    idWater = eSettings.getInt("idWater");
+        idP1 = optId(s, "idP1");
+        idSolar = optId(s, "idSolar");
+        idBatteryWatt = optId(s, "idBatteryWatt");
+        idBatterySoc = optId(s, "idBatterySoc");
+        idBatteryVolt = optId(s, "idBatteryVolt");
+        idBatteryEnergyIn = optId(s, "idBatteryEnergyIn");
+        idBatteryEnergyOut = optId(s, "idBatteryEnergyOut");
+        idGas = optId(s, "idGas");
+        idWater = optId(s, "idWater");
+        idOutsideTempSensor = optId(s, "idOutsideTempSensor");
+        idTextSensor = optId(s, "idTextSensor");
+        idExtra1 = optId(s, "idExtra1");
+        idExtra2 = optId(s, "idExtra2");
+        idExtra3 = optId(s, "idExtra3");
+        idAirco = optIdArray(s, "idAirco");
+    }
+
+    static int toId(Object o) {
+        int v = NO_DEVICE;
+        if (o instanceof Number) {
+            v = ((Number) o).intValue();
+        } else if (o instanceof String) {
+            try {
+                v = Integer.parseInt(((String) o).trim());
+            } catch (NumberFormatException e) {
+                v = NO_DEVICE;
             }
         }
+        return v > 0 ? v : NO_DEVICE;
+    }
+
+    static int optId(JSONObject o, String key) {
+        return toId(o.opt(key));
+    }
+
+    static int[] optIdArray(JSONObject o, String key) {
+        Object v = o.opt(key);
+        List<Integer> out = new ArrayList<>();
+        if (v instanceof JSONArray) {
+            JSONArray a = (JSONArray) v;
+            for (int i = 0; i < a.length(); i++) {
+                int id = toId(a.opt(i));
+                if (id != NO_DEVICE)
+                    out.add(id);
+            }
+        } else {
+            int id = toId(v);
+            if (id != NO_DEVICE)
+                out.add(id);
+        }
+        int[] r = new int[out.size()];
+        for (int i = 0; i < r.length; i++)
+            r[i] = out.get(i);
+        return r;
+    }
+
+    static boolean optBool(JSONObject o, String key) {
+        Object v = o.opt(key);
+        if (v instanceof Boolean)
+            return (Boolean) v;
+        if (v instanceof Number)
+            return ((Number) v).doubleValue() != 0;
+        if (v instanceof String) {
+            String t = ((String) v).trim();
+            return t.equalsIgnoreCase("true") || t.equals("1");
+        }
+        return false;
+    }
+
+    static String optStr(JSONObject o, String key) {
+        Object v = o.opt(key);
+        if (v == null || v == JSONObject.NULL)
+            return null;
+        return String.valueOf(v);
+    }
+
+    /** Configured device ids (all kinds), deduplicated, in declaration order. */
+    public List<Integer> configuredDeviceIds() {
+        Set<Integer> ids = new LinkedHashSet<>();
+        int[] singles = {idP1, idSolar, idBatteryWatt, idBatterySoc, idBatteryVolt,
+                idBatteryEnergyIn, idBatteryEnergyOut, idGas, idWater, idOutsideTempSensor,
+                idTextSensor, idExtra1, idExtra2, idExtra3};
+        for (int id : singles)
+            if (id > 0)
+                ids.add(id);
+        for (int id : idAirco)
+            if (id > 0)
+                ids.add(id);
+        return new ArrayList<>(ids);
+    }
+
+    public boolean hasAnyDevice() {
+        return !configuredDeviceIds().isEmpty();
     }
 
     // Getters for boolean fields
     public boolean isConvertWaterM3ToLiter() {
         return convertWaterM3ToLiter;
+    }
+
+    public boolean isDegreeDaysWeighted() {
+        return degreeDaysWeighted;
     }
 
     public boolean isDisplayFlowWithLines() {
@@ -163,6 +250,22 @@ public class EnergyDashboardInfo implements Serializable {
 
     public int getIdBatteryWatt() {
         return idBatteryWatt;
+    }
+
+    public int getIdBatteryVolt() {
+        return idBatteryVolt;
+    }
+
+    public int getIdBatteryEnergyIn() {
+        return idBatteryEnergyIn;
+    }
+
+    public int getIdBatteryEnergyOut() {
+        return idBatteryEnergyOut;
+    }
+
+    public int[] getIdAirco() {
+        return idAirco;
     }
 
     public int getIdExtra1() {
@@ -216,4 +319,3 @@ public class EnergyDashboardInfo implements Serializable {
                 '}';
     }
 }
-
