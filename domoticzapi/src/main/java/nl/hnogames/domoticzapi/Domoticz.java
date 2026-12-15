@@ -22,6 +22,7 @@ import java.util.Set;
 
 import nl.hnogames.domoticzapi.Containers.CameraInfo;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
+import nl.hnogames.domoticzapi.Containers.EnergyBalanceInfo;
 import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
@@ -30,7 +31,6 @@ import nl.hnogames.domoticzapi.Interfaces.CameraReceiver;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.DownloadUpdateServerReceiver;
-import nl.hnogames.domoticzapi.Containers.EnergyBalanceInfo;
 import nl.hnogames.domoticzapi.Interfaces.EnergyBalanceReceiver;
 import nl.hnogames.domoticzapi.Interfaces.EnergyDashboardReceiver;
 import nl.hnogames.domoticzapi.Interfaces.EventReceiver;

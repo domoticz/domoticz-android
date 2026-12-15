@@ -45,7 +45,7 @@ public class EnergyBalanceInfo implements Serializable {
         i.oldestDay = str(o, "OldestDay");
         i.method = str(o, "Method");
         Double n = num(o.opt("Intervals"));
-        i.intervals = n == null ? null : Integer.valueOf(n.intValue());
+        i.intervals = n != null && n >= 1 && n <= Integer.MAX_VALUE ? Integer.valueOf(n.intValue()) : null;
 
         i.importKwh = num(o.opt("Import"));
         i.export = num(o.opt("Export"));

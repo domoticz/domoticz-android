@@ -26,15 +26,15 @@ public class EnergyBalanceParser implements JSONParserInterface {
     public void parseResult(String result) {
         try {
             JSONObject json = new JSONObject(result);
-            if ("ERR".equalsIgnoreCase(json.optString("status"))) {
+            DomoticzStatusException err = DomoticzStatusException.check(json, "GetEnergyBalance");
+            if (err != null) {
                 Log.e(TAG, "EnergyBalanceParser status ERR");
-                receiver.onError(new DomoticzStatusException("GetEnergyBalance returned status ERR"));
+                receiver.onError(err);
                 return;
             }
             receiver.onReceive(EnergyBalanceInfo.parse(json));
         } catch (JSONException e) {
             Log.e(TAG, "EnergyBalanceParser JSON exception");
-            e.printStackTrace();
             receiver.onError(e);
         }
     }

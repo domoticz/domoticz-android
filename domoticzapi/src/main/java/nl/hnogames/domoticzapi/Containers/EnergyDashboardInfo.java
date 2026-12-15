@@ -118,7 +118,8 @@ public class EnergyDashboardInfo implements Serializable {
     static int toId(Object o) {
         int v = NO_DEVICE;
         if (o instanceof Number) {
-            v = ((Number) o).intValue();
+            long l = ((Number) o).longValue();
+            v = l >= 1 && l <= Integer.MAX_VALUE ? (int) l : NO_DEVICE;
         } else if (o instanceof String) {
             try {
                 v = Integer.parseInt(((String) o).trim());

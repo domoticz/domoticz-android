@@ -26,16 +26,15 @@ public class EnergyDashboardParser implements JSONParserInterface {
     public void parseResult(String result) {
         try {
             JSONObject json = new JSONObject(result);
-            if ("ERR".equalsIgnoreCase(json.optString("status"))) {
+            DomoticzStatusException err = DomoticzStatusException.check(json, "GetEnergyDashboardDevices");
+            if (err != null) {
                 Log.e(TAG, "EnergyDashboardParser status ERR");
-                receiver.onError(new DomoticzStatusException(
-                        "GetEnergyDashboardDevices returned status ERR"));
+                receiver.onError(err);
                 return;
             }
             receiver.onReceiveEnergyDashboard(EnergyDashboardInfo.parse(json));
         } catch (JSONException e) {
             Log.e(TAG, "EnergyDashboardParser JSON exception");
-            e.printStackTrace();
             receiver.onError(e);
         }
     }

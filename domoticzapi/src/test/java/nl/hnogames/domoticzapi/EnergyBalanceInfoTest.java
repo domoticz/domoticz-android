@@ -18,9 +18,9 @@ public class EnergyBalanceInfoTest {
 
     private static JSONObject fixture() throws Exception {
         try (InputStream in = EnergyBalanceInfoTest.class.getResourceAsStream("/energy/getenergybalance.json")) {
-            byte[] buf = new byte[in.available()];
-            int n = in.read(buf);
-            return new JSONObject(new String(buf, 0, n, StandardCharsets.UTF_8));
+            if (in == null)
+                throw new AssertionError("Missing test resource /energy/getenergybalance.json");
+            return new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         }
     }
 
@@ -113,5 +113,13 @@ public class EnergyBalanceInfoTest {
         assertEquals("&series=1", EnergyBalanceInfo.query("today", true));
         assertEquals("", EnergyBalanceInfo.query("", false));
         assertEquals("", EnergyBalanceInfo.query("2026-1-5", false));
+    }
+
+    @Test
+    public void intervalsOutOfIntRangeAreNull() throws Exception {
+        assertNull(EnergyBalanceInfo.parse(new JSONObject("{\"Intervals\":4294967297}")).intervals);
+        assertNull(EnergyBalanceInfo.parse(new JSONObject("{\"Intervals\":0}")).intervals);
+        assertNull(EnergyBalanceInfo.parse(new JSONObject("{\"Intervals\":-3}")).intervals);
+        assertEquals(Integer.valueOf(106), EnergyBalanceInfo.parse(new JSONObject("{\"Intervals\":\"106\"}")).intervals);
     }
 }

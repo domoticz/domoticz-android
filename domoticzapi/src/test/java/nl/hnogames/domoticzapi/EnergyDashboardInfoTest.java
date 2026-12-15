@@ -19,9 +19,9 @@ public class EnergyDashboardInfoTest {
 
     private static JSONObject fixture() throws Exception {
         try (InputStream in = EnergyDashboardInfoTest.class.getResourceAsStream("/energy/getenergydashboarddevices.json")) {
-            byte[] buf = new byte[in.available()];
-            int n = in.read(buf);
-            return new JSONObject(new String(buf, 0, n, StandardCharsets.UTF_8));
+            if (in == null)
+                throw new AssertionError("Missing test resource /energy/getenergydashboarddevices.json");
+            return new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         }
     }
 
@@ -129,5 +129,35 @@ public class EnergyDashboardInfoTest {
     public void configuredDeviceIdsDedupedAndOrdered() throws Exception {
         EnergyDashboardInfo i = settings("\"idP1\":10,\"idSolar\":20,\"idGas\":10,\"idWater\":30,\"idExtra1\":20,\"idAirco\":[40,30]");
         assertEquals(Arrays.asList(10, 20, 30, 40), i.configuredDeviceIds());
+    }
+
+    @Test
+    public void nullOrNonObjectESettingsHasNoDevice() throws Exception {
+        assertFalse(EnergyDashboardInfo.parse(new JSONObject("{\"result\":{\"ESettings\":null}}")).hasAnyDevice());
+        assertFalse(EnergyDashboardInfo.parse(new JSONObject("{\"ESettings\":\"x\"}")).hasAnyDevice());
+        assertFalse(EnergyDashboardInfo.parse(new JSONObject("{\"result\":{\"ESettings\":[1]}}")).hasAnyDevice());
+        assertFalse(EnergyDashboardInfo.parse(new JSONObject("{\"result\":{\"ESettings\":5}}")).hasAnyDevice());
+    }
+
+    @Test
+    public void legacyConstructors() throws Exception {
+        assertEquals(7, new EnergyDashboardInfo(new JSONObject("{\"ESettings\":{\"idP1\":7}}")).getIdP1());
+        assertEquals(8, new EnergyDashboardInfo("{\"idP1\":8}").getIdP1());
+        assertFalse(new EnergyDashboardInfo("not json").hasAnyDevice());
+    }
+
+    @Test
+    public void hugeLongIdIsNoDevice() throws Exception {
+        assertEquals(-1, settings("\"idP1\":4294967297").getIdP1());
+        assertEquals(-1, settings("\"idP1\":2147483648").getIdP1());
+        assertEquals(Integer.MAX_VALUE, settings("\"idP1\":2147483647").getIdP1());
+        assertEquals(0, settings("\"idAirco\":[4294967297]").getIdAirco().length);
+    }
+
+    @Test
+    public void missingFixtureFailsClearly() throws Exception {
+        try (InputStream in = EnergyDashboardInfoTest.class.getResourceAsStream("/energy/nope.json")) {
+            assertNull(in);
+        }
     }
 }
