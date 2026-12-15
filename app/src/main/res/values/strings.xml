@@ -716,7 +716,6 @@
     <string name="Speech_edit">Edit Speech Command</string>
     <string name="Speech_name">Give this Speech Command a proper name. </string>
     <string name="Speech_exists">Speech Command already registered. </string>
-    <string name="Speech_found">New voice command heard</string>
     <string name="Speech_saved">Saved a New Speech Command. </string>
     <string name="Speech_desc">Do a new voice command. </string>
     <string name="Speech">Speech</string>

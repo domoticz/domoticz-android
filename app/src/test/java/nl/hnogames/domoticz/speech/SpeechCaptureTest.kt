@@ -30,4 +30,9 @@ class SpeechCaptureTest {
         assertFalse(SpeechCapture.exists("fan", null, normalize))
         assertFalse(SpeechCapture.exists("", listOf(cmd("lamp")), normalize))
     }
+
+    @Test fun existsWithEmptyPhrase() {
+        assertFalse(SpeechCapture.exists("", listOf(cmd("lamp", "Light")), normalize))
+        assertFalse(SpeechCapture.exists("", listOf(cmd("", "")), normalize))
+    }
 }

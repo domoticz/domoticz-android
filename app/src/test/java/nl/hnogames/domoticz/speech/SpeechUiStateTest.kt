@@ -111,6 +111,13 @@ class SpeechUiStateTest {
         assertSame(sending, reduce(sending, SpeechEvent.Captured("lamp", false)))
     }
 
+    @Test fun capturedIgnoredInOutcomeStates() {
+        val error = SpeechUiState.Error(SpeechErrorKind.RETRY)
+        val notUnderstood = SpeechUiState.NotUnderstood("lam", listOf(lamp))
+        assertSame(error, reduce(error, SpeechEvent.Captured("lamp", false)))
+        assertSame(notUnderstood, reduce(notUnderstood, SpeechEvent.Captured("lamp", false)))
+    }
+
     @Test fun emptyCaptureIsARetry() =
         assertEquals(SpeechUiState.Error(SpeechErrorKind.RETRY), reduce(listening, SpeechEvent.Captured("", false)))
 

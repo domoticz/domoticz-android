@@ -96,6 +96,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
         tryAgain.setOnClickListener { model.start() }
         useButton.setOnClickListener {
             val captured = model.current as? SpeechUiState.Captured ?: return@setOnClickListener
+            useButton.isEnabled = false // a second tap must not deliver the result twice
             parentFragmentManager.setFragmentResult(CAPTURE_KEY, bundleOf(EXTRA_TEXT to captured.text))
             dismissAllowingStateLoss()
         }
@@ -158,14 +159,14 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Failed -> getString(R.string.speech_send_failed)
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
                 is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
-                is SpeechUiState.Captured -> getString(if (state.exists) R.string.Speech_exists else R.string.Speech_found)
+                is SpeechUiState.Captured -> getString(if (state.exists) R.string.Speech_exists else nl.hnogames.domoticzapi.R.string.Speech_found)
                 is SpeechUiState.Error -> errorText(state.kind)
                 SpeechUiState.Unavailable -> getString(R.string.speech_not_available)
                 SpeechUiState.NoPermission -> getString(R.string.speech_permission_needed)
             }
             // a polite live region: the phrase is read out with the status
             status.contentDescription = if (state is SpeechUiState.Captured)
-                getString(R.string.speech_heard, state.text) + ". " + status.text else null
+                getString(R.string.speech_heard, state.text).trimEnd('.', ' ') + ". " + status.text.toString().trim() else null
             status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
 
             val partialText = when (state) {
