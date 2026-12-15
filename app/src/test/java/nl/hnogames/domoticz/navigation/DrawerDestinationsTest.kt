@@ -29,8 +29,7 @@ class DrawerDestinationsTest {
             listOf(
                 listOf("Dashboard", "Switches", "Scenes"),
                 listOf("Temperature", "Weather"),
-                listOf("Utilities", "Plans"),
-                listOf("Cameras")
+                listOf("Utilities", "Plans", "Cameras")
             ),
             titles(build())
         )
