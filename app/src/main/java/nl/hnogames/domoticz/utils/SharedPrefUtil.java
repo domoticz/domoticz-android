@@ -42,6 +42,7 @@ import nl.hnogames.domoticz.containers.QRCodeInfo;
 import nl.hnogames.domoticz.containers.SpeechInfo;
 import nl.hnogames.domoticz.containers.WifiInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
@@ -124,6 +125,7 @@ public class SharedPrefUtil {
     private static final String PREF_FCM_SENDER_ID = "fcm_sender_id";
 
     private static final String PREF_WIZARD_REMOVED_MIGRATED = "wizard_removed_migrated";
+    private static final String PREF_ENERGY_NAV_ADDED_MIGRATED = "energy_nav_added_migrated";
     // Every localized value the (removed) wizard drawer item has ever been stored under.
     private static final String[] LEGACY_WIZARD_TITLES = {
             "Welcome Wizard", "Welkom Wizard", "Anṣuf ɣer Wizard", "Asistente de bienvenida",
@@ -152,6 +154,7 @@ public class SharedPrefUtil {
         editor = prefs.edit();
         gson = new Gson();
         migrateWizardRemoval();
+        migrateEnergyNav();
     }
 
     public boolean addPlansToDashboard() {
@@ -697,6 +700,21 @@ public class SharedPrefUtil {
             return;
         removeWizard();
         editor.putBoolean(PREF_WIZARD_REMOVED_MIGRATED, true).apply();
+    }
+
+    /**
+     * One-time migration for the new Energy screen: a saved navigation selection gets it added (as the user may
+     * have hidden items, it would otherwise never show up). Fresh installs have no selection, and an item
+     * hidden later stays hidden because the flag is always set.
+     */
+    private void migrateEnergyNav() {
+        if (prefs.getBoolean(PREF_ENERGY_NAV_ADDED_MIGRATED, false))
+            return;
+        Set<String> updated = NavSelectionMigration.addEntry(
+                prefs.getStringSet(PREF_NAVIGATION_ITEMS, null), mContext.getString(R.string.title_energy));
+        if (updated != null)
+            editor.putStringSet(PREF_NAVIGATION_ITEMS, updated);
+        editor.putBoolean(PREF_ENERGY_NAV_ADDED_MIGRATED, true).apply();
     }
 
     public void removeWizard() {

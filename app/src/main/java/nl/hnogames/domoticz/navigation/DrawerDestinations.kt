@@ -21,7 +21,7 @@ object DrawerDestinations {
     private const val MIN_CAMERA_RIGHTS = 2
 
     /**
-     * Builds the drawer groups: Dashboard/Switches/Scenes, Temperature/Weather, Utilities/Plans (plus
+     * Builds the drawer groups: Dashboard/Switches/Scenes, Temperature/Weather, Utilities/Energy/Plans (plus
      * Cameras when the user rights allow it). Empty groups are left out. Entries keep the order of the arrays; ids refer to the
      * full arrays so they stay stable when entries are hidden.
      */
@@ -55,6 +55,7 @@ object DrawerDestinations {
             group {
                 it.contains("fragments.Plans") ||
                     (it.contains("fragments.Utilities") && caps.utility) ||
+                    (it.contains("fragments.Energy") && caps.utility) ||
                     (it.contains("fragments.Camera") && (caps.userRights ?: -1) >= MIN_CAMERA_RIGHTS)
             }
         )

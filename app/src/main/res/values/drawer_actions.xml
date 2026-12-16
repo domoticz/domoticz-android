@@ -8,6 +8,7 @@
         <item>@string/title_temperature</item>
         <item>@string/title_weather</item>
         <item>@string/title_utilities</item>
+        <item>@string/title_energy</item>
         <item>@string/title_plans</item>
         <item>@string/title_cameras</item>
     </string-array>
@@ -28,6 +29,7 @@
         <item>nl.hnogames.domoticz.fragments.Scenes</item>
         <item>nl.hnogames.domoticz.fragments.Switches</item>
         <item>nl.hnogames.domoticz.fragments.Utilities</item>
+        <item>nl.hnogames.domoticz.fragments.Energy</item>
         <item>nl.hnogames.domoticz.fragments.Temperature</item>
         <item>nl.hnogames.domoticz.fragments.Weather</item>
         <item>nl.hnogames.domoticz.fragments.Cameras</item>
@@ -44,6 +46,7 @@
         <item>@string/title_temperature</item>
         <item>@string/title_weather</item>
         <item>@string/title_utilities</item>
+        <item>@string/title_energy</item>
         <item>@string/title_plans</item>
         <item>@string/title_cameras</item>
     </string-array>
@@ -55,6 +58,7 @@
         <item>nl.hnogames.domoticz.fragments.Temperature</item>
         <item>nl.hnogames.domoticz.fragments.Weather</item>
         <item>nl.hnogames.domoticz.fragments.Utilities</item>
+        <item>nl.hnogames.domoticz.fragments.Energy</item>
         <item>nl.hnogames.domoticz.fragments.Plans</item>
         <item>nl.hnogames.domoticz.fragments.Cameras</item>
     </string-array>
@@ -66,6 +70,7 @@
         <item>@drawable/opacity_24px</item>
         <item>@drawable/wb_sunny_24px</item>
         <item>@drawable/nav_utilities_24px</item>
+        <item>@drawable/nav_energy_24px</item>
         <item>@drawable/nav_plans_24px</item>
         <item>@drawable/nav_cameras_24px</item>
     </array>
