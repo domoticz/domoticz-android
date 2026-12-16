@@ -37,6 +37,33 @@ class GraphStoreTest {
     }
 
     @Test
+    fun weekRowsAreKeptOtherRangesKeepNone() {
+        val counter = SparkKey(7, "counter")
+        val week = FetchOutcome.Rows(
+            listOf(RawPoint("2024-05-01", mapOf("v" to "1")), RawPoint("2024-05-02", mapOf("v" to "2")))
+        )
+        store.state(store.key(counter, GraphRange.WEEK))
+        store.state(store.key(counter, GraphRange.MONTH))
+        pending[0](week)
+        pending[1](week)
+        assertEquals(2, (store.state(store.key(counter, GraphRange.WEEK)) as GraphState.Ready).rows.size)
+        assertTrue((store.state(store.key(counter, GraphRange.MONTH)) as GraphState.Ready).rows.isEmpty())
+    }
+
+    @Test
+    fun invalidateAsksAgainButNotWhileInFlight() {
+        store.state(key(GraphRange.DAY))
+        store.invalidate() // in flight: nothing is forgotten, nothing is asked twice
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+        assertEquals(1, calls.size)
+        pending[0](rows())
+        assertTrue(store.state(key(GraphRange.DAY)) is GraphState.Ready)
+        store.invalidate()
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+        assertEquals(2, calls.size)
+    }
+
+    @Test
     fun togglingBackAndForthFetchesEachRangeOnce() {
         for (r in listOf(GraphRange.DAY, GraphRange.MONTH, GraphRange.DAY, GraphRange.MONTH)) {
             store.state(key(r))

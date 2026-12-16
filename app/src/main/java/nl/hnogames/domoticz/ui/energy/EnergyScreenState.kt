@@ -115,8 +115,11 @@ sealed interface EnergyCard {
         override val key get() = "day"
     }
 
-    /** A week graph card; a placeholder until the week graphs are filled in. */
-    data class Week(val kind: WeekKind) : EnergyCard {
+    /**
+     * The last 7 days of the meter [idx] as bars, in [unit]; [data] is null while the graph is loading.
+     * See [EnergyWeek.apply]: a meter without usable week data has no card.
+     */
+    data class Week(val kind: WeekKind, val idx: Int, val unit: WeekUnit, val data: WeekData? = null) : EnergyCard {
         override val key get() = "week${kind.name}"
     }
 }

@@ -1,16 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Energy week graph card; the title only until the graph is added -->
+<!-- Energy week card: the title, the total of the week and the bars of the last 7 days -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/AppTheme.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="@dimen/dz_space_xs">
+    android:layout_margin="@dimen/dz_space_xs"
+    android:clickable="true"
+    android:focusable="true">
 
-    <TextView
-        android:id="@+id/energy_title"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="@dimen/device_card_padding"
-        android:textAppearance="?attr/textAppearanceTitleSmall"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+        android:orientation="vertical"
+        android:padding="@dimen/device_card_padding">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/energy_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="?attr/textAppearanceTitleSmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <TextView
+                android:id="@+id/energy_total"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/dz_space_s"
+                android:textAppearance="?attr/textAppearanceTitleSmall"
+                android:textColor="?android:attr/textColorPrimary" />
+        </LinearLayout>
+
+        <nl.hnogames.domoticz.ui.energy.EnergyWeekBarsView
+            android:id="@+id/energy_week_bars"
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
+            android:layout_marginTop="@dimen/dz_space_s" />
+    </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

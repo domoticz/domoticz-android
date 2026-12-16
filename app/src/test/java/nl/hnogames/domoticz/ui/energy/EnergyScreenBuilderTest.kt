@@ -23,9 +23,30 @@ class EnergyScreenBuilderTest {
     fun fullSetupShowsEveryCardInOrder() {
         val c = cards()
         assertEquals(
-            listOf("status", "flow", "grid", "balance", "solar", "battery", "gas", "water", "extra1", "extra2"),
+            listOf("status", "flow", "grid", "balance", "solar", "battery", "gas", "water", "extra1", "extra2",
+                "weekELECTRICITY", "weekGAS", "weekWATER"),
             c.map { it.key },
         )
+    }
+
+    @Test
+    fun weekCardsFollowTheConfiguredMeters() {
+        val c = cards()
+        val weeks = c.filterIsInstance<EnergyCard.Week>()
+        assertEquals(listOf(1417, 1434, 1536), weeks.map { it.idx })
+        assertEquals(WeekUnit.KWH, weeks[0].unit)
+        assertNull(weeks[0].data)
+        assertEquals(WeekUnit.M3, weeks[2].unit)
+        assertEquals(WeekUnit.LITER, cards(EnergyTestData.FULL.replace("\"ConvertWaterM3ToLiter\":false", "\"ConvertWaterM3ToLiter\":true"))
+            .filterIsInstance<EnergyCard.Week>().last().unit)
+        assertTrue(cards("""{"idSolar":1661}""").none { it is EnergyCard.Week })
+        assertEquals(listOf("weekGAS"), cards("""{"idGas":1434}""").filter { it is EnergyCard.Week }.map { it.key })
+    }
+
+    @Test
+    fun aMeterWithoutDeviceHasNoWeekCard() {
+        val devices = EnergyTestData.devices().filterKeys { it != 1434 }
+        assertTrue(cards(devices = devices).none { it.key == "weekGAS" })
     }
 
     @Test

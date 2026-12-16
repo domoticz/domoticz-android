@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.device.detail
 
 import nl.hnogames.domoticz.ui.device.SparkKey
 import nl.hnogames.domoticz.ui.device.spark.FetchOutcome
+import nl.hnogames.domoticz.ui.device.spark.RawPoint
 import nl.hnogames.domoticz.ui.device.spark.SparkPolicy
 
 /** What a graph is of: one server, one device and sensor, one range. */
@@ -19,8 +20,16 @@ sealed interface GraphState {
     /** The server failed several times in a row and is left alone for a while: no retry until [GraphStore.pauseLeftMs] is 0. */
     data object Paused : GraphState
 
-    /** [field] is the row field that supplied the values (see [GraphSeries]). */
-    data class Ready(val points: List<GraphPoint>, val stats: GraphStats, val field: String? = null) : GraphState
+    /**
+     * [field] is the row field that supplied the values (see [GraphSeries]). [rows] are the raw rows of a
+     * [GraphRange.WEEK] graph (the energy screen builds its bars from them); empty for the other ranges.
+     */
+    data class Ready(
+        val points: List<GraphPoint>,
+        val stats: GraphStats,
+        val field: String? = null,
+        val rows: List<RawPoint> = emptyList(),
+    ) : GraphState
 }
 
 fun interface GraphFetcher {
@@ -101,6 +110,12 @@ class GraphStore(
         }
     }
 
+    /** Forgets the settled results (not the requests on their way): the next [state] of a key asks again. Failure counts stay. */
+    fun invalidate() {
+        settled.clear()
+        failedAt.clear()
+    }
+
     /** The sheet is gone: results on their way are dropped. */
     fun close() {
         closed = true
@@ -129,7 +144,7 @@ class GraphStore(
                 val series = GraphMath.series(outcome.rows, key.sensor, key.range)
                 val points = series.points
                 val stats = if (points.size >= 2) GraphMath.stats(points) else null
-                if (stats == null) GraphState.Empty else GraphState.Ready(points, stats, series.field)
+                if (stats == null) GraphState.Empty else GraphState.Ready(points, stats, series.field, if (key.range == GraphRange.WEEK) outcome.rows else emptyList())
             }
             is FetchOutcome.Failed ->
                 if (outcome.noData) {

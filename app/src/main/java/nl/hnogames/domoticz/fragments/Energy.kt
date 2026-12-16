@@ -17,7 +17,11 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.DomoticzCardFragment
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener
+import nl.hnogames.domoticz.ui.device.SparkKey
+import nl.hnogames.domoticz.ui.device.detail.GraphRange
+import nl.hnogames.domoticz.ui.device.detail.GraphSectionBinder
 import nl.hnogames.domoticz.ui.energy.EnergyAdapter
+import nl.hnogames.domoticz.ui.energy.EnergyCard
 import nl.hnogames.domoticz.ui.energy.EnergyScreenState
 import nl.hnogames.domoticz.ui.energy.EnergyViewModel
 import nl.hnogames.domoticz.utils.InsetsUtil
@@ -31,7 +35,10 @@ import nl.hnogames.domoticzapi.R as ApiR
  */
 class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
     private lateinit var viewModel: EnergyViewModel
-    private val adapter = EnergyAdapter { day -> viewModel.selectDay(day) }
+    private val adapter = EnergyAdapter(
+        onSelectDay = { day -> viewModel.selectDay(day) },
+        onOpenWeek = { card -> openWeekGraph(card) },
+    )
     private var list: RecyclerView? = null
     private var stateView: View? = null
     private var progress: CircularProgressIndicator? = null
@@ -109,6 +116,13 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
         if (isAutoRefresh) {
             if (!connectionFailed) viewModel.tick()
         } else refresh()
+    }
+
+    /** The full graph screen of the meter of [card], on its week graph. */
+    private fun openWeekGraph(card: EnergyCard.Week) {
+        val ctx = context ?: return
+        val request = GraphRange.request(SparkKey(card.idx, "counter"), GraphRange.WEEK) ?: return
+        GraphSectionBinder.openFullGraph(ctx, request, getString(EnergyAdapter.weekTitle(card.kind)))
     }
 
     private fun refresh() {

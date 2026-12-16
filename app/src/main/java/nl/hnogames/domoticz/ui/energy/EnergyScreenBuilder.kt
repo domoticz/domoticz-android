@@ -31,7 +31,20 @@ object EnergyScreenBuilder {
         readings.extras.sortedBy { it.slot }.forEach {
             cards.add(EnergyCard.Extra(it.slot, it.iconName, it.value, it.subtitle))
         }
+        weeks(setup, readings, cards)
         return cards
+    }
+
+    /** One week card per configured meter whose device exists: electricity (P1), gas and water; Domoticz graphs counters in kWh or m3. */
+    private fun weeks(setup: EnergySetup, r: EnergyReadings, cards: MutableList<EnergyCard>) {
+        setup.p1?.takeIf { r.grid != null }?.let { cards.add(EnergyCard.Week(WeekKind.ELECTRICITY, it, WeekUnit.KWH)) }
+        setup.gas?.takeIf { r.gas != null }?.let { id ->
+            val kwh = r.gas?.today?.unit == EnergyUnit.KWH || r.gas?.total?.unit == EnergyUnit.KWH
+            cards.add(EnergyCard.Week(WeekKind.GAS, id, if (kwh) WeekUnit.KWH else WeekUnit.M3))
+        }
+        setup.water?.takeIf { r.water != null }?.let { id ->
+            cards.add(EnergyCard.Week(WeekKind.WATER, id, if (setup.convertWaterM3ToLiter) WeekUnit.LITER else WeekUnit.M3))
+        }
     }
 
     private fun status(setup: EnergySetup, r: EnergyReadings, format: EnergyFormat): EnergyCard.Status? {

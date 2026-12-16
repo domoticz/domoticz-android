@@ -200,7 +200,7 @@ internal object GraphSectionBinder : DetailSectionBinder {
         }
     )
 
-    private fun openFullGraph(context: Context, request: GraphRequest, title: String) {
+    internal fun openFullGraph(context: Context, request: GraphRequest, title: String) {
         val intent = Intent(context, GraphActivity::class.java)
         for ((k, v) in GraphMath.launchExtras(request, title)) {
             when (v) {

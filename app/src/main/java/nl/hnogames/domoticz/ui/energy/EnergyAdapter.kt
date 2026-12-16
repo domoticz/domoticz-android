@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
@@ -28,6 +29,7 @@ import java.util.TimeZone
 /** The cards of the energy screen. Use [spanCount] and [spanSizeLookup] on the grid layout manager. */
 class EnergyAdapter(
     private val onSelectDay: (String) -> Unit = {},
+    private val onOpenWeek: (EnergyCard.Week) -> Unit = {},
 ) : ListAdapter<EnergyCard, EnergyAdapter.Holder>(Diff) {
     abstract class Holder(view: View) : RecyclerView.ViewHolder(view) {
         abstract fun bind(card: EnergyCard)
@@ -49,7 +51,7 @@ class EnergyAdapter(
             TYPE_STATUS -> StatusHolder(inflate(R.layout.item_energy_status))
             TYPE_FLOW -> FlowHolder(inflate(R.layout.item_energy_flow))
             TYPE_BALANCE -> BalanceHolder(inflate(R.layout.item_energy_balance))
-            TYPE_WEEK -> WeekHolder(inflate(R.layout.item_energy_week))
+            TYPE_WEEK -> WeekHolder(inflate(R.layout.item_energy_week), onOpenWeek)
             TYPE_DAY -> DayHolder(inflate(R.layout.item_energy_day), onSelectDay)
             else -> MetricHolder(inflate(R.layout.item_energy_metric))
         }
@@ -83,18 +85,28 @@ class EnergyAdapter(
         override fun bind(card: EnergyCard) = flow.setFlow(card as EnergyCard.Flow)
     }
 
-    private class WeekHolder(view: View) : Holder(view) {
+    private class WeekHolder(view: View, private val onOpen: (EnergyCard.Week) -> Unit) : Holder(view) {
         private val title = view.findViewById<TextView>(R.id.energy_title)
+        private val total = view.findViewById<TextView>(R.id.energy_total)
+        private val bars = view.findViewById<EnergyWeekBarsView>(R.id.energy_week_bars)
+
         override fun bind(card: EnergyCard) {
             card as EnergyCard.Week
-            title.setText(
-                when (card.kind) {
-                    WeekKind.ELECTRICITY -> R.string.energy_week_electricity
-                    WeekKind.SOLAR -> R.string.energy_week_solar
-                    WeekKind.GAS -> R.string.energy_week_gas
-                    WeekKind.WATER -> R.string.energy_week_water
-                }
-            )
+            val ctx = itemView.context
+            title.setText(weekTitle(card.kind))
+            val data = card.data
+            total.isVisible = data != null
+            total.text = data?.total
+            val hue = when (card.kind) {
+                WeekKind.ELECTRICITY -> DeviceHue.COOL
+                WeekKind.SOLAR -> DeviceHue.LIGHT
+                WeekKind.GAS -> DeviceHue.HEAT
+                WeekKind.WATER -> DeviceHue.WATER
+            }
+            bars.setBars(data?.items.orEmpty(), DeviceColors.of(ctx, hue).onContainer)
+            bars.contentDescription = data?.items?.filter { it.text != null }
+                ?.joinToString(", ") { "${it.label} ${it.text}" }
+            itemView.setOnClickListener { onOpen(card) }
         }
     }
 
@@ -209,6 +221,15 @@ class EnergyAdapter(
     )
 
     companion object {
+        @JvmStatic
+        @StringRes
+        fun weekTitle(kind: WeekKind): Int = when (kind) {
+            WeekKind.ELECTRICITY -> R.string.energy_week_electricity
+            WeekKind.SOLAR -> R.string.energy_week_solar
+            WeekKind.GAS -> R.string.energy_week_gas
+            WeekKind.WATER -> R.string.energy_week_water
+        }
+
         /** One column on a phone, two from 600dp wide. */
         @JvmStatic
         fun spanCount(widthDp: Int): Int = if (widthDp >= 600) 2 else 1
