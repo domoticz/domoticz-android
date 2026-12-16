@@ -32,5 +32,7 @@ class EnergyFormat(private val locale: Locale) {
         else -> waterM3(q.value)
     }
 
+    fun celsius(c: Double): String = "${number(c, 1)} °C"
+
     fun percent(value: Double): String = "${number(value, 0)}%"
 }
