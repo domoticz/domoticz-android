@@ -418,8 +418,6 @@
     <string name="enable_bluetooth">Povolit funkce Bluetooth</string>
     <string name="beacon_settings">Nastavit majáky</string>
     <string name="enable_beacon">Povolit funkci majáku</string>
-    <string name="translate_description">Můžete pomoci zdokonalit naše překlady a také přidávat nové jazykové mutace prostřednictvím našeho projektu na Crowdin</string>
-    <string name="translate_title">Překlady</string>
     <string name="security_settings">Nastavení zabezpečení</string>
     <string name="enable_security">Povolit ochranu otisk při startu</string>
     <string name="disable_security">Zakázat ochranu otiskem prstu po startu</string>

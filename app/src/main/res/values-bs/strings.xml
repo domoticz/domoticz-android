@@ -418,8 +418,6 @@
     <string name="enable_bluetooth">Omogući Bluetooth funkcionalnosti</string>
     <string name="beacon_settings">Postavke Beaconsa</string>
     <string name="enable_beacon">Omogući Beacons funkcionalnosti</string>
-    <string name="translate_description">Možete pomoći da naši prijevodi budu bolji, pa čak i dodati nove jezike ovoj aplikaciji putem našeg projekta Crowdin</string>
-    <string name="translate_title">Prijevod</string>
     <string name="security_settings">Postavke sigurnosti</string>
     <string name="enable_security">Omogući zaštitu otiskom prsta na početku</string>
     <string name="disable_security">Onemogućiti zaštitu otiskom prsta na početak</string>

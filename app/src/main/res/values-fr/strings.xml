@@ -476,8 +476,6 @@
     <string name="enable_bluetooth">Activez la fonctionnalité Bluetooth</string>
     <string name="beacon_settings">Configurez des balises</string>
     <string name="enable_beacon">Activer la fonctionnalité balises</string>
-    <string name="translate_description">Vous pouvez aider à améliorer nos traductions, et même ajouter de nouvelles langues à cette application via notre projet Crowdin</string>
-    <string name="translate_title">Traductions</string>
     <string name="security_settings">Configurer la sécurité</string>
     <string name="enable_security">Activer la protection par empreinte digitale au démarrage</string>
     <string name="disable_security">Désactiver la protection d’empreintes digitales au démarrage</string>

@@ -416,8 +416,6 @@
     <string name="enable_bluetooth">Bluetooth engedélyezése</string>
     <string name="beacon_settings">Beacons beállítása</string>
     <string name="enable_beacon">Beacons funkció engedélyezése</string>
-    <string name="translate_description">Segítsen az applikáció fordításában a Crowdin projecten keresztül</string>
-    <string name="translate_title">fordítások</string>
     <string name="security_settings">Biztonság beállítása</string>
     <string name="enable_security">Ujjlenyomat kérése programindításkor</string>
     <string name="disable_security">Ne kérjen ujjlenyomatot a program indításkor</string>

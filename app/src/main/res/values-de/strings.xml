@@ -476,8 +476,6 @@
     <string name="enable_bluetooth">Bluetooth-Funktionalität aktivieren</string>
     <string name="beacon_settings">Setup Beacons</string>
     <string name="enable_beacon">Enable Beacon functionality</string>
-    <string name="translate_description">Sie können unsere Übersetzungen verbessern und über unser Crowdin-Projekt sogar neue Sprachen zu dieser App hinzufügen</string>
-    <string name="translate_title">Übersetzungen</string>
     <string name="security_settings">Sicherheits-Einstellungen</string>
     <string name="enable_security">Fingerabdruck-Schutz beim Start aktivieren</string>
     <string name="disable_security">Fingerabdruck-Schutz beim Start deaktivieren</string>

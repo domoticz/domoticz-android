@@ -416,8 +416,6 @@
     <string name="enable_bluetooth">Ativar funcionalidade Bluetooth</string>
     <string name="beacon_settings">Configurar Beacons</string>
     <string name="enable_beacon">Ativar a funcionalidade Beacon</string>
-    <string name="translate_description">Você pode ajudar a melhorar as nossas traduções e até adicionar novas línguas a este aplicativo através do nosso projeto Crowdin</string>
-    <string name="translate_title">Traduções</string>
     <string name="security_settings">Configuração de segurança</string>
     <string name="enable_security">Ativar a proteção de impressão digital ao iniciar</string>
     <string name="disable_security">Desativar a proteção de impressão digital ao iniciar</string>

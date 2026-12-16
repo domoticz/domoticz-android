@@ -476,8 +476,6 @@
     <string name="enable_bluetooth">Abilita funzionalità Bluetooth</string>
     <string name="beacon_settings">Imposta Beacons</string>
     <string name="enable_beacon">Abilita funzionalità Beacon</string>
-    <string name="translate_description">Puoi aiutare a migliorare le nostre traduzioni e persino aggiungere nuove lingue a questa app tramite il nostro progetto Crowdin</string>
-    <string name="translate_title">Traduzioni</string>
     <string name="security_settings">Impostazioni di sicurezza</string>
     <string name="enable_security">Attivare la protezione delle impronte digitali all\'avvio</string>
     <string name="disable_security">Disattivare la protezione delle impronte digitali all\'avvio</string>

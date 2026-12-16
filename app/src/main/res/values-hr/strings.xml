@@ -417,8 +417,6 @@
     <string name="enable_bluetooth">Enable Bluetooth functionality</string>
     <string name="beacon_settings">Setup Beacons</string>
     <string name="enable_beacon">Enable Beacon functionality</string>
-    <string name="translate_description">You can help make our translations better, and even add new languages to this app via our Crowdin project</string>
-    <string name="translate_title">Translations</string>
     <string name="security_settings">Setup Security</string>
     <string name="enable_security">Enable fingerprint protection on startup</string>
     <string name="disable_security">Disable fingerprint protection on startup</string>

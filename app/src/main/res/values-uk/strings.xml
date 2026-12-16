@@ -418,8 +418,6 @@
     <string name="enable_bluetooth">Увімкнути функціональність Bluetooth</string>
     <string name="beacon_settings">Налаштування маяків</string>
     <string name="enable_beacon">Увімкнути функціональність маяків</string>
-    <string name="translate_description">Ви можете допомогти покращити наші переклади і навіть додати мови до цього додатку через наш проект Crowdin</string>
-    <string name="translate_title">Переклади</string>
     <string name="security_settings">Параметри безпеки</string>
     <string name="enable_security">Увімкнути захист відбитком пальця при запуску</string>
     <string name="disable_security">Вимкнути захист відбитком пальця при запуску</string>

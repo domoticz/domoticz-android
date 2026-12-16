@@ -416,8 +416,6 @@
     <string name="enable_bluetooth">Aktivera Bluetooth-funktion</string>
     <string name="beacon_settings">Ställ in Beacons</string>
     <string name="enable_beacon">Aktivera Beacon funktionalitet</string>
-    <string name="translate_description">Du kan hjälpa till och göra våra översättningar bättre och även lägga till nya språk till denna app via vårt Crowdin projekt</string>
-    <string name="translate_title">Översättningar</string>
     <string name="security_settings">Konfigurera säkerhet</string>
     <string name="enable_security">Aktivera fingeravtryckskydd vid start</string>
     <string name="disable_security">Inaktivera fingeravtryck skydd vid start</string>

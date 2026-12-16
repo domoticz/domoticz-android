@@ -269,7 +269,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         // Language settings
         ListPreference displayLanguage = findPreference("displayLanguage");
         SwitchPreference EnableTalkBackPreference = findPreference("talkBack");
-        Preference translateApplication = findPreference("translate");
 
         // Theme settings
         Preference ThemePreference = findPreference("darkTheme");
@@ -386,8 +385,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         // Language settings
         displayLanguage.setVisible(UsefulBits.isEmpty(filter) || displayLanguage.getTitle().toString().toLowerCase().contains(filter) || (displayLanguage.getSummary() != null && displayLanguage.getSummary().toString().toLowerCase().contains(filter)));
         EnableTalkBackPreference.setVisible(UsefulBits.isEmpty(filter) || EnableTalkBackPreference.getTitle().toString().toLowerCase().contains(filter) || (EnableTalkBackPreference.getSummary() != null && EnableTalkBackPreference.getSummary().toString().toLowerCase().contains(filter)));
-        translateApplication.setVisible(UsefulBits.isEmpty(filter) || translateApplication.getTitle().toString().toLowerCase().contains(filter) || (translateApplication.getSummary() != null && translateApplication.getSummary().toString().toLowerCase().contains(filter)));
-        language_category.setVisible(displayLanguage.isVisible() || EnableTalkBackPreference.isVisible() || translateApplication.isVisible());
+        language_category.setVisible(displayLanguage.isVisible() || EnableTalkBackPreference.isVisible());
 
         // Theme settings
         ThemePreference.setVisible(UsefulBits.isEmpty(filter) || ThemePreference.getTitle().toString().toLowerCase().contains(filter) || (ThemePreference.getSummary() != null && ThemePreference.getSummary().toString().toLowerCase().contains(filter)));
@@ -819,14 +817,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         if (ReportErrorSettings != null)
             ReportErrorSettings.setOnPreferenceClickListener(preference -> {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.domoticz.com/forum/")));
-                return true;
-            });
-
-        if (translateApplication != null)
-            translateApplication.setOnPreferenceClickListener(preference -> {
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setData(Uri.parse("https://crowdin.com/project/domoticz-for-android"));
-                startActivity(i);
                 return true;
             });
 

@@ -277,10 +277,6 @@
             android:summaryOff="@string/set_talk_back_on"
             android:summaryOn="@string/set_talk_back_off"
             android:title="@string/category_talk_back" />
-        <Preference
-            android:key="translate"
-            android:summary="@string/translate_description"
-            android:title="@string/translate_title" />
     </PreferenceCategory>
 
     <PreferenceCategory
