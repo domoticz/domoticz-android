@@ -123,6 +123,19 @@ class EnergyLoaderTest {
     }
 
     @Test
+    fun readyCarriesTheDayCardAndFollowsTheSelectedDay() {
+        loadFully()
+        val today = ready().cards.filterIsInstance<EnergyCard.DayChart>().single()
+        assertTrue(today.day.isToday)
+        loader.selectDay("2026-12-14")
+        assertEquals("2026-12-14", ready().cards.filterIsInstance<EnergyCard.DayChart>().single().day.day)
+        loader.selectDay("2026-12-15")
+        src.answerBalance("2026-12-14") // the pending day
+        src.answerBalance()
+        assertTrue(ready().cards.filterIsInstance<EnergyCard.DayChart>().single().day.isToday)
+    }
+
+    @Test
     fun errorKeepsTheServerMessage() {
         loader.start()
         src.dashboards.removeAt(0)(Result.failure(Exception("Domoticz returned ERR: nope")))

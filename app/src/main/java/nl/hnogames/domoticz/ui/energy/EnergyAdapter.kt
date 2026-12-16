@@ -20,9 +20,15 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticzapi.R as ApiR
 import nl.hnogames.domoticz.ui.device.DeviceColors
 import nl.hnogames.domoticz.ui.device.DeviceHue
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /** The cards of the energy screen. Use [spanCount] and [spanSizeLookup] on the grid layout manager. */
-class EnergyAdapter : ListAdapter<EnergyCard, EnergyAdapter.Holder>(Diff) {
+class EnergyAdapter(
+    private val onSelectDay: (String) -> Unit = {},
+) : ListAdapter<EnergyCard, EnergyAdapter.Holder>(Diff) {
     abstract class Holder(view: View) : RecyclerView.ViewHolder(view) {
         abstract fun bind(card: EnergyCard)
     }
@@ -32,6 +38,7 @@ class EnergyAdapter : ListAdapter<EnergyCard, EnergyAdapter.Holder>(Diff) {
         is EnergyCard.Flow -> TYPE_FLOW
         is EnergyCard.Balance -> TYPE_BALANCE
         is EnergyCard.Week -> TYPE_WEEK
+        is EnergyCard.DayChart -> TYPE_DAY
         else -> TYPE_METRIC
     }
 
@@ -43,6 +50,7 @@ class EnergyAdapter : ListAdapter<EnergyCard, EnergyAdapter.Holder>(Diff) {
             TYPE_FLOW -> FlowHolder(inflate(R.layout.item_energy_flow))
             TYPE_BALANCE -> BalanceHolder(inflate(R.layout.item_energy_balance))
             TYPE_WEEK -> WeekHolder(inflate(R.layout.item_energy_week))
+            TYPE_DAY -> DayHolder(inflate(R.layout.item_energy_day), onSelectDay)
             else -> MetricHolder(inflate(R.layout.item_energy_metric))
         }
     }
@@ -90,7 +98,42 @@ class EnergyAdapter : ListAdapter<EnergyCard, EnergyAdapter.Holder>(Diff) {
         }
     }
 
+    /** The day header (previous, label, next) and the chart of the day. */
+    private class DayHolder(view: View, private val onSelectDay: (String) -> Unit) : Holder(view) {
+        private val prev = view.findViewById<View>(R.id.energy_day_prev)
+        private val next = view.findViewById<View>(R.id.energy_day_next)
+        private val label = view.findViewById<TextView>(R.id.energy_day_label)
+        private val chart = view.findViewById<EnergyDayChartView>(R.id.energy_day_chart)
+        private val empty = view.findViewById<TextView>(R.id.energy_day_empty)
+
+        override fun bind(card: EnergyCard) {
+            card as EnergyCard.DayChart
+            val ctx = itemView.context
+            val day = card.day
+            val text = dayLabel(ctx, day)
+            label.text = text
+            prev.isEnabled = day.canPrev
+            next.isEnabled = day.canNext
+            prev.setOnClickListener { day.prev()?.let { onSelectDay(it.day) } }
+            next.setOnClickListener { day.next()?.let { onSelectDay(it.day) } }
+            chart.setStack(card.stack)
+            chart.contentDescription = ctx.getString(R.string.energy_cd_day_chart, text)
+            val hasChart = card.stack != null && card.stack.points.size >= 2
+            empty.isVisible = !hasChart
+            chart.isVisible = hasChart
+        }
+
+        private fun dayLabel(ctx: Context, day: EnergyDay): String {
+            if (day.isToday) return ctx.getString(R.string.energy_today)
+            val millis = day.utcMillis() ?: return day.day
+            val locale = Locale.getDefault()
+            val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMEd")
+            return SimpleDateFormat(pattern, locale).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(millis))
+        }
+    }
+
     private class BalanceHolder(view: View) : Holder(view) {
+        private val heading = view.findViewById<TextView>(R.id.energy_title)
         private val house = view.findViewById<TextView>(R.id.energy_house)
         private val self = view.findViewById<TextView>(R.id.energy_self)
         private val bar = view.findViewById<EnergyStackBarView>(R.id.energy_bar)
@@ -100,6 +143,7 @@ class EnergyAdapter : ListAdapter<EnergyCard, EnergyAdapter.Holder>(Diff) {
         override fun bind(card: EnergyCard) {
             card as EnergyCard.Balance
             val ctx = itemView.context
+            heading.setText(if (card.forToday) R.string.energy_house_today else R.string.energy_house_day)
             house.text = card.house
             self.isVisible = card.selfSufficiencyPercent != null
             self.text = card.selfSufficiencyPercent?.let { ctx.getString(R.string.energy_self_sufficiency, "$it%") }
@@ -174,9 +218,11 @@ class EnergyAdapter : ListAdapter<EnergyCard, EnergyAdapter.Holder>(Diff) {
         private const val TYPE_BALANCE = 2
         private const val TYPE_WEEK = 3
         private const val TYPE_METRIC = 4
+        private const val TYPE_DAY = 5
 
         private fun isFullWidth(c: EnergyCard) =
-            c is EnergyCard.Status || c is EnergyCard.Flow || c is EnergyCard.Balance || c is EnergyCard.Week
+            c is EnergyCard.Status || c is EnergyCard.Flow || c is EnergyCard.Balance || c is EnergyCard.Week ||
+                c is EnergyCard.DayChart
 
         private fun describe(ctx: Context, card: EnergyCard): Metric {
             fun s(id: Int) = ctx.getString(id)

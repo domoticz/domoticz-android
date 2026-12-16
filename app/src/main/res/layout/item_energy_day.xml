@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Energy day card: previous/next day header and the stacked area chart of the day -->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/AppTheme.Card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/dz_space_xs">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="@dimen/device_card_padding"
+        android:paddingEnd="@dimen/device_card_padding"
+        android:paddingStart="@dimen/device_card_padding"
+        android:paddingTop="@dimen/dz_space_xs">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/energy_day_prev"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="@dimen/device_touch_target"
+                android:layout_height="@dimen/device_touch_target"
+                android:contentDescription="@string/energy_day_previous"
+                android:minWidth="@dimen/device_touch_target"
+                android:minHeight="@dimen/device_touch_target"
+                app:icon="@drawable/chevron_left_24px"
+                app:iconTint="?attr/colorOnSurfaceVariant" />
+
+            <TextView
+                android:id="@+id/energy_day_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceTitleSmall"
+                android:textColor="?attr/colorOnSurface" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/energy_day_next"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="@dimen/device_touch_target"
+                android:layout_height="@dimen/device_touch_target"
+                android:contentDescription="@string/energy_day_next"
+                android:minWidth="@dimen/device_touch_target"
+                android:minHeight="@dimen/device_touch_target"
+                app:icon="@drawable/chevron_right_24px"
+                app:iconTint="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="160dp"
+            android:layout_marginTop="@dimen/dz_space_xs">
+
+            <nl.hnogames.domoticz.ui.energy.EnergyDayChartView
+                android:id="@+id/energy_day_chart"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <TextView
+                android:id="@+id/energy_day_empty"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:text="@string/energy_day_no_chart"
+                android:textAppearance="@style/TextAppearance.Domoticz.TileStatus"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

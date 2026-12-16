@@ -370,6 +370,12 @@
     <string name="energy_discharged_today">Discharged today</string>
     <string name="energy_line_today">Today %1$s</string>
     <string name="energy_line_total">Total %1$s</string>
+    <string name="energy_house_day">House</string>
+    <string name="energy_today">Today</string>
+    <string name="energy_day_previous">Previous day</string>
+    <string name="energy_day_next">Next day</string>
+    <string name="energy_day_no_chart">No chart for this day</string>
+    <string name="energy_cd_day_chart">Chart of the energy sources on %1$s</string>
     <string name="energy_week_electricity">Electricity this week</string>
     <string name="energy_week_solar">Solar this week</string>
     <string name="energy_week_gas">Gas this week</string>

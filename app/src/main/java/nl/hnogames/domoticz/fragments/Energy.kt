@@ -31,7 +31,7 @@ import nl.hnogames.domoticzapi.R as ApiR
  */
 class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
     private lateinit var viewModel: EnergyViewModel
-    private val adapter = EnergyAdapter()
+    private val adapter = EnergyAdapter { day -> viewModel.selectDay(day) }
     private var list: RecyclerView? = null
     private var stateView: View? = null
     private var progress: CircularProgressIndicator? = null

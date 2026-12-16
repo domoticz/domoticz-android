@@ -20,6 +20,9 @@ data class EnergyDay(val day: String, val oldestDay: String?, val serverToday: S
     /** The day after, or null on today. */
     fun next(): EnergyDay? = if (canNext) shift(1)?.let { copy(day = it) } else null
 
+    /** The day as epoch millis of its midnight, read as UTC (as the chart times are), or null when [day] is not valid. */
+    fun utcMillis(): Long? = calendar(day)?.timeInMillis
+
     private fun shift(delta: Int): String? {
         val c = calendar(day) ?: return null
         c.add(Calendar.DAY_OF_MONTH, delta)

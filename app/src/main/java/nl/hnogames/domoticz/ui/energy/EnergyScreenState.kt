@@ -78,6 +78,8 @@ sealed interface EnergyCard {
         val selfSufficiencyPercent: Int?,
         val parts: List<BalancePart>,
         val estimated: Boolean,
+        /** False when another day than today is shown: the title is then not "House today". */
+        val forToday: Boolean = true,
     ) : EnergyCard {
         override val key get() = "balance"
     }
@@ -106,6 +108,11 @@ sealed interface EnergyCard {
 
     data class Extra(val slot: Int, val iconName: String, val value: String, val subtitle: String?) : EnergyCard {
         override val key get() = "extra$slot"
+    }
+
+    /** The day navigation and the chart of the shown day; [stack] is null when the server sent no chart for it. */
+    data class DayChart(val day: EnergyDay, val stack: EnergyStack?) : EnergyCard {
+        override val key get() = "day"
     }
 
     /** A week graph card; a placeholder until the week graphs are filled in. */

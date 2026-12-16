@@ -244,18 +244,20 @@ class EnergyLoader(
         val live = EnergyReadings.from(s, dev)
         // the counters of the devices are today's: for another day they say nothing
         val forBalance = if (isTodayShown()) live else EMPTY_READINGS
-        val cards = EnergyScreenBuilder.build(s, live, TodayBalance.from(balance, forBalance), format)
-        if (cards.isEmpty()) {
+        val built = EnergyScreenBuilder.build(s, live, TodayBalance.from(balance, forBalance), format)
+        if (built.isEmpty()) {
             emit(EnergyScreenState.NotConfigured)
             return
         }
         val today = serverToday
+        val day = if (today == null) null else EnergyDay.of(shownDay ?: today, oldestDay, today)
+        val cards = EnergyDayCards.insert(built, day, stack)
         emit(
             EnergyScreenState.Ready(
                 cards = cards,
                 refreshing = chainActive || dayLoading,
                 transientError = failed.any { it },
-                day = if (today == null) null else EnergyDay.of(shownDay ?: today, oldestDay, today),
+                day = day,
                 stack = stack,
             )
         )
