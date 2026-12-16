@@ -885,7 +885,22 @@ public class Domoticz {
             if (i > 0) sb.append(',');
             sb.append(ids.get(i));
         }
-        DevicesParser parser = new DevicesParser(receiver);
+        final DevicesParser devicesParser = new DevicesParser(receiver);
+        // Domoticz leaves out "result" when none of the ids exists: that is an empty list, not an error
+        JSONParserInterface parser = new JSONParserInterface() {
+            @Override
+            public void parseResult(String result) {
+                devicesParser.parseResult(result);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                if (error instanceof JSONException && String.valueOf(error.getMessage()).startsWith("No value for " + DomoticzValues.Json.Field.RESULT))
+                    receiver.onReceiveDevices(new ArrayList<>());
+                else
+                    devicesParser.onError(error);
+            }
+        };
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + sb.toString();
         Log.i("DEVICES_BULK", "url: " + url);
         GetResultRequest(parser, url, true);

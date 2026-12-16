@@ -290,4 +290,16 @@ class EnergyLoaderTest {
         loader.selectDay("garbage")
         assertTrue(src.calls.isEmpty())
     }
+
+    @Test
+    fun closedLoaderDropsAnswersAndMakesNoRequests() {
+        loader.start()
+        loader.close()
+        val before = states.size
+        src.answerSettings()
+        assertEquals(before, states.size)
+        assertEquals(listOf("settings"), src.calls)
+        loader.refresh(); loader.tick(); loader.start(); loader.selectDay("2026-12-15")
+        assertEquals(listOf("settings"), src.calls)
+    }
 }

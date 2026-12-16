@@ -346,14 +346,11 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_dashboard">Dashboard</string>
     <string name="title_energy">Energy</string>
-    <string name="energy_flow">Energy Flow</string>
     <string name="energy_p1">P1 Smart Meter</string>
     <string name="energy_solar">Solar Panels</string>
     <string name="energy_battery">Battery</string>
     <string name="energy_gas">Gas</string>
     <string name="energy_water">Water</string>
-    <string name="energy_outside_temp">Outside Temperature</string>
-    <string name="energy_coming_soon">Energy dashboard coming soon</string>
     <string name="energy_return_now">Returning to the grid</string>
     <string name="energy_imported_today">Imported today</string>
     <string name="energy_exported_today">Exported today</string>
@@ -385,6 +382,11 @@
     <string name="energy_cd_battery_charging">battery charging at %1$s</string>
     <string name="energy_cd_battery_discharging">battery discharging at %1$s</string>
     <string name="energy_cd_battery_idle">battery idle</string>
+    <string name="energy_not_configured">No energy dashboard set up</string>
+    <string name="energy_not_configured_hint">Set it up in Domoticz: Setup › Settings › Energy Dashboard</string>
+    <string name="energy_unsupported">Energy dashboard not available</string>
+    <string name="energy_unsupported_hint">Update Domoticz to a version that has the energy dashboard.</string>
+    <string name="energy_refresh_failed">Could not refresh the energy data</string>
     <string name="delivery">Delivery</string>
     <string name="total_delivery">Total delivery</string>
     <string name="usage">Usage</string>

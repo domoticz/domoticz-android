@@ -51,9 +51,17 @@ class EnergyLoader(
     private var chain = 0 // generation of the current full load; a step of an older one stops
     private var chainActive = false
     private var dayLoading = false
+    private var closed = false
+
+    /** Stops the loader for good: answers still in flight are dropped and no new request is made. */
+    fun close() {
+        closed = true
+        chainActive = false
+    }
 
     /** Loads everything unless the screen already has data or a load is running. */
     fun start() {
+        if (closed) return
         checkServer()
         if (chainActive || state is EnergyScreenState.Ready) return
         refresh()
@@ -61,6 +69,7 @@ class EnergyLoader(
 
     /** Full refresh: settings, devices and the balance of the shown day. */
     fun refresh() {
+        if (closed) return
         checkServer()
         val token = ++chain
         chainActive = true
@@ -72,6 +81,7 @@ class EnergyLoader(
 
     /** Auto-refresh: devices only, plus the balance when today is shown and it is 60 s old. */
     fun tick() {
+        if (closed) return
         checkServer()
         if (chainActive) return
         if (!hasData()) {
@@ -84,6 +94,7 @@ class EnergyLoader(
 
     /** Shows [day] ("yyyy-MM-dd", null or the server's today for today); an unknown or out of range day is ignored. */
     fun selectDay(day: String?) {
+        if (closed) return
         checkServer()
         if (!hasData()) return
         val today = serverToday
@@ -122,7 +133,7 @@ class EnergyLoader(
     }
 
     private fun valid(kind: Kind, mine: Int, key: String, token: Int): Boolean =
-        seq[kind.ordinal] == mine && source.serverKey() == key && (token == NO_CHAIN || token == chain)
+        !closed && seq[kind.ordinal] == mine && source.serverKey() == key && (token == NO_CHAIN || token == chain)
 
     private fun requestSettings(token: Int) {
         val mine = ++seq[Kind.SETTINGS.ordinal]

@@ -43,6 +43,8 @@ class EnergyViewModel(app: Application) : AndroidViewModel(app) {
     /** Shows a day of the balance ("yyyy-MM-dd"), null for today. */
     fun selectDay(day: String?) = loader.selectDay(day)
 
+    override fun onCleared() = loader.close()
+
     /** The Domoticz facade behind an [EnergySource]; a failure to even start a request is a failed result. */
     private class DomoticzEnergySource(private val app: Application) : EnergySource {
         override fun serverKey(): String =
