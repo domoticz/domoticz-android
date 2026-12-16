@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.energy
 
+import nl.hnogames.domoticz.utils.ServerErrors
 import nl.hnogames.domoticzapi.Containers.EnergyBalanceInfo
 import nl.hnogames.domoticzapi.Containers.EnergyDashboardInfo
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
@@ -52,6 +53,7 @@ class EnergyLoader(
     private var chainActive = false
     private var dayLoading = false
     private var closed = false
+    private var errorTickSkip = false
 
     /** Stops the loader for good: answers still in flight are dropped and no new request is made. */
     fun close() {
@@ -67,15 +69,19 @@ class EnergyLoader(
         refresh()
     }
 
-    /** Full refresh: settings, devices and the balance of the shown day. */
-    fun refresh() {
+    /**
+     * Full refresh: settings, devices and the balance of the shown day. [silent] keeps an error screen as it is
+     * while the request runs (no Loading flash); a failure leaves the same error.
+     */
+    fun refresh(silent: Boolean = false) {
         if (closed) return
         checkServer()
+        if (!silent) errorTickSkip = false
         val token = ++chain
         chainActive = true
         dayLoading = false
         failed.fill(false)
-        if (hasData()) publish() else emit(EnergyScreenState.Loading)
+        if (hasData()) publish() else if (!silent) emit(EnergyScreenState.Loading)
         requestSettings(token)
     }
 
@@ -85,7 +91,11 @@ class EnergyLoader(
         checkServer()
         if (chainActive) return
         if (!hasData()) {
-            if (state is EnergyScreenState.Error) refresh()
+            if (state is EnergyScreenState.Error) {
+                // retry quietly, on every other tick only: a down server is not asked every few seconds
+                errorTickSkip = !errorTickSkip
+                if (!errorTickSkip) refresh(silent = true)
+            }
             return
         }
         requestDevices(NO_CHAIN, thenBalance = false)
@@ -221,7 +231,7 @@ class EnergyLoader(
     private fun fail(kind: Kind, e: Throwable, token: Int) {
         failed[kind.ordinal] = true
         finishChain(token)
-        if (hasData()) publish() else emit(EnergyScreenState.Error(e.message.orEmpty()))
+        if (hasData()) publish() else emit(EnergyScreenState.Error(e.message.orEmpty(), ServerErrors.serverMessage(e)))
     }
 
     private fun finishChain(token: Int) {

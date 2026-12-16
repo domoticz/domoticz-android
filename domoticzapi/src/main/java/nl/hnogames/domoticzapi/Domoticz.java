@@ -895,7 +895,7 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                if (error instanceof JSONException && String.valueOf(error.getMessage()).startsWith("No value for " + DomoticzValues.Json.Field.RESULT))
+                if (isMissingResult(error))
                     receiver.onReceiveDevices(new ArrayList<>());
                 else
                     devicesParser.onError(error);
@@ -1033,6 +1033,15 @@ public class Domoticz {
                 getUserCredentials(Authentication.USERNAME),
                 getUserCredentials(Authentication.PASSWORD),
                 BasicAuthDetected, queue);
+    }
+
+    /**
+     * Whether [error] is the JSON error for a reply without a "result" member (Domoticz leaves it out when a
+     * request matches nothing).
+     */
+    static boolean isMissingResult(Exception error) {
+        return error instanceof JSONException
+                && String.valueOf(error.getMessage()).startsWith("No value for " + DomoticzValues.Json.Field.RESULT);
     }
 
     /**

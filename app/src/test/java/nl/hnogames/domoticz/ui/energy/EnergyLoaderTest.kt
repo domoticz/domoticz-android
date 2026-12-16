@@ -98,6 +98,38 @@ class EnergyLoaderTest {
     }
 
     @Test
+    fun tickOnErrorRetriesSilentlyOnEveryOtherTick() {
+        loader.start()
+        src.dashboards.removeAt(0)(Result.failure(IOException("down")))
+        assertEquals(EnergyScreenState.Error("down"), loader.state)
+        states.clear()
+        src.calls.clear()
+        loader.tick() // skipped
+        assertTrue(src.calls.isEmpty())
+        loader.tick() // retries, and shows no Loading
+        assertEquals(listOf("settings"), src.calls)
+        assertEquals(EnergyScreenState.Error("down"), loader.state)
+        src.dashboards.removeAt(0)(Result.failure(IOException("down")))
+        assertEquals(EnergyScreenState.Error("down"), loader.state)
+        assertTrue(states.isEmpty())
+        src.calls.clear()
+        loader.tick() // skipped again
+        assertTrue(src.calls.isEmpty())
+        loader.tick()
+        assertEquals(listOf("settings"), src.calls)
+        src.answerSettings(); src.answerDevices(); src.answerBalance()
+        assertTrue(loader.state is EnergyScreenState.Ready)
+        assertFalse(states.contains(EnergyScreenState.Loading))
+    }
+
+    @Test
+    fun errorKeepsTheServerMessage() {
+        loader.start()
+        src.dashboards.removeAt(0)(Result.failure(Exception("Domoticz returned ERR: nope")))
+        assertEquals(EnergyScreenState.Error("Domoticz returned ERR: nope", "nope"), loader.state)
+    }
+
+    @Test
     fun tickAskesDevicesOnlyAndBalanceThrottled() {
         loadFully()
         now += 30_000

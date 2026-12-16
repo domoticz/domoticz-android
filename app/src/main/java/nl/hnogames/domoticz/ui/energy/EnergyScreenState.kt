@@ -10,7 +10,8 @@ sealed interface EnergyScreenState {
     /** The server has no energy dashboard API. */
     data object Unsupported : EnergyScreenState
 
-    data class Error(val message: String) : EnergyScreenState
+    /** [message] is the raw exception text (for the log only); [serverMessage] is the text of a status ERR reply, if it was one. */
+    data class Error(val message: String, val serverMessage: String? = null) : EnergyScreenState
 
     /**
      * [refreshing] is true while a full or day refresh is in flight, [transientError] when the last refresh failed

@@ -21,6 +21,7 @@ import nl.hnogames.domoticz.ui.energy.EnergyAdapter
 import nl.hnogames.domoticz.ui.energy.EnergyScreenState
 import nl.hnogames.domoticz.ui.energy.EnergyViewModel
 import nl.hnogames.domoticz.utils.InsetsUtil
+import nl.hnogames.domoticz.utils.ServerErrors
 import nl.hnogames.domoticzapi.R as ApiR
 
 /**
@@ -104,7 +105,10 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
     /** Toolbar refresh, or MainActivity's auto-refresh timer (which sets [isAutoRefresh]). */
     override fun refreshFragment() {
         if (view == null) return
-        if (isAutoRefresh && !connectionFailed) viewModel.tick() else refresh()
+        // while disconnected only a manual refresh or Retry may clear the failure
+        if (isAutoRefresh) {
+            if (!connectionFailed) viewModel.tick()
+        } else refresh()
     }
 
     private fun refresh() {
@@ -142,9 +146,13 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
                 ApiR.drawable.dz_bolt_fill, getString(R.string.energy_unsupported),
                 getString(R.string.energy_unsupported_hint), false
             )
-            is EnergyScreenState.Error -> showMessage(
-                R.drawable.error_outline_24px, getString(R.string.error_generic), state.message.ifBlank { null }, true
-            )
+            is EnergyScreenState.Error -> {
+                if (state.message.isNotBlank()) Logger(javaClass.simpleName, "Energy failed: ${state.message}")
+                showMessage(
+                    R.drawable.error_outline_24px, getString(R.string.error_generic),
+                    state.serverMessage?.let { ServerErrors.text(context, it) }, true
+                )
+            }
             is EnergyScreenState.Ready -> {
                 stateView?.isVisible = false
                 mSwipeRefreshLayout.isVisible = true
