@@ -77,7 +77,7 @@ public class ConnectionTestFragment extends Fragment {
 
         btnFinish.setOnClickListener(v -> finishOnboarding(true));
         btnRetry.setOnClickListener(v -> startConnectionTest());
-        btnEditSettings.setOnClickListener(v -> requireActivity().onBackPressed());
+        btnEditSettings.setOnClickListener(v -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
 
         observeViewModel();
 

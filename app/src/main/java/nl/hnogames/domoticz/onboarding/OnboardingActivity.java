@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
@@ -46,6 +47,16 @@ public class OnboardingActivity extends AppCompatActivity {
         if (navHostFragment != null) {
             navController = navHostFragment.getNavController();
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (navController != null && !navController.popBackStack()) {
+                    // If we can't go back in navigation, finish with no result
+                    finishOnboarding(false);
+                }
+            }
+        });
     }
 
     public OnboardingViewModel getViewModel() {
@@ -59,14 +70,6 @@ public class OnboardingActivity extends AppCompatActivity {
         intent.putExtras(resultData);
         setResult(RESULT_OK, intent);
         finish();
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (navController != null && !navController.popBackStack()) {
-            // If we can't go back in navigation, finish with no result
-            finishOnboarding(false);
-        }
     }
 }
 

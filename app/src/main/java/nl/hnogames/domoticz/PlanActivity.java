@@ -4,6 +4,7 @@ package nl.hnogames.domoticz;
 import android.os.Bundle;
 import android.view.MenuItem;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.FragmentTransaction;
 
@@ -55,6 +56,14 @@ public class PlanActivity extends AppCompatAssistActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         mSharedPrefs = new SharedPrefUtil(this);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                stopAutoRefreshTimer();
+                finish();
+            }
+        });
 
         if (!UsefulBits.isEmpty(mSharedPrefs.getDisplayLanguage()))
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
@@ -116,13 +125,6 @@ public class PlanActivity extends AppCompatAssistActivity {
     public void onPause() {
         stopAutoRefreshTimer();
         super.onPause();
-    }
-
-    @Override
-
-    public void onBackPressed() {
-        stopAutoRefreshTimer();
-        this.finish();
     }
 
     @Override

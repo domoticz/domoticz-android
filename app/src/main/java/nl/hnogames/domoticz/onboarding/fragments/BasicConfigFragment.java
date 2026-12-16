@@ -56,7 +56,7 @@ public class BasicConfigFragment extends Fragment {
         btnNext = view.findViewById(R.id.btn_next);
 
         view.findViewById(R.id.btn_back).setOnClickListener(v ->
-            requireActivity().onBackPressed()
+            requireActivity().getOnBackPressedDispatcher().onBackPressed()
         );
 
         setupProtocolSpinner();

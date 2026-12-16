@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.MenuItem;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.NavUtils;
 import androidx.fragment.app.Fragment;
@@ -39,6 +40,19 @@ public class ServerSettingsActivity extends AppCompatAssistActivity {
             UsefulBits.setDisplayLanguage(this, mSharedPrefs.getDisplayLanguage());
 
         super.onCreate(savedInstanceState);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (addNew) {
+                    DialogFactory.confirm(ServerSettingsActivity.this, R.string.dont_save_new_server, R.string.are_you_sure,
+                            R.string.yes, R.string.cancel, ServerSettingsActivity.this::ServerCancel, null, true, R.drawable.error_outline_24px);
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
 
         setContentView(R.layout.activity_graph);
         toolbar = findViewById(R.id.toolbar);
@@ -105,14 +119,5 @@ public class ServerSettingsActivity extends AppCompatAssistActivity {
             setResult(RESULT_OK);
             super.finish();
         }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (addNew) {
-            DialogFactory.confirm(this, R.string.dont_save_new_server, R.string.are_you_sure,
-                    R.string.yes, R.string.cancel, this::ServerCancel, null, true, R.drawable.error_outline_24px);
-        } else
-            super.onBackPressed();
     }
 }

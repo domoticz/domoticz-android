@@ -20,6 +20,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.SearchView;
@@ -87,6 +88,7 @@ import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.InsetsUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
+import nl.hnogames.domoticz.utils.SettingsSnapshot;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.TalkBackUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -111,6 +113,7 @@ public class MainActivity extends AppCompatAssistActivity {
     private final int iQRResultCode = 775;
     private final int iWelcomeResultCode = 885;
     private final int iSettingsResultCode = 995;
+    private SettingsSnapshot settingsSnapshot;
     private final String TAG = MainActivity.class.getSimpleName();
     public Exception configException;
     public FrameLayout frameLayout;
@@ -194,6 +197,7 @@ public class MainActivity extends AppCompatAssistActivity {
             }
         }
 
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
         handleShortcutAction(getIntent());
         fromSettings = false;
 
@@ -821,6 +825,18 @@ public class MainActivity extends AppCompatAssistActivity {
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == iSettingsResultCode && resultCode != 789) {
+            // Settings reports RESULT_OK on every exit path; only recreate when something relevant changed
+            SettingsSnapshot before = settingsSnapshot;
+            settingsSnapshot = null;
+            if (before != null && SettingsSnapshot.capture(this).differsFrom(before)) {
+                fromSettings = true;
+                this.recreate();
+                SerializableManager.cleanAllSerializableObjects(this);
+            }
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
         if (data != null && resultCode == RESULT_OK) {
             switch (requestCode) {
                 case iWelcomeResultCode:
@@ -829,11 +845,6 @@ public class MainActivity extends AppCompatAssistActivity {
                         this.finish();
                     else
                         this.recreate();
-                    SerializableManager.cleanAllSerializableObjects(this);
-                    break;
-                case iSettingsResultCode:
-                    fromSettings = true;
-                    this.recreate();
                     SerializableManager.cleanAllSerializableObjects(this);
                     break;
                 case iQRResultCode:
@@ -864,7 +875,7 @@ public class MainActivity extends AppCompatAssistActivity {
             }
         } else if (resultCode == 789) {
             //reload settings
-            startActivityForResult(new Intent(this, SettingsActivity.class), iSettingsResultCode);
+            startSettings();
             SerializableManager.cleanAllSerializableObjects(this);
         } else {
             switch (requestCode) {
@@ -1263,6 +1274,11 @@ public class MainActivity extends AppCompatAssistActivity {
 
     public void OpenSettings() {
         stopCameraTimer();
+        startSettings();
+    }
+
+    private void startSettings() {
+        settingsSnapshot = SettingsSnapshot.capture(this);
         startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), iSettingsResultCode);
     }
 
@@ -1534,14 +1550,23 @@ public class MainActivity extends AppCompatAssistActivity {
         }
     }
 
-    @Override
-    public void onBackPressed() {
-        //handle the back press :D close the drawer first and if the drawer is closed close the activity
+    private final OnBackPressedCallback backCallback = new OnBackPressedCallback(true) {
+        @Override
+        public void handleOnBackPressed() {
+            handleBack(this);
+        }
+    };
+
+    //handle the back press :D close the drawer first and if the drawer is closed close the activity
+    private void handleBack(OnBackPressedCallback callback) {
         if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
             drawerLayout.closeDrawer(GravityCompat.START);
         } else {
             if (stackFragments == null || stackFragments.size() <= 1) {
-                MainActivity.super.onBackPressed();
+                // nothing left to pop: let the system handle it (finish the activity)
+                callback.setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+                callback.setEnabled(true);
             } else {
                 String currentFragment = stackFragments.get(stackFragments.size() - 1);
                 String previousFragment = stackFragments.get(stackFragments.size() - 2);

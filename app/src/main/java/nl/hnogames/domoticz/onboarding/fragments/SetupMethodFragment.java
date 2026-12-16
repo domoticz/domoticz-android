@@ -38,7 +38,7 @@ public class SetupMethodFragment extends Fragment {
         viewModel = ((OnboardingActivity) requireActivity()).getViewModel();
 
         view.findViewById(R.id.btn_back).setOnClickListener(v ->
-            requireActivity().onBackPressed()
+            requireActivity().getOnBackPressedDispatcher().onBackPressed()
         );
 
         MaterialCardView cardDemo = view.findViewById(R.id.card_demo);

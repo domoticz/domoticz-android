@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.MenuItem;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.widget.Toolbar;
 
 
@@ -34,6 +35,16 @@ public class SettingsActivity extends AppCompatAssistActivity {
 
         super.onCreate(savedInstanceState);
 
+        // Report RESULT_OK on every exit path (Up, back, gesture back); MainActivity decides
+        // whether to recreate by comparing a SettingsSnapshot.
+        setResult(RESULT_OK, resultIntent());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finishWithResult();
+            }
+        });
+
         setContentView(R.layout.activity_graph);
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
@@ -58,11 +69,6 @@ public class SettingsActivity extends AppCompatAssistActivity {
                 return true;
         }
         return super.onOptionsItemSelected(item);
-    }
-
-    @Override
-    public void onBackPressed() {
-        finishWithResult();
     }
 
     public void reloadSettings() {
@@ -130,12 +136,16 @@ public class SettingsActivity extends AppCompatAssistActivity {
         }
     }
 
-    private void finishWithResult() {
+    private Intent resultIntent() {
         Bundle conData = new Bundle();
         conData.putBoolean("RESULT", true);
         Intent intent = new Intent();
         intent.putExtras(conData);
-        setResult(RESULT_OK, intent);
+        return intent;
+    }
+
+    private void finishWithResult() {
+        setResult(RESULT_OK, resultIntent());
         super.finish();
     }
 }

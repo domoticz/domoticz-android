@@ -1,0 +1,55 @@
+package nl.hnogames.domoticz.utils
+
+import android.content.Context
+import androidx.preference.PreferenceManager
+
+/**
+ * The settings that need MainActivity to be recreated when they change (theme, drawer items,
+ * start screen, language, dashboard/list behaviour, multi server). MainActivity takes a snapshot
+ * before opening Settings and compares it on return, whatever result code Settings reports.
+ */
+class SettingsSnapshot private constructor(private val values: Map<String, String>) {
+
+    fun differsFrom(other: SettingsSnapshot): Boolean = values != other.values
+
+    override fun equals(other: Any?): Boolean = other is SettingsSnapshot && values == other.values
+
+    override fun hashCode(): Int = values.hashCode()
+
+    companion object {
+        /** Preference keys, see SharedPrefUtil. */
+        val KEYS: List<String> = listOf(
+            "darkTheme",
+            "show_nav_items",
+            "startup_nav",
+            "displayLanguage",
+            "enableMultiServers",
+            "dashboardShowClock",
+            "dashboardShowPlans",
+            "dashboardShowCamera",
+            "sortCustom",
+            "lockSortCustom",
+            "tempMinValue",
+            "tempMaxValue",
+        )
+
+        /** Builds a snapshot from the contents of a SharedPreferences (getAll()). */
+        @JvmStatic
+        fun from(all: Map<String, *>?): SettingsSnapshot {
+            val map = HashMap<String, String>()
+            for (key in KEYS) {
+                val value = all?.get(key) ?: continue
+                map[key] = if (value is Set<*>) {
+                    value.map { it.toString() }.sorted().joinToString("\u0001")
+                } else {
+                    value.toString()
+                }
+            }
+            return SettingsSnapshot(map)
+        }
+
+        @JvmStatic
+        fun capture(context: Context): SettingsSnapshot =
+            from(PreferenceManager.getDefaultSharedPreferences(context).all)
+    }
+}

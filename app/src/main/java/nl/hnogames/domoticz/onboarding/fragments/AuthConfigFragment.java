@@ -45,7 +45,7 @@ public class AuthConfigFragment extends Fragment {
         MaterialButton btnSkip = view.findViewById(R.id.btn_skip);
 
         view.findViewById(R.id.btn_back).setOnClickListener(v ->
-            requireActivity().onBackPressed()
+            requireActivity().getOnBackPressedDispatcher().onBackPressed()
         );
 
         observeViewModel();
