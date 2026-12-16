@@ -227,6 +227,36 @@ class EnergyLoaderTest {
     }
 
     @Test
+    fun staleTodayBalanceDoesNotOverwriteCachedPastDay() {
+        loadFully()
+        loader.selectDay("2026-12-14")
+        src.balanceReqs.removeAt(0).third(Result.success(EnergyTestData.balance("2026-12-14")))
+        loader.selectDay(null)
+        src.answerBalance()
+        now += 60_000
+        loader.tick()
+        src.answerDevices()
+        loader.selectDay("2026-12-14") // cached; the tick's balance request is still pending
+        val before = ready()
+        src.answerBalance()
+        assertEquals(before, ready())
+        assertEquals("2026-12-14", ready().day!!.day)
+    }
+
+    @Test
+    fun staleUncachedDayDoesNotOverwriteCachedDay() {
+        loadFully()
+        loader.selectDay("2026-12-14")
+        src.balanceReqs.removeAt(0).third(Result.success(EnergyTestData.balance("2026-12-14")))
+        loader.selectDay("2026-12-13") // uncached, loading
+        loader.selectDay("2026-12-14") // cached
+        val before = ready()
+        src.balanceReqs.removeAt(0).third(Result.success(EnergyTestData.balance("2026-12-13")))
+        assertEquals(before, ready())
+        assertFalse(ready().refreshing)
+    }
+
+    @Test
     fun tickOnPastDayAsksDevicesOnly() {
         loadFully()
         loader.selectDay("2026-12-14")

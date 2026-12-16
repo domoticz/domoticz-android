@@ -166,6 +166,7 @@ class EnergyLoader(
     private fun requestBalance(token: Int) {
         val day = shownDay?.takeIf { it != serverToday }
         if (day != null) pastDays[day]?.let {
+            ++seq[Kind.BALANCE.ordinal] // an older balance request must not overwrite this day
             failed[Kind.BALANCE.ordinal] = false
             dayLoading = false
             setBalance(it)
@@ -180,8 +181,10 @@ class EnergyLoader(
         if (dayLoading) publish()
         source.balance(day, true) { r ->
             if (!valid(Kind.BALANCE, mine, key, token)) return@balance
+            if (day != shownDay?.takeIf { it != serverToday }) return@balance
             dayLoading = false
             r.onSuccess { b ->
+                if (day != null && b.day != day) return@onSuccess
                 failed[Kind.BALANCE.ordinal] = false
                 if (day == null) {
                     if (EnergyDay.of(b.day, null, b.day) != null) serverToday = b.day

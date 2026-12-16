@@ -19,4 +19,19 @@ class EnergyIconsTest {
         assertEquals(listOf("dz_bolt_fill"), EnergyIcons.candidates(null))
         assertEquals(listOf("dz_bolt_fill"), EnergyIcons.candidates(""))
     }
+
+    @Test
+    fun invalidNamesFallBack() {
+        val fb = listOf("dz_bolt_fill")
+        assertEquals(fb, EnergyIcons.candidates("android:drawable/x"))
+        assertEquals(fb, EnergyIcons.candidates("string/app_name"))
+        assertEquals(fb, EnergyIcons.candidates(""))
+        assertEquals(fb, EnergyIcons.candidates("a".repeat(65)))
+        assertEquals(listOf("a".repeat(64), "dz_${"a".repeat(64)}_fill", "dz_bolt_fill"), EnergyIcons.candidates("a".repeat(64)))
+    }
+
+    @Test
+    fun namesAreLowercased() {
+        assertEquals(listOf("lamp", "dz_lamp_fill", "dz_bolt_fill"), EnergyIcons.candidates("Lamp"))
+    }
 }

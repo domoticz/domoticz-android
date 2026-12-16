@@ -11,10 +11,14 @@ object EnergyIcons {
         "wave" to listOf("dz_heat_pump_fill"),
     )
 
+    private val VALID_NAME = Regex("^[A-Za-z0-9_]{1,64}$")
+
     fun candidates(name: String?): List<String> {
-        val n = name?.trim().orEmpty()
-        if (n.isEmpty()) return listOf(FALLBACK)
-        MAPPED[n.lowercase(java.util.Locale.ROOT)]?.let { return it }
+        val trimmed = name?.trim().orEmpty()
+        // the name comes from the server: only a plain resource name may reach Resources.getIdentifier
+        if (!VALID_NAME.matches(trimmed)) return listOf(FALLBACK)
+        val n = trimmed.lowercase(java.util.Locale.ROOT)
+        MAPPED[n]?.let { return it }
         return listOf(n, "dz_${n}_fill", FALLBACK).distinct()
     }
 }

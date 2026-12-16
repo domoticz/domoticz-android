@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.energy
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -165,7 +166,14 @@ class EnergyFlowView @JvmOverloads constructor(
         rebuild()
     }
 
-    private fun icon(res: Int): Drawable? = ContextCompat.getDrawable(context, res)?.let { DrawableCompat.wrap(it.mutate()) }
+    private fun icon(res: Int): Drawable? {
+        if (res == 0) return null
+        return try {
+            ContextCompat.getDrawable(context, res)?.let { DrawableCompat.wrap(it.mutate()) }
+        } catch (e: Resources.NotFoundException) {
+            null
+        }
+    }
 
     private fun rebuild() {
         val f = card
