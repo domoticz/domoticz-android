@@ -19,7 +19,18 @@ class SettingsSnapshot private constructor(private val values: Map<String, Strin
     companion object {
         /** Preference keys, see SharedPrefUtil. */
         val KEYS: List<String> = listOf(
-            "darkTheme",
+            // ThemeManager keeps Scoop's keys: theme index and night mode (darkTheme is a valueless preference)
+            "com.ftinc.scoop.preference.FLAVOR_KEY",
+            "com.ftinc.scoop.preference.DAY_NIGHT_KEY",
+            // ServerUtil (domoticzapi)
+            "remote_servers",
+            "active_server",
+            // read only at creation / menu inflation
+            "enableQRCode",
+            "qr_codes",
+            "enableSpeech",
+            "speech_commands",
+            "talkBack",
             "show_nav_items",
             "startup_nav",
             "displayLanguage",

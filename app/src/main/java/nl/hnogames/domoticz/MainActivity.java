@@ -829,7 +829,8 @@ public class MainActivity extends AppCompatAssistActivity {
             // Settings reports RESULT_OK on every exit path; only recreate when something relevant changed
             SettingsSnapshot before = settingsSnapshot;
             settingsSnapshot = null;
-            if (before != null && SettingsSnapshot.capture(this).differsFrom(before)) {
+            // no snapshot means the activity was recreated while Settings was open: assume changed
+            if (before == null || SettingsSnapshot.capture(this).differsFrom(before)) {
                 fromSettings = true;
                 this.recreate();
                 SerializableManager.cleanAllSerializableObjects(this);

@@ -7,7 +7,7 @@ import org.junit.Test
 
 class SettingsSnapshotTest {
     private val base = mapOf<String, Any>(
-        "darkTheme" to true,
+        "com.ftinc.scoop.preference.FLAVOR_KEY" to 1,
         "show_nav_items" to setOf("Dashboard", "Switches"),
         "startup_nav" to "Dashboard",
         "displayLanguage" to "nl",
@@ -23,7 +23,15 @@ class SettingsSnapshotTest {
     @Test
     fun trackedChange_differs() {
         val a = SettingsSnapshot.from(base)
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("darkTheme" to false))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("com.ftinc.scoop.preference.FLAVOR_KEY" to 2))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("com.ftinc.scoop.preference.DAY_NIGHT_KEY" to 2))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("remote_servers" to "[]"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("active_server" to "b"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableQRCode" to true))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("qr_codes" to "x"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableSpeech" to true))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("speech_commands" to "x"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("talkBack" to true))))
         assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("displayLanguage" to "de"))))
         assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("startup_nav" to "Switches"))))
         assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableMultiServers" to true))))
