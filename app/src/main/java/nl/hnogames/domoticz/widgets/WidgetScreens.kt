@@ -1,0 +1,69 @@
+package nl.hnogames.domoticz.widgets
+
+/** What a widget shows; [CONTENT] is the cached device (see [WidgetState.stale]). */
+enum class WidgetScreen {
+    /** No saved configuration for this widget id: tap to pick a device. */
+    CONFIGURE,
+
+    /** The server the widget is pinned to is no longer in the server list. */
+    SERVER_MISSING,
+
+    /** Configured, but nothing cached yet (first fetch pending or failed). */
+    WAITING,
+
+    /** The cached device or scene. */
+    CONTENT
+}
+
+data class WidgetState(val screen: WidgetScreen, val stale: Boolean = false)
+
+/** The extra line under a cached widget that tells the user the data is not live. */
+enum class WidgetFooter { NONE, UPDATED_AT, OFFLINE }
+
+/** Error codes stored in WidgetEntity.lastErrorCode; 0 is success. */
+object WidgetErrors {
+    const val NONE = 0
+    const val NETWORK = 1
+    const val TIMEOUT = 2
+    const val NO_DATA = 3
+    const val SERVER_MISSING = 4
+    const val UNKNOWN = 5
+}
+
+/** Pure decisions for the widget screen and the staleness hint. */
+object WidgetScreens {
+    /** Cached data older than this is labelled with its time even without a failed refresh. */
+    const val STALE_AFTER_MS = 60L * 60L * 1000L
+
+    @JvmStatic
+    fun decide(
+        configPresent: Boolean,
+        serverResolvable: Boolean,
+        cacheJson: String?,
+        cachedAt: Long,
+        lastAttemptAt: Long,
+        lastErrorCode: Int,
+        now: Long
+    ): WidgetState {
+        if (!configPresent) return WidgetState(WidgetScreen.CONFIGURE)
+        if (!serverResolvable) return WidgetState(WidgetScreen.SERVER_MISSING)
+        if (cacheJson.isNullOrEmpty()) return WidgetState(WidgetScreen.WAITING)
+        val stale = isOffline(cachedAt, lastAttemptAt, lastErrorCode) || isOld(cachedAt, now)
+        return WidgetState(WidgetScreen.CONTENT, stale)
+    }
+
+    /** The last refresh failed and nothing newer than that attempt was cached since. */
+    @JvmStatic
+    fun isOffline(cachedAt: Long, lastAttemptAt: Long, lastErrorCode: Int): Boolean =
+        lastErrorCode != WidgetErrors.NONE && lastAttemptAt >= cachedAt
+
+    @JvmStatic
+    fun isOld(cachedAt: Long, now: Long): Boolean = now - cachedAt > STALE_AFTER_MS
+
+    @JvmStatic
+    fun footer(state: WidgetState, cachedAt: Long, lastAttemptAt: Long, lastErrorCode: Int): WidgetFooter = when {
+        state.screen != WidgetScreen.CONTENT || !state.stale -> WidgetFooter.NONE
+        isOffline(cachedAt, lastAttemptAt, lastErrorCode) -> WidgetFooter.OFFLINE
+        else -> WidgetFooter.UPDATED_AT
+    }
+}

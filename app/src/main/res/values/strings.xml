@@ -274,6 +274,14 @@
     <string name="widget_extra_battery">Battery %1$d%%</string>
     <string name="widget_extra_signal">Signal %1$d</string>
     <string name="widget_last_updated">Updated: %1$s</string>
+    <string name="widget_extra_dew">Dew %1$s°C</string>
+    <string name="widget_extra_chill">Chill %1$s</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_no_data">No data</string>
+    <string name="widget_tap_to_configure">Tap to configure</string>
+    <string name="widget_server_missing">Server not found</string>
+    <string name="widget_updated_at">Updated %1$s</string>
+    <string name="widget_offline_since">Offline, last update %1$s</string>
     <string name="search_items">Search…</string>
     <string name="selected">Selected</string>
     <string name="clear_filter">Clear Search</string>

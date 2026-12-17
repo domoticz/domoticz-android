@@ -134,9 +134,18 @@ public class Domoticz {
      * active server) and a SessionUtil scoped to the server's unique id.
      */
     public Domoticz(Context mContext, RequestQueue queue, ServerInfo pinned) {
+        this(mContext, queue, pinned, pinned.getServerUniqueId());
+    }
+
+    /**
+     * Like {@link #Domoticz(Context, RequestQueue, ServerInfo)} with an explicit session scope
+     * (the SID_/CookieExpire_ key suffix), for callers that need a scope that does not change when
+     * the server's unique id is generated or changes.
+     */
+    public Domoticz(Context mContext, RequestQueue queue, ServerInfo pinned, String sessionScope) {
         this.mContext = mContext;
         this.queue = queue;
-        this.mSessionUtil = new SessionUtil(mContext, pinned.getServerUniqueId());
+        this.mSessionUtil = new SessionUtil(mContext, sessionScope);
         this.mServerUtil = new ServerUtil(mContext, pinned);
         this.mDomoticzUrls = new DomoticzUrls(this);
 

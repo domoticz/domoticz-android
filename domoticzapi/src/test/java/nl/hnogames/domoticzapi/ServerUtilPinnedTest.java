@@ -83,6 +83,30 @@ public class ServerUtilPinnedTest {
         assertSame(pin, util.getActiveServer());
     }
 
+    @Test
+    public void pinnedSaveSkipsTheWriteAfterAParseError() throws Exception {
+        FakePrefs prefs = prefsWith(server("A", "id-a", "x"), server("B", "id-b", "y"));
+        // damage the second entry so the load stops part-way
+        JSONArray list = new JSONArray((String) prefs.map.get("remote_servers"));
+        list.getJSONObject(1).remove("REMOTE_SERVER_URL");
+        String damaged = list.toString();
+        prefs.map.put("remote_servers", damaged);
+
+        ServerInfo pin = server("A", "id-a", "changed");
+        ServerUtil util = new ServerUtil(prefs, pin);
+        util.saveDomoticzServers(true);
+
+        assertEquals(damaged, prefs.map.get("remote_servers"));
+    }
+
+    @Test
+    public void pinnedConstructorToleratesNullPrefs() {
+        ServerInfo pin = server("A", "id-a", "x");
+        ServerUtil util = new ServerUtil((SharedPreferences) null, pin);
+        util.saveDomoticzServers(true);
+        assertSame(pin, util.getActiveServer());
+    }
+
     /** Minimal in-memory SharedPreferences; only string get/put is supported. */
     private static class FakePrefs implements SharedPreferences {
         final Map<String, Object> map = new HashMap<>();

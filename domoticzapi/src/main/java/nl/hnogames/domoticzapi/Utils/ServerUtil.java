@@ -42,6 +42,12 @@ public class ServerUtil {
     private boolean pinned = false;
 
     /**
+     * True when the last load of the persisted server list hit a parse error, so the in-memory
+     * list may be truncated. A pinned save must not write such a list back.
+     */
+    private boolean serverListLoadFailed = false;
+
+    /**
      * Constructor ServerUtils
      *
      * @param mContext Application Context
@@ -88,12 +94,14 @@ public class ServerUtil {
 
     /**
      * Pinned constructor reading from the given preferences directly (no Context); for JVM tests.
+     * Null preferences are tolerated: nothing is loaded and nothing is ever written.
      */
     public ServerUtil(SharedPreferences prefs, ServerInfo pinned) {
         this.pinned = true;
         this.gson = new GsonBuilder().excludeFieldsWithoutExposeAnnotation().create();
         this.prefs = prefs;
-        loadDomoticzServers();
+        if (prefs != null)
+            loadDomoticzServers();
         this.mActiveServer = pinned;
     }
 
@@ -120,6 +128,7 @@ public class ServerUtil {
      * Load settings from sharedprefs
      */
     private void loadDomoticzServers() {
+        serverListLoadFailed = false;
         String serverSettings = prefs.getString(SERVER_PREFS, "");
 
         if (!UsefulBits.isEmpty(serverSettings)) {
@@ -186,6 +195,7 @@ public class ServerUtil {
                         mServerList.add(oPrefServer);
                 }
             } catch (JSONException e) {
+                serverListLoadFailed = true;
                 e.printStackTrace();
             }
 
@@ -281,6 +291,8 @@ public class ServerUtil {
         ServerInfo pin = mActiveServer;
         loadDomoticzServers();
         mActiveServer = pin;
+        if (serverListLoadFailed)
+            return; // the list may be truncated; writing it would lose servers
         ArrayList<ServerInfo> updated = replacePinnedInList(mServerList, pin);
         if (updated == null)
             return;

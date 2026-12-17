@@ -14,6 +14,8 @@ class WidgetLabels(
     val signal: (Int) -> String,
     val updated: (String) -> String,
     val unknown: String,
+    val dew: (Long) -> String = { "Dew $it°C" },
+    val chill: (String) -> String = { "Chill $it" },
     /** Selector level names; the real one decodes HTML through android.text.Html, so tests pass a fake. */
     val labelSource: LabelSource = AndroidLabelSource
 ) {
@@ -23,7 +25,9 @@ class WidgetLabels(
             battery = { context.getString(R.string.widget_extra_battery, it) },
             signal = { context.getString(R.string.widget_extra_signal, it) },
             updated = { context.getString(R.string.widget_last_updated, it) },
-            unknown = context.getString(R.string.unknown)
+            unknown = context.getString(R.string.unknown),
+            dew = { context.getString(R.string.widget_extra_dew, it.toString()) },
+            chill = { context.getString(R.string.widget_extra_chill, it) }
         )
     }
 }
@@ -165,7 +169,7 @@ data class WidgetContent(
 
             val dewPoint = if (device.dewPoint.isNaN()) 0L else device.dewPoint.toLong()
             if (dewPoint != 0L && type != null && !type.contains("Temp")) {
-                if (!mainStatus.contains(dewPoint.toString())) parts.add("Dew $dewPoint°C")
+                if (!mainStatus.contains(dewPoint.toString())) parts.add(labels.dew(dewPoint))
             }
 
             val humidityStatus = device.humidityStatus
@@ -188,7 +192,7 @@ data class WidgetContent(
 
             val chill = device.chill
             if (!chill.isNullOrEmpty() && type != "Wind") {
-                if (!mainStatus.contains(chill)) parts.add("Chill $chill")
+                if (!mainStatus.contains(chill)) parts.add(labels.chill(chill))
             }
 
             val rain = device.rain
