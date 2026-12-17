@@ -16,4 +16,13 @@
     <dimen name="widget_icon_wide">28dp</dimen>
     <dimen name="widget_value_wide_min">16sp</dimen>
     <dimen name="widget_value_wide_max">24sp</dimen>
+    <dimen name="widget_tile_square">48dp</dimen>
+    <dimen name="widget_icon_square">28dp</dimen>
+    <dimen name="widget_value_square_min">20sp</dimen>
+    <dimen name="widget_value_square_max">36sp</dimen>
+    <dimen name="widget_tile_tall">56dp</dimen>
+    <dimen name="widget_icon_tall">32dp</dimen>
+    <dimen name="widget_value_tall_min">24sp</dimen>
+    <dimen name="widget_value_tall_max">48sp</dimen>
+    <dimen name="widget_blind_tall">40dp</dimen>
 </resources>
