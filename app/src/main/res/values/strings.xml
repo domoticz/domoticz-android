@@ -271,6 +271,9 @@
     <string name="widget_configure_title">Configure Widget</string>
     <string name="widget_configure_subtitle">Select a device or scene to display in the widget</string>
     <string name="widget_save">Save Widget</string>
+    <string name="widget_extra_battery">Battery %1$d%%</string>
+    <string name="widget_extra_signal">Signal %1$d</string>
+    <string name="widget_last_updated">Updated: %1$s</string>
     <string name="search_items">Search…</string>
     <string name="selected">Selected</string>
     <string name="clear_filter">Clear Search</string>

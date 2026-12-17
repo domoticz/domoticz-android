@@ -146,48 +146,29 @@ public class DomoticzWidget extends AppWidgetProvider {
         int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
 
         // Choose layout based on aspect ratio and size
+        WidgetSizing.Layout layout = WidgetSizing.layoutFor(minWidth, minHeight);
         int layoutId;
-        String layoutName;
-
-        // Calculate aspect ratio to determine orientation
-        float aspectRatio = minHeight > 0 ? (float) minHeight / (float) minWidth : 1.0f;
-
-        if (minWidth < 110 && minHeight < 110) {
-            // 1x1 tiny widget - icon + name + status, all centered, no toggle button
-            layoutId = R.layout.widget_tiny;
-            layoutName = "tiny (1x1)";
-        } else if ((minWidth < 150 && minHeight < 220) || (minHeight < 150 && minWidth < 220)) {
-            // Very small 1x2 or 2x1 widget
-            if (aspectRatio > 1.2f) {
-                // 1x2 vertical - use detailed/vertical for better display
-                layoutId = R.layout.widget_detailed;
-                layoutName = "detailed (1x2 vertical)";
-            } else {
-                // 2x1 horizontal - use compact
+        switch (layout) {
+            case TINY:
+                layoutId = R.layout.widget_tiny;
+                break;
+            case COMPACT:
                 layoutId = R.layout.widget_compact;
-                layoutName = "compact (2x1 horizontal)";
-            }
-        } else if (minWidth < 250 && minHeight < 250 && aspectRatio >= 0.8f && aspectRatio <= 1.2f) {
-            // 2x2 widget (nearly square, medium size) - use compact vertical medium layout
-            layoutId = R.layout.widget_medium;
-            layoutName = "medium (2x2 compact vertical)";
-        } else if (aspectRatio > 1.2f) {
-            // Clearly vertical (height is at least 20% more than width) - use detailed/vertical layout
-            layoutId = R.layout.widget_detailed;
-            layoutName = "detailed (vertical)";
-        } else if (aspectRatio < 0.8f) {
-            // Clearly horizontal (width is at least 20% more than height) - use standard/horizontal layout
-            layoutId = R.layout.widget_standard;
-            layoutName = "standard (horizontal)";
-        } else {
-            // Nearly square but larger - use detailed/vertical layout
-            layoutId = R.layout.widget_detailed;
-            layoutName = "detailed (square)";
+                break;
+            case MEDIUM:
+                layoutId = R.layout.widget_medium;
+                break;
+            case STANDARD:
+                layoutId = R.layout.widget_standard;
+                break;
+            default:
+                layoutId = R.layout.widget_detailed;
+                break;
         }
 
-        Log.d(TAG, "Using " + layoutName + " layout for widget " + widgetId +
+        Log.d(TAG, "Using " + layout + " layout for widget " + widgetId +
             " (size: " + minWidth + "x" + minHeight + ", aspect ratio: " +
-            String.format("%.2f", aspectRatio) + ")");
+            String.format("%.2f", WidgetSizing.aspectRatio(minWidth, minHeight)) + ")");
 
         RemoteViews views = new RemoteViews(context.getPackageName(), layoutId);
 
@@ -213,9 +194,10 @@ public class DomoticzWidget extends AppWidgetProvider {
 
         if (data.deviceInfo != null) {
             // Device widget
-            String deviceName = data.deviceInfo.getName();
-            String deviceStatus = getDeviceStatus(data.deviceInfo);
-            int deviceIcon = getDeviceIcon(data.deviceInfo);
+            WidgetContent content = WidgetContent.of(data.deviceInfo, WidgetLabels.from(context));
+            String deviceName = content.getTitle();
+            String deviceStatus = content.getStatus();
+            int deviceIcon = content.getIconRes();
 
             Log.d(TAG, "Device widget - Name: " + deviceName + ", Status: " + deviceStatus +
                 ", Icon: " + deviceIcon + ", Type: " + data.deviceInfo.getType());
@@ -227,7 +209,7 @@ public class DomoticzWidget extends AppWidgetProvider {
             // cannot resolve the vector's theme-attribute tint.
             android.graphics.Bitmap iconBitmap = DeviceIconBinder.renderTinted(context, deviceIcon,
                 androidx.core.content.ContextCompat.getColor(context,
-                    data.deviceInfo.getStatusBoolean() ? R.color.widget_icon_on : R.color.widget_icon_off),
+                    content.isOn() ? R.color.widget_icon_on : R.color.widget_icon_off),
                 Math.round(48 * context.getResources().getDisplayMetrics().density));
             if (iconBitmap != null)
                 views.setImageViewBitmap(R.id.widget_icon, iconBitmap);
@@ -235,14 +217,14 @@ public class DomoticzWidget extends AppWidgetProvider {
                 views.setImageViewResource(R.id.widget_icon, R.mipmap.ic_launcher);
 
             // Populate extra info for larger widgets
-            populateExtraInfo(views, data.deviceInfo);
+            populateExtraInfo(views, content);
 
-            int buttonType = getButtonType(data.deviceInfo);
+            WidgetButtonKind buttonType = WidgetActions.buttonKind(data.deviceInfo);
 
             // Hide all buttons by default
             views.setViewVisibility(R.id.widget_toggle_button, android.view.View.GONE);
 
-            if (buttonType == 1) {
+            if (buttonType == WidgetButtonKind.SINGLE) {
                 // Single toggle button - make icon clickable for toggle
                 Intent toggleIntent = new Intent(context, DomoticzWidget.class);
                 toggleIntent.setAction(ACTION_TOGGLE);
@@ -251,7 +233,7 @@ public class DomoticzWidget extends AppWidgetProvider {
                     toggleIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 views.setOnClickPendingIntent(R.id.widget_icon, togglePendingIntent);
                 Log.d(TAG, "Made icon clickable for single toggle: " + deviceName);
-            } else if (buttonType == 2) {
+            } else if (buttonType == WidgetButtonKind.ON_OFF) {
                 // On/Off buttons - make icon clickable for toggle
                 Intent toggleIntent = new Intent(context, DomoticzWidget.class);
                 toggleIntent.setAction(ACTION_TOGGLE);
@@ -260,7 +242,7 @@ public class DomoticzWidget extends AppWidgetProvider {
                     toggleIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 views.setOnClickPendingIntent(R.id.widget_icon, togglePendingIntent);
                 Log.d(TAG, "Made icon clickable for on/off toggle: " + deviceName);
-            } else if (buttonType == 3) {
+            } else if (buttonType == WidgetButtonKind.BLIND_STOP) {
                 // Blinds with 3 buttons (up/stop/down)
                 // Make icon toggle up/down based on current state
                 Intent toggleIntent = new Intent(context, DomoticzWidget.class);
@@ -326,129 +308,11 @@ public class DomoticzWidget extends AppWidgetProvider {
      * Populate extra information fields for larger widgets
      * Only shows ADDITIONAL data that's not already in the main status
      */
-    private static void populateExtraInfo(RemoteViews views, nl.hnogames.domoticzapi.Containers.DevicesInfo device) {
-        StringBuilder extraInfo = new StringBuilder();
-
-        // Get main status to check for duplicates
-        String mainStatus = getDeviceStatus(device);
-
-        // Battery level - always additional info
-        if (device.getBatteryLevel() > 0 && device.getBatteryLevel() <= 100) {
-            extraInfo.append("Battery ").append(device.getBatteryLevel()).append("%");
-        }
-
-        // Signal strength - always additional info
-        int signalLevel = device.getSignalLevel();
-        if (signalLevel > 0) {
-            if (extraInfo.length() > 0) extraInfo.append(" • ");
-            extraInfo.append("Signal ").append(signalLevel);
-        }
-
-        // Temperature - only if NOT a temp sensor (additional context for other sensors)
-        long temp = device.getTemp();
-        if (temp != 0 && device.getType() != null && !device.getType().contains("Temp") &&
-            !device.getType().contains("Humidity")) {  // Not main sensor type
-            String tempStr = temp + "°C";
-            if (!mainStatus.contains(tempStr)) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                extraInfo.append(tempStr);
-            }
-        }
-
-        // Dew Point - only if NOT a temp sensor (additional data)
-        long dewPoint = Double.isNaN(device.getDewPoint()) ? 0 : (long) device.getDewPoint();
-        if (dewPoint != 0 && device.getType() != null && !device.getType().contains("Temp")) {
-            String dewStr = "Dew " + dewPoint + "°C";
-            if (!mainStatus.contains(String.valueOf(dewPoint))) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                extraInfo.append(dewStr);
-            }
-        }
-
-        // Humidity status - only if NOT a humidity sensor (additional context)
-        if (device.getHumidityStatus() != null && !device.getHumidityStatus().isEmpty() &&
-            (device.getType() == null || (!device.getType().contains("Humidity") &&
-             (device.getSubType() == null || !device.getSubType().contains("Humidity"))))) {
-            if (!mainStatus.contains(device.getHumidityStatus())) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                extraInfo.append(device.getHumidityStatus());
-            }
-        }
-
-        // Barometer / Pressure - always additional info
-        if (device.getBarometer() > 0) {
-            String baroStr = device.getBarometer() + " hPa";
-            if (!mainStatus.contains(baroStr)) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                extraInfo.append(baroStr);
-            }
-        }
-
-        // Wind speed - only if NOT a wind device (additional context)
-        if (device.getSpeed() != null && !device.getSpeed().isEmpty() &&
-            (device.getType() == null || !device.getType().equals("Wind"))) {
-            if (!mainStatus.contains(device.getSpeed())) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                extraInfo.append(device.getSpeed());
-            }
-        }
-
-        // Wind chill - only if NOT a wind device (additional context)
-        if (device.getChill() != null && !device.getChill().isEmpty() &&
-            (device.getType() == null || !device.getType().equals("Wind"))) {
-            if (!mainStatus.contains(device.getChill())) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                extraInfo.append("Chill " + device.getChill());
-            }
-        }
-
-        // Rain - only if NOT a rain device (additional context)
-        if (device.getRain() != null && !device.getRain().isEmpty() &&
-            (device.getType() == null || !device.getType().equals("Rain"))) {
-            if (!mainStatus.contains(device.getRain())) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                extraInfo.append(device.getRain());
-            }
-        }
-
-        // Power/Usage - ONLY show if NOT already in main status (not a power device)
-        if (device.getUsage() != null && !device.getUsage().isEmpty()) {
-            String usage = device.getUsage().replace(" Watt", "").trim();
-            if (!usage.contains("W") && !usage.contains("kW")) {
-                usage = usage + " W";
-            }
-
-            // Don't show if already in main status
-            if (!mainStatus.contains(usage) && !mainStatus.contains(device.getUsage())) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                extraInfo.append(usage);
-            }
-        }
-
-        // Counter Today - ONLY if NOT already shown in main status
-        if (device.getCounterToday() != null && !device.getCounterToday().isEmpty()) {
-            String counter = device.getCounterToday();
-
-            // Don't show if already in main status
-            if (!mainStatus.contains(counter)) {
-                if (extraInfo.length() > 0) extraInfo.append(" • ");
-                // Ensure unit is present
-                if (!counter.contains("kWh") && !counter.contains("Wh") && !counter.contains("W") && !counter.contains("L") && !counter.contains("m")) {
-                    try {
-                        Double.parseDouble(counter.trim());
-                        counter = counter + " kWh";
-                    } catch (Exception e) {
-                        // Already has unit
-                    }
-                }
-                extraInfo.append(counter);
-            }
-        }
-
+    private static void populateExtraInfo(RemoteViews views, WidgetContent content) {
         // Show extra info if we have any
         try {
-            if (extraInfo.length() > 0) {
-                views.setTextViewText(R.id.widget_extra_info, extraInfo.toString());
+            if (content.getExtra() != null) {
+                views.setTextViewText(R.id.widget_extra_info, content.getExtra());
                 views.setViewVisibility(R.id.widget_extra_info, android.view.View.VISIBLE);
             } else {
                 views.setViewVisibility(R.id.widget_extra_info, android.view.View.GONE);
@@ -460,9 +324,8 @@ public class DomoticzWidget extends AppWidgetProvider {
 
         // Last update time (only for detailed layout)
         try {
-            if (device.getLastUpdate() != null && !device.getLastUpdate().isEmpty()) {
-                String lastUpdate = "Updated: " + device.getLastUpdate();
-                views.setTextViewText(R.id.widget_last_update, lastUpdate);
+            if (content.getLastUpdate() != null) {
+                views.setTextViewText(R.id.widget_last_update, content.getLastUpdate());
                 views.setViewVisibility(R.id.widget_last_update, android.view.View.VISIBLE);
             } else {
                 views.setViewVisibility(R.id.widget_last_update, android.view.View.GONE);
@@ -470,180 +333,6 @@ public class DomoticzWidget extends AppWidgetProvider {
         } catch (Exception e) {
             // widget_last_update doesn't exist in this layout
             Log.d(TAG, "widget_last_update not available in this layout");
-        }
-    }
-
-    private static String getDeviceStatus(nl.hnogames.domoticzapi.Containers.DevicesInfo device) {
-        String status = "";
-
-        // Handle usage/power devices (like P1 Smart Meter, power monitoring)
-        if (device.getUsage() != null && !device.getUsage().isEmpty()) {
-            try {
-                int usage = Integer.parseInt(device.getUsage().replace("Watt", "").trim());
-                if (device.getUsageDeliv() != null && device.getUsageDeliv().length() > 0) {
-                    int usageDel = Integer.parseInt(device.getUsageDeliv().replace("Watt", "").trim());
-                    status = (usage - usageDel) + " W";
-                } else {
-                    status = usage + " W";
-                }
-            } catch (Exception ex) {
-                status = device.getUsage().replace(" Watt", " W");
-            }
-
-            // Add today's counter if available
-            if (device.getCounterToday() != null && !device.getCounterToday().isEmpty()) {
-                String counter = device.getCounterToday();
-                // Ensure unit is present
-                if (!counter.contains("kWh") && !counter.contains("Wh") && !counter.contains("L") && !counter.contains("m³")) {
-                    try {
-                        Double.parseDouble(counter.trim());
-                        counter = counter + " kWh";
-                    } catch (Exception e) {
-                        // Already has unit
-                    }
-                }
-                status += " • " + counter;
-            }
-            return status;
-        }
-
-        // Handle temperature devices
-        if (device.getType() != null && device.getType().contains("Temp")) {
-            if (device.getData() != null && !device.getData().isEmpty()) {
-                return device.getData();
-            }
-        }
-
-        // Handle humidity devices
-        if (device.getType() != null && (device.getType().contains("Humidity") ||
-            device.getSubType() != null && device.getSubType().contains("Humidity"))) {
-            if (device.getData() != null && !device.getData().isEmpty()) {
-                return device.getData();
-            }
-        }
-
-        // Handle wind devices
-        if (device.getType() != null && device.getType().equals("Wind")) {
-            if (device.getDirection() != null && device.getDirectionStr() != null) {
-                return device.getDirection() + " " + device.getDirectionStr();
-            }
-        }
-
-        // Handle rain devices
-        if (!android.text.TextUtils.isEmpty(device.getRain())) {
-            status = device.getRain();
-            if (!android.text.TextUtils.isEmpty(device.getRainRate())) {
-                status += " • " + device.getRainRate();
-            }
-            return status;
-        }
-
-        // Handle forecast devices
-        if (!android.text.TextUtils.isEmpty(device.getForecastStr())) {
-            return device.getForecastStr();
-        }
-
-        // Handle counter devices (water, gas, etc.)
-        if (device.getCounterToday() != null && !device.getCounterToday().isEmpty()) {
-            String counter = device.getCounterToday();
-            // Ensure unit is present if it's just a number
-            if (!counter.contains("kWh") && !counter.contains("Wh") && !counter.contains("W") &&
-                !counter.contains("L") && !counter.contains("m³") && !counter.contains("m3")) {
-                try {
-                    Double.parseDouble(counter.trim());
-                    counter = counter + " kWh";
-                } catch (Exception e) {
-                    // Already has unit
-                }
-            }
-            status = counter;
-        }
-
-        // Handle selector switches - use custom level name instead of raw status
-        if (device.getSwitchTypeVal() == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.SELECTOR) {
-            java.util.ArrayList<String> levelNames = device.getLevelNames();
-            if (levelNames != null && !levelNames.isEmpty()) {
-                int loadLevel = !device.isLevelOffHidden() ? device.getLevel() / 10 : (device.getLevel() - 1) / 10;
-                if (device.isLevelOffHidden() && !levelNames.isEmpty()) {
-                    levelNames.remove(0);
-                }
-                if (loadLevel >= 0 && loadLevel < levelNames.size()) {
-                    return levelNames.get(loadLevel);
-                }
-            }
-        }
-
-        // Default: use Data field, then Status field
-        if (status.isEmpty()) {
-            status = device.getData();
-        }
-        if (status == null || status.isEmpty()) {
-            status = device.getStatus();
-        }
-
-        // Clean up common patterns and ensure proper units
-        if (status != null) {
-            status = status.replace(" Watt", " W");
-        }
-
-        return status != null && !status.isEmpty() ? status : "Unknown";
-    }
-
-    private static int getDeviceIcon(nl.hnogames.domoticzapi.Containers.DevicesInfo device) {
-        return nl.hnogames.domoticzapi.DomoticzIcons.getDeviceIcon(device).forState(device.getStatusBoolean());
-    }
-
-    /**
-     * Determines button type for device
-     * @return 0 = no buttons, 1 = single toggle, 2 = on/off buttons, 3 = blinds (up/stop/down)
-     */
-    private static int getButtonType(nl.hnogames.domoticzapi.Containers.DevicesInfo device) {
-        if (device.getSwitchTypeVal() == 0 && android.text.TextUtils.isEmpty(device.getSwitchType())) {
-            switch (device.getType()) {
-                case nl.hnogames.domoticzapi.DomoticzValues.Scene.Type.SCENE:
-                    return 1;
-                case nl.hnogames.domoticzapi.DomoticzValues.Scene.Type.GROUP:
-                    return 2;
-            }
-            return 0;
-        }
-
-        switch (device.getSwitchTypeVal()) {
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.ON_OFF:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.MEDIAPLAYER:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.DOORCONTACT:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.DIMMER:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.SELECTOR:
-                return 2;
-
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.X10SIREN:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.PUSH_ON_BUTTON:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.PUSH_OFF_BUTTON:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.SMOKE_DETECTOR:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.DOORBELL:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.DOORLOCK:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.DOORLOCKINVERTED:
-                return 1;
-
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDVENETIAN:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDVENETIANUS:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP:
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDSTOP:
-                // These always have stop button
-                return 3;
-
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDPERCENTAGE:
-                return 2;
-
-            case nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDS:
-                // BLINDS type may or may not have stop button depending on subtype
-                if (nl.hnogames.domoticzapi.DomoticzValues.canHandleStopButton(device)) {
-                    return 3;
-                }
-                return 2;
-
-            default:
-                return 0;
         }
     }
 
@@ -665,53 +354,10 @@ public class DomoticzWidget extends AppWidgetProvider {
 
             Log.d(TAG, "Toggle device: " + device.getName() + ", switchType=" + switchType);
 
-            // Check if this is a blind device - use blind-specific logic
-            boolean isBlind = isBlindDevice(switchType);
-            Log.d(TAG, "Is blind device: " + isBlind);
-
-            if (isBlind) {
-                Log.d(TAG, "Using blind-specific toggle logic");
-                toggleBlindDevice(context, widgetId, device);
-                return;
-            }
-
-            boolean currentState = device.getStatusBoolean();
-            boolean newState = !currentState;
-
-            Log.d(TAG, "Toggling device " + device.getName() + " from " + currentState + " to " + newState +
-                  ", switchType=" + switchType);
-
+            WidgetCommand command = WidgetActions.toggleCommand(device);
             int idx = device.getIdx();
-            int jsonAction;
-            int jsonUrl = nl.hnogames.domoticzapi.DomoticzValues.Json.Url.Set.SWITCHES;
-
-            // Determine the correct action based on device type (from Dashboard.java logic)
-            if (device.getType().equals(nl.hnogames.domoticzapi.DomoticzValues.Scene.Type.GROUP) ||
-                device.getType().equals(nl.hnogames.domoticzapi.DomoticzValues.Scene.Type.SCENE)) {
-                // Groups and Scenes
-                jsonUrl = nl.hnogames.domoticzapi.DomoticzValues.Json.Url.Set.SCENES;
-                jsonAction = newState ? nl.hnogames.domoticzapi.DomoticzValues.Scene.Action.ON
-                                     : nl.hnogames.domoticzapi.DomoticzValues.Scene.Action.OFF;
-            } else if (switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.DOORLOCKINVERTED) {
-                // Inverted logic for inverted door locks
-                jsonAction = newState ? nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.OFF
-                                     : nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.ON;
-                Log.d(TAG, "Using inverted logic for inverted lock");
-            } else if (switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.SELECTOR) {
-                // Selector switches - toggle between off (0) and first level (10)
-                if (currentState) {
-                    // Currently ON - turn OFF (level 0)
-                    jsonAction = nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.OFF;
-                } else {
-                    // Currently OFF - turn to first level (level 10)
-                    jsonAction = nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.ON;
-                }
-                Log.d(TAG, "Selector switch toggle: " + (currentState ? "OFF" : "ON to first level"));
-            } else {
-                // Standard switches, dimmers, etc.
-                jsonAction = newState ? nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.ON
-                                     : nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.OFF;
-            }
+            int jsonUrl = command.getJsonUrl();
+            int jsonAction = command.getJsonAction();
 
             Log.d(TAG, "Executing action: idx=" + idx + ", url=" + jsonUrl + ", action=" + jsonAction);
 
@@ -739,110 +385,6 @@ public class DomoticzWidget extends AppWidgetProvider {
     }
 
     /**
-     * Check if device is a blind type
-     */
-    private static boolean isBlindDevice(int switchType) {
-        return switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDS ||
-               switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDSTOP ||
-               switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
-               switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP ||
-               switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDVENETIAN ||
-               switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDVENETIANUS;
-    }
-
-    /**
-     * Toggle a blind device - uses UP/DOWN actions instead of ON/OFF
-     */
-    private static void toggleBlindDevice(Context context, int widgetId, nl.hnogames.domoticzapi.Containers.DevicesInfo device) {
-        String status = device.getStatus();
-        int idx = device.getIdx();
-        int switchType = device.getSwitchTypeVal();
-        int jsonAction;
-
-        Log.d(TAG, "==== BLIND TOGGLE DEBUG ====");
-        Log.d(TAG, "Device: " + device.getName());
-        Log.d(TAG, "Idx: " + idx);
-        Log.d(TAG, "SwitchType: " + switchType + " (" + device.getSwitchType() + ")");
-        Log.d(TAG, "Status: " + status);
-        Log.d(TAG, "StatusBoolean: " + device.getStatusBoolean());
-        Log.d(TAG, "Data: " + device.getData());
-
-        // Different blind types use different action values!
-        // BLINDS and BLINDPERCENTAGE use Switch.Action.ON/OFF (10/11) - inverted logic
-        // BLINDVENETIAN, BLINDVENETIANUS, BLINDSTOP, BLINDPERCENTAGESTOP use Blind.Action.UP/DOWN (30/32)
-
-        boolean useBlindActions = (switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDVENETIAN ||
-                                  switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDVENETIANUS ||
-                                  switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDSTOP ||
-                                  switchType == nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP);
-
-        if (useBlindActions) {
-            // Use Blind.Action.OPEN/CLOSE (35/36) for these types
-            if (status != null && (status.equals(nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.State.OPEN) ||
-                                   status.equals(nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.State.ON) ||
-                                   status.contains("Open"))) {
-                // Currently open - close it with CLOSE action
-                jsonAction = nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.Action.CLOSE;
-                Log.d(TAG, "Blind currently OPEN, sending Blind.Action.CLOSE (36) command");
-            } else {
-                // Currently closed or stopped - open it with OPEN action
-                jsonAction = nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.Action.OPEN;
-                Log.d(TAG, "Blind currently CLOSED/STOPPED (status=" + status + "), sending Blind.Action.OPEN (35) command");
-            }
-        } else {
-            // Use Switch.Action.ON/OFF (10/11) for BLINDS and BLINDPERCENTAGE - INVERTED LOGIC
-            // When blind is closed (OFF state), send ON to open it
-            // When blind is open (ON state), send OFF to close it
-            boolean currentState = device.getStatusBoolean();
-            if (currentState) {
-                // Currently ON (open) - close it with OFF action
-                jsonAction = nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.OFF;
-                Log.d(TAG, "Blind currently ON/OPEN, sending Switch.Action.OFF (11) command to close");
-            } else {
-                // Currently OFF (closed) - open it with ON action
-                jsonAction = nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.ON;
-                Log.d(TAG, "Blind currently OFF/CLOSED, sending Switch.Action.ON (10) command to open");
-            }
-        }
-
-        int jsonUrl = nl.hnogames.domoticzapi.DomoticzValues.Json.Url.Set.SWITCHES;
-
-        Log.d(TAG, "API Call - URL type: " + jsonUrl + ", Action: " + jsonAction + ", UseBlindActions: " + useBlindActions);
-        Log.d(TAG, "Action constants - Switch.ON:" + nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.ON +
-                   ", Switch.OFF:" + nl.hnogames.domoticzapi.DomoticzValues.Device.Switch.Action.OFF);
-        Log.d(TAG, "Action constants - Blind.OPEN:" + nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.Action.OPEN +
-                   ", Blind.CLOSE:" + nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.Action.CLOSE +
-                   ", Blind.STOP:" + nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.Action.STOP);
-        Log.d(TAG, "===========================");
-
-        // Perform the action
-        nl.hnogames.domoticz.helpers.StaticHelper.getDomoticz(context).setAction(
-            idx, jsonUrl, jsonAction, 0, null,
-            new nl.hnogames.domoticzapi.Interfaces.setCommandReceiver() {
-                @Override
-                public void onReceiveResult(String result) {
-                    Log.d(TAG, "Blind toggle result: " + result);
-                    if (result.contains("ERROR")) {
-                        Log.e(TAG, "Blind toggle failed for device: " + device.getName() + ", error in result: " + result);
-                    } else {
-                        Log.d(TAG, "Blind toggle successful for device: " + device.getName());
-                    }
-                    // Update the widget to reflect the new state
-                    AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(context);
-                    updateAppWidget(context, appWidgetManager, widgetId);
-                }
-
-                @Override
-                public void onError(Exception error) {
-                    Log.e(TAG, "Blind toggle failed for device: " + device.getName(), error);
-                    // Still update the widget in case server state changed
-                    AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(context);
-                    updateAppWidget(context, appWidgetManager, widgetId);
-                }
-            });
-    }
-
-    /**
      * Stop a blind device
      */
     private static void blindStopAction(Context context, int widgetId) {
@@ -863,8 +405,8 @@ public class DomoticzWidget extends AppWidgetProvider {
             // Perform the stop action
             nl.hnogames.domoticz.helpers.StaticHelper.getDomoticz(context).setAction(
                 idx,
-                nl.hnogames.domoticzapi.DomoticzValues.Json.Url.Set.SWITCHES,
-                nl.hnogames.domoticzapi.DomoticzValues.Device.Blind.Action.STOP,
+                WidgetActions.stopCommand().getJsonUrl(),
+                WidgetActions.stopCommand().getJsonAction(),
                 0,
                 null,
                 new nl.hnogames.domoticzapi.Interfaces.setCommandReceiver() {
