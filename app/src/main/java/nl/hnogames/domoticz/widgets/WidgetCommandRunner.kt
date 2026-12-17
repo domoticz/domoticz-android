@@ -127,6 +127,12 @@ object WidgetCommandRunner {
             drawPrevious(app, entity, baseJson, R.string.widget_command_failed, finish)
             return
         }
+        // a stale PendingIntent can outlive a reconfigure: the blind kinds mean nothing for another device
+        if (kind != WidgetCommandKind.TOGGLE && !WidgetActions.isBlind(device.switchTypeVal)) {
+            Log.w(TAG, "Ignoring $kind for ${device.name}: not a blind")
+            WidgetStore.postMain(finish)
+            return
+        }
         val command = when (kind) {
             WidgetCommandKind.STOP -> WidgetActions.stopCommand()
             WidgetCommandKind.OPEN -> WidgetActions.blindCommand(device, open = true)

@@ -121,43 +121,32 @@ object WidgetActions {
         }
     }
 
-    /** Blinds: venetian and "+ stop" types use OPEN/CLOSE, the others the (inverted) switch ON/OFF. */
+    /**
+     * Blinds toggle with the blind actions OPEN/CLOSE, as the app's own buttons send them for every blind type (the
+     * app never sends the switch ON/OFF to a blind, so the inverted polarity of types 3, 13 and 21 does not matter).
+     * A percent blind follows the card's position (open is "on"), the others the status text; anything not open,
+     * a stopped blind included, opens.
+     */
     @JvmStatic
     fun blindToggleCommand(device: DevicesInfo): WidgetCommand {
         val switchType = device.switchTypeVal
-        val useBlindActions = switchType == DomoticzValues.Device.Type.Value.BLINDVENETIAN ||
-            switchType == DomoticzValues.Device.Type.Value.BLINDVENETIANUS ||
-            switchType == DomoticzValues.Device.Type.Value.BLINDSTOP ||
+        val open = if (switchType == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
             switchType == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP
-
-        val action = if (useBlindActions) {
+        ) device.statusBoolean else {
             val status = device.status
-            if (status != null && (status == DomoticzValues.Device.Blind.State.OPEN ||
-                    status == DomoticzValues.Device.Blind.State.ON || status.contains("Open"))
-            ) DomoticzValues.Device.Blind.Action.CLOSE else DomoticzValues.Device.Blind.Action.OPEN
-        } else {
-            if (device.statusBoolean) DomoticzValues.Device.Switch.Action.OFF else DomoticzValues.Device.Switch.Action.ON
+            status != null && (status == DomoticzValues.Device.Blind.State.OPEN ||
+                status == DomoticzValues.Device.Blind.State.ON || status.contains("Open"))
         }
-        return WidgetCommand(DomoticzValues.Json.Url.Set.SWITCHES, action)
+        return blindCommand(device, open = !open)
     }
 
-    /**
-     * The command of an explicit open or close button. Venetian and "+ stop" types use OPEN/CLOSE; the others the
-     * switch ON (open, the blind counts as "on" when open) and OFF, as [blindToggleCommand] does.
-     */
+    /** The command of an explicit open or close button: OPEN/CLOSE for every blind type, as BlindsBinder sends them. */
     @JvmStatic
-    fun blindCommand(device: DevicesInfo, open: Boolean): WidgetCommand {
-        val switchType = device.switchTypeVal
-        val useBlindActions = switchType == DomoticzValues.Device.Type.Value.BLINDVENETIAN ||
-            switchType == DomoticzValues.Device.Type.Value.BLINDVENETIANUS ||
-            switchType == DomoticzValues.Device.Type.Value.BLINDSTOP ||
-            switchType == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP
-        val action = when {
-            useBlindActions -> if (open) DomoticzValues.Device.Blind.Action.OPEN else DomoticzValues.Device.Blind.Action.CLOSE
-            else -> if (open) DomoticzValues.Device.Switch.Action.ON else DomoticzValues.Device.Switch.Action.OFF
-        }
-        return WidgetCommand(DomoticzValues.Json.Url.Set.SWITCHES, action)
-    }
+    fun blindCommand(@Suppress("UNUSED_PARAMETER") device: DevicesInfo, open: Boolean): WidgetCommand =
+        WidgetCommand(
+            DomoticzValues.Json.Url.Set.SWITCHES,
+            if (open) DomoticzValues.Device.Blind.Action.OPEN else DomoticzValues.Device.Blind.Action.CLOSE
+        )
 
     @JvmStatic
     fun stopCommand(): WidgetCommand =

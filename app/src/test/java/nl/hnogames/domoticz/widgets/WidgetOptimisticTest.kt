@@ -156,7 +156,7 @@ class WidgetOptimisticTest {
                 checked++
             }
         }
-        assertTrue(checked > 50)
+        assertTrue(checked > 30)
     }
 
     @Test

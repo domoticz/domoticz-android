@@ -3,6 +3,8 @@ package nl.hnogames.domoticz.widgets
 import nl.hnogames.domoticz.ui.device.DeviceFixtures
 import nl.hnogames.domoticzapi.DomoticzValues
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetActionsTest {
@@ -48,9 +50,11 @@ class WidgetActionsTest {
 
     @Test
     fun blindsWithoutStopUseInvertedSwitchActions() {
-        // BLINDS (3), plain sub type: ON/OFF
-        assertEquals(WidgetCommand(switches, off), WidgetActions.toggleCommand(sw(3, "Open")))
-        assertEquals(WidgetCommand(switches, on), WidgetActions.toggleCommand(sw(3, "Closed")))
+        // BLINDS (3), plain sub type: OPEN/CLOSE as the app sends them, never the switch ON/OFF
+        val open = DomoticzValues.Device.Blind.Action.OPEN
+        val close = DomoticzValues.Device.Blind.Action.CLOSE
+        assertEquals(WidgetCommand(switches, close), WidgetActions.toggleCommand(sw(3, "Open")))
+        assertEquals(WidgetCommand(switches, open), WidgetActions.toggleCommand(sw(3, "Closed")))
     }
 
     @Test
@@ -73,9 +77,40 @@ class WidgetActionsTest {
             assertEquals(WidgetCommand(switches, open), WidgetActions.blindCommand(sw(15, state), true))
             assertEquals(WidgetCommand(switches, close), WidgetActions.blindCommand(sw(15, state), false))
         }
-        // plain blinds: switch on is open, as the toggle sends it
-        assertEquals(WidgetCommand(switches, on), WidgetActions.blindCommand(sw(3, "Open"), true))
-        assertEquals(WidgetCommand(switches, off), WidgetActions.blindCommand(sw(3, "Closed"), false))
+        // plain blinds: the same, the app's Open button sends OPEN for a type 3 blind too
+        assertEquals(WidgetCommand(switches, open), WidgetActions.blindCommand(sw(3, "Open"), true))
+        assertEquals(WidgetCommand(switches, close), WidgetActions.blindCommand(sw(3, "Closed"), false))
+    }
+
+    @Test
+    fun everyBlindTypeSendsWhatTheAppButtonsSend() {
+        val open = DomoticzValues.Device.Blind.Action.OPEN
+        val close = DomoticzValues.Device.Blind.Action.CLOSE
+        // BlindsBinder: up sends OPEN, down CLOSE for every type; a percent card tap sends CLOSE when on, else OPEN
+        for (type in listOf(3, 13, 21, 22, 15, 14)) {
+            assertTrue("type $type", WidgetActions.isBlind(type))
+            val openCmd = WidgetActions.blindCommand(sw(type, "Closed"), true)
+            val closeCmd = WidgetActions.blindCommand(sw(type, "Open"), false)
+            assertEquals("open $type", WidgetCommand(switches, open), openCmd)
+            assertEquals("close $type", WidgetCommand(switches, close), closeCmd)
+            assertEquals("toggle open $type", WidgetCommand(switches, close), WidgetActions.toggleCommand(sw(type, "Open")))
+            assertEquals("toggle closed $type", WidgetCommand(switches, open), WidgetActions.toggleCommand(sw(type, "Closed")))
+            // after OPEN the blind is drawn Open, after CLOSE Closed
+            assertEquals("optimistic open $type", true, WidgetActions.optimistic(sw(type, "Closed"), openCmd)?.isOn)
+            assertEquals("optimistic close $type", false, WidgetActions.optimistic(sw(type, "Open"), closeCmd)?.isOn)
+            val drawnOpen = WidgetActions.applyOptimistic(sw(type, "Closed"), openCmd)
+            assertEquals("Open", drawnOpen.status)
+            assertEquals("Closed", WidgetActions.applyOptimistic(sw(type, "Open"), closeCmd).status)
+        }
+    }
+
+    @Test
+    fun invertedBlindTypesAreNotWidgetBlinds() {
+        // 6 and 16 are unknown to the app (read-only cards) and get no blind buttons from the widget
+        for (type in listOf(6, 16)) {
+            assertFalse(WidgetActions.isBlind(type))
+            assertEquals(WidgetButtonKind.NONE, WidgetActions.buttonKind(sw(type, "Open")))
+        }
     }
 
     @Test
