@@ -120,4 +120,37 @@ class WidgetConfigModelTest {
         assertTrue(WidgetConfigModel.storedPickApplies(list, null, null))
         assertTrue(WidgetConfigModel.storedPickApplies(list, "", ""))
     }
+
+    private fun row(idx: Int, scene: Boolean = false, serverId: String? = "id-home", custom: String? = "50"): nl.hnogames.domoticz.widgets.data.WidgetEntity {
+        val e = nl.hnogames.domoticz.widgets.data.WidgetEntity()
+        e.entityIdx = idx
+        e.isScene = scene
+        e.serverId = serverId
+        e.serverName = "Home"
+        e.customValue = custom
+        return e
+    }
+
+    @Test
+    fun customValueKeptOnlyForUnchangedEntity() {
+        val same = WidgetConfigModel.select(item(7), home, null)
+        assertEquals("50", WidgetConfigModel.keptCustomValue(row(7), same))
+        assertNull(WidgetConfigModel.keptCustomValue(row(8), same))
+        assertNull(WidgetConfigModel.keptCustomValue(row(7, scene = true), same))
+        assertNull(WidgetConfigModel.keptCustomValue(row(7, serverId = "id-office"), same))
+        assertNull(WidgetConfigModel.keptCustomValue(null, same))
+    }
+
+    @Test
+    fun failedSaveStaysOpenCancelledAndReenablesSave() {
+        val failed = WidgetConfigModel.saveOutcome(false)
+        assertFalse(failed.finish)
+        assertFalse(failed.resultOk)
+        assertTrue(failed.showError)
+        assertTrue(failed.enableSave)
+        val ok = WidgetConfigModel.saveOutcome(true)
+        assertTrue(ok.finish)
+        assertTrue(ok.resultOk)
+        assertFalse(ok.showError)
+    }
 }

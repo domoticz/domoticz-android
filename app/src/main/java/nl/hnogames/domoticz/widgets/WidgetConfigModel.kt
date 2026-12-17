@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.widgets
 
+import nl.hnogames.domoticz.widgets.data.WidgetEntity
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.SceneInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -105,4 +106,25 @@ object WidgetConfigModel {
         if (pinnedId.isNullOrEmpty() && pinnedName.isNullOrEmpty()) return true
         return ServerMatch.indexOf(servers, pinnedId, pinnedName) >= 0
     }
+
+    /**
+     * The custom value of the widget's previous row survives only while the pick is the same entity on the same
+     * server; a different entity gets none.
+     */
+    @JvmStatic
+    fun keptCustomValue(previous: WidgetEntity?, pick: WidgetSelection): String? {
+        if (previous == null) return null
+        val same = previous.entityIdx == pick.entityIdx && previous.isScene == pick.isScene &&
+            previous.serverId == pick.serverId && previous.serverName == pick.serverName
+        return if (same) previous.customValue else null
+    }
+
+    /** What the setup screen does once the store reports back from a save. */
+    @JvmStatic
+    fun saveOutcome(saved: Boolean): SaveOutcome =
+        if (saved) SaveOutcome(finish = true, resultOk = true, showError = false, enableSave = false)
+        else SaveOutcome(finish = false, resultOk = false, showError = true, enableSave = true)
 }
+
+/** Screen reaction to a finished save: leave with RESULT_OK, or stay open (RESULT_CANCELED), tell the user and re-enable Save. */
+data class SaveOutcome(val finish: Boolean, val resultOk: Boolean, val showError: Boolean, val enableSave: Boolean)

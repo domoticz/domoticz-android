@@ -119,8 +119,9 @@ class WidgetConfigActivity : AppCompatActivity() {
         findViewById<View>(R.id.btn_upgrade).setOnClickListener {
             UsefulBits.openPremiumAppStore(this) { premium ->
                 if (premium) {
-                    upsell.visibility = View.GONE
                     WidgetUpdateHelper.requestImmediateReload(applicationContext)
+                    if (isFinishing || isDestroyed) return@openPremiumAppStore
+                    upsell.visibility = View.GONE
                     start()
                 }
             }
@@ -229,6 +230,7 @@ class WidgetConfigActivity : AppCompatActivity() {
         var scenesDone = false
         fun finishLoad() {
             if (generation != loadGeneration || !devicesDone || !scenesDone) return
+            if (isFinishing || isDestroyed) return
             progress.visibility = View.GONE
             val d = devices
             if (d == null) {
@@ -336,7 +338,11 @@ class WidgetConfigActivity : AppCompatActivity() {
         val dialog = PasswordDialog(this, null)
         dialog.show()
         dialog.onDismissListener(object : PasswordDialog.DismissListener {
-            override fun onDismiss(password: String?) = choose(pos, password)
+            // An empty passcode counts as a cancel
+            override fun onDismiss(password: String?) {
+                if (password.isNullOrEmpty()) return
+                choose(pos, password)
+            }
             override fun onCancel() {}
         })
     }
@@ -363,7 +369,8 @@ class WidgetConfigActivity : AppCompatActivity() {
         val previous = existing
         val entity = WidgetEntity(
             widgetId, pick.entityIdx, pick.entityName, pick.entityType, pick.isScene,
-            previous?.layoutStyle ?: "auto", previous?.themeStyle ?: "auto", now, pick.password, previous?.customValue
+            previous?.layoutStyle ?: "auto", previous?.themeStyle ?: "auto", now, pick.password,
+            WidgetConfigModel.keptCustomValue(previous, pick)
         )
         entity.serverId = pick.serverId
         entity.serverName = pick.serverName
@@ -373,7 +380,16 @@ class WidgetConfigActivity : AppCompatActivity() {
             entity.cachedAt = now
         }
         val id = widgetId
-        WidgetStore.save(this, entity) {
+        // One save at a time: a second tap must not queue another write
+        save.isEnabled = false
+        WidgetStore.save(this, entity) { saved ->
+            if (isFinishing || isDestroyed) return@save
+            val outcome = WidgetConfigModel.saveOutcome(saved)
+            if (outcome.showError) {
+                Toast.makeText(this, R.string.widget_config_save_failed, Toast.LENGTH_LONG).show()
+                save.isEnabled = outcome.enableSave
+                return@save
+            }
             // wrapped so setResult and finish always run, even if the update kick-off fails
             try {
                 AppWidgetManager.getInstance(this)?.let { DomoticzWidget.updateAppWidget(this, it, id) }

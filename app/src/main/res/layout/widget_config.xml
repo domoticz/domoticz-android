@@ -9,6 +9,7 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        android:background="?attr/toolbarBackground"
         app:navigationIcon="@drawable/ic_close"
         app:title="@string/widget_configure_title" />
 

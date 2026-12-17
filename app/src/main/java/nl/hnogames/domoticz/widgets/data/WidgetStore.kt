@@ -36,17 +36,22 @@ object WidgetStore {
         main.post(block)
     }
 
-    /** Inserts or replaces the widget row, then runs [onComplete] on the main thread (also when saving failed). */
+    /**
+     * Inserts or replaces the widget row, then runs [onComplete] on the main thread with true when the row was
+     * written and false when saving failed.
+     */
     @JvmStatic
-    fun save(context: Context, entity: WidgetEntity, onComplete: Runnable?) {
+    fun save(context: Context, entity: WidgetEntity, onComplete: ((Boolean) -> Unit)?) {
         val app = context.applicationContext
         executor.execute {
-            try {
+            val ok = try {
                 dao(app).insertWidget(entity)
+                true
             } catch (e: Exception) {
                 Log.e(TAG, "Error saving widget config for ID: ${entity.widgetId}", e)
+                false
             }
-            if (onComplete != null) main.post(onComplete)
+            if (onComplete != null) main.post { onComplete(ok) }
         }
     }
 
