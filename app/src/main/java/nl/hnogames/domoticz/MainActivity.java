@@ -1514,6 +1514,8 @@ public class MainActivity extends AppCompatAssistActivity {
     public void onResume() {
         super.onResume();
 
+        // the system may have switched dark/light while the app was not running
+        nl.hnogames.domoticz.widgets.WidgetNightSync.onSystemUiMode(getApplicationContext());
         setScreenAlwaysOn();
         setupAutoRefresh();
         if (localNetworkStartPending && !localNetworkLookupRunning && permissionManager.isIdle()) {

@@ -118,6 +118,13 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     }
 
     @Override
+    public void onConfigurationChanged(@NonNull android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // a system dark/light switch: the widget colours are baked in at draw time, so redraw them
+        nl.hnogames.domoticz.widgets.WidgetNightSync.onSystemUiMode(this, newConfig.uiMode);
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
 
