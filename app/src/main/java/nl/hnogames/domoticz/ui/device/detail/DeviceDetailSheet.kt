@@ -50,8 +50,9 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
             content.setCloseHandler { dismissAllowingStateLoss() }
             content.setMinimumWidth((SIDE_SHEET_WIDTH_DP * density).toInt())
             SideSheetDialog(context, R.style.AppTheme_SideSheetDialog).apply {
-                setSheetEdge(Gravity.END)
+                // the sheet view is created in setContentView; the edge can only be set after it
                 setContentView(content.view)
+                setSheetEdge(Gravity.END)
             }
         } else {
             BottomSheetDialog(context, theme).apply {
