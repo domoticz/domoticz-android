@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- RemoteViews: only FrameLayout, LinearLayout, RelativeLayout, TextView, ImageView and ImageButton, colours as resources -->
+<!-- RemoteViews: only FrameLayout, LinearLayout, ImageView, ImageButton, TextView and ProgressBar, colours as resources -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -13,28 +13,29 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:padding="6dp">
 
         <LinearLayout
             android:id="@+id/widget_icon_container"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="@drawable/widget_icon_background"
             android:contentDescription="@string/widget_cd_toggle"
             android:gravity="center">
 
             <ImageView
                 android:id="@+id/widget_icon"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
                 android:src="@mipmap/ic_launcher" />
 
         </LinearLayout>
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -46,12 +47,11 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="@color/widget_on_surface"
-                android:textSize="16sp" />
+                android:textSize="14sp" />
             <TextView
                 android:id="@+id/widget_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:maxLines="1"
@@ -61,37 +61,26 @@
                 android:id="@+id/widget_notice"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:textColor="@color/widget_warning"
                 android:textSize="11sp"
                 android:visibility="gone" />
-            <TextView
-                android:id="@+id/widget_extra_info"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif"
-                android:maxLines="1"
-                android:textColor="@color/widget_on_surface_variant"
-                android:textSize="11sp"
-                android:visibility="gone" />
 
         </LinearLayout>
-        <ImageButton
-            android:id="@+id/widget_pill"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+        <TextView
+            android:id="@+id/widget_extra_info"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:background="@drawable/widget_pill_off"
-            android:contentDescription="@string/widget_cd_toggle"
-            android:padding="12dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_widget_power"
-            android:visibility="gone" />
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="end"
+            android:maxLines="3"
+            android:maxWidth="120dp"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="11sp" />
 
     </LinearLayout>
 

@@ -6,6 +6,6 @@
     <color name="widget_primary_container">#4F378B</color>
     <color name="widget_on_primary_container">#EADDFF</color>
     <color name="widget_tonal_container">#36343B</color>
-    <color name="widget_outline">#938F99</color>
+    <color name="widget_primary">#D0BCFF</color>
     <color name="widget_warning">#F2B8B5</color>
 </resources>

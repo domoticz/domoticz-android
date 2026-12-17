@@ -23,6 +23,9 @@ import java.util.Date
 object WidgetRenderer {
     private const val TAG = "WidgetRenderer"
 
+    /** The icon is rendered once at this size and the same Bitmap goes into every bucket (small Binder payload). */
+    private const val ICON_DP = 32
+
     /** Keeps the upsell PendingIntent apart from the open-app one of the same widget (extras do not count for equality). */
     private const val UPSELL_REQUEST_BASE = 0x40000000
 
@@ -92,13 +95,13 @@ object WidgetRenderer {
         return views
     }
 
-    /** Temporary mapping onto the five existing layout files until the bucket layouts exist. */
     private fun layoutRes(bucket: WidgetBucket): Int = when (bucket) {
-        WidgetBucket.SMALL -> R.layout.widget_tiny
-        WidgetBucket.ROW -> R.layout.widget_compact
-        WidgetBucket.WIDE -> R.layout.widget_standard
-        WidgetBucket.SQUARE -> R.layout.widget_medium
-        WidgetBucket.TALL, WidgetBucket.LARGE -> R.layout.widget_detailed
+        WidgetBucket.SMALL -> R.layout.widget_small
+        WidgetBucket.ROW -> R.layout.widget_row
+        WidgetBucket.WIDE -> R.layout.widget_wide
+        WidgetBucket.TALL -> R.layout.widget_tall
+        WidgetBucket.SQUARE -> R.layout.widget_square
+        WidgetBucket.LARGE -> R.layout.widget_large
     }
 
     /** Everything that is the same in every bucket of one widget, computed once. */
@@ -123,12 +126,12 @@ object WidgetRenderer {
         notice: String?
     ): RemoteViews {
         val data = WidgetContent.of(device, WidgetLabels.from(context))
-        // Rendered here because the host process cannot resolve the vector's theme-attribute tint; one bitmap for
-        // every bucket of the responsive widget
+        // Rendered here because the host process cannot resolve the vector's theme-attribute tint; one bitmap, shared
+        // by every bucket of the responsive widget
         val tone = WidgetTone.of(data.isOn)
         val iconBitmap = DeviceIconBinder.renderTinted(
             context, data.iconRes, ContextCompat.getColor(context, tone.iconColor),
-            Math.round(48 * context.resources.displayMetrics.density)
+            Math.round(ICON_DP * context.resources.displayMetrics.density)
         )
         val draw = Draw(context, widgetId, device, entity.password, data, iconBitmap, notice, footerText(context, state, entity))
 
@@ -187,7 +190,13 @@ object WidgetRenderer {
         val shown = data.extras.take(spec.extrasMaxLines)
         setLine(views, R.id.widget_extra_info, if (spec.extrasStacked) shown.joinToString("\n") else shown.joinToString(" • "))
         if (spec.extrasMaxLines > 0) views.setInt(R.id.widget_extra_info, "setMaxLines", spec.extrasMaxLines)
-        setLine(views, R.id.widget_last_update, if (spec.showLastUpdate) data.lastUpdate else null)
+        if (spec.showLevelBar && data.levelPercent != null) {
+            views.setProgressBar(R.id.widget_level_bar, 100, data.levelPercent, false)
+            views.setViewVisibility(R.id.widget_level_bar, View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.widget_level_bar, View.GONE)
+        }
+        setLine(views, R.id.widget_last_update, if (spec.showLastUpdate) data.lastUpdateShort else null)
 
         bindButtons(views, draw, spec, kind, needsApp)
 
@@ -228,8 +237,6 @@ object WidgetRenderer {
         val widgetId = draw.widgetId
         val name = draw.data.title.orEmpty()
 
-        // the layouts of earlier builds still have the power pill; it is gone for good
-        views.setViewVisibility(R.id.widget_pill, View.GONE)
         views.setViewVisibility(R.id.widget_blind_row, View.GONE)
 
         // the icon tile is the toggle for every kind but NONE; not toggleable or needing the app: it opens the app

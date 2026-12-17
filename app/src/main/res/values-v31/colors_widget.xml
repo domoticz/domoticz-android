@@ -7,5 +7,5 @@
     <color name="widget_primary_container">@android:color/system_accent1_100</color>
     <color name="widget_on_primary_container">@android:color/system_accent1_900</color>
     <color name="widget_tonal_container">@android:color/system_neutral2_100</color>
-    <color name="widget_outline">@android:color/system_neutral2_500</color>
+    <color name="widget_primary">@android:color/system_accent1_600</color>
 </resources>
