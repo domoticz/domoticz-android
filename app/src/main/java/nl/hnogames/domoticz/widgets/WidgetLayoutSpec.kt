@@ -88,7 +88,9 @@ object WidgetLayoutSpec {
                 WidgetBucket.SMALL, WidgetBucket.ROW -> 0
                 WidgetBucket.NARROW, WidgetBucket.WIDE -> 2
                 WidgetBucket.SQUARE -> if (hasNotice) 0 else 1
-                WidgetBucket.TALL, WidgetBucket.PANEL -> 4
+                WidgetBucket.TALL -> 4
+                // the right column of PANEL shares its height with the blind row: two lines, so none is cut in half
+                WidgetBucket.PANEL -> if (blindRow) 2 else 4
                 WidgetBucket.LARGE -> 6
                 WidgetBucket.XL -> ALL_EXTRAS
             },

@@ -68,6 +68,10 @@ class WidgetLayoutSpecTest {
         assertEquals(1, spec(SQUARE).extrasMaxLines)
         assertEquals(4, spec(TALL).extrasMaxLines)
         assertEquals(4, spec(PANEL).extrasMaxLines)
+        // with the blind row the right column of PANEL has room for two
+        assertEquals(2, spec(PANEL, WidgetButtonKind.BLIND_STOP).extrasMaxLines)
+        assertEquals(4, spec(PANEL, WidgetButtonKind.BLIND_STOP, needsApp = true).extrasMaxLines)
+        assertEquals(4, spec(TALL, WidgetButtonKind.BLIND_STOP).extrasMaxLines)
         assertEquals(6, spec(LARGE).extrasMaxLines)
         assertEquals(WidgetLayoutSpec.ALL_EXTRAS, spec(XL).extrasMaxLines)
     }

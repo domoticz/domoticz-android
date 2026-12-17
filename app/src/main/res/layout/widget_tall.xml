@@ -20,7 +20,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:padding="10dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -87,7 +87,7 @@
             style="@android:style/Widget.ProgressBar.Horizontal"
             android:layout_width="match_parent"
             android:layout_height="6dp"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:indeterminate="false"
             android:max="100"
             android:progress="0"
@@ -97,7 +97,7 @@
             android:id="@+id/widget_extra_info"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif"
             android:maxLines="4"
@@ -107,10 +107,10 @@
             android:id="@+id/widget_notice"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif"
-            android:maxLines="2"
+            android:maxLines="1"
             android:textColor="@color/widget_warning"
             android:textSize="11sp"
             android:visibility="gone" />
@@ -118,15 +118,15 @@
             android:id="@+id/widget_blind_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:orientation="horizontal"
             android:visibility="gone">
             <FrameLayout
                 android:id="@+id/widget_blind_open"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/widget_blind_tall"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:contentDescription="@string/widget_cd_open">
                 <ImageView
@@ -141,7 +141,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:importantForAccessibility="no"
-                    android:padding="8dp"
+                    android:padding="@dimen/widget_blind_icon_padding_compact"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_widget_open" />
             </FrameLayout>
@@ -149,8 +149,8 @@
                 android:id="@+id/widget_blind_stop"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/widget_blind_tall"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:contentDescription="@string/widget_cd_stop">
                 <ImageView
@@ -165,7 +165,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:importantForAccessibility="no"
-                    android:padding="8dp"
+                    android:padding="@dimen/widget_blind_icon_padding_compact"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_widget_stop" />
             </FrameLayout>
@@ -173,8 +173,8 @@
                 android:id="@+id/widget_blind_close"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/widget_blind_tall"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="2dp"
+                android:layout_marginStart="1dp"
+                android:layout_marginEnd="1dp"
                 android:layout_weight="1"
                 android:contentDescription="@string/widget_cd_close">
                 <ImageView
@@ -189,7 +189,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:importantForAccessibility="no"
-                    android:padding="8dp"
+                    android:padding="@dimen/widget_blind_icon_padding_compact"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_widget_close" />
             </FrameLayout>

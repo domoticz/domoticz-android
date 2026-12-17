@@ -135,7 +135,7 @@
             android:layout_marginTop="6dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif"
-            android:maxLines="2"
+            android:maxLines="1"
             android:textColor="@color/widget_warning"
             android:textSize="12sp"
             android:visibility="gone" />

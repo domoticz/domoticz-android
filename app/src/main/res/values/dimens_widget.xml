@@ -22,24 +22,26 @@
     <dimen name="widget_icon_square">20dp</dimen>
     <dimen name="widget_value_square_min">11sp</dimen>
     <dimen name="widget_value_square_max">36sp</dimen>
-    <dimen name="widget_tile_tall">56dp</dimen>
-    <dimen name="widget_icon_tall">32dp</dimen>
-    <dimen name="widget_value_tall_min">24sp</dimen>
+    <dimen name="widget_tile_tall">48dp</dimen>
+    <dimen name="widget_icon_tall">28dp</dimen>
+    <dimen name="widget_value_tall_min">20sp</dimen>
     <dimen name="widget_value_tall_max">48sp</dimen>
     <dimen name="widget_blind_tall">40dp</dimen>
-    <dimen name="widget_tile_panel">48dp</dimen>
-    <dimen name="widget_icon_panel">28dp</dimen>
-    <dimen name="widget_value_panel_min">22sp</dimen>
+    <dimen name="widget_tile_panel">38dp</dimen>
+    <dimen name="widget_icon_panel">24dp</dimen>
+    <dimen name="widget_value_panel_min">15sp</dimen>
     <dimen name="widget_value_panel_max">44sp</dimen>
-    <dimen name="widget_blind_panel">40dp</dimen>
-    <dimen name="widget_tile_large">56dp</dimen>
-    <dimen name="widget_icon_large">32dp</dimen>
-    <dimen name="widget_value_large_min">28sp</dimen>
+    <dimen name="widget_blind_panel">36dp</dimen>
+    <dimen name="widget_tile_large">48dp</dimen>
+    <dimen name="widget_icon_large">28dp</dimen>
+    <dimen name="widget_value_large_min">22sp</dimen>
     <dimen name="widget_value_large_max">60sp</dimen>
-    <dimen name="widget_blind_large">44dp</dimen>
+    <dimen name="widget_blind_large">40dp</dimen>
     <dimen name="widget_tile_xl">72dp</dimen>
     <dimen name="widget_icon_xl">44dp</dimen>
     <dimen name="widget_value_xl_min">32sp</dimen>
     <dimen name="widget_value_xl_max">80sp</dimen>
     <dimen name="widget_blind_xl">52dp</dimen>
+    <!-- The glyph of a blind button in a narrow row (tall 100dp, panel right column): a small padding keeps it readable -->
+    <dimen name="widget_blind_icon_padding_compact">4dp</dimen>
 </resources>
