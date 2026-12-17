@@ -23,6 +23,7 @@ import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.utils.DeviceIconBinder
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.theme.ThemeManager
 import nl.hnogames.domoticz.ui.PasswordDialog
@@ -420,7 +421,10 @@ class WidgetConfigActivity : AppCompatActivity() {
             val item = items[row.pos]
             holder.name.text = item.name
             holder.type.text = if (item.type.isEmpty()) "${item.idx}" else "${item.idx} | ${item.type}"
-            holder.icon.setImageResource(if (item.isScene) R.drawable.ic_auto_scenes else R.drawable.ic_auto_lightbulb)
+            // the same icon as the app's rows and the widget, bound the way the app binds them
+            val icon = item.icon
+            if (icon != null) DeviceIconBinder.bind(holder.icon, icon, item.iconOn)
+            else DeviceIconBinder.bind(holder.icon, if (item.isScene) R.drawable.ic_auto_scenes else R.drawable.ic_auto_lightbulb)
             holder.check.visibility = if (row.pos == selected) View.VISIBLE else View.GONE
             holder.itemView.isSelected = row.pos == selected
             holder.itemView.setOnClickListener {

@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.widgets
 
+import nl.hnogames.domoticz.ui.device.DeviceFixtures
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,5 +153,24 @@ class WidgetConfigModelTest {
         assertTrue(ok.finish)
         assertTrue(ok.resultOk)
         assertFalse(ok.showError)
+    }
+
+    @Test
+    fun aDeviceRowHasTheIconTheWidgetShows() {
+        for (status in listOf("On", "Off")) {
+            val d = DeviceFixtures.device(status = status)
+            val item = ConfigItem.fromDevice(d)
+            assertEquals(WidgetContent.iconRes(d), item.icon!!.forState(item.iconOn))
+        }
+    }
+
+    @Test
+    fun aSceneAndAGroupRowHaveTheIconTheWidgetShows() {
+        for (type in listOf("Scene", "Group")) {
+            val scene = DeviceFixtures.scene(type = type, status = "On")
+            val item = ConfigItem.fromScene(scene)
+            val shown = WidgetContent.iconRes(WidgetCache.sceneToDevice(scene))
+            assertEquals(type, shown, item.icon!!.forState(item.iconOn))
+        }
     }
 }

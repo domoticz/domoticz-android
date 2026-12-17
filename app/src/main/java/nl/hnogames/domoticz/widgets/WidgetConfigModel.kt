@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.widgets.data.WidgetEntity
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.SceneInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.DomoticzIcons
 import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 
@@ -15,20 +16,31 @@ data class ConfigItem(
     val isScene: Boolean,
     val isProtected: Boolean,
     /** The raw JSON the row was built from; seeds the widget's cache. */
-    val json: String?
+    val json: String?,
+    /** The app's icon pair for this device, scene or group: the same one the widget shows (see [WidgetContent.iconRes]). */
+    val icon: DomoticzIcons.DeviceIcon? = null,
+    /** Which of the pair the widget shows now. */
+    val iconOn: Boolean = false
 ) {
     companion object {
         @JvmStatic
         fun fromDevice(d: DevicesInfo): ConfigItem {
             val type = d.type ?: ""
             return ConfigItem(
-                d.idx, d.name ?: "", type, isSceneType(type), d.isProtected, WidgetCache.cacheJson(d)
+                d.idx, d.name ?: "", type, isSceneType(type), d.isProtected, WidgetCache.cacheJson(d),
+                DomoticzIcons.getDeviceIcon(d), d.statusBoolean
             )
         }
 
         @JvmStatic
-        fun fromScene(s: SceneInfo): ConfigItem =
-            ConfigItem(s.idx, s.name ?: "", s.type ?: "", true, s.isProtected, WidgetCache.cacheJson(s))
+        fun fromScene(s: SceneInfo): ConfigItem {
+            // the widget handles a scene as a device; its icon comes from the same conversion
+            val asDevice = WidgetCache.sceneToDevice(s)
+            return ConfigItem(
+                s.idx, s.name ?: "", s.type ?: "", true, s.isProtected, WidgetCache.cacheJson(s),
+                DomoticzIcons.getDeviceIcon(asDevice), asDevice.statusBoolean
+            )
+        }
 
         @JvmStatic
         fun isSceneType(type: String?): Boolean =
