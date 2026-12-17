@@ -39,4 +39,6 @@
     <dimen name="gnt_no_margin">0dp</dimen>
     <dimen name="gnt_no_size">0dp</dimen>
     <dimen name="widget_corner_radius">16dp</dimen>
+    <!-- The widget icon is rendered once at this size; the largest icon (detailed layout) is 48dp -->
+    <dimen name="widget_icon_bitmap">48dp</dimen>
 </resources>
