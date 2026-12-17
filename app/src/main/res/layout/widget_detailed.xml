@@ -1,88 +1,176 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_container"
+<!-- RemoteViews: only FrameLayout, LinearLayout, RelativeLayout, TextView, ImageView and ImageButton, colours as resources -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:background="@drawable/widget_background">
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true">
 
     <LinearLayout
-        android:layout_width="72dp"
-        android:layout_height="72dp"
-        android:padding="12dp"
-        android:background="@drawable/widget_icon_background"
-        android:gravity="center">
+        android:id="@+id/widget_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="4dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="12dp">
 
-        <ImageView
-            android:id="@+id/widget_icon"
+        <LinearLayout
+            android:id="@+id/widget_icon_container"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:src="@mipmap/ic_launcher"
-            android:contentDescription="Device Icon" />
+            android:background="@drawable/widget_icon_background"
+            android:contentDescription="@string/widget_cd_toggle"
+            android:gravity="center">
+
+            <ImageView
+                android:id="@+id/widget_icon"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:importantForAccessibility="no"
+                android:src="@mipmap/ic_launcher" />
+
+        </LinearLayout>
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="@color/widget_on_surface"
+            android:textSize="16sp" />
+        <TextView
+            android:id="@+id/widget_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="14sp" />
+        <TextView
+            android:id="@+id/widget_notice"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="@color/widget_warning"
+            android:textSize="12sp"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/widget_extra_info"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:maxLines="3"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="12sp"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/widget_last_update"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="11sp"
+            android:visibility="gone" />
+        <ImageButton
+            android:id="@+id/widget_pill"
+            android:layout_width="56dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/widget_pill_off"
+            android:contentDescription="@string/widget_cd_toggle"
+            android:paddingStart="4dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_power"
+            android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/widget_blind_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/widget_blind_open"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_pill_off"
+                android:contentDescription="@string/widget_cd_open"
+                android:paddingStart="4dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_open" />
+            <ImageButton
+                android:id="@+id/widget_blind_stop"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_pill_off"
+                android:contentDescription="@string/widget_cd_stop"
+                android:paddingStart="4dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_stop" />
+            <ImageButton
+                android:id="@+id/widget_blind_close"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_pill_off"
+                android:contentDescription="@string/widget_cd_close"
+                android:paddingStart="4dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_close" />
+        </LinearLayout>
 
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="Device Name"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:textColor="@android:color/white"
-        android:gravity="center"
-        android:maxLines="2"
-        android:ellipsize="end" />
-
-    <TextView
-        android:id="@+id/widget_status"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Status"
-        android:textSize="15sp"
-        android:textColor="#B3FFFFFF"
-        android:gravity="center"
-        android:maxLines="2"
-        android:ellipsize="end" />
-
-    <TextView
-        android:id="@+id/widget_extra_info"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text=""
-        android:textSize="13sp"
-        android:textColor="#99FFFFFF"
-        android:gravity="center"
-        android:maxLines="3"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/widget_last_update"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text=""
-        android:textSize="11sp"
-        android:textColor="#80FFFFFF"
-        android:gravity="center"
-        android:maxLines="1"
-        android:visibility="gone" />
-
-    <ImageButton
-        android:id="@+id/widget_toggle_button"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_marginTop="12dp"
-        android:padding="14dp"
-        android:background="@drawable/widget_icon_background"
-        android:src="@android:drawable/ic_menu_close_clear_cancel"
-        android:scaleType="fitCenter"
-        android:contentDescription="Toggle"
-        android:visibility="gone" />
-
-</LinearLayout>
+</FrameLayout>

@@ -141,6 +141,24 @@ object WidgetActions {
         return WidgetCommand(DomoticzValues.Json.Url.Set.SWITCHES, action)
     }
 
+    /**
+     * The command of an explicit open or close button. Venetian and "+ stop" types use OPEN/CLOSE; the others the
+     * switch ON (open, the blind counts as "on" when open) and OFF, as [blindToggleCommand] does.
+     */
+    @JvmStatic
+    fun blindCommand(device: DevicesInfo, open: Boolean): WidgetCommand {
+        val switchType = device.switchTypeVal
+        val useBlindActions = switchType == DomoticzValues.Device.Type.Value.BLINDVENETIAN ||
+            switchType == DomoticzValues.Device.Type.Value.BLINDVENETIANUS ||
+            switchType == DomoticzValues.Device.Type.Value.BLINDSTOP ||
+            switchType == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP
+        val action = when {
+            useBlindActions -> if (open) DomoticzValues.Device.Blind.Action.OPEN else DomoticzValues.Device.Blind.Action.CLOSE
+            else -> if (open) DomoticzValues.Device.Switch.Action.ON else DomoticzValues.Device.Switch.Action.OFF
+        }
+        return WidgetCommand(DomoticzValues.Json.Url.Set.SWITCHES, action)
+    }
+
     @JvmStatic
     fun stopCommand(): WidgetCommand =
         WidgetCommand(DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Blind.Action.STOP)

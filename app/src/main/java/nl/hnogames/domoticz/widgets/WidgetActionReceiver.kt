@@ -7,15 +7,25 @@ import android.content.Intent
 import android.util.Log
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** A parsed toggle or stop request; null for anything else. Pure, so the intent contract is unit tested. */
-data class WidgetCommandRequest(val widgetId: Int, val stop: Boolean) {
+/** What a widget button asks for. */
+enum class WidgetCommandKind(
+    /** Whether the command depends on the cached state (a stale cache is fetched first). */
+    val dependsOnState: Boolean
+) {
+    TOGGLE(true), STOP(false), OPEN(false), CLOSE(false)
+}
+
+/** A parsed toggle, stop, open or close request; null for anything else. Pure, so the intent contract is unit tested. */
+data class WidgetCommandRequest(val widgetId: Int, val kind: WidgetCommandKind) {
     companion object {
         @JvmStatic
         fun parse(action: String?, widgetId: Int): WidgetCommandRequest? {
             if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return null
             return when (action) {
-                WidgetActionReceiver.ACTION_TOGGLE -> WidgetCommandRequest(widgetId, false)
-                WidgetActionReceiver.ACTION_BLIND_STOP -> WidgetCommandRequest(widgetId, true)
+                WidgetActionReceiver.ACTION_TOGGLE -> WidgetCommandRequest(widgetId, WidgetCommandKind.TOGGLE)
+                WidgetActionReceiver.ACTION_BLIND_STOP -> WidgetCommandRequest(widgetId, WidgetCommandKind.STOP)
+                WidgetActionReceiver.ACTION_BLIND_OPEN -> WidgetCommandRequest(widgetId, WidgetCommandKind.OPEN)
+                WidgetActionReceiver.ACTION_BLIND_CLOSE -> WidgetCommandRequest(widgetId, WidgetCommandKind.CLOSE)
                 else -> null
             }
         }
@@ -23,7 +33,7 @@ data class WidgetCommandRequest(val widgetId: Int, val stop: Boolean) {
 }
 
 /**
- * The widget's toggle and stop buttons. Not exported and without an intent filter: only the explicit, immutable
+ * The widget's toggle, stop, open and close buttons. Not exported and without an intent filter: only the explicit, immutable
  * PendingIntents the widget itself builds (see [WidgetRenderer]) can reach it, so another app cannot operate the
  * user's devices through a widget id. The provider ([DomoticzWidget]) has to stay exported for the system.
  */
@@ -44,7 +54,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 }
             }
         }
-        WidgetCommandRunner.run(context, request.widgetId, request.stop, finish)
+        WidgetCommandRunner.run(context, request.widgetId, request.kind, finish)
     }
 
     companion object {
@@ -53,6 +63,8 @@ class WidgetActionReceiver : BroadcastReceiver() {
         // same strings as before the split: PendingIntents on placed widgets still carry them until redrawn
         const val ACTION_TOGGLE = "nl.hnogames.domoticz.widgets.ACTION_TOGGLE"
         const val ACTION_BLIND_STOP = "nl.hnogames.domoticz.widgets.ACTION_BLIND_STOP"
+        const val ACTION_BLIND_OPEN = "nl.hnogames.domoticz.widgets.ACTION_BLIND_OPEN"
+        const val ACTION_BLIND_CLOSE = "nl.hnogames.domoticz.widgets.ACTION_BLIND_CLOSE"
         const val EXTRA_WIDGET_ID = "EXTRA_WIDGET_ID"
     }
 }

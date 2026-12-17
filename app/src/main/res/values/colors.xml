@@ -88,7 +88,13 @@
     <!-- Notification accent and large icon: device on / off -->
     <color name="notification_state_on">#4CAF50</color>
     <color name="notification_state_off">#9E9E9E</color>
-    <!-- Widget icon tint on the translucent dark widget background: device on / off -->
-    <color name="widget_icon_on">#FFFFFF</color>
-    <color name="widget_icon_off">#CCFFFFFF</color>
+    <!-- Widgets (Material 3 tones, API 26-30; values-night, values-v31 and values-night-v31 override them) -->
+    <color name="widget_surface">#FEF7FF</color>
+    <color name="widget_on_surface">#1D1B20</color>
+    <color name="widget_on_surface_variant">#49454F</color>
+    <color name="widget_primary_container">#EADDFF</color>
+    <color name="widget_on_primary_container">#21005D</color>
+    <color name="widget_tonal_container">#E7E0EC</color>
+    <color name="widget_outline">#79747E</color>
+    <color name="widget_warning">#B3261E</color>
 </resources>

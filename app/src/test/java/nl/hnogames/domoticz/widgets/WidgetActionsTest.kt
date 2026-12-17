@@ -65,6 +65,20 @@ class WidgetActionsTest {
     }
 
     @Test
+    fun openAndCloseButtonsSendAFixedDirection() {
+        val open = DomoticzValues.Device.Blind.Action.OPEN
+        val close = DomoticzValues.Device.Blind.Action.CLOSE
+        // venetian and "+ stop": blind actions, whatever the state is
+        for (state in listOf("Open", "Closed", "Stopped")) {
+            assertEquals(WidgetCommand(switches, open), WidgetActions.blindCommand(sw(15, state), true))
+            assertEquals(WidgetCommand(switches, close), WidgetActions.blindCommand(sw(15, state), false))
+        }
+        // plain blinds: switch on is open, as the toggle sends it
+        assertEquals(WidgetCommand(switches, on), WidgetActions.blindCommand(sw(3, "Open"), true))
+        assertEquals(WidgetCommand(switches, off), WidgetActions.blindCommand(sw(3, "Closed"), false))
+    }
+
+    @Test
     fun stopCommandSendsBlindStop() {
         assertEquals(WidgetCommand(switches, DomoticzValues.Device.Blind.Action.STOP), WidgetActions.stopCommand())
     }

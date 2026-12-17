@@ -1,51 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_container"
+<!-- RemoteViews: only FrameLayout, LinearLayout, RelativeLayout, TextView, ImageView and ImageButton, colours as resources -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="6dp"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:background="@drawable/widget_background">
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true">
+
+    <LinearLayout
+        android:id="@+id/widget_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+        <LinearLayout
+            android:id="@+id/widget_icon_container"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/widget_icon_background"
+            android:contentDescription="@string/widget_cd_toggle"
+            android:gravity="center">
+
+            <ImageView
+                android:id="@+id/widget_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                android:src="@mipmap/ic_launcher" />
+
+        </LinearLayout>
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/widget_on_surface"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/widget_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="10sp" />
+
+    </LinearLayout>
 
     <ImageView
-        android:id="@+id/widget_icon"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:src="@mipmap/ic_launcher"
-        android:contentDescription="Device Icon" />
+        android:id="@+id/widget_notice_dot"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="6dp"
+        android:contentDescription="@string/widget_cd_notice"
+        android:src="@drawable/widget_notice_dot"
+        android:visibility="gone" />
 
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:text="Device"
-        android:textSize="9sp"
-        android:textStyle="bold"
-        android:textColor="@android:color/white"
-        android:gravity="center"
-        android:maxLines="1"
-        android:ellipsize="end" />
-
-    <TextView
-        android:id="@+id/widget_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
-        android:text="Status"
-        android:textSize="8sp"
-        android:textColor="#B3FFFFFF"
-        android:gravity="center"
-        android:maxLines="1"
-        android:ellipsize="end" />
-
-    <!-- Required for code compatibility, never shown in tiny layout -->
-    <ImageButton
-        android:id="@+id/widget_toggle_button"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:visibility="gone"
-        android:contentDescription="Toggle" />
-
-</LinearLayout>
+</FrameLayout>

@@ -14,7 +14,7 @@ import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The tap of the icon or the stop button, on the widget's pinned server. Steps: plan from the cache (a stale cache is
+ * The tap of the icon or of a button (toggle, stop, open, close), on the widget's pinned server. Steps: plan from the cache (a stale cache is
  * fetched first when there is time), draw the optimistic next state at once, send, then fetch the device and draw it.
  * A failed, rejected or timed out send draws the previous state with a hint, after a best-effort fetch (the command
  * may have run). Every step's timeout comes from one [WidgetDeadline] that starts at [run]; [finish] (end of the
@@ -29,7 +29,7 @@ object WidgetCommandRunner {
 
     /** Any thread. */
     @JvmStatic
-    fun run(context: Context, widgetId: Int, stop: Boolean, finish: Runnable) {
+    fun run(context: Context, widgetId: Int, kind: WidgetCommandKind, finish: Runnable) {
         val app = context.applicationContext
         val deadline = WidgetDeadline.startingAt(now())
         main.postDelayed(finish, WidgetDeadline.TOTAL_MS)
@@ -37,7 +37,7 @@ object WidgetCommandRunner {
         // the PendingIntent may predate the gate (it survives until the widget is redrawn): check again
         WidgetEntitlement.resolve { status ->
             when (WidgetGate.commandOutcome(status)) {
-                WidgetCommandOutcome.SEND -> WidgetStore.execute { plan(app, widgetId, stop, deadline, finish) }
+                WidgetCommandOutcome.SEND -> WidgetStore.execute { plan(app, widgetId, kind, deadline, finish) }
                 // no command: FREE gets the upsell, UNKNOWN the cache as it was
                 else -> WidgetRefresher.redraw(app, intArrayOf(widgetId), finish, status)
             }
@@ -45,7 +45,7 @@ object WidgetCommandRunner {
     }
 
     /** Store thread. */
-    private fun plan(app: Context, widgetId: Int, stop: Boolean, deadline: WidgetDeadline, finish: Runnable) {
+    private fun plan(app: Context, widgetId: Int, kind: WidgetCommandKind, deadline: WidgetDeadline, finish: Runnable) {
         val entity = WidgetStore.dao(app).getWidget(widgetId)
         val json = entity?.cacheJson
         val device = entity?.let { WidgetCache.deviceFrom(json, it.isScene) }
@@ -57,14 +57,14 @@ object WidgetCommandRunner {
         }
         when (WidgetActions.tapPlan(device, entity.password, entity.cachedAt, System.currentTimeMillis())) {
             WidgetTapPlan.OPEN_APP -> openAppInstead(app, widgetId, finish)
-            // a stop does not depend on the direction, so it never waits for a fetch; neither does a tap with no
+            // a stop, open or close does not depend on the direction, so it never waits for a fetch; neither does a tap with no
             // time left for one (the direction then comes from the cache)
             WidgetTapPlan.FETCH_FIRST -> {
                 val timeout = deadline.fetchFirstTimeout(now())
-                if (stop || timeout == null) send(app, entity, json, device, server, stop, deadline, finish)
+                if (!kind.dependsOnState || timeout == null) send(app, entity, json, device, server, kind, deadline, finish)
                 else WidgetStore.postMain { fetchFirst(app, entity, json, device, server, timeout, deadline, finish) }
             }
-            WidgetTapPlan.SEND_FROM_CACHE -> send(app, entity, json, device, server, stop, deadline, finish)
+            WidgetTapPlan.SEND_FROM_CACHE -> send(app, entity, json, device, server, kind, deadline, finish)
         }
     }
 
@@ -100,7 +100,7 @@ object WidgetCommandRunner {
                 }
                 // the fresh device may be protected where the old one was not
                 if (WidgetActions.needsApp(device, entity.password)) openAppInstead(app, entity.widgetId, finish)
-                else send(app, entity, json, device, server, false, deadline, finish)
+                else send(app, entity, json, device, server, WidgetCommandKind.TOGGLE, deadline, finish)
             }
         }
         WidgetRefresher.fetchJson(app, entity.isScene, entity.entityIdx, server, { proceed(it) }, { proceed(null) })
@@ -118,7 +118,7 @@ object WidgetCommandRunner {
     /** Store thread. [baseJson] is [device] as cached: the state to go back to when the command fails. */
     private fun send(
         app: Context, entity: WidgetEntity, baseJson: String, device: DevicesInfo, server: ServerInfo,
-        stop: Boolean, deadline: WidgetDeadline, finish: Runnable
+        kind: WidgetCommandKind, deadline: WidgetDeadline, finish: Runnable
     ) {
         val widgetId = entity.widgetId
         // too little time left: do not send what cannot be waited for
@@ -127,7 +127,12 @@ object WidgetCommandRunner {
             drawPrevious(app, entity, baseJson, R.string.widget_command_failed, finish)
             return
         }
-        val command = if (stop) WidgetActions.stopCommand() else WidgetActions.toggleCommand(device)
+        val command = when (kind) {
+            WidgetCommandKind.STOP -> WidgetActions.stopCommand()
+            WidgetCommandKind.OPEN -> WidgetActions.blindCommand(device, open = true)
+            WidgetCommandKind.CLOSE -> WidgetActions.blindCommand(device, open = false)
+            WidgetCommandKind.TOGGLE -> WidgetActions.toggleCommand(device)
+        }
         Log.d(TAG, "Command for ${device.name}: idx=${device.idx}, url=${command.jsonUrl}, action=${command.jsonAction}")
 
         // the next state at once; a copy, the cache is only changed by what the server confirms

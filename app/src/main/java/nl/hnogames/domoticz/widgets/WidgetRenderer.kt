@@ -4,6 +4,9 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Build
+import android.util.SizeF
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.View
@@ -97,6 +100,18 @@ object WidgetRenderer {
         else -> R.layout.widget_detailed
     }
 
+    /** Everything that is the same in every bucket of one widget, computed once. */
+    private class Draw(
+        val context: Context,
+        val widgetId: Int,
+        val device: DevicesInfo,
+        val password: String?,
+        val data: WidgetContent,
+        val iconBitmap: Bitmap?,
+        val notice: String?,
+        val footer: String?
+    )
+
     private fun content(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -106,56 +121,71 @@ object WidgetRenderer {
         device: DevicesInfo,
         notice: String?
     ): RemoteViews {
+        val data = WidgetContent.of(device, WidgetLabels.from(context))
+        // Rendered here because the host process cannot resolve the vector's theme-attribute tint; one bitmap for
+        // every bucket of the responsive widget
+        val tone = WidgetTone.of(data.isOn)
+        val iconBitmap = DeviceIconBinder.renderTinted(
+            context, data.iconRes, ContextCompat.getColor(context, tone.iconColor),
+            Math.round(48 * context.resources.displayMetrics.density)
+        )
+        val draw = Draw(context, widgetId, device, entity.password, data, iconBitmap, notice, footerText(context, state, entity))
+
+        // Android 12+: the launcher picks the bucket from the space it has
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val map = LinkedHashMap<SizeF, RemoteViews>()
+            for (entry in WidgetResponsive.entries()) {
+                map[SizeF(entry.widthDp, entry.heightDp)] = bucket(draw, entry.layout, entry.widthDp.toInt())
+            }
+            return RemoteViews(map)
+        }
         val options = appWidgetManager.getAppWidgetOptions(widgetId)
         val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
         val layout = WidgetSizing.layoutFor(minWidth, minHeight)
-        val layoutId = layoutRes(layout)
         Log.d(TAG, "Using $layout layout for widget $widgetId (size: ${minWidth}x$minHeight)")
+        return bucket(draw, layout, minWidth)
+    }
 
-        val views = RemoteViews(context.packageName, layoutId)
+    /** One bucket layout, bound to the widget's content. */
+    private fun bucket(draw: Draw, layout: WidgetSizing.Layout, widthDp: Int): RemoteViews {
+        val context = draw.context
+        val data = draw.data
+        val views = RemoteViews(context.packageName, layoutRes(layout))
         // Earlier builds dimmed off icons with setImageAlpha(128) and the host keeps that value on the
         // view, so always reset it to opaque (device and scene widgets).
         views.setInt(R.id.widget_icon, "setImageAlpha", 255)
 
-        val data = WidgetContent.of(device, WidgetLabels.from(context))
+        val tone = WidgetTone.of(data.isOn)
+        views.setInt(R.id.widget_icon_container, "setBackgroundResource", tone.container)
         views.setTextViewText(R.id.widget_title, data.title)
         views.setTextViewText(R.id.widget_status, data.status)
-
-        // The widget background (widget_background.xml) is a 30-40% translucent black gradient, so the icon is
-        // always light: white when on, translucent white when off. Rendered here because the host process
-        // cannot resolve the vector's theme-attribute tint.
-        val iconBitmap = DeviceIconBinder.renderTinted(
-            context, data.iconRes,
-            ContextCompat.getColor(context, if (data.isOn) R.color.widget_icon_on else R.color.widget_icon_off),
-            Math.round(48 * context.resources.displayMetrics.density)
-        )
-        if (iconBitmap != null) views.setImageViewBitmap(R.id.widget_icon, iconBitmap)
+        if (draw.iconBitmap != null) views.setImageViewBitmap(R.id.widget_icon, draw.iconBitmap)
         else views.setImageViewResource(R.id.widget_icon, R.mipmap.ic_launcher)
 
-        val footer = footerText(context, state, entity)
-        val extra = listOfNotNull(notice, data.extra, footer).joinToString(" • ")
-        if (extra.isNotEmpty()) {
-            views.setTextViewText(R.id.widget_extra_info, extra)
-            views.setViewVisibility(R.id.widget_extra_info, View.VISIBLE)
-        } else {
-            views.setViewVisibility(R.id.widget_extra_info, View.GONE)
-        }
-        if (data.lastUpdate != null) {
-            views.setTextViewText(R.id.widget_last_update, data.lastUpdate)
-            views.setViewVisibility(R.id.widget_last_update, View.VISIBLE)
-        } else {
-            views.setViewVisibility(R.id.widget_last_update, View.GONE)
-        }
+        val lines = WidgetLayoutSpec.lines(layout, draw.notice, draw.footer, data.extra)
+        setLine(views, R.id.widget_notice, lines.notice)
+        setLine(views, R.id.widget_extra_info, lines.extra)
+        val dotText = listOfNotNull(draw.notice, draw.footer).joinToString(" • ")
+        views.setViewVisibility(R.id.widget_notice_dot, if (lines.dot) View.VISIBLE else View.GONE)
+        if (lines.dot) views.setCharSequence(R.id.widget_notice_dot, "setContentDescription", dotText)
+        // the detailed bucket only: the app's own "last update" text
+        setLine(views, R.id.widget_last_update, if (layout == WidgetSizing.Layout.DETAILED) data.lastUpdate else null)
 
-        bindButtons(context, views, widgetId, device, entity.password)
+        bindButtons(views, draw, layout, widthDp, tone)
 
         // Container always opens app
-        views.setOnClickPendingIntent(R.id.widget_container, openApp(context, widgetId))
-
-        // Tiny 1x1 layout has no room for a toggle button, so it stays hidden
-        if (layoutId == R.layout.widget_tiny) views.setViewVisibility(R.id.widget_toggle_button, View.GONE)
+        views.setOnClickPendingIntent(R.id.widget_container, openApp(context, draw.widgetId))
         return views
+    }
+
+    private fun setLine(views: RemoteViews, id: Int, text: String?) {
+        if (text.isNullOrEmpty()) {
+            views.setViewVisibility(id, View.GONE)
+        } else {
+            views.setTextViewText(id, text)
+            views.setViewVisibility(id, View.VISIBLE)
+        }
     }
 
     private fun footerText(context: Context, state: WidgetState, entity: WidgetEntity): String? {
@@ -176,38 +206,68 @@ object WidgetRenderer {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    private fun bindButtons(context: Context, views: RemoteViews, widgetId: Int, device: DevicesInfo, password: String?) {
-        // Hide all buttons by default
-        views.setViewVisibility(R.id.widget_toggle_button, View.GONE)
+    private fun bindButtons(views: RemoteViews, draw: Draw, layout: WidgetSizing.Layout, widthDp: Int, tone: WidgetTone) {
+        val context = draw.context
+        val widgetId = draw.widgetId
+        val name = draw.data.title.orEmpty()
+        val kind = WidgetActions.buttonKind(draw.device)
         // protected and no stored passcode: nothing can be sent from here, so the icon opens the app (decided now,
         // because the receiver cannot start an activity from the background)
-        if (WidgetActions.needsApp(device, password)) {
-            views.setOnClickPendingIntent(R.id.widget_icon, openApp(context, widgetId))
-            return
-        }
-        when (WidgetActions.buttonKind(device)) {
-            WidgetButtonKind.SINGLE, WidgetButtonKind.ON_OFF ->
-                // the icon is the toggle
-                views.setOnClickPendingIntent(
-                    R.id.widget_icon, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_TOGGLE, widgetId)
-                )
+        val needsApp = WidgetActions.needsApp(draw.device, draw.password)
+        val controls = WidgetLayoutSpec.controls(layout, kind, needsApp, widthDp)
 
-            WidgetButtonKind.BLIND_STOP -> {
-                // the icon toggles up/down, a stop button sits next to it
+        views.setViewVisibility(R.id.widget_pill, View.GONE)
+        views.setViewVisibility(R.id.widget_blind_row, View.GONE)
+
+        // the icon container is the toggle for every kind but NONE; not toggleable or needing the app: it opens the app
+        if (needsApp || kind == WidgetButtonKind.NONE) {
+            views.setOnClickPendingIntent(R.id.widget_icon_container, openApp(context, widgetId))
+        } else {
+            views.setOnClickPendingIntent(
+                R.id.widget_icon_container, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_TOGGLE, widgetId)
+            )
+            views.setCharSequence(
+                R.id.widget_icon_container, "setContentDescription", context.getString(R.string.widget_cd_toggle_named, name)
+            )
+        }
+
+        when (controls) {
+            WidgetControls.NONE -> {}
+            WidgetControls.TOGGLE -> {
+                showPill(context, views, tone, R.drawable.ic_widget_power, context.getString(R.string.widget_cd_toggle_named, name))
                 views.setOnClickPendingIntent(
-                    R.id.widget_icon, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_TOGGLE, widgetId)
-                )
-                views.setViewVisibility(R.id.widget_toggle_button, View.VISIBLE)
-                views.setImageViewResource(R.id.widget_toggle_button, android.R.drawable.ic_media_pause)
-                views.setInt(R.id.widget_toggle_button, "setColorFilter", 0xFFFF9800.toInt()) // orange for stop
-                views.setOnClickPendingIntent(
-                    R.id.widget_toggle_button,
-                    actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_STOP, widgetId + 7777)
+                    R.id.widget_pill, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_TOGGLE, widgetId)
                 )
             }
-
-            // not toggleable: the icon opens the app
-            else -> views.setOnClickPendingIntent(R.id.widget_icon, openApp(context, widgetId))
+            WidgetControls.STOP -> {
+                showPill(context, views, WidgetTone.OFF, R.drawable.ic_widget_stop, context.getString(R.string.widget_cd_stop_named, name))
+                views.setOnClickPendingIntent(
+                    R.id.widget_pill, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_STOP, widgetId + 7777)
+                )
+            }
+            WidgetControls.BLIND_ROW -> {
+                views.setViewVisibility(R.id.widget_blind_row, View.VISIBLE)
+                views.setCharSequence(R.id.widget_blind_open, "setContentDescription", context.getString(R.string.widget_cd_open_named, name))
+                views.setCharSequence(R.id.widget_blind_stop, "setContentDescription", context.getString(R.string.widget_cd_stop_named, name))
+                views.setCharSequence(R.id.widget_blind_close, "setContentDescription", context.getString(R.string.widget_cd_close_named, name))
+                views.setOnClickPendingIntent(
+                    R.id.widget_blind_open, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_OPEN, widgetId + 8888)
+                )
+                views.setOnClickPendingIntent(
+                    R.id.widget_blind_stop, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_STOP, widgetId + 7777)
+                )
+                views.setOnClickPendingIntent(
+                    R.id.widget_blind_close, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_CLOSE, widgetId + 9999)
+                )
+            }
         }
+    }
+
+    private fun showPill(context: Context, views: RemoteViews, tone: WidgetTone, icon: Int, description: String) {
+        views.setViewVisibility(R.id.widget_pill, View.VISIBLE)
+        views.setInt(R.id.widget_pill, "setBackgroundResource", tone.pill)
+        views.setImageViewResource(R.id.widget_pill, icon)
+        views.setInt(R.id.widget_pill, "setColorFilter", ContextCompat.getColor(context, tone.iconColor))
+        views.setCharSequence(R.id.widget_pill, "setContentDescription", description)
     }
 }

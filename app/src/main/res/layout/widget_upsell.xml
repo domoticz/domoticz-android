@@ -1,45 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Free users: the widget is a premium feature. Tap opens the app on the Upgrade snackbar. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_container"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="8dp"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:background="@drawable/widget_background">
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true">
 
-    <ImageView
-        android:id="@+id/widget_icon"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:alpha="0.9"
-        android:importantForAccessibility="no"
-        android:src="@mipmap/ic_launcher" />
-
-    <TextView
-        android:id="@+id/widget_title"
+    <LinearLayout
+        android:id="@+id/widget_container"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="@string/widget_name"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:textColor="@android:color/white"
+        android:layout_height="match_parent"
         android:gravity="center"
-        android:maxLines="1"
-        android:ellipsize="end" />
+        android:orientation="vertical"
+        android:padding="8dp">
 
-    <TextView
-        android:id="@+id/widget_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="@string/widget_upgrade_to_use"
-        android:textSize="11sp"
-        android:textColor="#B3FFFFFF"
-        android:gravity="center"
-        android:maxLines="2"
-        android:ellipsize="end" />
+        <LinearLayout
+            android:id="@+id/widget_icon_container"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_icon_background"
+            android:importantForAccessibility="no"
+            android:gravity="center">
 
-</LinearLayout>
+            <ImageView
+                android:id="@+id/widget_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@mipmap/ic_launcher" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/widget_name"
+            android:textColor="@color/widget_on_surface"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/widget_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="@string/widget_upgrade_to_use"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="11sp" />
+
+    </LinearLayout>
+
+</FrameLayout>

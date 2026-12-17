@@ -3,8 +3,8 @@
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_loading"
     android:configure="nl.hnogames.domoticz.widgets.WidgetConfigActivity"
-    android:minWidth="40dp"
-    android:minHeight="40dp"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
     android:minResizeWidth="40dp"
     android:minResizeHeight="40dp"
     android:maxResizeWidth="450dp"
@@ -14,6 +14,6 @@
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen|keyguard"
+    android:widgetCategory="home_screen"
     android:widgetFeatures="reconfigurable">
 </appwidget-provider>
