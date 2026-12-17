@@ -13,7 +13,7 @@ import nl.hnogames.domoticz.widgets.data.WidgetEntity;
  * Widget database using Room
  * Ensures data persistence across app updates
  */
-@Database(entities = {WidgetEntity.class}, version = 1, exportSchema = false)
+@Database(entities = {WidgetEntity.class}, version = 1, exportSchema = true)
 public abstract class WidgetDatabase extends RoomDatabase {
     private static final String DATABASE_NAME = "widgets.db";
     private static volatile WidgetDatabase INSTANCE;

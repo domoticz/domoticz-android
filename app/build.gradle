@@ -85,6 +85,11 @@ android {
 
     // Keys shared by all flavors (values are empty when the environment variables are not set)
     defaultConfig {
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments += ["room.schemaLocation": "$projectDir/schemas".toString()]
+            }
+        }
 
         resValue "string", "ADMOB_COMP_KEY", "$System.env.ADMOB_COMP_KEY"
         resValue "string", "ADMOB_APP_KEY", "$System.env.ADMOBAPPKEY"
