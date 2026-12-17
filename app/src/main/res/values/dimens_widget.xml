@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The widget icon is rendered once at this size; the largest icon in any bucket is 44dp -->
+    <dimen name="widget_icon_bitmap">48dp</dimen>
+</resources>

@@ -23,9 +23,6 @@ import java.util.Date
 object WidgetRenderer {
     private const val TAG = "WidgetRenderer"
 
-    /** The icon is rendered once at this size and the same Bitmap goes into every bucket (small Binder payload). */
-    private const val ICON_DP = 32
-
     /** Keeps the upsell PendingIntent apart from the open-app one of the same widget (extras do not count for equality). */
     private const val UPSELL_REQUEST_BASE = 0x40000000
 
@@ -153,7 +150,9 @@ object WidgetRenderer {
         // by every bucket of the responsive widget
         val iconBitmap = DeviceIconBinder.renderTinted(
             context, data.iconRes, palette.icon(data.isOn),
-            Math.round(ICON_DP * context.resources.displayMetrics.density)
+            // rendered once at the size of the largest icon (R.dimen.widget_icon_bitmap); the same Bitmap goes into every
+            // bucket (small Binder payload)
+            context.resources.getDimensionPixelSize(R.dimen.widget_icon_bitmap)
         )
         val draw = Draw(context, widgetId, device, entity.password, data, palette, iconBitmap, notice, footerText(context, state, entity))
 
