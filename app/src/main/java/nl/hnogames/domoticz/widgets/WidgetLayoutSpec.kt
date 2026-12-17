@@ -56,19 +56,20 @@ object WidgetLayoutSpec {
             WidgetBucket.SMALL, WidgetBucket.ROW -> WidgetNoticeMode.DOT
             else -> WidgetNoticeMode.LINE
         }
-        val blindRow = bucket == WidgetBucket.LARGE && kind == WidgetButtonKind.BLIND_STOP && !needsApp
+        val blindRow = (bucket == WidgetBucket.LARGE || bucket == WidgetBucket.PANEL || bucket == WidgetBucket.XL) && kind == WidgetButtonKind.BLIND_STOP && !needsApp
         return WidgetSpec(
             notice = notice,
             extrasMaxLines = when (bucket) {
                 WidgetBucket.SMALL, WidgetBucket.ROW -> 0
                 WidgetBucket.WIDE -> 3
-                WidgetBucket.TALL -> ALL_EXTRAS
+                WidgetBucket.TALL, WidgetBucket.NARROW -> ALL_EXTRAS
                 WidgetBucket.SQUARE -> 2
-                WidgetBucket.LARGE -> 4
+                WidgetBucket.LARGE, WidgetBucket.PANEL, WidgetBucket.XL -> 4
             },
-            extrasStacked = bucket == WidgetBucket.WIDE || bucket == WidgetBucket.TALL,
-            showLastUpdate = bucket == WidgetBucket.TALL || bucket == WidgetBucket.LARGE,
-            showLevelBar = bucket == WidgetBucket.LARGE && levelPercent != null,
+            extrasStacked = bucket != WidgetBucket.SQUARE && bucket != WidgetBucket.SMALL && bucket != WidgetBucket.ROW,
+            showLastUpdate = bucket != WidgetBucket.SMALL && bucket != WidgetBucket.ROW &&
+                bucket != WidgetBucket.WIDE && bucket != WidgetBucket.SQUARE,
+            showLevelBar = (bucket == WidgetBucket.LARGE || bucket == WidgetBucket.PANEL || bucket == WidgetBucket.XL) && levelPercent != null,
             controls = if (blindRow) WidgetControls.BLIND_ROW else WidgetControls.NONE
         )
     }
@@ -79,8 +80,8 @@ object WidgetLayoutSpec {
      */
     @JvmStatic
     fun emphasis(bucket: WidgetBucket): WidgetEmphasis = when (bucket) {
-        WidgetBucket.SMALL, WidgetBucket.TALL -> WidgetEmphasis(title = false, status = true)
+        WidgetBucket.SMALL, WidgetBucket.TALL, WidgetBucket.NARROW -> WidgetEmphasis(title = false, status = true)
         WidgetBucket.ROW, WidgetBucket.WIDE -> WidgetEmphasis(title = true, status = false)
-        WidgetBucket.SQUARE, WidgetBucket.LARGE -> WidgetEmphasis(title = true, status = true)
+        WidgetBucket.SQUARE, WidgetBucket.LARGE, WidgetBucket.PANEL, WidgetBucket.XL -> WidgetEmphasis(title = true, status = true)
     }
 }

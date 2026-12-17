@@ -6,6 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetLayoutSpecTest {
+    private val large = setOf(WidgetBucket.LARGE, WidgetBucket.PANEL, WidgetBucket.XL)
+
     private fun spec(
         bucket: WidgetBucket,
         kind: WidgetButtonKind = WidgetButtonKind.ON_OFF,
@@ -25,7 +27,7 @@ class WidgetLayoutSpecTest {
     @Test
     fun theBlindRowIsOnlyOnLargeForABlindThatCanBeSent() {
         for (bucket in WidgetBucket.values()) for (kind in WidgetButtonKind.values()) for (needsApp in listOf(false, true)) {
-            val expected = bucket == WidgetBucket.LARGE && kind == WidgetButtonKind.BLIND_STOP && !needsApp
+            val expected = bucket in large && kind == WidgetButtonKind.BLIND_STOP && !needsApp
             assertEquals("$bucket $kind $needsApp", expected, spec(bucket, kind, needsApp).showBlindRow)
         }
     }
@@ -40,7 +42,7 @@ class WidgetLayoutSpecTest {
 
     @Test
     fun noticeAndExtrasAreBothShownFromWideUp() {
-        for (bucket in listOf(WidgetBucket.WIDE, WidgetBucket.TALL, WidgetBucket.SQUARE, WidgetBucket.LARGE)) {
+        for (bucket in listOf(WidgetBucket.WIDE, WidgetBucket.TALL, WidgetBucket.SQUARE, WidgetBucket.LARGE, WidgetBucket.NARROW, WidgetBucket.PANEL, WidgetBucket.XL)) {
             val s = spec(bucket)
             assertEquals(bucket.name, WidgetNoticeMode.LINE, s.notice)
             assertTrue(bucket.name, s.extrasMaxLines > 0)
@@ -63,14 +65,14 @@ class WidgetLayoutSpecTest {
     @Test
     fun lastUpdateOnTallAndLargeOnly() {
         for (bucket in WidgetBucket.values()) {
-            assertEquals(bucket.name, bucket == WidgetBucket.TALL || bucket == WidgetBucket.LARGE, spec(bucket).showLastUpdate)
+            assertEquals(bucket.name, bucket in large || bucket == WidgetBucket.TALL || bucket == WidgetBucket.NARROW, spec(bucket).showLastUpdate)
         }
     }
 
     @Test
     fun theLevelBarIsOnLargeWhenThereIsALevel() {
         for (bucket in WidgetBucket.values()) {
-            assertEquals(bucket.name, bucket == WidgetBucket.LARGE, spec(bucket, level = 40).showLevelBar)
+            assertEquals(bucket.name, bucket in large, spec(bucket, level = 40).showLevelBar)
             assertFalse(bucket.name, spec(bucket, level = null).showLevelBar)
         }
         assertTrue(spec(WidgetBucket.LARGE, level = 0).showLevelBar)

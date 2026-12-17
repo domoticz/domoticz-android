@@ -120,9 +120,9 @@ object WidgetRenderer {
         WidgetBucket.SMALL -> R.layout.widget_small
         WidgetBucket.ROW -> R.layout.widget_row
         WidgetBucket.WIDE -> R.layout.widget_wide
-        WidgetBucket.TALL -> R.layout.widget_tall
+        WidgetBucket.TALL, WidgetBucket.NARROW -> R.layout.widget_tall
         WidgetBucket.SQUARE -> R.layout.widget_square
-        WidgetBucket.LARGE -> R.layout.widget_large
+        WidgetBucket.LARGE, WidgetBucket.PANEL, WidgetBucket.XL -> R.layout.widget_large
     }
 
     /** Everything that is the same in every bucket of one widget, computed once. */

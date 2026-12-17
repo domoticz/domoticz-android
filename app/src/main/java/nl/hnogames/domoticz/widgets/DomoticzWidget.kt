@@ -5,7 +5,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.util.Log
 import nl.hnogames.domoticz.widgets.data.WidgetStore
 import java.util.concurrent.atomic.AtomicBoolean
@@ -63,6 +65,15 @@ class DomoticzWidget : AppWidgetProvider() {
         context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        Log.d(
+            "DomoticzWidget",
+            "Options of widget $appWidgetId: sizes=" + (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                newOptions.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java) else null) +
+                " min=${newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)}x" +
+                "${newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)}" +
+                " max=${newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)}x" +
+                "${newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)}"
+        )
         // only the layout changes: the cache is enough
         val pending = goAsync()
         WidgetRefresher.redraw(context, intArrayOf(appWidgetId), finisher(pending))

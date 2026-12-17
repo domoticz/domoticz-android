@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.widgets
 
 /** The size classes a widget is laid out for; [WidgetResponsive] maps the space the launcher gives to one of them. */
-enum class WidgetBucket { SMALL, ROW, WIDE, TALL, SQUARE, LARGE }
+enum class WidgetBucket { SMALL, NARROW, ROW, WIDE, SQUARE, TALL, PANEL, LARGE, XL }
 
 /**
  * The size map of the responsive widget (`RemoteViews(Map<SizeF, RemoteViews>)` on Android 12+, and the portrait and
@@ -16,14 +16,17 @@ object WidgetResponsive {
     /** The launcher treats an entry as fitting when it is at most this much (dp) larger than the space. */
     const val FIT_TOLERANCE_DP = 0.5f
 
+    /** A full grid of width classes {40, 100, 230} and height classes {40, 140, 270, 380}: one entry per bucket. */
     private val entries = listOf(
         Entry(WidgetBucket.SMALL, 40f, 40f),
-        Entry(WidgetBucket.ROW, 110f, 40f),
-        Entry(WidgetBucket.WIDE, 200f, 40f),
-        Entry(WidgetBucket.TALL, 40f, 130f),
-        Entry(WidgetBucket.TALL, 110f, 220f),
-        Entry(WidgetBucket.SQUARE, 110f, 110f),
-        Entry(WidgetBucket.LARGE, 180f, 180f)
+        Entry(WidgetBucket.NARROW, 40f, 140f),
+        Entry(WidgetBucket.ROW, 100f, 40f),
+        Entry(WidgetBucket.WIDE, 230f, 40f),
+        Entry(WidgetBucket.SQUARE, 100f, 140f),
+        Entry(WidgetBucket.TALL, 100f, 270f),
+        Entry(WidgetBucket.PANEL, 230f, 140f),
+        Entry(WidgetBucket.LARGE, 230f, 270f),
+        Entry(WidgetBucket.XL, 230f, 380f)
     )
 
     private val smallest = entries.first()
