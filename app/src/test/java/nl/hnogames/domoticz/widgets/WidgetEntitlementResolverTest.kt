@@ -79,4 +79,25 @@ class WidgetEntitlementResolverTest {
         r.resolve { results.add(it) }
         assertEquals(listOf(WidgetPremium.UNKNOWN), results)
     }
+
+    @Test
+    fun paidFlavourIsPremiumImmediatelyWithoutRevenueCat() {
+        val paid = WidgetEntitlementResolver(
+            isPremium = WidgetEntitlementResolver.premiumCheck(paidFlavour = true) { false },
+            configured = { configured },
+            fetch = { _, _ -> fetches++ },
+            schedule = { _, _ -> fetches++ }
+        )
+        paid.resolve { results.add(it) }
+        assertEquals(listOf(WidgetPremium.PREMIUM), results)
+        assertEquals(0, fetches)
+    }
+
+    @Test
+    fun freeFlavourStillFollowsRepository() {
+        val check = WidgetEntitlementResolver.premiumCheck(paidFlavour = false) { premium }
+        assertEquals(false, check())
+        premium = true
+        assertEquals(true, check())
+    }
 }

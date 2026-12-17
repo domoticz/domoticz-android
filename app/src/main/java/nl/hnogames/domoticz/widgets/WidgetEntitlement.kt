@@ -7,6 +7,7 @@ import com.revenuecat.purchases.CustomerInfo
 import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.PurchasesError
 import com.revenuecat.purchases.interfaces.ReceiveCustomerInfoCallback
+import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.billing.EntitlementRepository
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -30,6 +31,13 @@ class WidgetEntitlementResolver(
     private val schedule: (delayMs: Long, task: Runnable) -> Unit,
     private val timeoutMs: Long = WidgetEntitlement.TIMEOUT_MS
 ) {
+    companion object {
+        /** The paid flavour is premium by build, so it never waits on RevenueCat (offline paid users keep their widgets). */
+        @JvmStatic
+        fun premiumCheck(paidFlavour: Boolean, repository: () -> Boolean): () -> Boolean =
+            { paidFlavour || repository() }
+    }
+
     fun resolve(callback: WidgetPremiumCallback) {
         if (isPremium()) {
             callback.onResolved(WidgetPremium.PREMIUM)
@@ -64,7 +72,7 @@ object WidgetEntitlement {
     private val main = Handler(Looper.getMainLooper())
 
     private val resolver = WidgetEntitlementResolver(
-        isPremium = { EntitlementRepository.isPremium() },
+        isPremium = WidgetEntitlementResolver.premiumCheck(paidFlavour = !BuildConfig.NEW_VERSION) { EntitlementRepository.isPremium() },
         configured = { Purchases.isConfigured },
         fetch = { onSuccess, onError ->
             Purchases.sharedInstance.getCustomerInfo(object : ReceiveCustomerInfoCallback {
