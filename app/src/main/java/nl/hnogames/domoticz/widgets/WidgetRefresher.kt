@@ -10,6 +10,7 @@ import nl.hnogames.domoticz.widgets.data.WidgetEntity
 import nl.hnogames.domoticz.widgets.data.WidgetStore
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.SceneInfo
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver
 import java.util.ArrayList
@@ -117,6 +118,68 @@ object WidgetRefresher {
         main.postDelayed({ jobs.forEach { it.fail(WidgetErrors.TIMEOUT) } }, left)
     }
 
+    /**
+     * One device or scene fetch on [server]; [success] gets the raw cache JSON, [failure] a [WidgetErrors] code. Exactly
+     * one of them is called, unless the server never answers (callers bound that themselves). Main thread.
+     */
+    internal fun fetchJson(
+        app: Context, isScene: Boolean, idx: Int, server: ServerInfo,
+        success: (String) -> Unit, failure: (Int) -> Unit
+    ) {
+        try {
+            val domoticz = WidgetDomoticz.forServer(app, server)
+            if (isScene) {
+                domoticz.getScene(object : ScenesReceiver {
+                    override fun onReceiveScenes(scenes: ArrayList<SceneInfo>?) {}
+
+                    override fun onReceiveScene(scene: SceneInfo?) {
+                        val json = scene?.let { WidgetCache.cacheJson(it) }
+                        if (json != null) success(json) else failure(WidgetErrors.NO_DATA)
+                    }
+
+                    override fun onError(error: Exception?) = failure(WidgetErrors.NETWORK)
+                }, idx)
+            } else {
+                domoticz.getDevice(object : DevicesReceiver {
+                    override fun onReceiveDevices(devices: ArrayList<DevicesInfo>?) {}
+
+                    override fun onReceiveDevice(device: DevicesInfo?) {
+                        val json = device?.let { WidgetCache.cacheJson(it) }
+                        if (json != null) success(json) else failure(WidgetErrors.NO_DATA)
+                    }
+
+                    override fun onError(error: Exception?) = failure(WidgetErrors.NETWORK)
+                }, idx, false)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Fetch for widget idx $idx failed to start", e)
+            failure(WidgetErrors.UNKNOWN)
+        }
+    }
+
+    /**
+     * Draws [device] (the optimistic next state, or the cached one with a [notice] after a failed command) on the
+     * content screen of [widgetId], whatever the cache says. Store thread.
+     */
+    internal fun drawDevice(app: Context, widgetId: Int, device: DevicesInfo, notice: String?) {
+        try {
+            val entity = WidgetStore.dao(app).getWidget(widgetId) ?: return
+            val awm = AppWidgetManager.getInstance(app)
+            val state = WidgetScreens.decide(
+                configPresent = true, serverResolvable = true, cacheJson = entity.cacheJson,
+                cachedAt = entity.cachedAt, lastAttemptAt = entity.lastAttemptAt,
+                lastErrorCode = entity.lastErrorCode, now = System.currentTimeMillis()
+            )
+            awm.updateAppWidget(widgetId, WidgetRenderer.render(app, awm, widgetId, entity, state, device, notice))
+        } catch (e: Exception) {
+            Log.e(TAG, "Drawing widget $widgetId failed", e)
+        }
+    }
+
+    /** Redraws from the store with the current gate action (store thread). */
+    internal fun drawStored(app: Context, widgetId: Int, action: WidgetGateAction) =
+        drawFromStore(app, widgetId, WidgetDomoticz.snapshot(app), action)
+
     private fun drawFromStore(app: Context, widgetId: Int, snapshot: WidgetDomoticz.Snapshot, action: WidgetGateAction) {
         val entity = WidgetStore.dao(app).getWidget(widgetId)
         draw(app, widgetId, entity, entity?.let { snapshot.resolve(it.serverId, it.serverName) }, action)
@@ -153,35 +216,7 @@ object WidgetRefresher {
 
         /** Main thread. */
         fun start() {
-            try {
-                val domoticz = WidgetDomoticz.forServer(app, resolution.server!!)
-                if (entity.isScene) {
-                    domoticz.getScene(object : ScenesReceiver {
-                        override fun onReceiveScenes(scenes: ArrayList<SceneInfo>?) {}
-
-                        override fun onReceiveScene(scene: SceneInfo?) {
-                            val json = scene?.let { WidgetCache.cacheJson(it) }
-                            if (json != null) succeed(json) else fail(WidgetErrors.NO_DATA)
-                        }
-
-                        override fun onError(error: Exception?) = fail(WidgetErrors.NETWORK)
-                    }, entity.entityIdx)
-                } else {
-                    domoticz.getDevice(object : DevicesReceiver {
-                        override fun onReceiveDevices(devices: ArrayList<DevicesInfo>?) {}
-
-                        override fun onReceiveDevice(device: DevicesInfo?) {
-                            val json = device?.let { WidgetCache.cacheJson(it) }
-                            if (json != null) succeed(json) else fail(WidgetErrors.NO_DATA)
-                        }
-
-                        override fun onError(error: Exception?) = fail(WidgetErrors.NETWORK)
-                    }, entity.entityIdx, false)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Fetch for widget ${entity.widgetId} failed to start", e)
-                fail(WidgetErrors.UNKNOWN)
-            }
+            fetchJson(app, entity.isScene, entity.entityIdx, resolution.server!!, ::succeed, ::fail)
         }
 
         fun succeed(json: String) {

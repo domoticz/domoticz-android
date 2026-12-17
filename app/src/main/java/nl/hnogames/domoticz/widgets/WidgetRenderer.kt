@@ -30,14 +30,15 @@ object WidgetRenderer {
         widgetId: Int,
         entity: WidgetEntity?,
         state: WidgetState,
-        device: DevicesInfo?
+        device: DevicesInfo?,
+        notice: String? = null
     ): RemoteViews = when (state.screen) {
         WidgetScreen.UPSELL -> upsell(context, widgetId)
         WidgetScreen.CONFIGURE -> configure(context, widgetId)
         WidgetScreen.SERVER_MISSING -> placeholder(context, widgetId, entity, context.getString(R.string.widget_server_missing))
         WidgetScreen.WAITING -> placeholder(context, widgetId, entity, context.getString(R.string.widget_loading))
         WidgetScreen.CONTENT ->
-            if (device != null && entity != null) content(context, appWidgetManager, widgetId, entity, state, device)
+            if (device != null && entity != null) content(context, appWidgetManager, widgetId, entity, state, device, notice)
             else placeholder(context, widgetId, entity, context.getString(R.string.widget_no_data))
     }
 
@@ -102,7 +103,8 @@ object WidgetRenderer {
         widgetId: Int,
         entity: WidgetEntity,
         state: WidgetState,
-        device: DevicesInfo
+        device: DevicesInfo,
+        notice: String?
     ): RemoteViews {
         val options = appWidgetManager.getAppWidgetOptions(widgetId)
         val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
@@ -132,7 +134,7 @@ object WidgetRenderer {
         else views.setImageViewResource(R.id.widget_icon, R.mipmap.ic_launcher)
 
         val footer = footerText(context, state, entity)
-        val extra = listOfNotNull(data.extra, footer).joinToString(" • ")
+        val extra = listOfNotNull(notice, data.extra, footer).joinToString(" • ")
         if (extra.isNotEmpty()) {
             views.setTextViewText(R.id.widget_extra_info, extra)
             views.setViewVisibility(R.id.widget_extra_info, View.VISIBLE)
@@ -146,7 +148,7 @@ object WidgetRenderer {
             views.setViewVisibility(R.id.widget_last_update, View.GONE)
         }
 
-        bindButtons(context, views, widgetId, device)
+        bindButtons(context, views, widgetId, device, entity.password)
 
         // Container always opens app
         views.setOnClickPendingIntent(R.id.widget_container, openApp(context, widgetId))
@@ -174,9 +176,15 @@ object WidgetRenderer {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    private fun bindButtons(context: Context, views: RemoteViews, widgetId: Int, device: DevicesInfo) {
+    private fun bindButtons(context: Context, views: RemoteViews, widgetId: Int, device: DevicesInfo, password: String?) {
         // Hide all buttons by default
         views.setViewVisibility(R.id.widget_toggle_button, View.GONE)
+        // protected and no stored passcode: nothing can be sent from here, so the icon opens the app (decided now,
+        // because the receiver cannot start an activity from the background)
+        if (WidgetActions.needsApp(device, password)) {
+            views.setOnClickPendingIntent(R.id.widget_icon, openApp(context, widgetId))
+            return
+        }
         when (WidgetActions.buttonKind(device)) {
             WidgetButtonKind.SINGLE, WidgetButtonKind.ON_OFF ->
                 // the icon is the toggle

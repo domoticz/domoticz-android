@@ -6,6 +6,21 @@ import nl.hnogames.domoticzapi.DomoticzValues
 /** What a widget tap sends: the Domoticz set-URL kind and the action value (see [DomoticzValues.Json.Url.Set]). */
 data class WidgetCommand(val jsonUrl: Int, val jsonAction: Int)
 
+/** The next on/off position a command leads to, drawn at once while the command is on its way. */
+data class WidgetOptimistic(val isOn: Boolean)
+
+/** What a tap on the toggle does, decided from the cached device (see [WidgetActions.tapPlan]). */
+enum class WidgetTapPlan {
+    /** Protected and no stored password: the tap opens the app, nothing is sent. */
+    OPEN_APP,
+
+    /** The cache is too old to decide the direction from: fetch the device first. */
+    FETCH_FIRST,
+
+    /** Plan from the cache and send. */
+    SEND_FROM_CACHE
+}
+
 /** Which buttons a device widget offers; the icon itself toggles for every kind except [NONE]. */
 enum class WidgetButtonKind {
     /** Not toggleable: the icon opens the app. */
@@ -129,4 +144,52 @@ object WidgetActions {
     @JvmStatic
     fun stopCommand(): WidgetCommand =
         WidgetCommand(DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Blind.Action.STOP)
+
+    /**
+     * The position [command] leads to, or null when it does not change one (stop, or an action this widget never
+     * sends). Mirrors [toggleCommand]: the inverted door lock is "on" (locked) after OFF, blinds are on when open.
+     */
+    @JvmStatic
+    fun optimistic(device: DevicesInfo, command: WidgetCommand): WidgetOptimistic? {
+        val action = command.jsonAction
+        if (command.jsonUrl == DomoticzValues.Json.Url.Set.SCENES) {
+            return when (action) {
+                DomoticzValues.Scene.Action.ON -> WidgetOptimistic(true)
+                DomoticzValues.Scene.Action.OFF -> WidgetOptimistic(false)
+                else -> null
+            }
+        }
+        if (command.jsonUrl != DomoticzValues.Json.Url.Set.SWITCHES) return null
+        val inverted = device.switchTypeVal == DomoticzValues.Device.Type.Value.DOORLOCKINVERTED
+        return when (action) {
+            DomoticzValues.Device.Switch.Action.ON -> WidgetOptimistic(!inverted)
+            DomoticzValues.Device.Switch.Action.OFF -> WidgetOptimistic(inverted)
+            DomoticzValues.Device.Blind.Action.OPEN -> WidgetOptimistic(true)
+            DomoticzValues.Device.Blind.Action.CLOSE -> WidgetOptimistic(false)
+            else -> null // STOP: the blind stops wherever it is
+        }
+    }
+
+    /** [device] with the optimistic position applied (status text and data too); the same instance. */
+    @JvmStatic
+    fun applyOptimistic(device: DevicesInfo, command: WidgetCommand): DevicesInfo {
+        optimistic(device, command)?.let { device.setSwitchedOn(it.isOn) }
+        return device
+    }
+
+    /** A protected device needs a passcode with every command; without a stored one only the app can ask for it. */
+    @JvmStatic
+    fun needsApp(device: DevicesInfo, password: String?): Boolean =
+        device.isProtected && password.isNullOrEmpty()
+
+    /**
+     * What a tap does. The direction of a toggle comes from the cached state, so a cache older than
+     * [WidgetScreens.STALE_AFTER_MS] is fetched again first (the caller falls back to the cache if that fails).
+     */
+    @JvmStatic
+    fun tapPlan(device: DevicesInfo, password: String?, cachedAt: Long, now: Long): WidgetTapPlan = when {
+        needsApp(device, password) -> WidgetTapPlan.OPEN_APP
+        WidgetScreens.isOld(cachedAt, now) -> WidgetTapPlan.FETCH_FIRST
+        else -> WidgetTapPlan.SEND_FROM_CACHE
+    }
 }

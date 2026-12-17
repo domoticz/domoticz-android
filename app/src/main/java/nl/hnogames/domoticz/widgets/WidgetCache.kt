@@ -40,4 +40,18 @@ object WidgetCache {
         device.typeImg = scene.type?.lowercase() ?: "scene"
         return device
     }
+
+    /**
+     * [cacheJson] with the position a command just set: Status always, Data only where the row has one. Used when the
+     * command went through but the confirming fetch failed, so the cache does not go back to the old position.
+     */
+    @JvmStatic
+    fun withPosition(cacheJson: String, status: String?, data: String?): String = try {
+        val row = JSONObject(cacheJson)
+        if (status != null) row.put("Status", status)
+        if (data != null && row.has("Data")) row.put("Data", data)
+        row.toString()
+    } catch (e: Exception) {
+        cacheJson
+    }
 }
