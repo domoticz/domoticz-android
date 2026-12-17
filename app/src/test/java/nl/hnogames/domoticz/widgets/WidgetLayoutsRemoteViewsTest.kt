@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.widgets
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
@@ -31,7 +32,7 @@ class WidgetLayoutsRemoteViewsTest {
         val attrs = e.attributes
         for (i in 0 until attrs.length) {
             val a = attrs.item(i)
-            if (a.nodeValue.startsWith("?attr") || a.nodeValue.startsWith("?android:attr")) {
+            if (a.nodeValue.startsWith("?")) {
                 problems += "$file: ${a.nodeName}=${a.nodeValue} uses a theme attribute"
             }
             if (a.nodeName == "android:tint" || a.nodeName == "app:tint") {
@@ -45,10 +46,16 @@ class WidgetLayoutsRemoteViewsTest {
         }
     }
 
+    private val layouts = listOf("tiny", "compact", "medium", "standard", "detailed")
+
+    private fun layoutText(name: String) = File(layoutDir(), "widget_$name.xml").readText()
+
+    private fun hasId(name: String, id: String) = layoutText(name).contains("android:id=\"@+id/$id\"")
+
     @Test
-    fun theRemoteViewsLayoutsAreFound() {
+    fun theFiveLayoutsAndThePreviewAreFound() {
         val names = remoteLayouts().map { it.name }
-        assertTrue(names.toString(), names.containsAll(listOf("widget_square.xml", "widget_tall.xml", "widget_preview.xml")))
+        assertTrue(names.toString(), names.containsAll(layouts.map { "widget_$it.xml" } + "widget_preview.xml"))
     }
 
     @Test
@@ -61,35 +68,26 @@ class WidgetLayoutsRemoteViewsTest {
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
-    private fun layoutText(bucket: WidgetBucket) = File(layoutDir(), "widget_${bucket.name.lowercase()}.xml").readText()
-
     @Test
-    fun everyBucketLayoutHasTheViewItsNoticeModeNeeds() {
-        for (bucket in WidgetBucket.values()) {
-            val text = layoutText(bucket)
-            val needed = if (WidgetLayoutSpec.spec(bucket, WidgetButtonKind.ON_OFF, false).notice == WidgetNoticeMode.DOT) {
-                "@+id/widget_notice_dot"
-            } else "@+id/widget_notice"
-            assertTrue("${bucket.name} has no $needed", text.contains("android:id=\"$needed\""))
+    fun everyLayoutHasTheViewsTheRendererBinds() {
+        for (name in layouts) {
+            for (id in listOf("widget_container", "widget_icon", "widget_title", "widget_status", "widget_toggle_button")) {
+                assertTrue("$name has no $id", hasId(name, id))
+            }
         }
     }
 
     @Test
-    fun theNoticeLineIsOneLineWhereHeightIsShort() {
-        for (bucket in listOf(WidgetBucket.SQUARE, WidgetBucket.TALL, WidgetBucket.PANEL, WidgetBucket.LARGE)) {
-            val text = layoutText(bucket)
-            val notice = text.substring(text.indexOf("@+id/widget_notice\""))
-            val tag = notice.substring(0, notice.indexOf("/>"))
-            assertTrue("${bucket.name} notice: $tag", tag.contains("android:maxLines=\"1\""))
+    fun theLastUpdateIsOnlyInTheDetailedLayout() {
+        for (name in layouts) {
+            assertEquals("$name: widget_last_update", name == "detailed", hasId(name, "widget_last_update"))
         }
     }
 
     @Test
-    fun theWideExtrasHaveAMaxWidthSoTheTitleKeepsItsColumn() {
-        val text = layoutText(WidgetBucket.WIDE)
-        val extras = text.substring(text.indexOf("@+id/widget_extra_info\""))
-        val tag = extras.substring(0, extras.indexOf("/>"))
-        assertTrue(tag, tag.contains("android:maxWidth="))
-        assertTrue(tag, tag.contains("android:maxLines=\"1\""))
+    fun theExtrasAreInMediumStandardAndDetailed() {
+        for (name in layouts) {
+            assertEquals("$name: widget_extra_info", name in listOf("medium", "standard", "detailed"), hasId(name, "widget_extra_info"))
+        }
     }
 }
