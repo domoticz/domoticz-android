@@ -19,8 +19,9 @@ class WidgetLayoutSpecTest {
         bucket: WidgetBucket,
         kind: WidgetButtonKind = WidgetButtonKind.ON_OFF,
         needsApp: Boolean = false,
-        level: Int? = null
-    ) = WidgetLayoutSpec.spec(bucket, kind, needsApp, level)
+        level: Int? = null,
+        hasNotice: Boolean = false
+    ) = WidgetLayoutSpec.spec(bucket, kind, needsApp, level, hasNotice)
 
     @Test
     fun noBucketHasATogglePill() {
@@ -69,6 +70,18 @@ class WidgetLayoutSpecTest {
         assertEquals(4, spec(PANEL).extrasMaxLines)
         assertEquals(6, spec(LARGE).extrasMaxLines)
         assertEquals(WidgetLayoutSpec.ALL_EXTRAS, spec(XL).extrasMaxLines)
+    }
+
+    @Test
+    fun squareDropsTheExtrasWhenTheNoticeIsShown() {
+        assertEquals(1, spec(SQUARE).extrasMaxLines)
+        assertEquals(1, spec(SQUARE, hasNotice = false).extrasMaxLines)
+        assertEquals(0, spec(SQUARE, hasNotice = true).extrasMaxLines)
+        // every other bucket keeps its extras next to the notice
+        for (bucket in WidgetBucket.values()) if (bucket != SQUARE) {
+            assertEquals(bucket.name, spec(bucket).extrasMaxLines, spec(bucket, hasNotice = true).extrasMaxLines)
+        }
+        assertTrue(WidgetLayoutSpec.splitColumns(listOf("a"), spec(SQUARE, hasNotice = true).extrasMaxLines, 1)[0].isEmpty())
     }
 
     @Test

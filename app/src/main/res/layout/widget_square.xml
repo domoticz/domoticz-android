@@ -20,7 +20,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:padding="8dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -81,25 +81,25 @@
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:textColor="@color/widget_on_surface"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
         <TextView
             android:id="@+id/widget_extra_info"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif"
             android:maxLines="1"
             android:textColor="@color/widget_on_surface_variant"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
         <TextView
             android:id="@+id/widget_notice"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif"
-            android:maxLines="2"
+            android:maxLines="1"
             android:textColor="@color/widget_warning"
             android:textSize="11sp"
             android:visibility="gone" />
@@ -108,7 +108,7 @@
             style="@android:style/Widget.ProgressBar.Horizontal"
             android:layout_width="match_parent"
             android:layout_height="4dp"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="3dp"
             android:indeterminate="false"
             android:max="100"
             android:progress="0"

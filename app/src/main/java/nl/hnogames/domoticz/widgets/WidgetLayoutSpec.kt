@@ -55,11 +55,19 @@ object WidgetLayoutSpec {
 
     /**
      * The spec of [bucket] for a device of [kind]. [needsApp]: the device is protected and has no stored passcode, so
-     * nothing can be sent from the widget. [levelPercent] is [WidgetContent.levelPercent].
+     * nothing can be sent from the widget. [levelPercent] is [WidgetContent.levelPercent]. [hasNotice]: a notice line
+     * is shown (a bucket with [WidgetNoticeMode.LINE]); SQUARE has no height for it next to the extras, so there the
+     * notice wins and the extras are dropped.
      */
     @JvmStatic
     @JvmOverloads
-    fun spec(bucket: WidgetBucket, kind: WidgetButtonKind, needsApp: Boolean, levelPercent: Int? = null): WidgetSpec {
+    fun spec(
+        bucket: WidgetBucket,
+        kind: WidgetButtonKind,
+        needsApp: Boolean,
+        levelPercent: Int? = null,
+        hasNotice: Boolean = false
+    ): WidgetSpec {
         val notice = when (bucket) {
             WidgetBucket.SMALL, WidgetBucket.NARROW, WidgetBucket.ROW -> WidgetNoticeMode.DOT
             else -> WidgetNoticeMode.LINE
@@ -79,7 +87,7 @@ object WidgetLayoutSpec {
             extrasMaxLines = when (bucket) {
                 WidgetBucket.SMALL, WidgetBucket.ROW -> 0
                 WidgetBucket.NARROW, WidgetBucket.WIDE -> 2
-                WidgetBucket.SQUARE -> 1
+                WidgetBucket.SQUARE -> if (hasNotice) 0 else 1
                 WidgetBucket.TALL, WidgetBucket.PANEL -> 4
                 WidgetBucket.LARGE -> 6
                 WidgetBucket.XL -> ALL_EXTRAS

@@ -210,10 +210,9 @@ object WidgetRenderer {
         // protected and no stored passcode: nothing can be sent from here, so the icon opens the app (decided now,
         // because the receiver cannot start an activity from the background)
         val needsApp = WidgetActions.needsApp(draw.device, draw.password)
-        val spec = WidgetLayoutSpec.spec(layout, kind, needsApp, data.levelPercent)
-
         // the notice (stale, offline, command) and the extras are separate views: one never replaces the other
         val warning = listOfNotNull(draw.notice, draw.footer).joinToString(" • ").ifEmpty { null }
+        val spec = WidgetLayoutSpec.spec(layout, kind, needsApp, data.levelPercent, hasNotice = warning != null)
         val isDot = spec.notice == WidgetNoticeMode.DOT
         setLine(views, R.id.widget_notice, if (isDot) null else warning)
         views.setViewVisibility(R.id.widget_notice_dot, if (isDot && warning != null) View.VISIBLE else View.GONE)
