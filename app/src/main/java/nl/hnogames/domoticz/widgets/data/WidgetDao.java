@@ -27,4 +27,16 @@ public interface WidgetDao {
 
     @Query("UPDATE widgets SET lastUpdate = :timestamp WHERE widgetId = :widgetId")
     void updateTimestamp(int widgetId, long timestamp);
+
+    @Query("SELECT * FROM widgets")
+    List<WidgetEntity> getAll();
+
+    @Query("UPDATE widgets SET cacheJson = :cacheJson, cachedAt = :cachedAt WHERE widgetId = :widgetId")
+    void updateCache(int widgetId, String cacheJson, long cachedAt);
+
+    @Query("UPDATE widgets SET lastAttemptAt = :lastAttemptAt, lastErrorCode = :lastErrorCode WHERE widgetId = :widgetId")
+    void markAttempt(int widgetId, long lastAttemptAt, int lastErrorCode);
+
+    @Query("UPDATE widgets SET serverId = :serverId, serverName = :serverName WHERE widgetId = :widgetId")
+    void pinServer(int widgetId, String serverId, String serverName);
 }

@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.widgets.data;
 
+import androidx.annotation.NonNull;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
@@ -22,6 +24,27 @@ public class WidgetEntity {
     public long lastUpdate;
     public String password;
     public String customValue;
+
+    /** Server this widget is pinned to; null means the active server. */
+    public String serverId;
+    public String serverName;
+
+    /** Widget kind, 'device' for now (reserved for later 'graph' widgets). */
+    @NonNull
+    @ColumnInfo(defaultValue = "'device'")
+    public String kind = "device";
+
+    /** Last successfully fetched JSON, shown while offline. */
+    public String cacheJson;
+
+    @ColumnInfo(defaultValue = "0")
+    public long cachedAt;
+
+    @ColumnInfo(defaultValue = "0")
+    public long lastAttemptAt;
+
+    @ColumnInfo(defaultValue = "0")
+    public int lastErrorCode;
 
     @Ignore
     public WidgetEntity(int widgetId, int entityIdx, String entityName, String entityType,
