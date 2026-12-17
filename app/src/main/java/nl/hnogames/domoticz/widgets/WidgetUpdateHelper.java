@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.widgets;
 
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.util.Log;
 
@@ -15,6 +17,31 @@ public class WidgetUpdateHelper {
      */
     public static void requestImmediateReload(Context context) {
         Log.d(TAG, "Requesting immediate widget reload");
+        redrawFromCache(context);
         WidgetScheduler.refreshNow(context, true);
+    }
+
+    /**
+     * Same, for callers that run often (the app coming to the front, a finished config load): the 60 s debounce applies
+     * to the fetch, so only a widget that has not been tried for a minute is fetched again.
+     */
+    public static void requestReload(Context context) {
+        Log.d(TAG, "Requesting widget reload");
+        redrawFromCache(context);
+        WidgetScheduler.refreshNow(context, false);
+    }
+
+    /**
+     * Draws the widgets from the cache at once, so a new state (a purchase, another server) shows without waiting for
+     * the worker, which needs a network. Nothing happens when no widget is placed.
+     */
+    private static void redrawFromCache(Context context) {
+        try {
+            Context app = context.getApplicationContext();
+            int[] ids = AppWidgetManager.getInstance(app).getAppWidgetIds(new ComponentName(app, DomoticzWidget.class));
+            if (ids.length > 0) WidgetRefresher.redraw(app, ids, null, null);
+        } catch (Exception e) {
+            Log.w(TAG, "Redrawing the widgets from the cache failed", e);
+        }
     }
 }

@@ -70,4 +70,19 @@ class RefreshPolicyTest {
         batch.finish()
         assertTrue(batch.isFinished())
     }
+
+    @Test fun throwingCallbackIsReportedOnce() {
+        val reported = ArrayList<Exception>()
+        val batch = RefreshBatch(Runnable { throw IllegalStateException("boom") }) { reported.add(it) }
+        batch.finish()
+        batch.finish()
+        assertEquals(1, reported.size)
+        assertEquals("boom", reported[0].message)
+    }
+
+    @Test fun failingLoggerDoesNotEscape() {
+        val batch = RefreshBatch(Runnable { throw IllegalStateException("boom") }) { throw IllegalStateException("log") }
+        batch.finish()
+        assertTrue(batch.isFinished())
+    }
 }

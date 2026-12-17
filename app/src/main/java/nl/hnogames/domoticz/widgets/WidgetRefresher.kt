@@ -77,7 +77,7 @@ object WidgetRefresher {
         fetchTimeoutMs: Long, totalTimeoutMs: Long, onFinished: Runnable?
     ) {
         val app = context.applicationContext
-        val batch = RefreshBatch(onFinished)
+        val batch = RefreshBatch(onFinished) { Log.e(TAG, "onFinished callback failed", it) }
         val start = SystemClock.elapsedRealtime()
         main.postDelayed({ batch.finish() }, totalTimeoutMs)
         WidgetEntitlement.resolve { status ->

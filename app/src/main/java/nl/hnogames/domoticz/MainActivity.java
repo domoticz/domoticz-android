@@ -809,7 +809,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
         // Ensure widgets reflect the newly loaded server/config selection and latest state
         try {
-            WidgetUpdateHelper.requestImmediateReload(this);
+            WidgetUpdateHelper.requestReload(this);
         } catch (Exception e) {
             Log.w(TAG, "Failed requesting widget reload in FinishedGettingConfig", e);
         }
@@ -1536,7 +1536,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.
-        nl.hnogames.domoticz.widgets.WidgetUpdateHelper.requestImmediateReload(this);
+        nl.hnogames.domoticz.widgets.WidgetUpdateHelper.requestReload(this);
     }
 
     @Override
