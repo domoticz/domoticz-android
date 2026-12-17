@@ -60,4 +60,36 @@ class WidgetLayoutsRemoteViewsTest {
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
+
+    private fun layoutText(bucket: WidgetBucket) = File(layoutDir(), "widget_${bucket.name.lowercase()}.xml").readText()
+
+    @Test
+    fun everyBucketLayoutHasTheViewItsNoticeModeNeeds() {
+        for (bucket in WidgetBucket.values()) {
+            val text = layoutText(bucket)
+            val needed = if (WidgetLayoutSpec.spec(bucket, WidgetButtonKind.ON_OFF, false).notice == WidgetNoticeMode.DOT) {
+                "@+id/widget_notice_dot"
+            } else "@+id/widget_notice"
+            assertTrue("${bucket.name} has no $needed", text.contains("android:id=\"$needed\""))
+        }
+    }
+
+    @Test
+    fun theNoticeLineIsOneLineWhereHeightIsShort() {
+        for (bucket in listOf(WidgetBucket.SQUARE, WidgetBucket.TALL, WidgetBucket.PANEL, WidgetBucket.LARGE)) {
+            val text = layoutText(bucket)
+            val notice = text.substring(text.indexOf("@+id/widget_notice\""))
+            val tag = notice.substring(0, notice.indexOf("/>"))
+            assertTrue("${bucket.name} notice: $tag", tag.contains("android:maxLines=\"1\""))
+        }
+    }
+
+    @Test
+    fun theWideExtrasHaveAMaxWidthSoTheTitleKeepsItsColumn() {
+        val text = layoutText(WidgetBucket.WIDE)
+        val extras = text.substring(text.indexOf("@+id/widget_extra_info\""))
+        val tag = extras.substring(0, extras.indexOf("/>"))
+        assertTrue(tag, tag.contains("android:maxWidth="))
+        assertTrue(tag, tag.contains("android:maxLines=\"1\""))
+    }
 }

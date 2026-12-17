@@ -17,7 +17,7 @@ enum class WidgetControls {
 
 /** Where a bucket shows the stale / offline / command notice. */
 enum class WidgetNoticeMode {
-    /** A small dot; no room for a line. */
+    /** A small dot; no room for a line (the strips and the narrow buckets). */
     DOT,
 
     /** A text line of its own, next to the extras. */
@@ -69,7 +69,7 @@ object WidgetLayoutSpec {
         hasNotice: Boolean = false
     ): WidgetSpec {
         val notice = when (bucket) {
-            WidgetBucket.SMALL, WidgetBucket.NARROW, WidgetBucket.ROW -> WidgetNoticeMode.DOT
+            WidgetBucket.SMALL, WidgetBucket.NARROW, WidgetBucket.ROW, WidgetBucket.WIDE -> WidgetNoticeMode.DOT
             else -> WidgetNoticeMode.LINE
         }
         val blindRow = when (bucket) {
@@ -86,7 +86,9 @@ object WidgetLayoutSpec {
             notice = notice,
             extrasMaxLines = when (bucket) {
                 WidgetBucket.SMALL, WidgetBucket.ROW -> 0
-                WidgetBucket.NARROW, WidgetBucket.WIDE -> 2
+                WidgetBucket.NARROW -> 2
+                // one line: a strip has 32dp of height for the name, the value and these
+                WidgetBucket.WIDE -> 1
                 WidgetBucket.SQUARE -> if (hasNotice) 0 else 1
                 WidgetBucket.TALL -> 4
                 // the right column of PANEL shares its height with the blind row: two lines, so none is cut in half
@@ -97,7 +99,7 @@ object WidgetLayoutSpec {
             extrasStacked = bucket != WidgetBucket.SQUARE,
             extrasColumns = if (bucket == WidgetBucket.LARGE || bucket == WidgetBucket.XL) 2 else 1,
             showLastUpdate = when (bucket) {
-                WidgetBucket.SMALL, WidgetBucket.NARROW, WidgetBucket.ROW -> false
+                WidgetBucket.SMALL, WidgetBucket.NARROW, WidgetBucket.ROW, WidgetBucket.WIDE -> false
                 else -> true
             },
             showLevelBar = levelBar,

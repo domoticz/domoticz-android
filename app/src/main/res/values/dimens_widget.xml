@@ -14,8 +14,10 @@
     <dimen name="widget_icon_row">20dp</dimen>
     <dimen name="widget_tile_wide">32dp</dimen>
     <dimen name="widget_icon_wide">20dp</dimen>
-    <dimen name="widget_value_wide_min">16sp</dimen>
+    <dimen name="widget_value_wide_min">11sp</dimen>
     <dimen name="widget_value_wide_max">24sp</dimen>
+    <!-- the widest the extras of the one-row strip get; the title column keeps the rest -->
+    <dimen name="widget_extra_wide_max_width">64dp</dimen>
     <dimen name="widget_blind_wide_width">34dp</dimen>
     <dimen name="widget_blind_wide_height">28dp</dimen>
     <dimen name="widget_tile_square">32dp</dimen>

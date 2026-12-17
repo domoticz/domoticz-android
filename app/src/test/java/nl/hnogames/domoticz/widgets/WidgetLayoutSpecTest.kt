@@ -52,9 +52,9 @@ class WidgetLayoutSpecTest {
     }
 
     @Test
-    fun theNoticeIsADotInSmallNarrowAndRowAndALineElsewhere() {
+    fun theNoticeIsADotInSmallNarrowRowAndWideAndALineElsewhere() {
         for (bucket in WidgetBucket.values()) {
-            val dot = bucket == SMALL || bucket == NARROW || bucket == ROW
+            val dot = bucket == SMALL || bucket == NARROW || bucket == ROW || bucket == WIDE
             assertEquals(bucket.name, if (dot) WidgetNoticeMode.DOT else WidgetNoticeMode.LINE, spec(bucket).notice)
         }
     }
@@ -64,7 +64,7 @@ class WidgetLayoutSpecTest {
         assertEquals(0, spec(SMALL).extrasMaxLines)
         assertEquals(0, spec(ROW).extrasMaxLines)
         assertEquals(2, spec(NARROW).extrasMaxLines)
-        assertEquals(2, spec(WIDE).extrasMaxLines)
+        assertEquals(1, spec(WIDE).extrasMaxLines)
         assertEquals(1, spec(SQUARE).extrasMaxLines)
         assertEquals(4, spec(TALL).extrasMaxLines)
         assertEquals(4, spec(PANEL).extrasMaxLines)
@@ -101,9 +101,9 @@ class WidgetLayoutSpecTest {
     }
 
     @Test
-    fun lastUpdateFromWideUpExceptNarrow() {
+    fun lastUpdateFromSquareUp() {
         for (bucket in WidgetBucket.values()) {
-            val expected = bucket !in setOf(SMALL, NARROW, ROW)
+            val expected = bucket !in setOf(SMALL, NARROW, ROW, WIDE)
             assertEquals(bucket.name, expected, spec(bucket).showLastUpdate)
         }
     }
