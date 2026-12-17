@@ -34,7 +34,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:maxLines="1"
             android:minHeight="@dimen/device_touch_target"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="9sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform"
             android:text="@string/graph_range_day" />
 
         <com.google.android.material.button.MaterialButton
@@ -43,7 +50,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:maxLines="1"
             android:minHeight="@dimen/device_touch_target"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="9sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform"
             android:text="@string/graph_range_week" />
 
         <com.google.android.material.button.MaterialButton
@@ -52,7 +66,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:maxLines="1"
             android:minHeight="@dimen/device_touch_target"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="9sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform"
             android:text="@string/graph_range_month" />
 
         <com.google.android.material.button.MaterialButton
@@ -61,7 +82,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:maxLines="1"
             android:minHeight="@dimen/device_touch_target"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="9sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform"
             android:text="@string/graph_range_year" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
@@ -110,7 +138,14 @@
                 style="?attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="@dimen/device_touch_target"
+                android:maxLines="1"
+            android:minHeight="@dimen/device_touch_target"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            app:autoSizeMaxTextSize="14sp"
+            app:autoSizeMinTextSize="9sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform"
                 android:text="@string/retry" />
         </LinearLayout>
     </FrameLayout>

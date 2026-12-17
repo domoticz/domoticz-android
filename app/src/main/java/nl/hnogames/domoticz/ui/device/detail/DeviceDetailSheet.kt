@@ -48,11 +48,16 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
             content.setDragHandleVisible(false)
             // a side sheet has no drag handle and a scrim tap is not discoverable: it gets a close button
             content.setCloseHandler { dismissAllowingStateLoss() }
-            content.setMinimumWidth((SIDE_SHEET_WIDTH_DP * density).toInt())
+            val widthPx = (sideSheetWidthDp(context.resources.configuration.screenWidthDp) * density).toInt()
+            content.setMinimumWidth(widthPx)
             SideSheetDialog(context, R.style.AppTheme_SideSheetDialog).apply {
                 // the sheet view is created in setContentView; the edge can only be set after it
                 setContentView(content.view)
                 setSheetEdge(Gravity.END)
+                // the sheet container wraps its content and caps its width: give the sheet view the width itself
+                findViewById<View>(com.google.android.material.R.id.m3_side_sheet)?.let { sheet ->
+                    sheet.layoutParams = sheet.layoutParams.also { it.width = widthPx }
+                }
             }
         } else {
             BottomSheetDialog(context, theme).apply {
@@ -131,7 +136,9 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
 
         /** Window width from which the sheet is a side sheet. */
         const val SIDE_SHEET_MIN_WIDTH_DP = 600
-        private const val SIDE_SHEET_WIDTH_DP = 360
+        private const val SIDE_SHEET_MIN_SHEET_WIDTH_DP = 400
+        private const val SIDE_SHEET_MAX_SHEET_WIDTH_DP = 560
+        private const val SIDE_SHEET_WIDTH_FRACTION = 0.45f
         const val HALF_EXPANDED_RATIO = 0.55f
 
         /**
@@ -144,6 +151,12 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
         /** Whether a window [widthDp] wide gets the side sheet; narrower windows get the bottom sheet. */
         @JvmStatic
         fun useSideSheet(widthDp: Int): Boolean = widthDp >= SIDE_SHEET_MIN_WIDTH_DP
+
+        /** Width of the side sheet in a window [screenWidthDp] wide: 45% of it, between 400 and 560dp. */
+        @JvmStatic
+        fun sideSheetWidthDp(screenWidthDp: Int): Int =
+            (screenWidthDp * SIDE_SHEET_WIDTH_FRACTION).toInt()
+                .coerceIn(SIDE_SHEET_MIN_SHEET_WIDTH_DP, SIDE_SHEET_MAX_SHEET_WIDTH_DP)
 
         /**
          * Opens the sheet of [key] on [page], which must be a [DeviceDetailHost]. Does nothing while a sheet is open, or

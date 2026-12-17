@@ -48,4 +48,12 @@ class DetailSectionBindersTest {
         assertTrue(DeviceDetailSheet.useSideSheet(1024))
         assertEquals(600, DeviceDetailSheet.SIDE_SHEET_MIN_WIDTH_DP)
     }
+
+    @Test
+    fun theSideSheetWidthIsAShareOfTheWindowBetween400And560Dp() {
+        assertEquals(400, DeviceDetailSheet.sideSheetWidthDp(600))
+        assertEquals(405, DeviceDetailSheet.sideSheetWidthDp(900))
+        assertEquals(460, DeviceDetailSheet.sideSheetWidthDp(1024))
+        assertEquals(560, DeviceDetailSheet.sideSheetWidthDp(1600))
+    }
 }
