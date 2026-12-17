@@ -1452,6 +1452,8 @@ public class MainActivity extends AppCompatAssistActivity {
                 s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
         showSnackbar(message);
         StaticHelper.getServerUtil(MainActivity.this).setActiveServer(s);
+        // widgets without a pinned server follow the active server: forced, so the redraw throttle cannot skip it
+        WidgetUpdateHelper.requestImmediateReload(getApplicationContext());
         StaticHelper.getDomoticz(MainActivity.this).getSessionUtil().clearSessionCookie();
 
         fromSettings = true;

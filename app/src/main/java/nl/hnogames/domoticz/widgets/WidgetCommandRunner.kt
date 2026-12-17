@@ -204,11 +204,16 @@ object WidgetCommandRunner {
                 dao.markAttempt(entity.widgetId, now, WidgetErrors.NONE)
                 val before = WidgetCache.deviceFrom(baseJson, entity.isScene)
                 val fresh = WidgetCache.deviceFrom(json, entity.isScene)
-                if (fresh != null && before != null && fresh.statusBoolean == before.statusBoolean) {
-                    WidgetRefresher.drawDevice(app, entity.widgetId, fresh, app.getString(noticeRes))
-                } else {
+                val rejected = noticeRes == R.string.widget_command_rejected
+                when (WidgetRecovery.decide(rejected, before?.statusBoolean, fresh?.statusBoolean)) {
+                    RecoveryDraw.FRESH_WITH_NOTICE ->
+                        WidgetRefresher.drawDevice(app, entity.widgetId, fresh!!, app.getString(noticeRes))
+                    RecoveryDraw.PREVIOUS_WITH_NOTICE ->
+                        WidgetCache.deviceFrom(baseJson, entity.isScene)?.let {
+                            WidgetRefresher.drawDevice(app, entity.widgetId, it, app.getString(noticeRes))
+                        } ?: WidgetRefresher.drawStored(app, entity.widgetId, WidgetGateAction.NORMAL)
                     // the command did run (or the device changed otherwise): show what the server has
-                    WidgetRefresher.drawStored(app, entity.widgetId, WidgetGateAction.NORMAL)
+                    RecoveryDraw.STORED -> WidgetRefresher.drawStored(app, entity.widgetId, WidgetGateAction.NORMAL)
                 }
                 WidgetStore.postMain(finish)
             }
