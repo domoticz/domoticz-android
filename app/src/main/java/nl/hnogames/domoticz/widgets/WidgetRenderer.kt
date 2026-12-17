@@ -136,7 +136,7 @@ object WidgetRenderer {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val map = LinkedHashMap<SizeF, RemoteViews>()
             for (entry in WidgetResponsive.entries()) {
-                map[SizeF(entry.widthDp, entry.heightDp)] = bucket(draw, entry.bucket, entry.widthDp.toInt())
+                map[SizeF(entry.widthDp, entry.heightDp)] = bucket(draw, entry.bucket)
             }
             return RemoteViews(map)
         }
@@ -150,13 +150,13 @@ object WidgetRenderer {
         val landscape = WidgetResponsive.entryFor(maxWidth, minHeight)
         Log.d(TAG, "Using ${portrait.bucket} (portrait) and ${landscape.bucket} (landscape) for widget $widgetId")
         return RemoteViews(
-            bucket(draw, landscape.bucket, landscape.widthDp.toInt()),
-            bucket(draw, portrait.bucket, portrait.widthDp.toInt())
+            bucket(draw, landscape.bucket),
+            bucket(draw, portrait.bucket)
         )
     }
 
     /** One bucket layout, bound to the widget's content. */
-    private fun bucket(draw: Draw, layout: WidgetBucket, widthDp: Int): RemoteViews {
+    private fun bucket(draw: Draw, layout: WidgetBucket): RemoteViews {
         val context = draw.context
         val data = draw.data
         val views = RemoteViews(context.packageName, layoutRes(layout))
@@ -171,16 +171,25 @@ object WidgetRenderer {
         if (draw.iconBitmap != null) views.setImageViewBitmap(R.id.widget_icon, draw.iconBitmap)
         else views.setImageViewResource(R.id.widget_icon, R.mipmap.ic_launcher)
 
-        val lines = WidgetLayoutSpec.lines(layout, draw.notice, draw.footer, data.extra)
-        setLine(views, R.id.widget_notice, lines.notice)
-        setLine(views, R.id.widget_extra_info, lines.extra)
-        val dotText = listOfNotNull(draw.notice, draw.footer).joinToString(" • ")
-        views.setViewVisibility(R.id.widget_notice_dot, if (lines.dot) View.VISIBLE else View.GONE)
-        if (lines.dot) views.setCharSequence(R.id.widget_notice_dot, "setContentDescription", dotText)
-        // the detailed bucket only: the app's own "last update" text
-        setLine(views, R.id.widget_last_update, if (layout == WidgetBucket.TALL || layout == WidgetBucket.LARGE) data.lastUpdate else null)
+        val kind = WidgetActions.buttonKind(draw.device)
+        // protected and no stored passcode: nothing can be sent from here, so the icon opens the app (decided now,
+        // because the receiver cannot start an activity from the background)
+        val needsApp = WidgetActions.needsApp(draw.device, draw.password)
+        val spec = WidgetLayoutSpec.spec(layout, kind, needsApp, data.levelPercent)
 
-        bindButtons(views, draw, layout, widthDp, tone)
+        // the notice (stale, offline, command) and the extras are separate views: one never replaces the other
+        val warning = listOfNotNull(draw.notice, draw.footer).joinToString(" • ").ifEmpty { null }
+        val isDot = spec.notice == WidgetNoticeMode.DOT
+        setLine(views, R.id.widget_notice, if (isDot) null else warning)
+        views.setViewVisibility(R.id.widget_notice_dot, if (isDot && warning != null) View.VISIBLE else View.GONE)
+        if (isDot && warning != null) views.setCharSequence(R.id.widget_notice_dot, "setContentDescription", warning)
+
+        val shown = data.extras.take(spec.extrasMaxLines)
+        setLine(views, R.id.widget_extra_info, if (spec.extrasStacked) shown.joinToString("\n") else shown.joinToString(" • "))
+        if (spec.extrasMaxLines > 0) views.setInt(R.id.widget_extra_info, "setMaxLines", spec.extrasMaxLines)
+        setLine(views, R.id.widget_last_update, if (spec.showLastUpdate) data.lastUpdate else null)
+
+        bindButtons(views, draw, spec, kind, needsApp)
 
         // Container always opens app
         views.setOnClickPendingIntent(R.id.widget_container, openApp(context, draw.widgetId))
@@ -214,20 +223,16 @@ object WidgetRenderer {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    private fun bindButtons(views: RemoteViews, draw: Draw, layout: WidgetBucket, widthDp: Int, tone: WidgetTone) {
+    private fun bindButtons(views: RemoteViews, draw: Draw, spec: WidgetSpec, kind: WidgetButtonKind, needsApp: Boolean) {
         val context = draw.context
         val widgetId = draw.widgetId
         val name = draw.data.title.orEmpty()
-        val kind = WidgetActions.buttonKind(draw.device)
-        // protected and no stored passcode: nothing can be sent from here, so the icon opens the app (decided now,
-        // because the receiver cannot start an activity from the background)
-        val needsApp = WidgetActions.needsApp(draw.device, draw.password)
-        val controls = WidgetLayoutSpec.controls(layout, kind, needsApp, widthDp)
 
+        // the layouts of earlier builds still have the power pill; it is gone for good
         views.setViewVisibility(R.id.widget_pill, View.GONE)
         views.setViewVisibility(R.id.widget_blind_row, View.GONE)
 
-        // the icon container is the toggle for every kind but NONE; not toggleable or needing the app: it opens the app
+        // the icon tile is the toggle for every kind but NONE; not toggleable or needing the app: it opens the app
         if (needsApp || kind == WidgetButtonKind.NONE) {
             views.setOnClickPendingIntent(R.id.widget_icon_container, openApp(context, widgetId))
         } else {
@@ -239,43 +244,20 @@ object WidgetRenderer {
             )
         }
 
-        when (controls) {
-            WidgetControls.NONE -> {}
-            WidgetControls.TOGGLE -> {
-                showPill(context, views, tone, R.drawable.ic_widget_power, context.getString(R.string.widget_cd_toggle_named, name))
-                views.setOnClickPendingIntent(
-                    R.id.widget_pill, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_TOGGLE, widgetId)
-                )
-            }
-            WidgetControls.STOP -> {
-                showPill(context, views, WidgetTone.OFF, R.drawable.ic_widget_stop, context.getString(R.string.widget_cd_stop_named, name))
-                views.setOnClickPendingIntent(
-                    R.id.widget_pill, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_STOP, widgetId + 7777)
-                )
-            }
-            WidgetControls.BLIND_ROW -> {
-                views.setViewVisibility(R.id.widget_blind_row, View.VISIBLE)
-                views.setCharSequence(R.id.widget_blind_open, "setContentDescription", context.getString(R.string.widget_cd_open_named, name))
-                views.setCharSequence(R.id.widget_blind_stop, "setContentDescription", context.getString(R.string.widget_cd_stop_named, name))
-                views.setCharSequence(R.id.widget_blind_close, "setContentDescription", context.getString(R.string.widget_cd_close_named, name))
-                views.setOnClickPendingIntent(
-                    R.id.widget_blind_open, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_OPEN, widgetId + 8888)
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_blind_stop, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_STOP, widgetId + 7777)
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_blind_close, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_CLOSE, widgetId + 9999)
-                )
-            }
+        if (spec.showBlindRow) {
+            views.setViewVisibility(R.id.widget_blind_row, View.VISIBLE)
+            views.setCharSequence(R.id.widget_blind_open, "setContentDescription", context.getString(R.string.widget_cd_open_named, name))
+            views.setCharSequence(R.id.widget_blind_stop, "setContentDescription", context.getString(R.string.widget_cd_stop_named, name))
+            views.setCharSequence(R.id.widget_blind_close, "setContentDescription", context.getString(R.string.widget_cd_close_named, name))
+            views.setOnClickPendingIntent(
+                R.id.widget_blind_open, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_OPEN, widgetId + 8888)
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_blind_stop, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_STOP, widgetId + 7777)
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_blind_close, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_CLOSE, widgetId + 9999)
+            )
         }
-    }
-
-    private fun showPill(context: Context, views: RemoteViews, tone: WidgetTone, icon: Int, description: String) {
-        views.setViewVisibility(R.id.widget_pill, View.VISIBLE)
-        views.setInt(R.id.widget_pill, "setBackgroundResource", tone.pill)
-        views.setImageViewResource(R.id.widget_pill, icon)
-        views.setInt(R.id.widget_pill, "setColorFilter", ContextCompat.getColor(context, tone.iconColor))
-        views.setCharSequence(R.id.widget_pill, "setContentDescription", description)
     }
 }

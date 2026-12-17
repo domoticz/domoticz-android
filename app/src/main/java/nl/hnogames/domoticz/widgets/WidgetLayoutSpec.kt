@@ -4,16 +4,13 @@ import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import nl.hnogames.domoticz.R
 
-/** The buttons a bucket shows next to the icon (see [WidgetLayoutSpec.controls]). */
+/**
+ * The buttons a bucket shows besides the icon tile, which is always the toggle (or opens the app). There is no
+ * toggle or stop button: only the blind row, on the largest bucket.
+ */
 enum class WidgetControls {
-    /** No button: the icon container still toggles (or opens the app). */
+    /** No button. */
     NONE,
-
-    /** One tonal pill that toggles. */
-    TOGGLE,
-
-    /** One tonal pill that stops a blind (the icon container toggles up/down). */
-    STOP,
 
     /** Open, stop and close buttons. */
     BLIND_ROW
@@ -24,21 +21,33 @@ enum class WidgetNoticeMode {
     /** A small dot; no room for a line. */
     DOT,
 
-    /** A text line below the status. */
+    /** A text line of its own, next to the extras. */
     LINE
 }
 
-/** The texts a bucket shows below the status, and whether its notice dot is lit. */
-data class WidgetLines(val notice: String?, val extra: String?, val dot: Boolean)
+/**
+ * What a bucket shows. The notice and the extras are separate: the notice never replaces the extras.
+ * [extrasMaxLines] is how many extras fit; [extrasStacked] puts each on a line of its own (end-aligned column in
+ * the wide bucket) instead of one wrapped text.
+ */
+data class WidgetSpec(
+    val notice: WidgetNoticeMode,
+    val extrasMaxLines: Int,
+    val extrasStacked: Boolean,
+    val showLastUpdate: Boolean,
+    val showLevelBar: Boolean,
+    val controls: WidgetControls
+) {
+    val showBlindRow: Boolean get() = controls == WidgetControls.BLIND_ROW
+}
 
-/** The drawables and colours of one state; the icon container and the pill are tinted when the device is on. */
+/** The drawables and colours of one state; the icon tile is tinted when the device is on. */
 enum class WidgetTone(
     @DrawableRes val container: Int,
-    @DrawableRes val pill: Int,
     @ColorRes val iconColor: Int
 ) {
-    ON(R.drawable.widget_icon_background_on, R.drawable.widget_pill_on, R.color.widget_on_primary_container),
-    OFF(R.drawable.widget_icon_background, R.drawable.widget_pill_off, R.color.widget_on_surface_variant);
+    ON(R.drawable.widget_icon_background_on, R.color.widget_on_primary_container),
+    OFF(R.drawable.widget_icon_background, R.color.widget_on_surface_variant);
 
     companion object {
         @JvmStatic
@@ -48,40 +57,34 @@ enum class WidgetTone(
 
 /** What each [WidgetBucket] shows. Pure, so the per-bucket decisions are unit tested. */
 object WidgetLayoutSpec {
-    /** Narrowest width (dp) of a bucket that shows open, stop and close side by side. */
-    const val BLIND_ROW_MIN_WIDTH_DP = 140
-
-    @JvmStatic
-    fun controls(layout: WidgetBucket, kind: WidgetButtonKind, needsApp: Boolean, widthDp: Int): WidgetControls {
-        if (needsApp || layout == WidgetBucket.SMALL) return WidgetControls.NONE
-        return when (kind) {
-            WidgetButtonKind.NONE -> WidgetControls.NONE
-            WidgetButtonKind.SINGLE, WidgetButtonKind.ON_OFF -> WidgetControls.TOGGLE
-            WidgetButtonKind.BLIND_STOP ->
-                // three buttons of 40dp need a wide detailed bucket; everywhere else one stop pill (the icon toggles)
-                if ((layout == WidgetBucket.TALL || layout == WidgetBucket.LARGE) && widthDp >= BLIND_ROW_MIN_WIDTH_DP) WidgetControls.BLIND_ROW
-                else WidgetControls.STOP
-        }
-    }
-
-    @JvmStatic
-    fun noticeMode(layout: WidgetBucket): WidgetNoticeMode =
-        if (layout == WidgetBucket.SMALL || layout == WidgetBucket.ROW) WidgetNoticeMode.DOT
-        else WidgetNoticeMode.LINE
+    /** Stands for "all of them". */
+    const val ALL_EXTRAS = Int.MAX_VALUE
 
     /**
-     * Tiny and compact only light a dot when there is a [notice] or [footer] (stale, offline). Medium and standard
-     * have one line: the notice and footer when there are any, else the device's [extra]. Detailed has both.
+     * The spec of [bucket] for a device of [kind]. [needsApp]: the device is protected and has no stored passcode, so
+     * nothing can be sent from the widget. [levelPercent] is [WidgetContent.levelPercent].
      */
     @JvmStatic
-    fun lines(layout: WidgetBucket, notice: String?, footer: String?, extra: String?): WidgetLines {
-        val warning = listOfNotNull(notice, footer).joinToString(" • ").ifEmpty { null }
-        val data = extra?.ifEmpty { null }
-        return when (layout) {
-            WidgetBucket.SMALL, WidgetBucket.ROW -> WidgetLines(null, null, warning != null)
-            WidgetBucket.TALL, WidgetBucket.LARGE -> WidgetLines(warning, data, false)
-            // one line: the warning when there is one, else the data
-            WidgetBucket.WIDE, WidgetBucket.SQUARE -> if (warning != null) WidgetLines(warning, null, false) else WidgetLines(null, data, false)
+    @JvmOverloads
+    fun spec(bucket: WidgetBucket, kind: WidgetButtonKind, needsApp: Boolean, levelPercent: Int? = null): WidgetSpec {
+        val notice = when (bucket) {
+            WidgetBucket.SMALL, WidgetBucket.ROW -> WidgetNoticeMode.DOT
+            else -> WidgetNoticeMode.LINE
         }
+        val blindRow = bucket == WidgetBucket.LARGE && kind == WidgetButtonKind.BLIND_STOP && !needsApp
+        return WidgetSpec(
+            notice = notice,
+            extrasMaxLines = when (bucket) {
+                WidgetBucket.SMALL, WidgetBucket.ROW -> 0
+                WidgetBucket.WIDE -> 3
+                WidgetBucket.TALL -> ALL_EXTRAS
+                WidgetBucket.SQUARE -> 2
+                WidgetBucket.LARGE -> 4
+            },
+            extrasStacked = bucket == WidgetBucket.WIDE || bucket == WidgetBucket.TALL,
+            showLastUpdate = bucket == WidgetBucket.TALL || bucket == WidgetBucket.LARGE,
+            showLevelBar = bucket == WidgetBucket.LARGE && levelPercent != null,
+            controls = if (blindRow) WidgetControls.BLIND_ROW else WidgetControls.NONE
+        )
     }
 }
