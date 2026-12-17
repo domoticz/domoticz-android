@@ -25,4 +25,19 @@
     <dimen name="widget_value_tall_min">24sp</dimen>
     <dimen name="widget_value_tall_max">48sp</dimen>
     <dimen name="widget_blind_tall">40dp</dimen>
+    <dimen name="widget_tile_panel">48dp</dimen>
+    <dimen name="widget_icon_panel">28dp</dimen>
+    <dimen name="widget_value_panel_min">22sp</dimen>
+    <dimen name="widget_value_panel_max">44sp</dimen>
+    <dimen name="widget_blind_panel">40dp</dimen>
+    <dimen name="widget_tile_large">56dp</dimen>
+    <dimen name="widget_icon_large">32dp</dimen>
+    <dimen name="widget_value_large_min">28sp</dimen>
+    <dimen name="widget_value_large_max">60sp</dimen>
+    <dimen name="widget_blind_large">44dp</dimen>
+    <dimen name="widget_tile_xl">72dp</dimen>
+    <dimen name="widget_icon_xl">44dp</dimen>
+    <dimen name="widget_value_xl_min">32sp</dimen>
+    <dimen name="widget_value_xl_max">80sp</dimen>
+    <dimen name="widget_blind_xl">52dp</dimen>
 </resources>
