@@ -4,9 +4,15 @@ import android.content.Context
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.LabelSource
+import nl.hnogames.domoticz.ui.device.levelOf
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.DomoticzIcons
 import nl.hnogames.domoticzapi.DomoticzValues
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** The few texts of the widget that come from resources; injected so [WidgetContent] stays JVM-testable. */
 class WidgetLabels(
@@ -17,7 +23,14 @@ class WidgetLabels(
     val dew: (Long) -> String = { "Dew $it°C" },
     val chill: (String) -> String = { "Chill $it" },
     /** Selector level names; the real one decodes HTML through android.text.Html, so tests pass a fake. */
-    val labelSource: LabelSource = AndroidLabelSource
+    val labelSource: LabelSource = AndroidLabelSource,
+    /** "Yesterday 14:05" for the time text of yesterday. */
+    val yesterdayAt: (String) -> String = { "Yesterday $it" },
+    /** 24-hour clock ("HH:mm") or 12-hour ("h:mm a") for the compact last update. */
+    val is24Hour: Boolean = true,
+    /** java.time pattern of the day and month of an older last update; the device language decides the order. */
+    val shortDatePattern: String = "d MMM",
+    val locale: Locale = Locale.getDefault()
 ) {
     companion object {
         @JvmStatic
@@ -27,34 +40,88 @@ class WidgetLabels(
             updated = { context.getString(R.string.widget_last_updated, it) },
             unknown = context.getString(R.string.unknown),
             dew = { context.getString(R.string.widget_extra_dew, it.toString()) },
-            chill = { context.getString(R.string.widget_extra_chill, it) }
+            chill = { context.getString(R.string.widget_extra_chill, it) },
+            yesterdayAt = { context.getString(R.string.widget_yesterday_at, it) },
+            is24Hour = android.text.format.DateFormat.is24HourFormat(context),
+            shortDatePattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM"),
+            locale = Locale.getDefault()
         )
     }
 }
 
-/** What a device widget shows. [extra] and [lastUpdate] are null when there is nothing to show. */
+/**
+ * What a device widget shows. [extra] and [lastUpdate] are null when there is nothing to show. [extras] are the items
+ * of [extra] one by one, in the same order. [levelPercent] is 0..100 for dimmers and percentage blinds, else null.
+ * [lastUpdateShort] is the compact time ("14:05", "Yesterday 14:05", "12 Dec") for a small detail line.
+ */
 data class WidgetContent(
     val title: String?,
     val status: String,
     val extra: String?,
     val lastUpdate: String?,
     val iconRes: Int,
-    val isOn: Boolean
+    val isOn: Boolean,
+    val extras: List<String> = emptyList(),
+    val levelPercent: Int? = null,
+    val lastUpdateShort: String? = null
 ) {
     companion object {
         private const val SEPARATOR = " • "
 
         @JvmStatic
-        fun of(device: DevicesInfo, labels: WidgetLabels): WidgetContent {
+        fun of(
+            device: DevicesInfo,
+            labels: WidgetLabels,
+            now: Instant = Instant.now(),
+            zone: ZoneId = ZoneId.systemDefault()
+        ): WidgetContent {
             val status = status(device, labels)
+            val extras = extras(device, status, labels)
             return WidgetContent(
                 title = device.name,
                 status = status,
-                extra = extra(device, status, labels),
+                extra = if (extras.isEmpty()) null else extras.joinToString(SEPARATOR),
                 lastUpdate = device.lastUpdate?.takeIf { it.isNotEmpty() }?.let(labels.updated),
                 iconRes = iconRes(device),
-                isOn = device.statusBoolean
+                isOn = device.statusBoolean,
+                extras = extras,
+                levelPercent = levelPercent(device),
+                lastUpdateShort = device.lastUpdate?.takeIf { it.isNotEmpty() }?.let { shortTime(it, now, zone, labels) }
             )
+        }
+
+        /** 0..100 for a dimmer (0 while it is off) and a percentage blind; null for every other device. */
+        @JvmStatic
+        fun levelPercent(device: DevicesInfo): Int? = when (device.switchTypeVal) {
+            DomoticzValues.Device.Type.Value.DIMMER ->
+                if (device.statusBoolean) percent(device) else 0
+            DomoticzValues.Device.Type.Value.BLINDPERCENTAGE,
+            DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP -> percent(device)
+            else -> null
+        }
+
+        private fun percent(device: DevicesInfo): Int = Math.round(levelOf(device).fraction * 100)
+
+        private val LAST_UPDATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+
+        /**
+         * The Domoticz "yyyy-MM-dd HH:mm:ss" [raw] as a compact text relative to [now] in [zone]: the time of today,
+         * "Yesterday" and the time, or the short date of anything older. The raw text when it cannot be parsed.
+         */
+        @JvmStatic
+        fun shortTime(raw: String, now: Instant, zone: ZoneId, labels: WidgetLabels): String {
+            val moment = try {
+                LocalDateTime.parse(raw.trim(), LAST_UPDATE_FORMAT)
+            } catch (e: java.time.format.DateTimeParseException) {
+                return raw
+            }
+            val today = now.atZone(zone).toLocalDate()
+            val time = DateTimeFormatter.ofPattern(if (labels.is24Hour) "HH:mm" else "h:mm a", labels.locale).format(moment)
+            return when (moment.toLocalDate()) {
+                today -> time
+                today.minusDays(1) -> labels.yesterdayAt(time)
+                else -> DateTimeFormatter.ofPattern(labels.shortDatePattern, labels.locale).format(moment)
+            }
         }
 
         @JvmStatic
@@ -150,7 +217,12 @@ data class WidgetContent(
 
         /** Additional data that the main [status] does not already show; null when there is none. */
         @JvmStatic
-        fun extra(device: DevicesInfo, mainStatus: String, labels: WidgetLabels): String? {
+        fun extra(device: DevicesInfo, mainStatus: String, labels: WidgetLabels): String? =
+            extras(device, mainStatus, labels).let { if (it.isEmpty()) null else it.joinToString(SEPARATOR) }
+
+        /** The items of [extra] one by one; empty when there are none. */
+        @JvmStatic
+        fun extras(device: DevicesInfo, mainStatus: String, labels: WidgetLabels): List<String> {
             val parts = ArrayList<String>()
             val type = device.type
             val subType = device.subType
@@ -218,7 +290,7 @@ data class WidgetContent(
                 parts.add(counter)
             }
 
-            return if (parts.isEmpty()) null else parts.joinToString(SEPARATOR)
+            return parts
         }
     }
 }

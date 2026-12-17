@@ -508,13 +508,6 @@ class DeviceUiMapper @JvmOverloads constructor(
         return DomoticzIcons.getDeviceIcon(img, null, null, null, false, false, null)
     }
 
-    /** MaxDimLevel 0 or absent means a 0..100 scale. Ported from SwitchesAdapter.configureDimmerSlider. */
-    private fun levelOf(d: DevicesInfo): Level {
-        val max = if (d.maxDimLevel <= 0) 100 else d.maxDimLevel
-        val raw = d.level.coerceIn(0, max)
-        return Level(raw, max, raw.toFloat() / max)
-    }
-
     private fun canStop(d: DevicesInfo) = d.subType != null && DomoticzValues.canHandleStopButton(d)
 
     /** The Timers field is "true"/"false"; only an explicit "false" hides the timers chip (SwitchesAdapter:270). */
@@ -551,4 +544,11 @@ class DeviceUiMapper @JvmOverloads constructor(
         const val DEFAULT_STEP = 0.5
         const val FREEZING_F = 30
     }
+}
+
+/** MaxDimLevel 0 or absent means a 0..100 scale. Ported from SwitchesAdapter.configureDimmerSlider. */
+internal fun levelOf(d: DevicesInfo): Level {
+    val max = if (d.maxDimLevel <= 0) 100 else d.maxDimLevel
+    val raw = d.level.coerceIn(0, max)
+    return Level(raw, max, raw.toFloat() / max)
 }

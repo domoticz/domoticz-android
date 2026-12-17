@@ -274,6 +274,7 @@
     <string name="widget_extra_battery">Battery %1$d%%</string>
     <string name="widget_extra_signal">Signal %1$d</string>
     <string name="widget_last_updated">Updated: %1$s</string>
+    <string name="widget_yesterday_at">Yesterday %1$s</string>
     <string name="widget_extra_dew">Dew %1$s°C</string>
     <string name="widget_extra_chill">Chill %1$s</string>
     <string name="widget_loading">Loading…</string>

@@ -4,6 +4,9 @@ import nl.hnogames.domoticz.ui.device.DeviceFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 
 class WidgetContentTest {
     private val labels = WidgetLabels(
@@ -149,5 +152,79 @@ class WidgetContentTest {
     fun isOnFollowsTheDeviceState() {
         assertEquals(true, WidgetContent.of(DeviceFixtures.device(status = "On"), labels).isOn)
         assertEquals(false, WidgetContent.of(DeviceFixtures.device(status = "Off"), labels).isOn)
+    }
+
+    @Test
+    fun extrasAreTheItemsOfExtraInOrder() {
+        val d = DeviceFixtures.sensor(type = "Temp + Humidity", subType = "THGN122", data = "21.5 C, 45 %") {
+            put("BatteryLevel", 80)
+            put("SignalLevel", 5)
+            put("Barometer", 1013)
+        }
+        val c = WidgetContent.of(d, labels)
+        assertEquals(listOf("Battery 80%", "Signal 5", "1013 hPa"), c.extras)
+        assertEquals(c.extra, c.extras.joinToString(" • "))
+        assertEquals(emptyList<String>(), WidgetContent.of(DeviceFixtures.device(), labels).extras)
+    }
+
+    private fun level(d: nl.hnogames.domoticzapi.Containers.DevicesInfo) = WidgetContent.of(d, labels).levelPercent
+
+    @Test
+    fun levelPercentForDimmersAndPercentBlinds() {
+        assertEquals(40, level(DeviceFixtures.device(switchTypeVal = 7, status = "Set Level: 40 %") { put("LevelInt", 40); put("MaxDimLevel", 100) }))
+        // 16 of 32
+        assertEquals(50, level(DeviceFixtures.device(switchTypeVal = 7, status = "Set Level: 50 %") { put("LevelInt", 16); put("MaxDimLevel", 32) }))
+        // MaxDimLevel 0 means a 0..100 scale
+        assertEquals(50, level(DeviceFixtures.device(switchTypeVal = 7, status = "Set Level: 50 %") { put("LevelInt", 50); put("MaxDimLevel", 0) }))
+        assertEquals(70, level(DeviceFixtures.device(switchTypeVal = 13, status = "Open") { put("LevelInt", 70) }))
+        assertEquals(30, level(DeviceFixtures.device(switchTypeVal = 21, status = "Open") { put("LevelInt", 30) }))
+    }
+
+    @Test
+    fun aDimmerThatIsOffIsAtZero() {
+        assertEquals(0, level(DeviceFixtures.device(switchTypeVal = 7, status = "Off") { put("LevelInt", 40); put("MaxDimLevel", 100) }))
+    }
+
+    @Test
+    fun noLevelForSwitchesScenesAndSensors() {
+        assertNull(level(DeviceFixtures.device()))
+        assertNull(level(DeviceFixtures.device(type = "Scene", subType = null, switchTypeVal = 0, status = "Off")))
+        assertNull(level(DeviceFixtures.sensor()))
+    }
+
+    private val zone = ZoneId.of("Europe/Amsterdam")
+    // 2026-12-17 10:00 local
+    private val now = Instant.parse("2026-12-17T09:00:00Z")
+
+    private fun short(raw: String, l: WidgetLabels = labels) = WidgetContent.shortTime(raw, now, zone, l)
+
+    @Test
+    fun shortTimeIsTheTimeToday() {
+        assertEquals("08:05", short("2026-12-17 08:05:33"))
+        assertEquals("8:05 AM", short("2026-12-17 08:05:33", WidgetLabels({ "" }, { "" }, { it }, "", is24Hour = false, locale = Locale.US)))
+    }
+
+    @Test
+    fun shortTimeSaysYesterdayAndTheTime() {
+        assertEquals("Yesterday 23:59", short("2026-12-16 23:59:00"))
+    }
+
+    @Test
+    fun shortTimeIsTheDateWhenOlder() {
+        assertEquals("12 Dec", short("2026-12-12 09:00:00"))
+        assertEquals("31 Dec", short("2025-12-31 09:00:00"))
+    }
+
+    @Test
+    fun shortTimeKeepsATextItCannotParse() {
+        assertEquals("a while ago", short("a while ago"))
+        assertEquals("2026-12-17", short("2026-12-17"))
+    }
+
+    @Test
+    fun contentCarriesTheShortTimeOnlyWhenThereIsALastUpdate() {
+        val d = DeviceFixtures.device { put("LastUpdate", "2026-12-17 08:05:33") }
+        assertEquals("08:05", WidgetContent.of(d, labels, now, zone).lastUpdateShort)
+        assertNull(WidgetContent.of(DeviceFixtures.device(), labels, now, zone).lastUpdateShort)
     }
 }
