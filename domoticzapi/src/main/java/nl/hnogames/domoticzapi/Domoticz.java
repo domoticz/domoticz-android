@@ -13,6 +13,7 @@ import com.android.volley.VolleyError;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -94,6 +95,7 @@ import nl.hnogames.domoticzapi.Parsers.UtilitiesParser;
 import nl.hnogames.domoticzapi.Parsers.VersionParser;
 import nl.hnogames.domoticzapi.Parsers.WeatherParser;
 import nl.hnogames.domoticzapi.Parsers.setCommandParser;
+import nl.hnogames.domoticzapi.Utils.LogRedactor;
 import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil;
 import nl.hnogames.domoticzapi.Utils.RequestUtil;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
@@ -536,7 +538,7 @@ public class Domoticz {
         String password = UsefulBits.getMd5String(getUserCredentials(Authentication.PASSWORD));
         LoginParser parser = new LoginParser(loginReceiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CHECKLOGIN);
-        Log.v(TAG, "Url: " + url);
+        Log.v(TAG, "Url: " + LogRedactor.redactUrl(url));
 
         Map<String, String> params = new HashMap<>();
         try {
@@ -627,6 +629,14 @@ public class Domoticz {
                 url, true);
     }
 
+    private static String encodeQueryValue(String value) {
+        try {
+            return URLEncoder.encode(value, "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            return value;
+        }
+    }
+
     @SuppressWarnings("SpellCheckingInspection")
     public void setSecurityPanelAction(int secStatus,
                                        String seccode,
@@ -637,7 +647,7 @@ public class Domoticz {
         url += "&secstatus=" + secStatus;
         url += "&seccode=" + seccode;
 
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
@@ -652,7 +662,7 @@ public class Domoticz {
         url += "&vtype=" + var.getType();
         url += "&vvalue=" + newValue;
 
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
@@ -665,9 +675,9 @@ public class Domoticz {
                           setCommandReceiver receiver) {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructSetUrl(jsonUrl, idx, jsonAction, value);
-        url += UsefulBits.isEmpty(password) ? "&passcode=" : "&passcode=" + password;
+        url += UsefulBits.isEmpty(password) ? "&passcode=" : "&passcode=" + encodeQueryValue(password);
 
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
@@ -680,9 +690,9 @@ public class Domoticz {
                           setCommandReceiver receiver) {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructSetUrl(jsonUrl, idx, jsonAction, value);
-        url += UsefulBits.isEmpty(password) ? "&passcode=" : "&passcode=" + password;
+        url += UsefulBits.isEmpty(password) ? "&passcode=" : "&passcode=" + encodeQueryValue(password);
 
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
@@ -695,7 +705,7 @@ public class Domoticz {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructSetUrl(jsonUrl, idx, jsonAction, value);
 
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
@@ -707,7 +717,7 @@ public class Domoticz {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructSetUrl(jsonUrl, idx, jsonAction, value);
 
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
@@ -728,9 +738,9 @@ public class Domoticz {
             url = url.replace("&iswhite=false", "&iswhite=true");
 
         if (!UsefulBits.isEmpty(password)) {
-            url += "&passcode=" + password;
+            url += "&passcode=" + encodeQueryValue(password);
         }
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser,
                 url, true);
     }
@@ -747,9 +757,9 @@ public class Domoticz {
         url = url.replace("%bright%", String.valueOf(brightness)).replace("%color%", colorJsonEncoded);
 
         if (!UsefulBits.isEmpty(password)) {
-            url += "&passcode=" + password;
+            url += "&passcode=" + encodeQueryValue(password);
         }
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser,
                 url, true);
     }
@@ -764,9 +774,9 @@ public class Domoticz {
         url += "&action=" + action;
 
         if (!UsefulBits.isEmpty(password)) {
-            url += "&passcode=" + password;
+            url += "&passcode=" + encodeQueryValue(password);
         }
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         setCommandParser parser = new setCommandParser(receiver);
         GetRequest(parser,
                 url, true);
@@ -787,7 +797,7 @@ public class Domoticz {
         }
         url += "&used=true";
 
-        Log.v(TAG, "Action: " + url);
+        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser,
                 url, true);
     }
@@ -795,7 +805,7 @@ public class Domoticz {
     public void getStatus(int idx, StatusReceiver receiver) {
         StatusInfoParser parser = new StatusInfoParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + String.valueOf(idx);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetResultRequest(parser,
                 url, true);
     }
@@ -803,7 +813,7 @@ public class Domoticz {
     public void getUtilities(UtilitiesReceiver receiver) {
         UtilitiesParser parser = new UtilitiesParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UTILITIES);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetResultRequest(parser,
                 url, true);
     }
@@ -811,7 +821,7 @@ public class Domoticz {
     public void getSettings(SettingsReceiver receiver) {
         SettingsParser parser = new SettingsParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SETTINGS);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetRequest(parser,
                 url, true);
     }
@@ -819,14 +829,14 @@ public class Domoticz {
     public void getConfig(ConfigReceiver receiver) {
         ConfigParser parser = new ConfigParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CONFIG);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
     public void getEnergyDashboard(EnergyDashboardReceiver receiver) {
         EnergyDashboardParser parser = new EnergyDashboardParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.ENERGY_DASHBOARD);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
@@ -834,14 +844,14 @@ public class Domoticz {
         EnergyBalanceParser parser = new EnergyBalanceParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.ENERGY_BALANCE)
                 + EnergyBalanceInfo.query(day, series);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);
     }
 
     public void getLanguageStringsFromServer(String language, LanguageReceiver receiver) {
         LanguageParser parser = new LanguageParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.LANGUAGE);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         url += language + ".json";
         GetRequest(parser,
                 url, true);
@@ -850,7 +860,7 @@ public class Domoticz {
     public void getTemperatures(TemperatureReceiver receiver) {
         TemperaturesParser parser = new TemperaturesParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.TEMPERATURE);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetResultRequest(parser,
                 url, true);
     }
@@ -858,7 +868,7 @@ public class Domoticz {
     public void getWeathers(WeatherReceiver receiver) {
         WeatherParser parser = new WeatherParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.WEATHER);
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetResultRequest(parser,
                 url, true);
     }
@@ -872,7 +882,7 @@ public class Domoticz {
         if (plan > 0)
             url += "&plan=" + plan;
 
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetResultRequest(parser, url, true);
     }
 
@@ -885,7 +895,7 @@ public class Domoticz {
         if (plan > 0)
             url += "&plan=" + plan;
 
-        Log.v(TAG, url);
+        Log.v(TAG, LogRedactor.redactUrl(url));
         GetResultRequest(parser,
                 url, true);
     }
@@ -894,7 +904,7 @@ public class Domoticz {
         DevicesParser parser = new DevicesParser(receiver, idx, scene_or_group);
         // Use rid= to fetch only the single device — much faster than fetching all devices
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + idx;
-        Log.i("DEVICE", "url: " + url);
+        Log.i("DEVICE", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser, url, true);
     }
 
@@ -929,14 +939,14 @@ public class Domoticz {
             }
         };
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + sb.toString();
-        Log.i("DEVICES_BULK", "url: " + url);
+        Log.i("DEVICES_BULK", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser, url, true);
     }
 
     public void getLogs(LogsReceiver receiver, int logLevel) {
         LogsParser parser = new LogsParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.LOG) + logLevel;
-        Log.i("Logs", "url: " + url);
+        Log.i("Logs", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser,
                 url, true);
     }
@@ -944,7 +954,7 @@ public class Domoticz {
     public void getUserVariables(UserVariablesReceiver receiver) {
         UserVariablesParser parser = new UserVariablesParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.USERVARIABLES);
-        Log.i("USERVARIABLES", "url: " + url);
+        Log.i("USERVARIABLES", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser,
                 url, true);
     }
@@ -952,7 +962,7 @@ public class Domoticz {
     public void getUsers(UsersReceiver receiver) {
         UsersParser parser = new UsersParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.USERS);
-        Log.i("USERS", "url: " + url);
+        Log.i("USERS", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser,
                 url, true);
     }
@@ -960,14 +970,14 @@ public class Domoticz {
     public void LogOff() {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.LOGOFF);
         mSessionUtil.clearSessionCookie();
-        Log.i("LOGOFF", "url: " + url);
+        Log.i("LOGOFF", "url: " + LogRedactor.redactUrl(url));
         GetRequest(new LogOffParser(), url, false);
     }
 
     public void getEvents(EventReceiver receiver) {
         EventsParser parser = new EventsParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.EVENTS);
-        Log.i("EVENTS", "url: " + url);
+        Log.i("EVENTS", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser, url, true);
     }
 
@@ -976,7 +986,7 @@ public class Domoticz {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.GRAPH) + idx;
         url += DomoticzValues.Url.Log.GRAPH_RANGE + range;
         url += DomoticzValues.Url.Log.GRAPH_TYPE + type;
-        Log.i("GRAPH", "url: " + url);
+        Log.i("GRAPH", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser, url, true);
     }
 
@@ -986,7 +996,7 @@ public class Domoticz {
         url += DomoticzValues.Url.Log.GRAPH_RANGE + range;
         url += DomoticzValues.Url.Log.GRAPH_TYPE + type;
         url += "&date=" + date;
-        Log.i("GRAPH", "url: " + url);
+        Log.i("GRAPH", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser, url, true);
     }
 
@@ -1005,7 +1015,7 @@ public class Domoticz {
         url += "&graphDew=" + graphDew; //true
         url += "&graphSet=" + graphSet; //true
 
-        Log.i("GRAPHS", "url: " + url);
+        Log.i("GRAPHS", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser, url, true);
     }
 

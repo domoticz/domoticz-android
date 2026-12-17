@@ -1,0 +1,35 @@
+package nl.hnogames.domoticzapi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
+import org.junit.Test;
+
+import nl.hnogames.domoticzapi.Utils.LogRedactor;
+
+public class LogRedactorTest {
+    @Test
+    public void passcodeIsRedacted() {
+        assertEquals("http://h/json.htm?idx=1&passcode=***&x=2",
+                LogRedactor.redactUrl("http://h/json.htm?idx=1&passcode=s3cret%26&x=2"));
+        assertEquals("http://h/json.htm?idx=1&passcode=***",
+                LogRedactor.redactUrl("http://h/json.htm?idx=1&passcode=abc"));
+    }
+
+    @Test
+    public void emptyPasscodeAndOtherParamsUntouched() {
+        assertEquals("http://h/j?a=1&passcode=", LogRedactor.redactUrl("http://h/j?a=1&passcode="));
+        assertEquals("http://h/j?a=1&b=2", LogRedactor.redactUrl("http://h/j?a=1&b=2"));
+    }
+
+    @Test
+    public void seccodeAndBasicAuthAreRedacted() {
+        assertEquals("https://***@h:8080/j?secstatus=1&seccode=***",
+                LogRedactor.redactUrl("https://user:p%40ss@h:8080/j?secstatus=1&seccode=1234"));
+    }
+
+    @Test
+    public void nullIsKept() {
+        assertNull(LogRedactor.redactUrl(null));
+    }
+}
