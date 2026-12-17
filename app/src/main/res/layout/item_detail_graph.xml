@@ -138,14 +138,7 @@
                 style="?attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:maxLines="1"
-            android:minHeight="@dimen/device_touch_target"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
-            app:autoSizeMaxTextSize="14sp"
-            app:autoSizeMinTextSize="9sp"
-            app:autoSizeStepGranularity="1sp"
-            app:autoSizeTextType="uniform"
+                android:minHeight="@dimen/device_touch_target"
                 android:text="@string/retry" />
         </LinearLayout>
     </FrameLayout>
