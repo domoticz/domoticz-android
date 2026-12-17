@@ -35,6 +35,29 @@
         android:layout_marginTop="32dp"
         android:visibility="gone" />
 
+    <LinearLayout
+        android:id="@+id/upsell_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:text="@string/widget_upgrade_message"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btn_upgrade"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="16dp"
+            android:text="@string/upgrade" />
+    </LinearLayout>
+
     <EditText
         android:id="@+id/item_search"
         android:layout_width="match_parent"

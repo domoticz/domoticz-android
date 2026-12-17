@@ -11,6 +11,9 @@ enum class WidgetScreen {
     /** Configured, but nothing cached yet (first fetch pending or failed). */
     WAITING,
 
+    /** Free flavour user: tap to upgrade. Only the display changes, the saved config is kept. */
+    UPSELL,
+
     /** The cached device or scene. */
     CONTENT
 }
@@ -43,8 +46,10 @@ object WidgetScreens {
         cachedAt: Long,
         lastAttemptAt: Long,
         lastErrorCode: Int,
-        now: Long
+        now: Long,
+        upsell: Boolean = false
     ): WidgetState {
+        if (upsell) return WidgetState(WidgetScreen.UPSELL)
         if (!configPresent) return WidgetState(WidgetScreen.CONFIGURE)
         if (!serverResolvable) return WidgetState(WidgetScreen.SERVER_MISSING)
         if (cacheJson.isNullOrEmpty()) return WidgetState(WidgetScreen.WAITING)

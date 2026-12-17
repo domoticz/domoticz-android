@@ -72,6 +72,17 @@ class DomoticzWidget : AppWidgetProvider() {
         // goAsync gives about 10 s; refresh() would have finished by then, the command itself is bounded here too
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(finish, COMMAND_TIMEOUT_MS)
 
+        // the PendingIntent may predate the gate (it survives until the widget is redrawn): check again
+        WidgetEntitlement.resolve { status ->
+            when (WidgetGate.commandOutcome(status)) {
+                WidgetCommandOutcome.SEND -> sendCommand(app, widgetId, stop, finish)
+                // no command: FREE gets the upsell, UNKNOWN the cache as it was
+                else -> WidgetRefresher.redraw(app, intArrayOf(widgetId), finish, status)
+            }
+        }
+    }
+
+    private fun sendCommand(app: Context, widgetId: Int, stop: Boolean, finish: Runnable) {
         WidgetStore.execute {
             val entity = WidgetStore.dao(app).getWidget(widgetId)
             val device = entity?.let { WidgetCache.deviceFrom(it.cacheJson, it.isScene) }

@@ -33,6 +33,7 @@ import java.util.List;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.widgets.data.WidgetEntity;
 import nl.hnogames.domoticz.widgets.data.WidgetStore;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
@@ -62,6 +63,7 @@ public class WidgetConfigActivity extends AppCompatActivity {
     private String selectedJson = null;
 
     private CheckmarkAdapter itemAdapter;
+    private View upsellGroup;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,8 +98,30 @@ public class WidgetConfigActivity extends AppCompatActivity {
         btnSave.setEnabled(false);
         btnSave.setOnClickListener(v -> saveConfiguration());
 
-        // Load devices and scenes
-        loadDevicesAndScenes();
+        upsellGroup = findViewById(R.id.upsell_group);
+        findViewById(R.id.btn_upgrade).setOnClickListener(v ->
+            UsefulBits.openPremiumAppStore(this, premium -> {
+                if (premium) {
+                    upsellGroup.setVisibility(View.GONE);
+                    WidgetUpdateHelper.requestImmediateReload(getApplicationContext());
+                    loadDevicesAndScenes();
+                }
+            }));
+
+        // Widgets are premium only. The user is in the app, so wait for the entitlement lookup (5 s at most).
+        // FREE: upsell, RESULT_CANCELED stays so no widget is placed, and no saved config is touched.
+        // UNKNOWN (offline, lookup failed or timed out): configuring is allowed, so a paying user is never
+        // locked out; the provider still shows the cache read-only until the status is known.
+        progressBar.setVisibility(View.VISIBLE);
+        WidgetEntitlement.resolve(status -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (WidgetGate.configBlocked(status)) {
+                progressBar.setVisibility(View.GONE);
+                upsellGroup.setVisibility(View.VISIBLE);
+            } else {
+                loadDevicesAndScenes();
+            }
+        }));
     }
 
     private void loadDevicesAndScenes() {

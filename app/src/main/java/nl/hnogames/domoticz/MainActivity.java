@@ -402,7 +402,33 @@ public class MainActivity extends AppCompatAssistActivity {
         handleShortcutAction(intent);
     }
 
+    /** Set by the widget upsell: show the premium Snackbar. */
+    public static final String EXTRA_WIDGET_UPSELL = "EXTRA_WIDGET_UPSELL";
+
+    private void showWidgetUpsell() {
+        if (frameLayout == null) return;
+        if (EntitlementRepository.isPremium()) {
+            // upgraded (or restored) since the widget was drawn
+            WidgetUpdateHelper.requestImmediateReload(getApplicationContext());
+            return;
+        }
+        Snackbar.make(frameLayout, getString(R.string.widget_name) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
+                .setAction(R.string.upgrade, view -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> {
+                    if (premium) {
+                        WidgetUpdateHelper.requestImmediateReload(getApplicationContext());
+                        recreate();
+                    }
+                }))
+                .show();
+    }
+
     private void handleShortcutAction(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(EXTRA_WIDGET_UPSELL, false)) {
+            // one-shot: not again on recreate
+            intent.removeExtra(EXTRA_WIDGET_UPSELL);
+            showWidgetUpsell();
+            return;
+        }
         // Handle notification with device IDX - navigate to correct fragment
         if (intent != null && intent.hasExtra("TARGETIDX")) {
             int deviceIdx = intent.getIntExtra("TARGETIDX", -1);

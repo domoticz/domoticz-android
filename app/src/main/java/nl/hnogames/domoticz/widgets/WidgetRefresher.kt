@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import nl.hnogames.domoticz.widgets.data.WidgetEntity
 import nl.hnogames.domoticz.widgets.data.WidgetStore
@@ -31,56 +32,74 @@ object WidgetRefresher {
 
     private val main = Handler(Looper.getMainLooper())
 
-    /** Draws [widgetIds] from the cache without fetching (size changes, and the start of a refresh). */
+    /**
+     * Draws [widgetIds] from the cache without fetching (size changes, and the start of a refresh). The upsell
+     * replaces the content for a free user; [premium] skips the lookup when the caller already has it.
+     */
     @JvmStatic
-    fun redraw(context: Context, widgetIds: IntArray, onFinished: Runnable?) {
+    fun redraw(context: Context, widgetIds: IntArray, onFinished: Runnable?, premium: WidgetPremium? = null) {
         val app = context.applicationContext
-        WidgetStore.execute {
-            try {
-                val snapshot = WidgetDomoticz.snapshot(app)
-                for (id in widgetIds) drawFromStore(app, id, snapshot)
-            } finally {
-                onFinished?.let { main.post(it) }
+        val withStatus = WidgetPremiumCallback { status ->
+            WidgetStore.execute {
+                try {
+                    val snapshot = WidgetDomoticz.snapshot(app)
+                    val action = WidgetGate.actionFor(status)
+                    for (id in widgetIds) drawFromStore(app, id, snapshot, action)
+                } finally {
+                    onFinished?.let { main.post(it) }
+                }
             }
         }
+        if (premium != null) withStatus.onResolved(premium) else WidgetEntitlement.resolve(withStatus)
     }
 
-    /** Cache draw, then a fetch per widget. [onFinished] runs once, on the main thread, after the last widget. */
+    /**
+     * Cache draw, then a fetch per widget (premium only: a free user gets the upsell, an unknown status the cache
+     * and nothing else). [onFinished] runs once, on the main thread, after the last widget.
+     */
     @JvmStatic
     fun refresh(context: Context, widgetIds: IntArray, onFinished: Runnable?) {
         val app = context.applicationContext
         val batch = Batch(onFinished)
+        val start = SystemClock.elapsedRealtime()
         main.postDelayed({ batch.finish() }, TOTAL_TIMEOUT_MS)
-        WidgetStore.execute {
-            val jobs = ArrayList<Job>()
-            try {
-                val snapshot = WidgetDomoticz.snapshot(app)
-                val dao = WidgetStore.dao(app)
-                for (id in widgetIds) {
-                    val entity = dao.getWidget(id)
-                    val resolution = entity?.let { snapshot.resolve(it.serverId, it.serverName) }
-                    draw(app, id, entity, resolution)
-                    if (entity != null && resolution?.server != null) jobs.add(Job(app, entity, resolution, batch))
+        WidgetEntitlement.resolve { status -> WidgetStore.execute { refreshWith(app, widgetIds, batch, status, start) } }
+    }
+
+    private fun refreshWith(app: Context, widgetIds: IntArray, batch: Batch, status: WidgetPremium, start: Long) {
+        val action = WidgetGate.actionFor(status)
+        val jobs = ArrayList<Job>()
+        try {
+            val snapshot = WidgetDomoticz.snapshot(app)
+            val dao = WidgetStore.dao(app)
+            for (id in widgetIds) {
+                val entity = dao.getWidget(id)
+                val resolution = entity?.let { snapshot.resolve(it.serverId, it.serverName) }
+                draw(app, id, entity, resolution, action)
+                if (WidgetGate.mayFetch(status) && entity != null && resolution?.server != null) {
+                    jobs.add(Job(app, entity, resolution, batch))
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "Drawing widgets from the cache failed", e)
             }
-            batch.expect(jobs.size)
-            if (jobs.isEmpty()) {
-                batch.finish()
-                return@execute
-            }
-            main.post { jobs.forEach { it.start() } }
-            main.postDelayed({ jobs.forEach { it.fail(WidgetErrors.TIMEOUT) } }, FETCH_TIMEOUT_MS)
+        } catch (e: Exception) {
+            Log.e(TAG, "Drawing widgets from the cache failed", e)
         }
+        batch.expect(jobs.size)
+        if (jobs.isEmpty()) {
+            batch.finish()
+            return
+        }
+        main.post { jobs.forEach { it.start() } }
+        // the entitlement lookup may have used some of the window
+        val left = (FETCH_TIMEOUT_MS - (SystemClock.elapsedRealtime() - start)).coerceAtLeast(0L)
+        main.postDelayed({ jobs.forEach { it.fail(WidgetErrors.TIMEOUT) } }, left)
     }
 
-    private fun drawFromStore(app: Context, widgetId: Int, snapshot: WidgetDomoticz.Snapshot) {
+    private fun drawFromStore(app: Context, widgetId: Int, snapshot: WidgetDomoticz.Snapshot, action: WidgetGateAction) {
         val entity = WidgetStore.dao(app).getWidget(widgetId)
-        draw(app, widgetId, entity, entity?.let { snapshot.resolve(it.serverId, it.serverName) })
+        draw(app, widgetId, entity, entity?.let { snapshot.resolve(it.serverId, it.serverName) }, action)
     }
 
-    private fun draw(app: Context, widgetId: Int, entity: WidgetEntity?, resolution: ServerResolution?) {
+    private fun draw(app: Context, widgetId: Int, entity: WidgetEntity?, resolution: ServerResolution?, action: WidgetGateAction) {
         try {
             val awm = AppWidgetManager.getInstance(app)
             val device = entity?.let { WidgetCache.deviceFrom(it.cacheJson, it.isScene) }
@@ -91,7 +110,8 @@ object WidgetRefresher {
                 cachedAt = entity?.cachedAt ?: 0L,
                 lastAttemptAt = entity?.lastAttemptAt ?: 0L,
                 lastErrorCode = entity?.lastErrorCode ?: WidgetErrors.NONE,
-                now = System.currentTimeMillis()
+                now = System.currentTimeMillis(),
+                upsell = action == WidgetGateAction.UPSELL
             )
             awm.updateAppWidget(widgetId, WidgetRenderer.render(app, awm, widgetId, entity, state, device))
         } catch (e: Exception) {
@@ -198,7 +218,7 @@ object WidgetRefresher {
             val dao = WidgetStore.dao(app)
             val fresh = dao.getWidget(entity.widgetId) ?: return // removed while fetching
             // pinned now if it was a legacy row, so the resolution only has to say the server is there
-            draw(app, fresh.widgetId, fresh, resolution)
+            draw(app, fresh.widgetId, fresh, resolution, WidgetGateAction.NORMAL)
         }
     }
 }

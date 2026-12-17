@@ -279,6 +279,8 @@
     <string name="widget_loading">Loading…</string>
     <string name="widget_no_data">No data</string>
     <string name="widget_tap_to_configure">Tap to configure</string>
+    <string name="widget_upgrade_to_use">Premium feature. Tap to upgrade</string>
+    <string name="widget_upgrade_message">Widgets are a premium feature. Upgrade to add widgets to your home screen.</string>
     <string name="widget_server_missing">Server not found</string>
     <string name="widget_updated_at">Updated %1$s</string>
     <string name="widget_offline_since">Offline, last update %1$s</string>

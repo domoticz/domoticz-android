@@ -20,6 +20,9 @@ import java.util.Date
 object WidgetRenderer {
     private const val TAG = "WidgetRenderer"
 
+    /** Keeps the upsell PendingIntent apart from the open-app one of the same widget (extras do not count for equality). */
+    private const val UPSELL_REQUEST_BASE = 0x40000000
+
     @JvmStatic
     fun render(
         context: Context,
@@ -29,6 +32,7 @@ object WidgetRenderer {
         state: WidgetState,
         device: DevicesInfo?
     ): RemoteViews = when (state.screen) {
+        WidgetScreen.UPSELL -> upsell(context, widgetId)
         WidgetScreen.CONFIGURE -> configure(context, widgetId)
         WidgetScreen.SERVER_MISSING -> placeholder(context, widgetId, entity, context.getString(R.string.widget_server_missing))
         WidgetScreen.WAITING -> placeholder(context, widgetId, entity, context.getString(R.string.widget_loading))
@@ -42,6 +46,22 @@ object WidgetRenderer {
             context, widgetId, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+    /** Tap opens the app, which shows the Upgrade snackbar. Explicit target and immutable. */
+    private fun upsell(context: Context, widgetId: Int): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_upsell)
+        val intent = Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_WIDGET_UPSELL, true)
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        views.setOnClickPendingIntent(
+            R.id.widget_container,
+            PendingIntent.getActivity(
+                context, UPSELL_REQUEST_BASE + widgetId, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        return views
+    }
 
     private fun configure(context: Context, widgetId: Int): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_empty)
