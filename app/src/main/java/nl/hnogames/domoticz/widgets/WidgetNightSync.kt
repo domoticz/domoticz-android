@@ -40,9 +40,10 @@ object WidgetNightSync {
             try {
                 val prefs = PreferenceManager.getDefaultSharedPreferences(app)
                 if (!needsRedraw(prefs.getInt(KEY_LAST_NIGHT, UNKNOWN), current)) return@execute
-                prefs.edit().putInt(KEY_LAST_NIGHT, current).apply()
                 Log.d(TAG, "System night mode is now $current: redrawing the widgets")
                 WidgetUpdateHelper.redrawNow(app)
+                // remembered only after the redraw went through: a throw leaves it to be retried
+                prefs.edit().putInt(KEY_LAST_NIGHT, current).apply()
             } catch (e: Exception) {
                 Log.w(TAG, "Redrawing after a system night mode change failed", e)
             }
