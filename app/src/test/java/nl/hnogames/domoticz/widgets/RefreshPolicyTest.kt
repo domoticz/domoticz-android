@@ -1,0 +1,73 @@
+package nl.hnogames.domoticz.widgets
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
+
+class RefreshPolicyTest {
+    private val now = 10_000_000_000L
+
+    @Test fun neverAttemptedRefreshes() = assertTrue(RefreshPolicy.shouldRefresh(0L, now, false))
+
+    @Test fun justAttemptedIsSkipped() = assertFalse(RefreshPolicy.shouldRefresh(now, now, false))
+
+    @Test fun justUnderTheIntervalIsSkipped() =
+        assertFalse(RefreshPolicy.shouldRefresh(now - 59_999L, now, false))
+
+    @Test fun exactlyTheIntervalRefreshes() =
+        assertTrue(RefreshPolicy.shouldRefresh(now - 60_000L, now, false))
+
+    @Test fun forceBypasses() {
+        assertTrue(RefreshPolicy.shouldRefresh(now, now, true))
+        assertTrue(RefreshPolicy.shouldRefresh(now - 1L, now, true))
+    }
+
+    @Test fun clockGoingBackwardsDoesNotBlock() =
+        assertTrue(RefreshPolicy.shouldRefresh(now + 5_000L, now, false))
+
+    @Test fun batchFinishesOnceWhenAllJobsAreDone() {
+        val calls = AtomicInteger()
+        val batch = RefreshBatch(Runnable { calls.incrementAndGet() })
+        batch.expect(2)
+        batch.oneDone()
+        assertEquals(0, calls.get())
+        batch.oneDone()
+        assertEquals(1, calls.get())
+        batch.finish() // the timeout arriving late
+        assertEquals(1, calls.get())
+    }
+
+    @Test fun batchTimeoutFinishesOnceEvenWithJobsOpen() {
+        val calls = AtomicInteger()
+        val batch = RefreshBatch(Runnable { calls.incrementAndGet() })
+        batch.expect(2)
+        batch.oneDone()
+        batch.finish()
+        batch.oneDone() // the late job
+        assertEquals(1, calls.get())
+        assertTrue(batch.isFinished())
+    }
+
+    @Test fun batchWithNoJobsFinishesOnExpectZero() {
+        val calls = AtomicInteger()
+        RefreshBatch(Runnable { calls.incrementAndGet() }).expect(0)
+        assertEquals(1, calls.get())
+    }
+
+    @Test fun jobFinishingBeforeExpectStillFinishesOnce() {
+        val calls = AtomicInteger()
+        val batch = RefreshBatch(Runnable { calls.incrementAndGet() })
+        batch.oneDone()
+        assertEquals(0, calls.get())
+        batch.expect(1)
+        assertEquals(1, calls.get())
+    }
+
+    @Test fun throwingCallbackDoesNotEscape() {
+        val batch = RefreshBatch(Runnable { throw IllegalStateException("boom") })
+        batch.finish()
+        assertTrue(batch.isFinished())
+    }
+}

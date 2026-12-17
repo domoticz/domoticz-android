@@ -21,17 +21,6 @@ class DomoticzWidget : AppWidgetProvider() {
 
         val action = intent?.action ?: return
 
-        // Reload on network/connectivity changes so switching between local and remote networks
-        // doesn't leave widgets without data.
-        if (action == "android.net.conn.CONNECTIVITY_CHANGE" ||
-            action == "android.net.wifi.STATE_CHANGE" ||
-            action == "android.net.wifi.WIFI_STATE_CHANGED"
-        ) {
-            Log.d(TAG, "Connectivity change detected ($action) - reloading widgets")
-            WidgetUpdateHelper.requestImmediateReload(context)
-            return
-        }
-
         if (action == ACTION_TOGGLE || action == ACTION_BLIND_STOP) {
             val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -43,8 +32,22 @@ class DomoticzWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         Log.d(TAG, "onUpdate called for ${appWidgetIds.size} widgets")
+        // Choice: draw from the cache inline (goAsync, fast), and leave the network fetch to the worker. Fetching
+        // inline too would double every refresh and ignore the network constraint. The worker is debounced.
+        WidgetScheduler.ensurePeriodic(context)
         val pending = goAsync()
-        WidgetRefresher.refresh(context, appWidgetIds, finisher(pending))
+        WidgetRefresher.redraw(context, appWidgetIds, finisher(pending))
+        WidgetScheduler.refreshNow(context, false)
+    }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        WidgetScheduler.ensurePeriodic(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetScheduler.cancelAll(context)
     }
 
     override fun onAppWidgetOptionsChanged(

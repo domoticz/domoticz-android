@@ -72,3 +72,19 @@ object WidgetScreens {
         else -> WidgetFooter.UPDATED_AT
     }
 }
+
+/** Pure debounce for refreshes, keyed on WidgetEntity.lastAttemptAt (success and failure both count). */
+object RefreshPolicy {
+    const val MIN_INTERVAL_MS = 60_000L
+
+    /**
+     * False when an attempt was made less than [MIN_INTERVAL_MS] ago. [force] (a user action, a purchase, a command)
+     * bypasses it. A clock that went backwards (lastAttemptAt in the future) does not block forever.
+     */
+    @JvmStatic
+    fun shouldRefresh(lastAttemptAt: Long, now: Long, force: Boolean): Boolean {
+        if (force || lastAttemptAt <= 0L) return true
+        val age = now - lastAttemptAt
+        return age < 0L || age >= MIN_INTERVAL_MS
+    }
+}

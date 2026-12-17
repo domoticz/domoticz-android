@@ -14,7 +14,6 @@ import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver
 import java.util.ArrayList
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Cache first: every widget is drawn from Room at once, then the device is fetched on the widget's own server.
@@ -24,11 +23,15 @@ import java.util.concurrent.atomic.AtomicInteger
 object WidgetRefresher {
     private const val TAG = "WidgetRefresher"
 
-    /** Every fetch still open after this is recorded as a timeout. */
+    /** Every fetch still open after this is recorded as a timeout (goAsync window). */
     private const val FETCH_TIMEOUT_MS = 8_500L
 
     /** [onFinished] is always called by now: it is the end of the goAsync window of the broadcast. */
     private const val TOTAL_TIMEOUT_MS = 9_000L
+
+    /** Limits for the background worker, which has no 10 s broadcast window. */
+    const val WORKER_FETCH_TIMEOUT_MS = 14_000L
+    const val WORKER_TOTAL_TIMEOUT_MS = 15_000L
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -58,15 +61,33 @@ object WidgetRefresher {
      * and nothing else). [onFinished] runs once, on the main thread, after the last widget.
      */
     @JvmStatic
-    fun refresh(context: Context, widgetIds: IntArray, onFinished: Runnable?) {
+    fun refresh(context: Context, widgetIds: IntArray, onFinished: Runnable?) =
+        run(context, widgetIds, true, FETCH_TIMEOUT_MS, TOTAL_TIMEOUT_MS, onFinished)
+
+    /**
+     * The shared core: used from goAsync ([refresh], 9 s) and from [WidgetRefreshWorker] (longer limits). Draws from
+     * the cache, fetches, and calls [onFinished] exactly once, on whichever thread finishes last or on the main
+     * thread at [totalTimeoutMs]. Unless [force], a widget attempted less than [RefreshPolicy.MIN_INTERVAL_MS] ago
+     * is only redrawn.
+     */
+    @JvmStatic
+    fun run(
+        context: Context, widgetIds: IntArray, force: Boolean,
+        fetchTimeoutMs: Long, totalTimeoutMs: Long, onFinished: Runnable?
+    ) {
         val app = context.applicationContext
-        val batch = Batch(onFinished)
+        val batch = RefreshBatch(onFinished)
         val start = SystemClock.elapsedRealtime()
-        main.postDelayed({ batch.finish() }, TOTAL_TIMEOUT_MS)
-        WidgetEntitlement.resolve { status -> WidgetStore.execute { refreshWith(app, widgetIds, batch, status, start) } }
+        main.postDelayed({ batch.finish() }, totalTimeoutMs)
+        WidgetEntitlement.resolve { status ->
+            WidgetStore.execute { refreshWith(app, widgetIds, batch, status, start, force, fetchTimeoutMs) }
+        }
     }
 
-    private fun refreshWith(app: Context, widgetIds: IntArray, batch: Batch, status: WidgetPremium, start: Long) {
+    private fun refreshWith(
+        app: Context, widgetIds: IntArray, batch: RefreshBatch, status: WidgetPremium, start: Long,
+        force: Boolean, fetchTimeoutMs: Long
+    ) {
         val action = WidgetGate.actionFor(status)
         val jobs = ArrayList<Job>()
         try {
@@ -76,7 +97,9 @@ object WidgetRefresher {
                 val entity = dao.getWidget(id)
                 val resolution = entity?.let { snapshot.resolve(it.serverId, it.serverName) }
                 draw(app, id, entity, resolution, action)
-                if (WidgetGate.mayFetch(status) && entity != null && resolution?.server != null) {
+                if (WidgetGate.mayFetch(status) && entity != null && resolution?.server != null &&
+                    RefreshPolicy.shouldRefresh(entity.lastAttemptAt, System.currentTimeMillis(), force)
+                ) {
                     jobs.add(Job(app, entity, resolution, batch))
                 }
             }
@@ -90,7 +113,7 @@ object WidgetRefresher {
         }
         main.post { jobs.forEach { it.start() } }
         // the entitlement lookup may have used some of the window
-        val left = (FETCH_TIMEOUT_MS - (SystemClock.elapsedRealtime() - start)).coerceAtLeast(0L)
+        val left = (fetchTimeoutMs - (SystemClock.elapsedRealtime() - start)).coerceAtLeast(0L)
         main.postDelayed({ jobs.forEach { it.fail(WidgetErrors.TIMEOUT) } }, left)
     }
 
@@ -119,35 +142,12 @@ object WidgetRefresher {
         }
     }
 
-    /** Calls [onFinished] once when every job is done, or when the window is up, whichever is first. */
-    private class Batch(private val onFinished: Runnable?) {
-        private val remaining = AtomicInteger(Int.MAX_VALUE)
-        private val finished = AtomicBoolean(false)
-
-        fun expect(count: Int) {
-            if (remaining.addAndGet(count - Int.MAX_VALUE) <= 0) finish()
-        }
-
-        fun oneDone() {
-            if (remaining.decrementAndGet() <= 0) finish()
-        }
-
-        fun finish() {
-            if (!finished.compareAndSet(false, true)) return
-            try {
-                onFinished?.run()
-            } catch (e: Exception) {
-                Log.e(TAG, "onFinished failed", e)
-            }
-        }
-    }
-
     /** One widget's fetch. Whichever of success, failure or timeout comes first wins. */
     private class Job(
         private val app: Context,
         private val entity: WidgetEntity,
         private val resolution: ServerResolution,
-        private val batch: Batch
+        private val batch: RefreshBatch
     ) {
         private val done = AtomicBoolean(false)
 
