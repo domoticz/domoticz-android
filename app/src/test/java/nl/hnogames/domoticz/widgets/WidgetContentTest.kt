@@ -14,7 +14,8 @@ class WidgetContentTest {
         signal = { "Signal $it" },
         updated = { "Updated: $it" },
         unknown = "Unknown",
-        labelSource = DeviceFixtures.FakeLabels
+        labelSource = DeviceFixtures.FakeLabels,
+        locale = Locale.US
     )
 
     private fun status(d: nl.hnogames.domoticzapi.Containers.DevicesInfo) = WidgetContent.status(d, labels)
