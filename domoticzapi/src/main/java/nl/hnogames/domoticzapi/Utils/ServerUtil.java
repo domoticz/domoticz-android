@@ -37,6 +37,11 @@ public class ServerUtil {
     private Gson gson;
 
     /**
+     * True when this instance is pinned to one server (see {@link #ServerUtil(Context, ServerInfo)}).
+     */
+    private boolean pinned = false;
+
+    /**
      * Constructor ServerUtils
      *
      * @param mContext Application Context
@@ -56,6 +61,48 @@ public class ServerUtil {
                 loadPreviousSettingsToServerInfo();
             }
         }
+    }
+
+    /**
+     * Pinned constructor: the given server is the "active" server of this instance, in memory only.
+     * Pinned mode never writes active_server, never runs the legacy settings recovery and
+     * setActiveServer does not persist. saveDomoticzServers only replaces the pinned server's own
+     * entry (matched by unique id, then name) in the freshly re-read persisted server list, so
+     * credential updates survive but the app's active server is untouched. If the pinned server is
+     * not in the persisted list nothing is written.
+     *
+     * @param mContext Application Context
+     * @param pinned   the server to pin to
+     */
+    public ServerUtil(Context mContext, ServerInfo pinned) {
+        this.mContext = mContext;
+        this.pinned = true;
+        if (mContext != null) {
+            GsonBuilder gsonBuilder = new GsonBuilder().excludeFieldsWithoutExposeAnnotation();
+            gson = gsonBuilder.create();
+            prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
+            loadDomoticzServers();
+        }
+        this.mActiveServer = pinned;
+    }
+
+    public boolean isPinned() {
+        return pinned;
+    }
+
+    /**
+     * Returns a copy of the list with the entry matching the pinned server replaced by it,
+     * or null if the list has no such entry. Pure; used for pinned-mode saves.
+     */
+    public static ArrayList<ServerInfo> replacePinnedInList(List<ServerInfo> list, ServerInfo pinned) {
+        if (list == null || pinned == null)
+            return null;
+        int i = ServerMatch.indexOf(list, pinned.getServerUniqueId(), pinned.getServerName());
+        if (i < 0)
+            return null;
+        ArrayList<ServerInfo> result = new ArrayList<>(list);
+        result.set(i, pinned);
+        return result;
     }
 
     /**
@@ -198,6 +245,10 @@ public class ServerUtil {
      * @param saveActiveServer true if active server should be updated
      */
     public void saveDomoticzServers(boolean saveActiveServer) {
+        if (pinned) {
+            savePinned(saveActiveServer);
+            return;
+        }
         if (saveActiveServer)
             putServerInList(mActiveServer.getServerName(), mActiveServer);
 
@@ -209,6 +260,19 @@ public class ServerUtil {
 
         editor.putString(SERVER_PREFS_ACTIVE, activeServer).apply();
         editor.putString(SERVER_PREFS, serversSettings).apply();
+    }
+
+    private void savePinned(boolean saveActiveServer) {
+        if (!saveActiveServer || prefs == null || mActiveServer == null)
+            return;
+        loadDomoticzServers(); // re-read so changes by the app are not overwritten
+        ArrayList<ServerInfo> updated = replacePinnedInList(mServerList, mActiveServer);
+        if (updated == null)
+            return;
+        mServerList = updated;
+        if (editor == null)
+            editor = prefs.edit();
+        editor.putString(SERVER_PREFS, gson.toJson(mServerList)).apply();
     }
 
     /**
@@ -254,6 +318,8 @@ public class ServerUtil {
     public void setActiveServer(ServerInfo mActiveServer) {
         this.mActiveServer = mActiveServer;
         Domoticz.BasicAuthDetected = false;
+        if (pinned)
+            return; // in memory only
         saveDomoticzServers(false);
     }
 

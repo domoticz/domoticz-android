@@ -12,12 +12,26 @@ public class SessionUtil {
     private static final String COOKIE_KEY = "Cookie";
     private static final String OLD_SESSION_COOKIE = "SID";
     private static final String NEW_SESSION_COOKIE = "DMZSID";
-    private static final String COOKIE_EXPIRE_KEY = "CookieExpire";
-    private static final String PREF_SESSION_COOKIE = "SID";
+    private static final String DEFAULT_COOKIE_EXPIRE_KEY = "CookieExpire";
+    private final String COOKIE_EXPIRE_KEY;
+    private static final String DEFAULT_PREF_SESSION_COOKIE = "SID";
+    private final String PREF_SESSION_COOKIE;
     private SharedPreferences prefs;
     private SharedPreferences.Editor editor;
 
     public SessionUtil(Context mContext) {
+        PREF_SESSION_COOKIE = DEFAULT_PREF_SESSION_COOKIE;
+        COOKIE_EXPIRE_KEY = DEFAULT_COOKIE_EXPIRE_KEY;
+        prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
+        editor = prefs.edit();
+    }
+
+    /**
+     * Scoped session: the cookie is stored under "SID_" + scope so it does not share the global SID.
+     */
+    public SessionUtil(Context mContext, String scope) {
+        PREF_SESSION_COOKIE = DEFAULT_PREF_SESSION_COOKIE + "_" + scope;
+        COOKIE_EXPIRE_KEY = DEFAULT_COOKIE_EXPIRE_KEY + "_" + scope;
         prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
         editor = prefs.edit();
     }

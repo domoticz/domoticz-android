@@ -107,6 +107,7 @@ public class Domoticz {
     public static final int DOMOTICZ_FAKE_ID = 99999;
     public static final String HIDDEN_CHARACTER = "$";
     private static final String TAG = "DomoticzAPI";
+    // Shared by all instances, including pinned ones: a pinned instance may cause one extra auth retry.
     public static boolean BasicAuthDetected = false;
     private final SessionUtil mSessionUtil;
     private final DomoticzUrls mDomoticzUrls;
@@ -120,6 +121,23 @@ public class Domoticz {
         this.queue = queue;
         this.mSessionUtil = new SessionUtil(mContext);
         this.mServerUtil = new ServerUtil(mContext);
+        this.mDomoticzUrls = new DomoticzUrls(this);
+
+        if (!getServerUtil().getActiveServer().getUseOnlyLocal()) {
+            mPhoneConnectionUtil = new PhoneConnectionUtil(mContext, entries -> {
+            });
+        }
+    }
+
+    /**
+     * Instance pinned to one server: uses an in-memory pinned ServerUtil (never touches the app's
+     * active server) and a SessionUtil scoped to the server's unique id.
+     */
+    public Domoticz(Context mContext, RequestQueue queue, ServerInfo pinned) {
+        this.mContext = mContext;
+        this.queue = queue;
+        this.mSessionUtil = new SessionUtil(mContext, pinned.getServerUniqueId());
+        this.mServerUtil = new ServerUtil(mContext, pinned);
         this.mDomoticzUrls = new DomoticzUrls(this);
 
         if (!getServerUtil().getActiveServer().getUseOnlyLocal()) {
