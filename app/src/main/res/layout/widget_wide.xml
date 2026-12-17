@@ -21,7 +21,10 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="6dp">
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
         <FrameLayout
             android:id="@+id/widget_icon_container"
             android:layout_width="@dimen/widget_tile_wide"
