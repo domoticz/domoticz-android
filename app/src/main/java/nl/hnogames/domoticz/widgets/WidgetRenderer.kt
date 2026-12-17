@@ -92,12 +92,13 @@ object WidgetRenderer {
         return views
     }
 
-    private fun layoutRes(layout: WidgetSizing.Layout): Int = when (layout) {
-        WidgetSizing.Layout.TINY -> R.layout.widget_tiny
-        WidgetSizing.Layout.COMPACT -> R.layout.widget_compact
-        WidgetSizing.Layout.MEDIUM -> R.layout.widget_medium
-        WidgetSizing.Layout.STANDARD -> R.layout.widget_standard
-        else -> R.layout.widget_detailed
+    /** Temporary mapping onto the five existing layout files until the bucket layouts exist. */
+    private fun layoutRes(bucket: WidgetBucket): Int = when (bucket) {
+        WidgetBucket.SMALL -> R.layout.widget_tiny
+        WidgetBucket.ROW -> R.layout.widget_compact
+        WidgetBucket.WIDE -> R.layout.widget_standard
+        WidgetBucket.SQUARE -> R.layout.widget_medium
+        WidgetBucket.TALL, WidgetBucket.LARGE -> R.layout.widget_detailed
     }
 
     /** Everything that is the same in every bucket of one widget, computed once. */
@@ -131,24 +132,31 @@ object WidgetRenderer {
         )
         val draw = Draw(context, widgetId, device, entity.password, data, iconBitmap, notice, footerText(context, state, entity))
 
-        // Android 12+: the launcher picks the bucket from the space it has
+        // Android 12+: the launcher picks the entry from the space it has
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val map = LinkedHashMap<SizeF, RemoteViews>()
             for (entry in WidgetResponsive.entries()) {
-                map[SizeF(entry.widthDp, entry.heightDp)] = bucket(draw, entry.layout, entry.widthDp.toInt())
+                map[SizeF(entry.widthDp, entry.heightDp)] = bucket(draw, entry.bucket, entry.widthDp.toInt())
             }
             return RemoteViews(map)
         }
+        // Android 8-11: one layout per orientation, from the space the launcher reports for each
         val options = appWidgetManager.getAppWidgetOptions(widgetId)
-        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-        val layout = WidgetSizing.layoutFor(minWidth, minHeight)
-        Log.d(TAG, "Using $layout layout for widget $widgetId (size: ${minWidth}x$minHeight)")
-        return bucket(draw, layout, minWidth)
+        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
+        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat()
+        val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat().takeIf { it > 0f } ?: minWidth
+        val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat().takeIf { it > 0f } ?: minHeight
+        val portrait = WidgetResponsive.entryFor(minWidth, maxHeight)
+        val landscape = WidgetResponsive.entryFor(maxWidth, minHeight)
+        Log.d(TAG, "Using ${portrait.bucket} (portrait) and ${landscape.bucket} (landscape) for widget $widgetId")
+        return RemoteViews(
+            bucket(draw, landscape.bucket, landscape.widthDp.toInt()),
+            bucket(draw, portrait.bucket, portrait.widthDp.toInt())
+        )
     }
 
     /** One bucket layout, bound to the widget's content. */
-    private fun bucket(draw: Draw, layout: WidgetSizing.Layout, widthDp: Int): RemoteViews {
+    private fun bucket(draw: Draw, layout: WidgetBucket, widthDp: Int): RemoteViews {
         val context = draw.context
         val data = draw.data
         val views = RemoteViews(context.packageName, layoutRes(layout))
@@ -170,7 +178,7 @@ object WidgetRenderer {
         views.setViewVisibility(R.id.widget_notice_dot, if (lines.dot) View.VISIBLE else View.GONE)
         if (lines.dot) views.setCharSequence(R.id.widget_notice_dot, "setContentDescription", dotText)
         // the detailed bucket only: the app's own "last update" text
-        setLine(views, R.id.widget_last_update, if (layout == WidgetSizing.Layout.DETAILED) data.lastUpdate else null)
+        setLine(views, R.id.widget_last_update, if (layout == WidgetBucket.TALL || layout == WidgetBucket.LARGE) data.lastUpdate else null)
 
         bindButtons(views, draw, layout, widthDp, tone)
 
@@ -206,7 +214,7 @@ object WidgetRenderer {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    private fun bindButtons(views: RemoteViews, draw: Draw, layout: WidgetSizing.Layout, widthDp: Int, tone: WidgetTone) {
+    private fun bindButtons(views: RemoteViews, draw: Draw, layout: WidgetBucket, widthDp: Int, tone: WidgetTone) {
         val context = draw.context
         val widgetId = draw.widgetId
         val name = draw.data.title.orEmpty()

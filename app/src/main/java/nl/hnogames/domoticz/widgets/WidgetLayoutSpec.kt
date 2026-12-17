@@ -46,27 +46,27 @@ enum class WidgetTone(
     }
 }
 
-/** What each [WidgetSizing.Layout] shows. Pure, so the per-bucket decisions are unit tested. */
+/** What each [WidgetBucket] shows. Pure, so the per-bucket decisions are unit tested. */
 object WidgetLayoutSpec {
     /** Narrowest width (dp) of a bucket that shows open, stop and close side by side. */
     const val BLIND_ROW_MIN_WIDTH_DP = 140
 
     @JvmStatic
-    fun controls(layout: WidgetSizing.Layout, kind: WidgetButtonKind, needsApp: Boolean, widthDp: Int): WidgetControls {
-        if (needsApp || layout == WidgetSizing.Layout.TINY) return WidgetControls.NONE
+    fun controls(layout: WidgetBucket, kind: WidgetButtonKind, needsApp: Boolean, widthDp: Int): WidgetControls {
+        if (needsApp || layout == WidgetBucket.SMALL) return WidgetControls.NONE
         return when (kind) {
             WidgetButtonKind.NONE -> WidgetControls.NONE
             WidgetButtonKind.SINGLE, WidgetButtonKind.ON_OFF -> WidgetControls.TOGGLE
             WidgetButtonKind.BLIND_STOP ->
                 // three buttons of 40dp need a wide detailed bucket; everywhere else one stop pill (the icon toggles)
-                if (layout == WidgetSizing.Layout.DETAILED && widthDp >= BLIND_ROW_MIN_WIDTH_DP) WidgetControls.BLIND_ROW
+                if ((layout == WidgetBucket.TALL || layout == WidgetBucket.LARGE) && widthDp >= BLIND_ROW_MIN_WIDTH_DP) WidgetControls.BLIND_ROW
                 else WidgetControls.STOP
         }
     }
 
     @JvmStatic
-    fun noticeMode(layout: WidgetSizing.Layout): WidgetNoticeMode =
-        if (layout == WidgetSizing.Layout.TINY || layout == WidgetSizing.Layout.COMPACT) WidgetNoticeMode.DOT
+    fun noticeMode(layout: WidgetBucket): WidgetNoticeMode =
+        if (layout == WidgetBucket.SMALL || layout == WidgetBucket.ROW) WidgetNoticeMode.DOT
         else WidgetNoticeMode.LINE
 
     /**
@@ -74,14 +74,14 @@ object WidgetLayoutSpec {
      * have one line: the notice and footer when there are any, else the device's [extra]. Detailed has both.
      */
     @JvmStatic
-    fun lines(layout: WidgetSizing.Layout, notice: String?, footer: String?, extra: String?): WidgetLines {
+    fun lines(layout: WidgetBucket, notice: String?, footer: String?, extra: String?): WidgetLines {
         val warning = listOfNotNull(notice, footer).joinToString(" • ").ifEmpty { null }
         val data = extra?.ifEmpty { null }
         return when (layout) {
-            WidgetSizing.Layout.TINY, WidgetSizing.Layout.COMPACT -> WidgetLines(null, null, warning != null)
-            WidgetSizing.Layout.DETAILED -> WidgetLines(warning, data, false)
+            WidgetBucket.SMALL, WidgetBucket.ROW -> WidgetLines(null, null, warning != null)
+            WidgetBucket.TALL, WidgetBucket.LARGE -> WidgetLines(warning, data, false)
             // one line: the warning when there is one, else the data
-            else -> if (warning != null) WidgetLines(warning, null, false) else WidgetLines(null, data, false)
+            WidgetBucket.WIDE, WidgetBucket.SQUARE -> if (warning != null) WidgetLines(warning, null, false) else WidgetLines(null, data, false)
         }
     }
 }
