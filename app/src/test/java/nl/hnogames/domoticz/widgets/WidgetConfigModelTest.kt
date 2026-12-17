@@ -97,4 +97,27 @@ class WidgetConfigModelTest {
         assertEquals(0, WidgetConfigModel.initialServerIndex(list, null, null, null))
         assertEquals(-1, WidgetConfigModel.initialServerIndex(emptyList(), null, null, home))
     }
+
+    @Test
+    fun storedPickAppliesWhenPinnedServerMatches() {
+        val list = listOf(home, office)
+        assertTrue(WidgetConfigModel.storedPickApplies(list, "id-office", "Office"))
+        assertTrue(WidgetConfigModel.storedPickApplies(list, "gone", "Office"))
+    }
+
+    @Test
+    fun storedPickDoesNotApplyWhenPinnedServerIsGone() {
+        val list = listOf(home, office)
+        // falls back to the active server: no preselect, no passcode
+        assertEquals(0, WidgetConfigModel.initialServerIndex(list, "gone", "Gone", home))
+        assertFalse(WidgetConfigModel.storedPickApplies(list, "gone", "Gone"))
+    }
+
+    @Test
+    fun storedPickAppliesToLegacyUnpinnedRow() {
+        val list = listOf(home, office)
+        assertEquals(1, WidgetConfigModel.initialServerIndex(list, null, null, office))
+        assertTrue(WidgetConfigModel.storedPickApplies(list, null, null))
+        assertTrue(WidgetConfigModel.storedPickApplies(list, "", ""))
+    }
 }

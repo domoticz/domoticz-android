@@ -94,4 +94,15 @@ object WidgetConfigModel {
         }
         return 0
     }
+
+    /**
+     * Whether the widget's stored entity and passcode apply to the server shown first: its pinned server really
+     * matched, or the row has no pin at all (a legacy row following the active server). When the pinned server is
+     * gone and the screen fell back to another one, nothing is preselected and no passcode is reused.
+     */
+    @JvmStatic
+    fun storedPickApplies(servers: List<ServerInfo>, pinnedId: String?, pinnedName: String?): Boolean {
+        if (pinnedId.isNullOrEmpty() && pinnedName.isNullOrEmpty()) return true
+        return ServerMatch.indexOf(servers, pinnedId, pinnedName) >= 0
+    }
 }

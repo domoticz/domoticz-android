@@ -62,6 +62,7 @@ class WidgetConfigActivity : AppCompatActivity() {
     private var servers: List<ServerInfo> = emptyList()
     private var server: ServerInfo? = null
     private var initialServer: ServerInfo? = null
+    private var storedPickApplies = false
     private var preselectPending = true
 
     private var items: List<ConfigItem> = emptyList()
@@ -177,6 +178,7 @@ class WidgetConfigActivity : AppCompatActivity() {
             return
         }
         initialServer = servers[index]
+        storedPickApplies = WidgetConfigModel.storedPickApplies(servers, existing?.serverId, existing?.serverName)
         server = servers[index]
         if (picker) {
             val names = servers.map { it.serverName ?: getString(R.string.unknown) }
@@ -280,7 +282,7 @@ class WidgetConfigActivity : AppCompatActivity() {
 
         // Reconfigure: the widget's current entity, once, and only on the server it is pinned to
         val current = existing
-        if (preselectPending && target === initialServer && current != null) {
+        if (preselectPending && target === initialServer && storedPickApplies && current != null) {
             preselectPending = false
             val pos = WidgetConfigModel.preselect(built, current.entityIdx, current.isScene)
             if (pos >= 0) {
@@ -326,7 +328,7 @@ class WidgetConfigActivity : AppCompatActivity() {
         val current = existing
         if (pos == selected && !password.isNullOrEmpty()) return
         if (current != null && current.entityIdx == item.idx && current.isScene == item.isScene &&
-            target === initialServer && !current.password.isNullOrEmpty()
+            target === initialServer && storedPickApplies && !current.password.isNullOrEmpty()
         ) {
             choose(pos, current.password)
             return
