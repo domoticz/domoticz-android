@@ -21,14 +21,12 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="2dp">
-
+        android:padding="8dp">
         <FrameLayout
             android:id="@+id/widget_icon_container"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="@dimen/widget_tile_small"
+            android:layout_height="@dimen/widget_tile_small"
             android:contentDescription="@string/widget_cd_toggle">
-
             <ImageView
                 android:id="@+id/widget_tile_bg"
                 android:layout_width="match_parent"
@@ -36,39 +34,30 @@
                 android:importantForAccessibility="no"
                 android:scaleType="fitXY"
                 android:src="@drawable/widget_icon_background" />
-
             <ImageView
                 android:id="@+id/widget_icon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="@dimen/widget_icon_small"
+                android:layout_height="@dimen/widget_icon_small"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
                 android:src="@mipmap/ic_launcher" />
-
         </FrameLayout>
         <TextView
             android:id="@+id/widget_status"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:maxLines="1"
             android:textColor="@color/widget_on_surface"
-            android:textSize="12sp" />
-        <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:gravity="center"
-            android:maxLines="1"
-            android:textColor="@color/widget_on_surface_variant"
-            android:textSize="10sp" />
-
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="@dimen/widget_value_small_min"
+            android:autoSizeMaxTextSize="@dimen/widget_value_small_max"
+            android:autoSizeStepGranularity="1sp" />
     </LinearLayout>
 
     <ImageView

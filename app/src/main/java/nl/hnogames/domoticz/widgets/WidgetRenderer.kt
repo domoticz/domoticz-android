@@ -117,7 +117,8 @@ object WidgetRenderer {
         WidgetBucket.SMALL -> R.layout.widget_small
         WidgetBucket.ROW -> R.layout.widget_row
         WidgetBucket.WIDE -> R.layout.widget_wide
-        WidgetBucket.TALL, WidgetBucket.NARROW -> R.layout.widget_tall
+        WidgetBucket.NARROW -> R.layout.widget_narrow
+        WidgetBucket.TALL -> R.layout.widget_tall
         WidgetBucket.SQUARE -> R.layout.widget_square
         WidgetBucket.LARGE, WidgetBucket.PANEL, WidgetBucket.XL -> R.layout.widget_large
     }

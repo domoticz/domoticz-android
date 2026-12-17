@@ -2,4 +2,18 @@
 <resources>
     <!-- The widget icon is rendered once at this size; the largest icon in any bucket is 44dp -->
     <dimen name="widget_icon_bitmap">48dp</dimen>
+    <dimen name="widget_tile_small">48dp</dimen>
+    <dimen name="widget_icon_small">28dp</dimen>
+    <dimen name="widget_value_small_min">9sp</dimen>
+    <dimen name="widget_value_small_max">14sp</dimen>
+    <dimen name="widget_tile_narrow">48dp</dimen>
+    <dimen name="widget_icon_narrow">28dp</dimen>
+    <dimen name="widget_value_narrow_min">14sp</dimen>
+    <dimen name="widget_value_narrow_max">28sp</dimen>
+    <dimen name="widget_tile_row">44dp</dimen>
+    <dimen name="widget_icon_row">26dp</dimen>
+    <dimen name="widget_tile_wide">48dp</dimen>
+    <dimen name="widget_icon_wide">28dp</dimen>
+    <dimen name="widget_value_wide_min">16sp</dimen>
+    <dimen name="widget_value_wide_max">24sp</dimen>
 </resources>

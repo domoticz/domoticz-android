@@ -21,14 +21,12 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="4dp">
-
+        android:padding="6dp">
         <FrameLayout
             android:id="@+id/widget_icon_container"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="@dimen/widget_tile_row"
+            android:layout_height="@dimen/widget_tile_row"
             android:contentDescription="@string/widget_cd_toggle">
-
             <ImageView
                 android:id="@+id/widget_tile_bg"
                 android:layout_width="match_parent"
@@ -36,54 +34,48 @@
                 android:importantForAccessibility="no"
                 android:scaleType="fitXY"
                 android:src="@drawable/widget_icon_background" />
-
             <ImageView
                 android:id="@+id/widget_icon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="@dimen/widget_icon_row"
+                android:layout_height="@dimen/widget_icon_row"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
                 android:src="@mipmap/ic_launcher" />
-
         </FrameLayout>
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
+            android:layout_marginStart="10dp"
             android:orientation="vertical">
-
             <TextView
                 android:id="@+id/widget_title"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="@color/widget_on_surface"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
             <TextView
                 android:id="@+id/widget_status"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:maxLines="1"
-                android:textColor="@color/widget_on_surface_variant"
-                android:textSize="12sp" />
-
+                android:textColor="@color/widget_on_surface"
+                android:textSize="13sp" />
         </LinearLayout>
         <ImageView
             android:id="@+id/widget_notice_dot"
             android:layout_width="8dp"
             android:layout_height="8dp"
-            android:contentDescription="@string/widget_cd_notice"
             android:layout_marginStart="6dp"
-            android:layout_gravity="center_vertical"
+            android:contentDescription="@string/widget_cd_notice"
             android:src="@drawable/widget_notice_dot"
             android:visibility="gone" />
-
     </LinearLayout>
 
 </FrameLayout>
