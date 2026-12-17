@@ -88,7 +88,6 @@ public class Camera extends Fragment {
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
         super.onActivityCreated(savedInstanceState);
     }
 

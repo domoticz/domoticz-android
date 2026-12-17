@@ -79,13 +79,11 @@ public class TempGraphs extends BaseGraphFragment {
     public void onAttach(Context context) {
         super.onAttach(context);
         mContext = context;
-        onAttachFragment(this);
         this.context = context;
     }
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
         super.onActivityCreated(savedInstanceState);
     }
 

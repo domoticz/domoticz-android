@@ -75,7 +75,7 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
-        onAttachFragment(this)
+        attachListener(this)
         ctx = context
         setActionbar(getString(title))
     }
@@ -83,7 +83,7 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
     @Suppress("DEPRECATION")
     @Deprecated("Deprecated in Java")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        onAttachFragment(this)
+        attachListener(this)
         super.onActivityCreated(savedInstanceState)
     }
 

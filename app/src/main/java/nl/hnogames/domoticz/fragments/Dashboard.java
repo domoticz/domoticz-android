@@ -87,7 +87,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
+        attachListener(this);
         super.onActivityCreated(savedInstanceState);
     }
 
@@ -95,7 +95,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     public void onAttach(Context context) {
         super.onAttach(context);
         SecurityPanelSheet.listen(this, this::processDashboard);//refresh after the security sheet
-        onAttachFragment(this);
+        attachListener(this);
         mContext = context;
         setActionbar(getString(R.string.title_dashboard));
     }

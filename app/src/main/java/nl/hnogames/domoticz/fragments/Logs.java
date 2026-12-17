@@ -42,7 +42,7 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
     @Override
     public void onAttach(Context context) {
         super.onAttach(context);
-        onAttachFragment(this);
+        attachListener(this);
         mContext = context;
         SetTitle(getString(R.string.title_logs));
     }
@@ -68,7 +68,7 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
+        attachListener(this);
         super.onActivityCreated(savedInstanceState);
     }
 

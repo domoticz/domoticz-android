@@ -141,7 +141,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     public void onAttach(Context context) {
         super.onAttach(context);
         SecurityPanelSheet.listen(this, this::getSwitchesData);//refresh after the security sheet
-        onAttachFragment(this);
+        attachListener(this);
         mContext = context;
         setActionbar(getString(R.string.title_switches));
     }
@@ -157,7 +157,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
+        attachListener(this);
         super.onActivityCreated(savedInstanceState);
     }
 

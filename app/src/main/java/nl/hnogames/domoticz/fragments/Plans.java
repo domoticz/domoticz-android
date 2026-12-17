@@ -91,7 +91,7 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
     @Override
     public void onAttach(Context context) {
         super.onAttach(context);
-        onAttachFragment(this);
+        attachListener(this);
         mContext = context;
         mSharedPrefs = new SharedPrefUtil(mContext);
         setActionbar(getString(R.string.title_plans));
@@ -99,7 +99,7 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
+        attachListener(this);
         super.onActivityCreated(savedInstanceState);
     }
 

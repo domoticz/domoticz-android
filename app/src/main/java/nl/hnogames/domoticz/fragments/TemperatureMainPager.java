@@ -186,7 +186,6 @@ public class TemperatureMainPager extends RefreshFragment implements DomoticzFra
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
         super.onActivityCreated(savedInstanceState);
     }
 

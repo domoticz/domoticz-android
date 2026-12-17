@@ -191,7 +191,6 @@ public class MainPager extends RefreshFragment implements DomoticzFragmentListen
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
         super.onActivityCreated(savedInstanceState);
     }
 

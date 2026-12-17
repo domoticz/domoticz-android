@@ -263,7 +263,7 @@ public class DomoticzDashboardFragment extends Fragment {
      *
      * @param fragment fragment to cast the DomoticzFragmentListener to
      */
-    public void onAttachFragment(Fragment fragment) {
+    public void attachListener(Fragment fragment) {
         // Also called by the framework for every child fragment (e.g. a bottom sheet): those are no listeners
         if (!(fragment instanceof DomoticzFragmentListener))
             return;
@@ -293,7 +293,7 @@ public class DomoticzDashboardFragment extends Fragment {
     public void checkConnection() {
         if (listener == null) {
             List<Fragment> fragments = getFragmentManager().getFragments();
-            onAttachFragment(fragments.get(0) != null ? fragments.get(0) : fragments.get(1));
+            attachListener(fragments.get(0) != null ? fragments.get(0) : fragments.get(1));
         }
         mPhoneConnectionUtil = new PhoneConnectionUtil(getContext());
         if (mPhoneConnectionUtil.isNetworkAvailable()) {

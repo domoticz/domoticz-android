@@ -51,7 +51,7 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
-        onAttachFragment(this)
+        attachListener(this)
         setActionbar(getString(R.string.title_energy))
     }
 
@@ -87,7 +87,7 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        onAttachFragment(this)
+        attachListener(this)
         super.onActivityCreated(savedInstanceState)
     }
 

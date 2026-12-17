@@ -99,7 +99,7 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
+        attachListener(this);
         super.onActivityCreated(savedInstanceState);
     }
 
@@ -112,7 +112,7 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
     @Override
     public void onAttach(Context context) {
         super.onAttach(context);
-        onAttachFragment(this);
+        attachListener(this);
         this.context = context;
         mSharedPrefs = new SharedPrefUtil(context);
         setActionbar(getString(R.string.title_cameras));

@@ -69,7 +69,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
     @Override
     public void onAttach(Context context) {
         super.onAttach(context);
-        onAttachFragment(this);
+        attachListener(this);
         mContext = context;
         setActionbar(getString(R.string.title_scenes));
     }
@@ -131,7 +131,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
+        attachListener(this);
         super.onActivityCreated(savedInstanceState);
     }
 

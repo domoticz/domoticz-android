@@ -17,12 +17,12 @@ public class Loading extends DomoticzRecyclerFragment implements DomoticzFragmen
 
     public void onAttach(Context context) {
         super.onAttach(context);
-        onAttachFragment(this);
+        attachListener(this);
     }
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
+        attachListener(this);
         super.onActivityCreated(savedInstanceState);
     }
 

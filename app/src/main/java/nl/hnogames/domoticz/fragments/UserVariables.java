@@ -50,14 +50,14 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
 
     public void onAttach(Context context) {
         super.onAttach(context);
-        onAttachFragment(this);
+        attachListener(this);
         mContext = context;
         setActionbar(getString(R.string.title_vars));
     }
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        onAttachFragment(this);
+        attachListener(this);
         super.onActivityCreated(savedInstanceState);
     }
 
