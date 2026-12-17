@@ -17,6 +17,13 @@ class WidgetCommandResultTest {
     }
 
     @Test
+    fun wrongCodeAndErrorAreRejected() {
+        assertEquals(WidgetCommandResult.REJECTED, WidgetCommandResult.parse("""{"status":"ERROR","message":"WRONG CODE"}"""))
+        assertEquals(WidgetCommandResult.REJECTED, WidgetCommandResult.parse("""{"status":"ERROR"}"""))
+        assertEquals(WidgetCommandResult.REJECTED, WidgetCommandResult.parse("""{"status":"OK","message":"WRONG CODE"}"""))
+    }
+
+    @Test
     fun anythingElseIsUnknown() {
         assertEquals(WidgetCommandResult.UNKNOWN, WidgetCommandResult.parse(null))
         assertEquals(WidgetCommandResult.UNKNOWN, WidgetCommandResult.parse(""))

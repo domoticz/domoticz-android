@@ -6,7 +6,7 @@ import org.json.JSONObject
 enum class WidgetCommandResult {
     OK,
 
-    /** "status":"ERR": a wrong stored passcode, a protected scene, ... */
+    /** "status":"ERR"/"ERROR" or message "WRONG CODE": a wrong stored passcode, a protected scene, ... */
     REJECTED,
 
     /** No body, not JSON, or another status: not known to have worked. */
@@ -15,15 +15,23 @@ enum class WidgetCommandResult {
     companion object {
         @JvmStatic
         fun parse(body: String?): WidgetCommandResult {
+            var message = ""
             val status = try {
-                if (body.isNullOrBlank()) null else JSONObject(body).optString("status", "")
+                if (body.isNullOrBlank()) {
+                    null
+                } else {
+                    val json = JSONObject(body)
+                    message = json.optString("message", "")
+                    json.optString("status", "")
+                }
             } catch (e: Exception) {
                 null
             }
             return when {
                 status == null -> UNKNOWN
+                message.contains("WRONG CODE", ignoreCase = true) -> REJECTED
                 status.equals("OK", ignoreCase = true) -> OK
-                status.equals("ERR", ignoreCase = true) -> REJECTED
+                status.equals("ERR", ignoreCase = true) || status.equals("ERROR", ignoreCase = true) -> REJECTED
                 else -> UNKNOWN
             }
         }
