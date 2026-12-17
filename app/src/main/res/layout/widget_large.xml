@@ -117,6 +117,16 @@
             android:textColor="@color/widget_on_surface_variant"
             android:textSize="12sp" />
         <TextView
+            android:id="@+id/widget_extra_info_2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:maxLines="3"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="12sp"
+            android:visibility="gone" />
+        <TextView
             android:id="@+id/widget_notice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

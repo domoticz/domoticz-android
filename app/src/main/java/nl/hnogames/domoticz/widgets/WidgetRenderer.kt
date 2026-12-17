@@ -217,9 +217,13 @@ object WidgetRenderer {
         views.setViewVisibility(R.id.widget_notice_dot, if (isDot && warning != null) View.VISIBLE else View.GONE)
         if (isDot && warning != null) views.setCharSequence(R.id.widget_notice_dot, "setContentDescription", warning)
 
-        val shown = data.extras.take(spec.extrasMaxLines)
-        setLine(views, R.id.widget_extra_info, if (spec.extrasStacked) shown.joinToString("\n") else shown.joinToString(" • "))
-        if (spec.extrasMaxLines > 0) views.setInt(R.id.widget_extra_info, "setMaxLines", spec.extrasMaxLines)
+        val columns = WidgetLayoutSpec.splitColumns(data.extras, spec.extrasMaxLines, spec.extrasColumns)
+        val separator = if (spec.extrasStacked) "\n" else " • "
+        setLine(views, R.id.widget_extra_info, columns[0].joinToString(separator))
+        if (spec.extrasStacked && columns[0].isNotEmpty()) views.setInt(R.id.widget_extra_info, "setMaxLines", columns[0].size)
+        // the second column; a no-op in the layouts that have none
+        setLine(views, R.id.widget_extra_info_2, columns.getOrNull(1)?.joinToString(separator))
+        views.setTextColor(R.id.widget_extra_info_2, palette.onSurfaceVariant)
         if (spec.showLevelBar && data.levelPercent != null) {
             views.setProgressBar(R.id.widget_level_bar, 100, data.levelPercent, false)
             // the theme's colours where the host can tint the bar (Android 12+); the resource colours below that

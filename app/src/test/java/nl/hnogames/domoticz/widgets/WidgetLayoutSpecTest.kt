@@ -1,13 +1,20 @@
 package nl.hnogames.domoticz.widgets
 
+import nl.hnogames.domoticz.widgets.WidgetBucket.LARGE
+import nl.hnogames.domoticz.widgets.WidgetBucket.NARROW
+import nl.hnogames.domoticz.widgets.WidgetBucket.PANEL
+import nl.hnogames.domoticz.widgets.WidgetBucket.ROW
+import nl.hnogames.domoticz.widgets.WidgetBucket.SMALL
+import nl.hnogames.domoticz.widgets.WidgetBucket.SQUARE
+import nl.hnogames.domoticz.widgets.WidgetBucket.TALL
+import nl.hnogames.domoticz.widgets.WidgetBucket.WIDE
+import nl.hnogames.domoticz.widgets.WidgetBucket.XL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetLayoutSpecTest {
-    private val large = setOf(WidgetBucket.LARGE, WidgetBucket.PANEL, WidgetBucket.XL)
-
     private fun spec(
         bucket: WidgetBucket,
         kind: WidgetButtonKind = WidgetButtonKind.ON_OFF,
@@ -18,73 +25,102 @@ class WidgetLayoutSpecTest {
     @Test
     fun noBucketHasATogglePill() {
         assertEquals(setOf("NONE", "BLIND_ROW"), WidgetControls.values().map { it.name }.toSet())
-        for (bucket in WidgetBucket.values()) for (kind in WidgetButtonKind.values()) for (needsApp in listOf(false, true)) {
-            val controls = spec(bucket, kind, needsApp).controls
-            assertTrue("$bucket $kind", controls == WidgetControls.NONE || controls == WidgetControls.BLIND_ROW)
-        }
     }
 
     @Test
-    fun theBlindRowIsOnlyOnLargeForABlindThatCanBeSent() {
+    fun theBlindRowIsOnTallPanelLargeAndXlForABlindThatCanBeSent() {
+        val withRow = setOf(TALL, PANEL, LARGE, XL)
         for (bucket in WidgetBucket.values()) for (kind in WidgetButtonKind.values()) for (needsApp in listOf(false, true)) {
-            val expected = bucket in large && kind == WidgetButtonKind.BLIND_STOP && !needsApp
+            val expected = bucket in withRow && kind == WidgetButtonKind.BLIND_STOP && !needsApp
             assertEquals("$bucket $kind $needsApp", expected, spec(bucket, kind, needsApp).showBlindRow)
         }
     }
 
     @Test
-    fun theNoticeIsADotOnlyInSmallAndRow() {
+    fun theNoticeIsADotInSmallNarrowAndRowAndALineElsewhere() {
         for (bucket in WidgetBucket.values()) {
-            val dot = bucket == WidgetBucket.SMALL || bucket == WidgetBucket.ROW
+            val dot = bucket == SMALL || bucket == NARROW || bucket == ROW
             assertEquals(bucket.name, if (dot) WidgetNoticeMode.DOT else WidgetNoticeMode.LINE, spec(bucket).notice)
         }
     }
 
     @Test
-    fun noticeAndExtrasAreBothShownFromWideUp() {
-        for (bucket in listOf(WidgetBucket.WIDE, WidgetBucket.TALL, WidgetBucket.SQUARE, WidgetBucket.LARGE, WidgetBucket.NARROW, WidgetBucket.PANEL, WidgetBucket.XL)) {
-            val s = spec(bucket)
-            assertEquals(bucket.name, WidgetNoticeMode.LINE, s.notice)
-            assertTrue(bucket.name, s.extrasMaxLines > 0)
-        }
-        assertEquals(0, spec(WidgetBucket.SMALL).extrasMaxLines)
-        assertEquals(0, spec(WidgetBucket.ROW).extrasMaxLines)
+    fun extrasLinesPerBucket() {
+        assertEquals(0, spec(SMALL).extrasMaxLines)
+        assertEquals(0, spec(ROW).extrasMaxLines)
+        assertEquals(2, spec(NARROW).extrasMaxLines)
+        assertEquals(2, spec(WIDE).extrasMaxLines)
+        assertEquals(1, spec(SQUARE).extrasMaxLines)
+        assertEquals(4, spec(TALL).extrasMaxLines)
+        assertEquals(4, spec(PANEL).extrasMaxLines)
+        assertEquals(6, spec(LARGE).extrasMaxLines)
+        assertEquals(WidgetLayoutSpec.ALL_EXTRAS, spec(XL).extrasMaxLines)
     }
 
     @Test
-    fun extrasLinesAndStacking() {
-        assertEquals(3, spec(WidgetBucket.WIDE).extrasMaxLines)
-        assertEquals(2, spec(WidgetBucket.SQUARE).extrasMaxLines)
-        assertEquals(4, spec(WidgetBucket.LARGE).extrasMaxLines)
-        assertEquals(WidgetLayoutSpec.ALL_EXTRAS, spec(WidgetBucket.TALL).extrasMaxLines)
-        assertTrue(spec(WidgetBucket.WIDE).extrasStacked)
-        assertTrue(spec(WidgetBucket.TALL).extrasStacked)
-        assertFalse(spec(WidgetBucket.SQUARE).extrasStacked)
+    fun onlySquareJoinsTheExtrasInOneLine() {
+        for (bucket in WidgetBucket.values()) assertEquals(bucket.name, bucket != SQUARE, spec(bucket).extrasStacked)
     }
 
     @Test
-    fun lastUpdateOnTallAndLargeOnly() {
+    fun extrasUseTwoColumnsInLargeAndXlOnly() {
         for (bucket in WidgetBucket.values()) {
-            assertEquals(bucket.name, bucket in large || bucket == WidgetBucket.TALL || bucket == WidgetBucket.NARROW, spec(bucket).showLastUpdate)
+            assertEquals(bucket.name, if (bucket == LARGE || bucket == XL) 2 else 1, spec(bucket).extrasColumns)
         }
     }
 
     @Test
-    fun theLevelBarIsOnLargeWhenThereIsALevel() {
+    fun lastUpdateFromWideUpExceptNarrow() {
         for (bucket in WidgetBucket.values()) {
-            assertEquals(bucket.name, bucket in large, spec(bucket, level = 40).showLevelBar)
+            val expected = bucket !in setOf(SMALL, NARROW, ROW)
+            assertEquals(bucket.name, expected, spec(bucket).showLastUpdate)
+        }
+    }
+
+    @Test
+    fun theLevelBarNeedsALevelAndIsNotInSmallRowAndWide() {
+        for (bucket in WidgetBucket.values()) {
+            val has = bucket !in setOf(SMALL, ROW, WIDE)
+            assertEquals(bucket.name, has, spec(bucket, level = 40).showLevelBar)
             assertFalse(bucket.name, spec(bucket, level = null).showLevelBar)
         }
-        assertTrue(spec(WidgetBucket.LARGE, level = 0).showLevelBar)
+        assertTrue(spec(LARGE, level = 0).showLevelBar)
     }
 
     @Test
-    fun valueFirstBucketsEmphasiseTheStatus() {
-        assertEquals(WidgetEmphasis(title = false, status = true), WidgetLayoutSpec.emphasis(WidgetBucket.SMALL))
-        assertEquals(WidgetEmphasis(title = false, status = true), WidgetLayoutSpec.emphasis(WidgetBucket.TALL))
-        assertEquals(WidgetEmphasis(title = true, status = false), WidgetLayoutSpec.emphasis(WidgetBucket.ROW))
-        assertEquals(WidgetEmphasis(title = true, status = false), WidgetLayoutSpec.emphasis(WidgetBucket.WIDE))
-        assertEquals(WidgetEmphasis(title = true, status = true), WidgetLayoutSpec.emphasis(WidgetBucket.SQUARE))
-        assertEquals(WidgetEmphasis(title = true, status = true), WidgetLayoutSpec.emphasis(WidgetBucket.LARGE))
+    fun theValueIsAlwaysStrongAndTheNameFromRowUp() {
+        for (bucket in WidgetBucket.values()) {
+            val e = WidgetLayoutSpec.emphasis(bucket)
+            assertTrue(bucket.name, e.status)
+            assertEquals(bucket.name, bucket != SMALL && bucket != NARROW, e.title)
+        }
+    }
+
+    @Test
+    fun splitColumnsWithOneColumnIsTheCappedList() {
+        assertEquals(listOf(listOf("a", "b")), WidgetLayoutSpec.splitColumns(listOf("a", "b", "c"), 2, 1))
+    }
+
+    @Test
+    fun splitColumnsFillsTheFirstColumnFirst() {
+        assertEquals(listOf(listOf("a", "b"), listOf("c", "d")), WidgetLayoutSpec.splitColumns(listOf("a", "b", "c", "d"), 6, 2))
+        // an odd count: the first column gets the extra one
+        assertEquals(listOf(listOf("a", "b"), listOf("c")), WidgetLayoutSpec.splitColumns(listOf("a", "b", "c"), 6, 2))
+        assertEquals(listOf(listOf("a"), emptyList<String>()), WidgetLayoutSpec.splitColumns(listOf("a"), 6, 2))
+    }
+
+    @Test
+    fun splitColumnsCapsBeforeSplitting() {
+        val extras = (1..9).map { "e$it" }
+        assertEquals(listOf(listOf("e1", "e2", "e3"), listOf("e4", "e5")), WidgetLayoutSpec.splitColumns(extras, 5, 2))
+        assertEquals(listOf(listOf("e1", "e2", "e3", "e4", "e5"), listOf("e6", "e7", "e8", "e9")),
+            WidgetLayoutSpec.splitColumns(extras, WidgetLayoutSpec.ALL_EXTRAS, 2))
+    }
+
+    @Test
+    fun splitColumnsOfNothing() {
+        assertEquals(listOf(emptyList<String>()), WidgetLayoutSpec.splitColumns(emptyList(), 4, 1))
+        assertEquals(listOf(emptyList<String>(), emptyList<String>()), WidgetLayoutSpec.splitColumns(emptyList(), 4, 2))
+        assertEquals(listOf(emptyList<String>(), emptyList<String>()), WidgetLayoutSpec.splitColumns(listOf("a"), 0, 2))
     }
 }

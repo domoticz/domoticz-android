@@ -23,13 +23,14 @@ enum class WidgetNoticeMode {
 
 /**
  * What a bucket shows. The notice and the extras are separate: the notice never replaces the extras.
- * [extrasMaxLines] is how many extras fit; [extrasStacked] puts each on a line of its own (end-aligned column in
- * the wide bucket) instead of one wrapped text.
+ * [extrasMaxLines] is how many extras fit in all; [extrasStacked] puts each on a line of its own instead of one
+ * " • " joined text; [extrasColumns] (1 or 2) is how many columns the stacked extras are spread over.
  */
 data class WidgetSpec(
     val notice: WidgetNoticeMode,
     val extrasMaxLines: Int,
     val extrasStacked: Boolean,
+    val extrasColumns: Int,
     val showLastUpdate: Boolean,
     val showLevelBar: Boolean,
     val controls: WidgetControls
@@ -53,35 +54,58 @@ object WidgetLayoutSpec {
     @JvmOverloads
     fun spec(bucket: WidgetBucket, kind: WidgetButtonKind, needsApp: Boolean, levelPercent: Int? = null): WidgetSpec {
         val notice = when (bucket) {
-            WidgetBucket.SMALL, WidgetBucket.ROW -> WidgetNoticeMode.DOT
+            WidgetBucket.SMALL, WidgetBucket.NARROW, WidgetBucket.ROW -> WidgetNoticeMode.DOT
             else -> WidgetNoticeMode.LINE
         }
-        val blindRow = (bucket == WidgetBucket.LARGE || bucket == WidgetBucket.PANEL || bucket == WidgetBucket.XL) && kind == WidgetButtonKind.BLIND_STOP && !needsApp
+        val blindRow = when (bucket) {
+            WidgetBucket.TALL, WidgetBucket.PANEL, WidgetBucket.LARGE, WidgetBucket.XL ->
+                kind == WidgetButtonKind.BLIND_STOP && !needsApp
+            else -> false
+        }
+        val levelBar = when (bucket) {
+            WidgetBucket.SMALL, WidgetBucket.ROW, WidgetBucket.WIDE -> false
+            else -> levelPercent != null
+        }
         return WidgetSpec(
             notice = notice,
             extrasMaxLines = when (bucket) {
                 WidgetBucket.SMALL, WidgetBucket.ROW -> 0
-                WidgetBucket.WIDE -> 3
-                WidgetBucket.TALL, WidgetBucket.NARROW -> ALL_EXTRAS
-                WidgetBucket.SQUARE -> 2
-                WidgetBucket.LARGE, WidgetBucket.PANEL, WidgetBucket.XL -> 4
+                WidgetBucket.NARROW, WidgetBucket.WIDE -> 2
+                WidgetBucket.SQUARE -> 1
+                WidgetBucket.TALL, WidgetBucket.PANEL -> 4
+                WidgetBucket.LARGE -> 6
+                WidgetBucket.XL -> ALL_EXTRAS
             },
-            extrasStacked = bucket != WidgetBucket.SQUARE && bucket != WidgetBucket.SMALL && bucket != WidgetBucket.ROW,
-            showLastUpdate = bucket != WidgetBucket.SMALL && bucket != WidgetBucket.ROW &&
-                bucket != WidgetBucket.WIDE && bucket != WidgetBucket.SQUARE,
-            showLevelBar = (bucket == WidgetBucket.LARGE || bucket == WidgetBucket.PANEL || bucket == WidgetBucket.XL) && levelPercent != null,
+            extrasStacked = bucket != WidgetBucket.SQUARE,
+            extrasColumns = if (bucket == WidgetBucket.LARGE || bucket == WidgetBucket.XL) 2 else 1,
+            showLastUpdate = when (bucket) {
+                WidgetBucket.SMALL, WidgetBucket.NARROW, WidgetBucket.ROW -> false
+                else -> true
+            },
+            showLevelBar = levelBar,
             controls = if (blindRow) WidgetControls.BLIND_ROW else WidgetControls.NONE
         )
     }
 
     /**
-     * The layouts put the value first in the small, tall, square and large buckets (the name is the secondary line
-     * there), and the name first in the row and wide buckets.
+     * The first [max] of [extras] spread over [columns] (1 or 2) columns, filling the first column first: with an
+     * odd count the first column gets the extra one. Always [columns] lists; empty ones when there are no extras.
+     */
+    @JvmStatic
+    fun splitColumns(extras: List<String>, max: Int, columns: Int): List<List<String>> {
+        val shown = extras.take(max.coerceAtLeast(0))
+        if (columns <= 1) return listOf(shown)
+        val firstSize = (shown.size + 1) / 2
+        return listOf(shown.take(firstSize), shown.drop(firstSize))
+    }
+
+    /**
+     * The value is always in the strong colour; the name is too from the square bucket up and in the row and wide
+     * buckets, and the secondary colour in the small and narrow buckets, where it is a caption of the value.
      */
     @JvmStatic
     fun emphasis(bucket: WidgetBucket): WidgetEmphasis = when (bucket) {
-        WidgetBucket.SMALL, WidgetBucket.TALL, WidgetBucket.NARROW -> WidgetEmphasis(title = false, status = true)
-        WidgetBucket.ROW, WidgetBucket.WIDE -> WidgetEmphasis(title = true, status = false)
-        WidgetBucket.SQUARE, WidgetBucket.LARGE, WidgetBucket.PANEL, WidgetBucket.XL -> WidgetEmphasis(title = true, status = true)
+        WidgetBucket.SMALL, WidgetBucket.NARROW -> WidgetEmphasis(title = false, status = true)
+        else -> WidgetEmphasis(title = true, status = true)
     }
 }
