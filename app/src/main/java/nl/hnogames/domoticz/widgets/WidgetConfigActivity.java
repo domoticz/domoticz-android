@@ -33,8 +33,9 @@ import java.util.List;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.helpers.StaticHelper;
-import nl.hnogames.domoticz.widgets.data.WidgetRepository;
-import nl.hnogames.domoticz.widgets.database.WidgetDatabase;
+import nl.hnogames.domoticz.widgets.data.WidgetEntity;
+import nl.hnogames.domoticz.widgets.data.WidgetStore;
+import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
@@ -47,7 +48,6 @@ public class WidgetConfigActivity extends AppCompatActivity {
     private static final String TAG = "WidgetConfigActivity";
 
     private int widgetId = INVALID_APPWIDGET_ID;
-    private WidgetRepository repository;
 
     private ListView itemListView;
     private ProgressBar progressBar;
@@ -59,6 +59,7 @@ public class WidgetConfigActivity extends AppCompatActivity {
     private int selectedIdx = -1;
     private String selectedName = "";
     private boolean selectedIsScene = false;
+    private String selectedJson = null;
 
     private CheckmarkAdapter itemAdapter;
 
@@ -85,10 +86,6 @@ public class WidgetConfigActivity extends AppCompatActivity {
             finish();
             return;
         }
-
-        // Initialize repository
-        WidgetDatabase db = WidgetDatabase.getInstance(this);
-        repository = new WidgetRepository(this, db.widgetDao());
 
         // Initialize views
         itemListView = findViewById(R.id.item_list);
@@ -159,6 +156,7 @@ public class WidgetConfigActivity extends AppCompatActivity {
                 DevicesInfo item = filteredItems.get(position);
                 selectedIdx = item.getIdx();
                 selectedName = item.getName();
+                selectedJson = item.getJsonObject();
 
                 // Check if it's a scene or group
                 String type = item.getType();
@@ -213,15 +211,21 @@ public class WidgetConfigActivity extends AppCompatActivity {
         Log.d(TAG, "Saving widget config - ID: " + widgetId + ", Device/Scene: " + selectedName +
             " (idx: " + selectedIdx + "), isScene: " + selectedIsScene);
 
-        repository.saveWidgetConfig(
-            widgetId,
-            selectedIdx,
-            selectedName,
-            "",
-            selectedIsScene,
-            "auto",
-            "auto",
-            null,
+        // Pin the widget to the server it was picked on, and start it with the picked device's data
+        ServerInfo server = StaticHelper.getServerUtil(this).getActiveServer();
+        long now = System.currentTimeMillis();
+        WidgetEntity entity = new WidgetEntity(widgetId, selectedIdx, selectedName, "",
+            selectedIsScene, "auto", "auto", now, null, null);
+        entity.serverId = server.getServerUniqueId();
+        entity.serverName = server.getServerName();
+        if (selectedJson != null && !selectedJson.isEmpty()) {
+            entity.cacheJson = selectedJson;
+            entity.cachedAt = now;
+        }
+
+        WidgetStore.save(
+            this,
+            entity,
             () -> {
                 // Trigger widget update; wrap in try-catch so setResult/finish always run
                 // even if something goes wrong with the async update kick-off
