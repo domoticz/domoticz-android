@@ -96,6 +96,7 @@ import nl.hnogames.domoticzapi.Parsers.VersionParser;
 import nl.hnogames.domoticzapi.Parsers.WeatherParser;
 import nl.hnogames.domoticzapi.Parsers.setCommandParser;
 import nl.hnogames.domoticzapi.Utils.LogRedactor;
+import nl.hnogames.domoticzapi.Utils.QueryEncoder;
 import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil;
 import nl.hnogames.domoticzapi.Utils.RequestUtil;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
@@ -630,11 +631,7 @@ public class Domoticz {
     }
 
     private static String encodeQueryValue(String value) {
-        try {
-            return URLEncoder.encode(value, "UTF-8");
-        } catch (UnsupportedEncodingException e) {
-            return value;
-        }
+        return QueryEncoder.encodeQueryValue(value);
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -645,7 +642,7 @@ public class Domoticz {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SETSECURITY);
         url += "&secstatus=" + secStatus;
-        url += "&seccode=" + seccode;
+        url += "&seccode=" + (seccode == null ? "" : encodeQueryValue(seccode));
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         GetRequest(parser, url, true);

@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.widgets
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.widgets.data.WidgetEntity
@@ -14,30 +15,29 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The tap of the icon or the stop button, on the widget's pinned server. Steps: plan from the cache (a stale cache is
- * fetched first), draw the optimistic next state at once, send, then fetch the device and draw it. A failed send draws
- * the previous state with a hint. [finish] (end of the goAsync window) is always called, at the latest at
- * [TOTAL_TIMEOUT_MS].
+ * fetched first when there is time), draw the optimistic next state at once, send, then fetch the device and draw it.
+ * A failed, rejected or timed out send draws the previous state with a hint, after a best-effort fetch (the command
+ * may have run). Every step's timeout comes from one [WidgetDeadline] that starts at [run]; [finish] (end of the
+ * goAsync window) is always called, at the latest at [WidgetDeadline.TOTAL_MS].
  */
 object WidgetCommandRunner {
     private const val TAG = "WidgetCommandRunner"
 
-    /** goAsync gives about 10 s. */
-    private const val TOTAL_TIMEOUT_MS = 9_000L
-    private const val FETCH_FIRST_TIMEOUT_MS = 3_500L
-    private const val SEND_TIMEOUT_MS = 7_500L
-
     private val main = Handler(Looper.getMainLooper())
+
+    private fun now() = SystemClock.elapsedRealtime()
 
     /** Any thread. */
     @JvmStatic
     fun run(context: Context, widgetId: Int, stop: Boolean, finish: Runnable) {
         val app = context.applicationContext
-        main.postDelayed(finish, TOTAL_TIMEOUT_MS)
+        val deadline = WidgetDeadline.startingAt(now())
+        main.postDelayed(finish, WidgetDeadline.TOTAL_MS)
 
         // the PendingIntent may predate the gate (it survives until the widget is redrawn): check again
         WidgetEntitlement.resolve { status ->
             when (WidgetGate.commandOutcome(status)) {
-                WidgetCommandOutcome.SEND -> WidgetStore.execute { plan(app, widgetId, stop, finish) }
+                WidgetCommandOutcome.SEND -> WidgetStore.execute { plan(app, widgetId, stop, deadline, finish) }
                 // no command: FREE gets the upsell, UNKNOWN the cache as it was
                 else -> WidgetRefresher.redraw(app, intArrayOf(widgetId), finish, status)
             }
@@ -45,7 +45,7 @@ object WidgetCommandRunner {
     }
 
     /** Store thread. */
-    private fun plan(app: Context, widgetId: Int, stop: Boolean, finish: Runnable) {
+    private fun plan(app: Context, widgetId: Int, stop: Boolean, deadline: WidgetDeadline, finish: Runnable) {
         val entity = WidgetStore.dao(app).getWidget(widgetId)
         val json = entity?.cacheJson
         val device = entity?.let { WidgetCache.deviceFrom(json, it.isScene) }
@@ -57,11 +57,14 @@ object WidgetCommandRunner {
         }
         when (WidgetActions.tapPlan(device, entity.password, entity.cachedAt, System.currentTimeMillis())) {
             WidgetTapPlan.OPEN_APP -> openAppInstead(app, widgetId, finish)
-            // a stop does not depend on the direction, so it never waits for a fetch
-            WidgetTapPlan.FETCH_FIRST ->
-                if (stop) send(app, entity, json, device, server, true, finish)
-                else WidgetStore.postMain { fetchFirst(app, entity, json, device, server, finish) }
-            WidgetTapPlan.SEND_FROM_CACHE -> send(app, entity, json, device, server, stop, finish)
+            // a stop does not depend on the direction, so it never waits for a fetch; neither does a tap with no
+            // time left for one (the direction then comes from the cache)
+            WidgetTapPlan.FETCH_FIRST -> {
+                val timeout = deadline.fetchFirstTimeout(now())
+                if (stop || timeout == null) send(app, entity, json, device, server, stop, deadline, finish)
+                else WidgetStore.postMain { fetchFirst(app, entity, json, device, server, timeout, deadline, finish) }
+            }
+            WidgetTapPlan.SEND_FROM_CACHE -> send(app, entity, json, device, server, stop, deadline, finish)
         }
     }
 
@@ -76,7 +79,8 @@ object WidgetCommandRunner {
 
     /** Main thread: the cache is old, so the direction comes from the server; on any failure from the cache. */
     private fun fetchFirst(
-        app: Context, entity: WidgetEntity, cachedJson: String, cachedDevice: DevicesInfo, server: ServerInfo, finish: Runnable
+        app: Context, entity: WidgetEntity, cachedJson: String, cachedDevice: DevicesInfo, server: ServerInfo,
+        timeout: Long, deadline: WidgetDeadline, finish: Runnable
     ) {
         val once = AtomicBoolean(false)
         fun proceed(freshJson: String?) {
@@ -96,19 +100,33 @@ object WidgetCommandRunner {
                 }
                 // the fresh device may be protected where the old one was not
                 if (WidgetActions.needsApp(device, entity.password)) openAppInstead(app, entity.widgetId, finish)
-                else send(app, entity, json, device, server, false, finish)
+                else send(app, entity, json, device, server, false, deadline, finish)
             }
         }
         WidgetRefresher.fetchJson(app, entity.isScene, entity.entityIdx, server, { proceed(it) }, { proceed(null) })
-        main.postDelayed({ proceed(null) }, FETCH_FIRST_TIMEOUT_MS)
+        main.postDelayed({ proceed(null) }, timeout)
+    }
+
+    /** Store thread: the previous state with the notice, and the end of the broadcast. */
+    private fun drawPrevious(app: Context, entity: WidgetEntity, baseJson: String, noticeRes: Int, finish: Runnable) {
+        WidgetCache.deviceFrom(baseJson, entity.isScene)?.let {
+            WidgetRefresher.drawDevice(app, entity.widgetId, it, app.getString(noticeRes))
+        }
+        WidgetStore.postMain(finish)
     }
 
     /** Store thread. [baseJson] is [device] as cached: the state to go back to when the command fails. */
     private fun send(
         app: Context, entity: WidgetEntity, baseJson: String, device: DevicesInfo, server: ServerInfo,
-        stop: Boolean, finish: Runnable
+        stop: Boolean, deadline: WidgetDeadline, finish: Runnable
     ) {
         val widgetId = entity.widgetId
+        // too little time left: do not send what cannot be waited for
+        if (deadline.sendTimeout(now()) == null) {
+            Log.w(TAG, "No time left to send the command for ${device.name}")
+            drawPrevious(app, entity, baseJson, R.string.widget_command_failed, finish)
+            return
+        }
         val command = if (stop) WidgetActions.stopCommand() else WidgetActions.toggleCommand(device)
         Log.d(TAG, "Command for ${device.name}: idx=${device.idx}, url=${command.jsonUrl}, action=${command.jsonAction}")
 
@@ -121,55 +139,97 @@ object WidgetCommandRunner {
 
         WidgetStore.postMain {
             val once = AtomicBoolean(false)
-            fun failed() {
+            fun failed(noticeRes: Int) {
                 if (!once.compareAndSet(false, true)) return
-                WidgetStore.execute {
-                    WidgetCache.deviceFrom(baseJson, entity.isScene)?.let {
-                        WidgetRefresher.drawDevice(app, widgetId, it, app.getString(R.string.widget_command_failed))
-                    }
-                    WidgetStore.postMain(finish)
-                }
+                // the command may have run (a timeout, a lost answer): look at the device before giving up
+                WidgetStore.postMain { recover(app, entity, server, baseJson, noticeRes, deadline, finish) }
             }
             fun sent() {
                 if (!once.compareAndSet(false, true)) return
-                confirm(app, entity, server, baseJson, next, finish)
+                confirm(app, entity, server, baseJson, next, deadline, finish)
+            }
+            val sendTimeout = deadline.sendTimeout(now())
+            if (sendTimeout == null) {
+                if (once.compareAndSet(false, true)) {
+                    WidgetStore.execute { drawPrevious(app, entity, baseJson, R.string.widget_command_failed, finish) }
+                }
+                return@postMain
             }
             val receiver = object : setCommandReceiver {
                 override fun onReceiveResult(result: String?) {
                     Log.d(TAG, "Command sent for ${device.name}: $result")
-                    sent()
+                    when (WidgetCommandResult.parse(result)) {
+                        WidgetCommandResult.OK -> sent()
+                        WidgetCommandResult.REJECTED -> failed(R.string.widget_command_rejected)
+                        WidgetCommandResult.UNKNOWN -> failed(R.string.widget_command_failed)
+                    }
                 }
 
                 override fun onError(error: Exception?) {
                     Log.e(TAG, "Command failed for ${device.name}", error)
-                    failed()
+                    failed(R.string.widget_command_failed)
                 }
             }
             try {
                 WidgetDomoticz.forServer(app, server)
                     .setAction(device.idx, command.jsonUrl, command.jsonAction, 0, entity.password?.takeIf { it.isNotEmpty() }, receiver)
-                main.postDelayed({ failed() }, SEND_TIMEOUT_MS)
+                main.postDelayed({ failed(R.string.widget_command_failed) }, sendTimeout)
             } catch (e: Exception) {
                 Log.e(TAG, "Command for ${device.name} failed to start", e)
-                failed()
+                failed(R.string.widget_command_failed)
             }
         }
     }
 
-    /** The command went through: fetch the device and draw it; without an answer keep the position it set. */
-    private fun confirm(app: Context, entity: WidgetEntity, server: ServerInfo, baseJson: String, next: DevicesInfo?, finish: Runnable) {
-        val widgetId = entity.widgetId
+    /**
+     * Main thread. The send failed, was rejected or timed out: fetch the device if the budget allows (it may have
+     * changed anyway). A changed state is drawn as it is; an unchanged one, or no answer, shows the previous state
+     * with the notice.
+     */
+    private fun recover(
+        app: Context, entity: WidgetEntity, server: ServerInfo, baseJson: String, noticeRes: Int,
+        deadline: WidgetDeadline, finish: Runnable
+    ) {
+        val timeout = deadline.recoveryTimeout(now())
+        if (timeout == null) {
+            WidgetStore.execute { drawPrevious(app, entity, baseJson, noticeRes, finish) }
+            return
+        }
         val once = AtomicBoolean(false)
         WidgetRefresher.fetchJson(app, entity.isScene, entity.entityIdx, server, { json ->
             if (once.compareAndSet(false, true)) WidgetStore.execute {
                 val dao = WidgetStore.dao(app)
                 val now = System.currentTimeMillis()
-                dao.updateCache(widgetId, json, now)
-                dao.markAttempt(widgetId, now, WidgetErrors.NONE)
-                WidgetRefresher.drawStored(app, widgetId, WidgetGateAction.NORMAL)
+                dao.updateCache(entity.widgetId, json, now)
+                dao.markAttempt(entity.widgetId, now, WidgetErrors.NONE)
+                val before = WidgetCache.deviceFrom(baseJson, entity.isScene)
+                val fresh = WidgetCache.deviceFrom(json, entity.isScene)
+                if (fresh != null && before != null && fresh.statusBoolean == before.statusBoolean) {
+                    WidgetRefresher.drawDevice(app, entity.widgetId, fresh, app.getString(noticeRes))
+                } else {
+                    // the command did run (or the device changed otherwise): show what the server has
+                    WidgetRefresher.drawStored(app, entity.widgetId, WidgetGateAction.NORMAL)
+                }
                 WidgetStore.postMain(finish)
             }
-        }, { code ->
+        }, {
+            if (once.compareAndSet(false, true)) WidgetStore.execute { drawPrevious(app, entity, baseJson, noticeRes, finish) }
+        })
+        main.postDelayed({
+            if (once.compareAndSet(false, true)) WidgetStore.execute { drawPrevious(app, entity, baseJson, noticeRes, finish) }
+        }, timeout)
+    }
+
+    /** The command went through: fetch the device and draw it; without an answer keep the position it set. */
+    private fun confirm(
+        app: Context, entity: WidgetEntity, server: ServerInfo, baseJson: String, next: DevicesInfo?,
+        deadline: WidgetDeadline, finish: Runnable
+    ) {
+        val widgetId = entity.widgetId
+        val once = AtomicBoolean(false)
+
+        /** No confirmation (error, or the window ended): the cache takes the optimistic position, so a redraw keeps it. */
+        fun keepOptimistic(code: Int) {
             if (once.compareAndSet(false, true)) WidgetStore.execute {
                 val dao = WidgetStore.dao(app)
                 if (next != null) {
@@ -180,6 +240,23 @@ object WidgetCommandRunner {
                 WidgetRefresher.drawStored(app, widgetId, WidgetGateAction.NORMAL)
                 WidgetStore.postMain(finish)
             }
-        })
+        }
+
+        val timeout = deadline.confirmTimeout(now())
+        if (timeout == null) {
+            keepOptimistic(WidgetErrors.NETWORK)
+            return
+        }
+        WidgetRefresher.fetchJson(app, entity.isScene, entity.entityIdx, server, { json ->
+            if (once.compareAndSet(false, true)) WidgetStore.execute {
+                val dao = WidgetStore.dao(app)
+                val now = System.currentTimeMillis()
+                dao.updateCache(widgetId, json, now)
+                dao.markAttempt(widgetId, now, WidgetErrors.NONE)
+                WidgetRefresher.drawStored(app, widgetId, WidgetGateAction.NORMAL)
+                WidgetStore.postMain(finish)
+            }
+        }, { code -> keepOptimistic(code) })
+        main.postDelayed({ keepOptimistic(WidgetErrors.NETWORK) }, timeout)
     }
 }

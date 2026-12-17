@@ -129,4 +129,45 @@ class WidgetOptimisticTest {
         assertFalse(scene.has("Data"))
         assertEquals("not json", WidgetCache.withPosition("not json", "On", "On"))
     }
+
+    @Test
+    fun optimisticIsTheInverseOfTheStateForEverySupportedType() {
+        val statuses = listOf("On", "Off", "Open", "Closed", "Stopped", "Locked", "Unlocked", "Set Level: 40 %")
+        var checked = 0
+        for (type in 0..30) {
+            for (status in statuses) {
+                val device = sw(type, status)
+                if (WidgetActions.buttonKind(device) == WidgetButtonKind.NONE) continue
+                // statuses a device of that kind never reports are not part of the table
+                val venetianLike = WidgetActions.blindToggleCommand(device).jsonAction.let {
+                    it == DomoticzValues.Device.Blind.Action.OPEN || it == DomoticzValues.Device.Blind.Action.CLOSE
+                }
+                if (WidgetActions.isBlind(type) && (status == "Locked" || status == "Unlocked")) continue
+                if (venetianLike && status !in listOf("Open", "Closed", "Stopped")) continue
+                // a venetian stopped part way is "on" but a tap opens it (WidgetActionsTest): the one exception
+                if (status == "Stopped" && WidgetActions.isBlind(type) && WidgetActions.blindToggleCommand(device).jsonAction ==
+                    DomoticzValues.Device.Blind.Action.OPEN && device.statusBoolean
+                ) continue
+                val before = device.statusBoolean
+                val command = WidgetActions.toggleCommand(device)
+                val next = WidgetActions.optimistic(device, command)
+                assertEquals("type $type from '$status': a toggle sets a position", false, next == null)
+                assertEquals("type $type from '$status'", !before, next!!.isOn)
+                checked++
+            }
+        }
+        assertTrue(checked > 50)
+    }
+
+    @Test
+    fun blindPercentageGoesOffAndStoppedVenetianOpens() {
+        // BLINDPERCENTAGE: open at some level -> off/closed
+        val level = sw(DomoticzValues.Device.Type.Value.BLINDPERCENTAGE, "Set Level: 40 %")
+        assertFalse(WidgetActions.optimistic(level, WidgetActions.toggleCommand(level))!!.isOn)
+        // a venetian stopped part way: statusBoolean says "on", but the tap opens it (kept: a stopped blind is
+        // finished by opening); the optimistic state is open, so it is not drawn flipped
+        val stopped = sw(DomoticzValues.Device.Type.Value.BLINDVENETIAN, "Stopped")
+        assertEquals(DomoticzValues.Device.Blind.Action.OPEN, WidgetActions.toggleCommand(stopped).jsonAction)
+        assertTrue(WidgetActions.optimistic(stopped, WidgetActions.toggleCommand(stopped))!!.isOn)
+    }
 }

@@ -29,6 +29,16 @@ public class LogRedactorTest {
     }
 
     @Test
+    public void uppercaseParameterNameIsRedacted() {
+        assertEquals("http://h/j?a=1&PASSCODE=***&b=2", LogRedactor.redactUrl("http://h/j?a=1&PASSCODE=abc&b=2"));
+    }
+
+    @Test
+    public void passcodeAsFirstParameterIsRedacted() {
+        assertEquals("http://h/j?passcode=***&a=1", LogRedactor.redactUrl("http://h/j?passcode=abc&a=1"));
+    }
+
+    @Test
     public void nullIsKept() {
         assertNull(LogRedactor.redactUrl(null));
     }

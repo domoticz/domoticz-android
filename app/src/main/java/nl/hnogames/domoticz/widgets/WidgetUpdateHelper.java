@@ -17,7 +17,7 @@ public class WidgetUpdateHelper {
      */
     public static void requestImmediateReload(Context context) {
         Log.d(TAG, "Requesting immediate widget reload");
-        redrawFromCache(context);
+        redrawFromCache(context, true);
         WidgetScheduler.refreshNow(context, true);
     }
 
@@ -27,15 +27,17 @@ public class WidgetUpdateHelper {
      */
     public static void requestReload(Context context) {
         Log.d(TAG, "Requesting widget reload");
-        redrawFromCache(context);
+        redrawFromCache(context, false);
         WidgetScheduler.refreshNow(context, false);
     }
 
     /**
      * Draws the widgets from the cache at once, so a new state (a purchase, another server) shows without waiting for
-     * the worker, which needs a network. Nothing happens when no widget is placed.
+     * the worker, which needs a network. Nothing happens when no widget is placed. Non-forced calls within a few
+     * seconds of the last redraw are skipped (resume and the finished config load both call this).
      */
-    private static void redrawFromCache(Context context) {
+    private static void redrawFromCache(Context context, boolean force) {
+        if (!WidgetRedrawThrottle.tryAcquire(force)) return;
         try {
             Context app = context.getApplicationContext();
             int[] ids = AppWidgetManager.getInstance(app).getAppWidgetIds(new ComponentName(app, DomoticzWidget.class));

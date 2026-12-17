@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.widgets
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -27,7 +28,11 @@ class DomoticzWidget : AppWidgetProvider() {
         if (action == WidgetActionReceiver.ACTION_TOGGLE || action == WidgetActionReceiver.ACTION_BLIND_STOP) {
             val widgetId = intent.getIntExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             Log.w(TAG, "Ignoring $action sent to the provider (widget $widgetId): outdated PendingIntent, redrawing")
-            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            val known = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID &&
+                AppWidgetManager.getInstance(context)
+                    .getAppWidgetIds(ComponentName(context, DomoticzWidget::class.java)).contains(widgetId)
+            // an id that is not ours (removed, or sent by another app): nothing to draw, no entitlement lookup
+            if (known) {
                 WidgetRefresher.redraw(context, intArrayOf(widgetId), finisher(goAsync()))
             }
         }
