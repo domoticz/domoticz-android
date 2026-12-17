@@ -1,0 +1,97 @@
+package nl.hnogames.domoticz.widgets
+
+import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import nl.hnogames.domoticzapi.Containers.SceneInfo
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.DomoticzValues
+import nl.hnogames.domoticzapi.Utils.ServerMatch
+
+/** One selectable row of the widget setup list: a device, a scene or a group. */
+data class ConfigItem(
+    val idx: Int,
+    val name: String,
+    val type: String,
+    val isScene: Boolean,
+    val isProtected: Boolean,
+    /** The raw JSON the row was built from; seeds the widget's cache. */
+    val json: String?
+) {
+    companion object {
+        @JvmStatic
+        fun fromDevice(d: DevicesInfo): ConfigItem {
+            val type = d.type ?: ""
+            return ConfigItem(
+                d.idx, d.name ?: "", type, isSceneType(type), d.isProtected, WidgetCache.cacheJson(d)
+            )
+        }
+
+        @JvmStatic
+        fun fromScene(s: SceneInfo): ConfigItem =
+            ConfigItem(s.idx, s.name ?: "", s.type ?: "", true, s.isProtected, WidgetCache.cacheJson(s))
+
+        @JvmStatic
+        fun isSceneType(type: String?): Boolean =
+            type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP
+    }
+}
+
+/** What the setup screen writes into the widget row for one pick. */
+data class WidgetSelection(
+    val entityIdx: Int,
+    val entityName: String,
+    val entityType: String,
+    val isScene: Boolean,
+    val serverId: String?,
+    val serverName: String?,
+    val password: String?,
+    val cacheJson: String?
+)
+
+/** Pure decisions of the widget setup screen. */
+object WidgetConfigModel {
+    /**
+     * The entity fields for [item] picked on [server]. Scenes and groups set [WidgetSelection.isScene]. The passcode is
+     * kept only for a protected item and when something was typed; it is never part of any log line.
+     */
+    @JvmStatic
+    fun select(item: ConfigItem, server: ServerInfo, password: String?): WidgetSelection =
+        WidgetSelection(
+            entityIdx = item.idx,
+            entityName = item.name,
+            entityType = item.type,
+            isScene = item.isScene,
+            serverId = server.serverUniqueId,
+            serverName = server.serverName,
+            password = if (item.isProtected && !password.isNullOrEmpty()) password else null,
+            cacheJson = item.json?.takeIf { it.isNotEmpty() }
+        )
+
+    /** The position in [items] of the entity a widget already shows; -1 when it is not in the list. */
+    @JvmStatic
+    fun preselect(items: List<ConfigItem>, entityIdx: Int?, isScene: Boolean): Int {
+        if (entityIdx == null) return -1
+        return items.indexOfFirst { it.idx == entityIdx && it.isScene == isScene }
+    }
+
+    /** The server picker only makes sense with multi-server on and a real choice. */
+    @JvmStatic
+    fun showServerPicker(multiServerEnabled: Boolean, enabledServerCount: Int): Boolean =
+        multiServerEnabled && enabledServerCount > 1
+
+    /**
+     * The index in [servers] shown first: the widget's pinned server (id, then name); a widget without a pin follows
+     * [active]; a pinned server that is gone falls back to [active] too, so it can be fixed by picking a server.
+     * -1 only when [servers] is empty.
+     */
+    @JvmStatic
+    fun initialServerIndex(servers: List<ServerInfo>, pinnedId: String?, pinnedName: String?, active: ServerInfo?): Int {
+        if (servers.isEmpty()) return -1
+        val pinned = ServerMatch.indexOf(servers, pinnedId, pinnedName)
+        if (pinned >= 0) return pinned
+        if (active != null) {
+            val a = ServerMatch.indexOf(servers, active.serverUniqueId, active.serverName)
+            if (a >= 0) return a
+        }
+        return 0
+    }
+}

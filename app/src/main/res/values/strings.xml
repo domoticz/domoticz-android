@@ -286,6 +286,10 @@
     <string name="widget_offline_since">Offline, last update %1$s</string>
     <string name="widget_command_failed">Couldn\'t reach server</string>
     <string name="widget_command_rejected">Command rejected by server</string>
+    <string name="widget_config_server">Server</string>
+    <string name="widget_config_pick_first">Select a device or scene first</string>
+    <string name="widget_config_load_failed">Couldn\'t load devices from %1$s</string>
+    <string name="widget_config_scenes_failed">Scenes could not be loaded</string>
     <string name="search_items">Search…</string>
     <string name="selected">Selected</string>
     <string name="clear_filter">Clear Search</string>

@@ -14,5 +14,6 @@
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen|keyguard">
+    android:widgetCategory="home_screen|keyguard"
+    android:widgetFeatures="reconfigurable">
 </appwidget-provider>
