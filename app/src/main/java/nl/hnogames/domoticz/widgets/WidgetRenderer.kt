@@ -170,9 +170,9 @@ object WidgetRenderer {
     private fun actionIntent(context: Context, widgetId: Int, action: String, requestCode: Int): PendingIntent =
         PendingIntent.getBroadcast(
             context, requestCode,
-            Intent(context, DomoticzWidget::class.java)
+            Intent(context, WidgetActionReceiver::class.java)
                 .setAction(action)
-                .putExtra(DomoticzWidget.EXTRA_WIDGET_ID, widgetId),
+                .putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, widgetId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -189,20 +189,20 @@ object WidgetRenderer {
             WidgetButtonKind.SINGLE, WidgetButtonKind.ON_OFF ->
                 // the icon is the toggle
                 views.setOnClickPendingIntent(
-                    R.id.widget_icon, actionIntent(context, widgetId, DomoticzWidget.ACTION_TOGGLE, widgetId)
+                    R.id.widget_icon, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_TOGGLE, widgetId)
                 )
 
             WidgetButtonKind.BLIND_STOP -> {
                 // the icon toggles up/down, a stop button sits next to it
                 views.setOnClickPendingIntent(
-                    R.id.widget_icon, actionIntent(context, widgetId, DomoticzWidget.ACTION_TOGGLE, widgetId)
+                    R.id.widget_icon, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_TOGGLE, widgetId)
                 )
                 views.setViewVisibility(R.id.widget_toggle_button, View.VISIBLE)
                 views.setImageViewResource(R.id.widget_toggle_button, android.R.drawable.ic_media_pause)
                 views.setInt(R.id.widget_toggle_button, "setColorFilter", 0xFFFF9800.toInt()) // orange for stop
                 views.setOnClickPendingIntent(
                     R.id.widget_toggle_button,
-                    actionIntent(context, widgetId, DomoticzWidget.ACTION_BLIND_STOP, widgetId + 7777)
+                    actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_STOP, widgetId + 7777)
                 )
             }
 

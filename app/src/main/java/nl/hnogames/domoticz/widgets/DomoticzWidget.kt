@@ -20,10 +20,15 @@ class DomoticzWidget : AppWidgetProvider() {
 
         val action = intent?.action ?: return
 
-        if (action == ACTION_TOGGLE || action == ACTION_BLIND_STOP) {
-            val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        // The provider is exported (the system needs that), so it never runs commands. Buttons drawn before the
+        // split still send these actions here until they are redrawn: ignore the command (it could come from any
+        // app) and redraw that widget from the cache, which replaces the PendingIntents with the ones that target
+        // WidgetActionReceiver. The tap that hit the old button is lost.
+        if (action == WidgetActionReceiver.ACTION_TOGGLE || action == WidgetActionReceiver.ACTION_BLIND_STOP) {
+            val widgetId = intent.getIntExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            Log.w(TAG, "Ignoring $action sent to the provider (widget $widgetId): outdated PendingIntent, redrawing")
             if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                runCommand(context, widgetId, stop = action == ACTION_BLIND_STOP)
+                WidgetRefresher.redraw(context, intArrayOf(widgetId), finisher(goAsync()))
             }
         }
     }
@@ -63,11 +68,6 @@ class DomoticzWidget : AppWidgetProvider() {
         for (widgetId in appWidgetIds) WidgetStore.delete(context, widgetId)
     }
 
-    /** The tap of the icon (or the stop button); see [WidgetCommandRunner]. */
-    private fun runCommand(context: Context, widgetId: Int, stop: Boolean) {
-        WidgetCommandRunner.run(context, widgetId, stop, finisher(goAsync()))
-    }
-
     /** finish() of the pending broadcast, at most once. */
     private fun finisher(pending: PendingResult?): Runnable {
         val called = AtomicBoolean(false)
@@ -84,9 +84,6 @@ class DomoticzWidget : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "DomoticzWidget"
-        const val ACTION_TOGGLE = "nl.hnogames.domoticz.widgets.ACTION_TOGGLE"
-        const val ACTION_BLIND_STOP = "nl.hnogames.domoticz.widgets.ACTION_BLIND_STOP"
-        const val EXTRA_WIDGET_ID = "EXTRA_WIDGET_ID"
 
         /** Cache draw and fetch for one widget (config activity, app reloads); no broadcast to keep alive. */
         @JvmStatic

@@ -623,6 +623,11 @@
                 android:value=".widgets.WidgetConfigActivity" />
         </receiver>
 
+        <!-- Toggle and stop buttons of the widget: private, reached only by the widget's own explicit PendingIntents -->
+        <receiver
+            android:name=".widgets.WidgetActionReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".widgets.WidgetConfigActivity"
             android:exported="true"
