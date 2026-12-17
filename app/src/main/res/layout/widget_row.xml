@@ -21,8 +21,8 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
+        android:paddingStart="5dp"
+        android:paddingEnd="5dp"
         android:paddingTop="4dp"
         android:paddingBottom="4dp">
         <FrameLayout
@@ -46,11 +46,13 @@
                 android:scaleType="fitCenter"
                 android:src="@mipmap/ic_launcher" />
         </FrameLayout>
+        <!-- 32dp of height: the name, and the value which takes what is left and shrinks to fit -->
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="8dp"
+            android:gravity="center_vertical"
             android:orientation="vertical">
             <TextView
                 android:id="@+id/widget_title"
@@ -60,16 +62,21 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="@color/widget_on_surface"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/widget_status"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
+                android:gravity="center_vertical|start"
                 android:maxLines="1"
                 android:textColor="@color/widget_on_surface"
-                android:textSize="13sp" />
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="@dimen/widget_value_row_min"
+                android:autoSizeMaxTextSize="@dimen/widget_value_row_max"
+                android:autoSizeStepGranularity="1sp" />
         </LinearLayout>
         <ImageView
             android:id="@+id/widget_notice_dot"

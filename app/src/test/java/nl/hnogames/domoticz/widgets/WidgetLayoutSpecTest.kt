@@ -63,7 +63,7 @@ class WidgetLayoutSpecTest {
     fun extrasLinesPerBucket() {
         assertEquals(0, spec(SMALL).extrasMaxLines)
         assertEquals(0, spec(ROW).extrasMaxLines)
-        assertEquals(2, spec(NARROW).extrasMaxLines)
+        assertEquals(1, spec(NARROW).extrasMaxLines)
         assertEquals(1, spec(WIDE).extrasMaxLines)
         assertEquals(1, spec(SQUARE).extrasMaxLines)
         assertEquals(4, spec(TALL).extrasMaxLines)

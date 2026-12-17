@@ -21,7 +21,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="4dp">
+        android:padding="3dp">
         <FrameLayout
             android:id="@+id/widget_icon_container"
             android:layout_width="@dimen/widget_tile_small"
@@ -48,10 +48,10 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/widget_on_surface"
             android:autoSizeTextType="uniform"
@@ -65,7 +65,7 @@
         android:layout_width="8dp"
         android:layout_height="8dp"
         android:layout_gravity="top|end"
-        android:layout_margin="4dp"
+        android:layout_margin="3dp"
         android:contentDescription="@string/widget_cd_notice"
         android:src="@drawable/widget_notice_dot"
         android:visibility="gone" />

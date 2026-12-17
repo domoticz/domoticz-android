@@ -86,7 +86,8 @@ object WidgetLayoutSpec {
             notice = notice,
             extrasMaxLines = when (bucket) {
                 WidgetBucket.SMALL, WidgetBucket.ROW -> 0
-                WidgetBucket.NARROW -> 2
+                // one line: at 40dp wide a longer one is cut anyway, and the height is for the value
+                WidgetBucket.NARROW -> 1
                 // one line: a strip has 32dp of height for the name, the value and these
                 WidgetBucket.WIDE -> 1
                 WidgetBucket.SQUARE -> if (hasNotice) 0 else 1

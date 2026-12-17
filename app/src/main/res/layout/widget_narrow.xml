@@ -21,7 +21,7 @@
         android:layout_height="match_parent"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="6dp">
+        android:padding="4dp">
         <FrameLayout
             android:id="@+id/widget_icon_container"
             android:layout_width="@dimen/widget_tile_narrow"
@@ -52,6 +52,7 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/widget_on_surface"
             android:autoSizeTextType="uniform"
@@ -67,13 +68,13 @@
             android:gravity="center"
             android:maxLines="2"
             android:textColor="@color/widget_on_surface_variant"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
         <ProgressBar
             android:id="@+id/widget_level_bar"
             style="@android:style/Widget.ProgressBar.Horizontal"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_marginTop="4dp"
+            android:layout_height="3dp"
+            android:layout_marginTop="3dp"
             android:indeterminate="false"
             android:max="100"
             android:progress="0"
@@ -83,13 +84,13 @@
             android:id="@+id/widget_extra_info"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif"
             android:gravity="center"
-            android:maxLines="2"
+            android:maxLines="1"
             android:textColor="@color/widget_on_surface_variant"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
     </LinearLayout>
 
     <ImageView
@@ -97,7 +98,7 @@
         android:layout_width="8dp"
         android:layout_height="8dp"
         android:layout_gravity="top|end"
-        android:layout_margin="4dp"
+        android:layout_margin="3dp"
         android:contentDescription="@string/widget_cd_notice"
         android:src="@drawable/widget_notice_dot"
         android:visibility="gone" />
