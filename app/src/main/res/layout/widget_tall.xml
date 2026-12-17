@@ -46,13 +46,11 @@
                     android:scaleType="fitCenter"
                     android:src="@mipmap/ic_launcher" />
             </FrameLayout>
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
             <TextView
                 android:id="@+id/widget_last_update"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:gravity="end"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
