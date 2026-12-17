@@ -16,15 +16,20 @@ object WidgetResponsive {
     /** The launcher treats an entry as fitting when it is at most this much (dp) larger than the space. */
     const val FIT_TOLERANCE_DP = 0.5f
 
-    /** A full grid of width classes {40, 100, 230} and height classes {40, 140, 270, 380}: one entry per bucket. */
+    /**
+     * A full grid of width classes {40, 100, 230} and height classes {40, 100, 270, 380}: one entry per bucket.
+     * The second height class is 100 so that a default 2x2 (widget_info: 110x110) and the typical 2-row cell (100dp
+     * and more) reach SQUARE, NARROW or PANEL, while a 1-row cell (about 50-90dp) stays on SMALL, ROW or WIDE. Keep
+     * 110, the default size, off every class: it has to fall inside a class, not on its edge.
+     */
     private val entries = listOf(
         Entry(WidgetBucket.SMALL, 40f, 40f),
-        Entry(WidgetBucket.NARROW, 40f, 140f),
+        Entry(WidgetBucket.NARROW, 40f, 100f),
         Entry(WidgetBucket.ROW, 100f, 40f),
         Entry(WidgetBucket.WIDE, 230f, 40f),
-        Entry(WidgetBucket.SQUARE, 100f, 140f),
+        Entry(WidgetBucket.SQUARE, 100f, 100f),
         Entry(WidgetBucket.TALL, 100f, 270f),
-        Entry(WidgetBucket.PANEL, 230f, 140f),
+        Entry(WidgetBucket.PANEL, 230f, 100f),
         Entry(WidgetBucket.LARGE, 230f, 270f),
         Entry(WidgetBucket.XL, 230f, 380f)
     )

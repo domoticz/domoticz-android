@@ -55,18 +55,37 @@ class WidgetResponsiveTest {
     @Test
     fun spotChecks() {
         val table = listOf(
-            Triple(80f, 110f, SMALL), Triple(176f, 110f, ROW), Triple(368f, 110f, WIDE), Triple(80f, 250f, NARROW),
-            Triple(155f, 185f, SQUARE), Triple(176f, 390f, TALL), Triple(240f, 185f, PANEL), Triple(400f, 185f, PANEL),
-            Triple(320f, 280f, LARGE), Triple(320f, 390f, XL)
+            Triple(80f, 60f, SMALL), Triple(176f, 60f, ROW), Triple(368f, 60f, WIDE), Triple(80f, 110f, NARROW),
+            Triple(80f, 250f, NARROW), Triple(110f, 110f, SQUARE), Triple(155f, 185f, SQUARE), Triple(176f, 390f, TALL),
+            Triple(240f, 110f, PANEL), Triple(240f, 185f, PANEL), Triple(400f, 185f, PANEL), Triple(320f, 280f, LARGE),
+            Triple(320f, 390f, XL)
         )
         for ((w, h, expected) in table) assertEquals("${w}x$h", expected, bucket(w, h))
     }
 
     @Test
-    fun theMinimumSizeOf110IsNotOnABoundary() {
+    fun theDefaultSizeOf110x110IsInsideAClassNotOnItsEdge() {
         for (e in WidgetResponsive.entries()) {
             assertNotEquals(110f, e.widthDp)
             assertNotEquals(110f, e.heightDp)
+        }
+        // widget_info.xml: minWidth x minHeight = 110 x 110, a placed 2x2
+        assertEquals(SQUARE, bucket(110f, 110f))
+        assertEquals(SQUARE, WidgetResponsive.entryFor(110f, 110f).bucket)
+    }
+
+    @Test
+    fun aTwoRowCellOf100dpAndMoreNeverGetsAStrip() {
+        val twoRow = setOf(NARROW, SQUARE, PANEL, TALL, LARGE, XL)
+        for (w in sweep) if (w >= 40f) for (h in sweep) if (h >= 100f) {
+            assertTrue("${w}x$h", bucket(w, h) in twoRow)
+        }
+    }
+
+    @Test
+    fun aOneRowCellOf50To90dpKeepsTheStripBuckets() {
+        for (w in sweep) for (h in listOf(50f, 60f, 70f, 80f, 90f)) {
+            assertTrue("${w}x$h", bucket(w, h) in setOf(SMALL, ROW, WIDE))
         }
     }
 
@@ -74,8 +93,8 @@ class WidgetResponsiveTest {
     fun anEntryFitsWithinTheToleranceButNotBeyond() {
         assertEquals(ROW, bucket(100f - WidgetResponsive.FIT_TOLERANCE_DP, 40f))
         assertEquals(SMALL, bucket(100f - WidgetResponsive.FIT_TOLERANCE_DP - 0.1f, 40f))
-        assertEquals(SQUARE, bucket(100f, 140f - WidgetResponsive.FIT_TOLERANCE_DP))
-        assertNotEquals(SQUARE, bucket(100f, 140f - WidgetResponsive.FIT_TOLERANCE_DP - 0.1f))
+        assertEquals(SQUARE, bucket(100f, 100f - WidgetResponsive.FIT_TOLERANCE_DP))
+        assertNotEquals(SQUARE, bucket(100f, 100f - WidgetResponsive.FIT_TOLERANCE_DP - 0.1f))
     }
 
     @Test
@@ -89,9 +108,9 @@ class WidgetResponsiveTest {
     fun portraitAndLandscapeOfOneWidgetCanDiffer() {
         // a 2x2 widget: minWidth x maxHeight in portrait, maxWidth x minHeight in landscape
         val portrait = WidgetResponsive.entryFor(110f, 220f)
-        val landscape = WidgetResponsive.entryFor(220f, 110f)
+        val landscape = WidgetResponsive.entryFor(240f, 110f)
         assertEquals(SQUARE, portrait.bucket)
-        assertEquals(ROW, landscape.bucket)
+        assertEquals(PANEL, landscape.bucket)
         assertNotEquals(portrait, landscape)
     }
 }
