@@ -20,6 +20,9 @@ import java.util.concurrent.TimeUnit
  * is always enqueued with KEEP, so once pending it changes nothing; (2) [RefreshPolicy] skips fetches for a widget
  * attempted in the last 60 s; (3) [WidgetRefreshWorker] never broadcasts.
  *
+ * One-time requests share one unique name: forced ones REPLACE, non-forced ones KEEP (see [policyFor]), so a
+ * non-forced request never displaces a forced one.
+ *
  * The one-time work is not expedited: before API 31 expedited work needs a foreground service notification
  * (getForegroundInfo), which is not worth it for a refresh that is also covered by the periodic one.
  */
@@ -45,6 +48,15 @@ object WidgetScheduler {
         }
     }
 
+    /**
+     * A non-forced request must never replace or cancel a forced one (the replacing worker would be debounced and the
+     * forced refresh lost, or a running forced worker would be duplicated). So the single [ONCE_NAME] work uses KEEP for
+     * non-forced and REPLACE for forced requests.
+     */
+    @JvmStatic
+    fun policyFor(force: Boolean): ExistingWorkPolicy =
+        if (force) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+
     /** [force] bypasses the 60 s debounce (user action, purchase). */
     @JvmStatic
     @JvmOverloads
@@ -55,7 +67,7 @@ object WidgetScheduler {
                 .setInputData(Data.Builder().putBoolean(KEY_FORCE, force).build())
                 .build()
             WorkManager.getInstance(context.applicationContext)
-                .enqueueUniqueWork(ONCE_NAME, ExistingWorkPolicy.REPLACE, request)
+                .enqueueUniqueWork(ONCE_NAME, policyFor(force), request)
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling the widget refresh failed", e)
         }
