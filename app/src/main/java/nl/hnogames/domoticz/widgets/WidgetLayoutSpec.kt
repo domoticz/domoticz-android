@@ -1,9 +1,5 @@
 package nl.hnogames.domoticz.widgets
 
-import androidx.annotation.ColorRes
-import androidx.annotation.DrawableRes
-import nl.hnogames.domoticz.R
-
 /**
  * The buttons a bucket shows besides the icon tile, which is always the toggle (or opens the app). There is no
  * toggle or stop button: only the blind row, on the largest bucket.
@@ -41,19 +37,8 @@ data class WidgetSpec(
     val showBlindRow: Boolean get() = controls == WidgetControls.BLIND_ROW
 }
 
-/** The drawables and colours of one state; the icon tile is tinted when the device is on. */
-enum class WidgetTone(
-    @DrawableRes val container: Int,
-    @ColorRes val iconColor: Int
-) {
-    ON(R.drawable.widget_icon_background_on, R.color.widget_on_primary_container),
-    OFF(R.drawable.widget_icon_background, R.color.widget_on_surface_variant);
-
-    companion object {
-        @JvmStatic
-        fun of(isOn: Boolean): WidgetTone = if (isOn) ON else OFF
-    }
-}
+/** Which texts a layout draws in the strong colour (onSurface); the others use onSurfaceVariant. */
+data class WidgetEmphasis(val title: Boolean, val status: Boolean)
 
 /** What each [WidgetBucket] shows. Pure, so the per-bucket decisions are unit tested. */
 object WidgetLayoutSpec {
@@ -86,5 +71,16 @@ object WidgetLayoutSpec {
             showLevelBar = bucket == WidgetBucket.LARGE && levelPercent != null,
             controls = if (blindRow) WidgetControls.BLIND_ROW else WidgetControls.NONE
         )
+    }
+
+    /**
+     * The layouts put the value first in the small, tall, square and large buckets (the name is the secondary line
+     * there), and the name first in the row and wide buckets.
+     */
+    @JvmStatic
+    fun emphasis(bucket: WidgetBucket): WidgetEmphasis = when (bucket) {
+        WidgetBucket.SMALL, WidgetBucket.TALL -> WidgetEmphasis(title = false, status = true)
+        WidgetBucket.ROW, WidgetBucket.WIDE -> WidgetEmphasis(title = true, status = false)
+        WidgetBucket.SQUARE, WidgetBucket.LARGE -> WidgetEmphasis(title = true, status = true)
     }
 }

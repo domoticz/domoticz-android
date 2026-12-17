@@ -1,9 +1,7 @@
 package nl.hnogames.domoticz.widgets
 
-import nl.hnogames.domoticz.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,16 +12,6 @@ class WidgetLayoutSpecTest {
         needsApp: Boolean = false,
         level: Int? = null
     ) = WidgetLayoutSpec.spec(bucket, kind, needsApp, level)
-
-    @Test
-    fun onStateUsesTheTintedContainer() {
-        assertEquals(WidgetTone.ON, WidgetTone.of(true))
-        assertEquals(WidgetTone.OFF, WidgetTone.of(false))
-        assertNotEquals(WidgetTone.ON.container, WidgetTone.OFF.container)
-        assertEquals(R.drawable.widget_icon_background_on, WidgetTone.ON.container)
-        assertEquals(R.color.widget_on_primary_container, WidgetTone.ON.iconColor)
-        assertEquals(R.color.widget_on_surface_variant, WidgetTone.OFF.iconColor)
-    }
 
     @Test
     fun noBucketHasATogglePill() {
@@ -86,5 +74,15 @@ class WidgetLayoutSpecTest {
             assertFalse(bucket.name, spec(bucket, level = null).showLevelBar)
         }
         assertTrue(spec(WidgetBucket.LARGE, level = 0).showLevelBar)
+    }
+
+    @Test
+    fun valueFirstBucketsEmphasiseTheStatus() {
+        assertEquals(WidgetEmphasis(title = false, status = true), WidgetLayoutSpec.emphasis(WidgetBucket.SMALL))
+        assertEquals(WidgetEmphasis(title = false, status = true), WidgetLayoutSpec.emphasis(WidgetBucket.TALL))
+        assertEquals(WidgetEmphasis(title = true, status = false), WidgetLayoutSpec.emphasis(WidgetBucket.ROW))
+        assertEquals(WidgetEmphasis(title = true, status = false), WidgetLayoutSpec.emphasis(WidgetBucket.WIDE))
+        assertEquals(WidgetEmphasis(title = true, status = true), WidgetLayoutSpec.emphasis(WidgetBucket.SQUARE))
+        assertEquals(WidgetEmphasis(title = true, status = true), WidgetLayoutSpec.emphasis(WidgetBucket.LARGE))
     }
 }

@@ -4,8 +4,16 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
     android:clipToOutline="true">
+
+    <!-- The surface: a rounded shape that the renderer colours with setColorFilter, so the corners stay -->
+    <ImageView
+        android:id="@+id/widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_background" />
 
     <LinearLayout
         android:id="@+id/widget_container"
@@ -15,22 +23,29 @@
         android:orientation="vertical"
         android:padding="8dp">
 
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/widget_icon_container"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="@drawable/widget_icon_background"
-            android:importantForAccessibility="no"
-            android:gravity="center">
+            android:importantForAccessibility="no">
+
+            <ImageView
+                android:id="@+id/widget_tile_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_icon_background" />
 
             <ImageView
                 android:id="@+id/widget_icon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
+                android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:src="@mipmap/ic_launcher" />
 
-        </LinearLayout>
+        </FrameLayout>
 
         <TextView
             android:id="@+id/widget_title"

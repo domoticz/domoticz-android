@@ -32,6 +32,14 @@ public class WidgetUpdateHelper {
     }
 
     /**
+     * Redraws the widgets from the cache, without a fetch and without the throttle: the app theme or night mode
+     * changed, so every widget has to pick up the new colours at once.
+     */
+    public static void redrawNow(Context context) {
+        redrawFromCache(context, true);
+    }
+
+    /**
      * Draws the widgets from the cache at once, so a new state (a purchase, another server) shows without waiting for
      * the worker, which needs a network. Nothing happens when no widget is placed. Non-forced calls within a few
      * seconds of the last redraw are skipped (resume and the finished config load both call this).

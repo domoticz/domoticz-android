@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.SizeF
@@ -11,7 +12,6 @@ import android.text.format.DateFormat
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.utils.DeviceIconBinder
@@ -38,14 +38,30 @@ object WidgetRenderer {
         state: WidgetState,
         device: DevicesInfo?,
         notice: String? = null
-    ): RemoteViews = when (state.screen) {
-        WidgetScreen.UPSELL -> upsell(context, widgetId)
-        WidgetScreen.CONFIGURE -> configure(context, widgetId)
-        WidgetScreen.SERVER_MISSING -> placeholder(context, widgetId, entity, context.getString(R.string.widget_server_missing))
-        WidgetScreen.WAITING -> placeholder(context, widgetId, entity, context.getString(R.string.widget_loading))
-        WidgetScreen.CONTENT ->
-            if (device != null && entity != null) content(context, appWidgetManager, widgetId, entity, state, device, notice)
-            else placeholder(context, widgetId, entity, context.getString(R.string.widget_no_data))
+    ): RemoteViews {
+        // one palette per render, from the app theme the user selected, for every screen of the widget
+        val palette = WidgetTheme.palette(context)
+        return when (state.screen) {
+            WidgetScreen.UPSELL -> upsell(context, widgetId, palette)
+            WidgetScreen.CONFIGURE -> configure(context, widgetId, palette)
+            WidgetScreen.SERVER_MISSING ->
+                placeholder(context, widgetId, entity, context.getString(R.string.widget_server_missing), palette)
+            WidgetScreen.WAITING -> placeholder(context, widgetId, entity, context.getString(R.string.widget_loading), palette)
+            WidgetScreen.CONTENT ->
+                if (device != null && entity != null) content(context, appWidgetManager, widgetId, entity, state, device, notice, palette)
+                else placeholder(context, widgetId, entity, context.getString(R.string.widget_no_data), palette)
+        }
+    }
+
+    /**
+     * Surface and tile of the screens without content. The surface is a rounded ImageView coloured with a colour
+     * filter (a background colour on the root would lose the corners); the texts take the theme's text colours.
+     */
+    private fun paintPlain(views: RemoteViews, palette: WidgetPalette) {
+        views.setInt(R.id.widget_bg, "setColorFilter", palette.surface)
+        views.setInt(R.id.widget_tile_bg, "setColorFilter", palette.tileOff)
+        views.setTextColor(R.id.widget_title, palette.onSurface)
+        views.setTextColor(R.id.widget_status, palette.onSurfaceVariant)
     }
 
     private fun openApp(context: Context, widgetId: Int): PendingIntent =
@@ -55,8 +71,9 @@ object WidgetRenderer {
         )
 
     /** Tap opens the app, which shows the Upgrade snackbar. Explicit target and immutable. */
-    private fun upsell(context: Context, widgetId: Int): RemoteViews {
+    private fun upsell(context: Context, widgetId: Int, palette: WidgetPalette): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_upsell)
+        paintPlain(views, palette)
         val intent = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_WIDGET_UPSELL, true)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -70,8 +87,9 @@ object WidgetRenderer {
         return views
     }
 
-    private fun configure(context: Context, widgetId: Int): RemoteViews {
+    private fun configure(context: Context, widgetId: Int, palette: WidgetPalette): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_empty)
+        paintPlain(views, palette)
         val configIntent = Intent(context, WidgetConfigActivity::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -86,8 +104,11 @@ object WidgetRenderer {
     }
 
     /** Waiting for the first data, or the server is gone: the device name with a short message, never a cache-less guess. */
-    private fun placeholder(context: Context, widgetId: Int, entity: WidgetEntity?, message: String): RemoteViews {
+    private fun placeholder(
+        context: Context, widgetId: Int, entity: WidgetEntity?, message: String, palette: WidgetPalette
+    ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_loading)
+        paintPlain(views, palette)
         val name = entity?.entityName
         views.setTextViewText(R.id.widget_title, if (name.isNullOrEmpty()) context.getString(R.string.widget_no_data) else name)
         views.setTextViewText(R.id.widget_status, message)
@@ -111,6 +132,7 @@ object WidgetRenderer {
         val device: DevicesInfo,
         val password: String?,
         val data: WidgetContent,
+        val palette: WidgetPalette,
         val iconBitmap: Bitmap?,
         val notice: String?,
         val footer: String?
@@ -123,17 +145,17 @@ object WidgetRenderer {
         entity: WidgetEntity,
         state: WidgetState,
         device: DevicesInfo,
-        notice: String?
+        notice: String?,
+        palette: WidgetPalette
     ): RemoteViews {
         val data = WidgetContent.of(device, WidgetLabels.from(context))
         // Rendered here because the host process cannot resolve the vector's theme-attribute tint; one bitmap, shared
         // by every bucket of the responsive widget
-        val tone = WidgetTone.of(data.isOn)
         val iconBitmap = DeviceIconBinder.renderTinted(
-            context, data.iconRes, ContextCompat.getColor(context, tone.iconColor),
+            context, data.iconRes, palette.icon(data.isOn),
             Math.round(ICON_DP * context.resources.displayMetrics.density)
         )
-        val draw = Draw(context, widgetId, device, entity.password, data, iconBitmap, notice, footerText(context, state, entity))
+        val draw = Draw(context, widgetId, device, entity.password, data, palette, iconBitmap, notice, footerText(context, state, entity))
 
         // Android 12+: the launcher picks the entry from the space it has
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -167,8 +189,16 @@ object WidgetRenderer {
         // view, so always reset it to opaque (device and scene widgets).
         views.setInt(R.id.widget_icon, "setImageAlpha", 255)
 
-        val tone = WidgetTone.of(data.isOn)
-        views.setInt(R.id.widget_icon_container, "setBackgroundResource", tone.container)
+        val palette = draw.palette
+        val emphasis = WidgetLayoutSpec.emphasis(layout)
+        views.setInt(R.id.widget_bg, "setColorFilter", palette.surface)
+        views.setInt(R.id.widget_tile_bg, "setColorFilter", palette.tile(data.isOn))
+        views.setTextColor(R.id.widget_title, if (emphasis.title) palette.onSurface else palette.onSurfaceVariant)
+        views.setTextColor(R.id.widget_status, if (emphasis.status) palette.onSurface else palette.onSurfaceVariant)
+        views.setTextColor(R.id.widget_extra_info, palette.onSurfaceVariant)
+        views.setTextColor(R.id.widget_last_update, palette.onSurfaceVariant)
+        views.setTextColor(R.id.widget_notice, palette.notice)
+        views.setInt(R.id.widget_notice_dot, "setColorFilter", palette.notice)
         views.setTextViewText(R.id.widget_title, data.title)
         views.setTextViewText(R.id.widget_status, data.status)
         if (draw.iconBitmap != null) views.setImageViewBitmap(R.id.widget_icon, draw.iconBitmap)
@@ -192,6 +222,13 @@ object WidgetRenderer {
         if (spec.extrasMaxLines > 0) views.setInt(R.id.widget_extra_info, "setMaxLines", spec.extrasMaxLines)
         if (spec.showLevelBar && data.levelPercent != null) {
             views.setProgressBar(R.id.widget_level_bar, 100, data.levelPercent, false)
+            // the theme's colours where the host can tint the bar (Android 12+); the resource colours below that
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorStateList(R.id.widget_level_bar, "setProgressTintList", ColorStateList.valueOf(palette.levelFill))
+                views.setColorStateList(
+                    R.id.widget_level_bar, "setProgressBackgroundTintList", ColorStateList.valueOf(palette.levelTrack)
+                )
+            }
             views.setViewVisibility(R.id.widget_level_bar, View.VISIBLE)
         } else {
             views.setViewVisibility(R.id.widget_level_bar, View.GONE)
@@ -232,6 +269,13 @@ object WidgetRenderer {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+    /** The background and icon view of each blind button. */
+    private val blindButtons = listOf(
+        R.id.widget_blind_open_bg to R.id.widget_blind_open_icon,
+        R.id.widget_blind_stop_bg to R.id.widget_blind_stop_icon,
+        R.id.widget_blind_close_bg to R.id.widget_blind_close_icon
+    )
+
     private fun bindButtons(views: RemoteViews, draw: Draw, spec: WidgetSpec, kind: WidgetButtonKind, needsApp: Boolean) {
         val context = draw.context
         val widgetId = draw.widgetId
@@ -253,6 +297,10 @@ object WidgetRenderer {
 
         if (spec.showBlindRow) {
             views.setViewVisibility(R.id.widget_blind_row, View.VISIBLE)
+            for ((background, icon) in blindButtons) {
+                views.setInt(background, "setColorFilter", draw.palette.tileOff)
+                views.setInt(icon, "setColorFilter", draw.palette.iconOff)
+            }
             views.setCharSequence(R.id.widget_blind_open, "setContentDescription", context.getString(R.string.widget_cd_open_named, name))
             views.setCharSequence(R.id.widget_blind_stop, "setContentDescription", context.getString(R.string.widget_cd_stop_named, name))
             views.setCharSequence(R.id.widget_blind_close, "setContentDescription", context.getString(R.string.widget_cd_close_named, name))
