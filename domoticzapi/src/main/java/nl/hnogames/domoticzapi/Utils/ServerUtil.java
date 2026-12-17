@@ -86,6 +86,17 @@ public class ServerUtil {
         this.mActiveServer = pinned;
     }
 
+    /**
+     * Pinned constructor reading from the given preferences directly (no Context); for JVM tests.
+     */
+    public ServerUtil(SharedPreferences prefs, ServerInfo pinned) {
+        this.pinned = true;
+        this.gson = new GsonBuilder().excludeFieldsWithoutExposeAnnotation().create();
+        this.prefs = prefs;
+        loadDomoticzServers();
+        this.mActiveServer = pinned;
+    }
+
     public boolean isPinned() {
         return pinned;
     }
@@ -265,8 +276,12 @@ public class ServerUtil {
     private void savePinned(boolean saveActiveServer) {
         if (!saveActiveServer || prefs == null || mActiveServer == null)
             return;
-        loadDomoticzServers(); // re-read so changes by the app are not overwritten
-        ArrayList<ServerInfo> updated = replacePinnedInList(mServerList, mActiveServer);
+        // re-read so changes by the app are not overwritten; the reload reassigns mActiveServer
+        // to the app's active server, so keep the pin and restore it afterwards
+        ServerInfo pin = mActiveServer;
+        loadDomoticzServers();
+        mActiveServer = pin;
+        ArrayList<ServerInfo> updated = replacePinnedInList(mServerList, pin);
         if (updated == null)
             return;
         mServerList = updated;
