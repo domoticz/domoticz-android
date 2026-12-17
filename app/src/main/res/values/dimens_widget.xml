@@ -16,6 +16,8 @@
     <dimen name="widget_icon_wide">28dp</dimen>
     <dimen name="widget_value_wide_min">16sp</dimen>
     <dimen name="widget_value_wide_max">24sp</dimen>
+    <dimen name="widget_blind_wide_width">34dp</dimen>
+    <dimen name="widget_blind_wide_height">28dp</dimen>
     <dimen name="widget_tile_square">48dp</dimen>
     <dimen name="widget_icon_square">28dp</dimen>
     <dimen name="widget_value_square_min">20sp</dimen>

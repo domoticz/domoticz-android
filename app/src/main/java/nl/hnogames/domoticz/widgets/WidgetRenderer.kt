@@ -301,19 +301,21 @@ object WidgetRenderer {
             )
         }
 
-        if (spec.showBlindRow) {
+        if (spec.showBlindRow || spec.showBlindOpenClose) {
+            val withStop = spec.showBlindRow
             views.setViewVisibility(R.id.widget_blind_row, View.VISIBLE)
             for ((background, icon) in blindButtons) {
+                if (!withStop && background == R.id.widget_blind_stop_bg) continue
                 views.setInt(background, "setColorFilter", draw.palette.tileOff)
                 views.setInt(icon, "setColorFilter", draw.palette.iconOff)
             }
             views.setCharSequence(R.id.widget_blind_open, "setContentDescription", context.getString(R.string.widget_cd_open_named, name))
-            views.setCharSequence(R.id.widget_blind_stop, "setContentDescription", context.getString(R.string.widget_cd_stop_named, name))
+            if (withStop) views.setCharSequence(R.id.widget_blind_stop, "setContentDescription", context.getString(R.string.widget_cd_stop_named, name))
             views.setCharSequence(R.id.widget_blind_close, "setContentDescription", context.getString(R.string.widget_cd_close_named, name))
             views.setOnClickPendingIntent(
                 R.id.widget_blind_open, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_OPEN, widgetId + 8888)
             )
-            views.setOnClickPendingIntent(
+            if (withStop) views.setOnClickPendingIntent(
                 R.id.widget_blind_stop, actionIntent(context, widgetId, WidgetActionReceiver.ACTION_BLIND_STOP, widgetId + 7777)
             )
             views.setOnClickPendingIntent(

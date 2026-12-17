@@ -112,6 +112,59 @@
                 android:textSize="11sp"
                 android:visibility="gone" />
         </LinearLayout>
+        <LinearLayout
+            android:id="@+id/widget_blind_row"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <FrameLayout
+                android:id="@+id/widget_blind_open"
+                android:layout_width="@dimen/widget_blind_wide_width"
+                android:layout_height="@dimen/widget_blind_wide_height"
+                android:layout_marginStart="4dp"
+                android:contentDescription="@string/widget_cd_open">
+                <ImageView
+                    android:id="@+id/widget_blind_open_bg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_button" />
+                <ImageView
+                    android:id="@+id/widget_blind_open_icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:padding="5dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_widget_open" />
+            </FrameLayout>
+            <FrameLayout
+                android:id="@+id/widget_blind_close"
+                android:layout_width="@dimen/widget_blind_wide_width"
+                android:layout_height="@dimen/widget_blind_wide_height"
+                android:layout_marginStart="4dp"
+                android:contentDescription="@string/widget_cd_close">
+                <ImageView
+                    android:id="@+id/widget_blind_close_bg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_button" />
+                <ImageView
+                    android:id="@+id/widget_blind_close_icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:padding="5dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_widget_close" />
+            </FrameLayout>
+        </LinearLayout>
     </LinearLayout>
 
 </FrameLayout>

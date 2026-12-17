@@ -24,7 +24,7 @@ class WidgetLayoutSpecTest {
 
     @Test
     fun noBucketHasATogglePill() {
-        assertEquals(setOf("NONE", "BLIND_ROW"), WidgetControls.values().map { it.name }.toSet())
+        assertEquals(setOf("NONE", "BLIND_ROW", "BLIND_OPEN_CLOSE"), WidgetControls.values().map { it.name }.toSet())
     }
 
     @Test
@@ -33,6 +33,20 @@ class WidgetLayoutSpecTest {
         for (bucket in WidgetBucket.values()) for (kind in WidgetButtonKind.values()) for (needsApp in listOf(false, true)) {
             val expected = bucket in withRow && kind == WidgetButtonKind.BLIND_STOP && !needsApp
             assertEquals("$bucket $kind $needsApp", expected, spec(bucket, kind, needsApp).showBlindRow)
+        }
+    }
+
+    @Test
+    fun wideHasOpenAndCloseOnlyForABlindThatCanBeSent() {
+        for (kind in WidgetButtonKind.values()) for (needsApp in listOf(false, true)) {
+            val s = spec(WIDE, kind, needsApp)
+            val expected = kind == WidgetButtonKind.BLIND_STOP && !needsApp
+            assertEquals("$kind $needsApp", expected, s.showBlindOpenClose)
+            assertEquals("$kind $needsApp", false, s.showBlindRow)
+            assertEquals(if (expected) WidgetControls.BLIND_OPEN_CLOSE else WidgetControls.NONE, s.controls)
+        }
+        for (bucket in WidgetBucket.values()) if (bucket != WIDE) {
+            assertEquals(bucket.name, false, spec(bucket, WidgetButtonKind.BLIND_STOP).showBlindOpenClose)
         }
     }
 

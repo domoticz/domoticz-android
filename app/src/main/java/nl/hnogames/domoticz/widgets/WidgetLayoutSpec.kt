@@ -2,14 +2,17 @@ package nl.hnogames.domoticz.widgets
 
 /**
  * The buttons a bucket shows besides the icon tile, which is always the toggle (or opens the app). There is no
- * toggle or stop button: only the blind row, on the largest bucket.
+ * toggle button: only the blind buttons, the full row on the larger buckets and open / close on the wide strip.
  */
 enum class WidgetControls {
     /** No button. */
     NONE,
 
     /** Open, stop and close buttons. */
-    BLIND_ROW
+    BLIND_ROW,
+
+    /** Compact open and close buttons, no stop: the one-row wide strip. */
+    BLIND_OPEN_CLOSE
 }
 
 /** Where a bucket shows the stale / offline / command notice. */
@@ -35,7 +38,11 @@ data class WidgetSpec(
     val showLevelBar: Boolean,
     val controls: WidgetControls
 ) {
+    /** The full blind row: open, stop and close. */
     val showBlindRow: Boolean get() = controls == WidgetControls.BLIND_ROW
+
+    /** The compact blind buttons: open and close only. */
+    val showBlindOpenClose: Boolean get() = controls == WidgetControls.BLIND_OPEN_CLOSE
 }
 
 /** Which texts a layout draws in the strong colour (onSurface); the others use onSurfaceVariant. */
@@ -62,6 +69,7 @@ object WidgetLayoutSpec {
                 kind == WidgetButtonKind.BLIND_STOP && !needsApp
             else -> false
         }
+        val blindOpenClose = bucket == WidgetBucket.WIDE && kind == WidgetButtonKind.BLIND_STOP && !needsApp
         val levelBar = when (bucket) {
             WidgetBucket.SMALL, WidgetBucket.ROW, WidgetBucket.WIDE -> false
             else -> levelPercent != null
@@ -83,7 +91,11 @@ object WidgetLayoutSpec {
                 else -> true
             },
             showLevelBar = levelBar,
-            controls = if (blindRow) WidgetControls.BLIND_ROW else WidgetControls.NONE
+            controls = when {
+                blindRow -> WidgetControls.BLIND_ROW
+                blindOpenClose -> WidgetControls.BLIND_OPEN_CLOSE
+                else -> WidgetControls.NONE
+            }
         )
     }
 
