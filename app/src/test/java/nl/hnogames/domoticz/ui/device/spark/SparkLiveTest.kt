@@ -28,6 +28,12 @@ class SparkLiveTest {
     }
 
     @Test
+    fun luxGivesItsLeadingNumber() {
+        val d = sensor(type = "Lux", subType = "Lux", data = "123 Lux", typeImg = "lux")
+        assertEquals(123f, SparkLive.valueOf(d, "counter")!!, 0f)
+    }
+
+    @Test
     fun metersAndWeatherGiveNoLiveValue() {
         val d = sensor(type = "Rain", subType = "Rain1", data = "5 mm")
         assertNull(SparkLive.valueOf(d, "rain"))

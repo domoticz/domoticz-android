@@ -437,8 +437,10 @@ class DeviceUiMapper @JvmOverloads constructor(
 
         val typeImg = d.typeImg.orEmpty()
         if (typeImg == "counter" || typeImg == "current") informative = true
+        val isLux = typeImg.equals("lux", ignoreCase = true) || "Lux".equals(d.type, ignoreCase = true)
+        if (isLux) informative = true
 
-        var category = if (isAlert) DeviceCategory.ALERT else DeviceCategory.NEUTRAL
+        var category = if (isAlert) DeviceCategory.ALERT else if (isLux) DeviceCategory.LIGHT else DeviceCategory.NEUTRAL
         val icon: DomoticzIcons.DeviceIcon
         val cell: CellState
         if (typeImg == "temperature") {

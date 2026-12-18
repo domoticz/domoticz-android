@@ -20,6 +20,11 @@
       "Timers": "false", "HardwareName": "Dummy", "LastUpdate": "2024-03-05 12:32:00"
     },
     {
+      "idx": "32", "Name": "Garden lux", "Type": "Lux", "SubType": "Lux", "TypeImg": "lux",
+      "Data": "123 Lux", "Favorite": 0, "HaveTimeout": false, "BatteryLevel": 255, "SignalLevel": "-",
+      "Timers": "false", "HardwareName": "Dummy", "LastUpdate": "2024-03-05 12:32:30"
+    },
+    {
       "idx": "40", "Name": "Bathroom zone", "Type": "Heating", "SubType": "Zone", "TypeImg": "override_mini",
       "Temp": 21.5, "SetPoint": "22.0", "Status": "Auto", "Data": "21.5 C, 22.0 C", "HardwareName": "evohome",
       "Favorite": 0, "HaveTimeout": false, "BatteryLevel": 80, "SignalLevel": 3, "Timers": "false", "LastUpdate": "2024-03-05 12:33:00"

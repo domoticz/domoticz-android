@@ -521,6 +521,18 @@ class DeviceUiMapperSensorTest {
     }
 
     @Test
+    fun luxSensor() {
+        val model = m.fromDevice(sensor(type = "Lux", subType = "Lux", data = "123 Lux", typeImg = "lux"))
+        assertEquals(DeviceFamily.SENSOR, model.family)
+        assertEquals(UiText.Raw("123 Lux"), model.status)
+        assertEquals(ApiR.drawable.dz_light_mode_fill, model.icon.onRes)
+        assertEquals(CellState.ON, model.cellState)
+        assertEquals(DeviceCategory.LIGHT, model.category)
+        assertEquals(SparkKey(1, "counter"), model.spark)
+        assertEquals(TapAction.OPEN_SHEET, model.tap)
+    }
+
+    @Test
     fun getdevicesFixtureMapsToTheExpectedFamilies() {
         val text = javaClass.getResourceAsStream("/devices/getdevices.json")!!.bufferedReader().readText()
         val result = org.json.JSONObject(text).getJSONArray("result")
@@ -533,6 +545,9 @@ class DeviceUiMapperSensorTest {
         assertEquals(DeviceFamily.SECURITY, families["Alarm panel"]!!.family)
         assertEquals(DeviceFamily.SENSOR, families["Outside temperature"]!!.family)
         assertNull(families["Outside temperature"]!!.meta.signal)
+        assertEquals(DeviceFamily.SENSOR, families["Garden lux"]!!.family)
+        assertEquals(DeviceCategory.LIGHT, families["Garden lux"]!!.category)
+        assertEquals(CellState.ON, families["Garden lux"]!!.cellState)
         assertEquals(DeviceFamily.THERMOSTAT, families["Bathroom zone"]!!.family)
         assertTrue(Badge.UNREACHABLE in families["Garage door"]!!.badges)
         assertEquals(DeviceFamily.BLINDS_PERCENT, families["Bedroom blinds"]!!.family)

@@ -16,6 +16,7 @@ object SparkLive {
             }?.toFloat()
         }
         "Percentage" -> leadingNumber(d.data)
+        "counter" -> if ("Lux".equals(d.type, ignoreCase = true)) leadingNumber(d.data) else null
         // counters, rain, wind and uv: the device shows a total or another unit than the graph does
         else -> null
     }

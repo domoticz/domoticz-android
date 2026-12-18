@@ -138,6 +138,7 @@ object GraphMath {
         }
         "Percentage" -> "%"
         "rain" -> "mm"
+        "counter" -> if (field == "lux" || field == "lux_avg") "lx" else ""
         else -> ""
     }
 
