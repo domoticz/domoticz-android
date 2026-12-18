@@ -69,4 +69,26 @@ class PrefBoundsTest {
         assertEquals(emptySet<Int>(), PrefBounds.reservedFor("autorefreshTimer"))
         assertEquals(emptySet<Int>(), PrefBounds.reservedFor("alarmNotificationTimer"))
     }
+
+    @Test fun autoRefreshReadsAtLeastTheFloor() {
+        assertEquals(5, PrefBounds.clampAutoRefresh(1))
+        assertEquals(5, PrefBounds.clampAutoRefresh(4))
+        assertEquals(5, PrefBounds.clampAutoRefresh(5))
+        assertEquals(30, PrefBounds.clampAutoRefresh(30))
+        assertEquals(7200, PrefBounds.clampAutoRefresh(7200))
+    }
+
+    @Test fun autoRefreshStoredText() {
+        assertEquals(5, PrefBounds.readAutoRefresh("1"))
+        assertEquals(5, PrefBounds.readAutoRefresh("4"))
+        assertEquals(5, PrefBounds.readAutoRefresh("5"))
+        assertEquals(60, PrefBounds.readAutoRefresh("60"))
+        assertEquals(3601, PrefBounds.readAutoRefresh("3601"))
+        // zero, negative and unreadable texts are the caller's to reset to the default
+        assertEquals(null, PrefBounds.readAutoRefresh("0"))
+        assertEquals(null, PrefBounds.readAutoRefresh("-3"))
+        assertEquals(null, PrefBounds.readAutoRefresh("abc"))
+        assertEquals(null, PrefBounds.readAutoRefresh(""))
+        assertEquals(null, PrefBounds.readAutoRefresh(null))
+    }
 }

@@ -234,8 +234,9 @@ public class SharedPrefUtil {
 
     public int getAutoRefreshTimer() {
         try {
-            int value = Integer.valueOf(prefs.getString(PREF_AUTO_REFRESH_TIMER, "5"));
-            if (value <= 0) {
+            // a stored value under the minimum is read as the minimum, and left as it is
+            Integer value = nl.hnogames.domoticz.preference.PrefBounds.readAutoRefresh(prefs.getString(PREF_AUTO_REFRESH_TIMER, "5"));
+            if (value == null) {
                 editor.putString(PREF_AUTO_REFRESH_TIMER, "5").apply();
                 return 5;
             }

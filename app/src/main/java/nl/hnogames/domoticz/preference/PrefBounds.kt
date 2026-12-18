@@ -34,7 +34,17 @@ object PrefBounds {
     @JvmStatic
     fun reservedFor(key: String?): Set<Int> = if (key == KEY_TEMP_MIN || key == KEY_TEMP_MAX) TEMP_RESERVED else emptySet()
 
-    /** A stored auto-refresh timer, read as at least the lower bound; the stored value itself is not changed. */
+    /** A stored auto-refresh timer, read as at least the lower bound; the stored value itself is not changed, and there is no upper limit on read. */
     @JvmStatic
-    fun clampAutoRefresh(value: Int): Int = value.coerceIn(AUTO_REFRESH)
+    fun clampAutoRefresh(value: Int): Int = value.coerceAtLeast(AUTO_REFRESH.first)
+
+    /**
+     * The auto-refresh timer for the stored text: the number, at least [AUTO_REFRESH]'s lower bound. Null when the text is no number or is
+     * zero or negative: the caller then writes the default back, as it always did.
+     */
+    @JvmStatic
+    fun readAutoRefresh(stored: String?): Int? {
+        val value = stored?.toIntOrNull() ?: return null
+        return if (value <= 0) null else clampAutoRefresh(value)
+    }
 }
