@@ -30,10 +30,12 @@ public class NotificationSettingsActivity extends AppCompatAssistActivity {
         if (getSupportActionBar() != null)
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-        NotificationPreferenceFragment fragment = new NotificationPreferenceFragment();
-        getSupportFragmentManager().beginTransaction()
-                .replace(R.id.main, fragment)
-                .commit();
+        if (savedInstanceState == null) {
+            NotificationPreferenceFragment fragment = new NotificationPreferenceFragment();
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.main, fragment)
+                    .commit();
+        }
     }
 
     @Override

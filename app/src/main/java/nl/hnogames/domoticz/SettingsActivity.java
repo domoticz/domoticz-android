@@ -55,13 +55,15 @@ public class SettingsActivity extends AppCompatAssistActivity {
         if (getSupportActionBar() != null)
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-        if (savedInstanceState == null) {
+        androidx.fragment.app.Fragment restored = savedInstanceState != null
+                ? getSupportFragmentManager().findFragmentById(R.id.main) : null;
+        if (restored instanceof PreferenceFragment) {
+            fragment = (PreferenceFragment) restored;
+        } else {
             fragment = new PreferenceFragment();
             getSupportFragmentManager().beginTransaction()
                     .replace(R.id.main, fragment)
                     .commit();
-        } else {
-            fragment = (PreferenceFragment) getSupportFragmentManager().findFragmentById(R.id.main);
         }
     }
 
