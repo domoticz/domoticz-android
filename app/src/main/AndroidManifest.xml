@@ -630,6 +630,15 @@
             android:name=".widgets.WidgetActionReceiver"
             android:exported="false" />
 
+        <!-- Every tap of a graph widget: private, no UI; picks the app or the graph screen at tap time so the app lock cannot be bypassed -->
+        <activity
+            android:name=".widgets.GraphWidgetTapActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+
         <activity
             android:name=".widgets.WidgetConfigActivity"
             android:exported="true"

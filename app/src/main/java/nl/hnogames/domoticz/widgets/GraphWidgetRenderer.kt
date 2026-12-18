@@ -17,12 +17,8 @@ import android.widget.RemoteViews
 import androidx.core.os.ConfigurationCompat
 import androidx.core.text.TextUtilsCompat
 import androidx.core.view.ViewCompat
-import nl.hnogames.domoticz.GraphActivity
-import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.ui.device.detail.GraphMath
 import nl.hnogames.domoticz.ui.device.detail.GraphRange
-import nl.hnogames.domoticz.ui.device.detail.GraphRequest
 import nl.hnogames.domoticz.ui.graph.AndroidSummaryFormat
 import nl.hnogames.domoticz.ui.graph.AndroidSummaryTexts
 import nl.hnogames.domoticz.ui.graph.ChartPalette
@@ -51,13 +47,13 @@ object GraphWidgetRenderer {
 
     /**
      * Decides the screen of [entity] and draws it with AppWidgetManager.updateAppWidget. A refused bitmap (too large for the
-     * launcher or for the transaction) is retried smaller; when nothing fits, the waiting screen is drawn. [tap] is where
-     * a tap on the chart goes (see [GraphWidgetTap]).
+     * launcher or for the transaction) is retried smaller; when nothing fits, the waiting screen is drawn. A tap on the
+     * chart runs [GraphWidgetTapActivity], which picks the target when tapped (see [GraphWidgetTap]).
      */
     @JvmStatic
     fun update(
         context: Context, awm: AppWidgetManager, widgetId: Int, entity: WidgetEntity,
-        serverResolvable: Boolean, upsell: Boolean, tap: GraphWidgetTap.Target
+        serverResolvable: Boolean, upsell: Boolean
     ) {
         val spec = GraphWidgetSpec.parse(entity.customValue)
         // a cache of another range (the widget was just reconfigured) is not shown
@@ -77,7 +73,7 @@ object GraphWidgetRenderer {
             }
             for (scale in SCALES) {
                 val views = try {
-                    content(context, awm, widgetId, entity, spec, data, state, tap, scale)
+                    content(context, awm, widgetId, entity, spec, data, state, scale)
                 } catch (e: RuntimeException) {
                     Log.w(TAG, "Drawing the chart of widget $widgetId failed", e)
                     null
@@ -131,7 +127,7 @@ object GraphWidgetRenderer {
     /** The views and their bitmap (recycled by the caller after the update), or null when nothing can be drawn. */
     private fun content(
         context: Context, awm: AppWidgetManager, widgetId: Int, entity: WidgetEntity, spec: GraphWidgetSpec,
-        data: GraphWidgetCache.Data, state: WidgetState, tap: GraphWidgetTap.Target, scale: Float
+        data: GraphWidgetCache.Data, state: WidgetState, scale: Float
     ): Pair<RemoteViews, Bitmap>? {
         val series = data.series
         val themed = WidgetTheme.themedContext(context)
@@ -169,7 +165,7 @@ object GraphWidgetRenderer {
             views.setTextColor(R.id.widget_graph_footer, widgetPalette.notice)
             views.setViewVisibility(R.id.widget_graph_footer, View.VISIBLE)
         }
-        views.setOnClickPendingIntent(R.id.widget_container, tapIntent(context, widgetId, entity, spec, tap))
+        views.setOnClickPendingIntent(R.id.widget_container, tapIntent(context, widgetId, entity, spec))
         return views to bitmap
     }
 
@@ -195,22 +191,19 @@ object GraphWidgetRenderer {
         )
     }
 
-    /** Explicit target, immutable, one request code per widget. The app lock lives in MainActivity, so [GraphWidgetTap] only allows the graph when none is set. */
-    private fun tapIntent(context: Context, widgetId: Int, entity: WidgetEntity, spec: GraphWidgetSpec, tap: GraphWidgetTap.Target): PendingIntent {
-        val intent = when (tap) {
-            GraphWidgetTap.Target.MAIN -> Intent(context, MainActivity::class.java)
-            GraphWidgetTap.Target.GRAPH -> {
-                val request = GraphRequest(entity.entityIdx, spec.range.param, GraphRange.typeFor(spec.sensor) ?: spec.sensor)
-                Intent(context, GraphActivity::class.java).also { i ->
-                    for ((k, v) in GraphMath.launchExtras(request, entity.entityName)) {
-                        when (v) {
-                            is Int -> i.putExtra(k, v)
-                            is String -> i.putExtra(k, v)
-                        }
-                    }
-                }
-            }
-        }
+    /**
+     * Explicit, immutable, one request code per widget. It always goes to [GraphWidgetTapActivity]: the lock setting and the
+     * active server are read when the widget is tapped, not baked in here, so the app lock cannot be bypassed by a stale draw.
+     */
+    private fun tapIntent(context: Context, widgetId: Int, entity: WidgetEntity, spec: GraphWidgetSpec): PendingIntent {
+        val intent = Intent(context, GraphWidgetTapActivity::class.java)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            .putExtra(GraphWidgetTap.EXTRA_SERVER_ID, entity.serverId)
+            .putExtra(GraphWidgetTap.EXTRA_SERVER_NAME, entity.serverName)
+            .putExtra(GraphWidgetTap.EXTRA_IDX, entity.entityIdx)
+            .putExtra(GraphWidgetTap.EXTRA_SENSOR, spec.sensor)
+            .putExtra(GraphWidgetTap.EXTRA_RANGE, spec.range.param)
+            .putExtra(GraphWidgetTap.EXTRA_TITLE, entity.entityName)
         return PendingIntent.getActivity(context, widgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 }
