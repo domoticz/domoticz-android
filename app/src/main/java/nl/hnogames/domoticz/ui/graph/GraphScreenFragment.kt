@@ -107,17 +107,21 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
         }
         // after a rotation the picker is still there: it needs its listener again
         (childFragmentManager.findFragmentByTag(PICKER_TAG) as? MaterialDatePicker<*>)?.let { attach(it) }
+        CompareDevicePicker.listen(childFragmentManager, viewLifecycleOwner) { confirmed, idxs -> if (confirmed) startCompare(idxs) }
+        vm.compareCandidates.observe(viewLifecycleOwner) { activity.invalidateMenu() } // the Compare item follows the device list
         activity.addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) = menuInflater.inflate(R.menu.menu_graph_screen, menu)
 
             override fun onPrepareMenu(menu: Menu) {
                 menu.findItem(R.id.action_graph_threshold_clear)?.isVisible = vm.threshold != null
+                menu.findItem(R.id.action_graph_compare)?.isVisible = (vm.compareCandidates.value?.size ?: 0) >= 2
                 menu.findItem(R.id.action_graph_share)?.isEnabled = chartShown && !sharing
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 when (menuItem.itemId) {
                     R.id.action_graph_share -> share()
+                    R.id.action_graph_compare -> pickCompare()
                     R.id.action_graph_threshold -> askThreshold()
                     R.id.action_graph_threshold_clear -> setThreshold(null)
                     else -> return false
@@ -264,6 +268,26 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
                 Toast.makeText(requireContext(), R.string.graph_share_failed, Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    /** The picker of the devices of this one's kind; this device stays chosen and first. */
+    private fun pickCompare() {
+        val list = vm.compareCandidates.value.orEmpty()
+        if (list.size >= 2) CompareDevicePicker.show(childFragmentManager, list, listOf(vm.deviceIdx), vm.deviceIdx)
+    }
+
+    /** Opens the compare screen for the chosen devices (this one first); fewer than two is not a comparison. */
+    private fun startCompare(idxs: IntArray) {
+        val chosen = CompareSelection.normalize(idxs.toList(), vm.deviceIdx)
+        if (chosen.size < 2) return
+        val screen = lastFrame?.selected?.takeIf { it != ScreenRange.CUSTOM } ?: ScreenRange.DAY
+        startActivity(
+            Intent(requireContext(), nl.hnogames.domoticz.GraphActivity::class.java)
+                .putExtra(CompareArgs.EXTRA_MODE, CompareArgs.MODE_COMPARE)
+                .putExtra(CompareArgs.EXTRA_IDXS, chosen.toIntArray())
+                .putExtra("TYPE", vm.type)
+                .putExtra("RANGE", screen.fetchRange.param)
+        )
     }
 
     /** The name of the chosen range, or the custom period as short dates. */

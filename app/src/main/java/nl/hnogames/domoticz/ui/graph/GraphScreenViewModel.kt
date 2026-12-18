@@ -81,8 +81,12 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
 
     private val _frame = MutableLiveData<GraphFrame>()
     private val _stats = MutableLiveData<GraphStatsUi>()
+    private val _compare = MutableLiveData<List<CompareCandidate>>(emptyList())
     val frame: LiveData<GraphFrame> get() = _frame
     val stats: LiveData<GraphStatsUi> get() = _stats
+
+    /** The devices of the kind of this one (itself included), for the Compare item: it is offered when there are at least two; empty until they are loaded. */
+    val compareCandidates: LiveData<List<CompareCandidate>> get() = _compare
 
     private val main = Handler(Looper.getMainLooper())
     private val recheck = Runnable { refresh() }
@@ -141,7 +145,14 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
         }
         store.setListener(this) { k, _ -> if (k == key || k == lastYearKey) refresh() }
         fetchDevice(args.idx)
+        loadCompareCandidates(args.idx)
         refresh()
+    }
+
+    private fun loadCompareCandidates(idx: Int) {
+        CompareDeviceLoader.load(app) { list ->
+            if (!cleared && list != null) _compare.value = CompareCandidates.sameKindAs(list, idx)
+        }
     }
 
     private fun fetchDevice(idx: Int) {
@@ -277,6 +288,9 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
 
     private fun windSign(): String? =
         runCatching { StaticHelper.getServerUtil(app).activeServer.getConfigInfo(app)?.windSign }.getOrNull()
+
+    /** The graph sensor of the screen ("temp", "counter", ...); "temp" before [init]. */
+    val type: String get() = args?.type ?: "temp"
 
     /** The idx of the device of the screen, 0 before [init]. */
     val deviceIdx: Int get() = args?.idx ?: 0

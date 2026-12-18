@@ -24,6 +24,9 @@ import java.util.ArrayList
 /** What the compare screen draws: the ranges offered, the one [selected] (with its [custom] text for [ScreenRange.CUSTOM]) and the [result]. */
 class CompareFrame(val selected: ScreenRange, val available: List<ScreenRange>, val custom: String?, val result: CompareResult)
 
+/** The devices the picker offers (those of one kind, see [CompareKind]) and the idxs chosen now. */
+class CompareChoices(val candidates: List<CompareCandidate>, val selected: List<Int>)
+
 /**
  * The compare screen: its own [GraphStore] (a key per device, the same range for all), the [CompareScreenModel] and the selection.
  * Scoped to the activity, so a rotation keeps all. One device failing is that device's state only; the others keep drawing.
@@ -41,6 +44,11 @@ class GraphCompareViewModel(private val app: Application) : AndroidViewModel(app
     private val _frame = MutableLiveData<CompareFrame>()
     val frame: LiveData<CompareFrame> get() = _frame
 
+    private val _picker = MutableLiveData<CompareChoices?>()
+
+    /** Set when the picker is to open (cleared by [pickerShown]): the fragment shows it once, so a rotation does not open a second. */
+    val picker: LiveData<CompareChoices?> get() = _picker
+
     private val main = Handler(Looper.getMainLooper())
     private val recheck = Runnable { refresh() }
     private val formatters = TimeFormatters { l, skeleton -> DateFormat.getBestDateTimePattern(l, skeleton) }
@@ -55,6 +63,7 @@ class GraphCompareViewModel(private val app: Application) : AndroidViewModel(app
     private var candidates: List<CompareCandidate>? = null
     private var candidatesFailed = false
     private var loadingCandidates = false
+    private var pickerWanted = false
     private var cleared = false
     private val deviceFetched = HashSet<Int>()
 
@@ -101,8 +110,39 @@ class GraphCompareViewModel(private val app: Application) : AndroidViewModel(app
             if (cleared) return@load
             candidates = list
             candidatesFailed = list == null
+            // no device chosen yet: the picker comes first
+            if (list != null && selection.isEmpty()) pickerWanted = true
+            offerPicker()
             refresh()
         }
+    }
+
+    /** The devices the picker gave (cleaned like the extras); nothing chosen changes nothing. */
+    fun onPicked(idxs: IntArray?) {
+        val picked = CompareArgs.clean(idxs)
+        if (picked.isEmpty() || picked == selection) return
+        selection = picked
+        refresh()
+    }
+
+    /** Asks for the picker (the Devices menu item); it opens when the device list is there. */
+    fun openPicker() {
+        pickerWanted = true
+        if (candidates == null && !loadingCandidates) loadCandidates()
+        offerPicker()
+    }
+
+    /** The picker is open now: do not offer it again. */
+    fun pickerShown() {
+        pickerWanted = false
+        _picker.value = null
+    }
+
+    private fun offerPicker() {
+        if (!pickerWanted) return
+        val all = candidates ?: return
+        val kind = all.firstOrNull { it.idx == selection.firstOrNull() }?.kind ?: CompareKind.of(type, null, null)
+        _picker.value = CompareChoices(CompareCandidates.ofKind(all, kind), selection)
     }
 
     private fun fetchDevice(idx: Int) {

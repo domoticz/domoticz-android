@@ -59,6 +59,7 @@ import java.util.concurrent.Executors;
 import hotchemi.android.rate.AppRate;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
+import nl.hnogames.domoticz.ui.graph.CompareArgs;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.LocalNetwork;
 import nl.hnogames.domoticz.permissions.PermissionGate;
@@ -1506,8 +1507,11 @@ public class MainActivity extends AppCompatAssistActivity {
                 showServerDialog();
                 return true;
             } else if (itemId == R.id.action_graph) {
-                Intent tempGraphs = new Intent(this, TempGraphsActivity.class);
-                startActivity(tempGraphs);
+                // the compare screen; with no devices given it opens the picker first
+                Intent graphs = new Intent(this, GraphActivity.class);
+                graphs.putExtra(CompareArgs.EXTRA_MODE, CompareArgs.MODE_COMPARE);
+                graphs.putExtra("TYPE", "temp");
+                startActivity(graphs);
                 return true;
             }
         } catch (Exception ex) {

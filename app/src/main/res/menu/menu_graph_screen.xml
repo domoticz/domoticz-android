@@ -11,6 +11,14 @@
         android:title="@string/action_share"
         app:showAsAction="ifRoom" />
 
+    <!-- shown only when at least two devices of this one's kind can be compared -->
+    <item
+        android:id="@+id/action_graph_compare"
+        android:orderInCategory="95"
+        android:title="@string/compare_action"
+        android:visible="false"
+        app:showAsAction="never" />
+
     <item
         android:id="@+id/action_graph_threshold"
         android:icon="@drawable/edit_24px"

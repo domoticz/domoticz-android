@@ -108,12 +108,12 @@ class GraphCompareFragment : Fragment(R.layout.fragment_graph_screen) {
 
             override fun onPrepareMenu(menu: Menu) {
                 menu.findItem(R.id.action_graph_share)?.isEnabled = chartShown && !sharing
-                menu.findItem(R.id.action_graph_compare_devices)?.isVisible = false // the picker comes with the entry points
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 when (menuItem.itemId) {
                     R.id.action_graph_share -> share()
+                    R.id.action_graph_compare_devices -> vm.openPicker()
                     else -> return false
                 }
                 return true
@@ -123,6 +123,17 @@ class GraphCompareFragment : Fragment(R.layout.fragment_graph_screen) {
         vm.setEnvironment(requireContext())
         vm.init(CompareArgs.from(activity.intent?.extras))
         vm.frame.observe(viewLifecycleOwner) { render(it) }
+        // a picker that came back after a rotation reports to the new fragment; nothing chosen and nothing to keep ends the screen
+        CompareDevicePicker.listen(childFragmentManager, viewLifecycleOwner) { confirmed, idxs ->
+            if (confirmed) vm.onPicked(idxs)
+            if (vm.selectedIdxs.isEmpty()) requireActivity().finish()
+        }
+        vm.picker.observe(viewLifecycleOwner) { choices ->
+            if (choices == null) return@observe
+            // the manager keeps a picker over a rotation: it is not opened twice
+            CompareDevicePicker.show(childFragmentManager, choices.candidates, choices.selected, 0)
+            vm.pickerShown()
+        }
     }
 
     private fun render(frame: CompareFrame) {
