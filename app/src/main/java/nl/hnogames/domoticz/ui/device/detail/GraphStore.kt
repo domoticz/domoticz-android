@@ -55,8 +55,16 @@ class GraphStore(
     private val now: () -> Long,
     private val serverKey: () -> String,
     private val keepAllRows: Boolean = false,
+    private val maxSettled: Int = Int.MAX_VALUE,
 ) {
-    private val settled = HashMap<GraphKey, GraphState>()
+    /** Access ordered: when more than [maxSettled] are kept the least recently used goes, with its failure time. */
+    private val settled = object : LinkedHashMap<GraphKey, GraphState>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<GraphKey, GraphState>): Boolean {
+            val drop = size > maxSettled
+            if (drop) failedAt.remove(eldest.key)
+            return drop
+        }
+    }
     private val failedAt = HashMap<GraphKey, Long>()
     private val inFlight = HashSet<GraphKey>()
     private val errors = HashMap<String, Int>()
@@ -68,11 +76,17 @@ class GraphStore(
     /** The range name the user chose in this sheet, kept over a rotation; null until a choice is made. */
     var selectedRange: String? = null
 
-    fun key(spark: SparkKey, range: GraphRange, custom: String? = null) = GraphKey(serverKey(), spark.idx, spark.sensor, range, custom)
+    /** With [custom] the key's range is [CustomRange.semantics] of it (the [range] given is not used). */
+    fun key(spark: SparkKey, range: GraphRange, custom: String? = null) =
+        GraphKey(serverKey(), spark.idx, spark.sensor, if (custom != null) CustomRange.semantics(custom) else range, custom)
+
+    /** A custom key that is not a valid period: answered [GraphState.Error] at once, never fetched, never counted. */
+    private fun invalid(key: GraphKey) = key.custom != null && CustomRange.parse(key.custom) == null
 
     /** The state of [key]; starts the fetch when nothing is known (or an old failure has expired) and the server is not paused. */
     fun state(key: GraphKey): GraphState {
         if (closed) return GraphState.Loading
+        if (invalid(key)) return GraphState.Error
         settled[key]?.let { s ->
             if (s != GraphState.Error || SparkPolicy.errorActive(now() - (failedAt[key] ?: 0L))) return if (s == GraphState.Error) errorOrPaused(key) else s
             settled.remove(key)
@@ -94,6 +108,7 @@ class GraphStore(
     /** Asks again for a failed [key] (the retry button); a paused server answers [GraphState.Paused]. */
     fun retry(key: GraphKey): GraphState {
         if (closed || key in inFlight) return GraphState.Loading
+        if (invalid(key)) return GraphState.Error
         if (settled[key] != GraphState.Error) return state(key)
         if (paused(key.serverKey)) return GraphState.Paused
         settled.remove(key)
@@ -149,7 +164,12 @@ class GraphStore(
                 val series = GraphMath.series(outcome.rows, key.sensor, key.range)
                 val points = series.points
                 val stats = if (points.size >= 2) GraphMath.stats(points) else null
-                if (stats == null) GraphState.Empty else GraphState.Ready(points, stats, series.field, if (keepAllRows || key.range == GraphRange.WEEK) outcome.rows else emptyList())
+                when {
+                    stats != null -> GraphState.Ready(points, stats, series.field, if (keepAllRows || key.range == GraphRange.WEEK) outcome.rows else emptyList())
+                    // a sensor GraphMath does not know: the caller reads the rows itself
+                    keepAllRows && outcome.rows.isNotEmpty() -> GraphState.Ready(emptyList(), GraphStats(Float.NaN, Float.NaN, Float.NaN, false), null, outcome.rows)
+                    else -> GraphState.Empty
+                }
             }
             is FetchOutcome.Failed ->
                 if (outcome.noData) {
@@ -171,6 +191,7 @@ class GraphStore(
 
     private fun fail(key: GraphKey) {
         failedAt[key] = now()
+        if (key.custom != null) return // a period the server cannot answer says nothing of the server
         val n = (errors[key.serverKey] ?: 0) + 1
         errors[key.serverKey] = n
         if (n >= SparkPolicy.BREAKER_ERRORS) pausedUntil[key.serverKey] = now() + SparkPolicy.BREAKER_PAUSE_MS

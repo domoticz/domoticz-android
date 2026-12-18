@@ -269,4 +269,117 @@ class GraphStoreTest {
         pending[0](rows())
         assertEquals(2, (keeping.state(k) as GraphState.Ready).rows.size)
     }
+
+    private val goodCustom = "2024-05-01T2024-05-03"
+
+    @Test
+    fun anInvalidCustomKeyIsAnErrorAtOnceAndNeverFetched() {
+        val bad = store.key(spark, GraphRange.DAY, "2024-02-30T2024-03-03")
+        assertEquals(GraphState.Error, store.state(bad))
+        assertEquals(GraphState.Error, store.retry(bad))
+        assertTrue(calls.isEmpty())
+        repeat(SparkPolicy.BREAKER_ERRORS + 1) { store.state(bad) }
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+        assertEquals(1, calls.size)
+        assertEquals(0L, store.pauseLeftMs("s1"))
+    }
+
+    @Test
+    fun customFailuresDoNotTripTheBreaker() {
+        repeat(SparkPolicy.BREAKER_ERRORS) { i ->
+            val k = store.key(spark, GraphRange.DAY, "2024-05-0${i + 1}T2024-05-09")
+            store.state(k)
+            pending.removeAt(0)(FetchOutcome.Failed(false))
+            assertEquals(GraphState.Error, store.state(k))
+        }
+        assertEquals(0L, store.pauseLeftMs("s1"))
+        assertEquals(GraphState.Loading, store.state(key(GraphRange.DAY)))
+    }
+
+    @Test
+    fun aCustomFailureStaysAnErrorForTheTtlThenAsksAgain() {
+        val k = store.key(spark, GraphRange.DAY, goodCustom)
+        store.state(k)
+        pending.removeAt(0)(FetchOutcome.Failed(false))
+        assertEquals(GraphState.Error, store.state(k))
+        clock += SparkPolicy.ERROR_TTL_MS
+        assertEquals(GraphState.Loading, store.state(k))
+        assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun theFetcherGetsTheRequestRange() {
+        val c = store.key(spark, GraphRange.DAY, goodCustom)
+        assertEquals(GraphRange.MONTH, c.range)
+        assertEquals(GraphRange.YEAR, store.key(spark, GraphRange.DAY, "2024-01-01T2024-12-31").range)
+        store.state(c)
+        store.state(key(GraphRange.MONTH))
+        assertEquals(goodCustom, calls[0].requestRange)
+        assertEquals("month", calls[1].requestRange)
+    }
+
+    private fun lru(max: Int = 2) = GraphStore({ k, cb -> calls.add(k); pending.add(cb) }, { clock }, { server }, maxSettled = max)
+
+    private fun settle(s: GraphStore, k: GraphKey) {
+        s.state(k)
+        pending.removeAt(0)(rows())
+    }
+
+    @Test
+    fun theLruEvictsTheOldestAndAnEvictedKeyFetchesAgain() {
+        val s = lru()
+        val a = s.key(spark, GraphRange.DAY)
+        val b = s.key(spark, GraphRange.MONTH)
+        val c = s.key(spark, GraphRange.YEAR)
+        settle(s, a); settle(s, b)
+        assertTrue(s.state(a) is GraphState.Ready) // a is fresh again, b is the oldest
+        settle(s, c)
+        assertEquals(3, calls.size)
+        assertTrue(s.state(a) is GraphState.Ready)
+        assertEquals(3, calls.size)
+        assertEquals(GraphState.Loading, s.state(b))
+        assertEquals(4, calls.size)
+    }
+
+    @Test
+    fun theDefaultStoreNeverEvicts() {
+        val ks = (1..50).map { SparkKey(it, "temp") }
+        for (sp in ks) {
+            store.state(store.key(sp, GraphRange.DAY))
+            pending.removeAt(0)(rows())
+        }
+        for (sp in ks) assertTrue(store.state(store.key(sp, GraphRange.DAY)) is GraphState.Ready)
+        assertEquals(50, calls.size)
+    }
+
+    @Test
+    fun anEvictedKeyForgetsItsFailure() {
+        val s = lru(1)
+        val a = s.key(spark, GraphRange.DAY)
+        val b = s.key(spark, GraphRange.MONTH)
+        s.state(a)
+        pending.removeAt(0)(FetchOutcome.Failed(false))
+        settle(s, b) // evicts a
+        assertEquals(GraphState.Loading, s.state(a))
+    }
+
+    @Test
+    fun keepAllRowsGivesReadyWithRowsForAnUnknownSensor() {
+        val keeping = GraphStore({ k, cb -> calls.add(k); pending.add(cb) }, { clock }, { server }, keepAllRows = true)
+        val k = keeping.key(SparkKey(9, "mystery"), GraphRange.DAY)
+        keeping.state(k)
+        pending[0](FetchOutcome.Rows(listOf(RawPoint("2024-05-01 10:00", mapOf("x" to "1")))))
+        val ready = keeping.state(k) as GraphState.Ready
+        assertTrue(ready.points.isEmpty())
+        assertEquals(1, ready.rows.size)
+        assertEquals(GraphStats(Float.NaN, Float.NaN, Float.NaN, false), ready.stats)
+    }
+
+    @Test
+    fun withoutKeepAllRowsAnUnknownSensorIsEmpty() {
+        val k = store.key(SparkKey(9, "mystery"), GraphRange.DAY)
+        store.state(k)
+        pending[0](FetchOutcome.Rows(listOf(RawPoint("2024-05-01 10:00", mapOf("x" to "1")))))
+        assertEquals(GraphState.Empty, store.state(k))
+    }
 }
