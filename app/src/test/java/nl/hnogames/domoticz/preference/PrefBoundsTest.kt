@@ -53,4 +53,20 @@ class PrefBoundsTest {
         assertEquals(Result.Error(Reason.INVALID), max("-", 10))
         assertEquals(Result.Error(Reason.INVALID), max("99999999999", 10))
     }
+
+    @Test fun rangePerKey() {
+        assertEquals(PrefBounds.AUTO_REFRESH, PrefBounds.rangeFor("autorefreshTimer"))
+        assertEquals(PrefBounds.ALARM_TIMER, PrefBounds.rangeFor("alarmNotificationTimer"))
+        assertEquals(PrefBounds.TEMP, PrefBounds.rangeFor("tempMinValue"))
+        assertEquals(PrefBounds.TEMP, PrefBounds.rangeFor("tempMaxValue"))
+        assertEquals(null, PrefBounds.rangeFor("startup_nav"))
+        assertEquals(null, PrefBounds.rangeFor(null))
+    }
+
+    @Test fun onlyTemperaturesReserveMinusOne() {
+        assertEquals(setOf(-1), PrefBounds.reservedFor("tempMinValue"))
+        assertEquals(setOf(-1), PrefBounds.reservedFor("tempMaxValue"))
+        assertEquals(emptySet<Int>(), PrefBounds.reservedFor("autorefreshTimer"))
+        assertEquals(emptySet<Int>(), PrefBounds.reservedFor("alarmNotificationTimer"))
+    }
 }

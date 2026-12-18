@@ -16,6 +16,24 @@ object PrefBounds {
 
     val TEMP_RESERVED: Set<Int> = setOf(TEMP_UNSET)
 
+    const val KEY_AUTO_REFRESH = "autorefreshTimer"
+    const val KEY_ALARM_TIMER = "alarmNotificationTimer"
+    const val KEY_TEMP_MIN = "tempMinValue"
+    const val KEY_TEMP_MAX = "tempMaxValue"
+
+    /** The accepted range of the number setting stored under [key]; null for a key that is not a bounded number. */
+    @JvmStatic
+    fun rangeFor(key: String?): IntRange? = when (key) {
+        KEY_AUTO_REFRESH -> AUTO_REFRESH
+        KEY_ALARM_TIMER -> ALARM_TIMER
+        KEY_TEMP_MIN, KEY_TEMP_MAX -> TEMP
+        else -> null
+    }
+
+    /** The values that can not be entered for [key]. */
+    @JvmStatic
+    fun reservedFor(key: String?): Set<Int> = if (key == KEY_TEMP_MIN || key == KEY_TEMP_MAX) TEMP_RESERVED else emptySet()
+
     /** A stored auto-refresh timer, read as at least the lower bound; the stored value itself is not changed. */
     @JvmStatic
     fun clampAutoRefresh(value: Int): Int = value.coerceIn(AUTO_REFRESH)
