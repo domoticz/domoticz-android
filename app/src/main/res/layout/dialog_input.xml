@@ -1,12 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Body of DialogFactory.input / password: one outlined text field -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Body of DialogFactory.input / password: optional message and one outlined text field.
+     The message lives here, not in the dialog's own message area, and everything scrolls: in landscape with
+     the keyboard up the dialog window is short, and the stock message area would take the space first. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+<LinearLayout
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:orientation="vertical"
     android:paddingStart="@dimen/dz_space_xl"
     android:paddingTop="@dimen/dz_space_s"
     android:paddingEnd="@dimen/dz_space_xl">
+
+    <TextView
+        android:id="@+id/dialog_input_message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="@dimen/dz_space_m"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:visibility="gone" />
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/dialog_input_layout"
@@ -18,7 +34,8 @@
             android:id="@+id/dialog_input_edit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:imeOptions="actionDone"
+            android:imeOptions="actionDone|flagNoExtractUi"
             android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
-</FrameLayout>
+</LinearLayout>
+</androidx.core.widget.NestedScrollView>

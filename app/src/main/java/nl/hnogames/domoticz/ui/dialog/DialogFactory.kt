@@ -422,8 +422,13 @@ object DialogFactory {
         onCancel: Runnable?,
     ): AlertDialog {
         val builder = MaterialAlertDialogBuilder(context).setTitle(title)
-        if (message != null) builder.setMessage(message)
         val view = LayoutInflater.from(builder.context).inflate(R.layout.dialog_input, null)
+        if (message != null) {
+            view.findViewById<TextView>(R.id.dialog_input_message).apply {
+                text = message
+                visibility = View.VISIBLE
+            }
+        }
         val layout = view.findViewById<TextInputLayout>(R.id.dialog_input_layout)
         val edit = view.findViewById<TextInputEditText>(R.id.dialog_input_edit)
         layout.hint = hint
@@ -433,7 +438,7 @@ object DialogFactory {
             edit.setText(prefill)
             edit.setSelection(edit.length())
         }
-        edit.imeOptions = EditorInfo.IME_ACTION_DONE
+        edit.imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         builder.setView(view)
             .setPositiveButton(positive) { _, _ -> onResult.accept(edit.text?.toString().orEmpty()) }
         if (negative != null) builder.setNegativeButton(negative) { _, _ -> onCancel?.run() }
