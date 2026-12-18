@@ -7,12 +7,13 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.dialog.ChoiceDialogFragment
+import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog
 import nl.hnogames.domoticz.ui.dialog.NumberInputDialogFragment
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /**
- * Shows the Material 3 dialogs for the choice and number preferences listed in [CHOICE_KEYS] and [NUMBER_KEYS], in place of the stock
- * preference dialogs. The preferences keep their storage, defaults and change listeners: a result goes through
+ * Shows the Material 3 dialogs for the choice and number preferences listed in [CHOICE_KEYS] and [NUMBER_KEYS] and the device picker for the Wear items, in place of the
+ * stock preference dialogs. The preferences keep their storage, defaults and change listeners: a result goes through
  * [Preference.callChangeListener] first, so an existing listener stays the last check, and is then stored with setValue / setValues /
  * setText as the stock dialog did. The dialogs live in the fragment's child fragment manager, so they survive a rotation (the settings
  * activities restore the preference fragment).
@@ -22,6 +23,9 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil
 object PreferenceDialogRouter {
     private val CHOICE_KEYS = setOf("startup_nav", "displayLanguage", "show_nav_items", "suppressNotifications", "alarmNotifications")
     private val NUMBER_KEYS = setOf(PrefBounds.KEY_AUTO_REFRESH, PrefBounds.KEY_TEMP_MIN, PrefBounds.KEY_TEMP_MAX, PrefBounds.KEY_ALARM_TIMER)
+
+    /** The Wear items: a set of device idxs, picked from the server's devices. */
+    private const val KEY_WEAR_ITEMS = "wearItems"
 
     /** Keys of the multi-select preferences that must keep at least one entry. */
     private val AT_LEAST_ONE = setOf("show_nav_items")
@@ -47,6 +51,8 @@ object PreferenceDialogRouter {
                     fm, key, title, entries, PrefChoice.checkedIndices(pref.values, values), true, if (key in AT_LEAST_ONE) 1 else 0,
                 )
             }
+            key == KEY_WEAR_ITEMS && pref is MultiSelectListPreference ->
+                DevicePickerDialog.showMulti(fm, key, title, pref.values.toSet())
             key in NUMBER_KEYS && pref is EditTextPreference -> {
                 val range = PrefBounds.rangeFor(key) ?: return false
                 val sign = tempSign ?: "C"
@@ -80,6 +86,11 @@ object PreferenceDialogRouter {
                     if (merged != pref.values && pref.callChangeListener(merged)) pref.values = merged
                 }
             }
+        }
+        DevicePickerDialog.listenMulti(fm, fragment) { key, idxs ->
+            val pref = fragment.findPreference<Preference>(key) as? MultiSelectListPreference ?: return@listenMulti
+            val value = HashSet(idxs)
+            if (value != pref.values && pref.callChangeListener(value)) pref.values = value
         }
         NumberInputDialogFragment.listen(fm, fragment) { key, value ->
             val pref = fragment.findPreference<Preference>(key) as? EditTextPreference ?: return@listen
