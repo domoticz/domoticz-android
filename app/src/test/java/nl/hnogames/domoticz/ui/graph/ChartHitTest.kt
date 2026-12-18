@@ -167,8 +167,18 @@ class ChartHitTest {
         val windows = listOf(Long.MIN_VALUE to Long.MAX_VALUE, t0 + min to t0 + 3 * min, t0 + 5 * min to t0 + 9 * min)
         for (list in lists) for ((w0, w1) in windows) {
             for (x in listOf(t0 - 99 * min, t0, t0 + min, t0 + 90_000, t0 + 5 * min, t0 + 6 * min, t0 + 10 * min, t0 + 99 * min)) {
-                assertEquals(ChartHit.hit(list, x, w0, w1)?.t, ChartHit.primaryT(list, x, w0, w1))
+                assertEquals(ChartHit.hit(list, x, w0, w1)?.t ?: ChartHit.NO_T, ChartHit.primaryT(list, x, w0, w1))
             }
         }
+    }
+
+    @Test
+    fun primaryTGivesTheSentinelWithoutAnInWindowFinitePoint() {
+        val nan = Double.NaN
+        val allNan = ChartSeries("n", "", AxisHint.LEFT, SeriesStyle.LINE, longArrayOf(t0, t0 + min), doubleArrayOf(nan, nan))
+        val a = ChartSeries("a", "", AxisHint.LEFT, SeriesStyle.LINE, longArrayOf(t0, t0 + min), doubleArrayOf(1.0, 2.0))
+        assertEquals(ChartHit.NO_T, ChartHit.primaryT(listOf(allNan), t0, Long.MIN_VALUE, Long.MAX_VALUE))
+        assertEquals(ChartHit.NO_T, ChartHit.primaryT(listOf(a), t0, t0 + 5 * min, t0 + 9 * min))
+        assertEquals(ChartHit.NO_T, ChartHit.primaryT(emptyList(), t0, Long.MIN_VALUE, Long.MAX_VALUE))
     }
 }

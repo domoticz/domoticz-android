@@ -8,6 +8,9 @@ class HitResult(val t: Long, val items: List<HitItem>)
 
 /** Finding the point under a touch, and the pixel to time mapping of the plot. No Android types. */
 object ChartHit {
+    /** [primaryT] result for no point: a primitive sentinel, so the call never boxes. */
+    const val NO_T: Long = Long.MIN_VALUE
+
     /** The first index of [t] (ascending) whose time is at least [x]; the size when there is none. */
     @JvmStatic
     fun lowerBound(t: LongArray, x: Long): Int {
@@ -123,16 +126,16 @@ object ChartHit {
 
     /**
      * The time [hit] would give as [HitResult.t] for the same arguments, without allocating: the time of the nearest finite point
-     * of the first series that has one in [t0]..[t1]; null when [hit] gives null.
+     * of the first series that has one in [t0]..[t1]; [NO_T] when [hit] gives null.
      */
     @JvmStatic
-    fun primaryT(series: List<ChartSeries>, x: Long, t0: Long, t1: Long): Long? {
+    fun primaryT(series: List<ChartSeries>, x: Long, t0: Long, t1: Long): Long {
         for (k in series.indices) {
             val s = series[k]
             val i = nearest(s.t, s.v, x, lowerBound(s.t, t0), upperBound(s.t, t1))
             if (i >= 0) return s.t[i]
         }
-        return null
+        return NO_T
     }
 
     /** The time at pixel [px] of a plot that starts at [left], is [width] wide and shows [t0]..[t1]; rounded to a millisecond. [t0] for a plot without width or span. */

@@ -424,7 +424,7 @@ class ChartView @JvmOverloads constructor(
     private fun scrubTo(t: Long, announce: Boolean) {
         val s = state ?: return
         val pt = ChartHit.primaryT(s.drawn, t, s.viewport.start, s.viewport.end)
-        if (pt == null) {
+        if (pt == ChartHit.NO_T) {
             clearScrub()
             return
         }
