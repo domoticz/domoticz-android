@@ -68,4 +68,19 @@ class AxisAssignTest {
         assertNull(a.rightUnit)
         assertEquals(emptyList<ChartSeries>(), AxisAssign.drawn(all, emptySet()))
     }
+
+    @Test
+    fun withUnitKeepsTheSeriesAndSeparatesBlankUnitSeries() {
+        val a = s("counter", "")
+        val b = s("wind", "")
+        val merged = AxisAssign.assign(listOf(a, b), setOf("counter", "wind"))
+        assertEquals(merged.sides["counter"], merged.sides["wind"])
+        val c = a.withUnit("kWh")
+        assertEquals("kWh", c.unit)
+        assertEquals("counter", c.id)
+        assertEquals(AxisHint.LEFT, c.axisHint)
+        val split = AxisAssign.assign(listOf(c, b.withUnit("m/s")), setOf("counter", "wind"))
+        assertEquals(AxisSide.LEFT, split.sides["counter"])
+        assertEquals(AxisSide.RIGHT, split.sides["wind"])
+    }
 }

@@ -101,4 +101,21 @@ class ChartHitTest {
             assertTrue(Math.abs(x - px) <= width / (t1 - t0) / 2 + 1e-9)
         }
     }
+
+    @Test
+    fun matchUsesTheCachedMedianStep() {
+        val s = series("a", 0, 5, 10, 15, 20)
+        assertEquals(5 * min, s.medianStep)
+        assertEquals(2, ChartHit.match(s, t0 + 10 * min + 2 * min))
+        val gap = series("c", 0, 5, 15, 20)
+        assertNull(ChartHit.match(gap, t0 + 10 * min)) // 5 minutes from both neighbours, half a step is 2.5
+    }
+
+    @Test
+    fun pixelMappingNeverGivesNanOrInfinity() {
+        assertEquals(100L, ChartHit.xToT(5.0, 0.0, 0.0, 100L, 200L))
+        assertEquals(100L, ChartHit.xToT(5.0, 0.0, 10.0, 100L, 100L))
+        assertEquals(3.0, ChartHit.tToX(150L, 3.0, 0.0, 100L, 200L), 0.0)
+        assertEquals(3.0, ChartHit.tToX(150L, 3.0, 10.0, 100L, 100L), 0.0)
+    }
 }

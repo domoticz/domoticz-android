@@ -61,7 +61,7 @@ class DownsampleTest {
     fun timesStayMonotonic() {
         val p = Downsample.lttb(times(5000), wave(5000), 200)
         for (i in 1 until p.size) assertTrue(p.t[i] > p.t[i - 1])
-        val b = Downsample.band(times(5000), wave(5000), wave(5000).map { it - 1 }.toDoubleArray(), wave(5000).map { it + 1 }.toDoubleArray(), 200)
+        val b = Downsample.band(times(5000), wave(5000), wave(5000).map { it - 1 }.toDoubleArray(), wave(5000).map { it + 1 }.toDoubleArray(), 200).single()
         for (i in 1 until b.size) assertTrue(b.t[i] > b.t[i - 1])
     }
 
@@ -81,7 +81,7 @@ class DownsampleTest {
         val hi = DoubleArray(n) { v[it] + 1 }
         lo[321] = -77.0
         hi[777] = 99.0
-        val b = Downsample.band(times(n), v, lo, hi, 50)
+        val b = Downsample.band(times(n), v, lo, hi, 50).single()
         assertEquals(50, b.size)
         assertEquals(-77.0, b.lo.min(), 0.0)
         assertEquals(99.0, b.hi.max(), 0.0)
@@ -95,7 +95,7 @@ class DownsampleTest {
     @Test
     fun smallBandIsKept() {
         val t = times(10)
-        val b = Downsample.band(t, DoubleArray(10) { it.toDouble() }, DoubleArray(10) { it - 1.0 }, DoubleArray(10) { it + 1.0 }, 10)
+        val b = Downsample.band(t, DoubleArray(10) { it.toDouble() }, DoubleArray(10) { it - 1.0 }, DoubleArray(10) { it + 1.0 }, 10).single()
         assertArrayEquals(t, b.t)
         assertEquals(-1.0, b.lo[0], 0.0)
     }
@@ -115,7 +115,7 @@ class DownsampleTest {
         val q = Downsample.lttb(times(1000), big, 100)
         assertEquals(100, q.size)
         assertTrue(q.v.all { it.isFinite() })
-        val b = Downsample.band(times(1000), big, DoubleArray(1000) { Double.NaN }, DoubleArray(1000) { it + 1.0 }, 50)
+        val b = Downsample.band(times(1000), big, DoubleArray(1000) { Double.NaN }, DoubleArray(1000) { it + 1.0 }, 50).single()
         assertTrue(b.v.all { it.isFinite() } && b.lo.all { it.isFinite() })
     }
 
@@ -168,5 +168,69 @@ class DownsampleTest {
         assertEquals(80, r.size)
         assertEquals(80, r.lo!!.size)
         assertEquals("y", r.id)
+    }
+
+    private fun gapped(n: Int = 600): Triple<LongArray, LongArray, LongArray> {
+        val a = times(n)
+        val b = LongArray(n) { a.last() + 3_600_000L + it * 300_000L }
+        return Triple(a, b, a + b)
+    }
+
+    @Test
+    fun bandKeepsTheGapAndReducesEachRun() {
+        val (a, b, t) = gapped()
+        val v = wave(1200)
+        val parts = Downsample.band(t, v, DoubleArray(1200) { v[it] - 1 }, DoubleArray(1200) { v[it] + 1 }, 100)
+        assertEquals(2, parts.size)
+        assertEquals(a.first(), parts[0].t.first())
+        assertEquals(a.last(), parts[0].t.last())
+        assertEquals(b.first(), parts[1].t.first())
+        assertEquals(b.last(), parts[1].t.last())
+        assertEquals(100, parts.sumOf { it.size })
+        // no bucket reaches over the gap
+        assertTrue(parts[0].t.all { it <= a.last() } && parts[1].t.all { it >= b.first() })
+    }
+
+    @Test
+    fun seriesSegmentsSplitALineAtItsGapsAndKeepTheMetadata() {
+        val (a, b, t) = gapped()
+        val s = ChartSeries("kwh", "kWh", AxisHint.RIGHT, SeriesStyle.STEP, t, wave(1200), total = TotalPolicy.ALWAYS)
+        val parts = Downsample.seriesSegments(s, 100)
+        assertEquals(2, parts.size)
+        assertEquals(a.last(), parts[0].t.last())
+        assertEquals(b.first(), parts[1].t.first())
+        for (p in parts) {
+            assertEquals("kwh", p.id)
+            assertEquals("kWh", p.unit)
+            assertEquals(AxisHint.RIGHT, p.axisHint)
+            assertEquals(SeriesStyle.STEP, p.style)
+            assertEquals(TotalPolicy.ALWAYS, p.total)
+        }
+        assertEquals(100, parts.sumOf { it.size })
+    }
+
+    @Test
+    fun seriesSegmentsSplitABandPerRun() {
+        val (a, b, t) = gapped()
+        val v = wave(1200)
+        val lo = DoubleArray(1200) { v[it] - 1 }
+        val hi = DoubleArray(1200) { v[it] + 1 }
+        lo[10] = -50.0
+        hi[900] = 50.0
+        val s = ChartSeries("temp", "C", AxisHint.LEFT, SeriesStyle.AREA, t, v, lo, hi)
+        val parts = Downsample.seriesSegments(s, 100)
+        assertEquals(2, parts.size)
+        assertEquals(-50.0, parts[0].lo!!.min(), 0.0)
+        assertEquals(50.0, parts[1].hi!!.max(), 0.0)
+        assertEquals(parts[0].size, parts[0].hi!!.size)
+        assertEquals(a.last(), parts[0].t.last())
+        assertEquals(b.first(), parts[1].t.first())
+        assertEquals("temp", parts[1].id)
+    }
+
+    @Test
+    fun seriesSegmentsOfASmallSeriesWithoutGapIsTheSameSeries() {
+        val s = ChartSeries("x", "", AxisHint.LEFT, SeriesStyle.LINE, times(50), wave(50))
+        assertSame(s, Downsample.seriesSegments(s, 100).single())
     }
 }

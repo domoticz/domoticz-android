@@ -38,7 +38,7 @@ object AxisMath {
     /**
      * The ticks for data from [min] to [max], at most [maxTicks] (at least 3: a range that holds zero needs three to be covered) of them, covering min..max. A flat range
      * (min == max) is padded: 10% each side, or -1..1 around zero. [includeZero] widens the range to hold zero (rain,
-     * stepped counters). Ticks are exact decimals (0.1 * 3 is 0.3, not 0.30000000000000004). Empty for a range that is not finite.
+     * stepped counters). Ticks are exact decimals (0.1 * 3 is 0.3, not 0.30000000000000004). Empty for a range that is not finite or whose span overflows.
      */
     @JvmStatic
     @JvmOverloads
@@ -60,6 +60,7 @@ object AxisMath {
                 hi += pad
             }
         }
+        if (!(hi - lo).isFinite()) return AxisTicks(DoubleArray(0), 1.0, 0) // the span overflows
         val limit = maxTicks.coerceAtLeast(3)
         var index = niceIndex((hi - lo) / (limit - 1))
         val last = index + 60 // a safety stop; a larger step than the range always covers it with 3 ticks

@@ -58,8 +58,9 @@ class Viewport(
     /** The whole data again. */
     fun reset(): Viewport = Viewport(dataStart, dataEnd, minSpan)
 
-    /** The same window on other data (a new fetch): kept when it still fits, else clamped. */
-    fun withData(newStart: Long, newEnd: Long): Viewport = Viewport(newStart, newEnd, minSpan, start, end)
+    /** The same window on other data (a new fetch): a zoomed window is kept when it still fits, else clamped; a window that is not zoomed follows the new data, so newer points show. */
+    fun withData(newStart: Long, newEnd: Long): Viewport =
+        if (!isZoomed) Viewport(newStart, newEnd, minSpan) else Viewport(newStart, newEnd, minSpan, start, end)
 
     companion object {
         const val DEFAULT_MIN_SPAN = 10 * 60_000L

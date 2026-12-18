@@ -123,4 +123,15 @@ class ViewportTest {
         assertEquals(d1, shifted.start)
         assertTrue(shifted.end <= d1 + day)
     }
+
+    @Test
+    fun withDataOnAnUnzoomedViewFollowsTheNewData() {
+        val v = full().withData(d0, d1 + day)
+        assertFalse(v.isZoomed)
+        assertEquals(d0, v.start)
+        assertEquals(d1 + day, v.end)
+        val moved = full().withData(d0 + day, d1 + 2 * day)
+        assertEquals(d0 + day, moved.start)
+        assertEquals(d1 + 2 * day, moved.end)
+    }
 }

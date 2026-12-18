@@ -54,7 +54,7 @@ interface SummaryTexts {
 interface SummaryFormat {
     fun value(v: Double, unit: String): String
 
-    /** The time of a point on the axis of [range]: a clock time for the day range, a date for the longer ones. */
+    /** The time of a point on the axis of [range]: a clock time for the day range, a date for the longer ones. Must format in UTC: the times are server time read as UTC. */
     fun time(t: Long, range: GraphRange): String
 }
 

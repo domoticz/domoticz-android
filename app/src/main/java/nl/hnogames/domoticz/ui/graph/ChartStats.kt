@@ -16,7 +16,10 @@ class SeriesStats(
     val count: Int
 )
 
-/** Statistics for the stats row and the screen reader text. No Android types. */
+/**
+ * Statistics for the stats row and the screen reader text. Expects the raw series, not a downsampled one: a reduced line
+ * has other extremes, means and totals. NaN values are ignored. No Android types.
+ */
 object ChartStats {
     /** True when the sum of [s] means something in [range]: see [TotalPolicy]. */
     @JvmStatic
@@ -38,15 +41,20 @@ object ChartStats {
         var mnT = s.t[a]
         var mxT = s.t[a]
         var sum = 0.0
+        var n = 0
+        var lastI = -1
         for (i in a until b) {
             val v = s.v[i]
+            if (v.isNaN()) continue
+            n++
+            lastI = i
             val l = minOf(s.lo?.get(i) ?: v, v)
             val h = maxOf(s.hi?.get(i) ?: v, v)
             if (l < mn) { mn = l; mnT = s.t[i] }
             if (h > mx) { mx = h; mxT = s.t[i] }
             sum += v
         }
-        val n = b - a
-        return SeriesStats(mn, mnT, mx, mxT, sum / n, s.v[b - 1], s.t[b - 1], if (hasTotal(s, range)) sum else null, n)
+        if (n == 0) return null
+        return SeriesStats(mn, mnT, mx, mxT, sum / n, s.v[lastI], s.t[lastI], if (hasTotal(s, range)) sum else null, n)
     }
 }

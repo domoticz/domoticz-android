@@ -44,13 +44,14 @@ object ChartHit {
 
     /**
      * The point of [s] for a touch snapped to time [x]: the nearest one when it is within half a step of [s] (its median
-     * step), else null (the series has a gap there, or ends). A series of one point matches only at its own time.
+     * step), else null (the series has a gap there, or ends). A series of one point matches only at its own time. [s] must be
+     * the raw series, not a downsampled one: a reduced line has wider steps, so the half step would be too wide.
      */
     @JvmStatic
     fun match(s: ChartSeries, x: Long): Int? {
         val i = nearest(s.t, x)
         if (i < 0) return null
-        val half = Downsample.medianStep(s.t) / 2
+        val half = s.medianStep / 2
         return if (Math.abs(s.t[i] - x) <= half) i else null
     }
 
@@ -77,13 +78,17 @@ object ChartHit {
         return HitResult(t, items)
     }
 
-    /** The time at pixel [px] of a plot that starts at [left], is [width] wide and shows [t0]..[t1]; rounded to a millisecond. */
+    /** The time at pixel [px] of a plot that starts at [left], is [width] wide and shows [t0]..[t1]; rounded to a millisecond. [t0] for a plot without width or span. */
     @JvmStatic
-    fun xToT(px: Double, left: Double, width: Double, t0: Long, t1: Long): Long =
-        t0 + Math.round((px - left) / width * (t1 - t0).toDouble())
+    fun xToT(px: Double, left: Double, width: Double, t0: Long, t1: Long): Long {
+        if (!(width > 0.0) || t1 == t0) return t0
+        return t0 + Math.round((px - left) / width * (t1 - t0).toDouble())
+    }
 
-    /** The pixel of time [t] in the same plot. */
+    /** The pixel of time [t] in the same plot; [left] for a plot without width or span. */
     @JvmStatic
-    fun tToX(t: Long, left: Double, width: Double, t0: Long, t1: Long): Double =
-        left + (t - t0).toDouble() / (t1 - t0).toDouble() * width
+    fun tToX(t: Long, left: Double, width: Double, t0: Long, t1: Long): Double {
+        if (!(width > 0.0) || t1 == t0) return left
+        return left + (t - t0).toDouble() / (t1 - t0).toDouble() * width
+    }
 }

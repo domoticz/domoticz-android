@@ -58,7 +58,8 @@ object TimeTicks {
     /** The label skeleton (as for android DateFormat.getBestDateTimePattern) that fits [step]. */
     @JvmStatic
     fun skeleton(step: TimeStep, t0: Long, t1: Long, is24h: Boolean): String = when (step.unit) {
-        TickUnit.MINUTE, TickUnit.HOUR -> if (is24h) "Hm" else "hm"
+        TickUnit.MINUTE -> if (is24h) "Hm" else "hm"
+        TickUnit.HOUR -> if (t1 - t0 > DAY) (if (is24h) "dMMMHm" else "dMMMhm") else if (is24h) "Hm" else "hm"
         TickUnit.DAY, TickUnit.WEEK -> "dMMM"
         TickUnit.MONTH -> if (yearOf(t0) == yearOf(t1)) "MMM" else "MMMyy"
         TickUnit.YEAR -> "yyyy"
@@ -125,7 +126,15 @@ class TimeFormatters(private val resolver: (Locale, String) -> String = { l, s -
     private val cache = HashMap<Pair<Locale, String>, DateTimeFormatter>()
 
     fun formatter(locale: Locale, skeleton: String): DateTimeFormatter = synchronized(cache) {
-        cache.getOrPut(locale to skeleton) { DateTimeFormatter.ofPattern(resolver(locale, skeleton), locale).withZone(ZoneOffset.UTC) }
+        cache.getOrPut(locale to skeleton) {
+            val pattern = resolver(locale, skeleton)
+            val f = try {
+                DateTimeFormatter.ofPattern(pattern, locale)
+            } catch (e: IllegalArgumentException) {
+                DateTimeFormatter.ofPattern(fallbackPattern(locale, skeleton), locale) // a bad injected pattern
+            }
+            f.withZone(ZoneOffset.UTC)
+        }
     }
 
     fun format(t: Long, locale: Locale, skeleton: String): String = formatter(locale, skeleton).format(Instant.ofEpochMilli(t))
@@ -141,6 +150,8 @@ class TimeFormatters(private val resolver: (Locale, String) -> String = { l, s -
             "MMMyy" -> "MMM yy"
             "yyyy" -> "yyyy"
             "MMMyyyy" -> "MMM yyyy"
+            "dMMMHm" -> "d MMM HH:mm"
+            "dMMMhm" -> "d MMM h:mm a"
             else -> skeleton
         }
     }

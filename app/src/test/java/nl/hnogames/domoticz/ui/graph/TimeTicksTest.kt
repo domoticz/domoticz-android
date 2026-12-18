@@ -162,4 +162,20 @@ class TimeTicksTest {
             TimeZone.setDefault(saved)
         }
     }
+
+    @Test
+    fun hourLabelsOverMoreThanADayCarryTheDate() {
+        val t0 = utc(2026, 3, 10)
+        val a = TimeTicks.ticks(t0, t0 + 48 * 3_600_000L, 600.0, 50.0)
+        assertEquals(TickUnit.HOUR, a.step.unit)
+        assertEquals("dMMMHm", a.skeleton)
+        assertEquals("dMMMhm", TimeTicks.ticks(t0, t0 + 48 * 3_600_000L, 600.0, 50.0, is24h = false).skeleton)
+        assertEquals("10 Mar 12:00", TimeFormatters().format(utc(2026, 3, 10, 12), Locale.US, a.skeleton))
+    }
+
+    @Test
+    fun aBadInjectedPatternFallsBackToTheDefault() {
+        val f = TimeFormatters { _, _ -> "HH:mm 'unclosed" }
+        assertEquals("23:30", f.format(utc(2026, 3, 10, 23, 30), Locale.US, "Hm"))
+    }
 }

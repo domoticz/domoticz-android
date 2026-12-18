@@ -118,4 +118,19 @@ class AxisMathTest {
         assertTrue(AxisMath.ticks(Double.NaN, 1.0).isEmpty)
         assertTrue(AxisMath.ticks(0.0, Double.POSITIVE_INFINITY).isEmpty)
     }
+
+    @Test
+    fun anOverflowingSpanGivesNoTicksInsteadOfCrashing() {
+        assertTrue(AxisMath.ticks(-1e308, 1e308).isEmpty)
+        assertTrue(AxisMath.ticks(Double.MAX_VALUE, Double.MAX_VALUE).isEmpty) // the 10% pad overflows
+        assertTrue(AxisMath.ticks(-Double.MAX_VALUE, Double.MAX_VALUE, includeZero = true).isEmpty)
+    }
+
+    @Test
+    fun hugeAndTinyRangesDoNotCrash() {
+        val big = AxisMath.ticks(1e308, 1e308)
+        assertTrue(big.isEmpty || big.ticks.all { it.isFinite() })
+        val tiny = AxisMath.ticks(1e-320, 1e-320)
+        assertTrue(tiny.isEmpty || tiny.ticks.all { it.isFinite() })
+    }
 }

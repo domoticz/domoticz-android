@@ -69,4 +69,16 @@ class ChartStatsTest {
         assertNull(ChartStats.of(series(doubleArrayOf(1.0, 2.0)), GraphRange.DAY, t0 + 10 * step, t0 + 11 * step))
         assertTrue(ChartStats.of(series(doubleArrayOf(1.0)), GraphRange.DAY, t0, t0) != null)
     }
+
+    @Test
+    fun nanValuesAreIgnored() {
+        val s = ChartStats.of(series(doubleArrayOf(10.0, Double.NaN, 4.0, Double.NaN)), GraphRange.DAY)!!
+        assertEquals(4.0, s.min, 0.0)
+        assertEquals(10.0, s.max, 0.0)
+        assertEquals(7.0, s.avg, 1e-12)
+        assertEquals(4.0, s.last, 0.0)
+        assertEquals(t0 + 2 * step, s.lastT)
+        assertEquals(2, s.count)
+        assertNull(ChartStats.of(series(doubleArrayOf(Double.NaN, Double.NaN)), GraphRange.DAY))
+    }
 }

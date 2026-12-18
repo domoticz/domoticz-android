@@ -12,7 +12,7 @@ class BandPoints(val t: LongArray, val v: DoubleArray, val lo: DoubleArray, val 
 
 /**
  * Reducing a series to what the screen can show. [lttb] keeps the shape of a line (largest triangle three buckets, on
- * Long time and Double values), [band] keeps the extremes of a band, [lineSegments] splits a line at its gaps. Points with
+ * Long time and Double values), [band] keeps the extremes of a band, [lineSegments] splits a line at its gaps ([band] and [seriesSegments] do too). Points with
  * a NaN or infinite value are skipped everywhere. No Android types.
  */
 object Downsample {
@@ -85,12 +85,13 @@ object Downsample {
     private fun bucketStart(i: Int, n: Int, buckets: Int): Int = 1 + ((i.toLong() * (n - 2)) / buckets).toInt()
 
     /**
-     * A band reduced to [threshold] points (at least 3): the first and the last point as they are, the points between
-     * in equal buckets of one point each: the mean time, the mean value, the lowest [lo] and the highest [hi] of the bucket,
-     * so the extremes of the band stay. A NaN [lo] or [hi] counts as the value. [threshold] or fewer points are returned as they are.
+     * A band reduced to about [threshold] points, one [BandPoints] per run of [segments] (a gap of the raw data stays a gap;
+     * gaps are looked for before reducing, as in [lineSegments]). Each run gets a share of [threshold] by its size, at least 3
+     * points, and is reduced by [bandRun]. Points with a non-finite [v] are skipped; a NaN [lo] or [hi] counts as the value.
+     * Empty list for no points.
      */
     @JvmStatic
-    fun band(t: LongArray, v: DoubleArray, lo: DoubleArray, hi: DoubleArray, threshold: Int): BandPoints {
+    fun band(t: LongArray, v: DoubleArray, lo: DoubleArray, hi: DoubleArray, threshold: Int): List<BandPoints> {
         val n0 = minOf(t.size, v.size, lo.size, hi.size)
         var k = 0
         val ct = LongArray(n0)
@@ -105,9 +106,32 @@ object Downsample {
             ch[k] = if (hi[i].isFinite()) maxOf(hi[i], v[i]) else v[i]
             k++
         }
-        val n = k
+        val tt = ct.copyOf(k)
+        val tv = cv.copyOf(k)
+        val tl = cl.copyOf(k)
+        val th = ch.copyOf(k)
+        return segments(tt).map { r ->
+            val share = shareOf(threshold, r.count(), k)
+            bandRun(
+                tt.copyOfRange(r.first, r.last + 1), tv.copyOfRange(r.first, r.last + 1),
+                tl.copyOfRange(r.first, r.last + 1), th.copyOfRange(r.first, r.last + 1), share
+            )
+        }
+    }
+
+    /** The share of [threshold] for a run of [count] of [total] points: by size, at least 3. */
+    private fun shareOf(threshold: Int, count: Int, total: Int): Int =
+        maxOf(3L, Math.round(threshold.toDouble() * count / total)).toInt()
+
+    /**
+     * One run (clean, no gap) reduced to [threshold] points (at least 3): the first and the last point as they are, the
+     * points between in equal buckets of one point each: the mean time, the mean value, the lowest [lo] and the highest [hi]
+     * of the bucket, so the extremes of the band stay. [threshold] or fewer points are returned as they are.
+     */
+    private fun bandRun(ct: LongArray, cv: DoubleArray, cl: DoubleArray, ch: DoubleArray, threshold: Int): BandPoints {
+        val n = ct.size
         val limit = threshold.coerceAtLeast(3)
-        if (n <= limit) return BandPoints(ct.copyOf(n), cv.copyOf(n), cl.copyOf(n), ch.copyOf(n))
+        if (n <= limit) return BandPoints(ct, cv, cl, ch)
         val buckets = limit - 2
         val ot = LongArray(limit)
         val ov = DoubleArray(limit)
@@ -189,17 +213,56 @@ object Downsample {
         }
     }
 
-    /** [s] reduced to about [threshold] points: [band] for a series with a band, [lttb] for a line. The same series when it is small enough. */
+    /**
+     * [s] reduced to about [threshold] points into ONE series: [band] merged for a series with a band, [lttb] for a line.
+     * Gaps are lost (the points around a gap are joined); use [seriesSegments] to keep them. The same series when it is
+     * small enough.
+     */
     @JvmStatic
     fun series(s: ChartSeries, threshold: Int): ChartSeries {
         if (s.size <= threshold.coerceAtLeast(3) && s.v.all { it.isFinite() }) return s
-        val lo = s.lo
-        val hi = s.hi
-        if (lo != null && hi != null) {
-            val b = band(s.t, s.v, lo, hi, threshold)
-            return s.withPoints(b.t, b.v, b.lo, b.hi)
+        if (s.lo != null && s.hi != null) {
+            return mergedBand(s, threshold)
         }
         val p = lttb(s.t, s.v, threshold)
         return s.withPoints(p.t, p.v)
+    }
+
+    private fun mergedBand(s: ChartSeries, threshold: Int): ChartSeries {
+        val parts = band(s.t, s.v, s.lo!!, s.hi!!, Int.MAX_VALUE)
+        val n = parts.sumOf { it.size }
+        val t = LongArray(n); val v = DoubleArray(n); val l = DoubleArray(n); val h = DoubleArray(n)
+        var k = 0
+        for (b in parts) {
+            b.t.copyInto(t, k); b.v.copyInto(v, k); b.lo.copyInto(l, k); b.hi.copyInto(h, k)
+            k += b.size
+        }
+        return reducedBand(s, BandPoints(t, v, l, h), threshold)
+    }
+
+    /** One run of [s] as a band, reduced with the bucket math of [bandRun]. */
+    private fun reducedBand(s: ChartSeries, b: BandPoints, threshold: Int): ChartSeries {
+        val r = bandRun(b.t, b.v, b.lo, b.hi, threshold)
+        return s.withPoints(r.t, r.v, r.lo, r.hi)
+    }
+
+    /**
+     * [s] reduced to about [threshold] points as one series per run of [segments]: a gap of the raw data stays a gap. Each
+     * run is reduced with [lttb] (or [band] for a series with a band) and keeps the id, unit, style, axis and total of [s].
+     * Each run gets a share of [threshold] by its size, at least 3 points. A series without a gap that is small enough and
+     * finite comes back as it is, in a list of one. Empty list for no points.
+     */
+    @JvmStatic
+    fun seriesSegments(s: ChartSeries, threshold: Int): List<ChartSeries> {
+        val lo = s.lo
+        val hi = s.hi
+        if (lo != null && hi != null) {
+            val parts = band(s.t, s.v, lo, hi, threshold)
+            if (parts.size == 1 && s.size <= threshold.coerceAtLeast(3) && s.v.all { it.isFinite() }) return listOf(s)
+            return parts.map { s.withPoints(it.t, it.v, it.lo, it.hi) }
+        }
+        val parts = lineSegments(s.t, s.v, threshold)
+        if (parts.size == 1 && s.size <= threshold.coerceAtLeast(3) && s.v.all { it.isFinite() }) return listOf(s)
+        return parts.map { s.withPoints(it.t, it.v) }
     }
 }
