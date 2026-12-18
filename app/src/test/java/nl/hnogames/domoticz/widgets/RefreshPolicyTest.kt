@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.widgets
 
+import nl.hnogames.domoticz.widgets.data.WidgetEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,6 +49,24 @@ class RefreshPolicyTest {
         // a readable cache keeps the long wait
         assertFalse(RefreshPolicy.shouldRefresh(now - 60_000L, now, false, WidgetKind.GRAPH, true))
     }
+
+    private fun row(kind: String = WidgetKind.GRAPH, custom: String? = "{\"sensor\":\"temp\"}", idx: Int = 5, server: String? = "s1") =
+        WidgetEntity().also {
+            it.widgetId = 9; it.kind = kind; it.customValue = custom; it.entityIdx = idx; it.serverId = server; it.serverName = server
+        }
+
+    @Test fun fetchOfTheSamePickMayWrite() = assertTrue(RefreshPolicy.mayWrite(row(), row()))
+
+    @Test fun fetchOfAnotherSensorMayNotWrite() {
+        assertFalse(RefreshPolicy.mayWrite(row(), row(custom = "{\"sensor\":\"counter\"}")))
+        assertFalse(RefreshPolicy.mayWrite(row(), row(idx = 6)))
+        assertFalse(RefreshPolicy.mayWrite(row(), row(server = "s2")))
+        assertFalse(RefreshPolicy.mayWrite(row(), row(kind = WidgetKind.DEVICE)))
+    }
+
+    @Test fun fetchOfARemovedWidgetMayNotWrite() = assertFalse(RefreshPolicy.mayWrite(row(), null))
+
+    @Test fun legacyRowPinnedMeanwhileMayStillWrite() = assertTrue(RefreshPolicy.mayWrite(row(server = null), row(server = "s1")))
 
     @Test fun graphKindStillGivesWayToForceAndNeverAttempted() {
         assertTrue(RefreshPolicy.shouldRefresh(now, now, true, WidgetKind.GRAPH))

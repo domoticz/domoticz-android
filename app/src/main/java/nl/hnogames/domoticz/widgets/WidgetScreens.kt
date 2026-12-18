@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.widgets
 
+import nl.hnogames.domoticz.widgets.data.WidgetEntity
+
 /** What a widget shows; [CONTENT] is the cached device (see [WidgetState.stale]). */
 enum class WidgetScreen {
     /** No saved configuration for this widget id: tap to pick a device. */
@@ -86,6 +88,20 @@ object RefreshPolicy {
     /** The shortest time between two attempts of a widget of [kind] (see [WidgetKind]). */
     @JvmStatic
     fun minIntervalMs(kind: String?): Long = if (WidgetKind.isGraph(kind)) GRAPH_MIN_INTERVAL_MS else MIN_INTERVAL_MS
+
+    /**
+     * Whether a fetch started for [captured] may still write its result: the row [current] (read again just before the write)
+     * must be the same pick (kind, entity, server and custom value). A widget reconfigured while the fetch ran has another one,
+     * and the old answer must neither fill its cache nor count as its attempt.
+     */
+    @JvmStatic
+    fun mayWrite(captured: WidgetEntity, current: WidgetEntity?): Boolean =
+        current != null && current.kind == captured.kind && current.customValue == captured.customValue &&
+            current.entityIdx == captured.entityIdx && current.isScene == captured.isScene &&
+            (legacyUnpinned(captured) || (current.serverId == captured.serverId && current.serverName == captured.serverName))
+
+    /** A legacy row has no pin yet; the fetch itself pins it, so a later read of the row differs only by that. */
+    private fun legacyUnpinned(e: WidgetEntity): Boolean = e.serverId.isNullOrEmpty() && e.serverName.isNullOrEmpty()
 
     /** As [minIntervalMs], but a graph widget whose cache cannot be read ([cacheUsable] false) only waits the short interval: it shows Loading until a fetch fills it. */
     @JvmStatic

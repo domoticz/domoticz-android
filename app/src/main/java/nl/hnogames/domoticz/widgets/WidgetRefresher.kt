@@ -292,6 +292,11 @@ object WidgetRefresher {
             WidgetStore.execute {
                 try {
                     val dao = WidgetStore.dao(app)
+                    // reconfigured while the fetch ran: this answer belongs to the old pick
+                    if (!RefreshPolicy.mayWrite(entity, dao.getWidget(entity.widgetId))) {
+                        drawUpdated()
+                        return@execute
+                    }
                     val now = System.currentTimeMillis()
                     dao.updateCache(entity.widgetId, json, now)
                     dao.markAttempt(entity.widgetId, now, WidgetErrors.NONE)
@@ -309,7 +314,10 @@ object WidgetRefresher {
             if (!done.compareAndSet(false, true)) return
             WidgetStore.execute {
                 try {
-                    WidgetStore.dao(app).markAttempt(entity.widgetId, System.currentTimeMillis(), code)
+                    val dao = WidgetStore.dao(app)
+                    if (RefreshPolicy.mayWrite(entity, dao.getWidget(entity.widgetId))) {
+                        dao.markAttempt(entity.widgetId, System.currentTimeMillis(), code)
+                    }
                     drawUpdated()
                 } finally {
                     batch.oneDone()
