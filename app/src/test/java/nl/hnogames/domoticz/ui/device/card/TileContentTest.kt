@@ -265,4 +265,30 @@ class TileContentTest {
         val c = content(m.fromDevice(sensor(type = "General", subType = "Text", data = "a;b", typeImg = "text")))
         assertEquals(raw("a;b"), c.status)
     }
+
+    private val tempRanges = """[{"from":0,"to":20,"color":"#2196f3"},{"from":20,"to":40,"color":"#f44336"}]"""
+    private fun rangeSensor(extra: org.json.JSONObject.() -> Unit = {}) =
+        m.fromDevice(sensor(data = "21.5 C") { put("Temp", 21.5); put("Color", """{"temp":$tempRanges}"""); extra() })
+
+    @Test fun sensorWithRangesCarriesTheBar() {
+        val bar = content(rangeSensor()).rangeBar
+        assertEquals(2, bar!!.ranges.size)
+        assertEquals(21.5, bar.value!!, 1e-9)
+    }
+
+    @Test fun offlineSensorHasNoBar() {
+        val model = rangeSensor()
+        assertTrue(model.rangeBar != null)
+        assertNull(content(model.copy(badges = model.badges + Badge.UNREACHABLE)).rangeBar)
+    }
+
+    @Test fun dimmerHasNoBar() {
+        val model = dimmer("Set Level: 40 %")
+        assertNull(content(model).rangeBar)
+        assertNull(content(model.copy(rangeBar = rangeSensor().rangeBar)).rangeBar)
+    }
+
+    @Test fun sensorWithoutRangesHasNoBar() {
+        assertNull(content(m.fromDevice(sensor(data = "21.5 C") { put("Temp", 21.5) })).rangeBar)
+    }
 }

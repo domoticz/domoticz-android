@@ -157,4 +157,18 @@
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- The ranges of a sensor or thermostat: a 4dp track (8dp view with the value marker) in the bottom padding of the tile, under the
+         status text and over the chart background, so the tile height does not change; gone unless the device has ranges -->
+    <nl.hnogames.domoticz.ui.device.range.RangeBarView
+        android:id="@+id/dz_range"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="@dimen/device_card_padding"
+        android:layout_marginEnd="@dimen/device_card_padding"
+        android:layout_marginBottom="@dimen/dz_space_xs"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:rangeBarHeight="4dp" />
 </nl.hnogames.domoticz.ui.device.card.DeviceCardView>

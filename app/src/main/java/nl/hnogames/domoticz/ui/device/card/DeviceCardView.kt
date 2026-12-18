@@ -34,6 +34,7 @@ import nl.hnogames.domoticz.ui.device.DeviceColors
 import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.Level
+import nl.hnogames.domoticz.ui.device.range.RangeBarView
 import nl.hnogames.domoticz.ui.device.resolve
 import nl.hnogames.domoticz.ui.device.spark.SparkBackground
 import nl.hnogames.domoticz.ui.device.spark.SparklineView
@@ -56,6 +57,7 @@ class DeviceCardView @JvmOverloads constructor(
     private lateinit var nameView: TextView
     private lateinit var statusView: TextView
     private lateinit var sparkView: SparklineView
+    private lateinit var rangeView: RangeBarView
     private lateinit var badgeLock: View
     private lateinit var badgeBattery: View
     private lateinit var valueView: TextView
@@ -137,6 +139,7 @@ class DeviceCardView @JvmOverloads constructor(
         // a tile shows the chart as its background; the card speaks for it
         sparkView.setBackgroundMode(true)
         sparkView.onTrendChanged = { if (!binding) applyDescription() }
+        rangeView = findViewById(R.id.dz_range)
         badgeLock = findViewById(R.id.dz_badge_lock)
         badgeBattery = findViewById(R.id.dz_badge_battery)
         valueView = findViewById(R.id.dz_value)
@@ -208,6 +211,8 @@ class DeviceCardView @JvmOverloads constructor(
         sparkView.visibility = View.GONE
         sparkView.boundKey = null
         resetSeries()
+        rangeView.visibility = View.GONE
+        rangeView.setBar(null)
         cellBackground.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
         iconCell.visibility = View.GONE
         strokeWidth = 0
@@ -422,6 +427,12 @@ class DeviceCardView @JvmOverloads constructor(
         sparkView.visibility = View.VISIBLE
     }
 
+    /** The range bar is shown for a tile that carries one (a sensor or thermostat with ranges that is not offline). */
+    private fun bindRange(tile: TileContent) {
+        rangeView.setBar(tile.rangeBar)
+        rangeView.visibility = visible(tile.rangeBar != null)
+    }
+
     private fun bindFill(model: DeviceUiModel, s: DeviceCardState, prevKey: DeviceKey?) {
         val source = s.fillSource
         if (source == null) {
@@ -554,6 +565,7 @@ class DeviceCardView @JvmOverloads constructor(
         badgeBattery.visibility = visible(s.showLowBattery)
         badgeOffline.visibility = visible(offline)
         bindSpark(model, prevKey)
+        bindRange(tile)
         if (prevKey != model.key || prevCamera != model.cameraIdx) snapshotView.setImageDrawable(null)
         bindSnapshot(model)
         bindTileColors(model, s, tile)

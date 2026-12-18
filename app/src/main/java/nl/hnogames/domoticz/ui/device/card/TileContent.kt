@@ -8,6 +8,7 @@ import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.UiText
+import nl.hnogames.domoticz.ui.device.range.RangeBar
 
 /** How a tile is coloured. */
 enum class TileRole {
@@ -35,7 +36,9 @@ data class TileContent(
     val value: UiText?,
     val status: UiText,
     val statusMaxLines: Int,
-    val role: TileRole
+    val role: TileRole,
+    /** The ranges of a sensor or thermostat for the thin bar at the bottom of the tile; null when offline or without ranges. */
+    val rangeBar: RangeBar? = null
 ) {
     companion object {
         private const val SEPARATOR = " · "
@@ -52,7 +55,8 @@ data class TileContent(
                 DeviceFamily.THERMOSTAT -> thermostat(model)
                 else -> null to statusLine(model)
             }
-            return TileContent(value, status, maxLines, role)
+            val bar = model.rangeBar?.takeIf { model.family == DeviceFamily.SENSOR || model.family == DeviceFamily.THERMOSTAT }
+            return TileContent(value, status, maxLines, role, bar)
         }
 
         private fun roleOf(model: DeviceUiModel, offline: Boolean): TileRole = when {
