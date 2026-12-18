@@ -154,7 +154,6 @@ public class MainActivity extends AppCompatAssistActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mainState = new ViewModelProvider(this).get(MainStateViewModel.class);
-        skipTrackerAuth = savedInstanceState != null;
         permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
         // a command sent by the speech sheet changed a device: show it
         SpeechSheet.listen(getSupportFragmentManager(), this, this::refreshFragment);
@@ -717,6 +716,7 @@ public class MainActivity extends AppCompatAssistActivity {
             startAuthAndConfig();
             if (!fromSettings && mSharedPrefs.isStartupSecurityEnabled()) {
                 mainState.setAuthPending(true);
+                authPromptRequested = true;
                 biometricPrompt.authenticate(promptInfo);
             }
             drawNavigationMenu(null);
@@ -1575,7 +1575,6 @@ public class MainActivity extends AppCompatAssistActivity {
 
         // the system may have switched dark/light while the app was not running
         nl.hnogames.domoticz.widgets.WidgetNightSync.onSystemUiMode(getApplicationContext());
-        skipTrackerAuth = false;
         setScreenAlwaysOn();
         setupAutoRefresh();
         if (localNetworkStartPending && !localNetworkLookupRunning && permissionManager.isIdle()) {
@@ -1635,18 +1634,30 @@ public class MainActivity extends AppCompatAssistActivity {
         super.onPause();
     }
 
-    /**
-     * True from onCreate of a recreated instance until it resumes: the lifecycle tracker would see the
-     * recreation as returning from the background. A pending auth is prompted by initScreen, an
-     * already passed auth must not be asked again.
-     */
-    private boolean skipTrackerAuth = false;
+    /** This instance already asked for the lock (initScreen): the lifecycle tracker must not ask again. */
+    private boolean authPromptRequested = false;
 
+    /**
+     * Leaving the foreground for real (not a rotation/recreate, and no other activity of the app
+     * took over) requires the lock again. The flag lives in the ViewModel, so it also holds when
+     * the activity is recreated while in the background.
+     */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!isChangingConfigurations() && !AppController.isAppInForeground()
+                && mSharedPrefs != null && mSharedPrefs.isStartupSecurityEnabled()) {
+            mainState.setAuthPending(true);
+            authPromptRequested = false;
+        }
+    }
+
+    /** Called by the lifecycle tracker on a return from the background: prompts only if the lock is needed. */
     public void authenticateUser() {
-        if (skipTrackerAuth)
+        if (!mainState.getAuthPending() || authPromptRequested)
             return;
         if (mSharedPrefs.isStartupSecurityEnabled()) {
-            mainState.setAuthPending(true);
+            authPromptRequested = true;
             biometricPrompt.authenticate(promptInfo);
         }
     }
