@@ -8,7 +8,7 @@ import androidx.appcompat.widget.Toolbar;
 
 
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
-import nl.hnogames.domoticz.fragments.Graph;
+import nl.hnogames.domoticz.ui.graph.GraphScreenFragment;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -43,10 +43,11 @@ public class GraphActivity extends AppCompatAssistActivity {
             toolbar = findViewById(R.id.toolbar);
             setSupportActionBar(toolbar);
 
-            Graph graph = new Graph();
             if (getSupportActionBar() != null)
                 getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportFragmentManager().beginTransaction().replace(R.id.main, graph).commit();
+            // the fragment manager restores the fragment itself after a rotation; replacing it again would drop its state
+            if (savedInstanceState == null)
+                getSupportFragmentManager().beginTransaction().replace(R.id.main, new GraphScreenFragment()).commit();
         } catch (Exception ex) {
             this.finish();
         }

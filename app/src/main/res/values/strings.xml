@@ -1130,6 +1130,13 @@
     <string name="graph_range_week">Week</string>
     <string name="graph_range_month">Month</string>
     <string name="graph_range_year">Year</string>
+    <string name="graph_range_hour">Hour</string>
+    <string name="graph_range_custom">Custom period</string>
+    <string name="graph_stat_min">Min</string>
+    <string name="graph_stat_max">Max</string>
+    <string name="graph_stat_avg">Avg</string>
+    <string name="graph_error">Could not load the graph</string>
+    <string name="graph_paused">Server not reachable, trying again later</string>
     <string name="detail_level">Level</string>
     <string name="detail_power">Power</string>
     <string name="detail_color">Color</string>
