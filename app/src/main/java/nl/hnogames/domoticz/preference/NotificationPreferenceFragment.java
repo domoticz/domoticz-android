@@ -74,6 +74,21 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
     }
 
     @Override
+    public void onCreate(@androidx.annotation.Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // results of the dialogs below, also one that was open over a rotation
+        PreferenceDialogRouter.listen(this);
+    }
+
+    @Override
+    public void onDisplayPreferenceDialog(@androidx.annotation.NonNull Preference preference) {
+        // Material 3 dialogs for the notification lists and the alarm timer; every other preference keeps the stock dialog
+        if (mSharedPrefs != null && PreferenceDialogRouter.show(this, preference, mSharedPrefs, null))
+            return;
+        super.onDisplayPreferenceDialog(preference);
+    }
+
+    @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         // Load the preferences from an XML resource
         addPreferencesFromResource(R.xml.notificationpreferences);

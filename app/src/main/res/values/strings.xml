@@ -726,6 +726,7 @@
     <string name="alarm">Alarm</string>
     <string name="alarmtimer_title">Alarm Timer</string>
     <string name="alarmtimer">Number of seconds to time the alarm</string>
+    <string name="alarm_timer_dialog_message">Seconds before the alarm stops by itself, 0 to 60. Enter 0 to let it keep going until you stop it.</string>
     <!-- Theme properties -->
     <string name="theme_default">Default</string>
     <string name="theme_daynight">Day/Night</string>

@@ -5,6 +5,7 @@ import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.dialog.ChoiceDialogFragment
 import nl.hnogames.domoticz.ui.dialog.NumberInputDialogFragment
 import nl.hnogames.domoticz.utils.SharedPrefUtil
@@ -19,8 +20,8 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil
  * A fragment calls [listen] in onCreate and [show] from onDisplayPreferenceDialog (falling back to super when it returns false).
  */
 object PreferenceDialogRouter {
-    private val CHOICE_KEYS = setOf("startup_nav", "displayLanguage", "show_nav_items")
-    private val NUMBER_KEYS = setOf(PrefBounds.KEY_AUTO_REFRESH, PrefBounds.KEY_TEMP_MIN, PrefBounds.KEY_TEMP_MAX)
+    private val CHOICE_KEYS = setOf("startup_nav", "displayLanguage", "show_nav_items", "suppressNotifications", "alarmNotifications")
+    private val NUMBER_KEYS = setOf(PrefBounds.KEY_AUTO_REFRESH, PrefBounds.KEY_TEMP_MIN, PrefBounds.KEY_TEMP_MAX, PrefBounds.KEY_ALARM_TIMER)
 
     /** Keys of the multi-select preferences that must keep at least one entry. */
     private val AT_LEAST_ONE = setOf("show_nav_items")
@@ -51,8 +52,10 @@ object PreferenceDialogRouter {
                 val sign = tempSign ?: "C"
                 val below = if (key == PrefBounds.KEY_TEMP_MIN) prefs.getTemperatureSetMax(sign) else null
                 val above = if (key == PrefBounds.KEY_TEMP_MAX) prefs.getTemperatureSetMin(sign) else null
+                // 0 stops nothing: say what it means, the summary does not
+                val message = if (key == PrefBounds.KEY_ALARM_TIMER) fragment.getString(R.string.alarm_timer_dialog_message) else pref.summary?.toString()
                 NumberInputDialogFragment.show(
-                    fm, key, title, pref.summary?.toString(), pref.title?.toString(), pref.text,
+                    fm, key, title, message, pref.title?.toString(), pref.text,
                     range.first, range.last, below, above, PrefBounds.reservedFor(key),
                 )
             }
