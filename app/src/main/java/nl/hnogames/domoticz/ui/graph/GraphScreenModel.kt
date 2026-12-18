@@ -21,9 +21,14 @@ class ChartEnv(val locale: Locale = Locale.getDefault(), val is24h: Boolean = tr
 /**
  * The state of the graph screen without Android: the store's answer to what is shown. The series of a key are mapped once
  * ([SeriesMapper], then [GraphUnits.fill]); the chips the user hid are kept over range changes; the window is kept for the
- * same key and starts fresh for another (or at the last hour for HOUR). Main thread only.
+ * same key and range and starts fresh for another (or at the last hour for HOUR). Main thread only.
  */
-class GraphScreenModel(private val sensor: String, private val tempSign: String?, var env: ChartEnv = ChartEnv()) {
+class GraphScreenModel(
+    private val sensor: String,
+    private val tempSign: String?,
+    var env: ChartEnv = ChartEnv(),
+    private val windSign: String? = null
+) {
     private class Mapped(val ready: GraphState.Ready, val deviceVersion: Int, val series: List<ChartSeries>)
 
     private val memo = object : LinkedHashMap<GraphKey, Mapped>(8, 0.75f, true) {
@@ -94,19 +99,26 @@ class GraphScreenModel(private val sensor: String, private val tempSign: String?
     }
 
     /** The screen state for [state] of [key] shown as [screen]; [pauseLeftMs] is the wait of a paused server. */
-    fun update(key: GraphKey, screen: ScreenRange, state: GraphState, pauseLeftMs: Long = 0L): GraphScreenState = when (state) {
-        GraphState.Loading -> GraphScreenState.Loading
-        GraphState.Empty -> GraphScreenState.Empty
-        GraphState.Error -> GraphScreenState.Error(false, 0L)
-        GraphState.Paused -> GraphScreenState.Error(true, pauseLeftMs)
-        is GraphState.Ready -> ready(key, screen, state)
+    fun update(key: GraphKey, screen: ScreenRange, state: GraphState, pauseLeftMs: Long = 0L): GraphScreenState {
+        // another key or range, in whatever state it is shown, drops the window: coming back later starts fresh, never at a stale zoom
+        if (windowKey != key to screen) {
+            windowKey = key to screen
+            viewport = null
+        }
+        return when (state) {
+            GraphState.Loading -> GraphScreenState.Loading
+            GraphState.Empty -> GraphScreenState.Empty
+            GraphState.Error -> GraphScreenState.Error(false, 0L)
+            GraphState.Paused -> GraphScreenState.Error(true, pauseLeftMs)
+            is GraphState.Ready -> ready(key, screen, state)
+        }
     }
 
     private fun ready(key: GraphKey, screen: ScreenRange, state: GraphState.Ready): GraphScreenState {
         val mapped = memo[key]?.takeIf { it.ready === state && it.deviceVersion == deviceVersion }
             ?: Mapped(
                 state, deviceVersion,
-                GraphUnits.fill(SeriesMapper.map(state.rows, key.sensor, key.range, tempSign), sensor, deviceJson)
+                GraphUnits.fill(SeriesMapper.map(state.rows, key.sensor, key.range, tempSign), sensor, deviceJson, windSign)
             ).also { memo[key] = it }
         val series = mapped.series
         if (series.none { it.size >= 2 }) return GraphScreenState.Empty
@@ -116,10 +128,8 @@ class GraphScreenModel(private val sensor: String, private val tempSign: String?
         visible = vis
         val start = series.minOf { it.t[0] }
         val end = series.maxOf { it.t[it.size - 1] }
-        val same = windowKey == key to screen
         val old = viewport
-        val vp = if (same && old != null) old.withData(start, end) else screen.initialViewport(start, end)
-        windowKey = key to screen
+        val vp = if (old != null) old.withData(start, end) else screen.initialViewport(start, end)
         viewport = vp
         // the bands and the assignment depend on what is visible, so the state is built once to read its assignment
         val base = ChartState(series, vis, vp, null, null, emptyList(), env.locale, env.is24h, env.formatters)

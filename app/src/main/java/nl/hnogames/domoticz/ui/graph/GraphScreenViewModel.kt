@@ -28,15 +28,16 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import java.util.ArrayList
 
-/** The extras of GraphActivity: device [idx], the [range] name (day, week, ...), the sensor [type], and optionally the user [ranges] (a flat RangeBars array) with their [rangesKey]. */
-data class GraphArgs(val idx: Int, val range: String, val type: String, val ranges: String?, val rangesKey: String?) {
+/** The extras of GraphActivity: device [idx], the [range] name (day, week, ...), the sensor [type], and optionally the user [ranges] (a flat RangeBars array) with their [rangesKey] and the device [title]. */
+data class GraphArgs(val idx: Int, val range: String, val type: String, val ranges: String?, val rangesKey: String?, val title: String? = null) {
     companion object {
         fun from(extras: Bundle?) = GraphArgs(
             extras?.getInt("IDX") ?: 0,
             extras?.getString("RANGE") ?: "day",
             extras?.getString("TYPE") ?: "temp",
             extras?.getString("RANGES"),
-            extras?.getString("RANGES_KEY")
+            extras?.getString("RANGES_KEY"),
+            extras?.getString("TITLE")
         )
     }
 }
@@ -44,8 +45,8 @@ data class GraphArgs(val idx: Int, val range: String, val type: String, val rang
 /** What the screen draws: the ranges offered, the one [selected] ([ScreenRange.CUSTOM] with its [custom] text), and the [content]. */
 class GraphFrame(val selected: ScreenRange, val available: List<ScreenRange>, val custom: String?, val content: GraphScreenState)
 
-/** The numbers under the chart: [stats] of the first drawn series in the window, in its [unit]. */
-class GraphStatsUi(val stats: SeriesStats?, val unit: String)
+/** The numbers under the chart: [stats] of the first drawn series ([seriesId]) in the window, in its [unit]. */
+class GraphStatsUi(val stats: SeriesStats?, val unit: String, val seriesId: String = "")
 
 /**
  * The graph screen: the [GraphStore] (fetching and failure policy), the [GraphScreenModel] and the window of the chart. Scoped
@@ -109,7 +110,7 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
         this.args = args
         available = ScreenRange.available(args.type)
         screen = ScreenRange.resolve(args.range, args.type)
-        val m = GraphScreenModel(args.type, tempSign(), env)
+        val m = GraphScreenModel(args.type, tempSign(), env, windSign())
         model = m
         m.threshold = thresholds.read(serverKey(), args.idx)
         if (!args.ranges.isNullOrEmpty()) {
@@ -218,7 +219,8 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
     }
 
     private fun postStats(m: GraphScreenModel, ready: GraphScreenState.Ready, vp: Viewport) {
-        _stats.value = GraphStatsUi(m.stats(ready, vp), ready.state.drawn.firstOrNull()?.unit.orEmpty())
+        val first = ready.state.drawn.firstOrNull()
+        _stats.value = GraphStatsUi(m.stats(ready, vp), first?.unit.orEmpty(), first?.id.orEmpty())
     }
 
     private fun serverKey(): String =
@@ -226,6 +228,12 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
 
     private fun tempSign(): String? =
         runCatching { StaticHelper.getServerUtil(app).activeServer.getConfigInfo(app)?.tempSign }.getOrNull()
+
+    private fun windSign(): String? =
+        runCatching { StaticHelper.getServerUtil(app).activeServer.getConfigInfo(app)?.windSign }.getOrNull()
+
+    /** The device title of the screen (the TITLE extra), null when none. */
+    val title: String? get() = args?.title?.takeIf { it.isNotBlank() }
 
     override fun onCleared() {
         cleared = true

@@ -5,5 +5,5 @@
     <size
         android:width="12dp"
         android:height="12dp" />
-    <solid android:color="@android:color/white" />
+    <solid android:color="?attr/colorOnSurface" />
 </shape>

@@ -8,4 +8,12 @@
         android:orderInCategory="100"
         android:title="@string/set_threshold"
         app:showAsAction="ifRoom" />
+
+    <!-- shown only while a threshold is set -->
+    <item
+        android:id="@+id/action_graph_threshold_clear"
+        android:orderInCategory="101"
+        android:title="@string/clear_threshold"
+        android:visible="false"
+        app:showAsAction="never" />
 </menu>

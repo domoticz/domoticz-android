@@ -55,4 +55,14 @@ class GraphUnitsTest {
         assertEquals("°C", mixed[0].unit)
         assertEquals("kWh", mixed[1].unit)
     }
+
+    @Test
+    fun windSpeedUnit() {
+        assertEquals("km/h", units(GraphUnits.fill(listOf(s("speed")), "wind", null, "km/h"))["speed"])
+        assertEquals("m/s", units(GraphUnits.fill(listOf(s("speed")), "wind", null, ""))["speed"])
+        assertEquals("m/s", units(GraphUnits.fill(listOf(s("speed")), "wind", JSONObject(), null))["speed"])
+        // a unit the mapper or the device tells wins; another sensor gets no wind unit
+        assertEquals("kn", units(GraphUnits.fill(listOf(s("speed", "kn")), "wind", null, "km/h"))["speed"])
+        assertEquals("", units(GraphUnits.fill(listOf(s("speed")), "temp", null, "km/h"))["speed"])
+    }
 }

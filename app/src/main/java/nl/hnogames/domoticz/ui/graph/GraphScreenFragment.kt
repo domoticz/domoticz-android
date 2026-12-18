@@ -9,6 +9,9 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
+import android.text.format.DateFormat
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.os.ConfigurationCompat
 import androidx.core.util.Pair
 import androidx.core.view.MenuProvider
@@ -27,6 +30,7 @@ import nl.hnogames.domoticz.ui.device.detail.CustomRange
 import nl.hnogames.domoticz.ui.device.detail.GraphMath
 import nl.hnogames.domoticz.ui.dialog.DialogFactory
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.function.Consumer
 import java.util.function.Predicate
 
@@ -46,10 +50,12 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
     private lateinit var errorText: TextView
     private lateinit var retry: MaterialButton
     private lateinit var statsRow: View
+    private lateinit var statsSeries: TextView
     private lateinit var legend: ChipGroup
     private lateinit var legendScroll: View
     private var updatingRanges = false
     private var lastFrame: GraphFrame? = null
+    private var thresholdDialog: AlertDialog? = null
 
     private val buttons = listOf(
         ScreenRange.HOUR to R.id.graph_range_hour,
@@ -72,6 +78,7 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
         errorText = view.findViewById(R.id.graph_error)
         retry = view.findViewById(R.id.graph_retry)
         statsRow = view.findViewById(R.id.graph_stats)
+        statsSeries = view.findViewById(R.id.graph_stats_series)
         legend = view.findViewById(R.id.graph_legend)
         legendScroll = view.findViewById(R.id.graph_legend_scroll)
 
@@ -90,9 +97,16 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
         activity.addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) = menuInflater.inflate(R.menu.menu_graph_screen, menu)
 
+            override fun onPrepareMenu(menu: Menu) {
+                menu.findItem(R.id.action_graph_threshold_clear)?.isVisible = vm.threshold != null
+            }
+
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                if (menuItem.itemId != R.id.action_graph_threshold) return false
-                askThreshold()
+                when (menuItem.itemId) {
+                    R.id.action_graph_threshold -> askThreshold()
+                    R.id.action_graph_threshold_clear -> setThreshold(null)
+                    else -> return false
+                }
                 return true
             }
         }, viewLifecycleOwner, Lifecycle.State.RESUMED)
@@ -149,7 +163,7 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             }
         }
         val palette = ChartPalette.from(context)
-        val texts = AndroidSummaryTexts(context)
+        val texts = AndroidSummaryTexts(context, GraphLabels.names(state.series, vm.title))
         for (i in ids.indices) {
             val chip = legend.getChildAt(i) as Chip
             val s = state.series[i]
@@ -186,11 +200,17 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
         }
     }
 
-    /** The threshold dialog: a signed decimal, the current value filled in; empty clears. */
+    private fun setThreshold(value: Double?) {
+        vm.setThreshold(value)
+        activity?.invalidateMenu() // the Clear item follows whether a threshold is set
+    }
+
+    /** The threshold dialog: a signed decimal, the current value filled in; empty clears. Dismissed with the view, so no window leaks. */
     private fun askThreshold() {
+        thresholdDialog?.dismiss()
         val context = requireContext()
         val locale = ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: java.util.Locale.getDefault()
-        DialogFactory.input(
+        thresholdDialog = DialogFactory.input(
             context,
             context.getString(R.string.set_threshold),
             null,
@@ -200,8 +220,8 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             context.getString(R.string.cancel),
             Consumer { text ->
                 when (val p = ThresholdStore.parse(text, locale)) {
-                    ThresholdStore.Parsed.Cleared -> vm.setThreshold(null)
-                    is ThresholdStore.Parsed.Value -> vm.setThreshold(p.v)
+                    ThresholdStore.Parsed.Cleared -> setThreshold(null)
+                    is ThresholdStore.Parsed.Value -> setThreshold(p.v)
                     ThresholdStore.Parsed.Invalid -> {}
                 }
             },
@@ -215,11 +235,29 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
         try {
             for ((r, id) in buttons) ranges.findViewById<View>(id).visibility = if (r in frame.available) View.VISIBLE else View.GONE
             val chosen = buttons.firstOrNull { it.first == frame.selected }?.second
+            // clearChecked works with selectionRequired (checked in the Material 1.14 bytecode: it sets the checked ids directly)
             if (chosen != null) ranges.check(chosen) else ranges.clearChecked()
             custom.isChecked = frame.selected == ScreenRange.CUSTOM
+            showCustom(frame)
         } finally {
             updatingRanges = false
         }
+    }
+
+    /** The custom button shows the chosen period as a short, locale aware date range; a tooltip and the description say it too. */
+    private fun showCustom(frame: GraphFrame) {
+        val context = requireContext()
+        val period = if (frame.selected == ScreenRange.CUSTOM) GraphLabels.period(frame.custom, dateFormat(context)) else null
+        custom.text = period.orEmpty()
+        custom.iconPadding = if (period == null) 0 else (8 * resources.displayMetrics.density).toInt()
+        custom.contentDescription = if (period == null) getString(R.string.graph_range_custom) else getString(R.string.graph_range_custom_value, period)
+        TooltipCompat.setTooltipText(custom, custom.contentDescription)
+    }
+
+    private fun dateFormat(context: android.content.Context): (java.time.LocalDate) -> String {
+        val locale = ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: java.util.Locale.getDefault()
+        val f = runCatching { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "yMMMd"), locale) }.getOrNull()
+        return { d -> runCatching { f?.format(d) }.getOrNull() ?: d.toString() }
     }
 
     private fun renderStats(ui: GraphStatsUi) {
@@ -228,6 +266,9 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             statsRow.visibility = View.GONE
             return
         }
+        val ready = lastFrame?.content as GraphScreenState.Ready
+        val name = AndroidSummaryTexts(requireContext(), GraphLabels.names(ready.state.series, vm.title)).seriesName(ui.seriesId)
+        statsSeries.text = if (ui.unit.isEmpty()) name else getString(R.string.graph_stats_series, name, ui.unit)
         fun label(v: Double) = GraphMath.valueLabel(v.toFloat(), ui.unit)
         requireView().findViewById<TextView>(R.id.graph_stat_min).text = label(s.min)
         requireView().findViewById<TextView>(R.id.graph_stat_max).text = label(s.max)
@@ -243,6 +284,8 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
 
     override fun onDestroyView() {
         chart.onViewportChangeListener = null
+        thresholdDialog?.dismiss()
+        thresholdDialog = null
         super.onDestroyView()
     }
 }
