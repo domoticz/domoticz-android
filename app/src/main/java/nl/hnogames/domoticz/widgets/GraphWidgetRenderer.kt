@@ -40,9 +40,12 @@ object GraphWidgetRenderer {
 
     /** What the layout takes besides the chart: its padding on both sides, the title line and the gap under it. */
     private const val PAD_DP = 16f
-    private const val TITLE_DP = 22f
+    private const val TITLE_DP = 28f
 
     /** The sizes tried, each smaller than the one before, when the launcher refuses a bitmap. */
+    /** Axis labels: the size of the small status text of the other widgets' extra line. */
+    private const val AXIS_SP = 11f
+
     private val SCALES = floatArrayOf(1f, 0.7f, 0.5f, 0.3f)
 
     /**
@@ -149,7 +152,10 @@ object GraphWidgetRenderer {
             dp.width - PAD_DP, dp.height - PAD_DP - TITLE_DP, metrics.density, metrics.widthPixels, metrics.heightPixels, scale
         ) ?: return null
         val rtl = TextUtilsCompat.getLayoutDirectionFromLocale(locale) == ViewCompat.LAYOUT_DIRECTION_RTL
-        val bitmap = ChartRenderer.render(metrics, chartPalette, chart, px.width, px.height, rtl)
+        val bitmap = ChartRenderer.render(
+            metrics, chartPalette, chart, px.width, px.height, rtl,
+            AXIS_SP, RenderBudget.textScale(px.width, (dp.width - PAD_DP) * metrics.density)
+        )
 
         val views = RemoteViews(context.packageName, R.layout.widget_graph)
         // the same colour as the bitmap's background, so the chart has no visible edge

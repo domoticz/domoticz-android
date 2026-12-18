@@ -32,7 +32,7 @@
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:textColor="@color/widget_on_surface"
-            android:textSize="12sp" />
+            android:textSize="16sp" />
 
         <ImageView
             android:id="@+id/widget_graph"

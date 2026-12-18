@@ -24,7 +24,7 @@ class AxisMetrics(val primaryLabelW: Float?, val secondaryLabelW: Float?, val va
  *
  * The order of use: [axisMetrics] (or [layout], which calls it) gives the label sizes for [ChartLayout.compute]; then [draw].
  */
-class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) {
+class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette, private val textSp: Float = DEFAULT_TEXT_SP, private val textScale: Float = 1f) {
     /** The colours; a new palette drops the built paths (they hold the colours). */
     var palette: ChartPalette = palette
         set(value) {
@@ -91,7 +91,7 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
     }
 
     private fun applyTextSize() {
-        textPaint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, metrics)
+        textPaint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, textSp, metrics) * textScale
         textPaint.getFontMetrics(fm)
         valueLabelH = fm.descent - fm.ascent
         timeLabelH = valueLabelH
@@ -353,19 +353,24 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
         /** The longest side of a rendered bitmap, in pixels. */
         const val MAX_RENDER_SIDE = 2048
 
+        /** The size of the axis and time labels, in sp. */
+        const val DEFAULT_TEXT_SP = 11f
+
         /**
          * [state] drawn to a new bitmap of [width] x [height] pixels on the surface colour, for sharing and the widget, by a fresh
          * renderer (so a view's cached state is not touched). A longer side over [MAX_RENDER_SIDE] scales the whole picture down
          * proportionally. The caller owns the returned [Bitmap] and must recycle it.
          */
         @JvmStatic
-        fun render(metrics: DisplayMetrics, palette: ChartPalette, state: ChartState, width: Int, height: Int, rtl: Boolean = false): Bitmap {
+        fun render(metrics: DisplayMetrics, palette: ChartPalette, state: ChartState, width: Int, height: Int, rtl: Boolean = false,
+            textSp: Float = DEFAULT_TEXT_SP, textScale: Float = 1f
+        ): Bitmap {
             val w = width.coerceAtLeast(1)
             val h = height.coerceAtLeast(1)
             val scale = if (maxOf(w, h) > MAX_RENDER_SIDE) MAX_RENDER_SIDE.toFloat() / maxOf(w, h) else 1f
             val bw = if (scale < 1f) (w * scale).toInt().coerceAtLeast(1) else w
             val bh = if (scale < 1f) (h * scale).toInt().coerceAtLeast(1) else h
-            val renderer = ChartRenderer(metrics, palette)
+            val renderer = ChartRenderer(metrics, palette, textSp, textScale)
             val bmp = createBitmap(bw, bh)
             val canvas = Canvas(bmp)
             canvas.drawColor(palette.surface)

@@ -23,7 +23,7 @@
             android:maxLines="1"
             android:text="@string/widget_graph_preview_title"
             android:textColor="@color/widget_on_surface"
-            android:textSize="14sp" />
+            android:textSize="16sp" />
 
         <ImageView
             android:layout_width="match_parent"

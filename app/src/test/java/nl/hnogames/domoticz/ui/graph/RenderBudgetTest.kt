@@ -15,6 +15,20 @@ class RenderBudgetTest {
         assertEquals(220, s.height)
     }
 
+    @Test fun textScaleKeepsTextSizeAfterRetryDownscale() {
+        val view = (250f - 16f) * 2f
+        for (scale in floatArrayOf(1f, 0.7f, 0.5f, 0.3f)) {
+            val s = RenderBudget.size(250f - 16f, 110f, 2f, 1080, 2400, scale)!!
+            val k = RenderBudget.textScale(s.width, view)
+            // text px in the bitmap times the view/bitmap stretch = the text px at full size
+            assertEquals(11f * 2f * 1.3f, 11f * 2f * 1.3f * k * (view / s.width), 1e-3f)
+        }
+        assertEquals(1f, RenderBudget.textScale(468, 468f), 0f)
+        assertEquals(0.5f, RenderBudget.textScale(234, 468f), 1e-6f)
+        assertEquals(1f, RenderBudget.textScale(0, 468f), 0f)
+        assertEquals(1f, RenderBudget.textScale(100, Float.NaN), 0f)
+    }
+
     @Test fun invalidSizesGiveNull() {
         assertNull(RenderBudget.size(0f, 100f, 2f))
         assertNull(RenderBudget.size(100f, -1f, 2f))

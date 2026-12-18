@@ -18,6 +18,18 @@ object RenderBudget {
     class Size(val width: Int, val height: Int)
 
     /**
+     * The factor for the text sizes of a chart bitmap that is [bitmapPx] wide and shown [viewPx] wide (the bitmap is stretched or
+     * shrunk to the view, aspect kept): text drawn at this factor of its sp size is as large on screen as the sp text of a
+     * TextView. 1 for a bitmap drawn at the view's size, below 1 for a smaller retry that the view scales up. Not positive or
+     * not finite input gives 1.
+     */
+    @JvmStatic
+    fun textScale(bitmapPx: Int, viewPx: Float): Float {
+        if (bitmapPx <= 0 || !(viewPx > 0f) || !viewPx.isFinite()) return 1f
+        return bitmapPx / viewPx
+    }
+
+    /**
      * The size of a [widthDp] by [heightDp] widget at [density]; null for a size that is not positive or not finite. [screenWidthPx] and
      * [screenHeightPx] bound each side by the longer screen side (0 for unknown). [scale] below 1 is a retry after the first
      * size was refused: the result is that much smaller again, still within every limit.
