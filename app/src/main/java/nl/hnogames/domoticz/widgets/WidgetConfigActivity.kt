@@ -28,6 +28,8 @@ import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.theme.ThemeManager
 import nl.hnogames.domoticz.ui.PasswordDialog
 import nl.hnogames.domoticz.ui.dialog.DevicePickerFilter
+import nl.hnogames.domoticz.ui.dialog.DialogFactory
+import nl.hnogames.domoticz.ui.device.detail.GraphRange
 import nl.hnogames.domoticz.ui.dialog.DevicePickerRow
 import nl.hnogames.domoticz.utils.InsetsUtil
 import nl.hnogames.domoticz.utils.SharedPrefUtil
@@ -47,6 +49,11 @@ import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver
 class WidgetConfigActivity : AppCompatActivity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var existing: WidgetEntity? = null
+
+    /** Set up for the graph widget provider: sensors with a graph and a range, no passcode. */
+    private var graphMode = false
+    private var range = GraphRange.DAY
+    private lateinit var rangeButton: MaterialButton
 
     private lateinit var progress: LinearProgressIndicator
     private lateinit var upsell: View
@@ -94,6 +101,9 @@ class WidgetConfigActivity : AppCompatActivity() {
             return
         }
 
+        graphMode = WidgetConfigModel.isGraphProvider(
+            AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className
+        )
         findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { finish() }
         progress = findViewById(R.id.progress_bar)
         upsell = findViewById(R.id.upsell_group)
@@ -106,6 +116,13 @@ class WidgetConfigActivity : AppCompatActivity() {
         stateText = findViewById(R.id.state_text)
         retry = findViewById(R.id.btn_retry)
         save = findViewById(R.id.btn_save)
+        rangeButton = findViewById(R.id.btn_range)
+        if (graphMode) {
+            findViewById<TextView>(R.id.subtitle).setText(R.string.widget_config_graph_subtitle)
+            rangeButton.visibility = View.VISIBLE
+            rangeButton.setOnClickListener { chooseRange() }
+            updateRangeButton()
+        }
 
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = adapter
@@ -141,7 +158,12 @@ class WidgetConfigActivity : AppCompatActivity() {
             }
             WidgetStore.postMain {
                 if (isFinishing || isDestroyed) return@postMain
-                existing = row
+                // a row of the other kind is a leftover of a reused id: it must not preselect anything
+                existing = row?.takeIf { WidgetKind.isGraph(it.kind) == graphMode }
+                if (graphMode) {
+                    existing?.let { r -> GraphWidgetSpec.parse(r.customValue)?.let { range = it.range } }
+                    updateRangeButton()
+                }
                 checkPremium()
             }
         }
@@ -228,7 +250,8 @@ class WidgetConfigActivity : AppCompatActivity() {
         var devices: List<DevicesInfo>? = null
         var scenes: List<SceneInfo>? = null
         var devicesDone = false
-        var scenesDone = false
+        // a graph widget shows no scenes: do not ask for them
+        var scenesDone = graphMode
         fun finishLoad() {
             if (generation != loadGeneration || !devicesDone || !scenesDone) return
             if (isFinishing || isDestroyed) return
@@ -238,11 +261,11 @@ class WidgetConfigActivity : AppCompatActivity() {
                 showState(getString(R.string.widget_config_load_failed, name), true)
                 return
             }
-            if (scenes == null) Toast.makeText(this, R.string.widget_config_scenes_failed, Toast.LENGTH_SHORT).show()
+            if (!graphMode && scenes == null) Toast.makeText(this, R.string.widget_config_scenes_failed, Toast.LENGTH_SHORT).show()
             // The scene endpoint is the source of scenes; scene rows in the device list only stand in when it failed
             val built = d.map { ConfigItem.fromDevice(it) }.filter { scenes == null || !it.isScene } +
                 (scenes ?: emptyList()).map { ConfigItem.fromScene(it) }
-            show(built, target)
+            show(WidgetConfigModel.listFor(built, graphMode), target)
         }
 
         domoticz.getDevices(object : DevicesReceiver {
@@ -260,7 +283,7 @@ class WidgetConfigActivity : AppCompatActivity() {
                 finishLoad()
             }
         }, 0, null)
-        domoticz.getScenes(object : ScenesReceiver {
+        if (!graphMode) domoticz.getScenes(object : ScenesReceiver {
             override fun onReceiveScenes(result: ArrayList<SceneInfo>?) {
                 scenes = result ?: ArrayList()
                 scenesDone = true
@@ -290,8 +313,9 @@ class WidgetConfigActivity : AppCompatActivity() {
             val pos = WidgetConfigModel.preselect(built, current.entityIdx, current.isScene)
             if (pos >= 0) {
                 selected = pos
-                password = current.password?.takeIf { built[pos].isProtected && it.isNotEmpty() }
+                password = current.password?.takeIf { !graphMode && built[pos].isProtected && it.isNotEmpty() }
                 save.isEnabled = true
+                updateRangeButton()
             }
         }
         applyFilter()
@@ -323,7 +347,8 @@ class WidgetConfigActivity : AppCompatActivity() {
         val item = DevicePickerFilter.resolve(shown, position, items) ?: return
         val pos = shown[position].pos
         val target = server
-        if (!item.isProtected) {
+        // a sensor graph is read-only: no passcode, whatever the device is protected with
+        if (graphMode || !item.isProtected) {
             choose(pos, null)
             return
         }
@@ -352,33 +377,71 @@ class WidgetConfigActivity : AppCompatActivity() {
         selected = pos
         password = pass
         save.isEnabled = true
+        updateRangeButton()
         adapter.notifyDataSetChanged()
+    }
+
+    /** The range as far as the picked sensor has it (a week only exists for counters and rain), on the button; enabled once a sensor is picked. */
+    private fun updateRangeButton() {
+        if (!graphMode) return
+        val item = items.getOrNull(selected)
+        range = WidgetConfigModel.graphRange(item, range)
+        rangeButton.text = getString(R.string.widget_config_graph_range, rangeLabel(range))
+        rangeButton.isEnabled = item != null
+    }
+
+    private fun rangeLabel(r: GraphRange): String = getString(
+        when (r) {
+            GraphRange.DAY -> R.string.graph_range_day
+            GraphRange.WEEK -> R.string.graph_range_week
+            GraphRange.MONTH -> R.string.graph_range_month
+            GraphRange.YEAR -> R.string.graph_range_year
+        }
+    )
+
+    private fun chooseRange() {
+        val ranges = WidgetConfigModel.graphRanges(items.getOrNull(selected))
+        if (ranges.isEmpty()) return
+        DialogFactory.singleChoiceImmediate(
+            this, getString(R.string.widget_config_graph_range_title), ranges.map { rangeLabel(it) }, ranges.indexOf(range)
+        ) { which ->
+            ranges.getOrNull(which)?.let { range = it }
+            updateRangeButton()
+        }
     }
 
     private fun saveConfiguration() {
         val item = items.getOrNull(selected)
         val target = server
         if (item == null || target == null) {
-            Toast.makeText(this, R.string.widget_config_pick_first, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, if (graphMode) R.string.widget_config_graph_pick_first else R.string.widget_config_pick_first, Toast.LENGTH_SHORT).show()
             return
         }
-        val pick = WidgetConfigModel.select(item, target, password)
-        // Never log the passcode
-        Log.d(TAG, "Saving widget $widgetId: ${pick.entityName} (idx ${pick.entityIdx}, scene ${pick.isScene}) on ${pick.serverName}")
-
         val now = System.currentTimeMillis()
         val previous = existing
-        val entity = WidgetEntity(
-            widgetId, pick.entityIdx, pick.entityName, pick.entityType, pick.isScene,
-            previous?.layoutStyle ?: "auto", previous?.themeStyle ?: "auto", now, pick.password,
-            WidgetConfigModel.keptCustomValue(previous, pick)
-        )
-        entity.serverId = pick.serverId
-        entity.serverName = pick.serverName
-        if (pick.cacheJson != null) {
-            // the picked row seeds the widget until the first refresh
-            entity.cacheJson = pick.cacheJson
-            entity.cachedAt = now
+        val entity: WidgetEntity
+        if (graphMode) {
+            entity = WidgetConfigModel.graphEntity(widgetId, item, target, range, now, previous) ?: run {
+                Toast.makeText(this, R.string.widget_config_save_failed, Toast.LENGTH_LONG).show()
+                return
+            }
+            Log.d(TAG, "Saving graph widget $widgetId: ${entity.entityName} (idx ${entity.entityIdx}) on ${entity.serverName}")
+        } else {
+            val pick = WidgetConfigModel.select(item, target, password)
+            // Never log the passcode
+            Log.d(TAG, "Saving widget $widgetId: ${pick.entityName} (idx ${pick.entityIdx}, scene ${pick.isScene}) on ${pick.serverName}")
+            entity = WidgetEntity(
+                widgetId, pick.entityIdx, pick.entityName, pick.entityType, pick.isScene,
+                previous?.layoutStyle ?: "auto", previous?.themeStyle ?: "auto", now, pick.password,
+                WidgetConfigModel.keptCustomValue(previous, pick)
+            )
+            entity.serverId = pick.serverId
+            entity.serverName = pick.serverName
+            if (pick.cacheJson != null) {
+                // the picked row seeds the widget until the first refresh
+                entity.cacheJson = pick.cacheJson
+                entity.cachedAt = now
+            }
         }
         val id = widgetId
         // One save at a time: a second tap must not queue another write
@@ -393,7 +456,8 @@ class WidgetConfigActivity : AppCompatActivity() {
             }
             // wrapped so setResult and finish always run, even if the update kick-off fails
             try {
-                AppWidgetManager.getInstance(this)?.let { DomoticzWidget.updateAppWidget(this, it, id) }
+                if (graphMode) WidgetRefresher.refresh(this, intArrayOf(id), null)
+                else AppWidgetManager.getInstance(this)?.let { DomoticzWidget.updateAppWidget(this, it, id) }
                 WidgetUpdateHelper.requestImmediateReload(applicationContext)
             } catch (e: Exception) {
                 Log.e(TAG, "Error triggering widget update after save (widget will refresh on next cycle)", e)

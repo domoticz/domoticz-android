@@ -292,6 +292,10 @@
     <string name="widget_cd_toggle_named">Toggle %1$s</string>
     <string name="widget_cd_stop_named">Stop %1$s</string>
     <string name="widget_config_server">Server</string>
+    <string name="widget_config_graph_subtitle">Select a sensor to show as a graph</string>
+    <string name="widget_config_graph_range">Range: %1$s</string>
+    <string name="widget_config_graph_range_title">Graph range</string>
+    <string name="widget_config_graph_pick_first">Select a sensor first</string>
     <string name="widget_config_pick_first">Select a device or scene first</string>
     <string name="widget_config_save_failed">Could not save the widget. Try again.</string>
     <string name="widget_config_load_failed">Couldn\'t load devices from %1$s</string>

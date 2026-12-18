@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.widgets
 
 import nl.hnogames.domoticz.ui.device.DeviceFixtures
+import nl.hnogames.domoticz.ui.device.detail.GraphRange
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -172,5 +173,67 @@ class WidgetConfigModelTest {
             val shown = WidgetContent.iconRes(WidgetCache.sceneToDevice(scene))
             assertEquals(type, shown, item.icon!!.forState(item.iconOn))
         }
+    }
+
+    private fun sensor(idx: Int, key: String?, json: String = "{\"Usage\":\"5 Watt\"}") =
+        ConfigItem(idx, "Sensor $idx", "Temp", false, false, json, sparkSensor = key)
+
+    @Test
+    fun graphProviderIsRecognisedByClassName() {
+        assertTrue(WidgetConfigModel.isGraphProvider(WidgetIds.GRAPH_PROVIDER))
+        assertFalse(WidgetConfigModel.isGraphProvider("nl.hnogames.domoticz.widgets.DomoticzWidget"))
+        assertFalse(WidgetConfigModel.isGraphProvider(null))
+    }
+
+    @Test
+    fun graphListKeepsOnlySensorsWithAGraph() {
+        val all = listOf(item(1), item(2, scene = true, type = "Scene"), sensor(3, "temp"), sensor(4, null), sensor(5, "counter"))
+        assertEquals(listOf(3, 5), WidgetConfigModel.listFor(all, true).map { it.idx })
+        assertEquals(all, WidgetConfigModel.listFor(all, false))
+    }
+
+    @Test
+    fun graphRangesFollowTheSensor() {
+        assertEquals(listOf(GraphRange.DAY, GraphRange.MONTH), WidgetConfigModel.graphRanges(sensor(1, "temp")))
+        assertEquals(listOf(GraphRange.DAY, GraphRange.WEEK, GraphRange.MONTH), WidgetConfigModel.graphRanges(sensor(1, "counter")))
+        assertEquals(GraphRange.WEEK, WidgetConfigModel.graphRange(sensor(1, "counter"), GraphRange.WEEK))
+        assertEquals(GraphRange.DAY, WidgetConfigModel.graphRange(sensor(1, "temp"), GraphRange.WEEK))
+        assertEquals(GraphRange.DAY, WidgetConfigModel.graphRange(sensor(1, "temp"), null))
+    }
+
+    @Test
+    fun graphEntityIsPinnedKindGraphWithSpecAndNoPasscode() {
+        val e = WidgetConfigModel.graphEntity(9, sensor(3, "counter"), office, GraphRange.WEEK, 1000L, null)!!
+        assertEquals(9, e.widgetId)
+        assertEquals(3, e.entityIdx)
+        assertEquals(WidgetKind.GRAPH, e.kind)
+        assertEquals("id-office", e.serverId)
+        assertEquals("Office", e.serverName)
+        assertNull(e.password)
+        assertNull(e.cacheJson)
+        val spec = GraphWidgetSpec.parse(e.customValue)!!
+        assertEquals("counter", spec.sensor)
+        assertEquals(GraphRange.WEEK, spec.range)
+        assertEquals(spec, GraphWidgetSpec.of("counter", GraphRange.WEEK, GraphWidgetSpec.unitHints("{\"Usage\":\"5 Watt\"}")))
+    }
+
+    @Test
+    fun graphEntityRefusesScenesAndItemsWithoutAGraph() {
+        assertNull(WidgetConfigModel.graphEntity(1, item(1, scene = true, type = "Scene"), home, GraphRange.DAY, 0L, null))
+        assertNull(WidgetConfigModel.graphEntity(1, sensor(2, null), home, GraphRange.DAY, 0L, null))
+    }
+
+    @Test
+    fun graphEntityFallsBackToDayWhenTheSensorLacksTheRange() {
+        val e = WidgetConfigModel.graphEntity(1, sensor(2, "temp"), home, GraphRange.WEEK, 0L, null)!!
+        assertEquals(GraphRange.DAY, GraphWidgetSpec.parse(e.customValue)!!.range)
+    }
+
+    @Test
+    fun reconfigurePreselectsTheSavedSensorAndRange() {
+        val items = WidgetConfigModel.listFor(listOf(item(1), sensor(3, "temp"), sensor(5, "counter")), true)
+        val saved = WidgetConfigModel.graphEntity(9, items[1], home, GraphRange.MONTH, 0L, null)!!
+        assertEquals(1, WidgetConfigModel.preselect(items, saved.entityIdx, saved.isScene))
+        assertEquals(GraphRange.MONTH, GraphWidgetSpec.parse(saved.customValue)!!.range)
     }
 }
