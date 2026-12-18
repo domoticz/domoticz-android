@@ -1116,6 +1116,8 @@
     <string name="detail_close">Close</string>
     <string name="detail_range_description">%1$s, range %2$s to %3$s</string>
     <string name="detail_range_description_no_value">Range %1$s to %2$s</string>
+    <string name="detail_range_edit">Edit colour ranges</string>
+    <string name="detail_range_add">Add colour ranges</string>
     <string name="detail_graph">History</string>
     <string name="detail_graph_open">Open full graph</string>
     <string name="detail_graph_error">Could not load the graph</string>

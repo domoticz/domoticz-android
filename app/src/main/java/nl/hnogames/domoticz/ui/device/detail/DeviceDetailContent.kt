@@ -14,7 +14,12 @@ import nl.hnogames.domoticz.R
  * only when the set of sections changes, so a state change of the device (a switch, a level) rebinds in place.
  * [send] reports what the user did. Main thread only.
  */
-class DeviceDetailContent(context: Context, private val onIntent: (DetailIntent) -> Unit) {
+class DeviceDetailContent(
+    context: Context,
+    /** The rights of the current user (null: unknown), asked on every render; they decide whether the colour ranges can be edited. */
+    private val rights: () -> Int? = { null },
+    private val onIntent: (DetailIntent) -> Unit
+) {
     val view: View = LayoutInflater.from(context).inflate(R.layout.sheet_device_detail, null, false)
 
     private val handle: View = view.findViewById(R.id.detail_handle)
@@ -99,7 +104,7 @@ class DeviceDetailContent(context: Context, private val onIntent: (DetailIntent)
     private fun show(state: DetailState.Show) {
         lastShow = state
         val model = state.model
-        val layout = DetailSections.of(model)
+        val layout = DetailSections.of(model, rights())
         loading.visibility = View.GONE
         scroll.visibility = View.VISIBLE
         ViewCompat.setAccessibilityPaneTitle(view, model.name)

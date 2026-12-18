@@ -14,6 +14,8 @@ import com.google.android.material.sidesheet.SideSheetDialog
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.KeySource
+import nl.hnogames.domoticz.ui.device.history.UserRights
+import nl.hnogames.domoticz.ui.device.range.RangeEditorSheet
 
 /**
  * The detail sheet of one device: a bottom sheet (half expanded, then draggable up) below 600dp window width, a side
@@ -34,11 +36,21 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
 
     private fun host(): DeviceDetailHost? = parentFragment as? DeviceDetailHost
 
+    /** What the user did in the sheet. The range editor opens on the page, beside this sheet; everything else goes to the page. */
+    private fun onIntent(intent: DetailIntent) {
+        val key = key() ?: return
+        if (intent == DetailIntent.EditRanges) {
+            parentFragment?.let { RangeEditorSheet.show(it, key.idx) }
+            return
+        }
+        host()?.onDetailIntent(key, intent)
+    }
+
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val context = requireContext()
-        val content = DeviceDetailContent(context) { intent -> key()?.let { k -> host()?.onDetailIntent(k, intent) } }
+        val content = DeviceDetailContent(context, { UserRights.current(activity, context) }) { intent -> onIntent(intent) }
         this.content = content
         // the graphs fetched so far live as long as the sheet does, also over a rotation
         content.setGraphStore(ViewModelProvider(this)[DetailGraphViewModel::class.java].store)

@@ -17,16 +17,12 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.tabs.TabLayout
-import nl.hnogames.domoticz.MainActivity
-import nl.hnogames.domoticz.PlanActivity
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.ui.device.KeySource
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 import nl.hnogames.domoticz.utils.ServerErrors
 import nl.hnogames.domoticz.utils.UsefulBits
-import nl.hnogames.domoticzapi.Domoticz
 
 /**
  * Bottom sheet with the log, timers and notifications of one device or scene: a tab for each, one list. A tab loads when it
@@ -79,7 +75,7 @@ class DeviceHistorySheet : BottomSheetDialogFragment() {
         subject = s
         val requested = requireArguments().getString(ARG_TAB)?.let { n -> HistoryTab.values().firstOrNull { it.name == n } } ?: s.tabs.first()
         model = ViewModelProvider(this)[DeviceHistoryViewModel::class.java]
-        model.start(s, requested, currentRights())
+        model.start(s, requested, UserRights.current(activity, requireContext()))
 
         val title = view.findViewById<TextView>(R.id.history_title)
         title.text = s.name
@@ -113,17 +109,6 @@ class DeviceHistorySheet : BottomSheetDialogFragment() {
         model.view.observe(viewLifecycleOwner) { render(view, adapter, it) }
         model.failures.observe(viewLifecycleOwner) { event -> event.take()?.let { showFailure(view, it) } }
     }
-
-    /** The rights of the current user as the dashboard pages find them (the config of the page's activity); null when unknown. */
-    private fun currentRights(): Int? = runCatching {
-        val config = when (val a = activity) {
-            is MainActivity -> a.config
-            is PlanActivity -> a.config
-            else -> null
-        }
-        val user = StaticHelper.getDomoticz(requireContext()).getUserCredentials(Domoticz.Authentication.USERNAME)
-        TimerTogglePolicy.rightsOf(config, user)
-    }.getOrNull()
 
     private fun showFailure(root: View, f: TimerFailure) {
         val ctx = requireContext()
