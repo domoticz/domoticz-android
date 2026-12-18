@@ -28,6 +28,12 @@ object DetailFixtures {
         val model = m.fromDevice(DeviceFixtures.sensor())
         return if (spark) model else model.copy(spark = null)
     }
+    fun rangeSensor() = m.fromDevice(
+        DeviceFixtures.sensor(data = "21.5 C", idx = 15) {
+            put("Temp", 21.5)
+            put("Color", """{"temp":[{"from":0,"to":20,"color":"#2196f3"},{"from":20,"to":40,"color":"#f44336"}]}""")
+        }
+    )
     fun textSensor() = m.fromDevice(DeviceFixtures.sensor(type = "General", subType = "Text", data = "hello", typeImg = "text"))
     fun binarySensor() = m.fromDevice(device(switchTypeVal = 4))
     fun thermostat(protected: Boolean = false, modes: Boolean = false) = m.fromDevice(
@@ -51,7 +57,7 @@ object DetailFixtures {
 
     /** Every family at least once. */
     fun all(): List<DeviceUiModel> = listOf(
-        toggle(), push(), dimmer(), colour(), blinds(), blindsPercent(), selector(), security(), evohomeController(), sensor(),
+        toggle(), push(), dimmer(), colour(), blinds(), blindsPercent(), selector(), security(), evohomeController(), sensor(), rangeSensor(),
         textSensor(), binarySensor(), thermostat(), thermostat(modes = true), evohomeZone(), thermostatMode(), scene(), group()
     )
 

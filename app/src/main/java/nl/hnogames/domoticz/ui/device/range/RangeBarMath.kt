@@ -88,6 +88,11 @@ object RangeBarMath {
         return out.sortedBy { it.fraction }
     }
 
+    /** The numbers at the left and right end of the track (the start and end side in LTR): min and max, swapped on a descending axis. */
+    @JvmStatic
+    fun endValues(layout: RangeBarLayout): Pair<Double, Double> =
+        if (layout.descending) layout.max to layout.min else layout.min to layout.max
+
     private fun stops(segments: List<RangeSegment>): List<RangeGradientStop> {
         val out = ArrayList<RangeGradientStop>()
         for (i in segments.indices) {

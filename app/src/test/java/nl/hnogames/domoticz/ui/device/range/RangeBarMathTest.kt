@@ -151,4 +151,10 @@ class RangeBarMathTest {
         assertTrue(RangeBarMath.stopsFor(l, 1).isEmpty())
         assertEquals(2, RangeBarMath.stopsFor(l, 0).size)
     }
+
+    @Test
+    fun endValuesFollowTheDrawingDirection() {
+        assertEquals(0.0 to 100.0, RangeBarMath.endValues(layout(null, r(0.0, 50.0), r(50.0, 100.0))))
+        assertEquals(100.0 to 0.0, RangeBarMath.endValues(layout(null, r(100.0, 50.0), r(50.0, 0.0))))
+    }
 }

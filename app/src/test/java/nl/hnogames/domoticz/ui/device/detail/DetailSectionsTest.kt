@@ -190,7 +190,7 @@ class DetailSectionsTest {
             assertEquals("${model.family}", sections.distinct(), sections)
         }
         assertEquals(
-            listOf(HEADER, CONTROLS, LEVEL_SLIDER, COLOR, SETPOINT, MODE, FOLLOW_SCHEDULE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS),
+            listOf(HEADER, CONTROLS, LEVEL_SLIDER, COLOR, SETPOINT, MODE, FOLLOW_SCHEDULE, RANGE, VALUES, GRAPH, CAMERA, LOG, TIMERS, NOTIFICATIONS),
             order
         )
     }
@@ -234,5 +234,19 @@ class DetailSectionsTest {
         // a protected plain thermostat is editable: the password is asked per send
         assertTrue(of(F.thermostat(protected = true)).setpointEditable)
         assertTrue(of(F.evohomeZone()).setpointEditable)
+    }
+
+    @Test
+    fun rangeSectionIsForASensorOrThermostatWithRanges() {
+        val sensor = F.rangeSensor()
+        assertTrue(RANGE in of(sensor))
+        assertFalse(RANGE in of(F.sensor()))
+        assertFalse(RANGE in of(F.dimmer()))
+        // only the families with a graph carry the section, whatever a model holds
+        assertFalse(RANGE in of(F.dimmer().copy(rangeBar = sensor.rangeBar)))
+        val sections = of(sensor).sections
+        assertTrue(sections.indexOf(RANGE) < sections.indexOf(VALUES))
+        assertTrue(sections.indexOf(RANGE) > sections.indexOf(HEADER))
+        assertTrue(RANGE in of(sensor.copy(spark = null)))
     }
 }

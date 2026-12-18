@@ -23,6 +23,7 @@ object DetailSectionBinders {
         DetailSection.SETPOINT -> SetpointBinder
         DetailSection.MODE -> ModeSelectorBinder
         DetailSection.FOLLOW_SCHEDULE -> FollowScheduleBinder
+        DetailSection.RANGE -> RangeBarSectionBinder
         DetailSection.VALUES -> ValuesSectionBinder
         DetailSection.GRAPH -> GraphSectionBinder
     }
