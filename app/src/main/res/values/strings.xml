@@ -1137,6 +1137,9 @@
     <string name="graph_stat_avg">Avg</string>
     <string name="graph_error">Could not load the graph</string>
     <string name="graph_paused">Server not reachable, trying again later</string>
+    <string name="graph_custom_range_title">Select a period</string>
+    <string name="graph_threshold_hint_v2">Threshold value (leave empty to clear)</string>
+    <string name="graph_series_no_axis">%1$s, not drawn: both axes are used by other units</string>
     <string name="detail_level">Level</string>
     <string name="detail_power">Power</string>
     <string name="detail_color">Color</string>

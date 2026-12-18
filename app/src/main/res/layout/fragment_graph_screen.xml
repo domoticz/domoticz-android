@@ -112,7 +112,6 @@
             android:layout_marginStart="8dp"
             android:checkable="true"
             android:contentDescription="@string/graph_range_custom"
-            android:visibility="gone"
             android:minWidth="@dimen/device_touch_target"
             android:minHeight="@dimen/device_touch_target"
             android:paddingStart="12dp"
