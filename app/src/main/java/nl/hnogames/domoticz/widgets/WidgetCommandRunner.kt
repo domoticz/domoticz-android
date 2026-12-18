@@ -47,6 +47,11 @@ object WidgetCommandRunner {
     /** Store thread. */
     private fun plan(app: Context, widgetId: Int, kind: WidgetCommandKind, deadline: WidgetDeadline, finish: Runnable) {
         val entity = WidgetStore.dao(app).getWidget(widgetId)
+        if (entity != null && WidgetKind.isGraph(entity.kind)) {
+            Log.w(TAG, "Refusing a command for graph widget $widgetId")
+            WidgetStore.postMain(finish)
+            return
+        }
         val json = entity?.cacheJson
         val device = entity?.let { WidgetCache.deviceFrom(json, it.isScene) }
         val server = entity?.let { WidgetDomoticz.snapshot(app).resolve(it.serverId, it.serverName).server }

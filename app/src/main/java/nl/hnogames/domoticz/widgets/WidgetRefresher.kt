@@ -6,12 +6,15 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import nl.hnogames.domoticz.ui.device.detail.GraphRows
 import nl.hnogames.domoticz.widgets.data.WidgetEntity
 import nl.hnogames.domoticz.widgets.data.WidgetStore
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.SceneInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Containers.GraphPointInfo
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
+import nl.hnogames.domoticzapi.Interfaces.GraphDataReceiver
 import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver
 import java.util.ArrayList
 import java.util.concurrent.atomic.AtomicBoolean
@@ -99,7 +102,7 @@ object WidgetRefresher {
                 val resolution = entity?.let { snapshot.resolve(it.serverId, it.serverName) }
                 draw(app, id, entity, resolution, action)
                 if (WidgetGate.mayFetch(status) && entity != null && resolution?.server != null &&
-                    RefreshPolicy.shouldRefresh(entity.lastAttemptAt, System.currentTimeMillis(), force)
+                    RefreshPolicy.shouldRefresh(entity.lastAttemptAt, System.currentTimeMillis(), force, entity.kind)
                 ) {
                     jobs.add(Job(app, entity, resolution, batch))
                 }
@@ -158,6 +161,44 @@ object WidgetRefresher {
     }
 
     /**
+     * One graph fetch on [server] for the graph widget [entity]: [success] gets the [GraphWidgetCache] text, [failure] a
+     * [WidgetErrors] code (NO_DATA for a spec that cannot be read or a server without data). Exactly one of them is
+     * called, unless the server never answers. Main thread; the mapping runs on the store thread.
+     */
+    internal fun fetchGraphJson(
+        app: Context, entity: WidgetEntity, server: ServerInfo,
+        success: (String) -> Unit, failure: (Int) -> Unit
+    ) {
+        val spec = GraphWidgetSpec.parse(entity.customValue)
+        if (spec == null) {
+            failure(WidgetErrors.NO_DATA)
+            return
+        }
+        try {
+            WidgetDomoticz.forServer(app, server).getGraphData(entity.entityIdx, spec.range.param, spec.sensor, object : GraphDataReceiver {
+                override fun onReceive(mGraphList: ArrayList<GraphPointInfo>?) {
+                    WidgetStore.execute {
+                        val json = try {
+                            val config = server.getConfigInfo(app)
+                            GraphWidgetData.cacheJson(GraphRows.rows(mGraphList), spec, config?.tempSign, config?.windSign)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Mapping the graph of widget idx ${entity.entityIdx} failed", e)
+                            null
+                        }
+                        if (json != null) success(json) else failure(WidgetErrors.NO_DATA)
+                    }
+                }
+
+                override fun onError(error: Exception?) =
+                    failure(if (error is NullPointerException) WidgetErrors.NO_DATA else WidgetErrors.NETWORK)
+            })
+        } catch (e: Exception) {
+            Log.e(TAG, "Graph fetch for widget idx ${entity.entityIdx} failed to start", e)
+            failure(WidgetErrors.UNKNOWN)
+        }
+    }
+
+    /**
      * Draws [device] (the optimistic next state, or the cached one with a [notice] after a failed command) on the
      * content screen of [widgetId], whatever the cache says. Store thread.
      */
@@ -186,6 +227,11 @@ object WidgetRefresher {
     }
 
     private fun draw(app: Context, widgetId: Int, entity: WidgetEntity?, resolution: ServerResolution?, action: WidgetGateAction) {
+        // a graph widget's cache is not a device: it must never reach WidgetCache.deviceFrom
+        if (entity != null && WidgetKind.isGraph(entity.kind)) {
+            drawGraph(app, widgetId, entity, resolution, action)
+            return
+        }
         try {
             val awm = AppWidgetManager.getInstance(app)
             val device = entity?.let { WidgetCache.deviceFrom(it.cacheJson, it.isScene) }
@@ -205,6 +251,11 @@ object WidgetRefresher {
         }
     }
 
+    /** The graph widget screens; the renderer comes with the graph provider. */
+    private fun drawGraph(app: Context, widgetId: Int, entity: WidgetEntity, resolution: ServerResolution?, action: WidgetGateAction) {
+        Log.d(TAG, "Graph widget $widgetId: nothing to draw yet (${resolution?.server != null}, $action)")
+    }
+
     /** One widget's fetch. Whichever of success, failure or timeout comes first wins. */
     private class Job(
         private val app: Context,
@@ -216,7 +267,8 @@ object WidgetRefresher {
 
         /** Main thread. */
         fun start() {
-            fetchJson(app, entity.isScene, entity.entityIdx, resolution.server!!, ::succeed, ::fail)
+            if (WidgetKind.isGraph(entity.kind)) fetchGraphJson(app, entity, resolution.server!!, ::succeed, ::fail)
+            else fetchJson(app, entity.isScene, entity.entityIdx, resolution.server!!, ::succeed, ::fail)
         }
 
         fun succeed(json: String) {

@@ -1,7 +1,5 @@
 package nl.hnogames.domoticz.widgets
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import androidx.work.Worker
@@ -20,8 +18,7 @@ import java.util.concurrent.TimeUnit
 class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         try {
-            val ids = AppWidgetManager.getInstance(applicationContext)
-                .getAppWidgetIds(ComponentName(applicationContext, DomoticzWidget::class.java))
+            val ids = WidgetIds.all(applicationContext)
             if (ids.isEmpty()) return Result.success()
             val force = inputData.getBoolean(WidgetScheduler.KEY_FORCE, false)
             val latch = CountDownLatch(1)

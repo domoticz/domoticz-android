@@ -77,14 +77,22 @@ object WidgetScreens {
 object RefreshPolicy {
     const val MIN_INTERVAL_MS = 60_000L
 
+    /** A graph widget is fetched at most this often: its graph moves slowly and one fetch is a whole graph response. */
+    const val GRAPH_MIN_INTERVAL_MS = 30L * 60L * 1000L
+
+    /** The shortest time between two attempts of a widget of [kind] (see [WidgetKind]). */
+    @JvmStatic
+    fun minIntervalMs(kind: String?): Long = if (WidgetKind.isGraph(kind)) GRAPH_MIN_INTERVAL_MS else MIN_INTERVAL_MS
+
     /**
-     * False when an attempt was made less than [MIN_INTERVAL_MS] ago. [force] (a user action, a purchase, a command)
+     * False when an attempt was made less than [minIntervalMs] of [kind] ago. [force] (a user action, a purchase, a command)
      * bypasses it. A clock that went backwards (lastAttemptAt in the future) does not block forever.
      */
     @JvmStatic
-    fun shouldRefresh(lastAttemptAt: Long, now: Long, force: Boolean): Boolean {
+    @JvmOverloads
+    fun shouldRefresh(lastAttemptAt: Long, now: Long, force: Boolean, kind: String? = WidgetKind.DEVICE): Boolean {
         if (force || lastAttemptAt <= 0L) return true
         val age = now - lastAttemptAt
-        return age < 0L || age >= MIN_INTERVAL_MS
+        return age < 0L || age >= minIntervalMs(kind)
     }
 }

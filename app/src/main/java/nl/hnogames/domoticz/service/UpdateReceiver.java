@@ -1,13 +1,11 @@
 package nl.hnogames.domoticz.service;
 
-import android.appwidget.AppWidgetManager;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 
 import nl.hnogames.domoticz.utils.WidgetUtils;
-import nl.hnogames.domoticz.widgets.DomoticzWidget;
+import nl.hnogames.domoticz.widgets.WidgetIds;
 import nl.hnogames.domoticz.widgets.WidgetRefresher;
 
 public class UpdateReceiver extends BroadcastReceiver {
@@ -19,8 +17,7 @@ public class UpdateReceiver extends BroadcastReceiver {
             // buttons drawn by an older version still point at the old component: redraw them from the cache now,
             // without waiting for the network-constrained worker
             final Context app = context.getApplicationContext();
-            final int[] ids = AppWidgetManager.getInstance(app)
-                    .getAppWidgetIds(new ComponentName(app, DomoticzWidget.class));
+            final int[] ids = WidgetIds.all(app);
             if (ids.length > 0) {
                 final PendingResult pending = goAsync();
                 WidgetRefresher.redraw(app, ids, pending::finish, null);

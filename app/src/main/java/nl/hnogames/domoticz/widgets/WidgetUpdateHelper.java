@@ -1,7 +1,5 @@
 package nl.hnogames.domoticz.widgets;
 
-import android.appwidget.AppWidgetManager;
-import android.content.ComponentName;
 import android.content.Context;
 import android.util.Log;
 
@@ -48,7 +46,7 @@ public class WidgetUpdateHelper {
         if (!WidgetRedrawThrottle.tryAcquire(force)) return;
         try {
             Context app = context.getApplicationContext();
-            int[] ids = AppWidgetManager.getInstance(app).getAppWidgetIds(new ComponentName(app, DomoticzWidget.class));
+            int[] ids = WidgetIds.all(app);
             if (ids.length > 0) WidgetRefresher.redraw(app, ids, null, null);
         } catch (Exception e) {
             Log.w(TAG, "Redrawing the widgets from the cache failed", e);

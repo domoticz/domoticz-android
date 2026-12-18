@@ -27,6 +27,25 @@ class RefreshPolicyTest {
     @Test fun clockGoingBackwardsDoesNotBlock() =
         assertTrue(RefreshPolicy.shouldRefresh(now + 5_000L, now, false))
 
+    @Test fun deviceKindKeepsTheMinute() {
+        assertEquals(60_000L, RefreshPolicy.minIntervalMs(WidgetKind.DEVICE))
+        assertEquals(60_000L, RefreshPolicy.minIntervalMs(null))
+        assertTrue(RefreshPolicy.shouldRefresh(now - 60_000L, now, false, WidgetKind.DEVICE))
+    }
+
+    @Test fun graphKindWaitsThirtyMinutes() {
+        assertEquals(1_800_000L, RefreshPolicy.minIntervalMs(WidgetKind.GRAPH))
+        assertFalse(RefreshPolicy.shouldRefresh(now - 60_000L, now, false, WidgetKind.GRAPH))
+        assertFalse(RefreshPolicy.shouldRefresh(now - 1_799_999L, now, false, WidgetKind.GRAPH))
+        assertTrue(RefreshPolicy.shouldRefresh(now - 1_800_000L, now, false, WidgetKind.GRAPH))
+    }
+
+    @Test fun graphKindStillGivesWayToForceAndNeverAttempted() {
+        assertTrue(RefreshPolicy.shouldRefresh(now, now, true, WidgetKind.GRAPH))
+        assertTrue(RefreshPolicy.shouldRefresh(0L, now, false, WidgetKind.GRAPH))
+        assertTrue(RefreshPolicy.shouldRefresh(now + 5_000L, now, false, WidgetKind.GRAPH))
+    }
+
     @Test fun batchFinishesOnceWhenAllJobsAreDone() {
         val calls = AtomicInteger()
         val batch = RefreshBatch(Runnable { calls.incrementAndGet() })

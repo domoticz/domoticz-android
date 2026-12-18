@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.ui.device.spark.FetchOutcome
-import nl.hnogames.domoticz.ui.device.spark.RawPoint
 import nl.hnogames.domoticzapi.Containers.GraphPointInfo
 import nl.hnogames.domoticzapi.Interfaces.GraphDataReceiver
 
@@ -28,7 +27,7 @@ internal class DomoticzGraphFetcher(private val app: Application) : GraphFetcher
                     override fun onReceive(mGraphList: java.util.ArrayList<GraphPointInfo>?) {
                         onResult(
                             try {
-                                FetchOutcome.Rows(mGraphList.orEmpty().map { raw(it) })
+                                FetchOutcome.Rows(GraphRows.rows(mGraphList))
                             } catch (e: Exception) {
                                 FetchOutcome.Failed(false)
                             }
@@ -43,16 +42,5 @@ internal class DomoticzGraphFetcher(private val app: Application) : GraphFetcher
                 onResult(FetchOutcome.Failed(false))
             }
         }
-    }
-
-    private fun raw(p: GraphPointInfo): RawPoint {
-        val fields = HashMap<String, String?>()
-        val json = p.jsonObject
-        val names = json.keys()
-        while (names.hasNext()) {
-            val k = names.next()
-            fields[k] = if (json.isNull(k)) null else json.optString(k)
-        }
-        return RawPoint(p.dateTime, fields)
     }
 }

@@ -43,6 +43,11 @@ class WidgetActionReceiver : BroadcastReceiver() {
             intent?.action, intent?.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
                 ?: AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: return
+        // a graph widget has no buttons: a stale or forged intent for its id does nothing
+        if (WidgetIds.isGraphWidget(context, request.widgetId)) {
+            Log.w(TAG, "Ignoring ${intent?.action} for graph widget ${request.widgetId}")
+            return
+        }
         val pending = goAsync()
         val called = AtomicBoolean(false)
         val finish = Runnable {
