@@ -59,7 +59,8 @@ class DomoticzWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        WidgetScheduler.cancelAll(context)
+        // the work is still needed while a graph widget is placed
+        if (WidgetIds.all(context).isEmpty()) WidgetScheduler.cancelAll(context)
     }
 
     override fun onAppWidgetOptionsChanged(

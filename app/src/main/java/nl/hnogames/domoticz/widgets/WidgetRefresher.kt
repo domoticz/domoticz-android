@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import nl.hnogames.domoticz.ui.device.detail.GraphRows
+import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.widgets.data.WidgetEntity
 import nl.hnogames.domoticz.widgets.data.WidgetStore
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
@@ -251,9 +252,20 @@ object WidgetRefresher {
         }
     }
 
-    /** The graph widget screens; the renderer comes with the graph provider. */
+    /** A graph widget from its cache: the chart, or the upsell, configure, waiting or server missing screen. */
     private fun drawGraph(app: Context, widgetId: Int, entity: WidgetEntity, resolution: ServerResolution?, action: WidgetGateAction) {
-        Log.d(TAG, "Graph widget $widgetId: nothing to draw yet (${resolution?.server != null}, $action)")
+        try {
+            val tap = GraphWidgetTap.target(
+                securityEnabled = SharedPrefUtil(app).isStartupSecurityEnabled,
+                pinnedIsActive = WidgetDomoticz.snapshot(app).isActive(resolution?.server)
+            )
+            GraphWidgetRenderer.update(
+                app, AppWidgetManager.getInstance(app), widgetId, entity,
+                serverResolvable = resolution?.server != null, upsell = action == WidgetGateAction.UPSELL, tap = tap
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Drawing graph widget $widgetId failed", e)
+        }
     }
 
     /** One widget's fetch. Whichever of success, failure or timeout comes first wins. */

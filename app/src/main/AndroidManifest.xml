@@ -612,6 +612,19 @@
                 android:value=".widgets.WidgetConfigActivity" />
         </receiver>
 
+        <!-- Graph widget: a chart of one sensor. Exported for the system only; it has no commands and ignores every action but the standard widget ones -->
+        <receiver
+            android:name=".widgets.GraphWidget"
+            android:label="@string/widget_graph_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_graph_info" />
+        </receiver>
+
         <!-- Toggle and stop buttons of the widget: private, reached only by the widget's own explicit PendingIntents -->
         <receiver
             android:name=".widgets.WidgetActionReceiver"

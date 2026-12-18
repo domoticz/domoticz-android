@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Domoticz
+import nl.hnogames.domoticzapi.Utils.ServerMatch
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 
 /**
@@ -22,6 +23,10 @@ object WidgetDomoticz {
     class Snapshot internal constructor(private val servers: List<ServerInfo>?, private val active: ServerInfo?) {
         fun resolve(serverId: String?, serverName: String?): ServerResolution =
             WidgetServers.resolve(servers, serverId, serverName, active)
+
+        /** Whether [server] is the app's active server (by id, then name). */
+        fun isActive(server: ServerInfo?): Boolean =
+            server != null && active != null && ServerMatch.indexOf(listOf(active), server.serverUniqueId, server.serverName) >= 0
     }
 
     @JvmStatic

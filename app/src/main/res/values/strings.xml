@@ -260,6 +260,9 @@
     <!-- Widget -->
     <string name="widget_name">Domoticz Widget</string>
     <string name="widget_description">Flexible widget that adapts to any size. Control your Domoticz devices directly from your home screen with a modern, beautiful design.</string>
+    <string name="widget_graph_name">Domoticz Graph</string>
+    <string name="widget_graph_description">A graph of one sensor (temperature, energy, rain and more) on your home screen.</string>
+    <string name="widget_graph_preview_title">Living room temperature</string>
     <string name="widget_configure_title">Configure Widget</string>
     <string name="widget_configure_subtitle">Select a device or scene to display in the widget</string>
     <string name="widget_save">Save Widget</string>

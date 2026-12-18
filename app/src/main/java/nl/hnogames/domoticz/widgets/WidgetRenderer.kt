@@ -62,14 +62,14 @@ object WidgetRenderer {
         views.setTextColor(R.id.widget_status, palette.onSurfaceVariant)
     }
 
-    private fun openApp(context: Context, widgetId: Int): PendingIntent =
+    internal fun openApp(context: Context, widgetId: Int): PendingIntent =
         PendingIntent.getActivity(
             context, widgetId, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
     /** Tap opens the app, which shows the Upgrade snackbar. Explicit target and immutable. */
-    private fun upsell(context: Context, widgetId: Int, palette: WidgetPalette): RemoteViews {
+    internal fun upsell(context: Context, widgetId: Int, palette: WidgetPalette): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_upsell)
         paintPlain(views, palette)
         val intent = Intent(context, MainActivity::class.java)
@@ -85,7 +85,7 @@ object WidgetRenderer {
         return views
     }
 
-    private fun configure(context: Context, widgetId: Int, palette: WidgetPalette): RemoteViews {
+    internal fun configure(context: Context, widgetId: Int, palette: WidgetPalette): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_empty)
         paintPlain(views, palette)
         val configIntent = Intent(context, WidgetConfigActivity::class.java)
@@ -102,7 +102,7 @@ object WidgetRenderer {
     }
 
     /** Waiting for the first data, or the server is gone: the device name with a short message, never a cache-less guess. */
-    private fun placeholder(
+    internal fun placeholder(
         context: Context, widgetId: Int, entity: WidgetEntity?, message: String, palette: WidgetPalette
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_loading)
@@ -217,7 +217,7 @@ object WidgetRenderer {
         }
     }
 
-    private fun footerText(context: Context, state: WidgetState, entity: WidgetEntity): String? {
+    internal fun footerText(context: Context, state: WidgetState, entity: WidgetEntity): String? {
         val time by lazy { DateFormat.getTimeFormat(context).format(Date(entity.cachedAt)) }
         return when (WidgetScreens.footer(state, entity.cachedAt, entity.lastAttemptAt, entity.lastErrorCode)) {
             WidgetFooter.NONE -> null

@@ -73,6 +73,7 @@ import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
+import nl.hnogames.domoticz.widgets.WidgetUpdateHelper;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
@@ -848,6 +849,8 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                                 DialogFactory.confirm(mContext, R.string.category_startup_security, R.string.fingerprint_sure,
                                         R.string.ok, R.string.cancel, () -> {
                                             mSharedPrefs.setStartupSecurityEnabled(true);
+                                            // graph widgets open the graph directly only without a lock: redraw them now
+                                            WidgetUpdateHelper.redrawNow(mContext);
                                             if (getActivity() != null)
                                                 ((SettingsActivity) getActivity()).reloadSettings();
                                         });
