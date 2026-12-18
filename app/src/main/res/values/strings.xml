@@ -1195,4 +1195,35 @@
     <string name="range_editor_forbidden">Only an admin can change colour ranges</string>
     <string name="range_editor_cant_edit">Can\'t edit these ranges</string>
     <string name="range_editor_failed">Could not save the colour ranges</string>
+    <string name="chart_series_temp">Temperature</string>
+    <string name="chart_series_setpoint">Setpoint</string>
+    <string name="chart_series_humidity">Humidity</string>
+    <string name="chart_series_barometer">Pressure</string>
+    <string name="chart_series_value">Value</string>
+    <string name="chart_series_value2">Second value</string>
+    <string name="chart_series_usage">Usage</string>
+    <string name="chart_series_delivery">Delivery</string>
+    <string name="chart_series_counter">Counter</string>
+    <string name="chart_series_speed">Wind speed</string>
+    <string name="chart_series_direction">Wind direction</string>
+    <string name="chart_series_uv">UV index</string>
+    <string name="chart_series_u">Voltage</string>
+    <string name="chart_series_rain">Rain</string>
+    <string name="chart_series_co2">CO2</string>
+    <string name="chart_series_lux">Light</string>
+    <string name="chart_summary_header">%1$s, %2$s</string>
+    <string name="chart_summary_sentence">%1$s: %2$s</string>
+    <string name="chart_summary_min">minimum %1$s at %2$s</string>
+    <string name="chart_summary_max">maximum %1$s at %2$s</string>
+    <string name="chart_summary_avg">average %1$s</string>
+    <string name="chart_summary_latest">latest %1$s</string>
+    <string name="chart_summary_total">total %1$s</string>
+    <string name="chart_summary_no_data">%1$s: no data</string>
+    <string name="chart_summary_part_separator">", "</string>
+    <string name="chart_summary_sentence_separator">". "</string>
+    <plurals name="chart_summary_compare_header">
+        <item quantity="one">%1$s, %2$s, comparing %3$d device</item>
+        <item quantity="other">%1$s, %2$s, comparing %3$d devices</item>
+    </plurals>
+    <string name="chart_summary_compare_device">%1$s: minimum %2$s, maximum %3$s, latest %4$s</string>
 </resources>
