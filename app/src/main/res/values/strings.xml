@@ -875,6 +875,8 @@
     <string name="timer_other">Other</string>
     <string name="timers">Timers</string>
     <string name="dialog_list_empty">Nothing to show</string>
+    <string name="number_input_helper_range">%1$d to %2$d</string>
+    <string name="settings_not_ready">Still loading your server settings. Try again in a moment.</string>
     <string name="number_input_error_invalid">Enter a whole number</string>
     <string name="number_input_error_min">At least %1$d</string>
     <string name="number_input_error_max">At most %1$d</string>

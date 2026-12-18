@@ -134,7 +134,8 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
     @Override
     public void onDisplayPreferenceDialog(@androidx.annotation.NonNull Preference preference) {
         // Material 3 dialogs for the choice and number settings; every other preference keeps the stock dialog
-        String tempSign = mConfigInfo != null ? mConfigInfo.getTempSign() : "C";
+        // no sign yet (null) while the server configuration is still loading: the router then holds the temperature dialogs back
+        String tempSign = mConfigInfo != null ? mConfigInfo.getTempSign() : null;
         if (mSharedPrefs != null && PreferenceDialogRouter.show(this, preference, mSharedPrefs, tempSign))
             return;
         super.onDisplayPreferenceDialog(preference);

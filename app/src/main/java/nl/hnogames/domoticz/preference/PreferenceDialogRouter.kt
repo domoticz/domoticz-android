@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.preference
 
+import android.widget.Toast
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
@@ -12,8 +13,8 @@ import nl.hnogames.domoticz.ui.dialog.NumberInputDialogFragment
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /**
- * Shows the Material 3 dialogs for the choice and number preferences listed in [CHOICE_KEYS] and [NUMBER_KEYS] and the device picker for the Wear items, in place of the
- * stock preference dialogs. The preferences keep their storage, defaults and change listeners: a result goes through
+ * Shows the Material 3 dialogs for the choice and number preferences listed in [CHOICE_KEYS] and [NUMBER_KEYS] and the device picker for
+ * the Wear items, in place of the stock preference dialogs. The preferences keep their storage, defaults and change listeners: a result goes through
  * [Preference.callChangeListener] first, so an existing listener stays the last check, and is then stored with setValue / setValues /
  * setText as the stock dialog did. The dialogs live in the fragment's child fragment manager, so they survive a rotation (the settings
  * activities restore the preference fragment).
@@ -30,7 +31,14 @@ object PreferenceDialogRouter {
     /** Keys of the multi-select preferences that must keep at least one entry. */
     private val AT_LEAST_ONE = setOf("show_nav_items")
 
-    /** Shows the dialog of [pref]; false when [pref] is not routed here, or has nothing to show (the caller falls back to the stock dialog). */
+    /**
+     * Shows the dialog of [pref]; false when [pref] is not routed here, or has nothing to show (the caller falls back to the stock dialog).
+     * [tempSign] is null while the server configuration is not known yet: the temperature dialogs are then not shown (a toast says so), as
+     * their bounds depend on the unit and their change listeners are not attached yet.
+     *
+     * A dialog manager that cannot show now (its state is saved, the screen is going away) drops the tap on purpose and the result is still
+     * true: falling back to the stock dialog there would hit the same state and crash.
+     */
     @JvmStatic
     fun show(fragment: PreferenceFragmentCompat, pref: Preference, prefs: SharedPrefUtil, tempSign: String?): Boolean {
         val fm = fragment.childFragmentManager
@@ -55,6 +63,11 @@ object PreferenceDialogRouter {
                 DevicePickerDialog.showMulti(fm, key, title, pref.values.toSet())
             key in NUMBER_KEYS && pref is EditTextPreference -> {
                 val range = PrefBounds.rangeFor(key) ?: return false
+                val isTemp = key == PrefBounds.KEY_TEMP_MIN || key == PrefBounds.KEY_TEMP_MAX
+                if (isTemp && tempSign == null) {
+                    Toast.makeText(fragment.requireContext(), R.string.settings_not_ready, Toast.LENGTH_SHORT).show()
+                    return true
+                }
                 val sign = tempSign ?: "C"
                 val below = if (key == PrefBounds.KEY_TEMP_MIN) prefs.getTemperatureSetMax(sign) else null
                 val above = if (key == PrefBounds.KEY_TEMP_MAX) prefs.getTemperatureSetMin(sign) else null

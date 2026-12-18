@@ -519,6 +519,8 @@ object DialogFactory {
                 val r = check(text)
                 if (r is NumberInput.Result.Error && text.isNotBlank() && text.trim() != "-") numberErrorText(ctx, r.reason, range, mustBeBelow, mustBeAbove) else null
             },
+            // the allowed range is said up front; an inline error replaces it while the text is refused
+            context.getString(R.string.number_input_helper_range, min, max),
         )
     }
 
@@ -545,6 +547,7 @@ object DialogFactory {
         password: Boolean,
         onCancel: Runnable?,
         errorFor: ((Context, CharSequence) -> String?)?,
+        helper: CharSequence? = null,
     ): Built {
         val builder = MaterialAlertDialogBuilder(context).setTitle(title)
         val view = LayoutInflater.from(builder.context).inflate(R.layout.dialog_input, null)
@@ -557,6 +560,7 @@ object DialogFactory {
         val layout = view.findViewById<TextInputLayout>(R.id.dialog_input_layout)
         val edit = view.findViewById<TextInputEditText>(R.id.dialog_input_edit)
         layout.hint = hint
+        layout.helperText = helper
         if (password) layout.endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
         edit.inputType = inputType
         if (prefill != null) {
