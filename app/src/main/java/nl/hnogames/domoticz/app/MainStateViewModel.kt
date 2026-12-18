@@ -12,5 +12,7 @@ import nl.hnogames.domoticzapi.Containers.ConfigInfo
  */
 class MainStateViewModel : ViewModel() {
     var config: ConfigInfo? = null
+    /** Startup security was asked and not passed yet: a rotation must not skip it. */
+    @Volatile var authPending: Boolean = false
     var settingsSnapshot: SettingsSnapshot? = null
 }

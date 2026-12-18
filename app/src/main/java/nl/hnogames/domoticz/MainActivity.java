@@ -154,6 +154,7 @@ public class MainActivity extends AppCompatAssistActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mainState = new ViewModelProvider(this).get(MainStateViewModel.class);
+        skipTrackerAuth = savedInstanceState != null;
         permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
         // a command sent by the speech sheet changed a device: show it
         SpeechSheet.listen(getSupportFragmentManager(), this, this::refreshFragment);
@@ -196,7 +197,7 @@ public class MainActivity extends AppCompatAssistActivity {
             mSharedPrefs.setFirstStart(false);
         } else {
             String savedFragment = savedInstanceState != null ? savedInstanceState.getString(STATE_FRAGMENT) : null;
-            boolean restore = savedFragment != null && mainState.getConfig() != null && !localNetworkStartPending
+            boolean restore = savedFragment != null && mainState.getConfig() != null && !localNetworkStartPending && !mainState.getAuthPending()
                     && mSharedPrefs.isWelcomeWizardSuccess();
             if (restore) {
                 restoreScreen(savedFragment, savedInstanceState.getStringArrayList(STATE_STACK));
@@ -612,6 +613,7 @@ public class MainActivity extends AppCompatAssistActivity {
             @Override
             public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
                 super.onAuthenticationSucceeded(result);
+                mainState.setAuthPending(false);
             }
 
             @Override
@@ -630,6 +632,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void FallbackSecurity() {
+        mainState.setAuthPending(true);
         PasswordDialog passwordDialog = new PasswordDialog(MainActivity.this, null);
         passwordDialog.show();
         passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
@@ -640,8 +643,10 @@ public class MainActivity extends AppCompatAssistActivity {
                     UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                     Talk(R.string.security_wrong_code);
                 } else {
-                    if (password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD)))
+                    if (password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
+                        mainState.setAuthPending(false);
                         return;
+                    }
                     else {
                         UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
                         Talk(R.string.security_wrong_code);
@@ -652,6 +657,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
             @Override
             public void onCancel() {
+                mainState.setAuthPending(true);
                 biometricPrompt.authenticate(promptInfo);
             }
         });
@@ -694,8 +700,10 @@ public class MainActivity extends AppCompatAssistActivity {
         latestFragment = getSupportFragmentManager().findFragmentById(R.id.main);
         stackFragments = stack != null ? stack : new ArrayList<>();
         drawNavigationMenu(mConfigInfo);
-        if (navDrawer != null)
-            navDrawer.setSelected(fragmentName);
+        if (latestFragment == null || !latestFragment.getClass().getName().equals(fragmentName))
+            changeFragment(fragmentName, false);
+        else if (navDrawer != null)
+            navDrawer.setSelected(latestFragment.getClass().getName());
         invalidateOptionsMenu();
     }
 
@@ -708,6 +716,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
             startAuthAndConfig();
             if (!fromSettings && mSharedPrefs.isStartupSecurityEnabled()) {
+                mainState.setAuthPending(true);
                 biometricPrompt.authenticate(promptInfo);
             }
             drawNavigationMenu(null);
@@ -777,6 +786,7 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         configException = null;
         mConfigInfo = null;
+        mainState.setConfig(null);
         // A shortcut launch keeps its target fragment: FinishedGettingConfig/the error path do not add a
         // fragment when fromShortcut, so showing Loading here would never be replaced. The fragment was
         // created before the grant and is stuck in its failed state, so create it again.
@@ -863,7 +873,8 @@ public class MainActivity extends AppCompatAssistActivity {
             if (settings != null) {
                 if (MainActivity.this.mConfigInfo == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())) {
                     MainActivity.this.mConfigInfo = settings;
-                    mainState.setConfig(settings);
+                    if (!fullReload)
+                        mainState.setConfig(settings);
                     FinishedGettingConfig();
                 }
             } else {
@@ -872,7 +883,8 @@ public class MainActivity extends AppCompatAssistActivity {
                     public void onReceiveConfig(ConfigInfo settings) {
                         if (MainActivity.this.mConfigInfo == null || settings == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())) {
                             MainActivity.this.mConfigInfo = settings;
-                            mainState.setConfig(settings);
+                            if (!fullReload)
+                                mainState.setConfig(settings);
                             SerializableManager.saveSerializable(MainActivity.this, settings, "ConfigInfo");
                             FinishedGettingConfig();
                         }
@@ -1563,6 +1575,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
         // the system may have switched dark/light while the app was not running
         nl.hnogames.domoticz.widgets.WidgetNightSync.onSystemUiMode(getApplicationContext());
+        skipTrackerAuth = false;
         setScreenAlwaysOn();
         setupAutoRefresh();
         if (localNetworkStartPending && !localNetworkLookupRunning && permissionManager.isIdle()) {
@@ -1622,8 +1635,18 @@ public class MainActivity extends AppCompatAssistActivity {
         super.onPause();
     }
 
+    /**
+     * True from onCreate of a recreated instance until it resumes: the lifecycle tracker would see the
+     * recreation as returning from the background. A pending auth is prompted by initScreen, an
+     * already passed auth must not be asked again.
+     */
+    private boolean skipTrackerAuth = false;
+
     public void authenticateUser() {
+        if (skipTrackerAuth)
+            return;
         if (mSharedPrefs.isStartupSecurityEnabled()) {
+            mainState.setAuthPending(true);
             biometricPrompt.authenticate(promptInfo);
         }
     }
