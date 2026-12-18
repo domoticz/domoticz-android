@@ -45,6 +45,9 @@ import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.lang.reflect.Method;
+import androidx.lifecycle.ViewModelProvider;
+import nl.hnogames.domoticz.app.MainStateViewModel;
+import nl.hnogames.domoticz.fragments.Loading;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -113,7 +116,11 @@ public class MainActivity extends AppCompatAssistActivity {
     private final int iQRResultCode = 775;
     private final int iWelcomeResultCode = 885;
     private final int iSettingsResultCode = 995;
-    private SettingsSnapshot settingsSnapshot;
+    private MainStateViewModel mainState;
+    // Page to show after the config loaded, set when the process died while another page was open
+    private String restoreFragmentName = null;
+    // True when the next recreate must load everything again (settings changed, server switched)
+    private boolean fullReload = false;
     private final String TAG = MainActivity.class.getSimpleName();
     public Exception configException;
     public FrameLayout frameLayout;
@@ -146,6 +153,7 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        mainState = new ViewModelProvider(this).get(MainStateViewModel.class);
         permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
         // a command sent by the speech sheet changed a device: show it
         SpeechSheet.listen(getSupportFragmentManager(), this, this::refreshFragment);
@@ -187,18 +195,27 @@ public class MainActivity extends AppCompatAssistActivity {
             startActivityForResult(welcomeWizard, iWelcomeResultCode);
             mSharedPrefs.setFirstStart(false);
         } else {
-            new GeoUtils(this, this).AddGeofences();
-            resetWorkerThreads();
-            initScreen();
+            String savedFragment = savedInstanceState != null ? savedInstanceState.getString(STATE_FRAGMENT) : null;
+            boolean restore = savedFragment != null && mainState.getConfig() != null && !localNetworkStartPending
+                    && mSharedPrefs.isWelcomeWizardSuccess();
+            if (restore) {
+                restoreScreen(savedFragment, savedInstanceState.getStringArrayList(STATE_STACK));
+            } else {
+                restoreFragmentName = savedFragment;
+                new GeoUtils(this, this).AddGeofences();
+                resetWorkerThreads();
+                initScreen();
 
-            if (mSharedPrefs.showOldVersionDialog()) {
-                UsefulBits.ShowOldVersionDialog(this);
-                mSharedPrefs.OldVersionDialogShown();
+                if (mSharedPrefs.showOldVersionDialog()) {
+                    UsefulBits.ShowOldVersionDialog(this);
+                    mSharedPrefs.OldVersionDialogShown();
+                }
             }
         }
 
         getOnBackPressedDispatcher().addCallback(this, backCallback);
-        handleShortcutAction(getIntent());
+        if (savedInstanceState == null)
+            handleShortcutAction(getIntent());
         fromSettings = false;
 
         // applyWindowInsets ran inside setContentView, before toolbar and drawer existed: dispatch again
@@ -416,7 +433,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 .setAction(R.string.upgrade, view -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> {
                     if (premium) {
                         WidgetUpdateHelper.requestImmediateReload(getApplicationContext());
-                        recreate();
+                        reloadFromScratch();
                     }
                 }))
                 .show();
@@ -662,12 +679,32 @@ public class MainActivity extends AppCompatAssistActivity {
         Talk(this.getString(message));
     }
 
+    /** Recreate and load everything again: the next instance must not reuse the config or the page. */
+    private void reloadFromScratch() {
+        mainState.setConfig(null);
+        fullReload = true;
+        recreate();
+    }
+
+    /** Rotation: the fragment manager already restored the page, only the activity state is rebuilt. */
+    private void restoreScreen(String fragmentName, ArrayList<String> stack) {
+        initTalkBack();
+        applyLanguage();
+        mConfigInfo = mainState.getConfig();
+        latestFragment = getSupportFragmentManager().findFragmentById(R.id.main);
+        stackFragments = stack != null ? stack : new ArrayList<>();
+        drawNavigationMenu(mConfigInfo);
+        if (navDrawer != null)
+            navDrawer.setSelected(fragmentName);
+        invalidateOptionsMenu();
+    }
+
     public void initScreen() {
         if (mSharedPrefs.isWelcomeWizardSuccess()) {
-            ShowLoading();
-            appRate();
             initTalkBack();
             applyLanguage();
+            ShowLoading();
+            appRate();
 
             startAuthAndConfig();
             if (!fromSettings && mSharedPrefs.isStartupSecurityEnabled()) {
@@ -685,12 +722,18 @@ public class MainActivity extends AppCompatAssistActivity {
     private boolean localNetworkLookupRunning = false;
     private Boolean localNetworkWasUsable = null;
     private static final String STATE_LOCAL_NETWORK_PENDING = "localNetworkStartPending";
+    private static final String STATE_FRAGMENT = "currentFragment";
+    private static final String STATE_STACK = "fragmentStack";
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
         outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);
+        if (!fullReload && latestFragment != null && !(latestFragment instanceof Loading) && !(latestFragment instanceof nl.hnogames.domoticz.fragments.Error)) {
+            outState.putString(STATE_FRAGMENT, latestFragment.getClass().getName());
+            outState.putStringArrayList(STATE_STACK, new ArrayList<>(stackFragments));
+        }
     }
 
     /** On Android 17+ a LAN server needs the local network permission before the first request. */
@@ -820,6 +863,7 @@ public class MainActivity extends AppCompatAssistActivity {
             if (settings != null) {
                 if (MainActivity.this.mConfigInfo == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())) {
                     MainActivity.this.mConfigInfo = settings;
+                    mainState.setConfig(settings);
                     FinishedGettingConfig();
                 }
             } else {
@@ -828,6 +872,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     public void onReceiveConfig(ConfigInfo settings) {
                         if (MainActivity.this.mConfigInfo == null || settings == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())) {
                             MainActivity.this.mConfigInfo = settings;
+                            mainState.setConfig(settings);
                             SerializableManager.saveSerializable(MainActivity.this, settings, "ConfigInfo");
                             FinishedGettingConfig();
                         }
@@ -853,12 +898,12 @@ public class MainActivity extends AppCompatAssistActivity {
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == iSettingsResultCode && resultCode != 789) {
             // Settings reports RESULT_OK on every exit path; only recreate when something relevant changed
-            SettingsSnapshot before = settingsSnapshot;
-            settingsSnapshot = null;
+            SettingsSnapshot before = mainState.getSettingsSnapshot();
+            mainState.setSettingsSnapshot(null);
             // no snapshot means the activity was recreated while Settings was open: assume changed
             if (before == null || SettingsSnapshot.capture(this).differsFrom(before)) {
                 fromSettings = true;
-                this.recreate();
+                reloadFromScratch();
                 SerializableManager.cleanAllSerializableObjects(this);
             }
             super.onActivityResult(requestCode, resultCode, data);
@@ -871,7 +916,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     if (res != null && !res.getBoolean("RESULT", false))
                         this.finish();
                     else
-                        this.recreate();
+                        reloadFromScratch();
                     SerializableManager.cleanAllSerializableObjects(this);
                     break;
                 case iQRResultCode:
@@ -1007,7 +1052,9 @@ public class MainActivity extends AppCompatAssistActivity {
     private void addFragment(boolean exception) {
         if (!exception) {
             if (!isFinishing()) {
-                changeFragment(mSharedPrefs.getStartupScreenFragment(), true);
+                String target = restoreFragmentName != null ? restoreFragmentName : mSharedPrefs.getStartupScreenFragment();
+                restoreFragmentName = null;
+                changeFragment(target, true);
             }
         } else {
             changeFragment("nl.hnogames.domoticz.fragments.Error", false);
@@ -1161,7 +1208,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 if (click == UserClick.UPSELL) {
                     if (frameLayout != null) {
                         Snackbar.make(frameLayout, getString(R.string.category_account) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
-                                .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> recreate()))
+                                .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch()))
                                 .show();
                     }
                 } else if (click == UserClick.ASK_PASSWORD && drawerConfig != null && drawerConfig.getUsers() != null) {
@@ -1305,7 +1352,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void startSettings() {
-        settingsSnapshot = SettingsSnapshot.capture(this);
+        mainState.setSettingsSnapshot(SettingsSnapshot.capture(this));
         startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), iSettingsResultCode);
     }
 
@@ -1457,7 +1504,7 @@ public class MainActivity extends AppCompatAssistActivity {
         StaticHelper.getDomoticz(MainActivity.this).getSessionUtil().clearSessionCookie();
 
         fromSettings = true;
-        MainActivity.this.recreate();
+        reloadFromScratch();
     }
 
     public void showServerDialog() {
