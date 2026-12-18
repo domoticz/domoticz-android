@@ -38,14 +38,10 @@ import java.util.Locale
 object GraphWidgetRenderer {
     private const val TAG = "GraphWidgetRenderer"
 
-    /** What the layout takes besides the chart: its padding on both sides, the title line and the gap under it. */
-    private const val PAD_DP = 16f
-    private const val TITLE_DP = 28f
-
-    /** The sizes tried, each smaller than the one before, when the launcher refuses a bitmap. */
     /** Axis labels: the size of the small status text of the other widgets' extra line. */
     private const val AXIS_SP = 11f
 
+    /** The sizes tried, each smaller than the one before, when the launcher refuses a bitmap. */
     private val SCALES = floatArrayOf(1f, 0.7f, 0.5f, 0.3f)
 
     /**
@@ -148,13 +144,15 @@ object GraphWidgetRenderer {
         val metrics = themed.resources.displayMetrics
         val dp = size(awm, widgetId, themed.resources.configuration)
         val footer = WidgetRenderer.footerText(context, state, entity)
-        val px = RenderBudget.size(
-            dp.width - PAD_DP, dp.height - PAD_DP - TITLE_DP, metrics.density, metrics.widthPixels, metrics.heightPixels, scale
-        ) ?: return null
+        // the chart view as the layout will make it: the title and footer lines grow with the font scale
+        val view = RenderBudget.chartView(dp.width, dp.height, themed.resources.configuration.fontScale, !footer.isNullOrEmpty())
+            ?: return null
+        val px = RenderBudget.size(view.widthDp, view.heightDp, metrics.density, metrics.widthPixels, metrics.heightPixels, scale)
+            ?: return null
         val rtl = TextUtilsCompat.getLayoutDirectionFromLocale(locale) == ViewCompat.LAYOUT_DIRECTION_RTL
         val bitmap = ChartRenderer.render(
             metrics, chartPalette, chart, px.width, px.height, rtl,
-            AXIS_SP, RenderBudget.textScale(px.width, (dp.width - PAD_DP) * metrics.density)
+            AXIS_SP, RenderBudget.textScale(px.width, px.height, view.widthDp * metrics.density, view.heightDp * metrics.density)
         )
 
         val views = RemoteViews(context.packageName, R.layout.widget_graph)
