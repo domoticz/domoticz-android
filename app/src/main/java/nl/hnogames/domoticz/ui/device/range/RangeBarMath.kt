@@ -68,6 +68,26 @@ object RangeBarMath {
         )
     }
 
+    /**
+     * The gradient stops for drawing segment [index] of [layout], in ascending fraction order: its own two stops plus the nearest stop
+     * of a touching neighbour on each side, so the blend zone (which lies half in each segment) is drawn in both and meets halfway.
+     * A segment that does not touch a neighbour (a gap) gets its own two stops only, so the gap stays uncoloured. Empty for a bad index.
+     */
+    @JvmStatic
+    fun stopsFor(layout: RangeBarLayout, index: Int): List<RangeGradientStop> {
+        val segments = layout.segments
+        if (index !in segments.indices || layout.stops.size != segments.size * 2) return emptyList()
+        val s = segments[index]
+        val out = ArrayList<RangeGradientStop>(4)
+        val prev = segments.getOrNull(index - 1)
+        if (prev != null && abs(prev.end - s.start) < TOUCH) out.add(layout.stops[index * 2 - 1])
+        out.add(layout.stops[index * 2])
+        out.add(layout.stops[index * 2 + 1])
+        val next = segments.getOrNull(index + 1)
+        if (next != null && abs(s.end - next.start) < TOUCH) out.add(layout.stops[index * 2 + 2])
+        return out.sortedBy { it.fraction }
+    }
+
     private fun stops(segments: List<RangeSegment>): List<RangeGradientStop> {
         val out = ArrayList<RangeGradientStop>()
         for (i in segments.indices) {

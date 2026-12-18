@@ -123,4 +123,32 @@ class RangeBarMathTest {
         assertNotNull(RangeBarMath.layout(RangeBar(listOf(r(0.0, 10.0)), Double.POSITIVE_INFINITY)))
         assertNull(RangeBarMath.layout(RangeBar(listOf(r(0.0, 10.0)), Double.POSITIVE_INFINITY))!!.valueFraction)
     }
+
+    @Test
+    fun touchingNeighboursShareTheirBlendStops() {
+        val l = layout(null, r(0.0, 50.0, 1), r(50.0, 100.0, 2))
+        val a = RangeBarMath.stopsFor(l, 0)
+        assertEquals(listOf(1, 1, 2), a.map { it.argb })
+        assertEquals(0.51, a[2].fraction, d)
+        val b = RangeBarMath.stopsFor(l, 1)
+        assertEquals(listOf(1, 2, 2), b.map { it.argb })
+        assertEquals(0.49, b[0].fraction, d)
+        assertTrue(a.zipWithNext().all { it.first.fraction <= it.second.fraction })
+    }
+
+    @Test
+    fun aGapKeepsOnlyTheOwnStops() {
+        val l = layout(null, r(0.0, 0.03, 1), r(0.03, 0.06, 2), r(0.08, 0.1, 3))
+        assertEquals(listOf(3, 3), RangeBarMath.stopsFor(l, 2).map { it.argb })
+        assertEquals(listOf(1, 1, 2), RangeBarMath.stopsFor(l, 0).map { it.argb })
+        assertEquals(listOf(1, 2, 2), RangeBarMath.stopsFor(l, 1).map { it.argb })
+    }
+
+    @Test
+    fun stopsForABadIndexIsEmpty() {
+        val l = layout(null, r(0.0, 10.0))
+        assertTrue(RangeBarMath.stopsFor(l, -1).isEmpty())
+        assertTrue(RangeBarMath.stopsFor(l, 1).isEmpty())
+        assertEquals(2, RangeBarMath.stopsFor(l, 0).size)
+    }
 }

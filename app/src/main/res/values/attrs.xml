@@ -44,4 +44,9 @@
         <attr name="dynamicEntryValuesProvider" />
         <attr name="deviceFilter" format="string" />
     </declare-styleable>
+
+    <declare-styleable name="RangeBarView">
+        <!-- Height of the track: 4dp on a tile, 8dp in the detail sheet -->
+        <attr name="rangeBarHeight" format="dimension" />
+    </declare-styleable>
 </resources>
