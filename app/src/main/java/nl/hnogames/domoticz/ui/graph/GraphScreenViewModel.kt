@@ -212,7 +212,9 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
         lastReady = content as? GraphScreenState.Ready
         _frame.value = GraphFrame(screen, available, custom, content)
         val vp = m.viewport
-        lastReady?.let { if (vp != null) postStats(m, it, vp) }
+        val ready = lastReady
+        // the stats are sticky: outside Ready they are cleared, so a rotation cannot redeliver old numbers
+        if (ready != null && vp != null) postStats(m, ready, vp) else _stats.value = GraphStatsUi(null, "")
     }
 
     private fun postStats(m: GraphScreenModel, ready: GraphScreenState.Ready, vp: Viewport) {

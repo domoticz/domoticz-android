@@ -188,7 +188,7 @@
                 android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite"
                 android:gravity="center"
-                android:text="@string/graph_error"
+                android:text="@string/detail_graph_error"
                 android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 

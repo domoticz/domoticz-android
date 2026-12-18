@@ -112,7 +112,7 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
         val error = content as? GraphScreenState.Error
         errorBox.visibility = if (error != null) View.VISIBLE else View.GONE
         if (error != null) {
-            errorText.setText(if (error.paused) R.string.graph_paused else R.string.graph_error)
+            errorText.setText(if (error.paused) R.string.detail_graph_paused else R.string.detail_graph_error)
             // a paused server cannot be asked: the view model asks again by itself when the pause ends
             retry.isEnabled = !error.paused
         }
@@ -224,7 +224,7 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
 
     private fun renderStats(ui: GraphStatsUi) {
         val s = ui.stats
-        if (s == null) {
+        if (s == null || lastFrame?.content !is GraphScreenState.Ready) {
             statsRow.visibility = View.GONE
             return
         }
