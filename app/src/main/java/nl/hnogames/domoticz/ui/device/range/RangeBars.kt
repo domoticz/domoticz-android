@@ -5,7 +5,6 @@ import nl.hnogames.domoticz.ui.device.SensorLogRoute
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
-import java.math.MathContext
 
 /** One user-defined range of a device (the `Color` field of Domoticz): [from] and [to] on the device's scale, [argb] its colour. */
 data class RangeStop(val from: Double, val to: Double, val argb: Int)
@@ -138,8 +137,9 @@ object RangeBars {
     /** A number as the editor and Domoticz write it: whole numbers without ".0", no floating point noise. */
     @JvmStatic
     fun formatNumber(d: Double): String {
+        if (!d.isFinite()) return ""
         if (d == Math.rint(d) && Math.abs(d) < 1e15) return d.toLong().toString()
-        return BigDecimal(d).round(MathContext(12)).stripTrailingZeros().toPlainString()
+        return BigDecimal.valueOf(d).stripTrailingZeros().toPlainString()
     }
 
     private fun hex(argb: Int): String = String.format("#%06x", argb and 0xFFFFFF)
@@ -155,10 +155,12 @@ object RangeBars {
     /**
      * The new `Color` text of a device: [original] with the [ranges] at [key] (a keyed object) or as the whole value ([key] null,
      * a flat array). Other keys keep their content. An empty result is "" (clears the field). Null (refuse to write) when
-     * [original] is a lamp colour, is not parseable or is of the other format.
+     * [original] is a lamp colour, is not parseable or is of the other format, and when a stop is not finite or [key] is "m".
      */
     @JvmStatic
     fun serialize(original: String?, key: String?, ranges: List<RangeStop>): String? {
+        if (ranges.any { !it.from.isFinite() || !it.to.isFinite() }) return null
+        if (key == "m") return null
         val text = original?.trim().orEmpty()
         if (key == null) {
             if (text.isNotEmpty()) {

@@ -123,6 +123,12 @@ class DetailActionsTest {
     }
 
     @Test
+    fun editRangesSendsNothing() {
+        assertEquals(DeviceCommand.NONE, cmd(F.rangeSensor(), DetailIntent.EditRanges))
+        assertEquals(SceneCommand.NONE, DetailActions.sceneCommand(F.scene(), DetailIntent.EditRanges))
+    }
+
+    @Test
     fun sceneIntentsBecomeSceneCommands() {
         val scene = F.scene(timers = true)
         val group = F.group()

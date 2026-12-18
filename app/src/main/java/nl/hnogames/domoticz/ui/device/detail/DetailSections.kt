@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
 import nl.hnogames.domoticz.ui.device.SparkKey
+import nl.hnogames.domoticz.ui.device.history.TimerTogglePolicy
 
 /** The blocks of the device detail sheet, declared in the order the sheet shows them. */
 enum class DetailSection {
@@ -24,7 +25,9 @@ data class DetailLayout(
     /** The colour of a colour light; null when the device has none. */
     val color: DeviceControl.ColorSwatch?,
     /** The sensor of the graph section; null when there is none. */
-    val graph: SparkKey?
+    val graph: SparkKey?,
+    /** True when the colour ranges may be changed from the sheet (a range format and rights that allow it). */
+    val rangeEditable: Boolean = false
 ) {
     operator fun contains(section: DetailSection): Boolean = section in sections
 }
@@ -35,7 +38,7 @@ object DetailSections {
     private val GRAPH_FAMILIES = setOf(DeviceFamily.SENSOR, DeviceFamily.THERMOSTAT)
 
     @JvmStatic
-    fun of(model: DeviceUiModel): DetailLayout {
+    fun of(model: DeviceUiModel, rights: Int? = null): DetailLayout {
         val setpoint = model.controls.filterIsInstance<DeviceControl.Setpoint>().firstOrNull()
         val modes = model.controls.filterIsInstance<DeviceControl.ModeSelector>().firstOrNull()?.takeIf { it.modes.isNotEmpty() }
         val color = model.controls.filterIsInstance<DeviceControl.ColorSwatch>().firstOrNull()
@@ -48,6 +51,8 @@ object DetailSections {
         val followSchedule = editable && model.isEvohomeZone &&
             !"Auto".equals(model.evohomeZoneState, ignoreCase = true)
 
+        // rights as TimerTogglePolicy reads them: admins and unknown rights edit; a known non-admin only sees the bar
+        val rangeEditable = model.rangeFormat != null && model.family in GRAPH_FAMILIES && TimerTogglePolicy.allowed(rights)
         val sections = buildList {
             add(DetailSection.HEADER)
             if (controls.isNotEmpty()) add(DetailSection.CONTROLS)
@@ -56,7 +61,7 @@ object DetailSections {
             if (setpoint != null) add(DetailSection.SETPOINT)
             if (modes != null) add(DetailSection.MODE)
             if (followSchedule) add(DetailSection.FOLLOW_SCHEDULE)
-            if (model.rangeBar != null && model.family in GRAPH_FAMILIES) add(DetailSection.RANGE)
+            if ((model.rangeBar != null || rangeEditable) && model.family in GRAPH_FAMILIES) add(DetailSection.RANGE)
             if (DetailValues.rows(model).isNotEmpty()) add(DetailSection.VALUES)
             if (graph != null) add(DetailSection.GRAPH)
             if (model.cameraIdx != null) add(DetailSection.CAMERA)
@@ -65,6 +70,6 @@ object DetailSections {
             if (model.hasTimers) add(DetailSection.TIMERS)
             if (model.hasNotifications) add(DetailSection.NOTIFICATIONS)
         }
-        return DetailLayout(sections, controls, setpoint, editable, modes, color, graph)
+        return DetailLayout(sections, controls, setpoint, editable, modes, color, graph, rangeEditable)
     }
 }

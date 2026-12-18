@@ -83,7 +83,8 @@ class DeviceUiMapper @JvmOverloads constructor(
             evohomeZoneState = core.evohomeZoneState,
             isEvohomeZone = core.isEvohomeZone,
             isMixed = core.isMixed,
-            rangeBar = nl.hnogames.domoticz.ui.device.range.RangeBars.of(core.family, json)
+            rangeBar = nl.hnogames.domoticz.ui.device.range.RangeBars.of(core.family, json),
+            rangeFormat = nl.hnogames.domoticz.ui.device.range.RangeBars.editFormat(core.family, json)
         )
     }
 

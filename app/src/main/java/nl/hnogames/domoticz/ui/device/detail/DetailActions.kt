@@ -37,6 +37,9 @@ sealed interface DetailIntent {
     data object Timers : DetailIntent
     data object Notifications : DetailIntent
     data object Camera : DetailIntent
+
+    /** The user wants to view or change the colour ranges; the sheet opens the editor, nothing goes to the server. */
+    data object EditRanges : DetailIntent
 }
 
 /**
@@ -69,6 +72,7 @@ object DetailActions {
             DetailIntent.Timers -> menu(model, DeviceMenuItem.TIMERS)
             DetailIntent.Notifications -> menu(model, DeviceMenuItem.NOTIFICATIONS)
             DetailIntent.Camera -> menu(model, DeviceMenuItem.CAMERA)
+            DetailIntent.EditRanges -> DeviceCommand.NONE
         }
     }
 
@@ -79,7 +83,8 @@ object DetailActions {
         DetailIntent.Favorite -> sceneMenu(model, SceneMenuItem.FAVORITE)
         DetailIntent.Log -> sceneMenu(model, SceneMenuItem.LOG)
         DetailIntent.Timers -> sceneMenu(model, SceneMenuItem.TIMERS)
-        is DetailIntent.Level, is DetailIntent.Setpoint, is DetailIntent.ColorPreset, DetailIntent.FollowSchedule, DetailIntent.Notifications, DetailIntent.Camera ->
+        is DetailIntent.Level, is DetailIntent.Setpoint, is DetailIntent.ColorPreset, DetailIntent.FollowSchedule, DetailIntent.Notifications, DetailIntent.Camera,
+        DetailIntent.EditRanges ->
             SceneCommand.NONE
     }
 

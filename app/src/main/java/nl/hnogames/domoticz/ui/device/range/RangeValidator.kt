@@ -19,8 +19,14 @@ sealed class RangeValidation {
 object RangeValidator {
     /** A finite number, with a decimal comma allowed; null when [text] is none. */
     @JvmStatic
-    fun parseNumber(text: String?): Double? =
-        text?.trim()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it.isFinite() }
+    fun parseNumber(text: String?): Double? {
+        val s = text?.trim() ?: return null
+        if (!PLAIN_NUMBER.matches(s)) return null
+        return s.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
+    }
+
+    // plain decimal numbers only: toDouble would also take "5f", "5d", "NaN" and hex floats
+    private val PLAIN_NUMBER = Regex("-?\\d*[.,]?\\d+([eE][+-]?\\d+)?")
 
     @JvmStatic
     fun validate(rows: List<RangeRow>): RangeValidation {

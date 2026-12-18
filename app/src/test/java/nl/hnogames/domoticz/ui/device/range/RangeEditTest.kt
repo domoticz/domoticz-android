@@ -193,4 +193,26 @@ class RangeEditTest {
         assertTrue(t.dirty)
         assertEquals(RangeValidation.Valid(emptyList()), t.payload())
     }
+
+    @Test
+    fun serializeRefusesNonFiniteStopsAndTheLampKey() {
+        for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertNull(RangeBars.serialize("", null, listOf(RangeStop(bad, 1.0, 0xFF000000.toInt()))))
+            assertNull(RangeBars.serialize("{}", "temp", listOf(RangeStop(0.0, bad, 0xFF000000.toInt()))))
+        }
+        assertNull(RangeBars.serialize("{}", "m", stops))
+        assertNull(RangeBars.serialize("", "m", emptyList()))
+    }
+
+    @Test
+    fun formatNumberIsSafeAndKeepsAllDigits() {
+        assertEquals("", RangeBars.formatNumber(Double.NaN))
+        assertEquals("", RangeBars.formatNumber(Double.POSITIVE_INFINITY))
+        assertEquals("", RangeBars.formatNumber(Double.NEGATIVE_INFINITY))
+        assertEquals("0.1234567890123", RangeBars.formatNumber(0.1234567890123))
+        assertEquals("25.5", RangeBars.formatNumber(25.5))
+        assertEquals("-3", RangeBars.formatNumber(-3.0))
+        assertEquals("0.0000001", RangeBars.formatNumber(1e-7))
+        assertEquals("1.1", RangeBars.formatNumber(1.1))
+    }
 }

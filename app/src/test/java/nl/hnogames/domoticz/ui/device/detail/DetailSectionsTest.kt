@@ -249,4 +249,34 @@ class DetailSectionsTest {
         assertTrue(sections.indexOf(RANGE) > sections.indexOf(HEADER))
         assertTrue(RANGE in of(sensor.copy(spark = null)))
     }
+
+    @Test
+    fun rangeEditingFollowsTheRights() {
+        val bar = F.rangeSensor()
+        val bare = F.sensor().copy(rangeFormat = bar.rangeFormat)
+        assertTrue(bar.rangeFormat != null && bare.rangeFormat != null)
+        // an editable device without a bar shows the section for admins and unknown rights only
+        assertTrue(RANGE in DetailSections.of(bare))
+        assertTrue(DetailSections.of(bare).rangeEditable)
+        assertTrue(RANGE in DetailSections.of(bare, 2))
+        assertFalse(RANGE in DetailSections.of(bare, 1))
+        assertFalse(RANGE in DetailSections.of(bare, 0))
+        // a non-admin sees the bar but cannot edit
+        val viewer = DetailSections.of(bar, 1)
+        assertTrue(RANGE in viewer)
+        assertFalse(viewer.rangeEditable)
+        assertTrue(DetailSections.of(bar, 2).rangeEditable)
+        assertTrue(DetailSections.of(F.thermostat().copy(rangeFormat = bar.rangeFormat)).rangeEditable)
+    }
+
+    @Test
+    fun aLampOrAnotherFamilyNeverEditsRanges() {
+        for (model in listOf(F.colour(), F.dimmer(), F.toggle(), F.textSensor(), F.scene(), F.group())) {
+            val l = DetailSections.of(model)
+            assertFalse(l.rangeEditable)
+            assertFalse(RANGE in l)
+        }
+        val lamp = F.colour().copy(rangeFormat = nl.hnogames.domoticz.ui.device.range.RangeFormat.Flat)
+        assertFalse(DetailSections.of(lamp).rangeEditable)
+    }
 }

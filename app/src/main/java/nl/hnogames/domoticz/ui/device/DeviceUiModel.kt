@@ -137,7 +137,9 @@ data class DeviceUiModel(
     /** A group that is neither fully on nor fully off (status "Mixed"); false for everything else. */
     val isMixed: Boolean = false,
     /** The user-defined ranges of a sensor, meter or thermostat (the Color field) and its value; null when it has none. */
-    val rangeBar: nl.hnogames.domoticz.ui.device.range.RangeBar? = null
+    val rangeBar: nl.hnogames.domoticz.ui.device.range.RangeBar? = null,
+    /** How the ranges of this device are edited (sensor or thermostat, no lamp); null when they cannot be. */
+    val rangeFormat: nl.hnogames.domoticz.ui.device.range.RangeFormat? = null
 ) {
     val isOn: Boolean get() = cellState.isOn
 

@@ -576,6 +576,25 @@ class DeviceUiMapperSensorTest {
         assertEquals(432.0, models["Smart meter"]!!.rangeBar!!.value!!, 0.0)
     }
 
+    @Test
+    fun rangeFormatIsSetForSensorsAndThermostatsOnly() {
+        val text = javaClass.getResourceAsStream("/devices/getdevices_ranges.json")!!.bufferedReader().readText()
+        val result = org.json.JSONObject(text).getJSONArray("result")
+        val models = (0 until result.length()).associate { i ->
+            val row = result.getJSONObject(i)
+            row.getString("Name") to celsius.fromDevice(nl.hnogames.domoticzapi.Containers.DevicesInfo(row))
+        }
+        assertNull(models["Colour lamp"]!!.rangeFormat)
+        assertEquals(nl.hnogames.domoticz.ui.device.range.RangeFormat.Keyed("temp"), models["Temperature"]!!.rangeFormat)
+        assertTrue(models["Setpoint"]!!.rangeFormat != null)
+        assertTrue(models["Smart meter"]!!.rangeFormat != null)
+        // a sensor without ranges is editable too, a switch is not
+        val bare = m.fromDevice(sensor(data = "20 C") { put("Temp", 20.0); put("Color", "") })
+        assertEquals(nl.hnogames.domoticz.ui.device.range.RangeFormat.Keyed("temp"), bare.rangeFormat)
+        assertNull(bare.rangeBar)
+        assertNull(m.fromDevice(device(switchTypeVal = 0, status = "On")).rangeFormat)
+    }
+
     // endregion
 
     @Test
