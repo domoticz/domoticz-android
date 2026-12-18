@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- enabled when a chart is drawn -->
+    <item
+        android:id="@+id/action_graph_share"
+        android:enabled="false"
+        android:icon="@drawable/share_24px"
+        android:orderInCategory="90"
+        android:title="@string/action_share"
+        app:showAsAction="ifRoom" />
+
+    <!-- the device picker -->
+    <item
+        android:id="@+id/action_graph_compare_devices"
+        android:icon="@drawable/filter_list_24px"
+        android:orderInCategory="100"
+        android:title="@string/compare_devices"
+        app:showAsAction="ifRoom" />
+</menu>

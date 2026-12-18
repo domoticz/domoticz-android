@@ -1144,6 +1144,24 @@
     <string name="graph_stats_series">%1$s (%2$s)</string>
     <string name="graph_range_custom_value">Custom period: %1$s</string>
     <string name="graph_series_no_axis">%1$s, not drawn: both axes are used by other units</string>
+    <string name="compare_title">Compare</string>
+    <string name="compare_devices">Devices</string>
+    <string name="compare_device_loading">%1$s, loading</string>
+    <string name="compare_device_error">%1$s, could not load</string>
+    <string name="compare_device_paused">%1$s, server not reachable</string>
+    <string name="compare_device_empty">%1$s, no data</string>
+    <string name="compare_device_no_metric">%1$s, not available for this series</string>
+    <string name="compare_device_mismatch">%1$s, not shown: other unit</string>
+    <plurals name="compare_note_failed">
+        <item quantity="one">%d device could not be loaded</item>
+        <item quantity="other">%d devices could not be loaded</item>
+    </plurals>
+    <plurals name="compare_note_skipped">
+        <item quantity="one">%d device left out: other unit</item>
+        <item quantity="other">%d devices left out: other unit</item>
+    </plurals>
+    <string name="compare_note_join">%1$s. %2$s</string>
+    <string name="compare_share_subtitle">%1$s, %2$s</string>
     <string name="detail_level">Level</string>
     <string name="detail_power">Power</string>
     <string name="detail_color">Color</string>

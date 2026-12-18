@@ -5,9 +5,11 @@ import android.os.Bundle;
 import android.view.MenuItem;
 
 import androidx.appcompat.widget.Toolbar;
-
+import androidx.fragment.app.Fragment;
 
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
+import nl.hnogames.domoticz.ui.graph.CompareArgs;
+import nl.hnogames.domoticz.ui.graph.GraphCompareFragment;
 import nl.hnogames.domoticz.ui.graph.GraphScreenFragment;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -32,7 +34,8 @@ public class GraphActivity extends AppCompatAssistActivity {
             if (bundle == null)
                 this.finish();//get graph info via bundle
 
-            this.setTitle(getString(R.string.wizard_graph));
+            boolean compare = CompareArgs.isCompare(bundle);
+            this.setTitle(getString(compare ? R.string.compare_title : R.string.wizard_graph));
             if (bundle != null) {
                 String title = bundle.getString("TITLE");
                 if (!UsefulBits.isEmpty(title)) {
@@ -46,8 +49,10 @@ public class GraphActivity extends AppCompatAssistActivity {
             if (getSupportActionBar() != null)
                 getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             // the fragment manager restores the fragment itself after a rotation; replacing it again would drop its state
-            if (savedInstanceState == null)
-                getSupportFragmentManager().beginTransaction().replace(R.id.main, new GraphScreenFragment()).commit();
+            if (savedInstanceState == null) {
+                Fragment screen = compare ? new GraphCompareFragment() : new GraphScreenFragment();
+                getSupportFragmentManager().beginTransaction().replace(R.id.main, screen).commit();
+            }
         } catch (Exception ex) {
             this.finish();
         }

@@ -16,6 +16,15 @@ class GraphShareTest {
     }
 
     @Test
+    fun compareFileNameIsSafe() {
+        assertEquals("graph_compare_week.png", GraphShare.compareFileName("WEEK"))
+        assertEquals("graph_compare_2026-03-01t2026-03-09.png", GraphShare.compareFileName("2026-03-01T2026-03-09"))
+        assertEquals("graph_compare.png", GraphShare.compareFileName(null))
+        assertEquals("graph_compare.png", GraphShare.compareFileName("../.."))
+        assertTrue(GraphShare.staleImages(listOf("graph_compare_day.png", "graph_3_day.png"), "graph_compare_day.png") == listOf("graph_3_day.png"))
+    }
+
+    @Test
     fun chartSizeKeepsAMinimumAspect() {
         assertEquals(1080 to 1800, GraphShare.chartSize(1080, 1800))
         assertEquals(1000 to 563, GraphShare.chartSize(1000, 200))

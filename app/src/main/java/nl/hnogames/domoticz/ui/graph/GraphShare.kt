@@ -20,10 +20,20 @@ object GraphShare {
      */
     @JvmStatic
     fun fileName(idx: Int, rangeKey: String?): String {
-        val safe = rangeKey.orEmpty().lowercase().map { if (it in 'a'..'z' || it in '0'..'9') it else '-' }.joinToString("")
-            .replace(Regex("-+"), "-").trim('-').take(MAX_NAME).trim('-')
+        val safe = safe(rangeKey)
         return if (safe.isEmpty()) "graph_$idx.png" else "graph_${idx}_$safe.png"
     }
+
+    /** The file name of the image of a compare view in [rangeKey]: `graph_compare_<range>.png`, `graph_compare.png` without a usable range. */
+    @JvmStatic
+    fun compareFileName(rangeKey: String?): String {
+        val safe = safe(rangeKey)
+        return if (safe.isEmpty()) "graph_compare.png" else "graph_compare_$safe.png"
+    }
+
+    private fun safe(rangeKey: String?): String =
+        rangeKey.orEmpty().lowercase().map { if (it in 'a'..'z' || it in '0'..'9') it else '-' }.joinToString("")
+            .replace(Regex("-+"), "-").trim('-').take(MAX_NAME).trim('-')
 
     /** The names in [names] that are older shared images to delete: `graph_*.png` other than [keep]. Other files (e.g. of the old graph screen) stay. */
     @JvmStatic
