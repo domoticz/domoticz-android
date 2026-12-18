@@ -135,7 +135,9 @@ data class DeviceUiModel(
     /** An evohome heating zone: its setpoint goes through the evohome dialog (a plain thermostat uses the thermostat one). */
     val isEvohomeZone: Boolean = false,
     /** A group that is neither fully on nor fully off (status "Mixed"); false for everything else. */
-    val isMixed: Boolean = false
+    val isMixed: Boolean = false,
+    /** The user-defined ranges of a sensor, meter or thermostat (the Color field) and its value; null when it has none. */
+    val rangeBar: nl.hnogames.domoticz.ui.device.range.RangeBar? = null
 ) {
     val isOn: Boolean get() = cellState.isOn
 

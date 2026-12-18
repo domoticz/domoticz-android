@@ -1,0 +1,81 @@
+{
+  "result": [
+    {
+      "idx": "999", "Name": "Setpoint", "Type": "Setpoint", "SubType": "SetPoint", "TypeImg": "override_mini",
+      "SetPoint": "15.0", "Data": "15.0", "HardwareName": "Dummy",
+      "Color": "[{\"from\":0,\"to\":25,\"color\":\"#66bb6a\"},{\"from\":25,\"to\":30,\"color\":\"#ff0000\"}]"
+    },
+    {
+      "idx": "1", "Name": "Battery", "Type": "General", "SubType": "Percentage", "TypeImg": "hardware",
+      "Data": "64.55%", "HardwareName": "Dummy",
+      "Color": "[{\"from\":0,\"to\":30,\"color\":\"#66bb6a\"},{\"from\":30,\"to\":60,\"color\":\"#aebb49\"},{\"from\":60,\"to\":90,\"color\":\"#bb8e41\"},{\"from\":90,\"to\":100,\"color\":\"#bb1115\"}]"
+    },
+    {
+      "idx": "12", "Name": "Temperature", "Type": "Temp", "SubType": "LaCrosse TX3", "TypeImg": "temperature",
+      "Temp": 51.5, "Data": "51.5 C", "HardwareName": "Dummy",
+      "Color": "{\"temp\":[{\"from\":0,\"to\":50,\"color\":\"#66bb6a\"},{\"from\":50,\"to\":70,\"color\":\"#bb8e05\"},{\"from\":70,\"to\":90,\"color\":\"#bb000c\"}]}"
+    },
+    {
+      "idx": "1452", "Name": "Outdoor weather", "Type": "Temp + Humidity + Baro", "SubType": "THB1 - BTHR918, BTHGN129", "TypeImg": "temperature",
+      "Temp": 8.7, "Humidity": 94, "Barometer": 1000, "Data": "8.7 C, 94 %, 1000 hPa", "HardwareName": "Dummy",
+      "Color": "{\"temp\":[{\"from\":-30,\"to\":0,\"color\":\"#3a51bb\"},{\"from\":0,\"to\":15,\"color\":\"#2e97bb\"},{\"from\":15,\"to\":25,\"color\":\"#bb7a24\"},{\"from\":25,\"to\":40,\"color\":\"#bb2600\"}]}"
+    },
+    {
+      "idx": "1417", "Name": "Smart meter", "Type": "P1 Smart Meter", "SubType": "Energy", "TypeImg": "counter",
+      "Usage": "432 Watt", "UsageDeliv": "0 Watt", "CounterToday": "1.806 kWh", "Counter": "20183.728",
+      "Data": "11628671;8555057;1682235;3938597;432;0", "HardwareName": "Dummy",
+      "Color": "[{\"from\":0,\"to\":1000,\"color\":\"#66bb6a\"},{\"from\":1000,\"to\":3000,\"color\":\"#dfb937\"},{\"from\":3000,\"to\":9000,\"color\":\"#bb3c1b\"}]"
+    },
+    {
+      "idx": "1434", "Name": "Gas meter", "Type": "P1 Smart Meter", "SubType": "Gas", "TypeImg": "counter",
+      "CounterToday": "0.027 m3", "Counter": "6191.691", "Data": "6191.691", "HardwareName": "Dummy",
+      "Color": "[{\"from\":0,\"to\":0.03,\"color\":\"#66bb6a\"},{\"from\":0.03,\"to\":0.06,\"color\":\"#b8df29\"},{\"from\":0.08,\"to\":0.1,\"color\":\"#bb1b0a\"}]"
+    },
+    {
+      "idx": "1455", "Name": "Rain", "Type": "Rain", "SubType": "RainByRate", "TypeImg": "rain",
+      "Rain": "0.0", "Data": "0;0.0", "HardwareName": "Dummy",
+      "Color": "{\"rain\":[{\"from\":2,\"to\":1000,\"color\":\"#2f669c\"}]}"
+    },
+    {
+      "idx": "1456", "Name": "Visibility", "Type": "General", "SubType": "Visibility", "TypeImg": "visibility",
+      "Data": "10.0 km", "HardwareName": "Dummy",
+      "Color": "{\"data\":[{\"from\":0,\"to\":2,\"color\":\"#bb0702\"},{\"from\":3,\"to\":10,\"color\":\"#5bbb48\"}]}"
+    },
+    {
+      "idx": "1536", "Name": "Water counter", "Type": "RFXMeter", "SubType": "RFXMeter counter", "TypeImg": "counter",
+      "CounterToday": "30 Liter", "Counter": "950.776 m3", "Data": "950.776 m3", "HardwareName": "Dummy",
+      "Color": "[{\"from\":0,\"to\":100,\"color\":\"#66bb6a\"},{\"from\":100,\"to\":400,\"color\":\"#bb931b\"},{\"from\":400,\"to\":600,\"color\":\"#bb1303\"}]"
+    },
+    {
+      "idx": "1661", "Name": "Energy", "Type": "General", "SubType": "kWh", "TypeImg": "current",
+      "Usage": "7 Watt", "CounterToday": "0.000 kWh", "Data": "22.124 kWh", "HardwareName": "Dummy",
+      "Color": "[{\"from\":0,\"to\":800,\"color\":\"#66bb6a\"},{\"from\":800,\"to\":2000,\"color\":\"#df7d00\"},{\"from\":2000,\"to\":4000,\"color\":\"#bb0907\"}]"
+    },
+    {
+      "idx": "1685", "Name": "Power", "Type": "Usage", "SubType": "Electric", "TypeImg": "current",
+      "Data": "15 Watt", "HardwareName": "Dummy",
+      "Color": "[{\"from\":0,\"to\":500,\"color\":\"#66bb6a\"},{\"from\":500,\"to\":3000,\"color\":\"#DF2D3A\"}]"
+    },
+    {
+      "idx": "2169", "Name": "Grid power", "Type": "Usage", "SubType": "Electric", "TypeImg": "current",
+      "Data": "0 Watt", "HardwareName": "Dummy",
+      "Color": "[{\"from\":-1000,\"to\":0,\"color\":\"#bb7816\"},{\"from\":0,\"to\":1000,\"color\":\"#66bb6a\"}]"
+    },
+    {
+      "idx": "2170", "Name": "State of charge", "Type": "General", "SubType": "Percentage", "TypeImg": "hardware",
+      "Data": "100%", "HardwareName": "Dummy",
+      "Color": "[{\"from\":100,\"to\":75,\"color\":\"#66bb6a\"},{\"from\":75,\"to\":25,\"color\":\"#9bbb18\"},{\"from\":25,\"to\":0,\"color\":\"#bb1f0e\"}]"
+    },
+    {
+      "idx": "1023", "Name": "Colour lamp", "Type": "Color Switch", "SubType": "RGBWW", "TypeImg": "dimmer",
+      "SwitchType": "Dimmer", "SwitchTypeVal": 7, "Image": "Light", "CustomImage": 0,
+      "Status": "Set Level: 50 %", "Data": "Set Level: 50 %", "Level": 50, "LevelInt": 50, "MaxDimLevel": 100,
+      "Color": "{\"b\":91,\"cw\":0,\"g\":101,\"m\":3,\"r\":254,\"t\":0,\"ww\":0}", "HardwareName": "Dummy"
+    },
+    {
+      "idx": "3000", "Name": "Lux", "Type": "Lux", "SubType": "Lux", "TypeImg": "lux",
+      "Data": "123 Lux", "HardwareName": "Dummy",
+      "Color": "[{\"from\":0,\"to\":500,\"color\":\"#66bb6a\"},{\"from\":500,\"to\":20000,\"color\":\"#ffb300\"}]"
+    }
+  ]
+}

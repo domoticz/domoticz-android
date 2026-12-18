@@ -82,7 +82,8 @@ class DeviceUiMapper @JvmOverloads constructor(
             cameraIdx = if (config.showCameras && d.usedByCamera && d.cameraIdx >= 0) d.cameraIdx else null,
             evohomeZoneState = core.evohomeZoneState,
             isEvohomeZone = core.isEvohomeZone,
-            isMixed = core.isMixed
+            isMixed = core.isMixed,
+            rangeBar = nl.hnogames.domoticz.ui.device.range.RangeBars.of(core.family, json)
         )
     }
 

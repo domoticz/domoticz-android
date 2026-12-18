@@ -553,6 +553,29 @@ class DeviceUiMapperSensorTest {
         assertEquals(DeviceFamily.BLINDS_PERCENT, families["Bedroom blinds"]!!.family)
     }
 
+    @Test
+    fun rangeFixtureGivesEveryRangeDeviceABarAndNoLamp() {
+        val text = javaClass.getResourceAsStream("/devices/getdevices_ranges.json")!!.bufferedReader().readText()
+        val result = org.json.JSONObject(text).getJSONArray("result")
+        val models = (0 until result.length()).associate { i ->
+            val row = result.getJSONObject(i)
+            row.getString("Name") to celsius.fromDevice(nl.hnogames.domoticzapi.Containers.DevicesInfo(row))
+        }
+        assertNull(models["Colour lamp"]!!.rangeBar)
+        val counts = mapOf(
+            "Setpoint" to 2, "Battery" to 4, "Temperature" to 3, "Outdoor weather" to 4, "Smart meter" to 3, "Gas meter" to 3,
+            "Rain" to 1, "Visibility" to 2, "Water counter" to 3, "Energy" to 3, "Power" to 2, "Grid power" to 2,
+            "State of charge" to 3, "Lux" to 2
+        )
+        for ((name, n) in counts) {
+            val bar = models[name]!!.rangeBar
+            assertTrue(name, bar != null)
+            assertEquals(name, n, bar!!.ranges.size)
+        }
+        assertEquals(15.0, models["Setpoint"]!!.rangeBar!!.value!!, 0.0)
+        assertEquals(432.0, models["Smart meter"]!!.rangeBar!!.value!!, 0.0)
+    }
+
     // endregion
 
     @Test
