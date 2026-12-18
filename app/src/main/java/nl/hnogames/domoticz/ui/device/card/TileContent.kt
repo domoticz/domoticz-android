@@ -44,7 +44,8 @@ data class TileContent(
         private const val SEPARATOR = " · "
         private val EMPTY = UiText.Raw("")
 
-        fun of(model: DeviceUiModel): TileContent {
+        /** [showRangeBar] false (the "Show range bars on cards" setting) leaves the tile without a bar. */
+        fun of(model: DeviceUiModel, showRangeBar: Boolean = true): TileContent {
             val offline = Badge.UNREACHABLE in model.badges
             // a wide tile (long text, alert, a sensor with several values) has room for a second status line
             val maxLines = if (TileSpan.of(model) == 2) 2 else 1
@@ -55,7 +56,7 @@ data class TileContent(
                 DeviceFamily.THERMOSTAT -> thermostat(model)
                 else -> null to statusLine(model)
             }
-            val bar = model.rangeBar?.takeIf { model.cameraIdx == null && (model.family == DeviceFamily.SENSOR || model.family == DeviceFamily.THERMOSTAT) }
+            val bar = model.rangeBar?.takeIf { showRangeBar && model.cameraIdx == null && (model.family == DeviceFamily.SENSOR || model.family == DeviceFamily.THERMOSTAT) }
             return TileContent(value, status, maxLines, role, bar)
         }
 

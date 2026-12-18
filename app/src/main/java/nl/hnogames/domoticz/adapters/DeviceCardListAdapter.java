@@ -788,6 +788,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
             holder.card.clear();
             return;
         }
+        holder.card.setShowRangeBars(mSharedPrefs.showRangeBars());
         holder.card.bind(model, holder, dragEnabled);
         bindSpark(holder, model);
         Integer cameraIdx = model.getCameraIdx();

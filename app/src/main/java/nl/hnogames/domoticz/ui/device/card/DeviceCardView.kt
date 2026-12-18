@@ -123,6 +123,9 @@ class DeviceCardView @JvmOverloads constructor(
         }
     }
 
+    /** The "Show range bars on cards" setting; the adapter sets it before each [bind]. */
+    var showRangeBars = true
+
     private var model: DeviceUiModel? = null
     private var state: DeviceCardState? = null
     private var callbacks: DeviceCardCallbacks? = null
@@ -550,7 +553,7 @@ class DeviceCardView @JvmOverloads constructor(
 
     /** A tile: icon, name and a one-line status, sensors with the value large; no controls, overflow button or meta line. */
     private fun bindTile(model: DeviceUiModel, s: DeviceCardState, prevKey: DeviceKey?, prevCamera: Int?) {
-        val tile = TileContent.of(model)
+        val tile = TileContent.of(model, showRangeBar = showRangeBars)
         val offline = tile.role == TileRole.OFFLINE
         val status = tile.status.resolve(context).toString()
         val value = tile.value?.resolve(context)?.toString().orEmpty()

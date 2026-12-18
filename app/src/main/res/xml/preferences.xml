@@ -113,6 +113,12 @@
             android:summaryOff="@string/show_dashboard_camera"
             android:summaryOn="@string/show_dashboard_camera"
             android:title="@string/dashboard_camera" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="showRangeBars"
+            android:summaryOff="@string/show_range_bars_off"
+            android:summaryOn="@string/show_range_bars_on"
+            android:title="@string/show_range_bars" />
     </PreferenceCategory>
 
     <PreferenceCategory

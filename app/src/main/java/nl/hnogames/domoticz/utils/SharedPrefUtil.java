@@ -115,6 +115,7 @@ public class SharedPrefUtil {
     private static final String PREF_DASHBOARD_CLOCK = "dashboardShowClock";
     private static final String PREF_DASHBOARD_PLANS = "dashboardShowPlans";
     private static final String PREF_DASHBOARD_CAMERA = "dashboardShowCamera";
+    private static final String PREF_SHOW_RANGE_BARS = "showRangeBars";
     private static final String PREF_OLD_VERIONS_DIALOG_SHOWN = "oldVersion";
 
     // Firebase Configuration
@@ -166,6 +167,11 @@ public class SharedPrefUtil {
 
     public boolean addCameraToDashboard() {
         return prefs.getBoolean(PREF_DASHBOARD_CAMERA, false);
+    }
+
+    /** Whether sensor and thermostat cards show their range bar (default on). */
+    public boolean showRangeBars() {
+        return prefs.getBoolean(PREF_SHOW_RANGE_BARS, true);
     }
 
     public int getAdsCounter() {

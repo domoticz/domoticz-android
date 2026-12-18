@@ -282,6 +282,14 @@ class TileContentTest {
         assertNull(content(model.copy(badges = model.badges + Badge.UNREACHABLE)).rangeBar)
     }
 
+    @Test fun settingOffLeavesNoBar() {
+        val model = rangeSensor()
+        assertTrue(TileContent.of(model, showRangeBar = true).rangeBar != null)
+        assertNull(TileContent.of(model, showRangeBar = false).rangeBar)
+        // the model keeps its bar: the detail sheet still shows the range section
+        assertTrue(model.rangeBar != null)
+    }
+
     @Test fun sensorWithCameraHasNoBar() {
         val model = rangeSensor()
         assertTrue(content(model.copy(cameraIdx = null)).rangeBar != null)

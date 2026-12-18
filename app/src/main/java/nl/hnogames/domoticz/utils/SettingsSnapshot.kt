@@ -38,6 +38,7 @@ class SettingsSnapshot private constructor(private val values: Map<String, Strin
             "dashboardShowClock",
             "dashboardShowPlans",
             "dashboardShowCamera",
+            "showRangeBars",
             "sortCustom",
             "lockSortCustom",
             "tempMinValue",

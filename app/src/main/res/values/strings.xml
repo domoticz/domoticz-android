@@ -636,6 +636,9 @@
     <string name="show_dashboard_plans">Show the plans on the dashboard</string>
     <string name="dashboard_camera">Camera</string>
     <string name="show_dashboard_camera">Load the camera for connected switches</string>
+    <string name="show_range_bars">Show range bars on cards</string>
+    <string name="show_range_bars_on">Sensor and thermostat cards show their range bar</string>
+    <string name="show_range_bars_off">Cards show no range bar; the detail sheet keeps it</string>
     <!--        Wear settings       -->
     <string name="enable_wear_select">Android Wear custom items</string>
     <string name="custom_wear_select">Select Wear switches</string>
