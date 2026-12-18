@@ -131,6 +131,18 @@ object DialogFactory {
         }
     }
 
+    /**
+     * A dialog that is built but not shown, with the setup that has to run once it is shown (button state, keyboard). The factory's show methods
+     * pass both to [safeShow]; a DialogFragment returns [forFragment] from onCreateDialog and lets the fragment manager show it.
+     */
+    class Built internal constructor(internal val dialog: AlertDialog, internal val onShow: (() -> Unit)?) {
+        /** The dialog with its show-time setup attached; shown by the caller. */
+        fun forFragment(): AlertDialog {
+            dialog.setOnShowListener { onShow?.invoke() }
+            return dialog
+        }
+    }
+
     // ---- confirm ----------------------------------------------------------------------------------
 
     /** Title, message, positive and optional negative button. [onCancel] runs on negative or back/outside dismissal. */
@@ -299,7 +311,16 @@ object DialogFactory {
         items: List<CharSequence>,
         checked: Int,
         onSelect: IntConsumer,
-    ): AlertDialog = safeShow(
+    ): AlertDialog = safeShow(buildSingleChoiceImmediate(context, title, items, checked, onSelect).dialog, context)
+
+    /** The unshown dialog of [singleChoiceImmediate]. */
+    fun buildSingleChoiceImmediate(
+        context: Context,
+        title: CharSequence?,
+        items: List<CharSequence>,
+        checked: Int,
+        onSelect: IntConsumer,
+    ): Built = Built(
         MaterialAlertDialogBuilder(context)
             .setTitle(title)
             .setSingleChoiceItems(items.toTypedArray(), checked) { dialog, which ->
@@ -307,7 +328,7 @@ object DialogFactory {
                 onSelect.accept(which)
             }
             .create(),
-        context,
+        null,
     )
 
     /**
@@ -355,14 +376,41 @@ object DialogFactory {
         onConfirm: Consumer<BooleanArray>,
         onCancel: Runnable? = null,
     ): AlertDialog {
-        val state = checked.copyOf()
+        val built = buildMultiChoice(context, title, items, checked.copyOf(), positive, negative, 0, onConfirm, onCancel)
+        return safeShow(built.dialog, context, built.onShow)
+    }
+
+    /**
+     * The unshown dialog of [multiChoice]. [state] is the live state: the dialog changes it in place, so a caller can save it. The positive
+     * button is disabled while fewer than [minChecked] entries are checked ([MultiChoiceRule]).
+     */
+    fun buildMultiChoice(
+        context: Context,
+        title: CharSequence?,
+        items: List<CharSequence>,
+        state: BooleanArray,
+        positive: CharSequence,
+        negative: CharSequence?,
+        minChecked: Int,
+        onConfirm: Consumer<BooleanArray>,
+        onCancel: Runnable? = null,
+    ): Built {
+        var dialogRef: AlertDialog? = null
+        fun updateOk() {
+            dialogRef?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = MultiChoiceRule.canConfirm(state, minChecked)
+        }
         val builder = MaterialAlertDialogBuilder(context)
             .setTitle(title)
-            .setMultiChoiceItems(items.toTypedArray(), state) { _, which, isChecked -> state[which] = isChecked }
+            .setMultiChoiceItems(items.toTypedArray(), state) { _, which, isChecked ->
+                state[which] = isChecked
+                updateOk()
+            }
             .setPositiveButton(positive) { _, _ -> onConfirm.accept(state.copyOf()) }
         if (negative != null) builder.setNegativeButton(negative) { _, _ -> onCancel?.run() }
         if (onCancel != null) builder.setOnCancelListener { onCancel.run() }
-        return safeShow(builder.create(), context)
+        val dialog = builder.create()
+        dialogRef = dialog
+        return Built(dialog) { updateOk() }
     }
 
     // ---- input ------------------------------------------------------------------------------------
@@ -387,7 +435,10 @@ object DialogFactory {
         validator: Predicate<CharSequence>? = null,
         inputType: Int = InputType.TYPE_CLASS_TEXT,
         onCancel: Runnable? = null,
-    ): AlertDialog = showInput(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel)
+    ): AlertDialog {
+        val built = buildInput(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel, null)
+        return safeShow(built.dialog, context, built.onShow)
+    }
 
     /** Like [input] for a password: masked text with a show/hide toggle. */
     @JvmStatic
@@ -402,12 +453,85 @@ object DialogFactory {
         onResult: Consumer<String>,
         validator: Predicate<CharSequence>? = null,
         onCancel: Runnable? = null,
-    ): AlertDialog = showInput(
-        context, title, message, hint, null, positive, negative, onResult, validator,
-        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, true, onCancel,
-    )
+    ): AlertDialog {
+        val built = buildInput(
+            context, title, message, hint, null, positive, negative, onResult, validator,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, true, onCancel, null,
+        )
+        return safeShow(built.dialog, context, built.onShow)
+    }
 
-    private fun showInput(
+    /**
+     * A number field in [min]..[max]: the positive button and the IME Done key act only on a valid number, and an invalid text shows its
+     * reason inline (see [NumberInput.validate]). [mustBeBelow] / [mustBeAbove] come from another value, [reserved] values are refused.
+     * The sign key is offered only when [min] is negative.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun inputNumber(
+        context: Context,
+        title: CharSequence?,
+        message: CharSequence?,
+        hint: CharSequence?,
+        prefill: CharSequence?,
+        positive: CharSequence,
+        negative: CharSequence?,
+        min: Int,
+        max: Int,
+        onResult: IntConsumer,
+        mustBeBelow: Int? = null,
+        mustBeAbove: Int? = null,
+        reserved: Set<Int> = emptySet(),
+        onCancel: Runnable? = null,
+    ): AlertDialog {
+        val built = buildInputNumber(context, title, message, hint, prefill, positive, negative, min, max, onResult, mustBeBelow, mustBeAbove, reserved, onCancel)
+        return safeShow(built.dialog, context, built.onShow)
+    }
+
+    /** The unshown dialog of [inputNumber]. */
+    fun buildInputNumber(
+        context: Context,
+        title: CharSequence?,
+        message: CharSequence?,
+        hint: CharSequence?,
+        prefill: CharSequence?,
+        positive: CharSequence,
+        negative: CharSequence?,
+        min: Int,
+        max: Int,
+        onResult: IntConsumer,
+        mustBeBelow: Int? = null,
+        mustBeAbove: Int? = null,
+        reserved: Set<Int> = emptySet(),
+        onCancel: Runnable? = null,
+    ): Built {
+        val range = min..max
+        fun check(text: CharSequence?) = NumberInput.validate(text, range, mustBeBelow, mustBeAbove, reserved)
+        var inputType = InputType.TYPE_CLASS_NUMBER
+        if (min < 0) inputType = inputType or InputType.TYPE_NUMBER_FLAG_SIGNED
+        return buildInput(
+            context, title, message, hint, prefill, positive, negative,
+            { text -> (check(text) as? NumberInput.Result.Ok)?.let { onResult.accept(it.value) } },
+            { text -> check(text) is NumberInput.Result.Ok },
+            inputType, false, onCancel,
+            { ctx, text ->
+                // nothing is said about an empty text or a sign still being typed; the button stays disabled
+                val r = check(text)
+                if (r is NumberInput.Result.Error && text.isNotBlank() && text.trim() != "-") numberErrorText(ctx, r.reason, range, mustBeBelow, mustBeAbove) else null
+            },
+        )
+    }
+
+    private fun numberErrorText(ctx: Context, reason: NumberInput.Reason, range: IntRange, below: Int?, above: Int?): String = when (reason) {
+        NumberInput.Reason.INVALID -> ctx.getString(R.string.number_input_error_invalid)
+        NumberInput.Reason.TOO_LOW -> ctx.getString(R.string.number_input_error_min, range.first)
+        NumberInput.Reason.TOO_HIGH -> ctx.getString(R.string.number_input_error_max, range.last)
+        NumberInput.Reason.NOT_BELOW -> ctx.getString(R.string.number_input_error_below, below ?: 0)
+        NumberInput.Reason.NOT_ABOVE -> ctx.getString(R.string.number_input_error_above, above ?: 0)
+        NumberInput.Reason.RESERVED -> ctx.getString(R.string.number_input_error_reserved)
+    }
+
+    private fun buildInput(
         context: Context,
         title: CharSequence?,
         message: CharSequence?,
@@ -420,7 +544,8 @@ object DialogFactory {
         inputType: Int,
         password: Boolean,
         onCancel: Runnable?,
-    ): AlertDialog {
+        errorFor: ((Context, CharSequence) -> String?)?,
+    ): Built {
         val builder = MaterialAlertDialogBuilder(context).setTitle(title)
         val view = LayoutInflater.from(builder.context).inflate(R.layout.dialog_input, null)
         if (message != null) {
@@ -447,6 +572,7 @@ object DialogFactory {
 
         fun validate() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = validator?.test(edit.text ?: "") ?: true
+            if (errorFor != null) layout.error = errorFor(builder.context, edit.text ?: "")
         }
         edit.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -467,7 +593,7 @@ object DialogFactory {
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         )
-        return safeShow(dialog, context) {
+        return Built(dialog) {
             edit.requestFocus()
             dialog.window?.let { w -> WindowInsetsControllerCompat(w, edit).show(WindowInsetsCompat.Type.ime()) }
             validate()
