@@ -1,0 +1,205 @@
+package nl.hnogames.domoticz.ui.graph
+
+/** Points of a line: [t] ascending epoch millis and [v] finite values, of the same size. */
+class Points(val t: LongArray, val v: DoubleArray) {
+    val size: Int get() = t.size
+}
+
+/** Points of a line with a min/max band: [lo] and [hi] have the size of [t]. */
+class BandPoints(val t: LongArray, val v: DoubleArray, val lo: DoubleArray, val hi: DoubleArray) {
+    val size: Int get() = t.size
+}
+
+/**
+ * Reducing a series to what the screen can show. [lttb] keeps the shape of a line (largest triangle three buckets, on
+ * Long time and Double values), [band] keeps the extremes of a band, [lineSegments] splits a line at its gaps. Points with
+ * a NaN or infinite value are skipped everywhere. No Android types.
+ */
+object Downsample {
+    /** A gap is longer than this many median steps. */
+    const val GAP_FACTOR = 3
+
+    /** [t] and [v] without the points whose value is not finite; the same arrays when all are finite. */
+    @JvmStatic
+    fun clean(t: LongArray, v: DoubleArray): Points {
+        val n = minOf(t.size, v.size)
+        var bad = t.size != v.size
+        if (!bad) for (i in 0 until n) if (!v[i].isFinite()) { bad = true; break }
+        if (!bad) return Points(t, v)
+        val ot = LongArray(n)
+        val ov = DoubleArray(n)
+        var k = 0
+        for (i in 0 until n) {
+            if (!v[i].isFinite()) continue
+            ot[k] = t[i]
+            ov[k] = v[i]
+            k++
+        }
+        return Points(ot.copyOf(k), ov.copyOf(k))
+    }
+
+    /**
+     * Largest triangle three buckets: [threshold] points (at least 3) of the line, the first and the last among them, the
+     * time ascending. [threshold] or fewer points are returned as they are (after dropping the non-finite ones).
+     */
+    @JvmStatic
+    fun lttb(t: LongArray, v: DoubleArray, threshold: Int): Points {
+        val p = clean(t, v)
+        val n = p.size
+        val limit = threshold.coerceAtLeast(3)
+        if (n <= limit) return p
+        val x = DoubleArray(n) { (p.t[it] - p.t[0]).toDouble() } // relative times: the doubles stay exact
+        val buckets = limit - 2
+        val pick = IntArray(limit)
+        pick[0] = 0
+        var a = 0
+        for (i in 0 until buckets) {
+            val start = bucketStart(i, n, buckets)
+            val end = bucketStart(i + 1, n, buckets)
+            val nextEnd = if (i + 1 < buckets) bucketStart(i + 2, n, buckets) else n
+            var avgX = 0.0
+            var avgY = 0.0
+            for (j in end until nextEnd) {
+                avgX += x[j]
+                avgY += p.v[j]
+            }
+            avgX /= (nextEnd - end)
+            avgY /= (nextEnd - end)
+            var best = start
+            var bestArea = -1.0
+            for (j in start until end) {
+                val area = Math.abs((x[a] - avgX) * (p.v[j] - p.v[a]) - (x[a] - x[j]) * (avgY - p.v[a]))
+                if (area > bestArea) {
+                    bestArea = area
+                    best = j
+                }
+            }
+            pick[i + 1] = best
+            a = best
+        }
+        pick[limit - 1] = n - 1
+        return Points(LongArray(limit) { p.t[pick[it]] }, DoubleArray(limit) { p.v[pick[it]] })
+    }
+
+    /** The first index of bucket [i] of the [buckets] that split the points 1..n-2 (bucket [buckets] starts at n-1). */
+    private fun bucketStart(i: Int, n: Int, buckets: Int): Int = 1 + ((i.toLong() * (n - 2)) / buckets).toInt()
+
+    /**
+     * A band reduced to [threshold] points (at least 3): the first and the last point as they are, the points between
+     * in equal buckets of one point each: the mean time, the mean value, the lowest [lo] and the highest [hi] of the bucket,
+     * so the extremes of the band stay. A NaN [lo] or [hi] counts as the value. [threshold] or fewer points are returned as they are.
+     */
+    @JvmStatic
+    fun band(t: LongArray, v: DoubleArray, lo: DoubleArray, hi: DoubleArray, threshold: Int): BandPoints {
+        val n0 = minOf(t.size, v.size, lo.size, hi.size)
+        var k = 0
+        val ct = LongArray(n0)
+        val cv = DoubleArray(n0)
+        val cl = DoubleArray(n0)
+        val ch = DoubleArray(n0)
+        for (i in 0 until n0) {
+            if (!v[i].isFinite()) continue
+            ct[k] = t[i]
+            cv[k] = v[i]
+            cl[k] = if (lo[i].isFinite()) minOf(lo[i], v[i]) else v[i]
+            ch[k] = if (hi[i].isFinite()) maxOf(hi[i], v[i]) else v[i]
+            k++
+        }
+        val n = k
+        val limit = threshold.coerceAtLeast(3)
+        if (n <= limit) return BandPoints(ct.copyOf(n), cv.copyOf(n), cl.copyOf(n), ch.copyOf(n))
+        val buckets = limit - 2
+        val ot = LongArray(limit)
+        val ov = DoubleArray(limit)
+        val ol = DoubleArray(limit)
+        val oh = DoubleArray(limit)
+        ot[0] = ct[0]; ov[0] = cv[0]; ol[0] = cl[0]; oh[0] = ch[0]
+        for (i in 0 until buckets) {
+            val s = bucketStart(i, n, buckets)
+            val e = bucketStart(i + 1, n, buckets)
+            var dt = 0.0
+            var sum = 0.0
+            var mn = Double.POSITIVE_INFINITY
+            var mx = Double.NEGATIVE_INFINITY
+            for (j in s until e) {
+                dt += (ct[j] - ct[s]).toDouble()
+                sum += cv[j]
+                mn = minOf(mn, cl[j])
+                mx = maxOf(mx, ch[j])
+            }
+            val c = e - s
+            ot[i + 1] = ct[s] + Math.round(dt / c)
+            ov[i + 1] = sum / c
+            ol[i + 1] = mn
+            oh[i + 1] = mx
+        }
+        ot[limit - 1] = ct[n - 1]; ov[limit - 1] = cv[n - 1]; ol[limit - 1] = cl[n - 1]; oh[limit - 1] = ch[n - 1]
+        return BandPoints(ot, ov, ol, oh)
+    }
+
+    /** The median of the positive steps between neighbouring times of [t]; 0 when there are none. */
+    @JvmStatic
+    fun medianStep(t: LongArray): Long {
+        var m = 0
+        val d = LongArray(maxOf(t.size - 1, 0))
+        for (i in 1 until t.size) {
+            val s = t[i] - t[i - 1]
+            if (s > 0) d[m++] = s
+        }
+        if (m == 0) return 0L
+        d.sort(0, m)
+        return d[m / 2]
+    }
+
+    /**
+     * The runs of [t] that have no gap inside, as index ranges: a step longer than [factor] times the median step starts
+     * a new run. One run for [t] with fewer than 3 points or without a positive step. Empty for no points.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun segments(t: LongArray, factor: Int = GAP_FACTOR): List<IntRange> {
+        if (t.isEmpty()) return emptyList()
+        val median = medianStep(t)
+        if (t.size < 3 || median <= 0L) return listOf(0 until t.size)
+        val limit = median * factor
+        val out = ArrayList<IntRange>()
+        var start = 0
+        for (i in 1 until t.size) {
+            if (t[i] - t[i - 1] > limit) {
+                out.add(start until i)
+                start = i
+            }
+        }
+        out.add(start until t.size)
+        return out
+    }
+
+    /**
+     * [lttb] per run of [segments]: the gaps of the raw data stay gaps (a reduced line has wider steps, so gaps are looked
+     * for before reducing). Each run gets a share of [threshold] by its size, at least 3 points; so the total can be a few
+     * above [threshold] for a series with many runs.
+     */
+    @JvmStatic
+    fun lineSegments(t: LongArray, v: DoubleArray, threshold: Int): List<Points> {
+        val p = clean(t, v)
+        val runs = segments(p.t)
+        return runs.map { r ->
+            val share = maxOf(3L, Math.round(threshold.toDouble() * r.count() / p.size)).toInt()
+            lttb(p.t.copyOfRange(r.first, r.last + 1), p.v.copyOfRange(r.first, r.last + 1), share)
+        }
+    }
+
+    /** [s] reduced to about [threshold] points: [band] for a series with a band, [lttb] for a line. The same series when it is small enough. */
+    @JvmStatic
+    fun series(s: ChartSeries, threshold: Int): ChartSeries {
+        if (s.size <= threshold.coerceAtLeast(3) && s.v.all { it.isFinite() }) return s
+        val lo = s.lo
+        val hi = s.hi
+        if (lo != null && hi != null) {
+            val b = band(s.t, s.v, lo, hi, threshold)
+            return s.withPoints(b.t, b.v, b.lo, b.hi)
+        }
+        val p = lttb(s.t, s.v, threshold)
+        return s.withPoints(p.t, p.v)
+    }
+}
