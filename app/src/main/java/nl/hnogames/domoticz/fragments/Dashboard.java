@@ -54,6 +54,7 @@ import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet;
 import nl.hnogames.domoticz.interfaces.switchesClickListener;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.ThermostatCommands;
+import nl.hnogames.domoticz.ui.device.range.RangeEditorHost;
 import nl.hnogames.domoticz.ui.device.security.SecurityPanelHost;
 import nl.hnogames.domoticz.ui.device.security.SecurityPanelSheet;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
@@ -71,7 +72,7 @@ import nl.hnogames.domoticzapi.Interfaces.SunRiseReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Dashboard extends DomoticzDashboardFragment implements DomoticzFragmentListener,
-        switchesClickListener, DeviceDetailHost, ColorLightHost, SecurityPanelHost {
+        switchesClickListener, DeviceDetailHost, ColorLightHost, SecurityPanelHost, RangeEditorHost {
 
     private static final String TAG = Dashboard.class.getSimpleName();
     private final int planID = 0;
@@ -709,6 +710,16 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
 
     @Override
     public ColorDeviceSync colorSync() {
+        return adapter;
+    }
+
+    @Override
+    public DevicesInfo rangeDevice(int idx) {
+        return colorLightDevice(idx);
+    }
+
+    @Override
+    public ColorDeviceSync rangeSync() {
         return adapter;
     }
 

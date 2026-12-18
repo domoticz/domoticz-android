@@ -49,6 +49,7 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCardModels;
 import nl.hnogames.domoticz.ui.device.card.DeviceStateUpdater;
 import nl.hnogames.domoticz.ui.device.card.SwitchPolarity;
 import nl.hnogames.domoticz.ui.PasswordDialog;
+import nl.hnogames.domoticz.ui.device.range.RangeEditorHost;
 import nl.hnogames.domoticz.ui.device.security.SecurityPanelHost;
 import nl.hnogames.domoticz.ui.device.security.SecurityPanelSheet;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
@@ -62,7 +63,7 @@ import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Switches extends DomoticzRecyclerFragment implements DomoticzFragmentListener,
-        switchesClickListener, DeviceDetailHost, ColorLightHost, SecurityPanelHost {
+        switchesClickListener, DeviceDetailHost, ColorLightHost, SecurityPanelHost, RangeEditorHost {
 
     @SuppressWarnings("unused")
     private static final String TAG = Switches.class.getSimpleName();
@@ -407,6 +408,16 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @Override
     public ColorDeviceSync colorSync() {
+        return adapter;
+    }
+
+    @Override
+    public DevicesInfo rangeDevice(int idx) {
+        return colorLightDevice(idx);
+    }
+
+    @Override
+    public ColorDeviceSync rangeSync() {
         return adapter;
     }
 

@@ -28,6 +28,14 @@ object RangeValidator {
     // plain decimal numbers only: toDouble would also take "5f", "5d", "NaN" and hex floats
     private val PLAIN_NUMBER = Regex("-?\\d*[.,]?\\d+([eE][+-]?\\d+)?")
 
+    /** The rows that are complete enough to draw (both numbers valid and different), in row order; for a live preview. */
+    @JvmStatic
+    fun drawable(rows: List<RangeRow>): List<RangeStop> = rows.mapNotNull { row ->
+        val from = parseNumber(row.fromText)
+        val to = parseNumber(row.toText)
+        if (from == null || to == null || from == to) null else RangeStop(from, to, row.argb)
+    }
+
     @JvmStatic
     fun validate(rows: List<RangeRow>): RangeValidation {
         val errors = HashMap<Int, Set<RangeError>>()

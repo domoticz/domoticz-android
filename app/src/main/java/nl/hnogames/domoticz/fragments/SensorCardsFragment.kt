@@ -30,7 +30,9 @@ import nl.hnogames.domoticz.ui.device.card.DeviceCardModels
 import nl.hnogames.domoticz.ui.device.detail.DetailIntent
 import nl.hnogames.domoticz.ui.device.detail.DetailLookup
 import nl.hnogames.domoticz.ui.device.detail.DetailObservers
+import nl.hnogames.domoticz.ui.device.color.ColorDeviceSync
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailHost
+import nl.hnogames.domoticz.ui.device.range.RangeEditorHost
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet
 import nl.hnogames.domoticz.ui.filterbar.FilterSet
 import nl.hnogames.domoticz.utils.CameraUtil
@@ -48,7 +50,7 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil
  * other card pages, and the sensors' own commands (setpoint, evohome, mode) go through [ThermostatCommands].
  * A page only names its filter, cache key, title, log kind and adapter.
  */
-abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmentListener, switchesClickListener, DeviceDetailHost {
+abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmentListener, switchesClickListener, DeviceDetailHost, RangeEditorHost {
     /** The `filter` of the getdevices call. */
     protected abstract val deviceFilter: String
 
@@ -128,6 +130,10 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
     override fun detailObservers(): DetailObservers = detailObservers
 
     override fun detailClosesWhenUnfavorited(): Boolean = false
+
+    override fun rangeDevice(idx: Int): DevicesInfo? = adapter?.colorLightDevice(idx)
+
+    override fun rangeSync(): ColorDeviceSync? = adapter
 
     override fun onDetailsRequested(device: DevicesInfo?) {
         if (device != null) DeviceDetailSheet.show(this, DeviceCardModels.keyOf(device))
