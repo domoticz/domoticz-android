@@ -971,7 +971,11 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                         + UsefulBits.newLine()
                         + UsefulBits.newLine()
                         + mContext.getString(R.string.restart_now),
-                R.string.yes, R.string.no, () -> UsefulBits.restartApplication(getActivity()));
+                R.string.yes, R.string.no, () -> {
+                    // MainActivity reloads when it gets the result back: displayLanguage is part of SettingsSnapshot
+                    if (getActivity() != null)
+                        getActivity().finish();
+                });
     }
 
     private void handleInfoAndAbout() {
