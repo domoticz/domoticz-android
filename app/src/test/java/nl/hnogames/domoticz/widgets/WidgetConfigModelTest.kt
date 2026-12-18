@@ -193,6 +193,17 @@ class WidgetConfigModelTest {
     }
 
     @Test
+    fun savedRangeSurvivesUntilAnItemIsPicked() {
+        assertEquals(GraphRange.WEEK, WidgetConfigModel.rangeHeld(null, GraphRange.WEEK))
+        assertEquals(GraphRange.MONTH, WidgetConfigModel.rangeHeld(null, GraphRange.MONTH))
+        assertEquals(GraphRange.DAY, WidgetConfigModel.rangeHeld(null, null))
+        // the clamp of graphRange has no ranges to offer without an item: the reason rangeHeld exists
+        assertEquals(GraphRange.DAY, WidgetConfigModel.graphRange(null, GraphRange.WEEK))
+        assertEquals(GraphRange.WEEK, WidgetConfigModel.rangeHeld(sensor(1, "counter"), GraphRange.WEEK))
+        assertEquals(GraphRange.DAY, WidgetConfigModel.rangeHeld(sensor(1, "temp"), GraphRange.WEEK))
+    }
+
+    @Test
     fun graphRangesFollowTheSensor() {
         assertEquals(listOf(GraphRange.DAY, GraphRange.MONTH), WidgetConfigModel.graphRanges(sensor(1, "temp")))
         assertEquals(listOf(GraphRange.DAY, GraphRange.WEEK, GraphRange.MONTH), WidgetConfigModel.graphRanges(sensor(1, "counter")))

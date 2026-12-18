@@ -107,6 +107,14 @@ object WidgetConfigModel {
         wanted?.takeIf { it in graphRanges(item) } ?: GraphRange.DAY
 
     /**
+     * The range the setup screen holds. Without a picked [item] (the list is still loading on a reconfigure) [wanted] stays,
+     * so a saved week or month is not reset; once an item is picked it is clamped as [graphRange].
+     */
+    @JvmStatic
+    fun rangeHeld(item: ConfigItem?, wanted: GraphRange?): GraphRange =
+        if (item == null) wanted ?: GraphRange.DAY else graphRange(item, wanted)
+
+    /**
      * The row of a graph widget for [item] picked on [server]: kind "graph", the spec (sensor, range and the unit fields of the
      * device) as custom value, no passcode and no cache (the first fetch fills it). Null for an item without a graph.
      * Layout and theme of a [previous] row are kept.

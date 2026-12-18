@@ -385,7 +385,7 @@ class WidgetConfigActivity : AppCompatActivity() {
     private fun updateRangeButton() {
         if (!graphMode) return
         val item = items.getOrNull(selected)
-        range = WidgetConfigModel.graphRange(item, range)
+        range = WidgetConfigModel.rangeHeld(item, range)
         rangeButton.text = getString(R.string.widget_config_graph_range, rangeLabel(range))
         rangeButton.isEnabled = item != null
     }
