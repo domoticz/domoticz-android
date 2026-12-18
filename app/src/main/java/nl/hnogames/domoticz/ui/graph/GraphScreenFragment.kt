@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.graph
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.InputType
@@ -9,6 +10,7 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
+import android.widget.Toast
 import android.text.format.DateFormat
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.TooltipCompat
@@ -22,6 +24,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.datepicker.CalendarConstraints
 import com.google.android.material.datepicker.DateValidatorPointBackward
 import com.google.android.material.datepicker.MaterialDatePicker
@@ -56,6 +59,8 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
     private var updatingRanges = false
     private var lastFrame: GraphFrame? = null
     private var thresholdDialog: AlertDialog? = null
+    private var sharing = false
+    private var chartShown = false
 
     private val buttons = listOf(
         ScreenRange.HOUR to R.id.graph_range_hour,
@@ -99,10 +104,12 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
 
             override fun onPrepareMenu(menu: Menu) {
                 menu.findItem(R.id.action_graph_threshold_clear)?.isVisible = vm.threshold != null
+                menu.findItem(R.id.action_graph_share)?.isEnabled = chartShown && !sharing
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 when (menuItem.itemId) {
+                    R.id.action_graph_share -> share()
                     R.id.action_graph_threshold -> askThreshold()
                     R.id.action_graph_threshold_clear -> setThreshold(null)
                     else -> return false
@@ -129,6 +136,11 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             errorText.setText(if (error.paused) R.string.detail_graph_paused else R.string.detail_graph_error)
             // a paused server cannot be asked: the view model asks again by itself when the pause ends
             retry.isEnabled = !error.paused
+        }
+        val ready = content is GraphScreenState.Ready
+        if (ready != chartShown) {
+            chartShown = ready
+            activity?.invalidateMenu() // Share needs a chart
         }
         if (content is GraphScreenState.Ready) {
             val vp = vm.viewport
@@ -176,6 +188,61 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             chip.alpha = if (noAxis) DISABLED_ALPHA else 1f
             chip.contentDescription = if (noAxis) getString(R.string.graph_series_no_axis, name) else null
         }
+    }
+
+    /** The chart as the user sees it (window and shown series) as an image: drawn and written off the main thread, then offered to the share sheet. */
+    private fun share() {
+        val frame = lastFrame ?: return
+        val state = chart.state ?: return
+        if (sharing || frame.content !is GraphScreenState.Ready || chart.width <= 0 || chart.height <= 0) return
+        val context = requireContext()
+        val palette = ChartPalette.from(context)
+        val texts = AndroidSummaryTexts(context, GraphLabels.names(state.series, vm.title))
+        val title = vm.title ?: getString(R.string.wizard_graph)
+        val subtitle = rangeText(frame)
+        val legend = state.drawn.map { s ->
+            val name = texts.seriesName(s.id)
+            ShareLegendItem(if (s.unit.isEmpty()) name else getString(R.string.graph_stats_series, name, s.unit), palette.seriesColor(s.id, state.colorSlots[s.id]))
+        }
+        val request = ShareRequest(
+            resources.displayMetrics, palette,
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, palette.label),
+            state, title, subtitle, legend, chart.width, chart.height,
+            chart.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+            GraphShare.fileName(vm.deviceIdx, if (frame.selected == ScreenRange.CUSTOM) frame.custom else frame.selected.name)
+        )
+        sharing = true
+        activity?.invalidateMenu()
+        GraphShareImage.create(context, request) { uri ->
+            sharing = false
+            if (!isAdded) return@create
+            activity?.invalidateMenu()
+            if (uri == null) {
+                Toast.makeText(requireContext(), R.string.graph_share_failed, Toast.LENGTH_SHORT).show()
+                return@create
+            }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "$title - $subtitle")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            try {
+                startActivity(Intent.createChooser(send, getString(R.string.action_share)))
+            } catch (_: Exception) {
+                Toast.makeText(requireContext(), R.string.graph_share_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** The name of the chosen range, or the custom period as short dates. */
+    private fun rangeText(frame: GraphFrame): String = when (frame.selected) {
+        ScreenRange.HOUR -> getString(R.string.graph_range_hour)
+        ScreenRange.DAY -> getString(R.string.graph_range_day)
+        ScreenRange.WEEK -> getString(R.string.graph_range_week)
+        ScreenRange.MONTH -> getString(R.string.graph_range_month)
+        ScreenRange.YEAR -> getString(R.string.graph_range_year)
+        ScreenRange.CUSTOM -> GraphLabels.period(frame.custom, dateFormat(requireContext())) ?: getString(R.string.graph_range_custom)
     }
 
     private fun showPicker() {

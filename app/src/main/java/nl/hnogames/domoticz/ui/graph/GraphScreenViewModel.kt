@@ -232,6 +232,9 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
     private fun windSign(): String? =
         runCatching { StaticHelper.getServerUtil(app).activeServer.getConfigInfo(app)?.windSign }.getOrNull()
 
+    /** The idx of the device of the screen, 0 before [init]. */
+    val deviceIdx: Int get() = args?.idx ?: 0
+
     /** The device title of the screen (the TITLE extra), null when none. */
     val title: String? get() = args?.title?.takeIf { it.isNotBlank() }
 
