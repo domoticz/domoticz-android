@@ -33,7 +33,7 @@ data class ChartLayout(
          * The layout for a view of [width] x [height] with the view padding [padLeft], [padTop], [padRight] and [padBottom].
          * [primaryLabelW] and [secondaryLabelW] are the widest value label of each axis (null: no such axis), [valueLabelH] the
          * height of a value label (half of it is kept above the plot, so the top label fits) and [timeLabelH] that of a time
-         * label; [gap] separates labels from the plot and the plot from the time labels.
+         * label; [unitLabelH] is the height of the unit caption above the plot (0 when no axis has a unit; the gutters count numbers only); [gap] separates labels from the plot and the plot from the time labels.
          */
         @JvmStatic
         fun compute(
@@ -42,7 +42,8 @@ data class ChartLayout(
             gap: Float,
             primaryLabelW: Float?, secondaryLabelW: Float?,
             valueLabelH: Float, timeLabelH: Float,
-            rtl: Boolean
+            rtl: Boolean,
+            unitLabelH: Float = 0f
         ): ChartLayout {
             val primaryW = primaryLabelW?.let { it + gap } ?: 0f
             val secondaryW = secondaryLabelW?.let { it + gap } ?: 0f
@@ -53,7 +54,7 @@ data class ChartLayout(
             val left = padLeft + leftW + if (hasLeft) 0f else gap
             val hasRight = if (rtl) primaryLabelW != null else secondaryLabelW != null
             val right = width - padRight - rightW - if (hasRight) 0f else gap
-            val top = padTop + valueLabelH / 2f
+            val top = padTop + maxOf(valueLabelH / 2f, if (unitLabelH > 0f) unitLabelH + gap else 0f)
             val bottom = height - padBottom - timeLabelH - gap
             val ok = right - left >= MIN_PLOT && bottom - top >= MIN_PLOT
             val plot = if (ok) PlotRect(left, top, right, bottom) else PlotRect(left, top, left, top)

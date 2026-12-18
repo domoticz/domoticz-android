@@ -70,4 +70,29 @@ class ChartLayoutTest {
         assertEquals(0f, l.plot.width, 0.001f)
         assertEquals(0f, l.plot.height, 0.001f)
     }
+
+    @Test
+    fun aUnitCaptionTakesRoomAbovePlot() {
+        val without = layout(30f, null)
+        val with = ChartLayout.compute(400f, 200f, 8f, 4f, 8f, 4f, 4f, 30f, null, 10f, 12f, false, 10f)
+        assertEquals(4f + 5f, without.plot.top, 0.001f)
+        assertEquals(4f + 10f + 4f, with.plot.top, 0.001f)
+        assertEquals(without.plot.bottom, with.plot.bottom, 0.001f)
+    }
+
+    @Test
+    fun aSmallCaptionKeepsTheHalfLabelRoom() {
+        val l = ChartLayout.compute(400f, 200f, 8f, 4f, 8f, 4f, 4f, 30f, null, 20f, 12f, false, 2f)
+        assertEquals(4f + 10f, l.plot.top, 0.001f)
+    }
+
+    @Test
+    fun theGutterDoesNotDependOnTheUnit() {
+        // the caption height is all a unit adds; the widths in, and so the plot sides out, are the same
+        val a = ChartLayout.compute(400f, 200f, 8f, 4f, 8f, 4f, 4f, 30f, 20f, 10f, 12f, false, 10f)
+        val b = ChartLayout.compute(400f, 200f, 8f, 4f, 8f, 4f, 4f, 30f, 20f, 10f, 12f, false, 0f)
+        assertEquals(b.plot.left, a.plot.left, 0.001f)
+        assertEquals(b.plot.right, a.plot.right, 0.001f)
+        assertEquals(b.primary, a.primary)
+    }
 }

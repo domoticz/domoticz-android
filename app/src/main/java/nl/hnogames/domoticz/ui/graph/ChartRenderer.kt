@@ -11,11 +11,14 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
 import java.text.DecimalFormatSymbols
 
-/** The sizes the layout needs from the labels: widest value label of each axis (null: no such axis) and the label heights, in pixels. */
-class AxisMetrics(val primaryLabelW: Float?, val secondaryLabelW: Float?, val valueLabelH: Float, val timeLabelH: Float)
+/**
+ * The sizes the layout needs from the labels: widest value label of each axis (null: no such axis; numbers only, the unit is a
+ * caption above the plot) and the label heights, in pixels. [unitLabelH] is 0 when no axis has a unit.
+ */
+class AxisMetrics(val primaryLabelW: Float?, val secondaryLabelW: Float?, val valueLabelH: Float, val timeLabelH: Float, val unitLabelH: Float = 0f)
 
 /**
- * Draws a chart on a [Canvas]; not a View, so it also draws to a [Bitmap] ([render]) for sharing and the widget. Text is the
+ * Draws a chart on a [Canvas]; not a View, so it also draws to a [Bitmap] ([Companion.render]) for sharing and the widget. Text is the
  * system font, sized in sp; colours come from [palette]. Paths, paints and labels are rebuilt only when the [ChartState]
  * instance, the [ChartLayout] or the metrics change, so [draw] allocates nothing on a repeated frame. Main thread only.
  *
@@ -47,7 +50,7 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
         pathEffect = DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f)
     }
 
-    private class AxisInfo(val ticks: AxisTicks, val labels: Array<String>, val width: Float)
+    private class AxisInfo(val ticks: AxisTicks, val labels: Array<String>, val width: Float, val unit: String)
     private class Item(val stroke: Path?, val fill: Path?, val band: Path?, val color: Int, val overlay: Boolean)
 
     private var axState: ChartState? = null
@@ -116,22 +119,14 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
         }
         gutterPrimary = ChartGeometry.gutter(gutterPrimary, primary?.width)
         gutterSecondary = ChartGeometry.gutter(gutterSecondary, secondary?.width)
-        return AxisMetrics(gutterPrimary, gutterSecondary, valueLabelH, timeLabelH)
+        val unitH = if (primary?.unit.isNullOrEmpty() && secondary?.unit.isNullOrEmpty()) 0f else valueLabelH
+        return AxisMetrics(gutterPrimary, gutterSecondary, valueLabelH, timeLabelH, unitH)
     }
 
     /** The layout of [state] in [width] x [height] with the view padding, via [axisMetrics] and [ChartLayout.compute]. */
     fun layout(state: ChartState, width: Float, height: Float, rtl: Boolean, padLeft: Float, padTop: Float, padRight: Float, padBottom: Float): ChartLayout {
         val m = axisMetrics(state, width, height)
-        return ChartLayout.compute(width, height, padLeft, padTop, padRight, padBottom, gap, m.primaryLabelW, m.secondaryLabelW, m.valueLabelH, m.timeLabelH, rtl)
-    }
-
-    /** [state] drawn to a new bitmap of [width] x [height] pixels on the surface colour, for sharing and the widget. */
-    fun render(state: ChartState, width: Int, height: Int, rtl: Boolean = false): Bitmap {
-        val bmp = createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1))
-        val canvas = Canvas(bmp)
-        canvas.drawColor(palette.surface)
-        draw(canvas, layout(state, width.toFloat(), height.toFloat(), rtl, pad, pad, pad, pad), state)
-        return bmp
+        return ChartLayout.compute(width, height, padLeft, padTop, padRight, padBottom, gap, m.primaryLabelW, m.secondaryLabelW, m.valueLabelH, m.timeLabelH, rtl, m.unitLabelH)
     }
 
     /** Builds what [draw] needs (axes, paths, labels, the mapping) without drawing; [draw] does it too. Touch handling calls it before it asks for the mapping. */
@@ -220,6 +215,11 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
         val m = map ?: return
         textPaint.textAlign = if (slot.physicalLeft) Paint.Align.RIGHT else Paint.Align.LEFT
         val ticks = axis.ticks
+        if (axis.unit.isNotEmpty()) {
+            // the unit is a caption above the plot, at the anchor of the numbers
+            val top = plot.top - gap - valueLabelH
+            canvas.drawText(axis.unit, slot.anchorX, top - fm.ascent, textPaint)
+        }
         for (i in axis.labels.indices) {
             val y = m.y(ticks.ticks[i], ticks.lo, ticks.hi)
             canvas.drawText(axis.labels[i], slot.anchorX, y - axisTextOffset, textPaint)
@@ -259,15 +259,10 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
         if (ticks.isEmpty) ticks = AxisMath.ticks(0.0, 1.0, maxTicks) // values too large for an axis: an empty one would have no lo and hi
         val sep = DecimalFormatSymbols.getInstance(state.locale).decimalSeparator
         val unit = on.first().unit
-        val labels = Array(ticks.ticks.size) { i ->
-            val n = AxisMath.label(ticks.ticks[i], ticks.decimals, sep)
-            if (i == ticks.ticks.size - 1 && unit.isNotEmpty()) {
-                if (unit.startsWith("%") || unit.startsWith("°")) n + unit else "$n $unit"
-            } else n
-        }
+        val labels = Array(ticks.ticks.size) { i -> AxisMath.label(ticks.ticks[i], ticks.decimals, sep) }
         var w = 0f
         for (l in labels) w = maxOf(w, textPaint.measureText(l))
-        return AxisInfo(ticks, labels, w)
+        return AxisInfo(ticks, labels, w, unit)
     }
 
     private fun path(): Path {
@@ -322,6 +317,7 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
             }
         }
 
+        // the grid lines follow the primary (left) axis, or the secondary one when it is the only axis: intended, the two scales are not aligned
         val grid = primary ?: secondary
         gridY = if (grid == null) FloatArray(0) else FloatArray(grid.ticks.ticks.size) { m.y(grid.ticks.ticks[it], grid.ticks.lo, grid.ticks.hi) }
 
@@ -353,7 +349,31 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
         timeX = FloatArray(axis.ticks.size) { (plot.left + (axis.ticks[it] - vp.start) / span * plot.width).toFloat() }
     }
 
-    private companion object {
+    companion object {
+        /** The longest side of a rendered bitmap, in pixels. */
+        const val MAX_RENDER_SIDE = 2048
+
+        /**
+         * [state] drawn to a new bitmap of [width] x [height] pixels on the surface colour, for sharing and the widget, by a fresh
+         * renderer (so a view's cached state is not touched). A longer side over [MAX_RENDER_SIDE] scales the whole picture down
+         * proportionally. The caller owns the returned [Bitmap] and must recycle it.
+         */
+        @JvmStatic
+        fun render(metrics: DisplayMetrics, palette: ChartPalette, state: ChartState, width: Int, height: Int, rtl: Boolean = false): Bitmap {
+            val w = width.coerceAtLeast(1)
+            val h = height.coerceAtLeast(1)
+            val scale = if (maxOf(w, h) > MAX_RENDER_SIDE) MAX_RENDER_SIDE.toFloat() / maxOf(w, h) else 1f
+            val bw = if (scale < 1f) (w * scale).toInt().coerceAtLeast(1) else w
+            val bh = if (scale < 1f) (h * scale).toInt().coerceAtLeast(1) else h
+            val renderer = ChartRenderer(metrics, palette)
+            val bmp = createBitmap(bw, bh)
+            val canvas = Canvas(bmp)
+            canvas.drawColor(palette.surface)
+            canvas.scale(bw / w.toFloat(), bh / h.toFloat())
+            renderer.draw(canvas, renderer.layout(state, w.toFloat(), h.toFloat(), rtl, renderer.pad, renderer.pad, renderer.pad, renderer.pad), state)
+            return bmp
+        }
+
         /** Alpha (of 255) of the fill below an area line, a min/max band, a range band and a last year line. */
         const val ALPHA_AREA = 51
         const val ALPHA_BAND = 46
