@@ -29,6 +29,10 @@ object SeriesMapper {
     const val CO2 = "co2"
     const val LUX = "lux"
 
+    /** Every series id [map] can give, in the order [map] gives them: what a compare view lists as its metrics. */
+    @JvmField
+    val IDS: List<String> = listOf(TEMP, SETPOINT, HUMIDITY, BAROMETER, COUNTER, USAGE, DELIVERY, VALUE, VALUE2, DIRECTION, UV, SPEED, U, RAIN, CO2, LUX)
+
     private class Row(val t: Long, val f: Map<String, String?>, val day: Boolean)
 
     private class Spec(

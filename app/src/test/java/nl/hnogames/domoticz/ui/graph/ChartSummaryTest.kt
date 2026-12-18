@@ -107,7 +107,7 @@ class ChartSummaryTest {
     fun theCompareText() {
         val kitchen = CompareDevice("1", "Kitchen", listOf(day))
         val hall = CompareDevice("2", "Hall", listOf(temp(utc(2026, 3, 10, 6) to 17.0, utc(2026, 3, 10, 7) to 19.0)))
-        val set = CompareMath.build(listOf(kitchen, hall), CompareMetric.TEMPERATURE)!!
+        val set = CompareMath.build(listOf(kitchen, hall), "temp")!!
         assertEquals(
             "Temperature, day, comparing 2 devices: Kitchen: minimum 18.2 °C, maximum 23.1 °C, latest 21.0 °C. " +
                 "Hall: minimum 17.0 °C, maximum 19.0 °C, latest 19.0 °C",

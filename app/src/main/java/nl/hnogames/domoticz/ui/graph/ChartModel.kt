@@ -45,6 +45,10 @@ class ChartSeries(
     /** The same series with another [unit]. Call before [AxisAssign] runs. */
     fun withUnit(unit: String): ChartSeries = ChartSeries(id, unit, axisHint, style, t, v, lo, hi, total, overlay)
 
+    /** The same series under another [id], and when given in another [style] or on another axis (a compare view names a line after its device). */
+    fun withId(id: String, style: SeriesStyle = this.style, axisHint: AxisHint = this.axisHint): ChartSeries =
+        ChartSeries(id, unit, axisHint, style, t, v, lo, hi, total, overlay)
+
     /** The same series with other points; the size of [lo] and [hi] must follow [t]. */
     fun withPoints(t: LongArray, v: DoubleArray, lo: DoubleArray? = null, hi: DoubleArray? = null): ChartSeries =
         ChartSeries(id, unit, axisHint, style, t, v, lo, hi, total, overlay)

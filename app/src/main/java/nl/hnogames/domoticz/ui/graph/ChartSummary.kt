@@ -124,7 +124,7 @@ object ChartSummary {
                 )
             )
         }
-        val header = texts.compareHeader(texts.seriesName(set.metric.seriesId), texts.rangeName(range), parts.size)
+        val header = texts.compareHeader(texts.seriesName(set.seriesId), texts.rangeName(range), parts.size)
         return if (parts.isEmpty()) texts.noData(header) else texts.sentence(header, texts.joinSentences(parts))
     }
 
