@@ -118,4 +118,42 @@ class ChartHitTest {
         assertEquals(3.0, ChartHit.tToX(150L, 3.0, 0.0, 100L, 200L), 0.0)
         assertEquals(3.0, ChartHit.tToX(150L, 3.0, 10.0, 100L, 100L), 0.0)
     }
+
+    @Test
+    fun windowRestrictedHitIgnoresTheOutsideNeighbour() {
+        val a = series("a", 0, 10, 20, 30)
+        // window 12..28 min holds only the point at 20; the point at 10 is nearer to 11 but outside
+        val r = ChartHit.hit(listOf(a), t0 + 11 * min, t0 + 12 * min, t0 + 28 * min)!!
+        assertEquals(t0 + 20 * min, r.t)
+        assertEquals(2, r.items.single().index)
+        // window 8..12 holds the point at 10, although 20 would be nearer to x = 16
+        assertEquals(t0 + 10 * min, ChartHit.hit(listOf(a), t0 + 16 * min, t0 + 8 * min, t0 + 12 * min)!!.t)
+    }
+
+    @Test
+    fun seriesWithoutAPointInTheWindowIsSkipped() {
+        val a = series("a", 0, 10)
+        val b = series("b", 20, 30, 40)
+        val r = ChartHit.hit(listOf(a, b), t0 + 25 * min, t0 + 22 * min, t0 + 35 * min)!!
+        assertEquals("b", r.items.single().id)
+        assertEquals(t0 + 30 * min, r.t)
+        assertNull(ChartHit.hit(listOf(a), t0, t0 + 50 * min, t0 + 60 * min))
+    }
+
+    @Test
+    fun nanValuesAreSkipped() {
+        val t = longArrayOf(10, 20, 30)
+        val v = doubleArrayOf(1.0, Double.NaN, 3.0)
+        assertEquals(0, ChartHit.nearest(t, v, 19, 0, 3))
+        assertEquals(2, ChartHit.nearest(t, v, 21, 0, 3))
+        assertEquals(-1, ChartHit.nearest(t, doubleArrayOf(Double.NaN, Double.NaN, Double.NaN), 20, 0, 3))
+    }
+
+    @Test
+    fun slopDecision() {
+        assertEquals(ScrubMath.Slop.PENDING, ScrubMath.classify(3f, 3f, 8f))
+        assertEquals(ScrubMath.Slop.SCRUB, ScrubMath.classify(10f, 4f, 8f))
+        assertEquals(ScrubMath.Slop.SCRUB, ScrubMath.classify(-9f, 9f, 8f))
+        assertEquals(ScrubMath.Slop.VERTICAL, ScrubMath.classify(2f, -12f, 8f))
+    }
 }

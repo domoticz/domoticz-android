@@ -2,6 +2,17 @@ package nl.hnogames.domoticz.ui.graph
 
 /** The pure math of moving a scrub by key and of the virtual time segments of the screen reader. No Android types. */
 object ScrubMath {
+    /** What a touch that moved [classify] says: still within the slop, a horizontal drag (scrub), or a vertical one. */
+    enum class Slop { PENDING, SCRUB, VERTICAL }
+
+    /** Decides a touch that moved ([dx], [dy]) from its down point: PENDING within [slop], else SCRUB when it is at least as horizontal as vertical. */
+    @JvmStatic
+    fun classify(dx: Float, dy: Float, slop: Float): Slop = when {
+        dx * dx + dy * dy <= slop * slop -> Slop.PENDING
+        Math.abs(dx) >= Math.abs(dy) -> Slop.SCRUB
+        else -> Slop.VERTICAL
+    }
+
     /** The number of virtual time segments a chart offers to a screen reader. */
     const val SEGMENTS = 12
 

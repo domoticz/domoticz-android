@@ -27,12 +27,12 @@ internal class ChartA11yHelper(private val chart: ChartView) : ExploreByTouchHel
     }
 
     override fun onPopulateEventForVirtualView(virtualViewId: Int, event: AccessibilityEvent) {
-        event.contentDescription = chart.a11ySegments().getOrNull(virtualViewId)?.text ?: ""
+        event.contentDescription = chart.a11ySegments().getOrNull(virtualViewId)?.text ?: chart.a11yFallback()
     }
 
     @Suppress("DEPRECATION")
     override fun onPopulateNodeForVirtualView(virtualViewId: Int, node: AccessibilityNodeInfoCompat) {
-        node.contentDescription = chart.a11ySegments().getOrNull(virtualViewId)?.text ?: ""
+        node.contentDescription = chart.a11ySegments().getOrNull(virtualViewId)?.text ?: chart.a11yFallback()
         if (!chart.a11yBounds(virtualViewId, rect)) rect.set(0, 0, 1, 1) // the callback must set some bounds
         node.setBoundsInParent(rect)
         node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)

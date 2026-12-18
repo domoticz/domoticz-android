@@ -113,8 +113,6 @@ class ChartView @JvmOverloads constructor(
     private var scrubT = 0L
     private var scrubItems: List<HitItem> = emptyList()
     private var scrubDotY = FloatArray(0)
-    private var hitFor: ChartState? = null
-    private var hitList: List<ChartSeries> = emptyList()
 
     // lazy accessibility texts, keyed by what they were built from
     private var summaryText: String? = null
@@ -136,6 +134,7 @@ class ChartView @JvmOverloads constructor(
         this.state = state
         this.range = range
         clearScrub()
+        a11y.invalidateRoot() // drop stale virtual ids now, the debounced update follows
         importantForAccessibility = if (state == null) IMPORTANT_FOR_ACCESSIBILITY_NO else IMPORTANT_FOR_ACCESSIBILITY_YES
         layout = null
         descriptionChanged()
@@ -205,6 +204,9 @@ class ChartView @JvmOverloads constructor(
         }
         return segmentList
     }
+
+    /** The description of a virtual id that is stale or unknown: an accessibility event needs some text. */
+    internal fun a11yFallback(): String = texts.noValues()
 
     /** Puts the bounds of virtual segment [i] (in view pixels) into [out]; false when there is no plot. */
     internal fun a11yBounds(i: Int, out: Rect): Boolean {
@@ -306,7 +308,10 @@ class ChartView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (state == null || !isEnabled) return super.onTouchEvent(e)
+        if (state == null || !isEnabled) {
+            parentDisallow(false)
+            return super.onTouchEvent(e)
+        }
         val action = e.actionMasked
         // the pan moves the window first, then the pinch scales it around the fingers
         if (action == MotionEvent.ACTION_MOVE && mode == MODE_MULTI && e.pointerCount >= 2) pan(e)
@@ -319,6 +324,7 @@ class ChartView @JvmOverloads constructor(
                 doubleTapped = false
                 downX = e.x
                 downY = e.y
+                parentDisallow(true) // a horizontal parent (pager) must not take the scrub; released when the swipe turns out vertical
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 clearScrub()
@@ -330,14 +336,16 @@ class ChartView @JvmOverloads constructor(
                 MODE_PENDING -> {
                     val dx = e.x - downX
                     val dy = e.y - downY
-                    if (dx * dx + dy * dy > touchSlop * touchSlop) {
-                        if (Math.abs(dx) >= Math.abs(dy)) {
+                    when (ScrubMath.classify(dx, dy, touchSlop.toFloat())) {
+                        ScrubMath.Slop.SCRUB -> {
                             mode = MODE_SCRUB
-                            parentDisallow(true)
                             scrubAt(e.x)
-                        } else {
-                            mode = MODE_IGNORE // a vertical swipe: the parent is free to scroll
                         }
+                        ScrubMath.Slop.VERTICAL -> {
+                            mode = MODE_IGNORE // a vertical swipe: the parent is free to scroll
+                            parentDisallow(false)
+                        }
+                        ScrubMath.Slop.PENDING -> {}
                     }
                 }
                 MODE_SCRUB -> scrubAt(e.x)
@@ -346,7 +354,10 @@ class ChartView @JvmOverloads constructor(
                 if (e.pointerCount - 1 < 2) mode = MODE_IGNORE else focusX = meanX(e, e.actionIndex)
             }
             MotionEvent.ACTION_UP -> {
-                if (mode == MODE_PENDING) performClick()
+                if (mode == MODE_PENDING) {
+                    parentDisallow(false)
+                    performClick()
+                }
                 endGesture()
             }
             MotionEvent.ACTION_CANCEL -> endGesture()
@@ -384,14 +395,6 @@ class ChartView @JvmOverloads constructor(
 
     // ---- scrub
 
-    /** The drawn series cut to the window, raw (not downsampled: matching uses the median step of the real points); cached per state. */
-    private fun hitSeries(s: ChartState): List<ChartSeries> {
-        if (hitFor !== s) {
-            hitFor = s
-            hitList = s.drawn.map { ChartDomain.window(it, s.viewport.start, s.viewport.end) }
-        }
-        return hitList
-    }
 
     private fun scrubAt(x: Float) {
         if (!ready()) return
@@ -402,7 +405,7 @@ class ChartView @JvmOverloads constructor(
     /** Moves the scrub to the point nearest to [t] (a new matched point gives a haptic tick); [announce] also tells a screen reader. */
     private fun scrubTo(t: Long, announce: Boolean) {
         val s = state ?: return
-        val hit = ChartHit.hit(hitSeries(s), t)
+        val hit = ChartHit.hit(s.drawn, t, s.viewport.start, s.viewport.end)
         if (hit == null) {
             clearScrub()
             return
@@ -451,9 +454,11 @@ class ChartView @JvmOverloads constructor(
     private fun stepScrub(dir: Int): Boolean {
         val s = state ?: return false
         if (!ready()) return false
-        val primary = hitSeries(s).firstOrNull { it.size > 0 } ?: return false
         val vp = s.viewport
-        val i = if (scrubActive) ScrubMath.step(primary.t, scrubT, dir, vp.start, vp.end) else ChartHit.nearest(primary.t, vp.start + vp.span / 2)
+        val mid = vp.start + vp.span / 2
+        val primary = s.drawn.firstOrNull { ChartHit.nearest(it.t, it.v, mid, ChartHit.lowerBound(it.t, vp.start), ChartHit.upperBound(it.t, vp.end)) >= 0 } ?: return false
+        val i = if (scrubActive) ScrubMath.step(primary.t, scrubT, dir, vp.start, vp.end)
+        else ChartHit.nearest(primary.t, primary.v, mid, ChartHit.lowerBound(primary.t, vp.start), ChartHit.upperBound(primary.t, vp.end))
         if (i < 0) return false
         scrubTo(primary.t[i], true)
         return true

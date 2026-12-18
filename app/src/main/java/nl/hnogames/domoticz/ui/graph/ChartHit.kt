@@ -43,13 +43,36 @@ object ChartHit {
     }
 
     /**
+     * The index in [a] until [b] of the point of [t] (ascending) with a finite value in [v] nearest to [x]; a tie goes to the earlier
+     * point, [x] outside the range clamps to its first or last finite point. -1 when the range has no finite point.
+     */
+    @JvmStatic
+    fun nearest(t: LongArray, v: DoubleArray, x: Long, a: Int, b: Int): Int {
+        val from = a.coerceAtLeast(0)
+        val to = b.coerceAtMost(t.size)
+        if (from >= to) return -1
+        val i = lowerBound(t, x).coerceIn(from, to)
+        var l = i - 1
+        while (l >= from && !v[l].isFinite()) l--
+        var r = i
+        while (r < to && !v[r].isFinite()) r++
+        if (l < from) return if (r < to) r else -1
+        if (r >= to) return l
+        return if (x - t[l] <= t[r] - x) l else r
+    }
+
+    /**
      * The point of [s] for a touch snapped to time [x]: the nearest one when it is within half a step of [s] (its median
      * step), else null (the series has a gap there, or ends). A series of one point matches only at its own time. [s] must be
      * the raw series, not a downsampled one: a reduced line has wider steps, so the half step would be too wide.
      */
     @JvmStatic
-    fun match(s: ChartSeries, x: Long): Int? {
-        val i = nearest(s.t, x)
+    fun match(s: ChartSeries, x: Long): Int? = match(s, x, 0, s.size)
+
+    /** As [match], but only the points [a] until [b] count. The half step is still that of the whole [s]. */
+    @JvmStatic
+    fun match(s: ChartSeries, x: Long, a: Int, b: Int): Int? {
+        val i = nearest(s.t, s.v, x, a, b)
         if (i < 0) return null
         val half = s.medianStep / 2
         return if (Math.abs(s.t[i] - x) <= half) i else null
@@ -63,17 +86,37 @@ object ChartHit {
      * Null for no series or only series without points.
      */
     @JvmStatic
-    fun hit(series: List<ChartSeries>, x: Long): HitResult? {
-        val primary = series.firstOrNull { it.size > 0 } ?: return null
-        val pi = nearest(primary.t, x)
+    fun hit(series: List<ChartSeries>, x: Long): HitResult? = hit(series, x, Long.MIN_VALUE, Long.MAX_VALUE)
+
+    /**
+     * As [hit], but only the points with a time in [t0]..[t1] count, on the FULL series (so the median step and gaps are the
+     * real ones). A series without a finite point in the window is skipped, and the first series that has one is the primary.
+     */
+    @JvmStatic
+    fun hit(series: List<ChartSeries>, x: Long, t0: Long, t1: Long): HitResult? {
+        var primary: ChartSeries? = null
+        var pi = -1
+        var primaryIdx = -1
+        for (k in series.indices) {
+            val s = series[k]
+            val i = nearest(s.t, s.v, x, lowerBound(s.t, t0), upperBound(s.t, t1))
+            if (i >= 0) {
+                primary = s
+                pi = i
+                primaryIdx = k
+                break
+            }
+        }
+        if (primary == null) return null
         val t = primary.t[pi]
         val items = ArrayList<HitItem>(series.size)
-        for (s in series) {
-            if (s === primary) {
+        for (k in series.indices) {
+            val s = series[k]
+            if (k == primaryIdx) {
                 items.add(item(s, pi))
                 continue
             }
-            match(s, t)?.let { items.add(item(s, it)) }
+            match(s, t, lowerBound(s.t, t0), upperBound(s.t, t1))?.let { items.add(item(s, it)) }
         }
         return HitResult(t, items)
     }
