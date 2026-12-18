@@ -6,7 +6,10 @@ import nl.hnogames.domoticz.ui.device.spark.RawPoint
 import nl.hnogames.domoticz.ui.device.spark.SparkPolicy
 
 /** What a graph is of: one server, one device and sensor, one range. */
-data class GraphKey(val serverKey: String, val idx: Int, val sensor: String, val range: GraphRange)
+data class GraphKey(val serverKey: String, val idx: Int, val sensor: String, val range: GraphRange, val custom: String? = null) {
+    /** The `range` value of the request: [custom] ("YYYY-MM-DDTYYYY-MM-DD", a user chosen period) when set, else the [range] param. */
+    val requestRange: String get() = custom ?: range.param
+}
 
 sealed interface GraphState {
     data object Loading : GraphState
@@ -22,7 +25,8 @@ sealed interface GraphState {
 
     /**
      * [field] is the row field that supplied the values (see [GraphSeries]). [rows] are the raw rows of a
-     * [GraphRange.WEEK] graph (the energy screen builds its bars from them); empty for the other ranges.
+     * [GraphRange.WEEK] graph (the energy screen builds its bars from them), or of every range when the store was made
+     * with keepAllRows; empty otherwise.
      */
     data class Ready(
         val points: List<GraphPoint>,
@@ -50,6 +54,7 @@ class GraphStore(
     private val fetcher: GraphFetcher,
     private val now: () -> Long,
     private val serverKey: () -> String,
+    private val keepAllRows: Boolean = false,
 ) {
     private val settled = HashMap<GraphKey, GraphState>()
     private val failedAt = HashMap<GraphKey, Long>()
@@ -63,7 +68,7 @@ class GraphStore(
     /** The range name the user chose in this sheet, kept over a rotation; null until a choice is made. */
     var selectedRange: String? = null
 
-    fun key(spark: SparkKey, range: GraphRange) = GraphKey(serverKey(), spark.idx, spark.sensor, range)
+    fun key(spark: SparkKey, range: GraphRange, custom: String? = null) = GraphKey(serverKey(), spark.idx, spark.sensor, range, custom)
 
     /** The state of [key]; starts the fetch when nothing is known (or an old failure has expired) and the server is not paused. */
     fun state(key: GraphKey): GraphState {
@@ -144,7 +149,7 @@ class GraphStore(
                 val series = GraphMath.series(outcome.rows, key.sensor, key.range)
                 val points = series.points
                 val stats = if (points.size >= 2) GraphMath.stats(points) else null
-                if (stats == null) GraphState.Empty else GraphState.Ready(points, stats, series.field, if (key.range == GraphRange.WEEK) outcome.rows else emptyList())
+                if (stats == null) GraphState.Empty else GraphState.Ready(points, stats, series.field, if (keepAllRows || key.range == GraphRange.WEEK) outcome.rows else emptyList())
             }
             is FetchOutcome.Failed ->
                 if (outcome.noData) {

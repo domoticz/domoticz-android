@@ -243,4 +243,30 @@ class GraphStoreTest {
         store.selectedRange = "month"
         assertEquals(GraphRange.MONTH, GraphRange.resolve(store.selectedRange, "temp"))
     }
+
+    @Test
+    fun aCustomKeyIsCachedSeparately() {
+        val day = key(GraphRange.DAY)
+        val custom = store.key(spark, GraphRange.DAY, "2024-05-01T2024-05-03")
+        assertEquals("2024-05-01T2024-05-03", custom.requestRange)
+        assertEquals("day", day.requestRange)
+        store.state(day)
+        store.state(custom)
+        assertEquals(2, calls.size)
+        pending[0](rows())
+        pending[1](rows())
+        assertTrue(store.state(day) is GraphState.Ready)
+        assertTrue(store.state(custom) is GraphState.Ready)
+        assertEquals(2, calls.size)
+        assertTrue(day != custom)
+    }
+
+    @Test
+    fun rowsAreKeptForEveryRangeWhenAsked() {
+        val keeping = GraphStore({ k, cb -> calls.add(k); pending.add(cb) }, { clock }, { server }, keepAllRows = true)
+        val k = keeping.key(spark, GraphRange.DAY)
+        keeping.state(k)
+        pending[0](rows())
+        assertEquals(2, (keeping.state(k) as GraphState.Ready).rows.size)
+    }
 }

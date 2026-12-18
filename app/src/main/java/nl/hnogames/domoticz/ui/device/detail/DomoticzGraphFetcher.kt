@@ -24,7 +24,7 @@ internal class DomoticzGraphFetcher(private val app: Application) : GraphFetcher
                     onResult(FetchOutcome.Dropped)
                     return@post
                 }
-                StaticHelper.getDomoticz(app).getGraphData(key.idx, key.range.param, key.sensor, object : GraphDataReceiver {
+                StaticHelper.getDomoticz(app).getGraphData(key.idx, key.requestRange, key.sensor, object : GraphDataReceiver {
                     override fun onReceive(mGraphList: java.util.ArrayList<GraphPointInfo>?) {
                         onResult(
                             try {
