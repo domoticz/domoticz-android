@@ -58,37 +58,37 @@ public class ServerSettingsActivity extends AppCompatAssistActivity {
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
-        if (savedInstanceState == null) {
-            Bundle extras = getIntent().getExtras();
-            if (extras != null) //noinspection SpellCheckingInspection
-            {
-                addNew = extras.getBoolean("ADDSERVER");
-                updateName = extras.getString("SERVERNAME");
-                activeServer = extras.getBoolean("SERVERACTIVE");
-            }
+        Bundle extras = getIntent().getExtras();
+        if (extras != null) //noinspection SpellCheckingInspection
+        {
+            addNew = extras.getBoolean("ADDSERVER");
+            updateName = extras.getString("SERVERNAME");
+            activeServer = extras.getBoolean("SERVERACTIVE");
         }
 
         if (getSupportActionBar() != null)
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-        if (!addNew && UsefulBits.isEmpty(updateName)) {
-            Fragment serverSettings = WelcomePage3.newInstance(SETTINGS);
-            getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.main, serverSettings)
-                    .commit();
-        } else {
-            SetupServerSettings serverSettings = SetupServerSettings.newInstance(SETTINGS);
+        if (savedInstanceState == null) {
+            if (!addNew && UsefulBits.isEmpty(updateName)) {
+                Fragment serverSettings = WelcomePage3.newInstance(SETTINGS);
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.main, serverSettings)
+                        .commit();
+            } else {
+                SetupServerSettings serverSettings = SetupServerSettings.newInstance(SETTINGS);
 
-            if (!UsefulBits.isEmpty(updateName)) {
-                Bundle data = new Bundle();
-                data.putString("SERVERNAME", updateName);
-                data.putBoolean("SERVERACTIVE", activeServer);
-                serverSettings.setArguments(data);
+                if (!UsefulBits.isEmpty(updateName)) {
+                    Bundle data = new Bundle();
+                    data.putString("SERVERNAME", updateName);
+                    data.putBoolean("SERVERACTIVE", activeServer);
+                    serverSettings.setArguments(data);
+                }
+
+                getSupportFragmentManager().beginTransaction()
+                        .replace(R.id.main, serverSettings)
+                        .commit();
             }
-
-            getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.main, serverSettings)
-                    .commit();
         }
     }
 
