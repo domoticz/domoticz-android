@@ -33,11 +33,20 @@ class RefreshPolicyTest {
         assertTrue(RefreshPolicy.shouldRefresh(now - 60_000L, now, false, WidgetKind.DEVICE))
     }
 
-    @Test fun graphKindWaitsThirtyMinutes() {
-        assertEquals(1_800_000L, RefreshPolicy.minIntervalMs(WidgetKind.GRAPH))
+    @Test fun graphKindWaitsTwentyFiveMinutes() {
+        assertEquals(1_500_000L, RefreshPolicy.minIntervalMs(WidgetKind.GRAPH))
         assertFalse(RefreshPolicy.shouldRefresh(now - 60_000L, now, false, WidgetKind.GRAPH))
-        assertFalse(RefreshPolicy.shouldRefresh(now - 1_799_999L, now, false, WidgetKind.GRAPH))
-        assertTrue(RefreshPolicy.shouldRefresh(now - 1_800_000L, now, false, WidgetKind.GRAPH))
+        assertFalse(RefreshPolicy.shouldRefresh(now - 1_499_999L, now, false, WidgetKind.GRAPH))
+        assertTrue(RefreshPolicy.shouldRefresh(now - 1_500_000L, now, false, WidgetKind.GRAPH))
+    }
+
+    @Test fun graphWithUnreadableCacheWaitsOnlyTheShortInterval() {
+        assertEquals(60_000L, RefreshPolicy.minIntervalMs(WidgetKind.GRAPH, false))
+        assertEquals(1_500_000L, RefreshPolicy.minIntervalMs(WidgetKind.GRAPH, true))
+        assertFalse(RefreshPolicy.shouldRefresh(now - 59_999L, now, false, WidgetKind.GRAPH, false))
+        assertTrue(RefreshPolicy.shouldRefresh(now - 60_000L, now, false, WidgetKind.GRAPH, false))
+        // a readable cache keeps the long wait
+        assertFalse(RefreshPolicy.shouldRefresh(now - 60_000L, now, false, WidgetKind.GRAPH, true))
     }
 
     @Test fun graphKindStillGivesWayToForceAndNeverAttempted() {

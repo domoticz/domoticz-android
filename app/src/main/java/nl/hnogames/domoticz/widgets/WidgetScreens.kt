@@ -77,22 +77,30 @@ object WidgetScreens {
 object RefreshPolicy {
     const val MIN_INTERVAL_MS = 60_000L
 
-    /** A graph widget is fetched at most this often: its graph moves slowly and one fetch is a whole graph response. */
-    const val GRAPH_MIN_INTERVAL_MS = 30L * 60L * 1000L
+    /**
+     * A graph widget is fetched at most this often: its graph moves slowly and one fetch is a whole graph response. Below the
+     * ~30 minute period of the refresh work, so the jitter of a run never makes it skip one.
+     */
+    const val GRAPH_MIN_INTERVAL_MS = 25L * 60L * 1000L
 
     /** The shortest time between two attempts of a widget of [kind] (see [WidgetKind]). */
     @JvmStatic
     fun minIntervalMs(kind: String?): Long = if (WidgetKind.isGraph(kind)) GRAPH_MIN_INTERVAL_MS else MIN_INTERVAL_MS
 
+    /** As [minIntervalMs], but a graph widget whose cache cannot be read ([cacheUsable] false) only waits the short interval: it shows Loading until a fetch fills it. */
+    @JvmStatic
+    fun minIntervalMs(kind: String?, cacheUsable: Boolean): Long = if (cacheUsable) minIntervalMs(kind) else MIN_INTERVAL_MS
+
     /**
      * False when an attempt was made less than [minIntervalMs] of [kind] ago. [force] (a user action, a purchase, a command)
-     * bypasses it. A clock that went backwards (lastAttemptAt in the future) does not block forever.
+     * bypasses it. A clock that went backwards (lastAttemptAt in the future) does not block forever. [cacheUsable] false
+     * (a graph cache that does not decode) shortens the wait to [MIN_INTERVAL_MS].
      */
     @JvmStatic
     @JvmOverloads
-    fun shouldRefresh(lastAttemptAt: Long, now: Long, force: Boolean, kind: String? = WidgetKind.DEVICE): Boolean {
+    fun shouldRefresh(lastAttemptAt: Long, now: Long, force: Boolean, kind: String? = WidgetKind.DEVICE, cacheUsable: Boolean = true): Boolean {
         if (force || lastAttemptAt <= 0L) return true
         val age = now - lastAttemptAt
-        return age < 0L || age >= minIntervalMs(kind)
+        return age < 0L || age >= minIntervalMs(kind, cacheUsable)
     }
 }

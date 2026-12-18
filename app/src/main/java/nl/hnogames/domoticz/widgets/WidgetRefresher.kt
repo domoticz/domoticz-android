@@ -103,7 +103,11 @@ object WidgetRefresher {
                 val resolution = entity?.let { snapshot.resolve(it.serverId, it.serverName) }
                 draw(app, id, entity, resolution, action)
                 if (WidgetGate.mayFetch(status) && entity != null && resolution?.server != null &&
-                    RefreshPolicy.shouldRefresh(entity.lastAttemptAt, System.currentTimeMillis(), force, entity.kind)
+                    RefreshPolicy.shouldRefresh(
+                        entity.lastAttemptAt, System.currentTimeMillis(), force, entity.kind,
+                        // a graph cache that does not decode shows Loading: it must not wait out the graph interval
+                        cacheUsable = !WidgetKind.isGraph(entity.kind) || GraphWidgetCache.decode(entity.cacheJson) != null
+                    )
                 ) {
                     jobs.add(Job(app, entity, resolution, batch))
                 }
