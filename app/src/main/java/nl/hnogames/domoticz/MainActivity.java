@@ -745,12 +745,12 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (currentTitle != null)
-            outState.putString(STATE_TITLE, currentTitle);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
         outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);
         if (!fullReload && latestFragment != null && !(latestFragment instanceof Loading) && !(latestFragment instanceof nl.hnogames.domoticz.fragments.Error)) {
             outState.putString(STATE_FRAGMENT, latestFragment.getClass().getName());
+            if (currentTitle != null)
+                outState.putString(STATE_TITLE, currentTitle);
             outState.putStringArrayList(STATE_STACK, new ArrayList<>(stackFragments));
         }
     }
