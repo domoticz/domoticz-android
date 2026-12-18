@@ -115,7 +115,8 @@ class RangeEditorViewModel(private val fetch: RangeFetch, private val writer: Ra
                 is FetchOutcome.Found -> {
                     val device = fetched.device
                     val merged = RangeBars.serialize(device.color, key, stops)
-                    if (merged == null) finish(SaveError.CantEdit)
+                    // a blank name would make setused blank the device name on the server
+                    if (merged == null || device.name.isBlank()) finish(SaveError.CantEdit)
                     else writer.setRanges(idx, device.name, device.description, merged) { outcome -> finish(failureOf(outcome)) }
                 }
             }

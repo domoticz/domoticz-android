@@ -101,6 +101,18 @@ class RangeEditorViewModelTest {
     }
 
     @Test
+    fun aBlankFreshNameWritesNothing() {
+        val f = Fakes()
+        f.fetched = FetchOutcome.Found(FreshDevice("", "north", """{"temp":[]}"""))
+        val m = edited(f)
+        m.save()
+        assertEquals(listOf("fetch 7"), f.calls)
+        assertEquals(SaveError.CantEdit, m.error)
+        assertFalse(m.saved)
+        assertFalse(m.busy)
+    }
+
+    @Test
     fun aRefusedMergeWritesNothing() {
         val f = Fakes()
         f.fetched = FetchOutcome.Found(FreshDevice("Lamp", "", """{"b":91,"m":3,"r":254}"""))
