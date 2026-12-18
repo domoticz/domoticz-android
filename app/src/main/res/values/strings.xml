@@ -1226,4 +1226,9 @@
         <item quantity="other">%1$s, %2$s, comparing %3$d devices</item>
     </plurals>
     <string name="chart_summary_compare_device">%1$s: minimum %2$s, maximum %3$s, latest %4$s</string>
+    <string name="chart_summary_span">%1$s–%2$s</string>
+    <string name="chart_summary_segment">%1$s, %2$s</string>
+    <string name="chart_summary_low_high">%1$s to %2$s</string>
+    <string name="chart_summary_series_value">%1$s: %2$s</string>
+    <string name="chart_summary_no_values">no data</string>
 </resources>

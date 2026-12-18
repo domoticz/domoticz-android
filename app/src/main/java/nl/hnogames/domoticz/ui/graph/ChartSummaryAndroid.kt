@@ -54,6 +54,12 @@ class AndroidSummaryTexts(private val context: Context) : SummaryTexts {
 
     override fun compareDevice(name: String, minimum: String, maximum: String, latest: String) =
         s(R.string.chart_summary_compare_device, name, minimum, maximum, latest)
+
+    override fun span(from: String, to: String) = s(R.string.chart_summary_span, from, to)
+    override fun segment(span: String, body: String) = s(R.string.chart_summary_segment, span, body)
+    override fun lowHigh(low: String, high: String) = s(R.string.chart_summary_low_high, low, high)
+    override fun seriesValue(name: String, value: String) = s(R.string.chart_summary_series_value, name, value)
+    override fun noValues() = s(R.string.chart_summary_no_values)
 }
 
 /** [SummaryFormat] for the user's locale and 12/24 hour setting. Times are formatted in UTC (server time read as UTC). */

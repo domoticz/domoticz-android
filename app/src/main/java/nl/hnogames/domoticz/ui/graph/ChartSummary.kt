@@ -48,7 +48,25 @@ interface SummaryTexts {
 
     /** "Kitchen: minimum 18.0 °C, maximum 23.0 °C, latest 21.0 °C", the values formatted. */
     fun compareDevice(name: String, minimum: String, maximum: String, latest: String): String
+
+    /** "06:00–08:00" */
+    fun span(from: String, to: String): String = "$from–$to"
+
+    /** "06:00–08:00, 19.1 to 19.8 °C" */
+    fun segment(span: String, body: String): String = "$span, $body"
+
+    /** "19.1 to 19.8 °C" */
+    fun lowHigh(low: String, high: String): String = "$low to $high"
+
+    /** "Temperature: 19.1 °C", one series in a segment or at a scrub position. */
+    fun seriesValue(name: String, value: String): String = "$name: $value"
+
+    /** A segment in which no series has a point. */
+    fun noValues(): String = "no data"
 }
+
+/** One time segment of a chart for a screen reader: [from]..[to] and its [text]. */
+class ChartSegment(val from: Long, val to: Long, val text: String)
 
 /** How numbers and times are written in the description: with the user's locale, units and 12/24 hour setting. */
 interface SummaryFormat {
@@ -108,5 +126,59 @@ object ChartSummary {
         }
         val header = texts.compareHeader(texts.seriesName(set.metric.seriesId), texts.rangeName(range), parts.size)
         return if (parts.isEmpty()) texts.noData(header) else texts.sentence(header, texts.joinSentences(parts))
+    }
+
+    /**
+     * [count] equal time segments of [from]..[to] for a screen reader, each with the range of the values of every series of
+     * [shown] in it: "06:00–08:00, 19.1 to 19.8 °C" for one series, "..., Temperature: 19.1 to 19.8 °C, Humidity: 40 to 45 %" for
+     * several. Empty for no series. Cheap enough for a lazy call: a binary search per series and segment edge.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun segments(
+        shown: List<ChartSeries>, range: GraphRange, texts: SummaryTexts, format: SummaryFormat,
+        from: Long, to: Long, count: Int = ScrubMath.SEGMENTS
+    ): List<ChartSegment> {
+        if (shown.isEmpty()) return emptyList()
+        val b = ScrubMath.segmentBounds(from, to, count)
+        val out = ArrayList<ChartSegment>(b.size - 1)
+        for (i in 0 until b.size - 1) {
+            val last = i == b.size - 2
+            val parts = ArrayList<String>(shown.size)
+            for (s in shown) {
+                val a = ChartHit.lowerBound(s.t, b[i])
+                val e = if (last) ChartHit.upperBound(s.t, b[i + 1]) else ChartHit.lowerBound(s.t, b[i + 1])
+                var mn = Double.POSITIVE_INFINITY
+                var mx = Double.NEGATIVE_INFINITY
+                for (k in a until e) {
+                    val v = s.v[k]
+                    if (!v.isFinite()) continue
+                    if (v < mn) mn = v
+                    if (v > mx) mx = v
+                }
+                if (mn > mx) continue
+                val low = format.value(mn, "")
+                val high = format.value(mx, s.unit)
+                val body = if (mn == mx) format.value(mx, s.unit) else texts.lowHigh(low, high)
+                parts.add(if (shown.size == 1) body else texts.seriesValue(texts.seriesName(s.id), body))
+            }
+            val span = texts.span(format.time(b[i], range), format.time(b[i + 1], range))
+            out.add(ChartSegment(b[i], b[i + 1], texts.segment(span, if (parts.isEmpty()) texts.noValues() else texts.joinParts(parts))))
+        }
+        return out
+    }
+
+    /** "06:00, Temperature: 19.1 °C, Humidity: 40 %" for a scrub at [t] with the matched [items] of [shown]: what a screen reader announces. */
+    @JvmStatic
+    fun scrub(
+        t: Long, items: List<HitItem>, shown: List<ChartSeries>, range: GraphRange, texts: SummaryTexts, format: SummaryFormat
+    ): String {
+        val parts = ArrayList<String>(items.size + 1)
+        parts.add(format.time(t, range))
+        for (it in items) {
+            val unit = shown.firstOrNull { s -> s.id == it.id }?.unit ?: ""
+            parts.add(texts.seriesValue(texts.seriesName(it.id), format.value(it.v, unit)))
+        }
+        return texts.joinParts(parts)
     }
 }
