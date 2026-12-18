@@ -622,6 +622,22 @@ public class Domoticz {
         GetRequest(parser, url, true);
     }
 
+    /** The query that follows the setused path for saving the colour ranges of a device; the device always stays in use (used=true). */
+    static String colorRangesQuery(int idx, String name, String description, String color) {
+        return idx + "&name=" + encodeQueryValue(name == null ? "" : name)
+                + "&description=" + encodeQueryValue(description == null ? "" : description)
+                + "&color=" + encodeQueryValue(color == null ? "" : color)
+                + "&used=true";
+    }
+
+    /** Saves the colour ranges (the Color field) of a device with the device-edit call; an empty [colorJson] clears them. Needs admin rights. */
+    public void setColorRanges(int idx, String name, String description, String colorJson, setCommandReceiver receiver) {
+        setCommandParser parser = new setCommandParser(receiver);
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SET_COLOR_RANGES)
+                + colorRangesQuery(idx, name, description, colorJson);
+        GetRequest(parser, url, true);
+    }
+
     public void getNotifications(int idx, NotificationReceiver notificationReceiver) {
         NotificationsParser parser = new NotificationsParser(notificationReceiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.NOTIFICATIONS) + idx;

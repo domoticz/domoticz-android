@@ -292,6 +292,7 @@ public class DomoticzValues {
                 int ENABLE_SCENE_TIMER = 57;
                 int DISABLE_SCENE_TIMER = 58;
                 int ENERGY_BALANCE = 59;
+                int SET_COLOR_RANGES = 60;
             }
 
             @SuppressWarnings("SpellCheckingInspection")
@@ -471,6 +472,7 @@ public class DomoticzValues {
         interface Device {
             String STATUS = "/json.htm?type=command&param=getdevices&rid=";
             String SET_USED = "/json.htm?type=command&param=getsetused&idx=";
+            String SET_USED_CMD = "/json.htm?type=command&param=setused&idx=";
         }
 
         @SuppressWarnings("unused")

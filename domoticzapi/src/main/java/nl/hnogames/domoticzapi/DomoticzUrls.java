@@ -482,6 +482,10 @@ public class DomoticzUrls {
                 url = DomoticzValues.Url.Device.SET_USED;
                 break;
 
+            case DomoticzValues.Json.Url.Request.SET_COLOR_RANGES:
+                url = DomoticzValues.Url.Device.SET_USED_CMD;
+                break;
+
             case DomoticzValues.Json.Url.Request.NOTIFICATIONS:
                 url = DomoticzValues.Url.Notification.NOTIFICATION;
                 break;
