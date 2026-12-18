@@ -883,6 +883,7 @@
     <string name="number_input_error_reserved">-1 cannot be used here, choose another number</string>
     <string name="device_picker_title">Connect switch</string>
     <string name="device_picker_no_results">No devices match your search</string>
+    <string name="device_picker_offline">Could not load the devices. Check your connection and try again.</string>
     <string name="first">First</string>
     <string name="second">Second</string>
     <string name="third">Third</string>

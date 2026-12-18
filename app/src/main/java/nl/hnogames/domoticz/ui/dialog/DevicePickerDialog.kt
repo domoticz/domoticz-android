@@ -8,13 +8,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowInsetsCompat
+import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.LifecycleOwner
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -33,6 +34,20 @@ object DevicePickerDialog {
         fun onDismiss(selectedSwitchIDX: Int, selectedSwitchPassword: String?, selectedSwitchName: String?, isSceneOrGroup: Boolean)
     }
 
+    /**
+     * Multi-select picker for a set of device idxs (as strings): shows the dialog in [fm] under [tag] (also the tag of its result). It loads
+     * the device list itself and keeps the OK button disabled until the list is loaded. Returns false when it could not be shown now (the
+     * state is saved); true when it is shown or one with this tag is open already.
+     */
+    @JvmStatic
+    fun showMulti(fm: FragmentManager, tag: String, title: String?, selected: Set<String>): Boolean =
+        DevicePickerMultiFragment.show(fm, tag, title, selected)
+
+    /** [onResult] (tag, selected idxs) for every confirmed [showMulti] dialog in [fm]; also one given while [owner] was away, after a rotation. */
+    @JvmStatic
+    fun listenMulti(fm: FragmentManager, owner: LifecycleOwner, onResult: (String, Set<String>) -> Unit) =
+        DevicePickerMultiFragment.listen(fm, owner, onResult)
+
     @JvmStatic
     fun show(context: Context, devices: List<DevicesInfo>, domoticz: Domoticz?, listener: Listener): AlertDialog {
         val builder = MaterialAlertDialogBuilder(context)
@@ -42,7 +57,6 @@ object DevicePickerDialog {
         val density = ctx.resources.displayMetrics.density
         val pad = (24 * density).toInt()
         val subtle = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurfaceVariant, 0)
-        val primary = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurface, 0)
 
         val all = devices.mapIndexed { position, it -> DevicePickerRow(it.idx, it.name ?: "", it.type ?: "", position) }
         var shown: List<DevicePickerRow> = all
@@ -88,36 +102,14 @@ object DevicePickerDialog {
         }
         list.emptyView = empty
 
-        val adapter = object : BaseAdapter() {
-            override fun getCount() = shown.size
-            override fun getItem(position: Int) = shown[position]
-            override fun getItemId(position: Int) = shown[position].pos.toLong()
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val row = convertView as? LinearLayout ?: LinearLayout(ctx).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(pad, (10 * density).toInt(), pad, (10 * density).toInt())
-                    addView(TextView(ctx).apply {
-                        setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
-                        setTextColor(primary)
-                    })
-                    addView(TextView(ctx).apply {
-                        setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-                        setTextColor(subtle)
-                    })
-                }
-                val item = shown[position]
-                (row.getChildAt(0) as TextView).text = item.name
-                (row.getChildAt(1) as TextView).text = if (item.type.isEmpty()) "${item.idx}" else "${item.idx} | ${item.type}"
-                return row
-            }
-        }
+        val adapter = DevicePickerRowAdapter(ctx, checkable = false)
         list.adapter = adapter
 
         fun refresh() {
             val query = input.text?.toString().orEmpty()
             shown = DevicePickerFilter.filter(all, query)
+            adapter.shown = shown
             empty.setText(if (all.isEmpty()) R.string.dialog_list_empty else R.string.device_picker_no_results)
-            adapter.notifyDataSetChanged()
         }
         refresh()
         input.addTextChangedListener(object : TextWatcher {
