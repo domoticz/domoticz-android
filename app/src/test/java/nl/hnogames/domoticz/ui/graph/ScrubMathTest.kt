@@ -10,22 +10,23 @@ import java.util.Locale
 
 class ScrubMathTest {
     private val t = longArrayOf(10, 20, 30, 40, 50)
+    private val v = doubleArrayOf(1.0, 2.0, 3.0, 4.0, 5.0)
 
     @Test
     fun stepMovesToTheNextPointOnThatSide() {
-        assertEquals(3, ScrubMath.step(t, 30, 1, 0, 100))
-        assertEquals(1, ScrubMath.step(t, 30, -1, 0, 100))
-        assertEquals(2, ScrubMath.step(t, 25, 1, 0, 100)) // not on a point: the next one
-        assertEquals(1, ScrubMath.step(t, 25, -1, 0, 100))
+        assertEquals(3, ScrubMath.step(t, v, 30, 1, 0, 100))
+        assertEquals(1, ScrubMath.step(t, v, 30, -1, 0, 100))
+        assertEquals(2, ScrubMath.step(t, v, 25, 1, 0, 100)) // not on a point: the next one
+        assertEquals(1, ScrubMath.step(t, v, 25, -1, 0, 100))
     }
 
     @Test
     fun stepStopsAtTheEndsAndTheWindow() {
-        assertEquals(-1, ScrubMath.step(t, 50, 1, 0, 100))
-        assertEquals(-1, ScrubMath.step(t, 10, -1, 0, 100))
-        assertEquals(-1, ScrubMath.step(t, 30, 1, 0, 35)) // the next point is outside the window
-        assertEquals(-1, ScrubMath.step(t, 30, -1, 25, 100))
-        assertEquals(-1, ScrubMath.step(LongArray(0), 0, 1, 0, 100))
+        assertEquals(-1, ScrubMath.step(t, v, 50, 1, 0, 100))
+        assertEquals(-1, ScrubMath.step(t, v, 10, -1, 0, 100))
+        assertEquals(-1, ScrubMath.step(t, v, 30, 1, 0, 35)) // the next point is outside the window
+        assertEquals(-1, ScrubMath.step(t, v, 30, -1, 25, 100))
+        assertEquals(-1, ScrubMath.step(LongArray(0), DoubleArray(0), 0, 1, 0, 100))
     }
 
     @Test
@@ -106,5 +107,23 @@ class ScrubMathTest {
         val a = temp("temp", "°C", 19.0, 20.0)
         val item = HitItem("temp", 1, a.t[1], 20.0, null, null)
         assertEquals("01:00, Temperature: 20.0 °C", ChartSummary.scrub(a.t[1], listOf(item), listOf(a), GraphRange.DAY, english, format))
+    }
+
+    @Test
+    fun stepSkipsNonFiniteValuesBothWays() {
+        val g = doubleArrayOf(1.0, Double.NaN, Double.NaN, 4.0, Double.POSITIVE_INFINITY)
+        assertEquals(3, ScrubMath.step(t, g, 10, 1, 0, 100))
+        assertEquals(0, ScrubMath.step(t, g, 40, -1, 0, 100))
+        assertEquals(-1, ScrubMath.step(t, g, 40, 1, 0, 100)) // only an infinite point is left
+        assertEquals(-1, ScrubMath.step(t, g, 10, -1, 0, 100))
+        assertEquals(-1, ScrubMath.step(t, doubleArrayOf(1.0, Double.NaN, Double.NaN, Double.NaN, Double.NaN), 10, 1, 0, 100))
+    }
+
+    @Test
+    fun cardTopClamps() {
+        assertEquals(14f, ScrubMath.cardTop(10f, 4f, 50f, 200f), 0f)
+        assertEquals(150f, ScrubMath.cardTop(190f, 4f, 50f, 200f), 0f) // would leave the bottom
+        assertEquals(0f, ScrubMath.cardTop(-30f, 4f, 50f, 200f), 0f)
+        assertEquals(0f, ScrubMath.cardTop(10f, 4f, 300f, 200f), 0f) // taller than the view
     }
 }

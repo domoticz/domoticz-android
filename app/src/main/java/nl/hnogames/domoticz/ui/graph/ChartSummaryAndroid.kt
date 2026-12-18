@@ -1,16 +1,22 @@
 package nl.hnogames.domoticz.ui.graph
 
 import android.content.Context
+import androidx.core.os.ConfigurationCompat
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.detail.GraphMath
 import nl.hnogames.domoticz.ui.device.detail.GraphRange
 import java.util.Locale
 
-/** [SummaryTexts] from the string resources, so the screen reader text is translated. */
-class AndroidSummaryTexts(private val context: Context) : SummaryTexts {
+/**
+ * [SummaryTexts] from the string resources, so the screen reader text is translated. [names] (series id to name, for example
+ * the devices of a compare view) win over the built-in series names.
+ */
+class AndroidSummaryTexts(private val context: Context, private val names: Map<String, String> = emptyMap()) : SummaryTexts {
     private fun s(id: Int, vararg a: Any) = context.getString(id, *a)
 
-    override fun seriesName(id: String): String = when (PaletteSlots.baseId(id)) {
+    override fun seriesName(id: String): String = names[id] ?: names[PaletteSlots.baseId(id)] ?: builtIn(id)
+
+    private fun builtIn(id: String): String = when (PaletteSlots.baseId(id)) {
         SeriesMapper.TEMP -> s(R.string.chart_series_temp)
         SeriesMapper.SETPOINT -> s(R.string.chart_series_setpoint)
         SeriesMapper.HUMIDITY -> s(R.string.chart_series_humidity)
@@ -37,7 +43,7 @@ class AndroidSummaryTexts(private val context: Context) : SummaryTexts {
             GraphRange.MONTH -> R.string.graph_range_month
             GraphRange.YEAR -> R.string.graph_range_year
         }
-    ).lowercase(Locale.getDefault())
+    ).lowercase(locale(context))
 
     override fun header(name: String, range: String) = s(R.string.chart_summary_header, name, range)
     override fun sentence(header: String, body: String) = s(R.string.chart_summary_sentence, header, body)
@@ -62,13 +68,19 @@ class AndroidSummaryTexts(private val context: Context) : SummaryTexts {
     override fun noValues() = s(R.string.chart_summary_no_values)
 }
 
-/** [SummaryFormat] for the user's locale and 12/24 hour setting. Times are formatted in UTC (server time read as UTC). */
+private fun locale(context: Context): Locale = ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
+
+/**
+ * [SummaryFormat] for the user's locale and 12/24 hour setting. Times are formatted in UTC (server time read as UTC). The
+ * formatters are cached by [TimeFormatters], keyed by the skeleton (range and 12/24 hour) and the locale, which are read on each call.
+ */
 class AndroidSummaryFormat(private val context: Context) : SummaryFormat {
+    private val formatters = TimeFormatters { l, skeleton -> android.text.format.DateFormat.getBestDateTimePattern(l, skeleton) }
+
     override fun value(v: Double, unit: String): String = GraphMath.valueLabel(v.toFloat(), unit)
 
     override fun time(t: Long, range: GraphRange): String {
-        val locale = Locale.getDefault()
         val skeleton = GraphMath.timeSkeleton(range, android.text.format.DateFormat.is24HourFormat(context))
-        return GraphMath.timeLabel(t, locale, android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton))
+        return formatters.format(t, locale(context), skeleton)
     }
 }

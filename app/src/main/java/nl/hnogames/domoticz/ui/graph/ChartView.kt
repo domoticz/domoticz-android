@@ -126,6 +126,7 @@ class ChartView @JvmOverloads constructor(
 
     init {
         ViewCompat.setAccessibilityDelegate(this, a11y)
+        scaleDetector.isQuickScaleEnabled = false // a double tap resets the window; a tap-and-drag must not also scale
         isFocusable = true
     }
 
@@ -145,6 +146,7 @@ class ChartView @JvmOverloads constructor(
     fun setViewport(viewport: Viewport) {
         val s = state ?: return
         if (viewport.start == s.viewport.start && viewport.end == s.viewport.end) return
+        clearScrub() // the scrub time may be outside the new window
         state = s.withViewport(viewport)
         descriptionChanged()
         invalidate()
@@ -250,7 +252,24 @@ class ChartView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val h = (DEFAULT_HEIGHT_DP * resources.displayMetrics.density).toInt()
-        setMeasuredDimension(resolveSize(suggestedMinimumWidth, widthMeasureSpec), resolveSize(maxOf(h, suggestedMinimumHeight), heightMeasureSpec))
+        val wMode = MeasureSpec.getMode(widthMeasureSpec)
+        val w = if (wMode == MeasureSpec.AT_MOST) MeasureSpec.getSize(widthMeasureSpec) else resolveSize(suggestedMinimumWidth, widthMeasureSpec) // wrap_content takes what the parent offers
+        setMeasuredDimension(w, resolveSize(maxOf(h, suggestedMinimumHeight), heightMeasureSpec))
+    }
+
+    override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
+        super.setPadding(left, top, right, bottom)
+        padChanged()
+    }
+
+    override fun setPaddingRelative(start: Int, top: Int, end: Int, bottom: Int) {
+        super.setPaddingRelative(start, top, end, bottom)
+        padChanged()
+    }
+
+    private fun padChanged() {
+        layout = null
+        invalidate()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -395,7 +414,6 @@ class ChartView @JvmOverloads constructor(
 
     // ---- scrub
 
-
     private fun scrubAt(x: Float) {
         if (!ready()) return
         val p = renderer.plot ?: return
@@ -405,12 +423,20 @@ class ChartView @JvmOverloads constructor(
     /** Moves the scrub to the point nearest to [t] (a new matched point gives a haptic tick); [announce] also tells a screen reader. */
     private fun scrubTo(t: Long, announce: Boolean) {
         val s = state ?: return
-        val hit = ChartHit.hit(s.drawn, t, s.viewport.start, s.viewport.end)
-        if (hit == null) {
+        val pt = ChartHit.primaryT(s.drawn, t, s.viewport.start, s.viewport.end)
+        if (pt == null) {
             clearScrub()
             return
         }
-        if (scrubActive && hit.t == scrubT) return
+        val same = scrubActive && pt == scrubT
+        if (same && !announce) return // the same point from touch: nothing moved, and the move allocates nothing
+        val hit = ChartHit.hit(s.drawn, t, s.viewport.start, s.viewport.end) ?: return
+        if (same) {
+            // the same point again from a key or a screen reader: say it again, nothing else changes
+            @Suppress("DEPRECATION")
+            if (a11yEnabled()) announceForAccessibility(ChartSummary.scrub(hit.t, hit.items, s.drawn, range, texts, format))
+            return
+        }
         scrubActive = true
         scrubT = hit.t
         scrubItems = hit.items
@@ -457,7 +483,7 @@ class ChartView @JvmOverloads constructor(
         val vp = s.viewport
         val mid = vp.start + vp.span / 2
         val primary = s.drawn.firstOrNull { ChartHit.nearest(it.t, it.v, mid, ChartHit.lowerBound(it.t, vp.start), ChartHit.upperBound(it.t, vp.end)) >= 0 } ?: return false
-        val i = if (scrubActive) ScrubMath.step(primary.t, scrubT, dir, vp.start, vp.end)
+        val i = if (scrubActive) ScrubMath.step(primary.t, primary.v, scrubT, dir, vp.start, vp.end)
         else ChartHit.nearest(primary.t, primary.v, mid, ChartHit.lowerBound(primary.t, vp.start), ChartHit.upperBound(primary.t, vp.end))
         if (i < 0) return false
         scrubTo(primary.t[i], true)

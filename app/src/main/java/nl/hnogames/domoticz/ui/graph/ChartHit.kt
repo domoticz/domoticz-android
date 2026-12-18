@@ -121,6 +121,20 @@ object ChartHit {
         return HitResult(t, items)
     }
 
+    /**
+     * The time [hit] would give as [HitResult.t] for the same arguments, without allocating: the time of the nearest finite point
+     * of the first series that has one in [t0]..[t1]; null when [hit] gives null.
+     */
+    @JvmStatic
+    fun primaryT(series: List<ChartSeries>, x: Long, t0: Long, t1: Long): Long? {
+        for (k in series.indices) {
+            val s = series[k]
+            val i = nearest(s.t, s.v, x, lowerBound(s.t, t0), upperBound(s.t, t1))
+            if (i >= 0) return s.t[i]
+        }
+        return null
+    }
+
     /** The time at pixel [px] of a plot that starts at [left], is [width] wide and shows [t0]..[t1]; rounded to a millisecond. [t0] for a plot without width or span. */
     @JvmStatic
     fun xToT(px: Double, left: Double, width: Double, t0: Long, t1: Long): Long {

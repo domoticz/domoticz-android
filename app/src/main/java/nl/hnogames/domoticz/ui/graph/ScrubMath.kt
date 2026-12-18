@@ -19,17 +19,30 @@ object ScrubMath {
     /**
      * The index of the point of [t] (ascending) one step from the point at time [current] in direction [dir] (positive is later),
      * only inside [from]..[to]; -1 when there is none (the scrub is at the end of the window). A [current] that is not a
-     * point steps to the next point on that side.
+     * point steps to the next point on that side. A point whose value in [v] is not finite (a gap) is skipped.
      */
     @JvmStatic
-    fun step(t: LongArray, current: Long, dir: Int, from: Long, to: Long): Int {
+    fun step(t: LongArray, v: DoubleArray, current: Long, dir: Int, from: Long, to: Long): Int {
         if (dir > 0) {
-            val i = ChartHit.upperBound(t, current)
-            return if (i < t.size && t[i] <= to) i else -1
+            var i = ChartHit.upperBound(t, current)
+            while (i < t.size && t[i] <= to) {
+                if (v[i].isFinite()) return i
+                i++
+            }
+            return -1
         }
-        val i = ChartHit.lowerBound(t, current) - 1
-        return if (i >= 0 && t[i] >= from) i else -1
+        var i = ChartHit.lowerBound(t, current) - 1
+        while (i >= 0 && t[i] >= from) {
+            if (v[i].isFinite()) return i
+            i--
+        }
+        return -1
     }
+
+    /** The top of the scrub card: [pad] below [plotTop], kept inside the view ([viewH] high) for a card [cardH] high; 0 when the card is taller than the view. */
+    @JvmStatic
+    fun cardTop(plotTop: Float, pad: Float, cardH: Float, viewH: Float): Float =
+        (plotTop + pad).coerceIn(0f, (viewH - cardH).coerceAtLeast(0f))
 
     /**
      * The edges of [count] equal time segments of [from]..[to]: [count] + 1 ascending times, the first [from] and the last [to].

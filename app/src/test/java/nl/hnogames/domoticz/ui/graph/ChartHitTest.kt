@@ -156,4 +156,19 @@ class ChartHitTest {
         assertEquals(ScrubMath.Slop.SCRUB, ScrubMath.classify(-9f, 9f, 8f))
         assertEquals(ScrubMath.Slop.VERTICAL, ScrubMath.classify(2f, -12f, 8f))
     }
+
+    @Test
+    fun primaryTEqualsTheHitTime() {
+        val nan = Double.NaN
+        val a = ChartSeries("a", "", AxisHint.LEFT, SeriesStyle.LINE, longArrayOf(t0, t0 + min, t0 + 2 * min, t0 + 10 * min), doubleArrayOf(1.0, nan, 3.0, 4.0))
+        val allNan = ChartSeries("n", "", AxisHint.LEFT, SeriesStyle.LINE, longArrayOf(t0, t0 + min), doubleArrayOf(nan, nan))
+        val empty = ChartSeries("e", "", AxisHint.LEFT, SeriesStyle.LINE, LongArray(0), DoubleArray(0))
+        val lists = listOf(listOf(a), listOf(allNan, a), listOf(empty), listOf(allNan), emptyList())
+        val windows = listOf(Long.MIN_VALUE to Long.MAX_VALUE, t0 + min to t0 + 3 * min, t0 + 5 * min to t0 + 9 * min)
+        for (list in lists) for ((w0, w1) in windows) {
+            for (x in listOf(t0 - 99 * min, t0, t0 + min, t0 + 90_000, t0 + 5 * min, t0 + 6 * min, t0 + 10 * min, t0 + 99 * min)) {
+                assertEquals(ChartHit.hit(list, x, w0, w1)?.t, ChartHit.primaryT(list, x, w0, w1))
+            }
+        }
+    }
 }

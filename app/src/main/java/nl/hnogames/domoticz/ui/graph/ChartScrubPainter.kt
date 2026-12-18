@@ -82,7 +82,7 @@ internal class ChartScrubPainter(private val view: View) {
         var left = x + offset
         if (left + cardW > plot.right) left = x - offset - cardW
         left = left.coerceIn(0f, (view.width - cardW).coerceAtLeast(0f))
-        val top = plot.top + 4f * density
+        val top = ScrubMath.cardTop(plot.top, 4f * density, cardH, view.height.toFloat())
         rect.set(left, top, left + cardW, top + cardH)
         canvas.drawRoundRect(rect, corner, corner, cardPaint)
         textPaint.textAlign = Paint.Align.LEFT
