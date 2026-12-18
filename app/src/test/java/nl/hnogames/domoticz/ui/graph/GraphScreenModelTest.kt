@@ -8,6 +8,7 @@ import nl.hnogames.domoticz.ui.device.range.RangeStop
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -257,5 +258,92 @@ class GraphScreenModelTest {
         fun speedUnit(m: GraphScreenModel) = (m.update(k, ScreenRange.DAY, rows) as GraphScreenState.Ready).state.series.first { it.id == "speed" }.unit
         assertEquals("km/h", speedUnit(GraphScreenModel("wind", "C", windSign = "km/h")))
         assertEquals("m/s", speedUnit(GraphScreenModel("wind", "C")))
+    }
+
+    private val lyKey = key(GraphRange.MONTH, custom = "2025-03-01T2025-03-31")
+
+    @Test
+    fun lastYearOfferedForWeekMonthYearAndLongCustom() {
+        assertFalse(GraphScreenModel.lastYearOffered(ScreenRange.HOUR, null))
+        assertFalse(GraphScreenModel.lastYearOffered(ScreenRange.DAY, null))
+        assertTrue(GraphScreenModel.lastYearOffered(ScreenRange.WEEK, null))
+        assertTrue(GraphScreenModel.lastYearOffered(ScreenRange.MONTH, null))
+        assertTrue(GraphScreenModel.lastYearOffered(ScreenRange.YEAR, null))
+        assertTrue(GraphScreenModel.lastYearOffered(ScreenRange.CUSTOM, "2026-03-01T2026-03-09"))
+        assertTrue(GraphScreenModel.lastYearOffered(ScreenRange.CUSTOM, "2026-03-01T2026-03-03"))
+        assertFalse(GraphScreenModel.lastYearOffered(ScreenRange.CUSTOM, "2026-03-01T2026-03-02"))
+        assertFalse(GraphScreenModel.lastYearOffered(ScreenRange.CUSTOM, "2026-03-01T2026-03-01"))
+        assertFalse(GraphScreenModel.lastYearOffered(ScreenRange.CUSTOM, null))
+    }
+
+    @Test
+    fun lastYearSeriesBecomeShiftedOverlays() {
+        val m = GraphScreenModel("temp", "C")
+        val k = key(GraphRange.MONTH)
+        val month = ready("temp_month.json")
+        val c = m.update(k, ScreenRange.MONTH, month, 0L, month, lyKey).chart()
+        val main = c.series
+        assertEquals(main.filter { it.size >= 2 }.map { it.id + "_ly" }, c.lastYear.map { it.id })
+        for (o in c.lastYear) {
+            assertTrue(o.overlay)
+            val base = main.first { it.id == o.baseId }
+            assertEquals(LastYear.shift(base.t[0]), o.t[0])
+            assertEquals(base.v[0], o.v[0], 0.0)
+        }
+        // the overlays are not series: no stats, no axis assignment of their own
+        assertTrue(c.drawn.none { it.overlay })
+        assertTrue(c.assignment.sides.keys.none { it.endsWith("_ly") })
+        val r = m.update(k, ScreenRange.MONTH, month, 0L, month, lyKey) as GraphScreenState.Ready
+        assertTrue(m.stats(r, r.state.viewport)!!.count > 0)
+    }
+
+    @Test
+    fun noOverlayUntilLastYearIsReady() {
+        val m = GraphScreenModel("temp", "C")
+        val k = key(GraphRange.MONTH)
+        val month = ready("temp_month.json")
+        assertTrue(m.update(k, ScreenRange.MONTH, month).chart().lastYear.isEmpty())
+        for (ly in listOf(GraphState.Loading, GraphState.Empty, GraphState.Error, GraphState.Paused)) {
+            assertTrue(m.update(k, ScreenRange.MONTH, month, 0L, ly, lyKey).chart().lastYear.isEmpty())
+        }
+        // a state without its key is not used
+        assertTrue(m.update(k, ScreenRange.MONTH, month, 0L, month, null).chart().lastYear.isEmpty())
+        // a failed last year never turns the main chart into an error
+        assertTrue(m.update(k, ScreenRange.MONTH, month, 0L, GraphState.Error, lyKey) is GraphScreenState.Ready)
+    }
+
+    @Test
+    fun overlayOfAHiddenBaseIsNotDrawn() {
+        val m = GraphScreenModel("temp", "C")
+        val k = key(GraphRange.MONTH)
+        val data = GraphState.Ready(
+            emptyList(), GraphStats(0f, 0f, 0f, false), null,
+            (1..4).map { GraphFixtures.row("2026-03-0$it", "te" to "${10 + it}", "hu" to "${50 + it}") }
+        )
+        val before = m.update(k, ScreenRange.MONTH, data, 0L, data, lyKey).chart()
+        assertEquals(setOf("temp", "humidity"), before.visible)
+        val overlay = before.lastYear.first { it.baseId == "humidity" }
+        assertNotNull(before.overlaySide(overlay))
+        assertEquals(before.assignment.sides["humidity"], before.overlaySide(overlay))
+        assertTrue(m.toggle("humidity"))
+        val after = m.update(k, ScreenRange.MONTH, data, 0L, data, lyKey).chart()
+        assertNull(after.overlaySide(after.lastYear.first { it.baseId == "humidity" }))
+        assertNotNull(after.overlaySide(after.lastYear.first { it.baseId == "temp" }))
+        // shown again: the line is back
+        assertTrue(m.toggle("humidity"))
+        val back = m.update(k, ScreenRange.MONTH, data, 0L, data, lyKey).chart()
+        assertNotNull(back.overlaySide(back.lastYear.first { it.baseId == "humidity" }))
+    }
+
+    @Test
+    fun overlayHasOnlyIdsOfTheMainSeries() {
+        val m = GraphScreenModel("temp", "C")
+        val k = key(GraphRange.DAY)
+        val oneSeries = GraphState.Ready(
+            emptyList(), GraphStats(0f, 0f, 0f, false), null,
+            listOf(GraphFixtures.row("2026-03-10 10:00", "te" to "20"), GraphFixtures.row("2026-03-10 10:05", "te" to "21"))
+        )
+        val c = m.update(k, ScreenRange.WEEK, oneSeries, 0L, tempDay, lyKey).chart()
+        assertEquals(listOf("temp_ly"), c.lastYear.map { it.id })
     }
 }

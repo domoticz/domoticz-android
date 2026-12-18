@@ -1137,6 +1137,9 @@
     <string name="graph_stat_avg">Avg</string>
     <string name="graph_custom_range_title">Select a period</string>
     <string name="graph_threshold_hint_v2">Threshold value (leave empty to clear)</string>
+    <string name="graph_last_year">Last year</string>
+    <string name="graph_last_year_unavailable">Last year is not available</string>
+    <string name="graph_series_last_year">%1$s (last year)</string>
     <string name="graph_share_failed">Could not share the graph</string>
     <string name="graph_stats_series">%1$s (%2$s)</string>
     <string name="graph_range_custom_value">Custom period: %1$s</string>

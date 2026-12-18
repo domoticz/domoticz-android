@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.graph
 
+import nl.hnogames.domoticz.ui.device.detail.CustomRange
 import nl.hnogames.domoticz.ui.device.detail.GraphKey
 import nl.hnogames.domoticz.ui.device.detail.GraphRange
 import nl.hnogames.domoticz.ui.device.detail.GraphState
@@ -98,8 +99,19 @@ class GraphScreenModel(
         viewport = v
     }
 
-    /** The screen state for [state] of [key] shown as [screen]; [pauseLeftMs] is the wait of a paused server. */
-    fun update(key: GraphKey, screen: ScreenRange, state: GraphState, pauseLeftMs: Long = 0L): GraphScreenState {
+    /**
+     * The screen state for [state] of [key] shown as [screen]; [pauseLeftMs] is the wait of a paused server. [lastYear] is the
+     * answer for last year's period [lastYearKey] (see [LastYear.window]): when it is ready its series become the overlays of the
+     * chart, otherwise there are none.
+     */
+    fun update(
+        key: GraphKey,
+        screen: ScreenRange,
+        state: GraphState,
+        pauseLeftMs: Long = 0L,
+        lastYear: GraphState? = null,
+        lastYearKey: GraphKey? = null
+    ): GraphScreenState {
         // another key or range, in whatever state it is shown, drops the window: coming back later starts fresh, never at a stale zoom
         if (windowKey != key to screen) {
             windowKey = key to screen
@@ -110,17 +122,25 @@ class GraphScreenModel(
             GraphState.Empty -> GraphScreenState.Empty
             GraphState.Error -> GraphScreenState.Error(false, 0L)
             GraphState.Paused -> GraphScreenState.Error(true, pauseLeftMs)
-            is GraphState.Ready -> ready(key, screen, state)
+            is GraphState.Ready -> ready(key, screen, state, lastYear as? GraphState.Ready, lastYearKey)
         }
     }
 
-    private fun ready(key: GraphKey, screen: ScreenRange, state: GraphState.Ready): GraphScreenState {
-        val mapped = memo[key]?.takeIf { it.ready === state && it.deviceVersion == deviceVersion }
+    private fun mapped(key: GraphKey, state: GraphState.Ready): List<ChartSeries> =
+        (memo[key]?.takeIf { it.ready === state && it.deviceVersion == deviceVersion }
             ?: Mapped(
                 state, deviceVersion,
                 GraphUnits.fill(SeriesMapper.map(state.rows, key.sensor, key.range, tempSign), sensor, deviceJson, windSign)
-            ).also { memo[key] = it }
-        val series = mapped.series
+            ).also { memo[key] = it }).series
+
+    /** Last year's series of [key] for the series [main]: mapped like them, shifted a year on ([LastYear.shifted]), only ids that [main] has and that can be drawn. */
+    private fun overlays(key: GraphKey, state: GraphState.Ready, main: List<ChartSeries>): List<ChartSeries> {
+        val ids = main.mapTo(HashSet()) { it.id }
+        return mapped(key, state).filter { it.id in ids && it.size >= 2 }.map { LastYear.shifted(it) }
+    }
+
+    private fun ready(key: GraphKey, screen: ScreenRange, state: GraphState.Ready, lastYear: GraphState.Ready?, lastYearKey: GraphKey?): GraphScreenState {
+        val series = mapped(key, state)
         if (series.none { it.size >= 2 }) return GraphScreenState.Empty
         seriesIds = series.map { it.id }
         lastSeries = series
@@ -134,7 +154,8 @@ class GraphScreenModel(
         // the bands and the assignment depend on what is visible, so the state is built once to read its assignment
         val base = ChartState(series, vis, vp, null, null, emptyList(), env.locale, env.is24h, env.formatters)
         val bands = GraphBands.of(bandStops, bandKey, series, vis, base.assignment)
-        val chart = ChartState(series, vis, vp, threshold?.let { ChartThreshold(it, AxisSide.LEFT) }, bands, emptyList(), env.locale, env.is24h, env.formatters)
+        val overlay = if (lastYear != null && lastYearKey != null) overlays(lastYearKey, lastYear, series) else emptyList()
+        val chart = ChartState(series, vis, vp, threshold?.let { ChartThreshold(it, AxisSide.LEFT) }, bands, overlay, env.locale, env.is24h, env.formatters)
         return GraphScreenState.Ready(chart, key.range)
     }
 
@@ -144,7 +165,15 @@ class GraphScreenModel(
         return ChartStats.of(first, state.range, window.start, window.end)
     }
 
-    private companion object {
-        const val MEMO_SIZE = 6
+    companion object {
+        private const val MEMO_SIZE = 6
+
+        /** Whether the "last year" overlay is offered for [screen] (with the period [custom] for [ScreenRange.CUSTOM]): week, month, year and long enough custom periods, never hour and day. */
+        @JvmStatic
+        fun lastYearOffered(screen: ScreenRange, custom: String?): Boolean = when (screen) {
+            ScreenRange.HOUR, ScreenRange.DAY -> false
+            ScreenRange.CUSTOM -> LastYear.offered(null, CustomRange.spanMs(custom))
+            else -> LastYear.offered(screen.fetchRange)
+        }
     }
 }

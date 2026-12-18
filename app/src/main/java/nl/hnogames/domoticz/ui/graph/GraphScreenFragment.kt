@@ -14,6 +14,7 @@ import android.widget.Toast
 import android.text.format.DateFormat
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.TooltipCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.os.ConfigurationCompat
 import androidx.core.util.Pair
 import androidx.core.view.MenuProvider
@@ -56,6 +57,9 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
     private lateinit var statsSeries: TextView
     private lateinit var legend: ChipGroup
     private lateinit var legendScroll: View
+    private lateinit var lastYearRow: View
+    private lateinit var lastYearChip: Chip
+    private lateinit var lastYearNote: View
     private var updatingRanges = false
     private var lastFrame: GraphFrame? = null
     private var thresholdDialog: AlertDialog? = null
@@ -86,6 +90,10 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
         statsSeries = view.findViewById(R.id.graph_stats_series)
         legend = view.findViewById(R.id.graph_legend)
         legendScroll = view.findViewById(R.id.graph_legend_scroll)
+        lastYearRow = view.findViewById(R.id.graph_last_year_row)
+        lastYearChip = view.findViewById(R.id.graph_last_year)
+        lastYearNote = view.findViewById(R.id.graph_last_year_note)
+        lastYearChip.setOnClickListener { vm.setLastYear(lastYearChip.isChecked) }
 
         chart.onViewportChangeListener = OnViewportChangeListener { vm.onViewport(it) }
         ranges.addOnButtonCheckedListener { _, id, checked ->
@@ -127,6 +135,10 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
     private fun render(frame: GraphFrame) {
         lastFrame = frame
         showRanges(frame)
+        val ly = frame.lastYear
+        lastYearRow.visibility = if (ly.offered) View.VISIBLE else View.GONE
+        lastYearChip.isChecked = ly.on
+        lastYearNote.visibility = if (ly.on && ly.status == LastYearStatus.UNAVAILABLE) View.VISIBLE else View.GONE
         val content = frame.content
         loading.visibility = if (content == GraphScreenState.Loading) View.VISIBLE else View.GONE
         empty.visibility = if (content == GraphScreenState.Empty) View.VISIBLE else View.GONE
@@ -158,10 +170,13 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
     /** One filter chip per series (checked = shown, tinted with its colour in the chart); a series without a free axis is checked but dimmed. */
     private fun showLegend(state: ChartState) {
         val ids = state.series.map { it.id }
-        legendScroll.visibility = if (ids.size > 1) View.VISIBLE else View.GONE
-        if (ids.size <= 1) return
+        // a last year line has an entry of its own, after the series; none for a series that is hidden (so is its line)
+        val overlays = state.lastYear.filter { state.overlaySide(it) != null }
+        val tags = ids + overlays.map { it.id }
+        legendScroll.visibility = if (ids.size > 1 || overlays.isNotEmpty()) View.VISIBLE else View.GONE
+        if (legendScroll.visibility != View.VISIBLE) return
         val context = requireContext()
-        if ((0 until legend.childCount).map { legend.getChildAt(it).tag } != ids) {
+        if ((0 until legend.childCount).map { legend.getChildAt(it).tag } != tags) {
             legend.removeAllViews()
             val inflater = LayoutInflater.from(context)
             for (id in ids) {
@@ -171,6 +186,13 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
                     vm.toggle(id)
                     chip.isChecked = id in vm.visibleIds // a refused toggle (the last series) puts the chip back
                 }
+                legend.addView(chip)
+            }
+            for (o in overlays) {
+                val chip = inflater.inflate(R.layout.item_graph_legend_chip, legend, false) as Chip
+                chip.tag = o.id
+                chip.isCheckable = false // a note on the line, not a switch: its series decides
+                chip.isClickable = false
                 legend.addView(chip)
             }
         }
@@ -188,6 +210,12 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             chip.alpha = if (noAxis) DISABLED_ALPHA else 1f
             chip.contentDescription = if (noAxis) getString(R.string.graph_series_no_axis, name) else null
         }
+        for (j in overlays.indices) {
+            val o = overlays[j]
+            val chip = legend.getChildAt(ids.size + j) as Chip
+            chip.text = getString(R.string.graph_series_last_year, texts.seriesName(o.id))
+            chip.chipIconTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.seriesColor(o.baseId, state.colorSlots[o.baseId]), ChartRenderer.ALPHA_OVERLAY))
+        }
     }
 
     /** The chart as the user sees it (window and shown series) as an image: drawn and written off the main thread, then offered to the share sheet. */
@@ -204,10 +232,13 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             val name = texts.seriesName(s.id)
             ShareLegendItem(if (s.unit.isEmpty()) name else getString(R.string.graph_stats_series, name, s.unit), palette.seriesColor(s.id, state.colorSlots[s.id]))
         }
+        val dimmed = state.lastYear.filter { state.overlaySide(it) != null }.map {
+            ShareLegendItem(getString(R.string.graph_series_last_year, texts.seriesName(it.id)), palette.seriesColor(it.baseId, state.colorSlots[it.baseId]), dimmed = true)
+        }
         val request = ShareRequest(
             resources.displayMetrics, palette,
             MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, palette.label),
-            state, title, subtitle, legend, chart.width, chart.height,
+            state, title, subtitle, legend + dimmed, chart.width, chart.height,
             chart.layoutDirection == View.LAYOUT_DIRECTION_RTL,
             GraphShare.fileName(vm.deviceIdx, if (frame.selected == ScreenRange.CUSTOM) frame.custom else frame.selected.name)
         )

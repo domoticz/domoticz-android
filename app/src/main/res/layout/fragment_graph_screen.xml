@@ -131,6 +131,38 @@
     </LinearLayout>
     </HorizontalScrollView>
 
+    <!-- the last year overlay: the chip only for the ranges that offer it; the note says when last year could not be had -->
+    <LinearLayout
+        android:id="@+id/graph_last_year_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:visibility="gone">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/graph_last_year"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checkable="true"
+            android:text="@string/graph_last_year" />
+
+        <TextView
+            android:id="@+id/graph_last_year_note"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/graph_last_year_unavailable"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <HorizontalScrollView
         android:id="@+id/graph_legend_scroll"
         android:layout_width="match_parent"

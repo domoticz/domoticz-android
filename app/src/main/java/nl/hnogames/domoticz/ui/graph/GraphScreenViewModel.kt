@@ -21,6 +21,7 @@ import nl.hnogames.domoticz.ui.device.SparkKey
 import nl.hnogames.domoticz.ui.device.detail.CustomRange
 import nl.hnogames.domoticz.ui.device.detail.DomoticzGraphFetcher
 import nl.hnogames.domoticz.ui.device.detail.GraphKey
+import nl.hnogames.domoticz.ui.device.detail.GraphState
 import nl.hnogames.domoticz.ui.device.detail.GraphStore
 import nl.hnogames.domoticz.ui.device.range.RangeBars
 import nl.hnogames.domoticz.ui.device.range.RangeFormat
@@ -42,8 +43,24 @@ data class GraphArgs(val idx: Int, val range: String, val type: String, val rang
     }
 }
 
-/** What the screen draws: the ranges offered, the one [selected] ([ScreenRange.CUSTOM] with its [custom] text), and the [content]. */
-class GraphFrame(val selected: ScreenRange, val available: List<ScreenRange>, val custom: String?, val content: GraphScreenState)
+/** How the last year overlay is doing: [LOADING] its data is on the way, [READY] drawn (or not asked for), [UNAVAILABLE] it could not be had (the main chart is not affected). */
+enum class LastYearStatus { LOADING, READY, UNAVAILABLE }
+
+/** The "last year" chip: [offered] for this range, [on] when the user wants the overlay, and its [status]. */
+class LastYearUi(val offered: Boolean, val on: Boolean, val status: LastYearStatus) {
+    companion object {
+        val NONE = LastYearUi(false, false, LastYearStatus.READY)
+    }
+}
+
+/** What the screen draws: the ranges offered, the one [selected] ([ScreenRange.CUSTOM] with its [custom] text), the [content] and the [lastYear] chip. */
+class GraphFrame(
+    val selected: ScreenRange,
+    val available: List<ScreenRange>,
+    val custom: String?,
+    val content: GraphScreenState,
+    val lastYear: LastYearUi = LastYearUi.NONE
+)
 
 /** The numbers under the chart: [stats] of the first drawn series ([seriesId]) in the window, in its [unit]. */
 class GraphStatsUi(val stats: SeriesStats?, val unit: String, val seriesId: String = "")
@@ -82,6 +99,8 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
     private var lastReady: GraphScreenState.Ready? = null
     private var cleared = false
     private var bandsFromExtra = false
+    private var lastYearOn = false
+    private var lastYearKey: GraphKey? = null
 
     /** The window of the chart (see [GraphScreenModel.viewport]); the fragment applies it with every frame. */
     val viewport: Viewport? get() = model?.viewport
@@ -120,7 +139,7 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
                 bandsFromExtra = true
             }
         }
-        store.setListener(this) { k, _ -> if (k == key) refresh() }
+        store.setListener(this) { k, _ -> if (k == key || k == lastYearKey) refresh() }
         fetchDevice(args.idx)
         refresh()
     }
@@ -173,6 +192,14 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
         refresh()
     }
 
+    /** Turns the last year overlay on or off; ignored where it is not offered. */
+    fun setLastYear(on: Boolean) {
+        val want = on && GraphScreenModel.lastYearOffered(screen, custom)
+        if (want == lastYearOn) return
+        lastYearOn = want
+        refresh()
+    }
+
     /** Shows or hides series [id]; the last visible one stays. */
     fun toggle(id: String) {
         if (model?.toggle(id) == true) refresh()
@@ -207,11 +234,30 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
         key = k
         val state = store.state(k)
         val left = store.pauseLeftMs(k.serverKey)
-        val content = m.update(k, screen, state, left)
+        val offered = GraphScreenModel.lastYearOffered(screen, custom)
+        if (!offered) lastYearOn = false // the choice does not outlive the ranges that offer it
+        // last year is asked for the period of this year's rows; its failure is only a note, the main chart does not wait for it
+        var lyKey: GraphKey? = null
+        var lyState: GraphState? = null
+        if (lastYearOn && state is GraphState.Ready) {
+            LastYear.window(state.rows)?.let { window ->
+                lyKey = store.key(SparkKey(a.idx, a.type), screen.fetchRange, window)
+                lyState = store.state(lyKey!!)
+            }
+        }
+        lastYearKey = lyKey
+        val content = m.update(k, screen, state, left, lyState, lyKey)
         main.removeCallbacks(recheck)
         if (content is GraphScreenState.Error && content.paused) main.postDelayed(recheck, left + 50L)
         lastReady = content as? GraphScreenState.Ready
-        _frame.value = GraphFrame(screen, available, custom, content)
+        val ly = (content as? GraphScreenState.Ready)?.state?.lastYear.orEmpty()
+        val lyStatus = when {
+            !lastYearOn || content !is GraphScreenState.Ready -> LastYearStatus.READY
+            lyState == GraphState.Loading -> LastYearStatus.LOADING
+            ly.isEmpty() -> LastYearStatus.UNAVAILABLE
+            else -> LastYearStatus.READY
+        }
+        _frame.value = GraphFrame(screen, available, custom, content, LastYearUi(offered, lastYearOn, lyStatus))
         val vp = m.viewport
         val ready = lastReady
         // the stats are sticky: outside Ready they are cleared, so a rotation cannot redeliver old numbers
