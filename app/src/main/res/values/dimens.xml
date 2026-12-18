@@ -41,4 +41,6 @@
     <dimen name="widget_corner_radius">16dp</dimen>
     <!-- The widget icon is rendered once at this size; the largest icon (detailed layout) is 48dp -->
     <dimen name="widget_icon_bitmap">48dp</dimen>
+    <dimen name="compare_picker_padding">24dp</dimen>
+    <dimen name="compare_picker_list_max_height">300dp</dimen>
 </resources>

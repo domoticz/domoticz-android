@@ -53,8 +53,7 @@ class CompareDevicePicker : AppCompatDialogFragment() {
             builder.setMessage(R.string.dialog_list_empty)
             return builder.create()
         }
-        val density = ctx.resources.displayMetrics.density
-        val pad = (24 * density).toInt()
+        val pad = ctx.resources.getDimensionPixelSize(R.dimen.compare_picker_padding)
         val all = idxs.indices.map { DevicePickerRow(idxs[it], names[it], "", it) }
         var shown: List<DevicePickerRow> = all
 
@@ -75,8 +74,8 @@ class CompareDevicePicker : AppCompatDialogFragment() {
             setTextColor(MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurfaceVariant, 0))
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        val maxListHeight = (300 * density).toInt()
-        // as tall as the rows need, at most 300dp, and less where there is no more room (landscape, keyboard open)
+        val maxListHeight = ctx.resources.getDimensionPixelSize(R.dimen.compare_picker_list_max_height)
+        // as tall as the rows need, at most [R.dimen.compare_picker_list_max_height], and less where there is no more room (landscape, keyboard open)
         val frame = object : FrameLayout(ctx) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val avail = MeasureSpec.getSize(heightMeasureSpec)
@@ -156,10 +155,11 @@ class CompareDevicePicker : AppCompatDialogFragment() {
         /** The list gets a search field from this many devices. */
         const val SEARCH_FROM = 8
 
-        /** Shows the picker of [candidates] with [selected] chosen in [fm]; [anchor] (0 for none) stays chosen and first. Nothing happens when one is open already. */
+        /** Shows the picker of [candidates] with [selected] chosen in [fm]; [anchor] (0 for none) stays chosen and first. Returns false when it could not be shown now (the state is saved); true when it is shown or one is open already. */
         @JvmStatic
-        fun show(fm: FragmentManager, candidates: List<CompareCandidate>, selected: List<Int>, anchor: Int) {
-            if (fm.findFragmentByTag(TAG) != null || fm.isStateSaved) return
+        fun show(fm: FragmentManager, candidates: List<CompareCandidate>, selected: List<Int>, anchor: Int): Boolean {
+            if (fm.findFragmentByTag(TAG) != null) return true
+            if (fm.isStateSaved) return false
             CompareDevicePicker().apply {
                 arguments = bundleOf(
                     ARG_IDXS to candidates.map { it.idx }.toIntArray(),
@@ -168,6 +168,7 @@ class CompareDevicePicker : AppCompatDialogFragment() {
                     ARG_ANCHOR to anchor
                 )
             }.show(fm, TAG)
+            return true
         }
 
         /** [onResult] (confirmed, idxs) for every result of a picker shown in [fm]; also one that was given while [owner] was away, after a rotation. */

@@ -127,6 +127,16 @@ class CompareScreenModelTest {
     }
 
     @Test
+    fun aDeviceThatIsNotDrawnDoesNotCountAsVisible() {
+        val m = model()
+        val entries = listOf(entry(1, tempAndHum), entry(2, GraphState.Error))
+        m.update(ScreenRange.DAY, entries)
+        assertFalse(m.toggleDevice(1)) // the only drawn line stays
+        assertEquals(listOf(true, true), m.update(ScreenRange.DAY, entries).devices.map { it.visible })
+        assertTrue(m.toggleDevice(2)) // hiding one that is not drawn changes nothing on the chart
+    }
+
+    @Test
     fun aDeviceLeftOutOfTheSelectionLosesItsHiddenFlag() {
         val m = model()
         m.update(ScreenRange.DAY, listOf(entry(1, tempAndHum), entry(2, tempAndHum)))

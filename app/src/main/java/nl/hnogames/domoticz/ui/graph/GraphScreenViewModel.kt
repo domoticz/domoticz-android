@@ -81,12 +81,9 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
 
     private val _frame = MutableLiveData<GraphFrame>()
     private val _stats = MutableLiveData<GraphStatsUi>()
-    private val _compare = MutableLiveData<List<CompareCandidate>>(emptyList())
+    private var compareCandidates: List<CompareCandidate>? = null
     val frame: LiveData<GraphFrame> get() = _frame
     val stats: LiveData<GraphStatsUi> get() = _stats
-
-    /** The devices of the kind of this one (itself included), for the Compare item: it is offered when there are at least two; empty until they are loaded. */
-    val compareCandidates: LiveData<List<CompareCandidate>> get() = _compare
 
     private val main = Handler(Looper.getMainLooper())
     private val recheck = Runnable { refresh() }
@@ -145,13 +142,21 @@ class GraphScreenViewModel(private val app: Application) : AndroidViewModel(app)
         }
         store.setListener(this) { k, _ -> if (k == key || k == lastYearKey) refresh() }
         fetchDevice(args.idx)
-        loadCompareCandidates(args.idx)
         refresh()
     }
 
-    private fun loadCompareCandidates(idx: Int) {
+    /**
+     * Calls [onResult] with the devices of the kind of this one (itself included), loaded on the first call only (the device list is
+     * not fetched just for opening a graph) and kept for the life of the screen; null when they could not be loaded.
+     */
+    fun withCompareCandidates(onResult: (List<CompareCandidate>?) -> Unit) {
+        compareCandidates?.let { return onResult(it) }
+        val idx = args?.idx ?: return onResult(null)
         CompareDeviceLoader.load(app) { list ->
-            if (!cleared && list != null) _compare.value = CompareCandidates.sameKindAs(list, idx)
+            if (cleared) return@load
+            val own = list?.let { CompareCandidates.sameKindAs(it, idx) }
+            if (own != null) compareCandidates = own
+            onResult(own)
         }
     }
 

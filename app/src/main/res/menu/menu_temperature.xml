@@ -8,7 +8,7 @@
         android:id="@+id/action_graph"
         android:icon="@drawable/bar_chart_24px"
         android:orderInCategory="100"
-        android:title="@string/action_graph"
+        android:title="@string/compare_title"
         app:showAsAction="always" />
 
     <item

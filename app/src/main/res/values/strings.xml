@@ -1148,6 +1148,8 @@
     <string name="compare_devices">Devices</string>
     <string name="compare_action">Compare…</string>
     <string name="compare_pick_title">Choose devices to compare</string>
+    <string name="compare_none">No other devices of this kind to compare</string>
+    <string name="compare_min">Choose at least two devices</string>
     <string name="compare_limit">You can compare up to %1$d devices</string>
     <string name="compare_device_loading">%1$s, loading</string>
     <string name="compare_device_error">%1$s, could not load</string>

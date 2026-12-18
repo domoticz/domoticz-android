@@ -50,6 +50,7 @@ class CompareScreenModel(
     private var metricChoice: String? = null
     private var windowKey: Pair<ScreenRange, String?>? = null
     private var shownIdxs: List<Int> = emptyList()
+    private var drawnIdxs: Set<Int> = emptySet()
 
     /** The window of the chart; null until data came. Gestures set it with [setViewport]. */
     var viewport: Viewport? = null
@@ -74,14 +75,14 @@ class CompareScreenModel(
 
     private var metrics: List<String> = emptyList()
 
-    /** Shows or hides device [idx]; false (nothing changed) when it is the last visible one, or not compared. */
+    /** Shows or hides device [idx]; false (nothing changed) when it is the last visible line of the chart, or not compared. */
     fun toggleDevice(idx: Int): Boolean {
         if (idx !in shownIdxs) return false
         if (idx in hidden) {
             hidden.remove(idx)
             return true
         }
-        if (shownIdxs.count { it !in hidden } <= 1) return false
+        if (idx in drawnIdxs && drawnIdxs.none { it != idx && it !in hidden }) return false
         hidden.add(idx)
         return true
     }
@@ -118,6 +119,7 @@ class CompareScreenModel(
         val metric = metricChoice?.takeIf { it in metrics } ?: metrics.firstOrNull()
         val set = metric?.let { CompareMath.build(compared, it) }
         val lineKeys = set?.lines?.mapTo(HashSet()) { it.key }.orEmpty()
+        drawnIdxs = lineKeys.mapTo(HashSet()) { idxOf(it) }
 
         fun status(e: CompareEntry): CompareStatus = when (e.state) {
             GraphState.Loading -> CompareStatus.LOADING

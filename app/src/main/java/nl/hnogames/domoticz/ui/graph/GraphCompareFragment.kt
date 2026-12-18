@@ -131,8 +131,7 @@ class GraphCompareFragment : Fragment(R.layout.fragment_graph_screen) {
         vm.picker.observe(viewLifecycleOwner) { choices ->
             if (choices == null) return@observe
             // the manager keeps a picker over a rotation: it is not opened twice
-            CompareDevicePicker.show(childFragmentManager, choices.candidates, choices.selected, 0)
-            vm.pickerShown()
+            if (CompareDevicePicker.show(childFragmentManager, choices.candidates, choices.selected, 0)) vm.pickerShown()
         }
     }
 
