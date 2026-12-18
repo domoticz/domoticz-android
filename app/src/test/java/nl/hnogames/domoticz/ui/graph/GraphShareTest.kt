@@ -46,4 +46,11 @@ class GraphShareTest {
         // an entry wider than the row stands alone
         assertEquals(listOf(listOf(0), listOf(1), listOf(2)), GraphShare.legendRows(listOf(30f, 200f, 30f), 100f, 10f))
     }
+
+    @Test
+    fun staleImagesOnlyGraphPngsExceptKept() {
+        val names = listOf("graph_1.png", "graph_2_day.png", "other.png", "graph_3.tmp", "graph_2_week.png")
+        assertEquals(listOf("graph_1.png", "graph_2_week.png"), GraphShare.staleImages(names, "graph_2_day.png"))
+        assertEquals(emptyList<String>(), GraphShare.staleImages(emptyList(), "graph_1.png"))
+    }
 }

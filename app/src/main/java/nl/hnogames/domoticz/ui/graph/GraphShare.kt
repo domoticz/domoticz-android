@@ -25,6 +25,11 @@ object GraphShare {
         return if (safe.isEmpty()) "graph_$idx.png" else "graph_${idx}_$safe.png"
     }
 
+    /** The names in [names] that are older shared images to delete: `graph_*.png` other than [keep]. Other files (e.g. of the old graph screen) stay. */
+    @JvmStatic
+    fun staleImages(names: List<String>, keep: String): List<String> =
+        names.filter { it.startsWith("graph_") && it.endsWith(".png") && it != keep }
+
     /** The size to render the chart at, from the size of the chart view: its width, at least [MIN_ASPECT] as high. */
     @JvmStatic
     fun chartSize(viewWidth: Int, viewHeight: Int): Pair<Int, Int> {

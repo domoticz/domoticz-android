@@ -44,7 +44,7 @@ class ShareRequest(
 
 /** Draws the graph to a PNG in the cache folder of the FileProvider `<package>.graphprovider` and hands out its Uri. */
 object GraphShareImage {
-    private val io: Executor = Executors.newSingleThreadExecutor()
+    private val io: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "graph-share").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
 
     /** Renders and writes off the main thread; [done] is called on the main thread with the content Uri, or null when it failed. */
@@ -52,22 +52,28 @@ object GraphShareImage {
     fun create(context: Context, request: ShareRequest, done: (Uri?) -> Unit) {
         val app = context.applicationContext
         io.execute {
-            val uri = try {
+            var uri: Uri? = null
+            try {
                 val bitmap = render(request)
                 try {
                     val dir = File(app.cacheDir, GraphShare.DIR).apply { mkdirs() }
+                    GraphShare.staleImages(dir.list()?.toList().orEmpty(), request.fileName).forEach { File(dir, it).delete() }
                     val file = File(dir, request.fileName)
-                    FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    FileProvider.getUriForFile(app, app.packageName + ".graphprovider", file)
+                    val ok = FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    if (ok) {
+                        uri = FileProvider.getUriForFile(app, app.packageName + ".graphprovider", file)
+                    } else {
+                        file.delete()
+                    }
                 } finally {
                     bitmap.recycle()
                 }
-            } catch (_: Exception) {
-                null
-            } catch (_: OutOfMemoryError) {
-                null
+            } catch (_: Throwable) {
+                uri = null
+            } finally {
+                val result = uri
+                main.post { done(result) }
             }
-            main.post { done(uri) }
         }
     }
 
