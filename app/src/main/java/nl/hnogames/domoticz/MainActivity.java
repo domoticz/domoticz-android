@@ -128,6 +128,8 @@ public class MainActivity extends AppCompatAssistActivity {
     private SearchView searchViewAction;
     private CollapsingToolbarLayout toolbarLayout;
     private Toolbar toolbar;
+    // Last page title: kept for fragments that set it before the toolbar exists, and for rotation
+    private String currentTitle = null;
     private ArrayList<String> stackFragments = new ArrayList<>();
     private Timer cameraRefreshTimer = null;
     private Timer autoRefreshTimer = null;
@@ -153,6 +155,8 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (currentTitle == null && savedInstanceState != null)
+            currentTitle = savedInstanceState.getString(STATE_TITLE);
         mainState = new ViewModelProvider(this).get(MainStateViewModel.class);
         permissionManager = PermissionManager.forActivity(this, this::onPermissionResult);
         // a command sent by the speech sheet changed a device: show it
@@ -184,6 +188,8 @@ public class MainActivity extends AppCompatAssistActivity {
         @ColorInt int color = typedValue.data;
         toolbarLayout.setCollapsedTitleTextColor(color);
         toolbarLayout.setExpandedTitleColor(color);
+        if (currentTitle != null)
+            toolbarLayout.setTitle(currentTitle);
 
         frameLayout = findViewById(R.id.main);
         if (!UsefulBits.checkPlayServicesAvailable(this))
@@ -593,6 +599,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     public void setActionbar(String title) {
+        currentTitle = title;
         if (toolbarLayout != null) {
             toolbarLayout.setTitle(title);
             toolbarLayout.animate();
@@ -733,10 +740,13 @@ public class MainActivity extends AppCompatAssistActivity {
     private static final String STATE_LOCAL_NETWORK_PENDING = "localNetworkStartPending";
     private static final String STATE_FRAGMENT = "currentFragment";
     private static final String STATE_STACK = "fragmentStack";
+    private static final String STATE_TITLE = "pageTitle";
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        if (currentTitle != null)
+            outState.putString(STATE_TITLE, currentTitle);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
         outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);
         if (!fullReload && latestFragment != null && !(latestFragment instanceof Loading) && !(latestFragment instanceof nl.hnogames.domoticz.fragments.Error)) {
