@@ -427,7 +427,7 @@ class DeviceCardView @JvmOverloads constructor(
         sparkView.visibility = View.VISIBLE
     }
 
-    /** The range bar is shown for a tile that carries one (a sensor or thermostat with ranges that is not offline). */
+    /** The range bar (a stroke along the top outline of the card) is shown for a tile that carries one (ranges, not offline, no camera). */
     private fun bindRange(tile: TileContent) {
         rangeView.setBar(tile.rangeBar)
         rangeView.visibility = visible(tile.rangeBar != null)

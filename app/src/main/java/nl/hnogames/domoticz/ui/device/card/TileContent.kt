@@ -37,7 +37,7 @@ data class TileContent(
     val status: UiText,
     val statusMaxLines: Int,
     val role: TileRole,
-    /** The ranges of a sensor or thermostat for the thin bar at the bottom of the tile; null when offline or without ranges. */
+    /** The ranges of a sensor or thermostat for the bar along the top outline of the tile; null when offline, without ranges or on a camera tile. */
     val rangeBar: RangeBar? = null
 ) {
     companion object {
@@ -55,7 +55,7 @@ data class TileContent(
                 DeviceFamily.THERMOSTAT -> thermostat(model)
                 else -> null to statusLine(model)
             }
-            val bar = model.rangeBar?.takeIf { model.family == DeviceFamily.SENSOR || model.family == DeviceFamily.THERMOSTAT }
+            val bar = model.rangeBar?.takeIf { model.cameraIdx == null && (model.family == DeviceFamily.SENSOR || model.family == DeviceFamily.THERMOSTAT) }
             return TileContent(value, status, maxLines, role, bar)
         }
 

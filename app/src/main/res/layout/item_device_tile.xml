@@ -158,17 +158,18 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- The ranges of a sensor or thermostat: a 4dp track (8dp view with the value marker) in the bottom padding of the tile, under the
-         status text and over the chart background, so the tile height does not change; gone unless the device has ranges -->
+    <!-- The ranges of a sensor or thermostat: a 3dp coloured stroke along the top outline of the card (both corner arcs, 4dp down each
+         side), drawn over the card without taking space; gone unless the device has ranges. Last child so it is on top. -->
     <nl.hnogames.domoticz.ui.device.range.RangeBarView
         android:id="@+id/dz_range"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_marginStart="@dimen/device_card_padding"
-        android:layout_marginEnd="@dimen/device_card_padding"
-        android:layout_marginBottom="@dimen/dz_space_xs"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
         android:importantForAccessibility="no"
         android:visibility="gone"
-        app:rangeBarHeight="4dp" />
+        app:rangeBarStyle="edge"
+        app:rangeEdgeCornerRadius="@dimen/device_card_corner"
+        app:rangeEdgeSide="@dimen/device_range_edge_side"
+        app:rangeEdgeStroke="@dimen/device_range_edge_stroke" />
 </nl.hnogames.domoticz.ui.device.card.DeviceCardView>

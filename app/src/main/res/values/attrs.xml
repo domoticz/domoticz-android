@@ -48,5 +48,14 @@
     <declare-styleable name="RangeBarView">
         <!-- Height of the track: 4dp on a tile, 8dp in the detail sheet -->
         <attr name="rangeBarHeight" format="dimension" />
+        <!-- track: a rounded bar (default); edge: a stroke along the top outline of the parent card -->
+        <attr name="rangeBarStyle" format="enum">
+            <enum name="track" value="0" />
+            <enum name="edge" value="1" />
+        </attr>
+        <!-- Edge style: stroke width, corner radius of the card outline, and the straight length down each side below the arc -->
+        <attr name="rangeEdgeStroke" format="dimension" />
+        <attr name="rangeEdgeCornerRadius" format="dimension" />
+        <attr name="rangeEdgeSide" format="dimension" />
     </declare-styleable>
 </resources>

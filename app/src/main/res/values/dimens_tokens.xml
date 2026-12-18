@@ -12,6 +12,9 @@
     <dimen name="device_icon_cell">40dp</dimen>
     <dimen name="device_badge">16dp</dimen>
     <dimen name="device_card_corner">24dp</dimen>
+    <!-- Range bar along the top outline of a tile: stroke width and the straight length down each side -->
+    <dimen name="device_range_edge_stroke">3dp</dimen>
+    <dimen name="device_range_edge_side">4dp</dimen>
     <dimen name="device_card_padding">16dp</dimen>
     <dimen name="device_touch_target">48dp</dimen>
     <dimen name="device_swatch">28dp</dimen>

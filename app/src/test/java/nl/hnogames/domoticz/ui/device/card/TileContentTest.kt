@@ -282,6 +282,12 @@ class TileContentTest {
         assertNull(content(model.copy(badges = model.badges + Badge.UNREACHABLE)).rangeBar)
     }
 
+    @Test fun sensorWithCameraHasNoBar() {
+        val model = rangeSensor()
+        assertTrue(content(model.copy(cameraIdx = null)).rangeBar != null)
+        assertNull(content(model.copy(cameraIdx = 3)).rangeBar)
+    }
+
     @Test fun dimmerHasNoBar() {
         val model = dimmer("Set Level: 40 %")
         assertNull(content(model).rangeBar)
