@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Nyitva</string>
     <string name="button_status_log">Napló</string>
     <string name="button_status_day">Nap</string>
-    <string name="button_status_week">Hét</string>
-    <string name="button_status_month">Hónap</string>
-    <string name="button_status_year">Év</string>
-    <string name="button_status_timer">Időzítő</string>
     <string name="button_status_notifications">Értesítések</string>
     <string name="button_color">Szín</string>
     <string name="button_arm">Élesít</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Minden eszköz</string>
     <string name="filter">Szűrő</string>
     <string name="filter_devices">Eszközök szűrése</string>
-    <string name="filter_range">beállítási tartomány</string>
-    <string name="filter_graph_empty">Állíts be szűrőt</string>
     <string name="choose_color">Szín választása</string>
     <string name="no_data_on_domoticz">Nincs adat a Domoticz szerveren</string>
     <string name="row_icon_description">sor ikon</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Szerver váltása</string>
     <string name="action_settings">Beállítások</string>
-    <string name="action_filter">Szűrő</string>
     <string name="action_camera_play">Letjátszás</string>
     <string name="action_camera_pause">Szünet</string>
     <string name="action_qrcode_scan">QR kód beolvasása</string>
@@ -605,8 +598,6 @@
     <string name="rain">Eső</string>
     <string name="rainrate">Eső intenzitása</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 Min</string>
-    <string name="co2max">CO2 Max</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Üdvözlünk</string>

@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Unlock</string>
     <string name="button_status_log">Logg</string>
     <string name="button_status_day">Dag</string>
-    <string name="button_status_week">Uke</string>
-    <string name="button_status_month">Måned</string>
-    <string name="button_status_year">År</string>
-    <string name="button_status_timer">Tidtaker</string>
     <string name="button_status_notifications">Varslinger</string>
     <string name="button_color">Farge</string>
     <string name="button_arm">Armèr</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Alle enheter</string>
     <string name="filter">Filter</string>
     <string name="filter_devices">Filtrer enheter</string>
-    <string name="filter_range">Set range</string>
-    <string name="filter_graph_empty">Vennligst spesifiser et filter</string>
     <string name="choose_color">Velg farge</string>
     <string name="no_data_on_domoticz">Ingen data på Domoticz server</string>
     <string name="row_icon_description">rad-ikon</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Bytte Server</string>
     <string name="action_settings">Innstillinger</string>
-    <string name="action_filter">Filter</string>
     <string name="action_camera_play">Start</string>
     <string name="action_camera_pause">Pause</string>
     <string name="action_qrcode_scan">Skann QR-kode</string>
@@ -605,8 +598,6 @@
     <string name="rain">Regn</string>
     <string name="rainrate">Nedbør intensitet</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 Min</string>
-    <string name="co2max">CO2 Max</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Velkommen</string>

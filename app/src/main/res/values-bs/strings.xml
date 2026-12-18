@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Otključaj</string>
     <string name="button_status_log">Log</string>
     <string name="button_status_day">Dan</string>
-    <string name="button_status_week">Sedmica</string>
-    <string name="button_status_month">Mjesec</string>
-    <string name="button_status_year">Godina</string>
-    <string name="button_status_timer">Tajmer</string>
     <string name="button_status_notifications">Obavještenja</string>
     <string name="button_color">Boja</string>
     <string name="button_arm">Naoružaj</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Svi uređaji</string>
     <string name="filter">Filter</string>
     <string name="filter_devices">Uređaj za filtriranje</string>
-    <string name="filter_range">Postavi opseg</string>
-    <string name="filter_graph_empty">Molimo odaberite filter</string>
     <string name="choose_color">Odaberite boju</string>
     <string name="no_data_on_domoticz">Nema podataka na Domoticz serveru</string>
     <string name="row_icon_description">ikona reda</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Promjeni server</string>
     <string name="action_settings">Postavke</string>
-    <string name="action_filter">Filter</string>
     <string name="action_camera_play">Pokreni</string>
     <string name="action_camera_pause">Pauza</string>
     <string name="action_qrcode_scan">Skeniraj QR kod</string>
@@ -607,8 +600,6 @@
     <string name="rain">Kiša</string>
     <string name="rainrate">Količina kiše</string>
     <string name="co2">CO2</string>
-    <string name="co2min">Min CO2</string>
-    <string name="co2max">Max CO2</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Dobro došli</string>

@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Unlock</string>
     <string name="button_status_log">Log</string>
     <string name="button_status_day">Dag</string>
-    <string name="button_status_week">Uge</string>
-    <string name="button_status_month">Måned</string>
-    <string name="button_status_year">År</string>
-    <string name="button_status_timer">Timer</string>
     <string name="button_status_notifications">Notifikationer</string>
     <string name="button_color">Farve</string>
     <string name="button_arm">Armere</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Alle enheder</string>
     <string name="filter">Filter</string>
     <string name="filter_devices">Filtrer enheder</string>
-    <string name="filter_range">Set range</string>
-    <string name="filter_graph_empty">Angiv et filter</string>
     <string name="choose_color">Vælg farve</string>
     <string name="no_data_on_domoticz">Ingen data på Domoticz server</string>
     <string name="row_icon_description">linje ikon</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Skift server</string>
     <string name="action_settings">Indstillinger</string>
-    <string name="action_filter">Filter</string>
     <string name="action_camera_play">Afspil</string>
     <string name="action_camera_pause">Pause</string>
     <string name="action_qrcode_scan">Scan QR Code</string>
@@ -605,8 +598,6 @@
     <string name="rain">Regn</string>
     <string name="rainrate">Regn sats</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 Min</string>
-    <string name="co2max">CO2 Max</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Velkommen</string>

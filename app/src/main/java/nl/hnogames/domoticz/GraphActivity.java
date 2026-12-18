@@ -63,10 +63,6 @@ public class GraphActivity extends AppCompatAssistActivity {
             getSupportActionBar().setTitle(title);
     }
 
-    public void noGraphFound() {
-        this.finish();
-    }
-
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {

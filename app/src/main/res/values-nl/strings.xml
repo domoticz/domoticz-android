@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Ontgrendel</string>
     <string name="button_status_log">Log</string>
     <string name="button_status_day">Dag</string>
-    <string name="button_status_week">Week</string>
-    <string name="button_status_month">Maand</string>
-    <string name="button_status_year">Jaar</string>
-    <string name="button_status_timer">Timer</string>
     <string name="button_status_notifications">Notificaties</string>
     <string name="button_color">Kleur</string>
     <string name="button_arm">Activeer</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Alle apparaten</string>
     <string name="filter">Filter</string>
     <string name="filter_devices">Filter apparaten</string>
-    <string name="filter_range">Bereik instellen</string>
-    <string name="filter_graph_empty">Kies een filter</string>
     <string name="choose_color">Kleur kiezen</string>
     <string name="no_data_on_domoticz">Geen gegevens beschikbaar op de Domoticz server</string>
     <string name="row_icon_description">rij icoon</string>
@@ -180,7 +174,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Verander Server</string>
     <string name="action_settings">Instellingen</string>
-    <string name="action_filter">Filter</string>
     <string name="action_camera_play">Afspelen</string>
     <string name="action_camera_pause">Pauze</string>
     <string name="action_qrcode_scan">QR Code scannen</string>
@@ -666,8 +659,6 @@
     <string name="rain">Regen</string>
     <string name="rainrate">Regen Hoeveelheid</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 Min</string>
-    <string name="co2max">CO2 Max</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Welkom</string>

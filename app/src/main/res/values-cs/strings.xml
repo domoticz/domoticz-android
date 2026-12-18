@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Odemknout</string>
     <string name="button_status_log">Záznam</string>
     <string name="button_status_day">Den</string>
-    <string name="button_status_week">Týden</string>
-    <string name="button_status_month">Měsíc</string>
-    <string name="button_status_year">Rok</string>
-    <string name="button_status_timer">Časovač</string>
     <string name="button_status_notifications">Notifikace</string>
     <string name="button_color">Barva</string>
     <string name="button_arm">Zastřežit</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Všechna zařízení</string>
     <string name="filter">Filter</string>
     <string name="filter_devices">Filtrovat zařízení</string>
-    <string name="filter_range">Nastavit rozsah</string>
-    <string name="filter_graph_empty">Prosím upřesněte filtr</string>
     <string name="choose_color">Vybrat barvu</string>
     <string name="no_data_on_domoticz">Žádná data na serveru Domoticz</string>
     <string name="row_icon_description">ikona řádku</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Přepnout server</string>
     <string name="action_settings">Nastavení</string>
-    <string name="action_filter">Filtr</string>
     <string name="action_camera_play">Spustit</string>
     <string name="action_camera_pause">Pozastavit</string>
     <string name="action_qrcode_scan">Načíst QR kód</string>
@@ -607,8 +600,6 @@
     <string name="rain">Déšť</string>
     <string name="rainrate">Vydatnost deště</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 Min</string>
-    <string name="co2max">CO2 Max</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Vítejte</string>

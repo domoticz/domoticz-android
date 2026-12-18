@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Odblokuj</string>
     <string name="button_status_log">Log</string>
     <string name="button_status_day">Dzień</string>
-    <string name="button_status_week">Tydzień</string>
-    <string name="button_status_month">Miesiąc</string>
-    <string name="button_status_year">Rok</string>
-    <string name="button_status_timer">Plan czasowy</string>
     <string name="button_status_notifications">Powiadomienia</string>
     <string name="button_color">Kolor</string>
     <string name="button_arm">Uzbrój</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Wszystkie urządzenia</string>
     <string name="filter">Filtr</string>
     <string name="filter_devices">Filtr urządzeń</string>
-    <string name="filter_range">Set range</string>
-    <string name="filter_graph_empty">Proszę określić filtr</string>
     <string name="choose_color">Wybierz kolor</string>
     <string name="no_data_on_domoticz">Brak danych na serwerze Domoticz</string>
     <string name="row_icon_description">rząd ikon</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Przełącz serwer</string>
     <string name="action_settings">Ustawienia</string>
-    <string name="action_filter">Filtr</string>
     <string name="action_camera_play">Odtwórz</string>
     <string name="action_camera_pause">Wstrzymaj</string>
     <string name="action_qrcode_scan">Skanuj kod QR</string>
@@ -607,8 +600,6 @@
     <string name="rain">Deszcz</string>
     <string name="rainrate">Poziom deszczu</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 Min</string>
-    <string name="co2max">CO2 Max</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Witaj</string>

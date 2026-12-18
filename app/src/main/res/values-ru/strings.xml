@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Разблокировано</string>
     <string name="button_status_log">Журнал</string>
     <string name="button_status_day">День</string>
-    <string name="button_status_week">Неделя</string>
-    <string name="button_status_month">Месяц</string>
-    <string name="button_status_year">Год</string>
-    <string name="button_status_timer">Таймер</string>
     <string name="button_status_notifications">Уведомления</string>
     <string name="button_color">Цвет</string>
     <string name="button_arm">Включить</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Все устройства</string>
     <string name="filter">Фильтр</string>
     <string name="filter_devices">Фильтр устройств</string>
-    <string name="filter_range">Set range</string>
-    <string name="filter_graph_empty">Пожалуйста, укажите фильтр</string>
     <string name="choose_color">Выберите цвет</string>
     <string name="no_data_on_domoticz">Нет данных на сервере Domoticz</string>
     <string name="row_icon_description">значок строки</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Переключить сервер</string>
     <string name="action_settings">Настройки</string>
-    <string name="action_filter">Фильтр</string>
     <string name="action_camera_play">Старт</string>
     <string name="action_camera_pause">Пауза</string>
     <string name="action_qrcode_scan">Отсканировать QR-код</string>
@@ -607,8 +600,6 @@
     <string name="rain">Дождь</string>
     <string name="rainrate">Сила дождя</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 мин</string>
-    <string name="co2max">CO2 макс</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Добро пожаловать</string>

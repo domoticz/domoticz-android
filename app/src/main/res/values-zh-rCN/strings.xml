@@ -19,10 +19,6 @@
     <string name="button_state_unlock">解锁</string>
     <string name="button_status_log">日志</string>
     <string name="button_status_day">日</string>
-    <string name="button_status_week">周</string>
-    <string name="button_status_month">月</string>
-    <string name="button_status_year">年</string>
-    <string name="button_status_timer">计时器</string>
     <string name="button_status_notifications">通知</string>
     <string name="button_color">颜色</string>
     <string name="button_arm">激活</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">所有设备</string>
     <string name="filter">筛选</string>
     <string name="filter_devices">筛选设备</string>
-    <string name="filter_range">Set range</string>
-    <string name="filter_graph_empty">请指定筛选器</string>
     <string name="choose_color">选择颜色</string>
     <string name="no_data_on_domoticz">Domoticz服务器上没有数据</string>
     <string name="row_icon_description">行图标</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">切换服务器</string>
     <string name="action_settings">设置</string>
-    <string name="action_filter">筛选</string>
     <string name="action_camera_play">播放</string>
     <string name="action_camera_pause">暂停</string>
     <string name="action_qrcode_scan">扫描二维码</string>
@@ -604,8 +597,6 @@
     <string name="rain">雨</string>
     <string name="rainrate">雨量</string>
     <string name="co2">二氧化碳</string>
-    <string name="co2min">二氧化碳最低值</string>
-    <string name="co2max">二氧化碳最高值</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">欢迎</string>

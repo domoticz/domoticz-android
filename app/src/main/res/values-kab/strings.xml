@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Kkes askker</string>
     <string name="button_status_log">Aɣmis</string>
     <string name="button_status_day">Ass</string>
-    <string name="button_status_week">Amalas</string>
-    <string name="button_status_month">Aggur</string>
-    <string name="button_status_year">Aseggas</string>
-    <string name="button_status_timer">Aɣawas</string>
     <string name="button_status_notifications">Ilɣa</string>
     <string name="button_color">Ini</string>
     <string name="button_arm">Ḥarj</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Allalen meṛṛa </string>
     <string name="filter">sti</string>
     <string name="filter_devices">Allalen n atastay</string>
-    <string name="filter_range">Set range</string>
-    <string name="filter_graph_empty">Ttxil-ek sefru aniwa atastay</string>
     <string name="choose_color">fren ini</string>
     <string name="no_data_on_domoticz">Ur yelli kra n isefka deg aqeddac Domoticz</string>
     <string name="row_icon_description">Askar uqqin</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server"> Asenfal n uqeddac</string>
     <string name="action_settings">Iɣewwaṛen</string>
-    <string name="action_filter">sti</string>
     <string name="action_camera_play">ddu</string>
     <string name="action_camera_pause">Tarist</string>
     <string name="action_qrcode_scan">Semḍen tangalt QR.</string>
@@ -605,8 +598,6 @@
     <string name="rain">Agefur</string>
     <string name="rainrate">Isig n ugefur</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 adday</string>
-    <string name="co2max">CO2 afellay</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Anṣuf</string>

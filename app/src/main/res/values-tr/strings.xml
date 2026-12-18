@@ -19,10 +19,6 @@
     <string name="button_state_unlock">Unlock</string>
     <string name="button_status_log">Kayıtlar</string>
     <string name="button_status_day">Gün</string>
-    <string name="button_status_week">Hafta</string>
-    <string name="button_status_month">Ay</string>
-    <string name="button_status_year">Yıl</string>
-    <string name="button_status_timer">Zamanlayıcı</string>
     <string name="button_status_notifications">Bildirimler</string>
     <string name="button_color">Renk</string>
     <string name="button_arm">Kur</string>
@@ -94,8 +90,6 @@
     <string name="filterOn_all">Tüm cihazlar</string>
     <string name="filter">Filtre</string>
     <string name="filter_devices">Filtre cihazları</string>
-    <string name="filter_range">Set range</string>
-    <string name="filter_graph_empty">Lütfen bir filtre belirtin.</string>
     <string name="choose_color">Renk seçin</string>
     <string name="no_data_on_domoticz">Domoticz sunucu üzerinde veri yok</string>
     <string name="row_icon_description">Satır simgesi</string>
@@ -120,7 +114,6 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Sunucu Değiştir</string>
     <string name="action_settings">Ayarlar</string>
-    <string name="action_filter">Filtre</string>
     <string name="action_camera_play">Oynat</string>
     <string name="action_camera_pause">Duraklat</string>
     <string name="action_qrcode_scan">QR Kodu Tara</string>
@@ -605,8 +598,6 @@
     <string name="rain">Rain</string>
     <string name="rainrate">Rain Rate</string>
     <string name="co2">CO2</string>
-    <string name="co2min">CO2 Min</string>
-    <string name="co2max">CO2 Max</string>
     <!-- Welcome -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Welcome</string>
