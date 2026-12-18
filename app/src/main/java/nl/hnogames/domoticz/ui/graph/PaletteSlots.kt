@@ -16,6 +16,20 @@ object PaletteSlots {
         SeriesMapper.U to 0, SeriesMapper.RAIN to 0, SeriesMapper.CO2 to 0, SeriesMapper.LUX to 0
     )
 
+    /** The most series a compare view colours apart. */
+    const val MAX_COMPARE = 8
+
+    /** Slots 0..n-1 in the order of [ids] (first [MAX_COMPARE] distinct base ids), so every compared device has its own colour; the rest keep the hash slot. */
+    @JvmStatic
+    fun forCompare(ids: List<String>): Map<String, Int> {
+        val out = LinkedHashMap<String, Int>()
+        for (id in ids) {
+            if (out.size >= MAX_COMPARE) break
+            out.getOrPut(baseId(id)) { out.size }
+        }
+        return out
+    }
+
     /** The id of the series an overlay [id] belongs to ([id] itself for a normal series). */
     @JvmStatic
     fun baseId(id: String): String = id.removeSuffix(LAST_YEAR_SUFFIX)

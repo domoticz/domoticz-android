@@ -307,12 +307,12 @@ class ChartRenderer(private val metrics: DisplayMetrics, palette: ChartPalette) 
             for (seg in ChartDomain.runs(s, vp.start, vp.end, threshold)) {
                 if (seg.size == 0) continue
                 val stroke = pathOf(ChartGeometry.lineVertices(seg, seg.style == SeriesStyle.STEP, m, ticks.lo, ticks.hi), false)
-                items.add(Item(stroke, null, null, palette.seriesColor(s.baseId), true))
+                items.add(Item(stroke, null, null, palette.seriesColor(s.baseId, state.colorSlots[s.baseId]), true))
             }
         }
         for (s in state.drawn) {
             val ticks = axisFor(state.assignment.sides[s.id] ?: continue)?.ticks ?: continue
-            val color = palette.seriesColor(s.id)
+            val color = palette.seriesColor(s.id, state.colorSlots[s.baseId])
             for (seg in ChartDomain.runs(s, vp.start, vp.end, threshold)) {
                 if (seg.size == 0) continue
                 val stroke = pathOf(ChartGeometry.lineVertices(seg, seg.style == SeriesStyle.STEP, m, ticks.lo, ticks.hi), false)

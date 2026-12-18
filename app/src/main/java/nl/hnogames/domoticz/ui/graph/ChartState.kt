@@ -14,6 +14,7 @@ class ChartRangeBands(val stops: List<RangeStop>, val side: AxisSide = AxisSide.
  * so keep the instance while nothing changes. [series] are all the series, [visible] the ids shown; [AxisAssign] decides
  * the axes. [lastYear] are overlay series on this year's time axis (see [LastYear.shift]); the id of an overlay is the
  * id of its base series plus [PaletteSlots.LAST_YEAR_SUFFIX], and it is drawn on the axis of its base series.
+ * [colorSlots] are explicit colour slots by base series id (see [PaletteSlots.forCompare]); a series without one has its stable slot.
  * [timeFormatters] must resolve patterns the way the platform does (DateFormat.getBestDateTimePattern on Android). No Android types.
  */
 class ChartState private constructor(
@@ -26,6 +27,7 @@ class ChartState private constructor(
     val locale: Locale,
     val is24h: Boolean,
     val timeFormatters: TimeFormatters,
+    val colorSlots: Map<String, Int>,
     private val shared: Shared
 ) {
     constructor(
@@ -37,8 +39,9 @@ class ChartState private constructor(
         lastYear: List<ChartSeries> = emptyList(),
         locale: Locale = Locale.getDefault(),
         is24h: Boolean = true,
-        timeFormatters: TimeFormatters = TimeFormatters()
-    ) : this(series, visible, viewport, threshold, rangeBands, lastYear, locale, is24h, timeFormatters, Shared(series, visible))
+        timeFormatters: TimeFormatters = TimeFormatters(),
+        colorSlots: Map<String, Int> = emptyMap()
+    ) : this(series, visible, viewport, threshold, rangeBands, lastYear, locale, is24h, timeFormatters, colorSlots, Shared(series, visible))
 
     /** What a window change does not change, computed once and carried to every [withViewport] copy, so a pan frame does not run [AxisAssign] again. */
     private class Shared(series: List<ChartSeries>, visible: Set<String>) {
@@ -62,5 +65,5 @@ class ChartState private constructor(
     }
 
     /** The same chart in another window; cheap (the axis assignment and the drawn series are carried over). */
-    fun withViewport(v: Viewport) = ChartState(series, visible, v, threshold, rangeBands, lastYear, locale, is24h, timeFormatters, shared)
+    fun withViewport(v: Viewport) = ChartState(series, visible, v, threshold, rangeBands, lastYear, locale, is24h, timeFormatters, colorSlots, shared)
 }

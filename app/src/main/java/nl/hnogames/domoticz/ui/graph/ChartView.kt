@@ -46,7 +46,7 @@ class ChartView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
-    private val renderer = ChartRenderer(context.resources.displayMetrics, ChartPalette.from(this))
+    private val renderer = ChartRenderer(context.resources.displayMetrics, ChartPalette.from(context))
     private val scrub = ChartScrubPainter(this)
     private val a11y = ChartA11yHelper(this)
     private var layout: ChartLayout? = null
@@ -241,7 +241,7 @@ class ChartView @JvmOverloads constructor(
     }
 
     private fun refreshTheme() {
-        renderer.palette = ChartPalette.from(this)
+        renderer.palette = ChartPalette.from(context)
         renderer.invalidate()
         scrub.refreshColors(renderer.palette)
         layout = null
@@ -419,7 +419,7 @@ class ChartView @JvmOverloads constructor(
             val item = hit.items[i]
             format.value(item.v, s.drawn.firstOrNull { it.id == item.id }?.unit ?: "")
         }
-        val colors = IntArray(hit.items.size) { renderer.palette.seriesColor(hit.items[it].id) }
+        val colors = IntArray(hit.items.size) { hit.items[it].id.let { id -> renderer.palette.seriesColor(id, s.colorSlots[PaletteSlots.baseId(id)]) } }
         scrub.set(format.time(hit.t, range), lines, colors)
         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         @Suppress("DEPRECATION")

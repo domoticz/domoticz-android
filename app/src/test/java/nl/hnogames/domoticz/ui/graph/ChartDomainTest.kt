@@ -74,4 +74,30 @@ class ChartDomainTest {
         for (id in listOf("a", "b", "device-1", "", "zzzzzzzzzzzzzzzzzzzzzz")) assertTrue(PaletteSlots.slot(id, 9) in 0 until 9)
         assertNotEquals(PaletteSlots.slot("temp", 9), PaletteSlots.slot("setpoint", 9))
     }
+
+    @Test
+    fun forCompareGivesOrderStableDistinctSlots() {
+        val ids = (1..10).map { "dev$it" }
+        val m = PaletteSlots.forCompare(ids)
+        assertEquals(8, m.size)
+        assertEquals(ids.take(8), m.keys.toList())
+        assertEquals((0..7).toList(), m.values.toList())
+        assertEquals(m, PaletteSlots.forCompare(ids))
+        assertEquals(mapOf("a" to 0, "b" to 1), PaletteSlots.forCompare(listOf("a", "b", "a_ly")))
+    }
+
+    @Test
+    fun knownIdsKeepTheirSlots() {
+        assertEquals(0, PaletteSlots.slot(SeriesMapper.TEMP, 9))
+        assertEquals(1, PaletteSlots.slot(SeriesMapper.SETPOINT, 9))
+        assertEquals(2, PaletteSlots.slot(SeriesMapper.HUMIDITY, 9))
+        assertEquals(3, PaletteSlots.slot(SeriesMapper.BAROMETER, 9))
+        assertEquals(1, PaletteSlots.slot(SeriesMapper.COUNTER, 9))
+    }
+
+    @Test
+    fun colorSlotsSurviveAWindowChange() {
+        val st = ChartState(listOf(s("a")), setOf("a"), Viewport(0, 90), colorSlots = mapOf("a" to 4))
+        assertEquals(mapOf("a" to 4), st.withViewport(st.viewport.reset()).colorSlots)
+    }
 }
