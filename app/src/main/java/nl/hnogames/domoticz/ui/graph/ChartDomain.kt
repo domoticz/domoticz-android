@@ -16,6 +16,30 @@ object ChartDomain {
         return s.withPoints(s.t.copyOfRange(a, b), s.v.copyOfRange(a, b), s.lo?.copyOfRange(a, b), s.hi?.copyOfRange(a, b))
     }
 
+    /**
+     * The drawable runs of [s] in the window [t0]..[t1]: the runs of the FULL series (by its median step, see [ChartSeries.runs]) cut to
+     * the window (plus the one point each side, as [window]) and each reduced to its share of [threshold] points. A gap of the
+     * full series stays a gap at every zoom, and a window of a few points does not bridge it. No sorting per call.
+     */
+    @JvmStatic
+    fun runs(s: ChartSeries, t0: Long, t1: Long, threshold: Int): List<ChartSeries> {
+        if (s.size == 0) return emptyList()
+        val a = (ChartHit.lowerBound(s.t, t0) - 1).coerceAtLeast(0)
+        val b = (ChartHit.upperBound(s.t, t1) + 1).coerceAtMost(s.size)
+        if (a >= b) return emptyList()
+        val out = ArrayList<ChartSeries>(2)
+        for (r in s.runs) {
+            val from = maxOf(r.first, a)
+            val to = minOf(r.last + 1, b)
+            if (from >= to) continue
+            val piece = if (from == 0 && to == s.size) s else s.withPoints(
+                s.t.copyOfRange(from, to), s.v.copyOfRange(from, to), s.lo?.copyOfRange(from, to), s.hi?.copyOfRange(from, to)
+            )
+            out.add(Downsample.run(piece, Downsample.shareOf(threshold, to - from, b - a)))
+        }
+        return out
+    }
+
     /** The lowest and highest value (the band counts) of the points of [series] with a time in [t0]..[t1], as [min, max]; null when there are none. NaN is ignored. */
     @JvmStatic
     fun extent(series: List<ChartSeries>, t0: Long, t1: Long): DoubleArray? {

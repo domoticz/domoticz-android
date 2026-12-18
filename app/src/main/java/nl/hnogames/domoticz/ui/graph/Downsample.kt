@@ -92,6 +92,23 @@ object Downsample {
      */
     @JvmStatic
     fun band(t: LongArray, v: DoubleArray, lo: DoubleArray, hi: DoubleArray, threshold: Int): List<BandPoints> {
+        val c = cleanBand(t, v, lo, hi)
+        val tt = c.t
+        val tv = c.v
+        val tl = c.lo
+        val th = c.hi
+        val k = tt.size
+        return segments(tt).map { r ->
+            val share = shareOf(threshold, r.count(), k)
+            bandRun(
+                tt.copyOfRange(r.first, r.last + 1), tv.copyOfRange(r.first, r.last + 1),
+                tl.copyOfRange(r.first, r.last + 1), th.copyOfRange(r.first, r.last + 1), share
+            )
+        }
+    }
+
+    /** The points of a band without the ones whose value is not finite; a NaN [lo] or [hi] becomes the value, and [lo]/[hi] are widened to hold it. */
+    private fun cleanBand(t: LongArray, v: DoubleArray, lo: DoubleArray, hi: DoubleArray): BandPoints {
         val n0 = minOf(t.size, v.size, lo.size, hi.size)
         var k = 0
         val ct = LongArray(n0)
@@ -106,21 +123,12 @@ object Downsample {
             ch[k] = if (hi[i].isFinite()) maxOf(hi[i], v[i]) else v[i]
             k++
         }
-        val tt = ct.copyOf(k)
-        val tv = cv.copyOf(k)
-        val tl = cl.copyOf(k)
-        val th = ch.copyOf(k)
-        return segments(tt).map { r ->
-            val share = shareOf(threshold, r.count(), k)
-            bandRun(
-                tt.copyOfRange(r.first, r.last + 1), tv.copyOfRange(r.first, r.last + 1),
-                tl.copyOfRange(r.first, r.last + 1), th.copyOfRange(r.first, r.last + 1), share
-            )
-        }
+        return BandPoints(ct.copyOf(k), cv.copyOf(k), cl.copyOf(k), ch.copyOf(k))
     }
 
     /** The share of [threshold] for a run of [count] of [total] points: by size, at least 3. */
-    private fun shareOf(threshold: Int, count: Int, total: Int): Int =
+    @JvmStatic
+    fun shareOf(threshold: Int, count: Int, total: Int): Int =
         maxOf(3L, Math.round(threshold.toDouble() * count / total)).toInt()
 
     /**
@@ -181,9 +189,13 @@ object Downsample {
      */
     @JvmStatic
     @JvmOverloads
-    fun segments(t: LongArray, factor: Int = GAP_FACTOR): List<IntRange> {
+    fun segments(t: LongArray, factor: Int = GAP_FACTOR): List<IntRange> = segments(t, medianStep(t), factor)
+
+    /** [segments] with a given [median] step (of the full series, so a window of it finds the same gaps). */
+    @JvmStatic
+    @JvmOverloads
+    fun segments(t: LongArray, median: Long, factor: Int = GAP_FACTOR): List<IntRange> {
         if (t.isEmpty()) return emptyList()
-        val median = medianStep(t)
         if (t.size < 3 || median <= 0L) return listOf(0 until t.size)
         val limit = median * factor
         val out = ArrayList<IntRange>()
@@ -244,6 +256,25 @@ object Downsample {
     private fun reducedBand(s: ChartSeries, b: BandPoints, threshold: Int): ChartSeries {
         val r = bandRun(b.t, b.v, b.lo, b.hi, threshold)
         return s.withPoints(r.t, r.v, r.lo, r.hi)
+    }
+
+    /**
+     * One run of a series (no gap inside, decided by the caller, for instance from the median step of the full series)
+     * reduced to about [threshold] points: [lttb] for a line, the bucket math of [band] for a series with a band. The
+     * non-finite points are dropped. The same series when it is small enough and finite.
+     */
+    @JvmStatic
+    fun run(s: ChartSeries, threshold: Int): ChartSeries {
+        if (s.size <= threshold.coerceAtLeast(3) && s.v.all { it.isFinite() }) return s
+        val lo = s.lo
+        val hi = s.hi
+        if (lo != null && hi != null) {
+            val c = cleanBand(s.t, s.v, lo, hi)
+            val r = bandRun(c.t, c.v, c.lo, c.hi, threshold)
+            return s.withPoints(r.t, r.v, r.lo, r.hi)
+        }
+        val p = lttb(s.t, s.v, threshold)
+        return s.withPoints(p.t, p.v)
     }
 
     /**

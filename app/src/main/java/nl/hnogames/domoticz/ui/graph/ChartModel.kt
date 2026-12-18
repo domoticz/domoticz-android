@@ -25,17 +25,27 @@ class ChartSeries(
     val v: DoubleArray,
     val lo: DoubleArray? = null,
     val hi: DoubleArray? = null,
-    val total: TotalPolicy = TotalPolicy.NONE
+    val total: TotalPolicy = TotalPolicy.NONE,
+    val overlay: Boolean = false
 ) {
     val size: Int get() = t.size
+
+    /** The id of the series this one belongs to: its own id, or for a last year [overlay] the id without [PaletteSlots.LAST_YEAR_SUFFIX]. */
+    val baseId: String get() = if (overlay) PaletteSlots.baseId(id) else id
 
     /** The median step of [t] (see [Downsample.medianStep]), computed once: touch handling asks for it on every move. */
     val medianStep: Long by lazy { Downsample.medianStep(t) }
 
+    /**
+     * The runs of [t] without a gap (see [Downsample.segments]) by the median step of the whole series, computed once. A
+     * window of the series uses these runs, so a gap stays a gap at every zoom, and a small window does not bridge one.
+     */
+    val runs: List<IntRange> by lazy { Downsample.segments(t, medianStep) }
+
     /** The same series with another [unit]. Call before [AxisAssign] runs. */
-    fun withUnit(unit: String): ChartSeries = ChartSeries(id, unit, axisHint, style, t, v, lo, hi, total)
+    fun withUnit(unit: String): ChartSeries = ChartSeries(id, unit, axisHint, style, t, v, lo, hi, total, overlay)
 
     /** The same series with other points; the size of [lo] and [hi] must follow [t]. */
     fun withPoints(t: LongArray, v: DoubleArray, lo: DoubleArray? = null, hi: DoubleArray? = null): ChartSeries =
-        ChartSeries(id, unit, axisHint, style, t, v, lo, hi, total)
+        ChartSeries(id, unit, axisHint, style, t, v, lo, hi, total, overlay)
 }

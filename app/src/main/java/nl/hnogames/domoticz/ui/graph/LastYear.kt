@@ -74,6 +74,6 @@ object LastYear {
         val v = DoubleArray(k) { s.v[keep[it]] }
         val lo = s.lo?.let { a -> DoubleArray(k) { a[keep[it]] } }
         val hi = s.hi?.let { a -> DoubleArray(k) { a[keep[it]] } }
-        return ChartSeries(id, s.unit, s.axisHint, s.style, t.copyOf(k), v, lo, hi, s.total)
+        return ChartSeries(id, s.unit, s.axisHint, s.style, t.copyOf(k), v, lo, hi, s.total, overlay = true)
     }
 }
