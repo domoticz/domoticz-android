@@ -20,7 +20,7 @@ class TriggerHubModelTest {
     private val allKinds = TriggerKind.values().toSet()
 
     @Test fun chipsAreAllPlusWiredKindsInOrder() {
-        assertEquals(listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE), TriggerHubKinds.chips().map { it.kind })
+        assertEquals(listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE, TriggerKind.SPEECH), TriggerHubKinds.chips().map { it.kind })
         assertEquals(
             listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE, TriggerKind.SPEECH),
             TriggerHubKinds.chips(allKinds).map { it.kind },
@@ -28,8 +28,8 @@ class TriggerHubModelTest {
         assertEquals(listOf(null), TriggerHubKinds.chips(emptySet()).map { it.kind })
     }
 
-    @Test fun onlyNfcQrWifiBluetoothBeaconAndPlacesAreWiredInThisVersion() {
-        assertEquals(setOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE), TriggerHubKinds.WIRED)
+    @Test fun allKindsAreWiredInThisVersion() {
+        assertEquals(setOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE, TriggerKind.SPEECH), TriggerHubKinds.WIRED)
     }
 
     @Test fun filterParsing() {
@@ -39,7 +39,7 @@ class TriggerHubModelTest {
         assertEquals(TriggerKind.BLUETOOTH, TriggerHubKinds.parseFilter("BLUETOOTH"))
         assertEquals(TriggerKind.BEACON, TriggerHubKinds.parseFilter("BEACON"))
         assertEquals(TriggerKind.GEOFENCE, TriggerHubKinds.parseFilter("GEOFENCE"))
-        assertNull(TriggerHubKinds.parseFilter("SPEECH"))
+        assertEquals(TriggerKind.SPEECH, TriggerHubKinds.parseFilter("SPEECH"))
         assertNull(TriggerHubKinds.parseFilter("nope"))
         assertNull(TriggerHubKinds.parseFilter(null))
         assertEquals(TriggerKind.NFC, TriggerHubKinds.parseFilter("NFC", allKinds))

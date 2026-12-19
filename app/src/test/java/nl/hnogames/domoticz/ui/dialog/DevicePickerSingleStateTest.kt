@@ -13,6 +13,11 @@ class DevicePickerSingleStateTest {
 
     private val devices = listOf(dev(1, "Lamp"), dev(1, "Scene one", scene = true), dev(7, "Heater", sel = true, levels = listOf("Off", "Low")))
 
+    @Test fun loadedKeepsTheSkippedCount() {
+        assertEquals(DevicePickerSingleState.Loaded(devices, 2), DevicePickerSingleState.Loading.finished(devices, null, 2))
+        assertEquals(0, (DevicePickerSingleState.Loading.finished(devices, null) as DevicePickerSingleState.Loaded).skipped)
+    }
+
     @Test fun loadFinishesLoadedOrOffline() {
         val loaded = DevicePickerSingleState.Loading.finished(devices, null)
         assertTrue(loaded is DevicePickerSingleState.Loaded)

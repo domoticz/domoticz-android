@@ -37,10 +37,13 @@ class TriggerLinkChainController(
     /** True while a chain waits for the user. */
     val active: Boolean get() = state.step != LinkStep.IDLE
 
-    /** Starts a chain for [target] with the devices of the server [serverId] / [serverName] (both null: the active server). */
-    fun start(target: String?, serverId: String?, serverName: String?) {
+    /**
+     * Starts a chain for [target] with the devices of the server [serverId] / [serverName] (both null: the active server).
+     * [voice]: the target is a voice trigger, so the picker leaves out locks, security and protected devices.
+     */
+    fun start(target: String?, serverId: String?, serverName: String?, voice: Boolean = false) {
         state = TriggerLinkChain.start(target)
-        DevicePickerSingleFragment.show(fragment.childFragmentManager, pickKey, pickKey, serverId, serverName)
+        DevicePickerSingleFragment.show(fragment.childFragmentManager, pickKey, pickKey, serverId, serverName, voice)
     }
 
     fun save(out: Bundle) {

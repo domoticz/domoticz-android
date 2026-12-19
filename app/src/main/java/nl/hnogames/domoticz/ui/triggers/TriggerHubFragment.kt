@@ -285,7 +285,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                         getString(R.string.trigger_name_hint), row.draft.name, requireNonBlank = true,
                     )
                 }
-                R.id.action_change_device -> chain.start(TriggerLinkTarget.encode(card.kind, row.draft.key), row.draft.serverId, row.draft.serverName)
+                R.id.action_change_device -> chain.start(TriggerLinkTarget.encode(card.kind, row.draft.key), row.draft.serverId, row.draft.serverName, card.kind == TriggerKind.SPEECH)
                 R.id.action_remove_device -> handle(editor.apply(card.kind, row.draft.key, TriggerEdit.Unlink))
                 R.id.action_move_server -> {
                     val active = repo.activeServer()
@@ -349,7 +349,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         when (outcome) {
             is TriggerEntryEditor.Outcome.Saved, is TriggerEntryEditor.Outcome.Unchanged -> Unit
             TriggerEntryEditor.Outcome.NeedsLink -> card?.let {
-                chain.start(TriggerLinkTarget.encode(it.kind, it.row.draft.key), it.row.draft.serverId, it.row.draft.serverName)
+                chain.start(TriggerLinkTarget.encode(it.kind, it.row.draft.key), it.row.draft.serverId, it.row.draft.serverName, it.kind == TriggerKind.SPEECH)
             }
             is TriggerEntryEditor.Outcome.Refused -> message(TriggerTexts.refusal(requireContext(), outcome.reason), null, null)
             TriggerEntryEditor.Outcome.Gone -> message(getString(R.string.trigger_gone), null, null)

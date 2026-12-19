@@ -68,6 +68,18 @@ class TriggerEntryEditorTest {
         assertTrue(editor.apply(TriggerKind.BEACON, TriggerKey("u1"), TriggerEdit.Rename("Door ")) !is TriggerEntryEditor.Outcome.Refused)
     }
 
+    @Test fun voiceRenameToThePhraseOrNameOfAnotherEntryIsRefusedAndNothingWritten() {
+        raw[TriggerKind.SPEECH.prefKey] = """[{"id":"lights on","name":"lights on"},{"id":"good night","name":"Night"}]"""
+        val before = raw.toMap()
+        val key = TriggerKey("good night")
+        // another entry's phrase (spoken form) and another entry's name, whatever the case or spacing
+        assertEquals(TriggerEntryEditor.Outcome.Refused(TriggerRefusal.DUPLICATE_NAME), editor.apply(TriggerKind.SPEECH, key, TriggerEdit.Rename(" Lights  ON ")))
+        assertEquals(before, raw.toMap())
+        // its own phrase and a free name are fine
+        assertTrue(editor.apply(TriggerKind.SPEECH, key, TriggerEdit.Rename("Good night")) is TriggerEntryEditor.Outcome.Saved)
+        assertTrue(editor.apply(TriggerKind.SPEECH, key, TriggerEdit.Rename("Sleep")) is TriggerEntryEditor.Outcome.Saved)
+    }
+
     @Test fun enablingWithoutDeviceStartsTheLinkChainAndWritesNothing() {
         seed("""{"id":"q1","name":"Old"}""")
         val before = raw.toMap()

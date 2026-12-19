@@ -4,11 +4,14 @@ import android.content.Context
 import com.google.gson.JsonObject
 import nl.hnogames.domoticz.containers.LocationInfo
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.ServerScoped
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.utils.SharedPrefUtil
+import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import java.util.Locale
 
 /**
  * The stored trigger lists as the screens need them, one list per kind. Over [SharedPrefUtil] in the app:
@@ -66,6 +69,11 @@ class TriggerRepository(
     private val servers: () -> List<ServerInfo>?,
     private val active: () -> ServerInfo?,
     private val runLog: TriggerRunLog? = null,
+    /**
+     * How voice phrases are normalized for keys and duplicate checks. The app passes the matcher's (display locale); the default
+     * is the device default locale, which only tests rely on.
+     */
+    val speechNormalize: (String?) -> String = { SpeechMatcher("", "", Locale.getDefault()).normalize(it) },
 ) {
     /** All configured servers; the hub lists the triggers of all of them. */
     fun serverList(): List<ServerInfo> = servers().orEmpty()
@@ -167,7 +175,7 @@ class TriggerRepository(
         TriggerKind.SPEECH -> speechAccess
     }) as TriggerAccess<Any>
 
-    private val speechAccess by lazy { TriggerAccess.speech() }
+    private val speechAccess by lazy { TriggerAccess.speech(speechNormalize) }
 
     companion object {
         /** The app's repository. Reads servers from the shared server util (no new ServerUtil). */
@@ -180,6 +188,8 @@ class TriggerRepository(
                 { StaticHelper.getServerUtil(app).serverList },
                 { StaticHelper.getServerUtil(app).activeServer },
                 TriggerRunLog.of(app),
+                // the same locale the matcher and the capture sheet use, so the hub and the runtime agree on what a phrase is
+                SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize,
             )
         }
     }

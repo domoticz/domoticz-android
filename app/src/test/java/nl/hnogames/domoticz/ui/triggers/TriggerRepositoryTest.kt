@@ -7,6 +7,7 @@ import com.google.android.gms.maps.model.LatLng
 import nl.hnogames.domoticz.containers.BeaconInfo
 import nl.hnogames.domoticz.containers.LocationInfo
 import nl.hnogames.domoticz.containers.NFCInfo
+import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerLastRun
@@ -22,6 +23,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class TriggerRepositoryTest {
     private val gson = Gson()
@@ -262,5 +264,45 @@ class TriggerRepositoryTest {
         r.update(TriggerKind.GEOFENCE, key, r.draft(TriggerKind.GEOFENCE, key)!!.copy(radius = 800))
         assertEquals(1, fx.registered)
         assertEquals(800, stored(TriggerKind.GEOFENCE)[0].asJsonObject["radius"].asInt)
+    }
+
+    @Test fun addingVoiceKeepsEveryOldEntryAndItsCarriedFieldsUnnormalized() {
+        seed(
+            TriggerKind.SPEECH,
+            """{"id":"Lights  ON","name":"Mixed Case","switchIdx":4,"enabled":true,"futureField":"keep-a"}""",
+            """{"id":"good night","name":"Night","switchIdx":5,"futureField":{"x":1}}""",
+        )
+        val s = AddTriggerState(captured = "all off", name = "All off", deviceIdx = 9, deviceName = "Lamp")
+        repo.add(TriggerKind.SPEECH, TriggerAddVoice.entry(s, "sid", "Home", null, true))
+        val list = stored(TriggerKind.SPEECH)
+        assertEquals(3, list.size())
+        // the old ones are untouched: not re-normalized, unknown fields kept
+        assertEquals("Lights  ON", list[0].asJsonObject["id"].asString)
+        assertEquals("Mixed Case", list[0].asJsonObject["name"].asString)
+        assertEquals("keep-a", list[0].asJsonObject["futureField"].asString)
+        assertEquals(1, list[1].asJsonObject["futureField"].asJsonObject["x"].asInt)
+        assertEquals("all off", list[2].asJsonObject["id"].asString)
+        assertEquals(9, list[2].asJsonObject["switchIdx"].asInt)
+    }
+
+    // B1: keys use the display locale of the app, not the device default. With a Turkish display language on an English phone
+    // "ILIK" is "ılık" for the matcher; the repository must agree.
+    @Test fun voiceKeysUseTheGivenNormalizerNotTheDefaultLocale() {
+        val saved = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.ENGLISH)
+            seed(TriggerKind.SPEECH, """{"id":"ILIK","name":"Warm"}""")
+            val tr = SpeechMatcher("", "", Locale.forLanguageTag("tr"))::normalize
+            val turkish = TriggerRepository(fakePrefs, effects, { emptyList() }, { null }, runLog, tr)
+            assertEquals("ılık", turkish.rows(TriggerKind.SPEECH)[0].draft.key.id)
+            assertEquals("ilik", repo.rows(TriggerKind.SPEECH)[0].draft.key.id)
+            assertNotNull(turkish.draft(TriggerKind.SPEECH, TriggerKey("ılık")))
+            // the stored id itself is never rewritten
+            turkish.update(TriggerKind.SPEECH, TriggerKey("ılık"), turkish.draft(TriggerKind.SPEECH, TriggerKey("ılık"))!!.copy(name = "Warm 2"))
+            assertEquals("ILIK", stored(TriggerKind.SPEECH)[0].asJsonObject["id"].asString)
+            assertEquals("Warm 2", stored(TriggerKind.SPEECH)[0].asJsonObject["name"].asString)
+        } finally {
+            Locale.setDefault(saved)
+        }
     }
 }

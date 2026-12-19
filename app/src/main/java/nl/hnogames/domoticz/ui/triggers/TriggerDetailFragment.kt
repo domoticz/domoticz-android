@@ -135,7 +135,7 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
 
     private fun startChain() {
         val d = row()?.draft ?: return
-        chain.start(TriggerLinkTarget.encode(kind, key), d.serverId, d.serverName)
+        chain.start(TriggerLinkTarget.encode(kind, key), d.serverId, d.serverName, kind == TriggerKind.SPEECH)
     }
 
     private fun showRename() {

@@ -51,7 +51,6 @@ import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ServerListSettingsActivity;
 import nl.hnogames.domoticz.ServerSettingsActivity;
 import nl.hnogames.domoticz.SettingsActivity;
-import nl.hnogames.domoticz.SpeechSettingsActivity;
 import nl.hnogames.domoticz.UserVariablesActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
@@ -700,7 +699,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_Speech));
                     return false;
                 } else {
-                    Intent intent = new Intent(mContext, SpeechSettingsActivity.class);
+                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.SPEECH);
                     startActivity(intent);
                     return true;
                 }

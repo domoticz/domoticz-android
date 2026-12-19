@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.speech.SpeechRecognizer
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -46,6 +47,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
+import nl.hnogames.domoticz.speech.SpeechSheet
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.ui.dialog.NumberInputDialogFragment
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
@@ -87,7 +89,7 @@ class AddTriggerViewModel(private val handle: SavedStateHandle) : ViewModel() {
 }
 
 /**
- * Full-screen add flow: Source, Capture, Action, Name. QR, NFC, Wi-Fi, Bluetooth and beacons are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible, Wi-Fi offers the connected and nearby networks or a typed name, Bluetooth lists the paired devices, a beacon is scanned for on a tap or typed). Back goes one step back and leaves the flow at the
+ * Full-screen add flow: Source, Capture, Action, Name. QR, NFC, Wi-Fi, Bluetooth, beacons, places and voice are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible, Wi-Fi offers the connected and nearby networks or a typed name, Bluetooth lists the paired devices, a beacon is scanned for on a tap or typed, a voice phrase is spoken or typed). Back goes one step back and leaves the flow at the
  * first step; nothing is stored until the last step finishes, and then only through [TriggerRepository].
  */
 class AddTriggerFlowFragment : DialogFragment() {
@@ -143,6 +145,9 @@ class AddTriggerFlowFragment : DialogFragment() {
             finish()
         }
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_SSID) { text -> onSsidTyped(text) }
+        // the phrase of a voice trigger, typed or spoken (the capture sheet); a result that comes late is ignored (see onVoicePhrase)
+        TextInputDialogFragment.listen(childFragmentManager, this, KEY_PHRASE) { text -> onVoicePhrase(text) }
+        SpeechSheet.listenCapture(childFragmentManager, this) { text -> onVoicePhrase(text) }
         NumberInputDialogFragment.listen(childFragmentManager, this) { tag, value -> if (tag == TAG_RADIUS) onRadiusTyped(value) }
         TriggerPlaceDuplicateDialog.listen(childFragmentManager, this) { finish(true) }
     }
@@ -216,6 +221,8 @@ class AddTriggerFlowFragment : DialogFragment() {
         view.findViewById<MaterialButton>(R.id.wifi_hidden).setOnClickListener { askSsid() }
         view.findViewById<MaterialButton>(R.id.wifi_off_button).setOnClickListener { openWifiSettings() }
         view.findViewById<MaterialButton>(R.id.wifi_location_button).setOnClickListener { permissions.request(Feature.WIFI_TRIGGER, false) }
+        view.findViewById<MaterialButton>(R.id.voice_speak).setOnClickListener { onVoiceSpeakTap() }
+        view.findViewById<MaterialButton>(R.id.voice_type).setOnClickListener { askPhrase() }
         view.findViewById<MaterialButton>(R.id.bt_action).setOnClickListener { onBluetoothAction() }
         view.findViewById<MaterialButton>(R.id.bt_settings).setOnClickListener { openBluetoothSettings() }
         view.findViewById<MaterialButton>(R.id.beacon_scan).setOnClickListener { onBeaconScanTap() }
@@ -336,6 +343,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val suggestion = when (s.kind) {
             TriggerKind.NFC -> TriggerAddNfc.suggestion(s)
             TriggerKind.WIFI -> TriggerAddWifi.suggestion(s)
+            TriggerKind.SPEECH -> TriggerAddVoice.suggestion(s)
             TriggerKind.BLUETOOTH -> TriggerAddBluetooth.suggestion(s)
             TriggerKind.BEACON -> TriggerAddBeacon.suggestion(s, repo.rows(TriggerKind.BEACON).map { it.draft.name })
             TriggerKind.GEOFENCE ->
@@ -394,6 +402,7 @@ class AddTriggerFlowFragment : DialogFragment() {
                 if (granted) renderCapture() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
             // only foreground location is asked for here; background location is asked for when the master switch is turned on
             Feature.GEOFENCE -> if (granted) onPlaceCurrentTap() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
+            Feature.SPEECH -> if (granted) onVoiceSpeakTap() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
             else -> Unit
         }
     }
@@ -429,6 +438,41 @@ class AddTriggerFlowFragment : DialogFragment() {
             return
         }
         model.state = AddTriggerFlow.next(AddTriggerFlow.capture(model.state, code, label))
+        render()
+    }
+
+    // ---- voice capture ----------------------------------------------------------------------------------------
+
+    /** The microphone is asked for only here, from a tap; a grant opens the capture sheet. */
+    private fun onVoiceSpeakTap() {
+        val s = model.state
+        if (s.kind != TriggerKind.SPEECH || s.step != AddStep.CAPTURE) return
+        if (PermissionGate.isUsable(requireContext(), Feature.SPEECH)) SpeechSheet.showCapture(childFragmentManager)
+        else permissions.request(Feature.SPEECH)
+    }
+
+    /** "Type the phrase": the text dialog lives in the child fragment manager, so it survives a rotation. */
+    private fun askPhrase() {
+        TextInputDialogFragment.show(
+            childFragmentManager, "add:phrase_dialog", KEY_PHRASE, getString(R.string.trigger_add_voice_type_title), null,
+            getString(R.string.trigger_add_voice_type_hint), null, requireNonBlank = true,
+        )
+    }
+
+    /** A phrase was spoken or typed: an entry that already answers to it is offered for opening, otherwise the flow goes on. */
+    private fun onVoicePhrase(raw: String) {
+        val s = model.state
+        if (s.kind != TriggerKind.SPEECH || s.step != AddStep.CAPTURE) return
+        val phrase = TriggerAddVoice.phrase(raw, repo.speechNormalize) ?: return
+        val existing = TriggerAddVoice.existing(repo.rows(TriggerKind.SPEECH), phrase, repo.speechNormalize)
+        if (existing != null) {
+            snackbar(getString(R.string.trigger_add_already, existing.draft.name.ifBlank { phrase }), getString(R.string.trigger_add_open)) {
+                (parentFragment as? TriggerAddHost)?.onOpenExisting(TriggerKind.SPEECH, existing.draft.key)
+                dismissAllowingStateLoss()
+            }
+            return
+        }
+        model.state = AddTriggerFlow.next(AddTriggerFlow.capture(s, phrase))
         render()
     }
 
@@ -844,6 +888,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val bluetooth = kind == TriggerKind.BLUETOOTH
         val beacon = kind == TriggerKind.BEACON
         val place = kind == TriggerKind.GEOFENCE
+        val voice = kind == TriggerKind.SPEECH
         view.findViewById<TextView>(R.id.capture_title).setText(
             when (kind) {
                 TriggerKind.NFC -> R.string.trigger_add_capture_nfc_title
@@ -851,6 +896,7 @@ class AddTriggerFlowFragment : DialogFragment() {
                 TriggerKind.BLUETOOTH -> R.string.trigger_add_bt_title
                 TriggerKind.BEACON -> R.string.trigger_add_beacon_title
                 TriggerKind.GEOFENCE -> R.string.trigger_add_place_title
+                TriggerKind.SPEECH -> R.string.trigger_add_voice_title
                 else -> R.string.trigger_add_capture_title
             }
         )
@@ -861,14 +907,19 @@ class AddTriggerFlowFragment : DialogFragment() {
                 TriggerKind.BLUETOOTH -> R.string.trigger_add_bt_text
                 TriggerKind.BEACON -> R.string.trigger_add_beacon_text
                 TriggerKind.GEOFENCE -> R.string.trigger_add_place_text
+                TriggerKind.SPEECH -> R.string.trigger_add_voice_text
                 else -> R.string.trigger_add_capture_text
             }
         )
-        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi || bluetooth || beacon || place) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi || bluetooth || beacon || place || voice) View.GONE else View.VISIBLE
         view.findViewById<View>(R.id.capture_wifi).visibility = if (wifi) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.capture_bluetooth).visibility = if (bluetooth) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.capture_beacon).visibility = if (beacon) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.capture_place).visibility = if (place) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.capture_voice).visibility = if (voice) View.VISIBLE else View.GONE
+        // typing always works; speaking needs a recognizer on the device
+        view.findViewById<View>(R.id.voice_speak).visibility =
+            if (voice && SpeechRecognizer.isRecognitionAvailable(requireContext())) View.VISIBLE else View.GONE
         if (wifi) renderWifi(view)
         if (bluetooth) renderBluetooth(view)
         if (beacon) renderBeacon(view)
@@ -943,7 +994,7 @@ class AddTriggerFlowFragment : DialogFragment() {
 
     private fun chooseDevice() {
         val active = repo.activeServer()
-        chain.start(null, active?.serverUniqueId, active?.serverName)
+        chain.start(null, active?.serverUniqueId, active?.serverName, model.state.kind == TriggerKind.SPEECH)
     }
 
     private fun finish(duplicateConfirmed: Boolean = false) {
@@ -967,6 +1018,7 @@ class AddTriggerFlowFragment : DialogFragment() {
             TriggerKind.BEACON -> TriggerAddBeacon.existing(repo.rows(kind), s.captured, s.major, s.minor)
             // a place is not blocked as a duplicate: it is warned about below
             TriggerKind.GEOFENCE -> null
+            TriggerKind.SPEECH -> TriggerAddVoice.existing(repo.rows(kind), s.captured, repo.speechNormalize)
             else -> TriggerAddQr.existing(repo.rows(kind), s.captured)
         }
         if (duplicate != null) {
@@ -976,6 +1028,11 @@ class AddTriggerFlowFragment : DialogFragment() {
         // a beacon is monitored under its name: two beacons may not share one
         if (kind == TriggerKind.BEACON && TriggerValidation.isDuplicateBeaconName(repo.rows(kind).map { it.draft.name }, s.name)) {
             view?.findViewById<TextInputLayout>(R.id.name_layout)?.error = getString(R.string.trigger_add_beacon_name_taken)
+            return
+        }
+        // a voice name is a phrase the matcher answers to: it may not be the phrase or name of another entry
+        if (kind == TriggerKind.SPEECH && TriggerAddVoice.nameTaken(repo.rows(kind), s.name, null, repo.speechNormalize)) {
+            view?.findViewById<TextInputLayout>(R.id.name_layout)?.error = getString(R.string.trigger_add_voice_name_taken)
             return
         }
         // the entry of a place needs a valid place; one that is not (state from an old save) goes back to the place step
@@ -998,6 +1055,7 @@ class AddTriggerFlowFragment : DialogFragment() {
             kind,
             when (kind) {
                 TriggerKind.NFC -> TriggerAddNfc.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
+                TriggerKind.SPEECH -> TriggerAddVoice.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.WIFI -> TriggerAddWifi.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.BLUETOOTH -> TriggerAddBluetooth.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.BEACON -> TriggerAddBeacon.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
@@ -1026,6 +1084,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         private const val ARG_PRESET = "preset"
         private const val KEY_PASSWORD = "add:password_result"
         private const val KEY_SSID = "add:ssid_result"
+        private const val KEY_PHRASE = "add:phrase_result"
         private const val TAG_RADIUS = "add:radius_dialog"
         private const val EXTRA_LATITUDE = "latitude"
         private const val EXTRA_LONGITUDE = "longitude"

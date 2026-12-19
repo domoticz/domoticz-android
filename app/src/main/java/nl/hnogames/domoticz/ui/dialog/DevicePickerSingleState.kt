@@ -16,7 +16,8 @@ data class DevicePickerResult(
  */
 sealed class DevicePickerSingleState {
     object Loading : DevicePickerSingleState()
-    data class Loaded(val devices: List<DevicePickerResult>) : DevicePickerSingleState() {
+    /** [skipped]: devices left out only because the picker is for voice (locks, security, protected). */
+    data class Loaded(val devices: List<DevicePickerResult>, val skipped: Int = 0) : DevicePickerSingleState() {
         /** One row per device; [DevicePickerRow.pos] is the index in [devices]. */
         val rows: List<DevicePickerRow> = devices.mapIndexed { pos, d -> DevicePickerRow(d.idx, d.name, "", pos) }
     }
@@ -28,10 +29,10 @@ sealed class DevicePickerSingleState {
     val canPick: Boolean get() = this is Loaded
 
     /** The result of a finished load; [devices] null means it failed. A missing server stays missing. */
-    fun finished(devices: List<DevicePickerResult>?, error: String?): DevicePickerSingleState = when {
+    fun finished(devices: List<DevicePickerResult>?, error: String?, skipped: Int = 0): DevicePickerSingleState = when {
         this is ServerMissing -> this
         devices == null -> Offline(error)
-        else -> Loaded(devices)
+        else -> Loaded(devices, skipped)
     }
 
     /** Retry is only possible from offline; it goes back to loading. */

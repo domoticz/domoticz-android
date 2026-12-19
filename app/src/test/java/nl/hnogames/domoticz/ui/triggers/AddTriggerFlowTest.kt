@@ -201,6 +201,31 @@ class AddTriggerFlowTest {
         assertEquals(true, s.toMap()["protectedDevice"])
     }
 
+    private fun atVoice() = f.next(f.chooseKind(f.start(), TriggerKind.SPEECH))
+
+    @Test fun voiceCaptureNeedsAPhraseAndGoesOn() {
+        val s = atVoice()
+        assertEquals(AddStep.CAPTURE, s.step)
+        assertEquals(TriggerKind.SPEECH, s.kind)
+        assertFalse(f.canAdvance(s))
+        assertFalse(f.canAdvance(f.capture(s, "  ")))
+        val withPhrase = f.capture(s, "lights on")
+        assertTrue(f.canAdvance(withPhrase))
+        assertEquals(AddStep.ACTION, f.next(withPhrase).step)
+    }
+
+    @Test fun voiceStateSurvivesThePlainMapAndHoldsNoSecret() {
+        val sentinel = "s3cret-pw"
+        val s = f.next(f.capture(atVoice(), "lights on")).let { f.linkDevice(it, 7, "Lamp", false, null, needsPassword = false) }
+        val m = s.toMap()
+        assertEquals(s, AddTriggerState.fromMap(m))
+        assertEquals("SPEECH", m["kind"])
+        for ((k, v) in m) {
+            assertTrue("$k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Double || v is Boolean)
+            assertFalse("$k holds the secret", v == sentinel)
+        }
+    }
+
     private fun atPlace() = f.next(f.chooseKind(f.start(), TriggerKind.GEOFENCE))
     private fun withPlace() = f.capturePlace(atPlace(), 52.37, 4.9, "Dam 1")
 

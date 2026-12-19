@@ -42,7 +42,7 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val args = requireArguments()
         val requestKey = args.getString(ARG_REQUEST_KEY).orEmpty()
-        model.start(args.getString(ARG_SERVER_ID), args.getString(ARG_SERVER_NAME))
+        model.start(args.getString(ARG_SERVER_ID), args.getString(ARG_SERVER_NAME), args.getBoolean(ARG_VOICE))
         query = savedInstanceState?.getString(STATE_QUERY) ?: query
 
         val builder = MaterialAlertDialogBuilder(requireContext())
@@ -116,10 +116,18 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
             addView(offline)
             addView(missing)
         }
+        // voice only: some devices were left out (locks, security, protected); says so, so nobody looks for them
+        val voiceHint = TextView(ctx).apply {
+            setTextColor(subtle)
+            setPadding(pad, (8 * density).toInt(), pad, 0)
+            setText(R.string.device_picker_voice_hint)
+            visibility = View.GONE
+        }
         builder.setView(LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             addView(inputLayout)
             addView(frame)
+            addView(voiceHint)
         })
         val dialog = builder.create()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -135,6 +143,7 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
             list.visibility = if (loaded != null) View.VISIBLE else View.GONE
             empty.visibility = if (loaded != null && shown.isEmpty()) View.VISIBLE else View.GONE
             empty.setText(if (loaded?.devices.isNullOrEmpty()) R.string.dialog_list_empty else R.string.device_picker_no_results)
+            voiceHint.visibility = if (loaded != null && loaded.skipped > 0) View.VISIBLE else View.GONE
             adapter.shown = shown
         }
         var delivered = false
@@ -179,6 +188,7 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
         private const val ARG_REQUEST_KEY = "request_key"
         private const val ARG_SERVER_ID = "server_id"
         private const val ARG_SERVER_NAME = "server_name"
+        private const val ARG_VOICE = "voice"
         private const val STATE_QUERY = "query"
 
         private fun DevicePickerResult.toBundle() = bundleOf(
@@ -194,14 +204,15 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
         /**
          * Shows the picker in [fm] under [tag] for the devices of the server [serverId] / [serverName] (both null: the active server);
          * the picked device goes to the listener of [requestKey]. Returns false when it could not be shown now (the state is saved);
-         * true when it is shown or one with this tag is open already.
+         * true when it is shown or one with this tag is open already. [voice]: the picker is for a voice trigger, so locks, security
+         * devices and protected devices are not offered (see [DevicePickerPickable]) and a hint line says some were left out.
          */
         @JvmStatic
-        fun show(fm: FragmentManager, tag: String, requestKey: String, serverId: String?, serverName: String?): Boolean {
+        fun show(fm: FragmentManager, tag: String, requestKey: String, serverId: String?, serverName: String?, voice: Boolean = false): Boolean {
             if (fm.findFragmentByTag(tag) != null) return true
             if (fm.isStateSaved) return false
             DevicePickerSingleFragment().apply {
-                arguments = bundleOf(ARG_REQUEST_KEY to requestKey, ARG_SERVER_ID to serverId, ARG_SERVER_NAME to serverName)
+                arguments = bundleOf(ARG_REQUEST_KEY to requestKey, ARG_SERVER_ID to serverId, ARG_SERVER_NAME to serverName, ARG_VOICE to voice)
             }.show(fm, tag)
             return true
         }

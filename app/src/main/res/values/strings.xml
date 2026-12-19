@@ -1438,6 +1438,16 @@
     <string name="trigger_add_beacon_use">Use this beacon</string>
     <string name="trigger_add_beacon_row_added">%1$s · Already added</string>
     <string name="trigger_add_beacon_name_taken">Another beacon already has this name. Beacon names must be different.</string>
+    <string name="trigger_kind_help_voice">A voice trigger runs when you say its phrase to the microphone button of the app. The phrase or the name of the trigger can be said; each must be different.</string>
+    <string name="trigger_empty_voice">Say a phrase to switch a light or start a scene. Add a trigger to begin.</string>
+    <string name="trigger_add_voice_title">Choose a phrase</string>
+    <string name="trigger_add_voice_text">Say the phrase that should start this trigger, or type it. The name of the trigger can be said too, so it must differ from every other phrase and name.</string>
+    <string name="trigger_add_voice_speak">Speak the phrase</string>
+    <string name="trigger_add_voice_type">Type the phrase</string>
+    <string name="trigger_add_voice_type_title">Phrase</string>
+    <string name="trigger_add_voice_type_hint">Phrase to say</string>
+    <string name="trigger_add_voice_name_taken">Another voice trigger already uses this as its phrase or name. Choose a different one.</string>
+    <string name="device_picker_voice_hint">Locks, security devices and protected devices are not shown: a voice command should not operate them.</string>
     <string name="trigger_refused_duplicate_name">Another beacon already has this name.</string>
     <string name="trigger_add_place_title">Choose a place</string>
     <string name="trigger_add_place_text">Use where you are now, or pick a place on the map. The trigger runs when the phone enters the place and again when it leaves.</string>

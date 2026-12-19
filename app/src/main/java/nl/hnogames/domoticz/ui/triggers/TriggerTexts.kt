@@ -44,8 +44,7 @@ object TriggerKindUi {
         TriggerKind.BLUETOOTH -> R.string.trigger_kind_help_bluetooth
         TriggerKind.BEACON -> R.string.trigger_kind_help_beacon
         TriggerKind.GEOFENCE -> R.string.trigger_kind_help_places
-        // the other kinds are not wired in the hub yet; they get their own text when they are
-        else -> R.string.trigger_empty_text
+        TriggerKind.SPEECH -> R.string.trigger_kind_help_voice
     }
 
     /** The empty text of a filtered hub. */
@@ -56,6 +55,7 @@ object TriggerKindUi {
         TriggerKind.WIFI -> R.string.trigger_empty_wifi
         TriggerKind.BLUETOOTH -> R.string.trigger_empty_bluetooth
         TriggerKind.BEACON -> R.string.trigger_empty_beacon
+        TriggerKind.SPEECH -> R.string.trigger_empty_voice
         else -> R.string.trigger_empty_text
     }
 }

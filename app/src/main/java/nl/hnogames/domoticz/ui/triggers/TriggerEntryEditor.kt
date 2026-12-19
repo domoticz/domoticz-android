@@ -29,6 +29,10 @@ class TriggerEntryEditor(private val repo: TriggerRepository) {
         if (kind == TriggerKind.BEACON && edit is TriggerEdit.Rename &&
             TriggerValidation.isDuplicateBeaconName(rows.filter { it.draft.key != key }.map { it.draft.name }, edit.name)
         ) return Outcome.Refused(TriggerRefusal.DUPLICATE_NAME)
+        // a voice name is a phrase the matcher answers to: it may not be another entry's phrase or name
+        if (kind == TriggerKind.SPEECH && edit is TriggerEdit.Rename &&
+            TriggerAddVoice.nameTaken(rows, edit.name, key, repo.speechNormalize)
+        ) return Outcome.Refused(TriggerRefusal.DUPLICATE_NAME)
         val result = TriggerEditReducer.reduce(row.draft, edit, row.serverMissing)
         return when (val e = result.effect) {
             TriggerEffect.RequestLink -> Outcome.NeedsLink

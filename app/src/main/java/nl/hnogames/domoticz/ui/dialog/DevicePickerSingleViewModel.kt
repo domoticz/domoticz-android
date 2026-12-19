@@ -6,12 +6,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerServer
-import nl.hnogames.domoticz.utils.DeviceUtils
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
-import nl.hnogames.domoticzapi.Domoticz
-import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.util.ArrayList
@@ -19,18 +16,19 @@ import java.util.ArrayList
 /**
  * Holds the state of [DevicePickerSingleFragment] over a rotation. It resolves the entry's server (an unscoped entry uses the active one)
  * and loads that server's devices through [WidgetDomoticz.forServer], so the app's active server and session are never touched. Only
- * devices a trigger can switch ([DeviceUtils.isAutomatedToggableDevice]) are offered, and names starting with [Domoticz.HIDDEN_CHARACTER]
- * are skipped. Create it and call [start] / [retry] on the main thread.
+ * devices a trigger can switch are offered (see [DevicePickerPickable]; [voice] narrows that for voice triggers). Create it and call [start] / [retry] on the main thread.
  */
 class DevicePickerSingleViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableLiveData<DevicePickerSingleState>()
     val state: LiveData<DevicePickerSingleState> get() = _state
     private var server: ServerInfo? = null
     private var fetching = false
+    private var voice = false
 
     /** Resolves the server and starts the first load; only the first call does anything. */
-    fun start(serverId: String?, serverName: String?) {
+    fun start(serverId: String?, serverName: String?, voice: Boolean = false) {
         if (_state.value != null) return
+        this.voice = voice
         val util = ServerUtil(getApplication())
         val resolved = TriggerExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer)
         server = (resolved as? TriggerServer.Found)?.server
@@ -68,18 +66,7 @@ class DevicePickerSingleViewModel(app: Application) : AndroidViewModel(app) {
     private fun finish(devices: List<DevicesInfo>?, error: String?) {
         fetching = false
         val current = _state.value ?: return
-        _state.postValue(current.finished(devices?.let { pickable(it) }, error))
-    }
-
-    private companion object {
-        fun pickable(devices: List<DevicesInfo>): List<DevicePickerResult> =
-            devices.filter { it.name?.startsWith(Domoticz.HIDDEN_CHARACTER) != true && DeviceUtils.isAutomatedToggableDevice(it) }
-                .map {
-                    DevicePickerResult(
-                        it.idx, it.name.orEmpty(), it.isSceneOrGroup, it.isProtected,
-                        !it.isSceneOrGroup && it.switchTypeVal == DomoticzValues.Device.Type.Value.SELECTOR,
-                        it.levelNames.orEmpty(),
-                    )
-                }
+        val pick = devices?.let { DevicePickerPickable.pickable(it, voice) }
+        _state.postValue(current.finished(pick?.devices, error, pick?.skipped ?: 0))
     }
 }
