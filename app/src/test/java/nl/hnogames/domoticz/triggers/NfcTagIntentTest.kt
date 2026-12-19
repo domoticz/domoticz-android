@@ -11,37 +11,27 @@ class NfcTagIntentTest {
     @Test
     fun systemActionsGiveUpperCaseHex() {
         listOf(ndef, "android.nfc.action.TECH_DISCOVERED", "android.nfc.action.TAG_DISCOVERED").forEach {
-            assertEquals("04A10F", NfcTagIntent.tagId(it, true, id, null))
+            assertEquals("04A10F", NfcTagIntent.tagId(it, true, id))
         }
     }
 
     @Test
-    fun fallsBackToExtraIdWhenTagHasNone() {
-        assertEquals("04A10F", NfcTagIntent.tagId(ndef, true, null, id))
-        assertEquals("04A10F", NfcTagIntent.tagId(ndef, true, ByteArray(0), id))
+    fun tagWithoutIdGivesNoId() {
+        assertNull(NfcTagIntent.tagId(ndef, true, null))
+        assertNull(NfcTagIntent.tagId(ndef, true, ByteArray(0)))
     }
 
     @Test
-    fun tagIdWinsOverExtraId() {
-        assertEquals("04A10F", NfcTagIntent.tagId(ndef, true, id, byteArrayOf(1, 2)))
-    }
-
-    @Test
-    fun callerSuppliedIdAloneIsIgnored() {
-        assertNull(NfcTagIntent.tagId(ndef, false, null, id))
-        assertNull(NfcTagIntent.tagId("android.intent.action.MAIN", false, null, id))
+    fun withoutTagThereIsNoId() {
+        assertNull(NfcTagIntent.tagId(ndef, false, null))
+        assertNull(NfcTagIntent.tagId(ndef, false, id))
+        assertNull(NfcTagIntent.tagId("android.intent.action.MAIN", false, null))
     }
 
     @Test
     fun otherActionsAreIgnoredEvenWithATag() {
-        assertNull(NfcTagIntent.tagId(null, true, id, id))
-        assertNull(NfcTagIntent.tagId("android.intent.action.VIEW", true, id, id))
-        assertNull(NfcTagIntent.tagId("android.nfc.action.TAG", true, id, id))
-    }
-
-    @Test
-    fun noIdAtAll() {
-        assertNull(NfcTagIntent.tagId(ndef, true, null, null))
-        assertNull(NfcTagIntent.tagId(ndef, true, ByteArray(0), ByteArray(0)))
+        assertNull(NfcTagIntent.tagId(null, true, id))
+        assertNull(NfcTagIntent.tagId("android.intent.action.VIEW", true, id))
+        assertNull(NfcTagIntent.tagId("android.nfc.action.TAG", true, id))
     }
 }

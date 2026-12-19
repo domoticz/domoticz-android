@@ -87,11 +87,6 @@ public class NFCServiceActivity extends AppCompatActivity {
         } catch (RuntimeException ignored) {
             // a foreign parcelable under that key: not a tag
         }
-        byte[] extraId = null;
-        try {
-            extraId = intent.getByteArrayExtra(NfcAdapter.EXTRA_ID);
-        } catch (RuntimeException ignored) {
-        }
-        return NfcTagIntent.tagId(intent.getAction(), tag != null, tag != null ? tag.getId() : null, extraId);
+        return NfcTagIntent.tagId(intent.getAction(), tag != null, tag != null ? tag.getId() : null);
     }
 }
