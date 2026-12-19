@@ -137,8 +137,11 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
             empty.setText(if (loaded?.devices.isNullOrEmpty()) R.string.dialog_list_empty else R.string.device_picker_no_results)
             adapter.shown = shown
         }
+        var delivered = false
         list.setOnItemClickListener { _, _, position, _ ->
+            if (delivered) return@setOnItemClickListener
             val picked = model.state.value?.pick(adapter.shown, position) ?: return@setOnItemClickListener
+            delivered = true
             parentFragmentManager.setFragmentResult(requestKey, picked.toBundle())
             dismiss()
         }

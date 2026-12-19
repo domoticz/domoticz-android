@@ -13,6 +13,24 @@ class TriggerEditReducerTest {
 
     private fun reduce(d: TriggerDraft, e: TriggerEdit, missing: Boolean = false) = TriggerEditReducer.reduce(d, e, missing)
 
+    @Test fun toStringMasksPassword() {
+        val secret = "s3cr3t-pw"
+        val d = linked.copy(password = secret)
+        val all = listOf(
+            d, TriggerEdit.Link(5, "Lamp", false, secret, null), TriggerEdit.SetPassword(secret),
+            TriggerEditReducer.Result(d), TriggerEditReducer.reduce(d, TriggerEdit.SetPassword(secret)),
+        )
+        for (o in all) assertFalse(o.toString(), o.toString().contains(secret))
+    }
+
+    @Test fun moveToBlankServerRefused() {
+        for ((id, name) in listOf<Pair<String?, String?>>(null to null, "" to "", "  " to null, null to "Office")) {
+            val r = reduce(linked, TriggerEdit.MoveToActiveServer(id, name), missing = true)
+            assertEquals(linked, r.draft)
+            assertEquals(TriggerEffect.Refused(TriggerRefusal.NO_SERVER), r.effect)
+        }
+    }
+
     @Test fun renameTrims() {
         val r = reduce(blank, TriggerEdit.Rename("  Front  "))
         assertEquals("Front", r.draft.name)

@@ -5,10 +5,16 @@ import com.google.android.gms.maps.model.LatLng
 /** One change the user asks for on the edit screen. */
 sealed class TriggerEdit {
     data class Rename(val name: String) : TriggerEdit()
-    data class Link(val idx: Int, val name: String?, val scene: Boolean, val password: String?, val value: String?) : TriggerEdit()
+    data class Link(val idx: Int, val name: String?, val scene: Boolean, val password: String?, val value: String?) : TriggerEdit() {
+        /** Never prints the password. */
+        override fun toString(): String = "Link(idx=$idx, name=$name, scene=$scene, password=${if (password == null) "null" else "***"}, value=$value)"
+    }
     object Unlink : TriggerEdit()
     data class SetLevel(val value: String?) : TriggerEdit()
-    data class SetPassword(val password: String?) : TriggerEdit()
+    data class SetPassword(val password: String?) : TriggerEdit() {
+        /** Never prints the password. */
+        override fun toString(): String = "SetPassword(password=${if (password == null) "null" else "***"})"
+    }
     data class SetEnabled(val enabled: Boolean) : TriggerEdit()
     data class SetRadius(val radius: Int) : TriggerEdit()
     data class SetLocation(val latLng: LatLng) : TriggerEdit()
@@ -16,7 +22,7 @@ sealed class TriggerEdit {
 }
 
 /** Why an edit was refused. */
-enum class TriggerRefusal { BLANK_NAME, SERVER_MISSING, NO_DEVICE, BAD_RADIUS }
+enum class TriggerRefusal { BLANK_NAME, SERVER_MISSING, NO_DEVICE, BAD_RADIUS, NO_SERVER }
 
 /** What the screen has to do besides showing the new draft. */
 sealed class TriggerEffect {
@@ -77,7 +83,9 @@ object TriggerEditReducer {
         is TriggerEdit.SetLocation -> Result(draft.copy(latLng = edit.latLng))
 
         is TriggerEdit.MoveToActiveServer ->
-            Result(unlinked(draft).copy(serverId = edit.serverId, serverName = edit.serverName))
+            // a blank id would leave the entry without a server
+            if (edit.serverId.isNullOrBlank()) refuse(draft, TriggerRefusal.NO_SERVER) else
+                Result(unlinked(draft).copy(serverId = edit.serverId, serverName = edit.serverName))
     }
 
     private fun unlinked(d: TriggerDraft) =

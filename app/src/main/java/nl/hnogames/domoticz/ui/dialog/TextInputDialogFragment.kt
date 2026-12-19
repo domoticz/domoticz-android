@@ -54,7 +54,7 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
 
         /**
          * Shows the dialog in [fm] under [tag]; its result goes to the listener of [requestKey]. [password] masks the text (no [prefill] is
-         * used then). Returns false when it could not be shown now (the state is saved); true when it is shown or one with this tag is open.
+         * used then and none is stored in the arguments). Typed password text lives in the view saved state and in the fragment result until it is consumed. Returns false when it could not be shown now (the state is saved); true when it is shown or one with this tag is open.
          */
         @JvmStatic
         @JvmOverloads
@@ -66,9 +66,9 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
             if (fm.isStateSaved) return false
             TextInputDialogFragment().apply {
                 arguments = bundleOf(
-                    ARG_REQUEST_KEY to requestKey, ARG_TITLE to title, ARG_MESSAGE to message, ARG_HINT to hint, ARG_PREFILL to prefill,
+                    ARG_REQUEST_KEY to requestKey, ARG_TITLE to title, ARG_MESSAGE to message, ARG_HINT to hint,
                     ARG_PASSWORD to password, ARG_REQUIRE_NON_BLANK to requireNonBlank,
-                )
+                ).apply { if (!password) putString(ARG_PREFILL, prefill) }
             }.show(fm, tag)
             return true
         }

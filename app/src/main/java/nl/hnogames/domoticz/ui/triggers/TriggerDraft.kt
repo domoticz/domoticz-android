@@ -36,4 +36,10 @@ data class TriggerDraft(
     val latLng: LatLng? = null,
 ) {
     val hasDevice: Boolean get() = deviceIdx > 0
+
+    /** Never prints the password. */
+    override fun toString(): String =
+        "TriggerDraft(key=$key, name=$name, detail=$detail, deviceIdx=$deviceIdx, deviceName=$deviceName, isSceneOrGroup=$isSceneOrGroup, " +
+            "value=$value, password=${if (password.isEmpty()) "" else "***"}, enabled=$enabled, serverId=$serverId, serverName=$serverName, " +
+            "radius=$radius, latLng=$latLng)"
 }

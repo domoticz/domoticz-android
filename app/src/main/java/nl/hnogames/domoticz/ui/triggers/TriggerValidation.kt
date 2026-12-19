@@ -24,7 +24,7 @@ object TriggerValidation {
         } else existing.any { it.id == id }
     }
 
-    /** All problems of a new entry: name, the radius for a geofence (when [radius] is given), and a duplicate id. */
+    /** All problems of a new entry: name, the radius for a geofence (it needs one: null is a bad radius), and a duplicate id. */
     fun validateNew(
         kind: TriggerKind, name: String?, id: String?, existing: List<TriggerKey>, radius: Int? = null,
         normalize: (String?) -> String = defaultNormalize,

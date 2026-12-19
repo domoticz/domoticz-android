@@ -48,6 +48,10 @@ class TriggerValidationTest {
             TriggerValidation.validateNew(TriggerKind.GEOFENCE, "n", "1", keys("2"), radius = 10),
         )
         assertTrue(TriggerValidation.validateNew(TriggerKind.GEOFENCE, "n", "1", keys("2"), radius = 400).isEmpty())
+        assertEquals(
+            listOf(Problem.BAD_RADIUS),
+            TriggerValidation.validateNew(TriggerKind.GEOFENCE, "n", "1", keys("2"), radius = null),
+        )
         // radius is only checked for a geofence
         assertTrue(TriggerValidation.validateNew(TriggerKind.WIFI, "n", "s", emptyList(), radius = 1).isEmpty())
     }
