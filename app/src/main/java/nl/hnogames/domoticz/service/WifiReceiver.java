@@ -84,10 +84,14 @@ public class WifiReceiver extends Worker {
                 return Result.success();
             }
 
+            List<WifiFacts> facts = new ArrayList<>();
+            for (WifiInfo b : connectedDevices)
+                facts.add(new WifiFacts(b.getSSID(), b.isEnabled()));
+            WifiFacts matched = WifiTransition.match(facts, connectedSSID);
             WifiInfo connectedDevice = null;
-            for (WifiInfo b : connectedDevices) {
-                if (b.getSSID() != null && b.getSSID().equals(connectedSSID))
-                    connectedDevice = b;
+            for (int i = 0; i < facts.size(); i++) {
+                if (facts.get(i) == matched)
+                    connectedDevice = connectedDevices.get(i);
             }
 
             WifiInfo lastDevice = mSharedPrefs.getLastWifi();
