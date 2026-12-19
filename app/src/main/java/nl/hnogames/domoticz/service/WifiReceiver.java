@@ -138,7 +138,7 @@ public class WifiReceiver extends Worker {
         final CountDownLatch done = new CountDownLatch(1);
         pending.add(done);
         TriggerFire.run(context, TriggerKind.WIFI, event, device.getSwitchIdx(), device.getSwitchPassword(),
-                device.getValue(), device.isSceneOrGroup(), device.getServerId(), device.getServerName(),
+                device.getValue(), device.isSceneOrGroup(), device.getServerId(), device.getServerName(), device.getSSID(),
                 WidgetDeadline.TOTAL_MS, outcome -> {
                     Log.i("WiseFyReceiver", "Wifi trigger " + event + ": " + outcome);
                     if (outcome != TriggerOutcome.NOTHING_TO_SEND && outcome != TriggerOutcome.SERVER_MISSING) {

@@ -121,7 +121,7 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
         final CountDownLatch done = new CountDownLatch(1);
         pending.add(done);
         TriggerFire.run(context, TriggerKind.GEOFENCE, event, location.getSwitchIdx(), location.getSwitchPassword(),
-                location.getValue(), location.isSceneOrGroup(), location.getServerId(), location.getServerName(),
+                location.getValue(), location.isSceneOrGroup(), location.getServerId(), location.getServerName(), String.valueOf(location.getID()),
                 WidgetDeadline.TOTAL_MS, outcome -> {
                     Log.d(TAG, "Geofence trigger " + event + ": " + outcome);
                     done.countDown();

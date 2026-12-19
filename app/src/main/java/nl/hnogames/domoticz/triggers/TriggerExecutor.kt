@@ -26,6 +26,8 @@ data class TriggerTarget(
     /** The server the entry is scoped to; both null for an entry saved before scoping (it follows the active server). */
     val serverId: String?,
     val serverName: String?,
+    /** The id of the stored entry (its [TriggerKind.idField] value), used to record the last run; null records nothing. */
+    val entryId: String? = null,
 )
 
 /** What came of running a trigger. Reported once. */
@@ -99,7 +101,10 @@ object TriggerExecutor {
         val main = Handler(Looper.getMainLooper())
         val once = AtomicBoolean(false)
         fun done(outcome: TriggerOutcome) {
-            if (once.compareAndSet(false, true)) onDone(outcome)
+            if (once.compareAndSet(false, true)) {
+                record(app, kind, event, target, outcome)
+                onDone(outcome)
+            }
         }
         main.post {
             try {
@@ -108,6 +113,16 @@ object TriggerExecutor {
                 Log.e(TAG, "$kind trigger for idx ${target.idx} failed to start", e)
                 done(TriggerOutcome.FAILED)
             }
+        }
+    }
+
+    /** Every firing path ends in [run]'s done step, so the last run is recorded here once. Never throws into the caller. */
+    private fun record(app: Context, kind: TriggerKind, event: TriggerEvent, target: TriggerTarget, outcome: TriggerOutcome) {
+        try {
+            if (target.entryId != null)
+                TriggerRunLog.of(app).record(kind, target.entryId, TriggerLastRun(System.currentTimeMillis(), event, outcome))
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not record the $kind run: ${e.javaClass.simpleName}")
         }
     }
 

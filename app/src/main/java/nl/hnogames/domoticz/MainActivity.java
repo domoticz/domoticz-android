@@ -961,7 +961,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
                         if (foundQRCode != null && foundQRCode.isEnabled()) {
                             TriggerFire.run(this, TriggerKind.QR, TriggerEvent.FIRE, foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(),
-                                    foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(),
+                                    foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(), foundQRCode.getId(),
                                     WidgetDeadline.TOTAL_MS, null);
                             Toast.makeText(MainActivity.this, getString(R.string.qrcode) + " " + foundQRCode.getName(), Toast.LENGTH_SHORT).show();
                         } else {

@@ -78,7 +78,7 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
             final BroadcastReceiver.PendingResult pending = goAsync();
             try {
                 TriggerFire.run(context, TriggerKind.BLUETOOTH, event, connectedDevice.getSwitchIdx(), connectedDevice.getSwitchPassword(),
-                        connectedDevice.getValue(), connectedDevice.isSceneOrGroup(), connectedDevice.getServerId(), connectedDevice.getServerName(),
+                        connectedDevice.getValue(), connectedDevice.isSceneOrGroup(), connectedDevice.getServerId(), connectedDevice.getServerName(), connectedDevice.getId(),
                         GOASYNC_TRIGGER_MS, outcome -> pending.finish());
             } catch (RuntimeException e) {
                 pending.finish();

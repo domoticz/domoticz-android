@@ -71,7 +71,7 @@ public class NFCServiceActivity extends AppCompatActivity {
             return;
         }
         TriggerFire.run(this, TriggerKind.NFC, TriggerEvent.FIRE, foundNFC.getSwitchIdx(), foundNFC.getSwitchPassword(),
-                foundNFC.getValue(), foundNFC.isSceneOrGroup(), foundNFC.getServerId(), foundNFC.getServerName(),
+                foundNFC.getValue(), foundNFC.isSceneOrGroup(), foundNFC.getServerId(), foundNFC.getServerName(), foundNFC.getId(),
                 WidgetDeadline.TOTAL_MS, outcome -> {
                     Log.d(TAG, "NFC trigger: " + outcome);
                     finish();

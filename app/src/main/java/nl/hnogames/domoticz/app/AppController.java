@@ -382,7 +382,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         if (beacon.getSwitchIdx() <= 0)
             return;
         TriggerFire.run(this, TriggerKind.BEACON, event, beacon.getSwitchIdx(), beacon.getSwitchPassword(),
-                beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(),
+                beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(), beacon.getId(),
                 WidgetDeadline.TOTAL_MS, outcome -> Log.d(TAG, "Beacon trigger " + event + ": " + outcome));
     }
 
