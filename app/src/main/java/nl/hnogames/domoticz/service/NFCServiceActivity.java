@@ -56,7 +56,7 @@ public class NFCServiceActivity extends AppCompatActivity {
             finish();
             return;
         }
-        Log.i(TAG, "NFC ID Found: " + tagID);
+        Log.i(TAG, "NFC tag found.");
 
         NFCInfo foundNFC = null;
         ArrayList<NFCInfo> nfcList = mSharedPrefs.getNFCList();
