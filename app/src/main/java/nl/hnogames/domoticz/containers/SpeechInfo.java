@@ -12,6 +12,9 @@ public class SpeechInfo {
     private String value;
 
     private boolean isSceneOrGroup = false;
+    // Server this entry belongs to; null on entries saved before triggers were scoped to a server.
+    private String serverId;
+    private String serverName;
 
     public boolean isSceneOrGroup() {
         return isSceneOrGroup;
@@ -77,4 +80,19 @@ public class SpeechInfo {
         this.switchName = switchName;
     }
 
+    public String getServerId() {
+        return serverId;
+    }
+
+    public void setServerId(String serverId) {
+        this.serverId = serverId;
+    }
+
+    public String getServerName() {
+        return serverName;
+    }
+
+    public void setServerName(String serverName) {
+        this.serverName = serverName;
+    }
 }

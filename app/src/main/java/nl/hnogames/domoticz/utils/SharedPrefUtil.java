@@ -45,9 +45,11 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticz.triggers.TriggerJson;
 import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
 import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticzapi.Containers.Language;
+import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
@@ -172,6 +174,7 @@ public class SharedPrefUtil {
         }, gson);
         migrateWizardRemoval();
         migrateEnergyNav();
+        migrateTriggerServers();
     }
 
     public boolean addPlansToDashboard() {
@@ -547,6 +550,34 @@ public class SharedPrefUtil {
                 return true;
         }
         return false;
+    }
+
+    /**
+     * One-time migration: trigger entries saved before triggers were scoped to a server get the active server
+     * stamped on them (serverId/serverName inside the existing lists). Without an active server nothing is
+     * written and the flag stays unset so it runs again later. Unreadable lists are never touched.
+     */
+    private void migrateTriggerServers() {
+        if (prefs.getBoolean(TriggerMigration.FLAG, false))
+            return;
+        boolean pending = false;
+        for (TriggerKind kind : TriggerKind.values())
+            if (TriggerMigration.needsStamp(prefs.getString(kind.getPrefKey(), null)))
+                pending = true;
+        if (!pending)
+            return; // nothing to stamp: do not touch the server list, and keep the flag unset
+        ServerInfo active = new ServerUtil(mContext).getActiveServer();
+        TriggerMigration.Server server = active == null ? null
+                : new TriggerMigration.Server(active.getServerUniqueId(), active.getServerName());
+        if (server == null || !server.getUsable())
+            return;
+        SharedPreferences.Editor batch = prefs.edit();
+        for (TriggerKind kind : TriggerKind.values()) {
+            String stamped = TriggerMigration.stamp(prefs.getString(kind.getPrefKey(), null), server);
+            if (stamped != null)
+                batch.putString(kind.getPrefKey(), stamped);
+        }
+        batch.putBoolean(TriggerMigration.FLAG, true).commit();
     }
 
     /**

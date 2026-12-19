@@ -13,6 +13,9 @@ public class BeaconInfo {
     private String value;
 
     private boolean isSceneOrGroup = false;
+    // Server this entry belongs to; null on entries saved before triggers were scoped to a server.
+    private String serverId;
+    private String serverName;
 
     public boolean isSceneOrGroup() {
         return isSceneOrGroup;
@@ -92,5 +95,21 @@ public class BeaconInfo {
 
     public void setMinor(int minor) {
         this.minor = minor;
+    }
+
+    public String getServerId() {
+        return serverId;
+    }
+
+    public void setServerId(String serverId) {
+        this.serverId = serverId;
+    }
+
+    public String getServerName() {
+        return serverName;
+    }
+
+    public void setServerName(String serverName) {
+        this.serverName = serverName;
     }
 }

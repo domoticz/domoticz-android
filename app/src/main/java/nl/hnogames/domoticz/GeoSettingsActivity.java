@@ -17,7 +17,6 @@ import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.util.ArrayList;
-import java.util.Random;
 
 import nl.hnogames.domoticz.adapters.LocationAdapter;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
@@ -28,6 +27,7 @@ import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.interfaces.LocationClickListener;
 import nl.hnogames.domoticz.ui.dialog.DevicePickerDialog;
+import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.utils.DeviceUtils;
 import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -357,6 +357,19 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
+    /** Ids are unique across every stored location (all servers share the one list). */
+    private int nextLocationId() {
+        java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+        java.util.List<LocationInfo> stored = mSharedPrefs.getLocations();
+        if (stored != null)
+            for (LocationInfo l : stored)
+                ids.add(l.getID());
+        if (locations != null)
+            for (LocationInfo l : locations)
+                ids.add(l.getID());
+        return TriggerMigration.nextGeofenceId(ids);
+    }
+
     private void showRadiusEditor(final int editedLocationID, String name, LatLng latlng) {
         LocationInfo location = null;
         if (editedLocationID != -1) { // We are currently editing something
@@ -371,7 +384,7 @@ public class GeoSettingsActivity extends AppCompatAssistActivity {
         }
 
         if (location == null)
-            location = new LocationInfo(new Random().nextInt(999999), name, latlng, 500);
+            location = new LocationInfo(nextLocationId(), name, latlng, 500);
 
         final LocationInfo finalLocation = location;
         DialogFactory.input(GeoSettingsActivity.this, getString(R.string.radius), getString(R.string.radius),

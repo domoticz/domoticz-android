@@ -21,6 +21,9 @@ public class LocationInfo {
     private String value;
 
     private boolean isSceneOrGroup = false;
+    // Server this entry belongs to; null on entries saved before triggers were scoped to a server.
+    private String serverId;
+    private String serverName;
 
     public LocationInfo(int id, String name, LatLng latLng, int radius) {
         this.name = name;
@@ -148,5 +151,21 @@ public class LocationInfo {
 
     public void setSwitchName(String switchName) {
         this.switchName = switchName;
+    }
+
+    public String getServerId() {
+        return serverId;
+    }
+
+    public void setServerId(String serverId) {
+        this.serverId = serverId;
+    }
+
+    public String getServerName() {
+        return serverName;
+    }
+
+    public void setServerName(String serverName) {
+        this.serverName = serverName;
     }
 }
