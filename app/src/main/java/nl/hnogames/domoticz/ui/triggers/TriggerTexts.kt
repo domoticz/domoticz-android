@@ -9,9 +9,9 @@ import nl.hnogames.domoticz.triggers.TriggerOutcome
 
 /** Icon and name of each kind. */
 object TriggerKindUi {
-    /** The name of an entry as shown: a Wi-Fi or Bluetooth name may come from another device (see [TriggerDisplayText]), the others are the user's own. */
+    /** The name of an entry as shown: a Wi-Fi or Bluetooth name may come from another device and a voice phrase can be pasted or heard (see [TriggerDisplayText]), the others are the user's own. */
     fun shownName(kind: TriggerKind, name: String): String =
-        if (kind == TriggerKind.BLUETOOTH || kind == TriggerKind.WIFI) TriggerDisplayText.of(name) else name
+        if (kind == TriggerKind.BLUETOOTH || kind == TriggerKind.WIFI || kind == TriggerKind.SPEECH) TriggerDisplayText.of(name) else name
 
     @DrawableRes
     fun icon(kind: TriggerKind): Int = when (kind) {

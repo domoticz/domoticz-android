@@ -455,7 +455,7 @@ class AddTriggerFlowFragment : DialogFragment() {
     private fun askPhrase() {
         TextInputDialogFragment.show(
             childFragmentManager, "add:phrase_dialog", KEY_PHRASE, getString(R.string.trigger_add_voice_type_title), null,
-            getString(R.string.trigger_add_voice_type_hint), null, requireNonBlank = true,
+            getString(R.string.trigger_add_voice_type_hint), null, requireNonBlank = true, phraseRule = true,
         )
     }
 
@@ -464,9 +464,14 @@ class AddTriggerFlowFragment : DialogFragment() {
         val s = model.state
         if (s.kind != TriggerKind.SPEECH || s.step != AddStep.CAPTURE) return
         val phrase = TriggerAddVoice.phrase(raw, repo.speechNormalize) ?: return
+        // the typed dialog refuses a long phrase on the field; this is the backstop and the only check of a spoken one
+        if (TriggerAddVoice.tooLong(phrase)) {
+            snackbar(getString(R.string.trigger_add_voice_error_long, TriggerAddVoice.MAX_PHRASE_CHARS), null, null)
+            return
+        }
         val existing = TriggerAddVoice.existing(repo.rows(TriggerKind.SPEECH), phrase, repo.speechNormalize)
         if (existing != null) {
-            snackbar(getString(R.string.trigger_add_already, existing.draft.name.ifBlank { phrase }), getString(R.string.trigger_add_open)) {
+            snackbar(getString(R.string.trigger_add_already, TriggerDisplayText.of(existing.draft.name).ifBlank { TriggerDisplayText.of(phrase) }), getString(R.string.trigger_add_open)) {
                 (parentFragment as? TriggerAddHost)?.onOpenExisting(TriggerKind.SPEECH, existing.draft.key)
                 dismissAllowingStateLoss()
             }

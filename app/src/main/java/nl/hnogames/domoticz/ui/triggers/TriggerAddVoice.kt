@@ -8,6 +8,12 @@ import nl.hnogames.domoticz.containers.SpeechInfo
  * a phrase people can say too. [normalize] is the matcher's own (display locale), never the device default.
  */
 object TriggerAddVoice {
+    /** The longest phrase accepted, typed or spoken (counted after white space is collapsed). A longer one is refused, never cut. */
+    const val MAX_PHRASE_CHARS = 200
+
+    /** True when [raw], trimmed and with runs of white space made one space, is longer than [MAX_PHRASE_CHARS]. */
+    fun tooLong(raw: String?): Boolean = raw.orEmpty().trim().replace(Regex("\\s+"), " ").length > MAX_PHRASE_CHARS
+
     /** The normalized [raw] phrase, or null when nothing is left of it. */
     fun phrase(raw: String?, normalize: (String?) -> String): String? = normalize(raw).takeIf { it.isNotEmpty() }
 

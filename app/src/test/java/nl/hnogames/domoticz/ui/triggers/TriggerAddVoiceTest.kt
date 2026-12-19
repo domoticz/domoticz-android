@@ -103,4 +103,32 @@ class TriggerAddVoiceTest {
         assertFalse(e.isSceneOrGroup)
         assertFalse(TriggerAddVoice.entry(s.copy(deviceIdx = 3), null, null, null, false).isEnabled)
     }
+
+    @Test fun aPhraseOfExactlyTheCapIsKeptAndOneMoreIsTooLong() {
+        assertEquals(200, TriggerAddVoice.MAX_PHRASE_CHARS)
+        assertFalse(TriggerAddVoice.tooLong("a".repeat(200)))
+        assertTrue(TriggerAddVoice.tooLong("a".repeat(201)))
+    }
+
+    @Test fun theCapCountsTheTrimmedPhraseWithWhiteSpaceCollapsed() {
+        assertFalse(TriggerAddVoice.tooLong("  " + "a".repeat(200) + "  "))
+        assertFalse(TriggerAddVoice.tooLong("a" + " ".repeat(500) + "b"))
+        assertTrue(TriggerAddVoice.tooLong("a ".repeat(101).trim()))
+        assertFalse(TriggerAddVoice.tooLong(null))
+        assertFalse(TriggerAddVoice.tooLong(""))
+    }
+
+    @Test fun aSpokenPhraseGoesThroughTheSameCapAfterNormalizing() {
+        val phrase = TriggerAddVoice.phrase("  " + "Word ".repeat(41) + ".", en)!!
+        assertEquals(204, phrase.length)
+        assertTrue(TriggerAddVoice.tooLong(phrase))
+        assertFalse(TriggerAddVoice.tooLong(TriggerAddVoice.phrase("Lights   ON", en)))
+    }
+
+    @Test fun voiceNamesAreShownSanitizedButStoredRaw() {
+        val raw = "Lights\u202E on"
+        assertEquals("Lights⟨U+202E⟩ on", TriggerKindUi.shownName(nl.hnogames.domoticz.triggers.TriggerKind.SPEECH, raw))
+        assertEquals(raw, TriggerKindUi.shownName(nl.hnogames.domoticz.triggers.TriggerKind.NFC, raw))
+        assertEquals("Lights\u202E on", row(raw).draft.name)
+    }
 }

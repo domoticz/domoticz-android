@@ -159,7 +159,7 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
                     post(SpeechEvent.SendFailed(message))
                 }
             },
-            VoiceSendGuard::refuses, app.getString(R.string.speech_refused_lock))
+            VoiceSendGuard::refuses, localized().getString(R.string.speech_refused_lock))
     }
 
     private fun onResults(results: Bundle?) {

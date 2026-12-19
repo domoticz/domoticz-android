@@ -1447,6 +1447,7 @@
     <string name="trigger_add_voice_type">Type the phrase</string>
     <string name="trigger_add_voice_type_title">Phrase</string>
     <string name="trigger_add_voice_type_hint">Phrase to say</string>
+    <string name="trigger_add_voice_error_long">A phrase is at most %1$d characters. Shorten it.</string>
     <string name="trigger_add_voice_name_taken">Another voice trigger already uses this as its phrase or name. Choose a different one.</string>
     <string name="device_picker_voice_hint">Locks, security devices and protected devices are not shown: a voice command should not operate them.</string>
     <string name="trigger_refused_duplicate_name">Another beacon already has this name.</string>
