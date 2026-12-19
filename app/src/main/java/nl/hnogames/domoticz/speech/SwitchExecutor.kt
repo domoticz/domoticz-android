@@ -15,6 +15,8 @@ object SwitchExecutor {
     /**
      * @param inputAction -1 toggles, 1 on, 0 off
      * @param result told once: sent when the server answered with status OK, failed otherwise; may be null
+     * @param refuseIf asked with the fetched device before anything is sent; true: nothing is sent and [result] is told failed with
+     * [refusedMessage]
      */
     @JvmStatic
     fun execute(
@@ -24,7 +26,9 @@ object SwitchExecutor {
         inputAction: Int,
         value: String?,
         isSceneOrGroup: Boolean,
-        result: SwitchResult?
+        result: SwitchResult?,
+        refuseIf: ((DevicesInfo) -> Boolean)? = null,
+        refusedMessage: String = ""
     ) {
         val domoticz = StaticHelper.getDomoticz(context)
         domoticz.getDevice(object : DevicesReceiver {
@@ -33,6 +37,10 @@ object SwitchExecutor {
             override fun onReceiveDevice(mDevicesInfo: DevicesInfo?) {
                 if (mDevicesInfo == null) {
                     result?.onFailed("")
+                    return
+                }
+                if (refuseIf?.invoke(mDevicesInfo) == true) {
+                    result?.onFailed(refusedMessage)
                     return
                 }
                 val command = SwitchCommandPlan.plan(
