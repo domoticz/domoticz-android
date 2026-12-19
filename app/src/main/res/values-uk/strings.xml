@@ -139,7 +139,6 @@
     <string name="beacon_minor">Допоміжний (не обов\'язково)</string>
     <string name="beacon_scan">Маяк</string>
     <string name="beacon_scan_desc">Пошук маяків</string>
-    <string name="beacon_notifications">Увімкнути сповіщення для входу і виходу з зони дії маяків.</string>
     <string name="beacon_entering">"Вхід в %1$s"</string>
     <string name="beacon_leaving">Вихід з %1$s</string>
     <string name="beacon_entering_text">Вхід в зону дії одного з маяків</string>
@@ -320,7 +319,6 @@
     <string name="category_wear">Android Wear</string>
     <string name="category_auto">Android авто</string>
     <string name="category_server">Сервер</string>
-    <string name="category_geofencing">Geofencing</string>
     <string name="category_info">Інформація</string>
     <string name="category_advanced">Додаткові налаштування</string>
     <string name="category_language">Мова</string>
@@ -375,7 +373,6 @@
     <string name="auto_custom_on">Увімкнути сповіщення Android авто</string>
     <string name="auto_custom_off">Заборонити надсилання сповіщень Android авто</string>
     <!--        Geofencing settings -->
-    <string name="geofencing_configure">Настроювання Geofencing</string>
     <!--        Theming settings -->
     <string name="config_theme">Задану тему</string>
     <string name="set_dark_theme">Змінити тему додатку на Темну</string>
@@ -391,26 +388,14 @@
     <!--        Preference screens      -->
     <string name="server_settings">Параметри підключення до сервера</string>
     <string name="server_force_fetch_config">Отримати налаштування з сервера</string>
-    <string name="nfc_settings">Налаштування NFC підключень</string>
-    <string name="speech_settings">Налаштування команд мови</string>
     <string name="title_activity_server_settings">Налаштування сервера</string>
     <string name="multi_server">Multi-сервер</string>
     <string name="enable_nfc">Увімкнути NFC</string>
-    <string name="enable_speech">Увімкнення розпізнавання мовлення</string>
     <string name="export_settings">Експорт налаштувань</string>
     <string name="reset_settings">Увага!!! Скидання всіх налаштувань додатку</string>
     <string name="import_settings">Імпортувати налаштування</string>
     <string name="multi_server_settings">Увімкнення підтримки кількох серверів</string>
-    <string name="nfc_enable_settings">Увімкнути NFC підключення</string>
-    <string name="speech_enable_settings">Увімкнення розпізнавання мовлення</string>
     <string name="server">Сервер</string>
-    <string name="qrcode_settings">Установка QR-кодів</string>
-    <string name="enable_qrcode">Увімкнути QR-коди</string>
-    <string name="qrcode_enable_settings">Увімкнути функціональність QR-кодів</string>
-    <string name="bluetooth_settings">Налаштувати пристрої Bluetooth</string>
-    <string name="enable_bluetooth">Увімкнути функціональність Bluetooth</string>
-    <string name="beacon_settings">Налаштування маяків</string>
-    <string name="enable_beacon">Увімкнути функціональність маяків</string>
     <string name="security_settings">Параметри безпеки</string>
     <string name="enable_security">Увімкнути захист відбитком пальця при запуску</string>
     <string name="disable_security">Вимкнути захист відбитком пальця при запуску</string>
@@ -666,8 +651,6 @@
     <string name="wifi_exists">This access point already configured on Domoticz. </string>
     <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
     <string name="wifi_saved">Saved a new access point connection. </string>
-    <string name="wifi_settings">Setup access points</string>
-    <string name="enable_wifi">Enable Wifi functionality</string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
     <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>

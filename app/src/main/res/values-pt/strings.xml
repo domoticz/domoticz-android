@@ -139,7 +139,6 @@
     <string name="beacon_minor">Minor (optional)</string>
     <string name="beacon_scan">Beacon</string>
     <string name="beacon_scan_desc">Scanning for beacons</string>
-    <string name="beacon_notifications">Enable notifications for entering and leaving a beacon region.</string>
     <string name="beacon_entering">"Entering %1$s"</string>
     <string name="beacon_leaving">Leaving  %1$s</string>
     <string name="beacon_entering_text">Entering one of the beacons</string>
@@ -318,7 +317,6 @@
     <string name="category_wear">Android Wear</string>
     <string name="category_auto">Android Auto</string>
     <string name="category_server">Servidor</string>
-    <string name="category_geofencing">Localização</string>
     <string name="category_info">Informação</string>
     <string name="category_advanced">Avançadas</string>
     <string name="category_language">Linguagem</string>
@@ -373,7 +371,6 @@
     <string name="auto_custom_on">Activar notificações Android Auto</string>
     <string name="auto_custom_off">Desactivar notificações Android Auto</string>
     <!--        Geofencing settings -->
-    <string name="geofencing_configure">Configurar localização</string>
     <!--        Theming settings -->
     <string name="config_theme">Definir aparência</string>
     <string name="set_dark_theme">Mudar aparência para escuro</string>
@@ -389,26 +386,14 @@
     <!--        Preference screens      -->
     <string name="server_settings">Configurações de conexão do servidor</string>
     <string name="server_force_fetch_config">Configuração de servidor de busca</string>
-    <string name="nfc_settings">Configurar conexões NFC</string>
-    <string name="speech_settings">Configurar comando de voz</string>
     <string name="title_activity_server_settings">Definições do servidor</string>
     <string name="multi_server">Multi-servidor</string>
     <string name="enable_nfc">Habilitar NFC</string>
-    <string name="enable_speech">Ativar reconhecimento de voz</string>
     <string name="export_settings">Exportar Definições</string>
     <string name="reset_settings">Reset todas as configurações da aplicação (AVISO)</string>
     <string name="import_settings">Importar Definições</string>
     <string name="multi_server_settings">Habilitar o suporte a múltiplos servidores</string>
-    <string name="nfc_enable_settings">Habilitar conexões NFC</string>
-    <string name="speech_enable_settings">Ativar reconhecimento de voz</string>
     <string name="server">Servidor</string>
-    <string name="qrcode_settings">Configurar códigos QR</string>
-    <string name="enable_qrcode">Habilitar os códigos QR</string>
-    <string name="qrcode_enable_settings">Habilitar a funcionalidade de códigos QR</string>
-    <string name="bluetooth_settings">Configurar dispositivos Bluetooth</string>
-    <string name="enable_bluetooth">Ativar funcionalidade Bluetooth</string>
-    <string name="beacon_settings">Configurar Beacons</string>
-    <string name="enable_beacon">Ativar a funcionalidade Beacon</string>
     <string name="security_settings">Configuração de segurança</string>
     <string name="enable_security">Ativar a proteção de impressão digital ao iniciar</string>
     <string name="disable_security">Desativar a proteção de impressão digital ao iniciar</string>
@@ -664,8 +649,6 @@
     <string name="wifi_exists">Este ponto de acesso já está configurado no Domoticz. </string>
     <string name="wifi_turned_off">O Wi-Fi precisa estar ativado nas configurações do seu dispositivo. </string>
     <string name="wifi_saved">Saved a new access point connection. </string>
-    <string name="wifi_settings">Configurar pontos de acesso</string>
-    <string name="enable_wifi">Enable Wifi functionality</string>
     <string name="wifi_disabled">Automação de Wi-Fi desativada, por favor configure através das configurações.</string>
     <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Ativar Notificações</string>

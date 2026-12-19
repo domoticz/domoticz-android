@@ -139,7 +139,6 @@
     <string name="beacon_minor">Minor (optional)</string>
     <string name="beacon_scan">Beacon</string>
     <string name="beacon_scan_desc">Scanning for beacons</string>
-    <string name="beacon_notifications">Enable notifications for entering and leaving a beacon region.</string>
     <string name="beacon_entering">"Entering %1$s"</string>
     <string name="beacon_leaving">Leaving  %1$s</string>
     <string name="beacon_entering_text">Entering one of the beacons</string>
@@ -320,7 +319,6 @@
     <string name="category_wear">Android Wear</string>
     <string name="category_auto">Android Auto</string>
     <string name="category_server">Сервер</string>
-    <string name="category_geofencing">Местоположение</string>
     <string name="category_info">Информация</string>
     <string name="category_advanced">Дополнительные опции</string>
     <string name="category_language">Язык</string>
@@ -375,7 +373,6 @@
     <string name="auto_custom_on">Включить автоматические уведомления Android</string>
     <string name="auto_custom_off">Включить автоматические уведомления Android</string>
     <!--        Geofencing settings -->
-    <string name="geofencing_configure">Настройки Geofencing</string>
     <!--        Theming settings -->
     <string name="config_theme">Установить тему</string>
     <string name="set_dark_theme">Переключить тему в темный режим</string>
@@ -391,26 +388,14 @@
     <!--        Preference screens      -->
     <string name="server_settings">Настройки подключения к серверу</string>
     <string name="server_force_fetch_config">Получить конфигурацию сервера</string>
-    <string name="nfc_settings">Настройка соединения NFC</string>
-    <string name="speech_settings">Настройка голосовых команд</string>
     <string name="title_activity_server_settings">Параметры сервера</string>
     <string name="multi_server">Multi-сервер</string>
     <string name="enable_nfc">Включить NFC</string>
-    <string name="enable_speech">Включение распознавания речи</string>
     <string name="export_settings">Экспортировать настройки</string>
     <string name="reset_settings">Сброс всех параметров приложения (Осторожно!)</string>
     <string name="import_settings">Импортировать настройки</string>
     <string name="multi_server_settings">Включить поддержку нескольких серверов</string>
-    <string name="nfc_enable_settings">Включение подключений NFC</string>
-    <string name="speech_enable_settings">Включение распознавания речи</string>
     <string name="server">Сервер</string>
-    <string name="qrcode_settings">Настройка кодов QR</string>
-    <string name="enable_qrcode">Включить QR коды</string>
-    <string name="qrcode_enable_settings">Включение функции QR-кодов</string>
-    <string name="bluetooth_settings">Настройка Bluetooth устройств</string>
-    <string name="enable_bluetooth">Enable Bluetooth functionality</string>
-    <string name="beacon_settings">Setup Beacons</string>
-    <string name="enable_beacon">Enable Beacon functionality</string>
     <string name="security_settings">Настройка безопасности</string>
     <string name="enable_security">Ввод отпечатков пальцев на старте</string>
     <string name="disable_security">Отключить ввод отпечатков пальцев на старте</string>
@@ -666,8 +651,6 @@
     <string name="wifi_exists">This access point already configured on Domoticz. </string>
     <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
     <string name="wifi_saved">Saved a new access point connection. </string>
-    <string name="wifi_settings">Setup access points</string>
-    <string name="enable_wifi">Enable Wifi functionality</string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
     <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>

@@ -54,7 +54,6 @@ public class QRCodeCaptureActivity extends AppCompatAssistActivity implements ZX
     @Override
     public void handleResult(Result rawResult) {
         // Do something with the result here
-        Log.v("SCANNER", rawResult.getText()); // Prints scan results
         Log.v("SCANNER", rawResult.getBarcodeFormat().toString()); // Prints the scan format (qrcode, pdf417 etc.)
         finishWithResult(UsefulBits.ByteArrayToHexString(rawResult.getText().getBytes()));
     }

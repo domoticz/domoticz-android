@@ -139,7 +139,6 @@
     <string name="beacon_minor">Minor (optional)</string>
     <string name="beacon_scan">Beacon</string>
     <string name="beacon_scan_desc">Letar efter Beacons</string>
-    <string name="beacon_notifications">Enable notifications for entering and leaving a beacon region.</string>
     <string name="beacon_entering">"Entering %1$s"</string>
     <string name="beacon_leaving">Leaving  %1$s</string>
     <string name="beacon_entering_text">Entering one of the beacons</string>
@@ -318,7 +317,6 @@
     <string name="category_wear">Android Wear</string>
     <string name="category_auto">Android Auto</string>
     <string name="category_server">Server</string>
-    <string name="category_geofencing">Geofencing</string>
     <string name="category_info">Information</string>
     <string name="category_advanced">Avancerat</string>
     <string name="category_language">Språk</string>
@@ -373,7 +371,6 @@
     <string name="auto_custom_on">Aktivera Android Auto meddelanden</string>
     <string name="auto_custom_off">Inaktivera Android Auto meddelanden</string>
     <!--        Geofencing settings -->
-    <string name="geofencing_configure">Konfigurera Geofencing</string>
     <!--        Theming settings -->
     <string name="config_theme">Sätt tema</string>
     <string name="set_dark_theme">Ändra till mörkt tema</string>
@@ -389,26 +386,14 @@
     <!--        Preference screens      -->
     <string name="server_settings">Inställningar för anslutning till servern</string>
     <string name="server_force_fetch_config">Hämta serverinställningar</string>
-    <string name="nfc_settings">Ställ in NFC-anslutningar</string>
-    <string name="speech_settings">Ställ in röstkommando</string>
     <string name="title_activity_server_settings">Serverinställningar</string>
     <string name="multi_server">Multiserver</string>
     <string name="enable_nfc">Aktivera NFC</string>
-    <string name="enable_speech">Aktivera röstigenkänning</string>
     <string name="export_settings">Exportera inställningar</string>
     <string name="reset_settings">Återställ alla appinställningar (varning!)</string>
     <string name="import_settings">Importera inställningar</string>
     <string name="multi_server_settings">Aktivera stöd för flera servrar</string>
-    <string name="nfc_enable_settings">Aktivera NFC-anslutningar</string>
-    <string name="speech_enable_settings">Aktivera röstigenkänning</string>
     <string name="server">Server</string>
-    <string name="qrcode_settings">Ställ in QR-koder</string>
-    <string name="enable_qrcode">Aktivera QR-koder</string>
-    <string name="qrcode_enable_settings">Aktivera QR-kodsfunktionen</string>
-    <string name="bluetooth_settings">Konfigurera Bluetooth-enheter</string>
-    <string name="enable_bluetooth">Aktivera Bluetooth-funktion</string>
-    <string name="beacon_settings">Ställ in Beacons</string>
-    <string name="enable_beacon">Aktivera Beacon funktionalitet</string>
     <string name="security_settings">Konfigurera säkerhet</string>
     <string name="enable_security">Aktivera fingeravtryckskydd vid start</string>
     <string name="disable_security">Inaktivera fingeravtryck skydd vid start</string>
@@ -664,8 +649,6 @@
     <string name="wifi_exists">This access point already configured on Domoticz. </string>
     <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
     <string name="wifi_saved">Saved a new access point connection. </string>
-    <string name="wifi_settings">Setup access points</string>
-    <string name="enable_wifi">Enable Wifi functionality</string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
     <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>

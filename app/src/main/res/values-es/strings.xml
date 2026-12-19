@@ -199,7 +199,6 @@
     <string name="beacon_minor">Minor (optional)</string>
     <string name="beacon_scan">Beacon</string>
     <string name="beacon_scan_desc">Scanning for beacons</string>
-    <string name="beacon_notifications">Enable notifications for entering and leaving a beacon region.</string>
     <string name="beacon_entering">"Entering %1$s"</string>
     <string name="beacon_leaving">Leaving  %1$s</string>
     <string name="beacon_entering_text">Entering one of the beacons</string>
@@ -378,7 +377,6 @@
     <string name="category_wear">Android Wear</string>
     <string name="category_auto">Android Auto</string>
     <string name="category_server">Servidor</string>
-    <string name="category_geofencing">Geocercas</string>
     <string name="category_info">Información</string>
     <string name="category_advanced">Avanzada</string>
     <string name="category_language">Idioma</string>
@@ -433,7 +431,6 @@
     <string name="auto_custom_on">Habilitar las Notificaciones de Android Auto</string>
     <string name="auto_custom_off">Desactivar las Notificaciones de Android Auto</string>
     <!--        Geofencing settings -->
-    <string name="geofencing_configure">Configurar geocercas</string>
     <!--        Theming settings -->
     <string name="config_theme">Cambiar tema</string>
     <string name="set_dark_theme">Cambiar tema a oscuro</string>
@@ -449,26 +446,14 @@
     <!--        Preference screens      -->
     <string name="server_settings">Ajustes de la conexión del servidor</string>
     <string name="server_force_fetch_config">Recuperar Configuración del servidor</string>
-    <string name="nfc_settings">Configurar conexiones NFC</string>
-    <string name="speech_settings">Configuración de Comandos de voz</string>
     <string name="title_activity_server_settings">Ajustes del Servidor</string>
     <string name="multi_server">Servidor múltiple</string>
     <string name="enable_nfc">Activar NFC</string>
-    <string name="enable_speech">Habilitar reconocimiento de voz</string>
     <string name="export_settings">Exportar ajustes</string>
     <string name="reset_settings">Restablecer todos los ajustes de la aplicación (¡¡CUIDADO!!)</string>
     <string name="import_settings">Importar ajustes</string>
     <string name="multi_server_settings">Habilitar la compatibilidad con servidores múltiples</string>
-    <string name="nfc_enable_settings">Habilitar las conexiones NFC</string>
-    <string name="speech_enable_settings">Habilitar reconocimiento de voz</string>
     <string name="server">Servidor</string>
-    <string name="qrcode_settings">Configuración de códigos QR</string>
-    <string name="enable_qrcode">Habilitar códigos QR</string>
-    <string name="qrcode_enable_settings">Habilitar la funcionalidad de Código QR</string>
-    <string name="bluetooth_settings">Configurar dispositivos Bluetooth</string>
-    <string name="enable_bluetooth">Habilitar la funcionalidad Bluetooth</string>
-    <string name="beacon_settings">Setup Beacons</string>
-    <string name="enable_beacon">Enable Beacon functionality</string>
     <string name="security_settings">Configuración de Seguridad</string>
     <string name="enable_security">Habilitar la protección por huella dactilar al inicio</string>
     <string name="disable_security">Desactivar la protección por huella dactilar en el inicio</string>
@@ -724,8 +709,6 @@
     <string name="wifi_exists">This access point already configured on Domoticz. </string>
     <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
     <string name="wifi_saved">Saved a new access point connection. </string>
-    <string name="wifi_settings">Setup access points</string>
-    <string name="enable_wifi">Enable Wifi functionality</string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
     <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>

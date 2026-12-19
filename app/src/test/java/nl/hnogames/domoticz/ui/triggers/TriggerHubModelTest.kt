@@ -59,21 +59,21 @@ class TriggerHubModelTest {
 
     @Test fun sectionsFollowOrderAndSkipEmptyKinds() {
         val rows = mapOf(TriggerKind.QR to listOf(row("a"), row("b")), TriggerKind.NFC to listOf(row("n")))
-        val items = TriggerHubSections.build(null, rows, { true }, 1, { _, _ -> null }, 0, allKinds)
+        val items = TriggerHubSections.build(null, rows, { it in rows.keys }, 1, { _, _ -> null }, 0, allKinds)
         assertEquals(listOf("h:NFC", "c:NFC:n:0", "h:QR", "c:QR:a:0", "c:QR:b:0"), items.map { it.key })
-        val filtered = TriggerHubSections.build(TriggerKind.QR, rows, { true }, 1, { _, _ -> null }, 0, allKinds)
+        val filtered = TriggerHubSections.build(TriggerKind.QR, rows, { it in rows.keys }, 1, { _, _ -> null }, 0, allKinds)
         assertEquals(listOf("h:QR", "c:QR:a:0", "c:QR:b:0"), filtered.map { it.key })
         assertEquals(2, (filtered[0] as HubItem.Header).count)
     }
 
     @Test fun unwiredKindsNeverShow() {
         val rows = mapOf(TriggerKind.NFC to listOf(row("n")), TriggerKind.QR to listOf(row("q")))
-        val items = TriggerHubSections.build(null, rows, { true }, 1, { _, _ -> null }, 0, setOf(TriggerKind.QR))
+        val items = TriggerHubSections.build(null, rows, { it in rows.keys }, 1, { _, _ -> null }, 0, setOf(TriggerKind.QR))
         assertEquals(listOf("h:QR", "c:QR:q:0"), items.map { it.key })
     }
 
     @Test fun duplicateIdsGetDistinctKeys() {
-        val items = TriggerHubSections.build(null, mapOf(TriggerKind.QR to listOf(row("x", 0), row("x", 1))), { true }, 1, { _, _ -> null }, 0)
+        val items = TriggerHubSections.build(null, mapOf(TriggerKind.QR to listOf(row("x", 0), row("x", 1))), { it == TriggerKind.QR }, 1, { _, _ -> null }, 0)
         assertEquals(listOf("h:QR", "c:QR:x:0", "c:QR:x:1"), items.map { it.key })
     }
 
@@ -85,14 +85,14 @@ class TriggerHubModelTest {
 
     @Test fun serverLabelOnlyWithMoreThanOneServer() {
         val rows = mapOf(TriggerKind.QR to listOf(row("q", server = "Home")))
-        assertNull((TriggerHubSections.build(null, rows, { true }, 1, { _, _ -> null }, 0)[1] as HubItem.Card).serverLabel)
-        assertEquals("Home", (TriggerHubSections.build(null, rows, { true }, 2, { _, _ -> null }, 0)[1] as HubItem.Card).serverLabel)
+        assertNull((TriggerHubSections.build(null, rows, { it in rows.keys }, 1, { _, _ -> null }, 0)[1] as HubItem.Card).serverLabel)
+        assertEquals("Home", (TriggerHubSections.build(null, rows, { it in rows.keys }, 2, { _, _ -> null }, 0)[1] as HubItem.Card).serverLabel)
     }
 
     @Test fun lastRunComesFromTheLogByKindAndId() {
         val run = TriggerLastRun(1_000, TriggerEvent.FIRE, TriggerOutcome.SENT)
         val items = TriggerHubSections.build(
-            null, mapOf(TriggerKind.QR to listOf(row("q"), row("z"))), { true }, 1,
+            null, mapOf(TriggerKind.QR to listOf(row("q"), row("z"))), { it == TriggerKind.QR }, 1,
             { k, id -> if (k == TriggerKind.QR && id == "q") run else null }, 1_000,
         )
         assertEquals(TriggerRowUi.Age.JUST_NOW, (items[1] as HubItem.Card).status?.age)
@@ -110,7 +110,7 @@ class TriggerHubModelTest {
         val none = emptyList<HubItem>()
         assertEquals(HubEmpty.All, TriggerHubSections.emptyState(none, null))
         assertEquals(HubEmpty.Filtered(TriggerKind.QR), TriggerHubSections.emptyState(none, TriggerKind.QR))
-        val items = TriggerHubSections.build(null, mapOf(TriggerKind.QR to listOf(row("q"))), { true }, 1, { _, _ -> null }, 0)
+        val items = TriggerHubSections.build(null, mapOf(TriggerKind.QR to listOf(row("q"))), { it == TriggerKind.QR }, 1, { _, _ -> null }, 0)
         assertEquals(HubEmpty.None, TriggerHubSections.emptyState(items, null))
     }
 
@@ -128,18 +128,48 @@ class TriggerHubModelTest {
 
     @Test fun theVoiceHelpRowSitsBetweenTheVoiceHeaderAndItsCards() {
         val rows = mapOf(TriggerKind.QR to listOf(row("q")), TriggerKind.SPEECH to listOf(row("lights on"), row("good night")))
-        val items = TriggerHubSections.build(null, rows, { true }, 1, { _, _ -> null }, 0, allKinds)
+        val items = TriggerHubSections.build(null, rows, { it in rows.keys }, 1, { _, _ -> null }, 0, allKinds)
         assertEquals(listOf("h:QR", "c:QR:q:0", "h:SPEECH", "s:VOICE_HELP", "c:SPEECH:lights on:0", "c:SPEECH:good night:0"), items.map { it.key })
         assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[3])
-        val filtered = TriggerHubSections.build(TriggerKind.SPEECH, rows, { true }, 1, { _, _ -> null }, 0, allKinds)
+        val filtered = TriggerHubSections.build(TriggerKind.SPEECH, rows, { it in rows.keys }, 1, { _, _ -> null }, 0, allKinds)
         assertEquals(listOf("h:SPEECH", "s:VOICE_HELP", "c:SPEECH:lights on:0", "c:SPEECH:good night:0"), filtered.map { it.key })
     }
 
     @Test fun noVoiceRowsMeansNoSettingRowAndTheCardsDecideTheEmptyState() {
-        val none = TriggerHubSections.build(TriggerKind.SPEECH, mapOf(TriggerKind.QR to listOf(row("q"))), { true }, 1, { _, _ -> null }, 0, allKinds)
+        val none = TriggerHubSections.build(TriggerKind.SPEECH, mapOf(TriggerKind.QR to listOf(row("q"))), { false }, 1, { _, _ -> null }, 0, allKinds)
         assertTrue(none.isEmpty())
-        val items = TriggerHubSections.build(null, mapOf(TriggerKind.QR to listOf(row("q"))), { true }, 1, { _, _ -> null }, 0, allKinds)
+        val items = TriggerHubSections.build(null, mapOf(TriggerKind.QR to listOf(row("q"))), { it == TriggerKind.QR }, 1, { _, _ -> null }, 0, allKinds)
         assertTrue(items.none { it is HubItem.Setting })
+    }
+
+    @Test fun aKindThatIsOnWithNoRowsKeepsItsHeaderButHasNoCards() {
+        val items = TriggerHubSections.build(null, emptyMap(), { it == TriggerKind.QR }, 1, { _, _ -> null }, 0, allKinds)
+        assertEquals(listOf("h:QR"), items.map { it.key })
+        assertEquals(HubItem.Header(TriggerKind.QR, 0, true), items[0])
+        assertTrue(items.none { it is HubItem.Card })
+    }
+
+    @Test fun aKindThatIsOffWithNoRowsShowsNothing() {
+        assertTrue(TriggerHubSections.build(null, emptyMap(), { false }, 1, { _, _ -> null }, 0, allKinds).isEmpty())
+    }
+
+    @Test fun voiceOnWithNoRowsShowsHeaderAndHelpRow() {
+        val items = TriggerHubSections.build(null, emptyMap(), { it == TriggerKind.SPEECH }, 1, { _, _ -> null }, 0, allKinds)
+        assertEquals(listOf("h:SPEECH", "s:VOICE_HELP"), items.map { it.key })
+        assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[1])
+    }
+
+    @Test fun aFilteredKindThatIsOnWithNoRowsShowsItsHeader() {
+        val items = TriggerHubSections.build(TriggerKind.BEACON, mapOf(TriggerKind.QR to listOf(row("q"))), { true }, 1, { _, _ -> null }, 0, allKinds)
+        assertEquals(listOf("h:BEACON"), items.map { it.key })
+        val off = TriggerHubSections.build(TriggerKind.BEACON, emptyMap(), { false }, 1, { _, _ -> null }, 0, allKinds)
+        assertTrue(off.isEmpty())
+    }
+
+    @Test fun aHeaderOnlyListIsNotEmpty() {
+        val items = TriggerHubSections.build(null, emptyMap(), { it == TriggerKind.WIFI }, 1, { _, _ -> null }, 0, allKinds)
+        assertEquals(HubEmpty.None, TriggerHubSections.emptyState(items, null))
+        assertEquals(HubEmpty.None, TriggerHubSections.emptyState(items, TriggerKind.WIFI))
     }
 
     @Test fun aSettingRowIsNotACardForTheEmptyState() {

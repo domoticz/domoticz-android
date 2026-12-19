@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:customPreference="http://schemas.android.com/apk/res-auto"
     android:key="settingsscreen">
 
     <PreferenceCategory
@@ -150,106 +149,12 @@
 
     <PreferenceCategory
         android:icon="@drawable/my_location_24px"
-        android:key="geofencing_category"
-        android:title="@string/category_geofencing">
+        android:key="triggers_category"
+        android:title="@string/triggers_title">
         <Preference
-            android:key="geo_settings"
-            android:title="@string/geofencing_configure" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:icon="@drawable/nfc_24px"
-        android:key="nfc_category"
-        android:title="@string/category_nfc">
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="enableNFC"
-            android:summaryOff="@string/nfc_enable_settings"
-            android:summaryOn="@string/nfc_enable_settings"
-            android:title="@string/enable_nfc" />
-        <Preference
-            android:dependency="enableNFC"
-            android:key="nfc_settings"
-            android:title="@string/nfc_settings" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:icon="@drawable/mic_none_24px"
-        android:key="speech_category"
-        android:title="@string/category_Speech">
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="enableSpeech"
-            android:summaryOff="@string/speech_enable_settings"
-            android:summaryOn="@string/speech_enable_settings"
-            android:title="@string/enable_speech" />
-        <Preference
-            android:dependency="enableSpeech"
-            android:key="speech_settings"
-            android:title="@string/speech_settings" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:icon="@drawable/qr_code_scanner_24px"
-        android:key="qrcode_category"
-        android:title="@string/category_QRCode">
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="enableQRCode"
-            android:summaryOff="@string/qrcode_enable_settings"
-            android:summaryOn="@string/qrcode_enable_settings"
-            android:title="@string/enable_qrcode" />
-        <Preference
-            android:dependency="enableQRCode"
-            android:key="qrcode_settings"
-            android:title="@string/qrcode_settings" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:icon="@drawable/network_wifi_24px"
-        android:key="wifi_category"
-        android:title="@string/category_wifi">
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="enableWifi"
-            android:title="@string/enable_wifi" />
-        <Preference
-            android:dependency="enableWifi"
-            android:key="wifi_settings"
-            android:title="@string/wifi_settings" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:icon="@drawable/bluetooth_24px"
-        android:key="bluetooth_category"
-        android:title="@string/category_bluetooth">
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="enableBluetooth"
-            android:title="@string/enable_bluetooth" />
-        <Preference
-            android:dependency="enableBluetooth"
-            android:key="bluetooth_settings"
-            android:title="@string/bluetooth_settings" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:icon="@drawable/wifi_tethering_24px"
-        android:key="beacon_category"
-        android:title="@string/beacon">
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="enableBeacon"
-            android:title="@string/enable_beacon" />
-        <SwitchPreference
-            android:defaultValue="false"
-            android:dependency="enableBeacon"
-            android:key="beacon_notifications_enabled"
-            android:title="@string/beacon_notifications" />
-        <Preference
-            android:dependency="enableBeacon"
-            android:key="beacon_settings"
-            android:title="@string/beacon_settings" />
+            android:key="triggers_settings"
+            android:summary="@string/triggers_settings_summary"
+            android:title="@string/triggers_title" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -312,8 +217,7 @@
             android:entryValues="@array/empty_array"
             android:key="wearItems"
             android:summary="@string/custom_wear_select_desc"
-            android:title="@string/custom_wear_select"
-            customPreference:selectAllValuesByDefault="true" />
+            android:title="@string/custom_wear_select" />
     </PreferenceCategory>
 
     <PreferenceCategory

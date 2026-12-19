@@ -945,7 +945,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     if (mSharedPrefs.isQRCodeEnabled()) {
                         ArrayList<QRCodeInfo> qrList = mSharedPrefs.getQRCodeList();
                         QRCodeInfo foundQRCode = null;
-                        Log.i(TAG, "QR Code ID Found: " + QR_ID);
+                        Log.i(TAG, "QR code found");
 
                         if (qrList != null && qrList.size() > 0) {
                             List<String> qrIds = new ArrayList<>();

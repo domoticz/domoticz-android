@@ -54,12 +54,6 @@ import nl.hnogames.domoticz.SettingsActivity;
 import nl.hnogames.domoticz.UserVariablesActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
-import nl.hnogames.domoticz.permissions.Feature;
-import nl.hnogames.domoticz.permissions.PermissionGate;
-import nl.hnogames.domoticz.permissions.PermissionManager;
-import nl.hnogames.domoticz.triggers.TriggerFeatureSwitch;
-import nl.hnogames.domoticz.triggers.TriggerKind;
-import nl.hnogames.domoticz.triggers.TriggerSwitchRules;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper;
@@ -81,7 +75,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
     private SharedPrefUtil mSharedPrefs;
     private Context mContext;
     private ConfigInfo mConfigInfo;
-    private PermissionManager permissionManager;
     private String filter;
     private SearchView searchViewAction;
 
@@ -136,7 +129,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         // Load the preferences from an XML resource
         setHasOptionsMenu(true);
         addPreferencesFromResource(R.xml.preferences);
-        permissionManager = PermissionManager.forFragment(this, this::onPermissionResult);
 
         mContext = getActivity();
         mSharedPrefs = new SharedPrefUtil(mContext);
@@ -199,19 +191,13 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         PreferenceCategory sorting_category = findPreference("sorting_category");
         PreferenceCategory notifications_category = findPreference("notifications_category");
         PreferenceCategory server_category = findPreference("server_category");
-        PreferenceCategory geofencing_category = findPreference("geofencing_category");
-        PreferenceCategory nfc_category = findPreference("nfc_category");
-        PreferenceCategory qrcode_category = findPreference("qrcode_category");
-        PreferenceCategory wifi_category = findPreference("wifi_category");
-        PreferenceCategory bluetooth_category = findPreference("bluetooth_category");
-        PreferenceCategory beacon_category = findPreference("beacon_category");
+        PreferenceCategory triggers_category = findPreference("triggers_category");
         PreferenceCategory security_category = findPreference("security_category");
         PreferenceCategory language_category = findPreference("language_category");
         PreferenceCategory theme_category = findPreference("theme_category");
         PreferenceCategory wear_category = findPreference("wear_category");
         PreferenceCategory advanced_category = findPreference("advanced_category");
         PreferenceCategory about_category = findPreference("about_category");
-        PreferenceCategory speech_category = findPreference("speech_category");
 
         // Generic settings
         ListPreference startup_screen = findPreference("startup_nav");
@@ -241,33 +227,8 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         Preference ServerSettings = findPreference("server_settings");
         Preference fetchServerConfig = findPreference("server_force_fetch_config");
 
-        // Geofence settings
-        Preference GeoSettings = findPreference("geo_settings");
-
-        // NFC settings
-        SwitchPreference EnableNFCPreference = findPreference("enableNFC");
-        Preference NFCPreference = findPreference("nfc_settings");
-
-        // Speech settings
-        SwitchPreference EnableSpeechPreference = findPreference("enableSpeech");
-        Preference SpeechPreference = findPreference("speech_settings");
-
-        // QR Code settings
-        SwitchPreference EnableQRCodePreference = findPreference("enableQRCode");
-        Preference QRCodePreference = findPreference("qrcode_settings");
-
-        // Wifi settings
-        SwitchPreference EnableWifiPreference = findPreference("enableWifi");
-        Preference WifiPreference = findPreference("wifi_settings");
-
-        // Bluetooth settings
-        Preference BluetoothPreference = findPreference("bluetooth_settings");
-        SwitchPreference EnableBluetoothPreference = findPreference("enableBluetooth");
-
-        // Beacon settings
-        SwitchPreference EnableBeaconPreference = findPreference("enableBeacon");
-        SwitchPreference EnableBeaconNotificationsPreference = findPreference("beacon_notifications_enabled");
-        Preference BeaconPreference = findPreference("beacon_settings");
+        // Triggers
+        Preference TriggersPreference = findPreference("triggers_settings");
 
         // Security settings
         Preference FingerPrintSettingsPreference = findPreference("SecuritySettings");
@@ -350,40 +311,9 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         fetchServerConfig.setVisible(UsefulBits.isEmpty(filter) || fetchServerConfig.getTitle().toString().toLowerCase().contains(filter) || (fetchServerConfig.getSummary() != null && fetchServerConfig.getSummary().toString().toLowerCase().contains(filter)));
         server_category.setVisible(MultiServerPreference.isVisible() || ServerSettings.isVisible() || fetchServerConfig.isVisible());
 
-        // Geofence settings
-        GeoSettings.setVisible(UsefulBits.isEmpty(filter) || GeoSettings.getTitle().toString().toLowerCase().contains(filter) || (GeoSettings.getSummary() != null && GeoSettings.getSummary().toString().toLowerCase().contains(filter)));
-        geofencing_category.setVisible(GeoSettings.isVisible());
-
-        // NFC settings
-        EnableNFCPreference.setVisible(UsefulBits.isEmpty(filter) || EnableNFCPreference.getTitle().toString().toLowerCase().contains(filter) || (EnableNFCPreference.getSummary() != null && EnableNFCPreference.getSummary().toString().toLowerCase().contains(filter)));
-        NFCPreference.setVisible(UsefulBits.isEmpty(filter) || NFCPreference.getTitle().toString().toLowerCase().contains(filter) || (NFCPreference.getSummary() != null && NFCPreference.getSummary().toString().toLowerCase().contains(filter)));
-        nfc_category.setVisible(EnableNFCPreference.isVisible() || NFCPreference.isVisible());
-
-        // Speech settings
-        EnableSpeechPreference.setVisible(UsefulBits.isEmpty(filter) || EnableSpeechPreference.getTitle().toString().toLowerCase().contains(filter) || (EnableSpeechPreference.getSummary() != null && EnableSpeechPreference.getSummary().toString().toLowerCase().contains(filter)));
-        SpeechPreference.setVisible(UsefulBits.isEmpty(filter) || SpeechPreference.getTitle().toString().toLowerCase().contains(filter) || (SpeechPreference.getSummary() != null && SpeechPreference.getSummary().toString().toLowerCase().contains(filter)));
-        speech_category.setVisible(EnableSpeechPreference.isVisible() || SpeechPreference.isVisible());
-
-        // QR Code settings
-        EnableQRCodePreference.setVisible(UsefulBits.isEmpty(filter) || EnableQRCodePreference.getTitle().toString().toLowerCase().contains(filter) || (EnableQRCodePreference.getSummary() != null && EnableQRCodePreference.getSummary().toString().toLowerCase().contains(filter)));
-        QRCodePreference.setVisible(UsefulBits.isEmpty(filter) || QRCodePreference.getTitle().toString().toLowerCase().contains(filter) || (QRCodePreference.getSummary() != null && QRCodePreference.getSummary().toString().toLowerCase().contains(filter)));
-        qrcode_category.setVisible(EnableQRCodePreference.isVisible() || QRCodePreference.isVisible());
-
-        // Wifi settings
-        EnableWifiPreference.setVisible(UsefulBits.isEmpty(filter) || EnableWifiPreference.getTitle().toString().toLowerCase().contains(filter) || (EnableWifiPreference.getSummary() != null && EnableWifiPreference.getSummary().toString().toLowerCase().contains(filter)));
-        WifiPreference.setVisible(UsefulBits.isEmpty(filter) || WifiPreference.getTitle().toString().toLowerCase().contains(filter) || (WifiPreference.getSummary() != null && WifiPreference.getSummary().toString().toLowerCase().contains(filter)));
-        wifi_category.setVisible(EnableWifiPreference.isVisible() || WifiPreference.isVisible());
-
-        // Bluetooth settings
-        BluetoothPreference.setVisible(UsefulBits.isEmpty(filter) || BluetoothPreference.getTitle().toString().toLowerCase().contains(filter) || (BluetoothPreference.getSummary() != null && BluetoothPreference.getSummary().toString().toLowerCase().contains(filter)));
-        EnableBluetoothPreference.setVisible(UsefulBits.isEmpty(filter) || EnableBluetoothPreference.getTitle().toString().toLowerCase().contains(filter) || (EnableBluetoothPreference.getSummary() != null && EnableBluetoothPreference.getSummary().toString().toLowerCase().contains(filter)));
-        bluetooth_category.setVisible(BluetoothPreference.isVisible() || EnableBluetoothPreference.isVisible());
-
-        // Beacon settings
-        EnableBeaconPreference.setVisible(UsefulBits.isEmpty(filter) || EnableBeaconPreference.getTitle().toString().toLowerCase().contains(filter) || (EnableBeaconPreference.getSummary() != null && EnableBeaconPreference.getSummary().toString().toLowerCase().contains(filter)));
-        EnableBeaconNotificationsPreference.setVisible(UsefulBits.isEmpty(filter) || EnableBeaconNotificationsPreference.getTitle().toString().toLowerCase().contains(filter) || (EnableBeaconNotificationsPreference.getSummary() != null && EnableBeaconNotificationsPreference.getSummary().toString().toLowerCase().contains(filter)));
-        BeaconPreference.setVisible(UsefulBits.isEmpty(filter) || BeaconPreference.getTitle().toString().toLowerCase().contains(filter) || (BeaconPreference.getSummary() != null && BeaconPreference.getSummary().toString().toLowerCase().contains(filter)));
-        beacon_category.setVisible(EnableBeaconPreference.isVisible() || EnableBeaconNotificationsPreference.isVisible() || BeaconPreference.isVisible());
+        // Triggers
+        TriggersPreference.setVisible(UsefulBits.isEmpty(filter) || TriggersPreference.getTitle().toString().toLowerCase().contains(filter) || (TriggersPreference.getSummary() != null && TriggersPreference.getSummary().toString().toLowerCase().contains(filter)));
+        triggers_category.setVisible(TriggersPreference.isVisible());
 
         // Security settings
         FingerPrintSettingsPreference.setVisible(UsefulBits.isEmpty(filter) || FingerPrintSettingsPreference.getTitle().toString().toLowerCase().contains(filter) || (FingerPrintSettingsPreference.getSummary() != null && FingerPrintSettingsPreference.getSummary().toString().toLowerCase().contains(filter)));
@@ -569,59 +499,14 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 return true;
             });
 
-        if (GeoSettings != null)
-            GeoSettings.setOnPreferenceClickListener(preference -> {
+        if (TriggersPreference != null)
+            TriggersPreference.setOnPreferenceClickListener(preference -> {
                 if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.geofence));
+                    showPremiumSnackbar(getString(R.string.triggers_title));
                     return false;
-                } else {
-                    startActivity(TriggersActivity.intent(mContext, TriggerKind.GEOFENCE));
-                    return true;
                 }
-            });
-
-        if (EnableNFCPreference != null)
-            EnableNFCPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                return checkTriggerSwitch(TriggerKind.NFC, R.string.category_nfc, (boolean) newValue);
-            });
-
-        if (EnableBluetoothPreference != null)
-            EnableBluetoothPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                return checkTriggerSwitch(TriggerKind.BLUETOOTH, R.string.category_bluetooth, (boolean) newValue);
-            });
-
-        if (EnableWifiPreference != null)
-            EnableWifiPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                // Without the permission the switch is turned on once it is granted (see onPermissionResult)
-                if (!checkTriggerSwitch(TriggerKind.WIFI, R.string.category_wifi, (boolean) newValue))
-                    return false;
-                TriggerFeatureSwitch.applyWifi(mContext, (boolean) newValue);
+                startActivity(TriggersActivity.intent(mContext));
                 return true;
-            });
-
-        if (EnableBeaconPreference != null)
-            EnableBeaconPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!checkTriggerSwitch(TriggerKind.BEACON, R.string.beacon, (boolean) newValue))
-                    return false;
-                TriggerFeatureSwitch.applyBeacon((boolean) newValue);
-                return true;
-            });
-
-        if (EnableBeaconNotificationsPreference != null)
-            EnableBeaconNotificationsPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if ((boolean) newValue)
-                    permissionManager.request(Feature.NOTIFICATIONS);
-                return true;
-            });
-
-        if (EnableQRCodePreference != null)
-            EnableQRCodePreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                return checkTriggerSwitch(TriggerKind.QR, R.string.category_QRCode, (boolean) newValue);
-            });
-
-        if (EnableSpeechPreference != null)
-            EnableSpeechPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                return checkTriggerSwitch(TriggerKind.SPEECH, R.string.category_Speech, (boolean) newValue);
             });
 
         if (EnableTalkBackPreference != null)
@@ -631,78 +516,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     return false;
                 }
                 return true;
-            });
-
-        if (NFCPreference != null)
-            NFCPreference.setOnPreferenceClickListener(preference -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_nfc));
-                    return false;
-                } else {
-                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.NFC);
-                    startActivity(intent);
-                    return true;
-                }
-            });
-
-        if (QRCodePreference != null)
-            QRCodePreference.setOnPreferenceClickListener(preference -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_QRCode));
-                    return false;
-                } else {
-                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.QR);
-                    startActivity(intent);
-                    return true;
-                }
-            });
-
-        if (WifiPreference != null)
-            WifiPreference.setOnPreferenceClickListener(preference -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_wifi));
-                    return false;
-                } else {
-                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.WIFI);
-                    startActivity(intent);
-                    return true;
-                }
-            });
-
-        if (BluetoothPreference != null)
-            BluetoothPreference.setOnPreferenceClickListener(preference -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_bluetooth));
-                    return false;
-                } else {
-                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.BLUETOOTH);
-                    startActivity(intent);
-                    return true;
-                }
-            });
-
-        if (BeaconPreference != null)
-            BeaconPreference.setOnPreferenceClickListener(preference -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.beacon));
-                    return false;
-                } else {
-                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.BEACON);
-                    startActivity(intent);
-                    return true;
-                }
-            });
-
-        if (SpeechPreference != null)
-            SpeechPreference.setOnPreferenceClickListener(preference -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_Speech));
-                    return false;
-                } else {
-                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.SPEECH);
-                    startActivity(intent);
-                    return true;
-                }
             });
 
         if (WearPreference != null)
@@ -823,50 +636,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 }
                 return false;
             });
-    }
-
-    /**
-     * Premium, hardware and permission checks of the switch of a trigger kind (rules in {@link TriggerSwitchRules}).
-     * Shows what is wrong, starts the permission flow when needed and returns true only when the change may go through.
-     */
-    private boolean checkTriggerSwitch(TriggerKind kind, int premiumLabel, boolean turningOn) {
-        Feature feature = TriggerSwitchRules.featureOf(kind);
-        TriggerSwitchRules.Verdict verdict = TriggerSwitchRules.verdict(kind, EntitlementRepository.isPremium(), turningOn,
-                feature == null || PermissionGate.isUsable(mContext, feature),
-                kind != TriggerKind.NFC || TriggerFeatureSwitch.isNfcSupported(mContext));
-        switch (verdict) {
-            case PREMIUM_REQUIRED:
-                showPremiumSnackbar(getString(premiumLabel));
-                return false;
-            case NFC_UNSUPPORTED:
-                showSnackbar(mContext.getString(R.string.nfc_not_supported));
-                return false;
-            case NEEDS_PERMISSION:
-                if (kind == TriggerKind.BEACON)
-                    permissionManager.request(feature, false);
-                else
-                    permissionManager.request(feature);
-                return false;
-            default:
-                return true;
-        }
-    }
-
-    /** Result of the permission flow started from a switch: the switch is turned on only when granted. */
-    private void onPermissionResult(Feature feature, boolean granted) {
-        String key = TriggerSwitchRules.prefKeyOf(feature);
-        if (key == null)
-            return;
-        SwitchPreference pref = findPreference(key);
-        if (!granted) {
-            if (pref != null)
-                pref.setChecked(false);
-            showSnackbar(getString(PermissionGate.spec(feature).getIfDenied()));
-            return;
-        }
-        if (pref != null)
-            pref.setChecked(true);
-        TriggerFeatureSwitch.onPermissionGranted(mContext, feature);
     }
 
     private void GetVersion() {

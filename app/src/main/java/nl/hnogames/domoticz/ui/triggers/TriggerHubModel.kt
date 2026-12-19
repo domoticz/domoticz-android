@@ -96,8 +96,9 @@ object TriggerHubSections {
         if (!d.hasDevice) DeviceLine.ChooseDevice else DeviceLine.Device(d.deviceIdx, d.deviceName, d.value?.takeIf { it.isNotEmpty() })
 
     /**
-     * A section for each kind that [filter] lets through and that has at least one row, in display order: the header, the kind's
-     * [HubSetting] rows, then its cards.
+     * A section for each kind that [filter] lets through and that has at least one row or whose master switch is on, in display
+     * order: the header, the kind's [HubSetting] rows, then its cards. A kind that is on with no rows keeps its header and settings
+     * (and no cards), so its master switch can still be turned off; a kind that is off with no rows is hidden.
      * [lastRun] looks up the stored last run by kind and entry id.
      */
     fun build(
@@ -113,8 +114,8 @@ object TriggerHubSections {
         for (kind in TriggerHubKinds.kinds(wired)) {
             if (filter != null && filter != kind) continue
             val list = rows[kind].orEmpty()
-            if (list.isEmpty()) continue
             val on = masterOn(kind)
+            if (list.isEmpty() && !on) continue
             out.add(HubItem.Header(kind, list.size, on))
             for (setting in HubSetting.values()) if (setting.kind == kind) out.add(HubItem.Setting(setting))
             for (row in list) {
@@ -131,7 +132,7 @@ object TriggerHubSections {
     }
 
     fun emptyState(items: List<HubItem>, filter: TriggerKind?): HubEmpty = when {
-        items.any { it is HubItem.Card } -> HubEmpty.None
+        items.any { it is HubItem.Card || it is HubItem.Header } -> HubEmpty.None
         filter != null -> HubEmpty.Filtered(filter)
         else -> HubEmpty.All
     }

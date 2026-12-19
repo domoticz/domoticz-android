@@ -139,7 +139,6 @@
     <string name="beacon_minor">Minor (optional)</string>
     <string name="beacon_scan">Beacon</string>
     <string name="beacon_scan_desc">Scanning for beacons</string>
-    <string name="beacon_notifications">Enable notifications for entering and leaving a beacon region.</string>
     <string name="beacon_entering">"Entering %1$s"</string>
     <string name="beacon_leaving">Leaving  %1$s</string>
     <string name="beacon_entering_text">Entering one of the beacons</string>
@@ -318,7 +317,6 @@
     <string name="category_wear">Android Wear</string>
     <string name="category_auto">Android Auto</string>
     <string name="category_server">Szerver</string>
-    <string name="category_geofencing">Geofencing</string>
     <string name="category_info">Információ</string>
     <string name="category_advanced">Haladó beállítások</string>
     <string name="category_language">Nyelv</string>
@@ -373,7 +371,6 @@
     <string name="auto_custom_on">Android Auto értesítések engedélyezése</string>
     <string name="auto_custom_off">Android Auto értesítések letiltása</string>
     <!--        Geofencing settings -->
-    <string name="geofencing_configure">Geofencing beállítása</string>
     <!--        Theming settings -->
     <string name="config_theme">Téma beállítás</string>
     <string name="set_dark_theme">Sötét témára váltás</string>
@@ -389,26 +386,14 @@
     <!--        Preference screens      -->
     <string name="server_settings">Szerver kapcsolat beállításai</string>
     <string name="server_force_fetch_config">Kiszolgáló konfiguráció letöltése</string>
-    <string name="nfc_settings">NFC kapcsolatok beállítása</string>
-    <string name="speech_settings">Hangutasítások beállítása</string>
     <string name="title_activity_server_settings">Szerver beállítások</string>
     <string name="multi_server">Több szerver</string>
     <string name="enable_nfc">NFC engedélyezése</string>
-    <string name="enable_speech">Beszédfelismerés engedélyezése</string>
     <string name="export_settings">Beállítások exportálása</string>
     <string name="reset_settings">Minden beállítás törlése (VIGYÁZZ!!)</string>
     <string name="import_settings">Beállítások importálása</string>
     <string name="multi_server_settings">Több szerver támogatásának engedélyezése</string>
-    <string name="nfc_enable_settings">NFC kapcsolatok beállítása</string>
-    <string name="speech_enable_settings">Beszédfelismerés engedélyezése</string>
     <string name="server">Szerver</string>
-    <string name="qrcode_settings">QR kód beállítása</string>
-    <string name="enable_qrcode">QR kód engedélyezése</string>
-    <string name="qrcode_enable_settings">QR kód funkció engedélyezése</string>
-    <string name="bluetooth_settings">Bluetooth eszközök beállítása</string>
-    <string name="enable_bluetooth">Bluetooth engedélyezése</string>
-    <string name="beacon_settings">Beacons beállítása</string>
-    <string name="enable_beacon">Beacons funkció engedélyezése</string>
     <string name="security_settings">Biztonság beállítása</string>
     <string name="enable_security">Ujjlenyomat kérése programindításkor</string>
     <string name="disable_security">Ne kérjen ujjlenyomatot a program indításkor</string>
@@ -664,8 +649,6 @@
     <string name="wifi_exists">This access point already configured on Domoticz. </string>
     <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
     <string name="wifi_saved">Saved a new access point connection. </string>
-    <string name="wifi_settings">Setup access points</string>
-    <string name="enable_wifi">Enable Wifi functionality</string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
     <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>
