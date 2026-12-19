@@ -45,8 +45,10 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticz.triggers.TriggerJson;
 import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.triggers.ServerScoped;
 import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
+import nl.hnogames.domoticz.triggers.TriggerStamp;
 import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
@@ -1032,10 +1034,23 @@ public class SharedPrefUtil {
         editor.putBoolean(PREF_SPEECH_ENABLED, speechEnabled).apply();
     }
 
+    /**
+     * A trigger saved from a settings screen belongs to the server that is active now: entries without a server stamp
+     * get it here (entries that already name a server keep it). Reads the stored server JSON only, like the
+     * migration, because ServerUtil's constructor writes.
+     */
+    private void stampNewTriggers(List<? extends ServerScoped> items) {
+        if (items == null)
+            return;
+        TriggerStamp.stampUnstamped(new ArrayList<ServerScoped>(items), TriggerMigration.activeServerFromPrefs(
+                prefs.getString("active_server", null), prefs.getString("remote_servers", null)));
+    }
+
     // Trigger lists live under their original keys; parsing and saving is done by TriggerStore (tolerant,
     // never writes on read). A missing key still reads as null, as callers expect; unreadable data reads as empty.
 
     public void saveNFCList(List<NFCInfo> list) {
+        stampNewTriggers(list);
         triggerStore.save(TriggerKind.NFC, list);
     }
 
@@ -1044,6 +1059,7 @@ public class SharedPrefUtil {
     }
 
     public void saveWifiList(List<WifiInfo> list) {
+        stampNewTriggers(list);
         triggerStore.save(TriggerKind.WIFI, list);
     }
 
@@ -1061,6 +1077,7 @@ public class SharedPrefUtil {
     }
 
     public void saveBluetoothList(List<BluetoothInfo> list) {
+        stampNewTriggers(list);
         triggerStore.save(TriggerKind.BLUETOOTH, list);
     }
 
@@ -1069,6 +1086,7 @@ public class SharedPrefUtil {
     }
 
     public void saveBeaconList(List<BeaconInfo> list) {
+        stampNewTriggers(list);
         triggerStore.save(TriggerKind.BEACON, list);
     }
 
@@ -1077,6 +1095,7 @@ public class SharedPrefUtil {
     }
 
     public void saveQRCodeList(List<QRCodeInfo> list) {
+        stampNewTriggers(list);
         triggerStore.save(TriggerKind.QR, list);
     }
 
@@ -1085,6 +1104,7 @@ public class SharedPrefUtil {
     }
 
     public void saveSpeechList(List<SpeechInfo> list) {
+        stampNewTriggers(list);
         triggerStore.save(TriggerKind.SPEECH, list);
     }
 
@@ -1093,6 +1113,7 @@ public class SharedPrefUtil {
     }
 
     public void saveLocations(List<LocationInfo> locations) {
+        stampNewTriggers(locations);
         triggerStore.save(TriggerKind.GEOFENCE, locations);
     }
 

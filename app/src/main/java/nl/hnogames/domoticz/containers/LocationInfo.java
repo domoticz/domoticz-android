@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.containers;
 
+import nl.hnogames.domoticz.triggers.ServerScoped;
 import android.location.Address;
 
 import com.google.android.gms.location.Geofence;
@@ -8,7 +9,7 @@ import com.google.android.gms.maps.model.LatLng;
 
 import nl.hnogames.domoticz.utils.UsefulBits;
 
-public class LocationInfo {
+public class LocationInfo implements ServerScoped {
     private String name;
     private LatLng latLng;
     private int id = 0;
@@ -153,18 +154,22 @@ public class LocationInfo {
         this.switchName = switchName;
     }
 
+    @Override
     public String getServerId() {
         return serverId;
     }
 
+    @Override
     public void setServerId(String serverId) {
         this.serverId = serverId;
     }
 
+    @Override
     public String getServerName() {
         return serverName;
     }
 
+    @Override
     public void setServerName(String serverName) {
         this.serverName = serverName;
     }

@@ -1,7 +1,9 @@
 
 package nl.hnogames.domoticz.containers;
 
-public class WifiInfo {
+import nl.hnogames.domoticz.triggers.ServerScoped;
+
+public class WifiInfo implements ServerScoped {
 
     private boolean enabled = false;
     private String ssid;
@@ -80,18 +82,22 @@ public class WifiInfo {
         this.switchName = switchName;
     }
 
+    @Override
     public String getServerId() {
         return serverId;
     }
 
+    @Override
     public void setServerId(String serverId) {
         this.serverId = serverId;
     }
 
+    @Override
     public String getServerName() {
         return serverName;
     }
 
+    @Override
     public void setServerName(String serverName) {
         this.serverName = serverName;
     }
