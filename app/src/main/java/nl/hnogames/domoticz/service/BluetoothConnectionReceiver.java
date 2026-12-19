@@ -20,9 +20,11 @@ import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.WidgetUtils;
-import nl.hnogames.domoticz.widgets.WidgetDeadline;
 
 public class BluetoothConnectionReceiver extends BroadcastReceiver {
+    /** Trigger deadline: under the ~10 s the system gives a goAsync receiver. */
+    private static final long GOASYNC_TRIGGER_MS = 7_000L;
+
     private SharedPrefUtil mSharedPrefs;
 
     public BluetoothConnectionReceiver() {
@@ -72,12 +74,12 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
                         String.format(context.getString(R.string.bluetooth_event_triggered), connectedDevice.getName()),
                         0, new Date()), context);
             }
-            // Keep the receiver alive until the trigger is done (the executor has its own deadline)
+            // Keep the receiver alive until the trigger is done (the executor has its own, shorter deadline: goAsync allows about 10 s)
             final BroadcastReceiver.PendingResult pending = goAsync();
             try {
                 TriggerFire.run(context, TriggerKind.BLUETOOTH, event, connectedDevice.getSwitchIdx(), connectedDevice.getSwitchPassword(),
                         connectedDevice.getValue(), connectedDevice.isSceneOrGroup(), connectedDevice.getServerId(), connectedDevice.getServerName(),
-                        WidgetDeadline.TOTAL_MS, outcome -> pending.finish());
+                        GOASYNC_TRIGGER_MS, outcome -> pending.finish());
             } catch (RuntimeException e) {
                 pending.finish();
             }
