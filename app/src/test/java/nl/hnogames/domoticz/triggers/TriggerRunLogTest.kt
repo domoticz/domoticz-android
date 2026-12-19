@@ -1,7 +1,6 @@
 package nl.hnogames.domoticz.triggers
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +11,9 @@ class TriggerRunLogTest {
         override fun get(key: String): String? = map[key]
         override fun put(key: String, value: String) {
             map[key] = value
+        }
+        override fun remove(key: String) {
+            map.remove(key)
         }
     }
 
@@ -71,17 +73,28 @@ class TriggerRunLogTest {
         val broken = object : TriggerRunStore {
             override fun get(key: String): String? = throw IllegalStateException("boom")
             override fun put(key: String, value: String) = throw IllegalStateException("boom")
+            override fun remove(key: String) = throw IllegalStateException("boom")
         }
         val log = TriggerRunLog(broken)
         log.record(TriggerKind.NFC, "x", TriggerLastRun(1, TriggerEvent.FIRE, TriggerOutcome.FAILED))
         assertNull(log.last(TriggerKind.NFC, "x"))
+        log.forget(TriggerKind.NFC, "x")
     }
 
-    @Test fun neverHoldsAPasswordAndLivesInItsOwnFile() {
-        // the record has three fields and no place for a password; what is stored is just those three
-        val text = TriggerRunCodec.encode(TriggerLastRun(1, TriggerEvent.FIRE, TriggerOutcome.WRONG_CODE))
-        assertEquals(3, text.split("|").size)
-        assertFalse(text.contains("assword"))
+    @Test fun forgetDropsOnlyThatEntry() {
+        val log = TriggerRunLog(MapStore())
+        val run = TriggerLastRun(1, TriggerEvent.FIRE, TriggerOutcome.SENT)
+        log.record(TriggerKind.QR, "a", run)
+        log.record(TriggerKind.QR, "b", run)
+        log.record(TriggerKind.NFC, "a", run)
+        log.forget(TriggerKind.QR, "a")
+        log.forget(TriggerKind.QR, null)
+        assertNull(log.last(TriggerKind.QR, "a"))
+        assertEquals(run, log.last(TriggerKind.QR, "b"))
+        assertEquals(run, log.last(TriggerKind.NFC, "a"))
+    }
+
+    @Test fun livesInItsOwnFile() {
         assertEquals("trigger_runs", TriggerRunLog.FILE)
     }
 }

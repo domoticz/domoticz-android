@@ -55,6 +55,17 @@ class TriggerListEditTest {
         assertEquals(listOf("a", "b"), ids(TriggerListEdit.restore(listOf(a, copy), nfc("b"), 0)))
     }
 
+    @Test fun undoOfOneOfTwoIdenticalEntriesIsNotLost() {
+        val twin1 = nfc("x", "same")
+        val twin2 = nfc("x", "same")
+        val r = TriggerListEdit.remove(listOf(a, twin1, twin2), TriggerKey("x", 0), acc)
+        assertEquals(2, r.copies)
+        val once = TriggerListEdit.restore(r.list, r.dto!!, r.index, r.copies)
+        assertEquals(listOf("a", "x", "x"), ids(once))
+        // a second undo still changes nothing
+        assertEquals(listOf("a", "x", "x"), ids(TriggerListEdit.restore(once, r.dto!!, r.index, r.copies)))
+    }
+
     @Test fun restoreClampsIndex() {
         assertEquals(listOf("a", "b", "z"), ids(TriggerListEdit.restore(listOf(a, b), nfc("z"), 99)))
         assertEquals(listOf("z", "a", "b"), ids(TriggerListEdit.restore(listOf(a, b), nfc("z"), -5)))

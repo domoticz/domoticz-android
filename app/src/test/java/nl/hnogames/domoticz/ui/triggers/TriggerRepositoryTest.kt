@@ -5,7 +5,12 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import nl.hnogames.domoticz.containers.BeaconInfo
 import nl.hnogames.domoticz.containers.NFCInfo
+import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerLastRun
+import nl.hnogames.domoticz.triggers.TriggerOutcome
+import nl.hnogames.domoticz.triggers.TriggerRunLog
+import nl.hnogames.domoticz.triggers.TriggerRunStore
 import nl.hnogames.domoticz.triggers.TriggerPrefs
 import nl.hnogames.domoticz.triggers.TriggerStore
 import org.junit.Assert.assertEquals
@@ -45,7 +50,18 @@ class TriggerRepositoryTest {
         override fun masterChanged(kind: TriggerKind, on: Boolean) { events.add("master ${kind.name} $on") }
     }
 
-    private val repo = TriggerRepository(fakePrefs, effects, { emptyList() }, { null })
+    private val runMap = HashMap<String, String>()
+    private val runLog = TriggerRunLog(object : TriggerRunStore {
+        override fun get(key: String): String? = runMap[key]
+        override fun put(key: String, value: String) {
+            runMap[key] = value
+        }
+        override fun remove(key: String) {
+            runMap.remove(key)
+        }
+    })
+
+    private val repo = TriggerRepository(fakePrefs, effects, { emptyList() }, { null }, runLog)
 
     private fun seed(kind: TriggerKind, vararg json: String) {
         raw[kind.prefKey] = "[" + json.joinToString(",") + "]"
@@ -132,6 +148,18 @@ class TriggerRepositoryTest {
         assertNotNull(repo.draft(TriggerKind.NFC, TriggerKey("a")))
         assertNull(repo.draft(TriggerKind.NFC, TriggerKey("q")))
         assertTrue(repo.rows(TriggerKind.WIFI).isEmpty())
+    }
+
+    @Test fun addForgetsTheLastRunOfAnOlderEntryWithTheSameIdButUndoKeepsIt() {
+        seed(TriggerKind.NFC, nfcA, nfcB)
+        val run = TriggerLastRun(5, TriggerEvent.FIRE, TriggerOutcome.SENT)
+        runLog.record(TriggerKind.NFC, "b", run)
+        val removed = repo.remove(TriggerKind.NFC, TriggerKey("b"))!!
+        repo.restore(removed)
+        assertEquals(run, runLog.last(TriggerKind.NFC, "b"))
+        repo.remove(TriggerKind.NFC, TriggerKey("b"))
+        repo.add(TriggerKind.NFC, NFCInfo().apply { id = "b"; name = "New" })
+        assertNull(runLog.last(TriggerKind.NFC, "b"))
     }
 
     @Test fun addToMissingListCreatesIt() {

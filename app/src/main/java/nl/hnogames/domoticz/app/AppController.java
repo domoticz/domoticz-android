@@ -62,6 +62,7 @@ import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
+import nl.hnogames.domoticz.triggers.TriggerRunLog;
 import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
@@ -139,6 +140,9 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         // starting a location-type foreground service from a background process start is not allowed.
 
         HandleSubscriptions();
+
+        // open the last-run file once off the main thread, so the first trigger run does not read the disk there
+        new Thread(() -> TriggerRunLog.of(this), "trigger-run-log-warmup").start();
     }
 
     public void HandleSubscriptions() {

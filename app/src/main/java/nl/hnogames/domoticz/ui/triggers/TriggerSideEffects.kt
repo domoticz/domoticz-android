@@ -16,7 +16,10 @@ interface TriggerSideEffects {
     /** Called after the list of [kind] was saved. */
     fun afterSave(kind: TriggerKind)
 
-    /** The master switch of [kind] was stored as [on]. */
+    /**
+     * The master switch of [kind] was stored as [on]. No permission checks are done here: callers must run
+     * [nl.hnogames.domoticz.triggers.TriggerSwitchRules.verdict] first.
+     */
     fun masterChanged(kind: TriggerKind, on: Boolean)
 }
 

@@ -5,6 +5,7 @@ import com.google.gson.JsonObject
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.triggers.ServerScoped
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 
@@ -45,7 +46,9 @@ class SharedPrefTriggerListPrefs(private val util: SharedPrefUtil) : TriggerList
 }
 
 /** An entry taken out of its list, with what [TriggerRepository.restore] needs to put it back. */
-class TriggerRemoved internal constructor(val kind: TriggerKind, internal val dto: Any, val index: Int, internal val raw: JsonObject?)
+class TriggerRemoved internal constructor(
+    val kind: TriggerKind, internal val dto: Any, val index: Int, internal val raw: JsonObject?, internal val copies: Int = 1,
+)
 
 /**
  * Reads and changes the trigger lists. Every change loads the list fresh, finds the entry by [TriggerKey], changes it
@@ -58,6 +61,7 @@ class TriggerRepository(
     private val effects: TriggerSideEffects,
     private val servers: () -> List<ServerInfo>?,
     private val active: () -> ServerInfo?,
+    private val runLog: TriggerRunLog? = null,
 ) {
     /** All configured servers; the hub lists the triggers of all of them. */
     fun serverList(): List<ServerInfo> = servers().orEmpty()
@@ -88,8 +92,12 @@ class TriggerRepository(
         return true
     }
 
-    /** Appends [dto] (an entry of the class of [kind]) and saves. */
+    /**
+     * Appends [dto] (an entry of the class of [kind]) and saves. The last run stored under its id is dropped first: it
+     * belongs to an earlier, deleted entry. (Not done in [remove], so undo keeps the history.)
+     */
     fun add(kind: TriggerKind, dto: Any) {
+        runLog?.forget(kind, access(kind).key(dto).id)
         save(kind, load(kind) + dto)
     }
 
@@ -101,18 +109,21 @@ class TriggerRepository(
         val dto = r.dto ?: return null
         val raw = prefs.rawEntries(kind).getOrNull(r.index)
         save(kind, r.list)
-        return TriggerRemoved(kind, dto, r.index, raw)
+        return TriggerRemoved(kind, dto, r.index, raw, r.copies)
     }
 
     /** Puts a removed entry back where it was, with the fields this version does not know. Doing it twice changes nothing. */
     fun restore(removed: TriggerRemoved) {
         val list = load(removed.kind)
-        val back = TriggerListEdit.restore(list, removed.dto, removed.index)
+        val back = TriggerListEdit.restore(list, removed.dto, removed.index, removed.copies)
         if (back === list) return
         save(removed.kind, back, listOfNotNull(removed.raw))
     }
 
-    /** After the master switch of [kind] was stored. */
+    /**
+     * After the master switch of [kind] was stored. No permission checks are done here: callers must run
+     * [nl.hnogames.domoticz.triggers.TriggerSwitchRules.verdict] first.
+     */
     fun masterChanged(kind: TriggerKind, on: Boolean) = effects.masterChanged(kind, on)
 
     private fun load(kind: TriggerKind): List<Any> = prefs.load<Any>(kind).orEmpty()
@@ -146,6 +157,7 @@ class TriggerRepository(
                 AndroidTriggerSideEffects(app),
                 { StaticHelper.getServerUtil(app).serverList },
                 { StaticHelper.getServerUtil(app).activeServer },
+                TriggerRunLog.of(app),
             )
         }
     }

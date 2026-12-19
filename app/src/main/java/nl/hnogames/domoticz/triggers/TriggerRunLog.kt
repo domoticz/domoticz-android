@@ -31,6 +31,7 @@ object TriggerRunCodec {
 interface TriggerRunStore {
     fun get(key: String): String?
     fun put(key: String, value: String)
+    fun remove(key: String)
 }
 
 /**
@@ -45,6 +46,16 @@ class TriggerRunLog(private val store: TriggerRunStore) {
             store.put(key, TriggerRunCodec.encode(run))
         } catch (e: Exception) {
             warn("Could not record the last $kind run: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Drops the stored run of the entry (a new entry that reuses an id must not show the old one). Never throws. */
+    fun forget(kind: TriggerKind, id: String?) {
+        try {
+            val key = TriggerRunCodec.key(kind, id) ?: return
+            store.remove(key)
+        } catch (e: Exception) {
+            warn("Could not forget the last $kind run: ${e.javaClass.simpleName}")
         }
     }
 
@@ -72,6 +83,10 @@ class TriggerRunLog(private val store: TriggerRunStore) {
                 override fun get(key: String): String? = prefs.getString(key, null)
                 override fun put(key: String, value: String) {
                     prefs.edit().putString(key, value).apply()
+                }
+
+                override fun remove(key: String) {
+                    prefs.edit().remove(key).apply()
                 }
             })
         }
