@@ -169,7 +169,7 @@ class DevicePickerMultiFragment : AppCompatDialogFragment() {
         const val RESULT_IDXS = "idxs"
         private const val ARG_TAG = "tag"
         private const val ARG_TITLE = "title"
-        private const val ARG_SELECTED = "selected"
+        internal const val ARG_SELECTED = "selected"
         private const val STATE_QUERY = "query"
 
         fun show(fm: FragmentManager, tag: String, title: String?, selected: Set<String>): Boolean {

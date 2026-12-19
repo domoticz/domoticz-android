@@ -71,7 +71,7 @@ class DevicePickerMultiViewModel(app: Application, private val saved: SavedState
         )
     }
 
-    private companion object {
+    internal companion object {
         /** Not "selected": the fragment arguments use that key (as a String[]) and seed this handle. */
         const val KEY_SELECTED = "picker_selected"
     }
