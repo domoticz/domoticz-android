@@ -34,6 +34,14 @@ object WifiTransition {
         return raw.replace("\"", "")
     }
 
+    /**
+     * The SSID to store, offer or compare for a chosen or typed [raw] name: the same quote removal and unknown check as
+     * [currentSsid] applies for a connected device, so a stored entry matches what the worker sees. Null for nothing, a blank
+     * name or the hidden placeholder ("<unknown ssid>").
+     */
+    @JvmStatic
+    fun normalizeSsid(raw: String?): String? = currentSsid(raw, true)?.takeIf { it.isNotBlank() }
+
     /** The last entry whose SSID equals [current]; entries without an SSID never match. */
     @JvmStatic
     fun match(entries: List<WifiFacts>, current: String?): WifiFacts? {

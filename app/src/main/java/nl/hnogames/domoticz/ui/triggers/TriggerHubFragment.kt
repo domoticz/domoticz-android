@@ -40,6 +40,7 @@ import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
+import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** What outlives a rotation of the hub: the entry that was just deleted and can still be brought back. */
 class TriggerHubViewModel : ViewModel() {
@@ -194,8 +195,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                 nfcHardwareOn = NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true,
                 bluetoothOn = BluetoothAdapter.getDefaultAdapter()?.isEnabled == true,
                 locationServicesOn = LocationManagerCompat.isLocationEnabled(location),
-                // no kind that is wired has a "notify when it runs" option yet
-                notificationsWanted = false,
+                // only Wi-Fi has a "notify when it runs" option
+                notificationsWanted = master.isOn(TriggerKind.WIFI) && notifyOn(TriggerKind.WIFI),
                 notificationsDenied = !PermissionGate.isUsable(ctx, Feature.NOTIFICATIONS),
             )
         )
@@ -304,6 +305,18 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     override fun requestPermission(kind: TriggerKind) {
         TriggerSwitchRules.featureOf(kind)?.let { master.requestPermission(it) }
     }
+
+    override fun isNotifyOn(kind: TriggerKind): Boolean = notifyOn(kind)
+
+    override fun setNotify(kind: TriggerKind, on: Boolean) {
+        if (kind == TriggerKind.WIFI) {
+            SharedPrefUtil(requireContext()).setWifiNotificationsEnabled(on)
+            if (on) master.requestPermission(Feature.NOTIFICATIONS)
+        }
+        reload()
+    }
+
+    private fun notifyOn(kind: TriggerKind): Boolean = kind == TriggerKind.WIFI && SharedPrefUtil(requireContext()).isWifiNotificationsEnabled
 
     // ---- edits -------------------------------------------------------------------------------------------------
 

@@ -56,7 +56,6 @@ import nl.hnogames.domoticz.ServerSettingsActivity;
 import nl.hnogames.domoticz.SettingsActivity;
 import nl.hnogames.domoticz.SpeechSettingsActivity;
 import nl.hnogames.domoticz.UserVariablesActivity;
-import nl.hnogames.domoticz.WifiSettingsActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.permissions.Feature;
@@ -73,6 +72,7 @@ import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
+import nl.hnogames.domoticz.ui.triggers.TriggersActivity;
 
 public class PreferenceFragment extends PreferenceFragmentCompat implements SubscriptionsListener {
     @SuppressWarnings({"unused", "FieldCanBeLocal"})
@@ -644,7 +644,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_nfc));
                     return false;
                 } else {
-                    Intent intent = nl.hnogames.domoticz.ui.triggers.TriggersActivity.intent(mContext, TriggerKind.NFC);
+                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.NFC);
                     startActivity(intent);
                     return true;
                 }
@@ -656,7 +656,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_QRCode));
                     return false;
                 } else {
-                    Intent intent = nl.hnogames.domoticz.ui.triggers.TriggersActivity.intent(mContext, TriggerKind.QR);
+                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.QR);
                     startActivity(intent);
                     return true;
                 }
@@ -668,7 +668,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_wifi));
                     return false;
                 } else {
-                    Intent intent = new Intent(mContext, WifiSettingsActivity.class);
+                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.WIFI);
                     startActivity(intent);
                     return true;
                 }

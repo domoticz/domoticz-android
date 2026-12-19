@@ -1388,4 +1388,20 @@
     <string name="trigger_add_master_off">%1$s triggers are off. Finishing turns them on.</string>
     <string name="trigger_add_progress">Step %1$d of %2$d</string>
     <string name="trigger_add_close">Close</string>
+    <string name="trigger_kind_help_wifi">A Wi-Fi trigger runs when the phone connects to its network and again when it leaves it. This works in the background, also when the app is closed.</string>
+    <string name="trigger_empty_wifi">Connect to a network to switch a light or start a scene. Add a trigger to begin.</string>
+    <string name="trigger_add_wifi_title">Choose a network</string>
+    <string name="trigger_add_wifi_text">Pick the Wi-Fi network that should start this trigger. It runs when the phone connects to it and again when it leaves it.</string>
+    <string name="trigger_add_wifi_connected">Connected now</string>
+    <string name="trigger_add_wifi_nearby">Networks nearby</string>
+    <string name="trigger_add_wifi_none">No networks found yet. Enter the name instead.</string>
+    <string name="trigger_add_wifi_hidden">Hidden network / enter name</string>
+    <string name="trigger_add_wifi_name_title">Network name</string>
+    <string name="trigger_add_wifi_name_hint">Network name (SSID)</string>
+    <string name="trigger_add_wifi_invalid">That is not a usable network name.</string>
+    <string name="trigger_add_wifi_off">Wi-Fi is turned off. Turn it on to see the network you are on and the ones nearby.</string>
+    <string name="trigger_add_wifi_off_button">Open Wi-Fi settings</string>
+    <string name="trigger_add_wifi_location">Android only shows network names to apps that have location access. Allow location to see the network you are on and the ones nearby, or enter a name.</string>
+    <string name="trigger_add_wifi_location_button">Allow location</string>
+    <string name="trigger_add_wifi_row_added">%1$s · Already added</string>
 </resources>

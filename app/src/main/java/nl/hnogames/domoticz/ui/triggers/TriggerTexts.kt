@@ -36,6 +36,7 @@ object TriggerKindUi {
     fun help(kind: TriggerKind): Int = when (kind) {
         TriggerKind.NFC -> R.string.trigger_kind_help_nfc
         TriggerKind.QR -> R.string.trigger_kind_help_qr
+        TriggerKind.WIFI -> R.string.trigger_kind_help_wifi
         // the other kinds are not wired in the hub yet; they get their own text when they are
         else -> R.string.trigger_empty_text
     }
@@ -45,6 +46,7 @@ object TriggerKindUi {
     fun emptyText(kind: TriggerKind): Int = when (kind) {
         TriggerKind.NFC -> R.string.trigger_empty_nfc
         TriggerKind.QR -> R.string.trigger_empty_qr
+        TriggerKind.WIFI -> R.string.trigger_empty_wifi
         else -> R.string.trigger_empty_text
     }
 }

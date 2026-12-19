@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.nfc.NfcAdapter
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -79,7 +80,7 @@ class AddTriggerViewModel(private val handle: SavedStateHandle) : ViewModel() {
 }
 
 /**
- * Full-screen add flow: Source, Capture, Action, Name. QR and NFC are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible). Back goes one step back and leaves the flow at the
+ * Full-screen add flow: Source, Capture, Action, Name. QR, NFC and Wi-Fi are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible, Wi-Fi offers the connected and nearby networks or a typed name). Back goes one step back and leaves the flow at the
  * first step; nothing is stored until the last step finishes, and then only through [TriggerRepository].
  */
 class AddTriggerFlowFragment : DialogFragment() {
@@ -111,6 +112,7 @@ class AddTriggerFlowFragment : DialogFragment() {
             model.password = text
             finish()
         }
+        TextInputDialogFragment.listen(childFragmentManager, this, KEY_SSID) { text -> onSsidTyped(text) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -160,6 +162,9 @@ class AddTriggerFlowFragment : DialogFragment() {
         buildTiles(view)
         view.findViewById<MaterialButton>(R.id.capture_scan).setOnClickListener { startScan() }
         view.findViewById<MaterialButton>(R.id.capture_nfc_settings).setOnClickListener { openNfcSettings() }
+        view.findViewById<MaterialButton>(R.id.wifi_hidden).setOnClickListener { askSsid() }
+        view.findViewById<MaterialButton>(R.id.wifi_off_button).setOnClickListener { openWifiSettings() }
+        view.findViewById<MaterialButton>(R.id.wifi_location_button).setOnClickListener { permissions.request(Feature.WIFI_TRIGGER, false) }
         view.findViewById<MaterialButton>(R.id.action_choose).setOnClickListener { chooseDevice() }
         view.findViewById<MaterialButton>(R.id.action_later).setOnClickListener {
             model.password = null
@@ -262,7 +267,11 @@ class AddTriggerFlowFragment : DialogFragment() {
 
     private fun renderName(view: View) {
         var s = model.state
-        val suggestion = if (s.kind == TriggerKind.NFC) TriggerAddNfc.suggestion(s) else TriggerAddQr.suggestion(s)
+        val suggestion = when (s.kind) {
+            TriggerKind.NFC -> TriggerAddNfc.suggestion(s)
+            TriggerKind.WIFI -> TriggerAddWifi.suggestion(s)
+            else -> TriggerAddQr.suggestion(s)
+        }
         s = AddTriggerFlow.suggestName(s, suggestion)
         model.state = s
         binding = true
@@ -308,9 +317,12 @@ class AddTriggerFlowFragment : DialogFragment() {
     }
 
     private fun onPermission(feature: Feature, granted: Boolean) {
-        if (feature != Feature.QR_SCAN) return
-        if (granted) startScan()
-        else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
+        when (feature) {
+            Feature.QR_SCAN -> if (granted) startScan() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
+            // the network list is read again in onResume and here, so a grant shows the networks at once
+            Feature.WIFI_TRIGGER -> if (granted) renderCapture() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
+            else -> Unit
+        }
     }
 
     private fun onScanned(code: String?) {
@@ -336,6 +348,78 @@ class AddTriggerFlowFragment : DialogFragment() {
         render()
     }
 
+    // ---- Wi-Fi capture ----------------------------------------------------------------------------------------
+
+    /** The networks are read from the last scan results when the step shows (no scan is started; Android throttles it). */
+    private fun renderWifi(view: View) {
+        val ctx = requireContext()
+        val snap = TriggerWifiReader.read(ctx)
+        val o = TriggerAddWifi.options(snap.wifiOn, snap.locationGranted, snap.connectedRaw, snap.scanRaw)
+        val rows = repo.rows(TriggerKind.WIFI)
+        val connected = view.findViewById<LinearLayout>(R.id.wifi_connected)
+        val list = view.findViewById<LinearLayout>(R.id.wifi_list)
+        connected.removeAllViews()
+        list.removeAllViews()
+        o.connected?.let { connected.addView(networkButton(it, rows, true)) }
+        for (ssid in o.networks) list.addView(networkButton(ssid, rows, false))
+        view.findViewById<View>(R.id.wifi_connected_label).visibility = if (o.connected != null) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.wifi_nearby_label).visibility = if (o.networks.isNotEmpty()) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.wifi_none).visibility =
+            if (!o.wifiOff && !o.needsLocation && o.connected == null && o.networks.isEmpty()) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.wifi_off_text).visibility = if (o.wifiOff) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.wifi_off_button).visibility = if (o.wifiOff) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.wifi_location_text).visibility = if (o.needsLocation) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.wifi_location_button).visibility = if (o.needsLocation) View.VISIBLE else View.GONE
+    }
+
+    private fun networkButton(ssid: String, rows: List<TriggerRow>, tonal: Boolean): MaterialButton {
+        val ctx = requireContext()
+        val added = TriggerAddWifi.existing(rows, ssid) != null
+        val style = if (tonal) com.google.android.material.R.attr.materialButtonStyle else com.google.android.material.R.attr.materialButtonOutlinedStyle
+        return MaterialButton(ctx, null, style).apply {
+            text = if (added) getString(R.string.trigger_add_wifi_row_added, ssid) else ssid
+            isAllCaps = false
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+            setOnClickListener { onNetworkChosen(ssid) }
+        }
+    }
+
+    private fun onNetworkChosen(raw: String?) {
+        val ssid = TriggerAddWifi.normalize(raw)
+        val s = model.state
+        if (ssid == null) {
+            snackbar(getString(R.string.trigger_add_wifi_invalid), null, null)
+            return
+        }
+        if (s.kind != TriggerKind.WIFI || s.step != AddStep.CAPTURE) return
+        onCaptured(TriggerKind.WIFI, ssid)
+    }
+
+    /** "Hidden network / enter name": the text dialog lives in the child fragment manager, so it survives a rotation. */
+    private fun askSsid() {
+        TextInputDialogFragment.show(
+            childFragmentManager, "add:ssid_dialog", KEY_SSID, getString(R.string.trigger_add_wifi_name_title), null,
+            getString(R.string.trigger_add_wifi_name_hint), null, requireNonBlank = true,
+        )
+    }
+
+    private fun onSsidTyped(text: String) = onNetworkChosen(text)
+
+    private fun openWifiSettings() {
+        try {
+            startActivity(Intent(TriggerAddWifi.settingsAction(Build.VERSION.SDK_INT)))
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            } catch (e2: Exception) {
+                PermissionManager.openAppSettings(requireContext())
+            }
+        }
+    }
+
     // ---- NFC capture ------------------------------------------------------------------------------------------
 
     private fun nfcReadiness(): TriggerAddNfc.Readiness {
@@ -343,13 +427,29 @@ class AddTriggerFlowFragment : DialogFragment() {
         return TriggerAddNfc.readiness(adapter != null, adapter?.isEnabled == true)
     }
 
-    /** The capture step shows the QR scan button or the NFC state, and the matching words. */
+    /** The capture step shows the QR scan button, the NFC state or the Wi-Fi network choice, and the matching words. */
     private fun renderCapture() {
         val view = view ?: return
-        val nfc = model.state.kind == TriggerKind.NFC
-        view.findViewById<TextView>(R.id.capture_title).setText(if (nfc) R.string.trigger_add_capture_nfc_title else R.string.trigger_add_capture_title)
-        view.findViewById<TextView>(R.id.capture_text).setText(if (nfc) R.string.trigger_add_capture_nfc_text else R.string.trigger_add_capture_text)
-        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc) View.GONE else View.VISIBLE
+        val kind = model.state.kind
+        val nfc = kind == TriggerKind.NFC
+        val wifi = kind == TriggerKind.WIFI
+        view.findViewById<TextView>(R.id.capture_title).setText(
+            when (kind) {
+                TriggerKind.NFC -> R.string.trigger_add_capture_nfc_title
+                TriggerKind.WIFI -> R.string.trigger_add_wifi_title
+                else -> R.string.trigger_add_capture_title
+            }
+        )
+        view.findViewById<TextView>(R.id.capture_text).setText(
+            when (kind) {
+                TriggerKind.NFC -> R.string.trigger_add_capture_nfc_text
+                TriggerKind.WIFI -> R.string.trigger_add_wifi_text
+                else -> R.string.trigger_add_capture_text
+            }
+        )
+        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.capture_wifi).visibility = if (wifi) View.VISIBLE else View.GONE
+        if (wifi) renderWifi(view)
         val status = view.findViewById<TextView>(R.id.capture_nfc_status)
         val settings = view.findViewById<View>(R.id.capture_nfc_settings)
         if (!nfc) {
@@ -445,8 +545,11 @@ class AddTriggerFlowFragment : DialogFragment() {
         val turnOn = model.turnOn && s.enabledOnSave
         repo.add(
             kind,
-            if (kind == TriggerKind.NFC) TriggerAddNfc.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
-            else TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn),
+            when (kind) {
+                TriggerKind.NFC -> TriggerAddNfc.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
+                TriggerKind.WIFI -> TriggerAddWifi.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
+                else -> TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
+            },
         )
         model.password = null
         val masterOff = !TriggerMasterPrefs.isOn(requireContext(), kind)
@@ -464,6 +567,7 @@ class AddTriggerFlowFragment : DialogFragment() {
     companion object {
         const val TAG = "add_trigger_flow"
         private const val KEY_PASSWORD = "add:password_result"
+        private const val KEY_SSID = "add:ssid_result"
         private const val QRCodeCaptureActivity_EXTRA = "QRCODE"
 
         fun show(fm: FragmentManager) {

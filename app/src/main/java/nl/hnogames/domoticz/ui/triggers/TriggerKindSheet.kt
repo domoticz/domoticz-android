@@ -21,12 +21,17 @@ interface TriggerKindHost {
     fun isMasterOn(kind: TriggerKind): Boolean
     fun requestMaster(kind: TriggerKind, on: Boolean)
     fun requestPermission(kind: TriggerKind)
+
+    /** Whether "notify when it runs" is on for [kind]; only asked for kinds that have it (Wi-Fi). */
+    fun isNotifyOn(kind: TriggerKind): Boolean
+
+    fun setNotify(kind: TriggerKind, on: Boolean)
 }
 
 /**
  * Settings of one kind: its master switch, the state of the permission it needs (with Fix), and a short help. Shown by the
  * hub in its child fragment manager; the hub owns the logic ([TriggerKindHost]) and calls [refresh] when something changed.
- * There is no "notify when it runs" row: no kind that is wired has one.
+ * The "notify when it runs" row is shown for the kinds that have one ([hasNotify]): Wi-Fi.
  */
 class TriggerKindSheet : BottomSheetDialogFragment() {
     private val kind: TriggerKind
@@ -62,6 +67,14 @@ class TriggerKindSheet : BottomSheetDialogFragment() {
         master.isChecked = host()?.isMasterOn(kind) == true
         master.setOnCheckedChangeListener { _, on -> host()?.requestMaster(kind, on) }
 
+        val notifyRow = view.findViewById<View>(R.id.kind_notify_row)
+        notifyRow.visibility = if (hasNotify(kind)) View.VISIBLE else View.GONE
+        view.findViewById<MaterialSwitch>(R.id.kind_notify).apply {
+            setOnCheckedChangeListener(null)
+            isChecked = host()?.isNotifyOn(kind) == true
+            setOnCheckedChangeListener { _, on -> host()?.setNotify(kind, on) }
+        }
+
         val feature = TriggerSwitchRules.featureOf(kind)
         val row = view.findViewById<View>(R.id.kind_permission_row)
         if (feature == null) {
@@ -76,6 +89,10 @@ class TriggerKindSheet : BottomSheetDialogFragment() {
 
     companion object {
         private const val ARG_KIND = "kind"
+
+        /** The kinds that can notify when a trigger runs. */
+        fun hasNotify(kind: TriggerKind): Boolean = kind == TriggerKind.WIFI
+
         const val TAG = "trigger_kind_sheet"
 
         fun show(fm: FragmentManager, kind: TriggerKind) {
