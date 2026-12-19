@@ -108,6 +108,16 @@
         </receiver>
 
         <activity
+            android:name="nl.hnogames.domoticz.ui.triggers.TriggersActivity"
+            android:exported="false"
+            android:label="@string/triggers_title"
+            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="nl.hnogames.domoticz.SettingsActivity" />
+        </activity>
+
+        <activity
             android:name="nl.hnogames.domoticz.permissions.PermissionsSettingsActivity"
             android:exported="false"
             android:label="@string/perm_overview_title"

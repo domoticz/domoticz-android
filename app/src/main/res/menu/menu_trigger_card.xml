@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_test"
+        android:title="@string/trigger_action_test" />
+    <item
+        android:id="@+id/action_rename"
+        android:title="@string/trigger_action_rename" />
+    <item
+        android:id="@+id/action_change_device"
+        android:title="@string/trigger_action_change_device" />
+    <item
+        android:id="@+id/action_remove_device"
+        android:title="@string/trigger_action_remove_device" />
+    <item
+        android:id="@+id/action_move_server"
+        android:title="@string/trigger_action_move_server" />
+    <item
+        android:id="@+id/action_delete"
+        android:title="@string/delete" />
+</menu>

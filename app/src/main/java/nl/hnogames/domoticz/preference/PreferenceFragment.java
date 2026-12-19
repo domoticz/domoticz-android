@@ -51,7 +51,6 @@ import nl.hnogames.domoticz.GeoSettingsActivity;
 import nl.hnogames.domoticz.LogsActivity;
 import nl.hnogames.domoticz.NFCSettingsActivity;
 import nl.hnogames.domoticz.NotificationSettingsActivity;
-import nl.hnogames.domoticz.QRCodeSettingsActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ServerListSettingsActivity;
 import nl.hnogames.domoticz.ServerSettingsActivity;
@@ -658,7 +657,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_QRCode));
                     return false;
                 } else {
-                    Intent intent = new Intent(mContext, QRCodeSettingsActivity.class);
+                    Intent intent = nl.hnogames.domoticz.ui.triggers.TriggersActivity.intent(mContext, TriggerKind.QR);
                     startActivity(intent);
                     return true;
                 }
