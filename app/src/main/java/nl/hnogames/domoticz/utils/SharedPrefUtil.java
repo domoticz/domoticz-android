@@ -49,7 +49,6 @@ import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
 import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticzapi.Containers.Language;
-import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
@@ -552,6 +551,9 @@ public class SharedPrefUtil {
         return false;
     }
 
+    /** Serializes the trigger server migration across SharedPrefUtil instances. */
+    private static final Object TRIGGER_MIGRATION_LOCK = new Object();
+
     /**
      * One-time migration: trigger entries saved before triggers were scoped to a server get the active server
      * stamped on them (serverId/serverName inside the existing lists). Without an active server nothing is
@@ -560,24 +562,29 @@ public class SharedPrefUtil {
     private void migrateTriggerServers() {
         if (prefs.getBoolean(TriggerMigration.FLAG, false))
             return;
-        boolean pending = false;
-        for (TriggerKind kind : TriggerKind.values())
-            if (TriggerMigration.needsStamp(prefs.getString(kind.getPrefKey(), null)))
-                pending = true;
-        if (!pending)
-            return; // nothing to stamp: do not touch the server list, and keep the flag unset
-        ServerInfo active = new ServerUtil(mContext).getActiveServer();
-        TriggerMigration.Server server = active == null ? null
-                : new TriggerMigration.Server(active.getServerUniqueId(), active.getServerName());
-        if (server == null || !server.getUsable())
-            return;
-        SharedPreferences.Editor batch = prefs.edit();
-        for (TriggerKind kind : TriggerKind.values()) {
-            String stamped = TriggerMigration.stamp(prefs.getString(kind.getPrefKey(), null), server);
-            if (stamped != null)
-                batch.putString(kind.getPrefKey(), stamped);
+        synchronized (TRIGGER_MIGRATION_LOCK) {
+            // re-read inside the lock: a save between the first look and the commit must not be overwritten
+            if (prefs.getBoolean(TriggerMigration.FLAG, false))
+                return;
+            boolean pending = false;
+            for (TriggerKind kind : TriggerKind.values())
+                if (TriggerMigration.needsStamp(prefs.getString(kind.getPrefKey(), null)))
+                    pending = true;
+            if (!pending)
+                return; // nothing to stamp: keep the flag unset
+            // read the stored JSON only: ServerUtil's constructor writes the server list
+            TriggerMigration.Server server = TriggerMigration.activeServerFromPrefs(
+                    prefs.getString("active_server", null), prefs.getString("remote_servers", null));
+            if (server == null || !server.getUsable())
+                return;
+            SharedPreferences.Editor batch = prefs.edit();
+            for (TriggerKind kind : TriggerKind.values()) {
+                String stamped = TriggerMigration.stamp(prefs.getString(kind.getPrefKey(), null), server);
+                if (stamped != null)
+                    batch.putString(kind.getPrefKey(), stamped);
+            }
+            batch.putBoolean(TriggerMigration.FLAG, true).commit();
         }
-        batch.putBoolean(TriggerMigration.FLAG, true).commit();
     }
 
     /**

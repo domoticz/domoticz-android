@@ -58,4 +58,48 @@ class TriggerMigrationTest {
         assertEquals(1, TriggerMigration.nextGeofenceId(null))
         assertEquals(500001, TriggerMigration.nextGeofenceId(listOf(7, 500000, 12)))
     }
+
+    @Test
+    fun activeServerFromPrefs_takesStoredIdAndName() {
+        val s = TriggerMigration.activeServerFromPrefs(
+            """{"SERVER_UNIQUE_ID":"u1","SERVER_NAME":"Home","REMOTE_SERVER_URL":"x"}""",
+            """[{"SERVER_NAME":"Other"}]"""
+        )!!
+        assertEquals("u1", s.id)
+        assertEquals("Home", s.name)
+    }
+
+    @Test
+    fun activeServerFromPrefs_withoutStoredId_isNameOnly_neverGenerated() {
+        val s = TriggerMigration.activeServerFromPrefs("""{"SERVER_NAME":"Home"}""", null)!!
+        assertNull(s.id)
+        assertEquals("Home", s.name)
+    }
+
+    @Test
+    fun activeServerFromPrefs_fallsBackToFirstStoredServer() {
+        val list = """[{"SERVER_NAME":"First","SERVER_UNIQUE_ID":"f"},{"SERVER_NAME":"Second"}]"""
+        for (active in listOf(null, "", "{oops", "[]", """{"SERVER_NAME":""}""")) {
+            val s = TriggerMigration.activeServerFromPrefs(active, list)!!
+            assertEquals(active, "First", s.name)
+            assertEquals("f", s.id)
+        }
+    }
+
+    @Test
+    fun activeServerFromPrefs_nothingUsable_isNull() {
+        assertNull(TriggerMigration.activeServerFromPrefs(null, null))
+        assertNull(TriggerMigration.activeServerFromPrefs("", ""))
+        assertNull(TriggerMigration.activeServerFromPrefs("{}", "[]"))
+        assertNull(TriggerMigration.activeServerFromPrefs("{}", "{oops"))
+        assertNull(TriggerMigration.activeServerFromPrefs("{}", """[{"SERVER_NAME":""}]"""))
+    }
+
+    @Test
+    fun needsStamp_matchesStamp() {
+        assertEquals(true, TriggerMigration.needsStamp("""[{"id":"a"}]"""))
+        assertEquals(true, TriggerMigration.needsStamp("""[{"id":"a","serverName":"X"},{"id":"b"}]"""))
+        assertEquals(false, TriggerMigration.needsStamp("""[{"id":"a","serverName":"X"}]"""))
+        for (raw in listOf(null, "null", "", "{oops", "{}", "[]")) assertEquals(raw, false, TriggerMigration.needsStamp(raw))
+    }
 }
