@@ -97,4 +97,19 @@ class TriggerRunLogTest {
     @Test fun livesInItsOwnFile() {
         assertEquals("trigger_runs", TriggerRunLog.FILE)
     }
+
+    @Test fun storedRecordHasExactlyThreeFieldsAndNoPassword() {
+        // a run record is epochMs|event|OUTCOME and nothing else; a password field would make a 4th field
+        val store = MapStore()
+        val log = TriggerRunLog(store)
+        for (e in TriggerEvent.values()) for (o in TriggerOutcome.values()) {
+            log.record(TriggerKind.QR, "secret-hunter2", TriggerLastRun(77, e, o))
+            val stored = store.map.values.single()
+            val fields = stored.split("|")
+            assertEquals(stored, 3, fields.size)
+            assertEquals("77", fields[0])
+            assertEquals(e.name, fields[1])
+            assertEquals(o.name, fields[2])
+        }
+    }
 }
