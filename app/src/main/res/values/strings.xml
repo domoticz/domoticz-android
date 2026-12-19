@@ -1438,4 +1438,26 @@
     <string name="trigger_add_beacon_row_added">%1$s · Already added</string>
     <string name="trigger_add_beacon_name_taken">Another beacon already has this name. Beacon names must be different.</string>
     <string name="trigger_refused_duplicate_name">Another beacon already has this name.</string>
+    <string name="trigger_add_place_title">Choose a place</string>
+    <string name="trigger_add_place_text">Use where you are now, or pick a place on the map. The trigger runs when the phone enters the place and again when it leaves.</string>
+    <string name="trigger_place_current">Use current location</string>
+    <string name="trigger_place_pick">Pick on map</string>
+    <string name="trigger_place_locating">Locating…</string>
+    <string name="trigger_place_no_fix">No location found. Try again, or pick the place on the map.</string>
+    <string name="trigger_place_location_off">Location is turned off in the system settings.</string>
+    <string name="trigger_place_location_settings">Open location settings</string>
+    <string name="trigger_place_map_unavailable">The map is not available. The place is shown as coordinates.</string>
+    <string name="trigger_place_none">No location</string>
+    <string name="trigger_place_coordinates">%1$s, %2$s</string>
+    <string name="trigger_place_radius_title">Radius</string>
+    <string name="trigger_place_radius_text">The trigger runs when the phone comes this close to the place.</string>
+    <string name="trigger_place_enter_exact">Enter exact</string>
+    <string name="trigger_place_use">Use this place</string>
+    <string name="trigger_place_metres">%d m</string>
+    <string name="trigger_place_fallback_name">Place</string>
+    <string name="trigger_place_duplicate_title">Place already added</string>
+    <string name="trigger_place_duplicate_message">A place with this location and radius already exists. Add anyway?</string>
+    <string name="trigger_place_duplicate_add">Add anyway</string>
+    <string name="trigger_detail_location">Location</string>
+    <string name="trigger_detail_radius">Radius</string>
 </resources>

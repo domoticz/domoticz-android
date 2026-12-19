@@ -150,6 +150,12 @@ class TriggerAddPlaceTest {
         assertEquals(TriggerNameSuggestion.MAX_PART, long.length)
     }
 
+    @Test fun suggestionUsesTheGivenFallbackName() {
+        assertEquals("Plek 52.370, 4.895", p.suggestion(state(null), emptyList(), "Plek"))
+        // an address wins over the fallback name
+        assertEquals("Dam 1", p.suggestion(state("Dam 1"), emptyList(), "Plek"))
+    }
+
     @Test fun suggestionOfAHostileAddressIsMadeSafe() {
         val s = p.suggestion(state("Home‮evil\nline\u0000"), emptyList())
         assertFalse(s.any { it.isISOControl() || it == '‮' })

@@ -13,6 +13,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
+import java.util.Locale
 
 /**
  * The edit screen of one stored trigger: name, device (with level and password), what happens, enabled, server, Test and
@@ -36,6 +37,8 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
         chain.restore(savedInstanceState)
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_NAME) { handle(editor.apply(kind, key, TriggerEdit.Rename(it))) }
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_PASSWORD) { handle(editor.apply(kind, key, TriggerEdit.SetPassword(it))) }
+        // the place sheet saves by itself; this only shows what it changed
+        childFragmentManager.setFragmentResultListener(TriggerPlaceSheet.RESULT_KEY, this) { _, _ -> refresh() }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -46,6 +49,8 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         view.findViewById<View>(R.id.row_name).setOnClickListener { showRename() }
+        view.findViewById<View>(R.id.row_location).setOnClickListener { TriggerPlaceSheet.show(childFragmentManager, key) }
+        view.findViewById<View>(R.id.row_radius).setOnClickListener { TriggerPlaceSheet.show(childFragmentManager, key) }
         view.findViewById<View>(R.id.row_device).setOnClickListener { startChain() }
         view.findViewById<View>(R.id.row_level).setOnClickListener { startChain() }
         view.findViewById<View>(R.id.row_password).setOnClickListener { showPassword() }
@@ -79,6 +84,16 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
             visibility = if (source.isBlank()) View.GONE else View.VISIBLE
         }
         view.findViewById<TextView>(R.id.value_name).text = d.name
+        val place = kind == TriggerKind.GEOFENCE
+        view.findViewById<View>(R.id.row_location).visibility = if (place) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.row_radius).visibility = if (place) View.VISIBLE else View.GONE
+        if (place) {
+            val p = d.latLng
+            view.findViewById<TextView>(R.id.value_location).text =
+                if (p == null) getString(R.string.trigger_place_none)
+                else getString(R.string.trigger_place_coordinates, String.format(Locale.ROOT, "%.5f", p.latitude), String.format(Locale.ROOT, "%.5f", p.longitude))
+            view.findViewById<TextView>(R.id.value_radius).text = getString(R.string.trigger_place_metres, d.radius ?: TriggerRadius.DEFAULT)
+        }
         view.findViewById<TextView>(R.id.value_device).text = TriggerTexts.deviceLine(ctx, TriggerHubSections.deviceLine(d.copy(value = null)))
         view.findViewById<View>(R.id.row_level).visibility = if (d.hasDevice && !d.value.isNullOrEmpty()) View.VISIBLE else View.GONE
         view.findViewById<TextView>(R.id.value_level).text = d.value.orEmpty()

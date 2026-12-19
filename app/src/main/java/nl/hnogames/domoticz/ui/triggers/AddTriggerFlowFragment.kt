@@ -32,6 +32,7 @@ import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import com.adevinta.leku.LocationPickerActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
@@ -46,6 +47,7 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.ui.dialog.NumberInputDialogFragment
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 
 /** What the add flow tells the hub that shows it. */
@@ -104,6 +106,16 @@ class AddTriggerFlowFragment : DialogFragment() {
     private val beaconsFound = TriggerAddBeacon.Collector()
     private var beaconScanned = false
 
+    // the place step: the preview is made on the first place (a map is not started for the other kinds); a fix never outlives the step (see stopFix)
+    private var placeView: TriggerPlaceRadiusView? = null
+    private var placeFix: TriggerPlaceFix? = null
+    private var placeStatus = PlaceFixStatus.IDLE
+
+    // the place picker (Leku); its result goes through TriggerAddPlace.fromLeku into the state only
+    private val placePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) onPlacePicked(result.data)
+    }
+
     private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) onScanned(result.data?.getStringExtra(QRCodeCaptureActivity_EXTRA))
     }
@@ -126,6 +138,8 @@ class AddTriggerFlowFragment : DialogFragment() {
             finish()
         }
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_SSID) { text -> onSsidTyped(text) }
+        NumberInputDialogFragment.listen(childFragmentManager, this) { tag, value -> if (tag == TAG_RADIUS) onRadiusTyped(value) }
+        TriggerPlaceDuplicateDialog.listen(childFragmentManager, this) { finish(true) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -155,6 +169,8 @@ class AddTriggerFlowFragment : DialogFragment() {
 
     override fun onDestroyView() {
         stopScan()
+        placeFix = null
+        placeView = null
         super.onDestroyView()
     }
 
@@ -200,6 +216,14 @@ class AddTriggerFlowFragment : DialogFragment() {
         view.findViewById<MaterialButton>(R.id.beacon_scan).setOnClickListener { onBeaconScanTap() }
         view.findViewById<MaterialButton>(R.id.beacon_bt_settings).setOnClickListener { openBluetoothSettings() }
         view.findViewById<MaterialButton>(R.id.beacon_use).setOnClickListener { onBeaconTyped() }
+        placeFix = TriggerPlaceFix(requireContext(), { lat, lng -> onPlaceFix(lat, lng) }, { onPlaceNoFix() })
+        view.findViewById<MaterialButton>(R.id.place_current).setOnClickListener { onPlaceCurrentTap() }
+        view.findViewById<MaterialButton>(R.id.place_pick).setOnClickListener { onPlacePickTap() }
+        view.findViewById<MaterialButton>(R.id.place_location_settings).setOnClickListener { openLocationSettings() }
+        view.findViewById<MaterialButton>(R.id.place_use).setOnClickListener {
+            model.state = AddTriggerFlow.next(model.state)
+            render()
+        }
         view.findViewById<MaterialButton>(R.id.action_choose).setOnClickListener { chooseDevice() }
         view.findViewById<MaterialButton>(R.id.action_later).setOnClickListener {
             model.password = null
@@ -309,6 +333,8 @@ class AddTriggerFlowFragment : DialogFragment() {
             TriggerKind.WIFI -> TriggerAddWifi.suggestion(s)
             TriggerKind.BLUETOOTH -> TriggerAddBluetooth.suggestion(s)
             TriggerKind.BEACON -> TriggerAddBeacon.suggestion(s, repo.rows(TriggerKind.BEACON).map { it.draft.name })
+            TriggerKind.GEOFENCE ->
+                TriggerAddPlace.suggestion(s, repo.rows(TriggerKind.GEOFENCE).map { it.draft.name }, getString(R.string.trigger_place_fallback_name))
             else -> TriggerAddQr.suggestion(s)
         }
         s = AddTriggerFlow.suggestName(s, suggestion)
@@ -361,6 +387,8 @@ class AddTriggerFlowFragment : DialogFragment() {
             // the network list is read again in onResume and here, so a grant shows the networks at once
             Feature.WIFI_TRIGGER, Feature.BLUETOOTH_TRIGGER, Feature.BEACON ->
                 if (granted) renderCapture() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
+            // only foreground location is asked for here; background location is asked for when the master switch is turned on
+            Feature.GEOFENCE -> if (granted) onPlaceCurrentTap() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
             else -> Unit
         }
     }
@@ -640,11 +668,19 @@ class AddTriggerFlowFragment : DialogFragment() {
     /** Stops the scan if one runs. Called when the step is left, the screen pauses, stops or is destroyed, and before saving. */
     private fun stopScan() {
         beaconScanner?.stop()
+        stopFix()
     }
 
-    /** Stops a scan that may not run now (another step or kind, or the screen is not resumed). */
+    /** Stops a scan or a location fix that may not run now (another step or kind, or the screen is not resumed). */
     private fun syncScanner() {
-        if (!TriggerAddBeacon.scanMayRun(model.state, resumed)) stopScan()
+        if (!TriggerAddBeacon.scanMayRun(model.state, resumed)) beaconScanner?.stop()
+        if (!TriggerAddPlace.fixMayRun(model.state, resumed)) stopFix()
+    }
+
+    /** Cancels a running location fix: nothing it would still find is used. */
+    private fun stopFix() {
+        placeFix?.cancel()
+        if (placeStatus == PlaceFixStatus.LOCATING) placeStatus = PlaceFixStatus.IDLE
     }
 
     private fun onBeaconTyped() {
@@ -678,6 +714,115 @@ class AddTriggerFlowFragment : DialogFragment() {
         render()
     }
 
+    // ---- place capture ----------------------------------------------------------------------------------------
+
+    /** The choice of a place (current location or the map), then, once there is one, its radius with the preview. */
+    private fun renderPlace(view: View) {
+        val s = model.state
+        val lat = s.latitude
+        val lng = s.longitude
+        val chosen = lat != null && lng != null
+        view.findViewById<View>(R.id.place_choose).visibility = if (chosen) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.place_radius).visibility = if (chosen) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.place_pick).visibility = if (TriggerAddPlace.mapsKeyUsable(getString(R.string.google_maps_key))) View.VISIBLE else View.GONE
+        val status = view.findViewById<TextView>(R.id.place_status)
+        status.visibility = if (placeStatus.text == 0) View.GONE else View.VISIBLE
+        if (placeStatus.text != 0) status.setText(placeStatus.text)
+        view.findViewById<View>(R.id.place_location_settings).visibility = if (placeStatus == PlaceFixStatus.LOCATION_OFF) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.place_current).isEnabled = placeStatus != PlaceFixStatus.LOCATING
+        if (!chosen) return
+        val shown = placeView ?: TriggerPlaceRadiusView(
+            this, view.findViewById(R.id.place_editor),
+            onSlide = { position -> setPlaceRadius(TriggerAddPlace.metresAt(position)) },
+            onSlideDone = { },
+            onExact = { askRadius() },
+        ).also { placeView = it }
+        shown.render(lat, lng, s.radius, TriggerAddPlace.sliderPosition(s.radius))
+    }
+
+    private fun placeStep(): Boolean = model.state.let { it.kind == TriggerKind.GEOFENCE && it.step == AddStep.CAPTURE }
+
+    private fun setPlaceRadius(metres: Int) {
+        if (!placeStep()) return
+        model.state = AddTriggerFlow.setRadius(model.state, metres)
+        renderCapture()
+    }
+
+    private fun askRadius() {
+        if (!placeStep()) return
+        NumberInputDialogFragment.show(
+            childFragmentManager, TAG_RADIUS, getString(R.string.trigger_place_enter_exact), null, getString(R.string.radius),
+            model.state.radius.toString(), TriggerRadius.MIN, TriggerRadius.MAX,
+        )
+    }
+
+    private fun onRadiusTyped(value: Int) = setPlaceRadius(value)
+
+    /** "Use current location", only on a tap: foreground location is asked for first, then one fix is made. */
+    private fun onPlaceCurrentTap() {
+        if (!placeStep()) return
+        val ctx = requireContext()
+        if (!PermissionGate.hasForeground(ctx, Feature.GEOFENCE)) {
+            permissions.request(Feature.GEOFENCE, false)
+            return
+        }
+        if (!PlaceFixStatus.locationOn(ctx)) {
+            placeStatus = PlaceFixStatus.LOCATION_OFF
+            renderCapture()
+            return
+        }
+        if (!TriggerAddPlace.fixMayRun(model.state, resumed)) return
+        placeStatus = if (placeFix?.start() == true) PlaceFixStatus.LOCATING else PlaceFixStatus.NO_FIX
+        renderCapture()
+    }
+
+    private fun onPlaceFix(lat: Double, lng: Double) {
+        if (view == null || !TriggerAddPlace.fixMayRun(model.state, resumed)) return
+        onPlaceCaptured(lat, lng, null)
+    }
+
+    private fun onPlaceNoFix() {
+        if (view == null || !TriggerAddPlace.fixMayRun(model.state, resumed)) return
+        placeStatus = if (PlaceFixStatus.locationOn(requireContext())) PlaceFixStatus.NO_FIX else PlaceFixStatus.LOCATION_OFF
+        renderCapture()
+    }
+
+    private fun onPlacePickTap() {
+        if (!placeStep()) return
+        val s = model.state
+        val intent = Intent(requireContext(), LocationPickerActivity::class.java)
+        if (s.latitude != null && s.longitude != null) {
+            intent.putExtra(EXTRA_LATITUDE, s.latitude)
+            intent.putExtra(EXTRA_LONGITUDE, s.longitude)
+        }
+        placePicker.launch(intent)
+    }
+
+    private fun onPlacePicked(data: Intent?) {
+        // a missing extra is never read as (0, 0); the address is untrusted text, only shown through TriggerDisplayText
+        val p = TriggerAddPlace.fromLeku(
+            data?.hasExtra(EXTRA_LATITUDE) == true, data?.getDoubleExtra(EXTRA_LATITUDE, 0.0) ?: 0.0,
+            data?.hasExtra(EXTRA_LONGITUDE) == true, data?.getDoubleExtra(EXTRA_LONGITUDE, 0.0) ?: 0.0,
+            data?.getStringExtra(EXTRA_ADDRESS),
+        ) ?: return
+        if (placeStep()) onPlaceCaptured(p.latitude, p.longitude, p.address)
+    }
+
+    private fun onPlaceCaptured(lat: Double, lng: Double, label: String?) {
+        stopFix()
+        placeStatus = PlaceFixStatus.IDLE
+        model.state = AddTriggerFlow.capturePlace(model.state, lat, lng, label)
+        render()
+    }
+
+    private fun openLocationSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        } catch (e: Exception) {
+            PermissionManager.openAppSettings(requireContext())
+        }
+    }
+
     // ---- NFC capture ------------------------------------------------------------------------------------------
 
     private fun nfcReadiness(): TriggerAddNfc.Readiness {
@@ -693,12 +838,14 @@ class AddTriggerFlowFragment : DialogFragment() {
         val wifi = kind == TriggerKind.WIFI
         val bluetooth = kind == TriggerKind.BLUETOOTH
         val beacon = kind == TriggerKind.BEACON
+        val place = kind == TriggerKind.GEOFENCE
         view.findViewById<TextView>(R.id.capture_title).setText(
             when (kind) {
                 TriggerKind.NFC -> R.string.trigger_add_capture_nfc_title
                 TriggerKind.WIFI -> R.string.trigger_add_wifi_title
                 TriggerKind.BLUETOOTH -> R.string.trigger_add_bt_title
                 TriggerKind.BEACON -> R.string.trigger_add_beacon_title
+                TriggerKind.GEOFENCE -> R.string.trigger_add_place_title
                 else -> R.string.trigger_add_capture_title
             }
         )
@@ -708,16 +855,19 @@ class AddTriggerFlowFragment : DialogFragment() {
                 TriggerKind.WIFI -> R.string.trigger_add_wifi_text
                 TriggerKind.BLUETOOTH -> R.string.trigger_add_bt_text
                 TriggerKind.BEACON -> R.string.trigger_add_beacon_text
+                TriggerKind.GEOFENCE -> R.string.trigger_add_place_text
                 else -> R.string.trigger_add_capture_text
             }
         )
-        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi || bluetooth || beacon) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi || bluetooth || beacon || place) View.GONE else View.VISIBLE
         view.findViewById<View>(R.id.capture_wifi).visibility = if (wifi) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.capture_bluetooth).visibility = if (bluetooth) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.capture_beacon).visibility = if (beacon) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.capture_place).visibility = if (place) View.VISIBLE else View.GONE
         if (wifi) renderWifi(view)
         if (bluetooth) renderBluetooth(view)
         if (beacon) renderBeacon(view)
+        if (place) renderPlace(view)
         val status = view.findViewById<TextView>(R.id.capture_nfc_status)
         val settings = view.findViewById<View>(R.id.capture_nfc_settings)
         if (!nfc) {
@@ -791,7 +941,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         chain.start(null, active?.serverUniqueId, active?.serverName)
     }
 
-    private fun finish() {
+    private fun finish(duplicateConfirmed: Boolean = false) {
         val s = model.state
         val kind = s.kind ?: return
         if (!AddTriggerFlow.canSave(s)) return
@@ -810,6 +960,8 @@ class AddTriggerFlowFragment : DialogFragment() {
         val duplicate = when (kind) {
             TriggerKind.BLUETOOTH -> TriggerAddBluetooth.existing(repo.rows(kind), TriggerAddBluetooth.Device(s.captured.orEmpty(), s.capturedLabel))
             TriggerKind.BEACON -> TriggerAddBeacon.existing(repo.rows(kind), s.captured, s.major, s.minor)
+            // a place is not blocked as a duplicate: it is warned about below
+            TriggerKind.GEOFENCE -> null
             else -> TriggerAddQr.existing(repo.rows(kind), s.captured)
         }
         if (duplicate != null) {
@@ -821,6 +973,20 @@ class AddTriggerFlowFragment : DialogFragment() {
             view?.findViewById<TextInputLayout>(R.id.name_layout)?.error = getString(R.string.trigger_add_beacon_name_taken)
             return
         }
+        // the entry of a place needs a valid place; one that is not (state from an old save) goes back to the place step
+        if (kind == TriggerKind.GEOFENCE) {
+            if (!AddTriggerFlow.canAdvance(s.copy(step = AddStep.CAPTURE))) {
+                model.state = s.copy(step = AddStep.CAPTURE, latitude = null, longitude = null)
+                render()
+                return
+            }
+            val lat = s.latitude
+            val lng = s.longitude
+            if (!duplicateConfirmed && lat != null && lng != null && TriggerAddPlace.existing(repo.rows(kind), lat, lng, s.radius) != null) {
+                TriggerPlaceDuplicateDialog.show(childFragmentManager)
+                return
+            }
+        }
         val active = repo.activeServer()
         val turnOn = model.turnOn && s.enabledOnSave
         repo.add(
@@ -830,6 +996,10 @@ class AddTriggerFlowFragment : DialogFragment() {
                 TriggerKind.WIFI -> TriggerAddWifi.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.BLUETOOTH -> TriggerAddBluetooth.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.BEACON -> TriggerAddBeacon.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
+                TriggerKind.GEOFENCE -> TriggerAddPlace.entry(
+                    s, TriggerAddPlace.nextId(repo.rows(kind).mapNotNull { it.draft.key.id?.toIntOrNull() }),
+                    active?.serverUniqueId, active?.serverName, model.password, turnOn,
+                )
                 else -> TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
             },
         )
@@ -850,6 +1020,10 @@ class AddTriggerFlowFragment : DialogFragment() {
         const val TAG = "add_trigger_flow"
         private const val KEY_PASSWORD = "add:password_result"
         private const val KEY_SSID = "add:ssid_result"
+        private const val TAG_RADIUS = "add:radius_dialog"
+        private const val EXTRA_LATITUDE = "latitude"
+        private const val EXTRA_LONGITUDE = "longitude"
+        private const val EXTRA_ADDRESS = "location_address"
         private const val QRCodeCaptureActivity_EXTRA = "QRCODE"
 
         fun show(fm: FragmentManager) {

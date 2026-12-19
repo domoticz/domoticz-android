@@ -96,14 +96,14 @@ object TriggerAddPlace {
 
     /**
      * The name offered on the last step: the address (made safe to show and cut to [TriggerNameSuggestion.MAX_PART]) or, without one,
-     * "Place" and the short coordinates, joined with the linked device, and made different from [taken]. Empty when no place is set.
+     * [fallbackName] ("Place", from the string resources) and the short coordinates, joined with the linked device, and made different from [taken]. Empty when no place is set.
      */
-    fun suggestion(s: AddTriggerState, taken: List<String?>): String {
+    fun suggestion(s: AddTriggerState, taken: List<String?>, fallbackName: String = FALLBACK_NAME): String {
         val lat = s.latitude
         val lng = s.longitude
         if (lat == null || lng == null) return ""
         val where = TriggerDisplayText.of(s.capturedLabel, TriggerNameSuggestion.MAX_PART)
-            .ifEmpty { String.format(Locale.ROOT, "%s %.3f, %.3f", FALLBACK_NAME, lat, lng) }
+            .ifEmpty { String.format(Locale.ROOT, "%s %.3f, %.3f", fallbackName, lat, lng) }
         return uniqueName(TriggerNameSuggestion.suggest(TriggerKind.GEOFENCE, where, null, s.deviceName), taken)
     }
 
