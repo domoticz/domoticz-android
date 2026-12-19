@@ -1123,8 +1123,11 @@ public class SharedPrefUtil {
      * {@code carried}: raw entries removed meanwhile whose unknown fields must survive (undo of a delete).
      */
     public <T extends ServerScoped> void saveTriggerList(TriggerKind kind, List<T> list, List<JsonObject> carried) {
+        ArrayList<LocationInfo> oldLocations = kind == TriggerKind.GEOFENCE ? getLocations() : null;
         stampNewTriggers(list);
         triggerStore.save(kind, list, carried);
+        if (kind == TriggerKind.GEOFENCE)
+            forgetGeofenceStates(oldLocations, getLocations());
     }
 
     /** The stored entries of {@code kind} as raw JSON objects, in stored order. */
@@ -1133,8 +1136,15 @@ public class SharedPrefUtil {
     }
 
     public void saveLocations(List<LocationInfo> locations) {
+        ArrayList<LocationInfo> old = getLocations();
         stampNewTriggers(locations);
         triggerStore.save(TriggerKind.GEOFENCE, locations);
+        forgetGeofenceStates(old, getLocations());
+    }
+
+    /** A place that was deleted, moved, resized or switched has no known inside/outside state any more. */
+    private void forgetGeofenceStates(List<LocationInfo> before, List<LocationInfo> after) {
+        GeofenceStateForget.forget(new GeofenceStateStore.Prefs(mContext), before, after);
     }
 
     /**

@@ -22,6 +22,9 @@ import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.utils.GeofenceStateStore;
+import nl.hnogames.domoticz.utils.GeofenceTransitionGate;
+import nl.hnogames.domoticz.utils.GeofenceTransitionRule;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.widgets.WidgetDeadline;
@@ -72,11 +75,15 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                 int transitionType = geoFenceEvent.getGeofenceTransition();
                 String notificationTitle = "";
                 String notificationDescription = "";
+                GeofenceTransitionGate gate = new GeofenceTransitionGate(new GeofenceStateStore.Prefs(context));
                 if (Geofence.GEOFENCE_TRANSITION_ENTER == transitionType || Geofence.GEOFENCE_TRANSITION_DWELL == transitionType) {
                     for (Geofence geofence : geoFenceEvent.getTriggeringGeofences()) {
                         LocationInfo locationFound =
                                 mSharedPrefs.getLocation(Integer.parseInt(geofence.getRequestId()));
                         if (locationFound == null || !locationFound.getEnabled())
+                            continue;
+                        // Registering again reports the current state: only a real change of state may fire.
+                        if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.ENTER))
                             continue;
                         Log.d(TAG, "Triggered entering a geofence location: "
                                 + locationFound.getName());
@@ -94,6 +101,8 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                         LocationInfo locationFound
                                 = mSharedPrefs.getLocation(Integer.parseInt(geofence.getRequestId()));
                         if (locationFound == null || !locationFound.getEnabled())
+                            continue;
+                        if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.EXIT))
                             continue;
                         Log.d(TAG, "Triggered leaving a geofence location: "
                                 + locationFound.getName());
