@@ -56,7 +56,7 @@ object TriggerEditReducer {
                         deviceIdx = edit.idx,
                         deviceName = edit.name.orEmpty(),
                         isSceneOrGroup = edit.scene,
-                        password = edit.password.orEmpty(),
+                        password = if (sameDevice && edit.password == null) draft.password else edit.password.orEmpty(),
                         value = if (sameDevice) edit.value ?: draft.value else edit.value,
                         enabled = true,
                     )

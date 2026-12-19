@@ -55,8 +55,21 @@ class TriggerEditReducerTest {
         assertTrue(r.enabled)
     }
 
-    @Test fun linkNullPasswordBecomesEmpty() {
-        assertEquals("", reduce(linked, TriggerEdit.Link(5, "Lamp", false, null, null)).draft.password)
+    @Test fun linkSameDeviceNullPasswordKeepsSaved() {
+        assertEquals("pw", reduce(linked, TriggerEdit.Link(5, "Lamp", false, null, null)).draft.password)
+    }
+
+    @Test fun linkDifferentDeviceNullPasswordBecomesEmpty() {
+        assertEquals("", reduce(linked, TriggerEdit.Link(6, "Other", false, null, null)).draft.password)
+    }
+
+    @Test fun linkSameIdxOtherSceneFlagNullPasswordBecomesEmpty() {
+        assertEquals("", reduce(linked, TriggerEdit.Link(5, "Lamp", true, null, null)).draft.password)
+    }
+
+    @Test fun linkSameDeviceExplicitPasswordWins() {
+        assertEquals("new", reduce(linked, TriggerEdit.Link(5, "Lamp", false, "new", null)).draft.password)
+        assertEquals("", reduce(linked, TriggerEdit.Link(5, "Lamp", false, "", null)).draft.password)
     }
 
     @Test fun relinkToNewIdxDropsOldLevel() {
