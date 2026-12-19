@@ -44,7 +44,6 @@ import org.altbeacon.beacon.startup.BootstrapNotifier;
 
 import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -60,18 +59,16 @@ import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.containers.BeaconInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
-import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
+import nl.hnogames.domoticz.triggers.TriggerEvent;
+import nl.hnogames.domoticz.triggers.TriggerFire;
+import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
-import nl.hnogames.domoticz.utils.UsefulBits;
-import nl.hnogames.domoticzapi.Containers.DevicesInfo;
-import nl.hnogames.domoticzapi.DomoticzValues;
-import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
-import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
+import nl.hnogames.domoticz.widgets.WidgetDeadline;
 
 public class AppController extends MultiDexApplication implements BootstrapNotifier, BeaconConsumer {
     public static final String TAG = AppController.class.getSimpleName();
@@ -346,6 +343,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     @Override
     public void didEnterRegion(Region region) {
         BeaconInfo beaconFound = mSharedPrefs.getBeacon(region.getUniqueId());
+        if (beaconFound == null)
+            return;
         Log.d(TAG, "Triggered entering a beacon region: " + beaconFound.getName());
 
         if (mSharedPrefs.isBeaconNotificationsEnabled()) {
@@ -353,13 +352,14 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             String notificationDescription = getString(R.string.beacon_entering_text);
             NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), this);
         }
-        if (beaconFound.getSwitchIdx() > 0)
-            handleSwitch(this, beaconFound.getSwitchIdx(), beaconFound.getSwitchPassword(), true, beaconFound.getValue(), beaconFound.isSceneOrGroup());
+        fireBeacon(beaconFound, TriggerEvent.ENTER);
     }
 
     @Override
     public void didExitRegion(Region region) {
         BeaconInfo beaconFound = mSharedPrefs.getBeacon(region.getUniqueId());
+        if (beaconFound == null)
+            return;
         Log.d(TAG, "Triggered leaving a beacon region: " + beaconFound.getName());
 
         if (mSharedPrefs.isBeaconNotificationsEnabled()) {
@@ -369,8 +369,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             String notificationDescription = getString(R.string.beacon_leaving_text);
             NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), this);
         }
-        if (beaconFound.getSwitchIdx() > 0)
-            handleSwitch(this, beaconFound.getSwitchIdx(), beaconFound.getSwitchPassword(), false, beaconFound.getValue(), beaconFound.isSceneOrGroup());
+        fireBeacon(beaconFound, TriggerEvent.EXIT);
     }
 
     @Override
@@ -379,93 +378,12 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         Log.i("BeaconManager", s + " " + region.getUniqueId());
     }
 
-    private void handleSwitch(final Context context, final int idx, final String password, final boolean checked, final String value, final boolean isSceneOrGroup) {
-        StaticHelper.getDomoticz(context).getDevice(new DevicesReceiver() {
-            @Override
-            public void onReceiveDevices(ArrayList<DevicesInfo> mDevicesInfo) {
-            }
-
-            @Override
-            public void onReceiveDevice(DevicesInfo mDevicesInfo) {
-                if (mDevicesInfo == null)
-                    return;
-
-                int jsonAction;
-                int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
-                int jsonValue = 0;
-
-                if (!isSceneOrGroup) {
-                    if (checked) {
-                        jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                        if (!UsefulBits.isEmpty(value)) {
-                            jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                            jsonValue = getSelectorValue(mDevicesInfo, value);
-                        }
-                    } else {
-                        jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                        if (!UsefulBits.isEmpty(value)) {
-                            jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                            jsonValue = 0;
-                            if (mDevicesInfo.getStatus() != value)//before turning stuff off check if the value is still the same as the on value (else something else took over)
-                                return;
-                        }
-                    }
-
-                    if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDS ||
-                            mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
-                            mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.DOORLOCKINVERTED) {
-                        if (checked)
-                            jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                        else
-                            jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                    } else if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.PUSH_ON_BUTTON)
-                        jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                    else if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.PUSH_OFF_BUTTON)
-                        jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                } else {
-                    jsonUrl = DomoticzValues.Json.Url.Set.SCENES;
-                    if (!checked) {
-                        jsonAction = DomoticzValues.Scene.Action.ON;
-                    } else
-                        jsonAction = DomoticzValues.Scene.Action.OFF;
-                    if (mDevicesInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
-                        jsonAction = DomoticzValues.Scene.Action.ON;
-                }
-                StaticHelper.getDomoticz(context).setAction(idx, jsonUrl, jsonAction, jsonValue, password, new setCommandReceiver() {
-                    @Override
-                    public void onReceiveResult(String result) {
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                    }
-                });
-            }
-
-            @Override
-            public void onError(Exception error) {
-            }
-
-        }, idx, isSceneOrGroup);
-    }
-
-    private int getSelectorValue(DevicesInfo mDevicesInfo, String value) {
-        if (mDevicesInfo == null || mDevicesInfo.getLevelNames() == null)
-            return 0;
-
-        int jsonValue = 0;
-        if (!UsefulBits.isEmpty(value)) {
-            ArrayList<String> levelNames = mDevicesInfo.getLevelNames();
-            int counter = 0;
-            for (String l : levelNames) {
-                if (l.equals(value))
-                    break;
-                else
-                    counter += 10;
-            }
-            jsonValue = counter;
-        }
-        return jsonValue;
+    private void fireBeacon(BeaconInfo beacon, TriggerEvent event) {
+        if (beacon.getSwitchIdx() <= 0)
+            return;
+        TriggerFire.run(this, TriggerKind.BEACON, event, beacon.getSwitchIdx(), beacon.getSwitchPassword(),
+                beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(),
+                WidgetDeadline.TOTAL_MS, outcome -> Log.d(TAG, "Beacon trigger " + event + ": " + outcome));
     }
 
     /**
