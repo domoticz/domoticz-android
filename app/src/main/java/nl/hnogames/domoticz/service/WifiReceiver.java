@@ -13,21 +13,26 @@ import com.isupatches.wisefy.WiseFy;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.containers.WifiInfo;
-import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.triggers.TriggerEvent;
+import nl.hnogames.domoticz.triggers.TriggerFire;
+import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.triggers.TriggerOutcome;
+import nl.hnogames.domoticz.triggers.WifiFacts;
+import nl.hnogames.domoticz.triggers.WifiPlan;
+import nl.hnogames.domoticz.triggers.WifiPrimary;
+import nl.hnogames.domoticz.triggers.WifiTransition;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
-import nl.hnogames.domoticz.utils.UsefulBits;
+import nl.hnogames.domoticz.widgets.WidgetDeadline;
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper;
-import nl.hnogames.domoticzapi.Containers.DevicesInfo;
-import nl.hnogames.domoticzapi.DomoticzValues;
-import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
-import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class WifiReceiver extends Worker {
     private static final String TAG = "WifiReceiver";
@@ -67,118 +72,68 @@ public class WifiReceiver extends Worker {
             return Result.success();
         }
 
+        final List<CountDownLatch> pending = new ArrayList<>();
         try {
             android.net.wifi.WifiInfo info = wisefy.getCurrentNetwork();
-            if (wisefy.isDeviceConnectedToWifiNetwork() && info.getSSID().contains("unknown")) {
+            String connectedSSID = info == null ? null
+                    : WifiTransition.currentSsid(info.getSSID(), wisefy.isDeviceConnectedToWifiNetwork());
+            if (connectedSSID == null) {
                 Log.i("WiseFyReceiver", "Current SSID is unknown");
-                wisefy.dump();
+                if (info != null)
+                    wisefy.dump();
                 return Result.success();
             }
 
-            String connectedSSID = info.getSSID().replace("\"", "");
-            boolean turnOn = true;
             WifiInfo connectedDevice = null;
             for (WifiInfo b : connectedDevices) {
-                String ssid = b.getSSID() != null ? b.getSSID() : null;
-                if (ssid.equals(connectedSSID))
+                if (b.getSSID() != null && b.getSSID().equals(connectedSSID))
                     connectedDevice = b;
             }
 
             WifiInfo lastDevice = mSharedPrefs.getLastWifi();
-            if (connectedDevice != null && lastDevice != null) { // Already processed
-                if (lastDevice.getSSID().equals(connectedDevice.getSSID())) {
-                    Log.i("WiseFyReceiver", "Device already processed");
-                    return Result.success();
-                }
-                // Did we turned of the switch of the previously connected access point?
-                if (!connectedDevice.getSSID().equals(lastDevice.getSSID())) {
-                    Log.i("WiseFyReceiver", "Other device needs to be turned off");
-                    handleSwitch(context, lastDevice.getSwitchIdx(), lastDevice.getSwitchPassword(), false, lastDevice.getValue(), lastDevice.isSceneOrGroup());
-                }
-            }
-            if (connectedDevice == null) {
-                Log.i("WiseFyReceiver", "Connected device is registered as null");
-                connectedDevice = mSharedPrefs.getLastWifi();
-                turnOn = false;
+            WifiPlan plan = WifiTransition.plan(
+                    connectedDevice == null ? null : new WifiFacts(connectedDevice.getSSID(), connectedDevice.isEnabled()),
+                    lastDevice == null ? null : new WifiFacts(lastDevice.getSSID(), lastDevice.isEnabled()));
+            if (plan.getTurnOffPrevious()) {
+                Log.i("WiseFyReceiver", "Other device needs to be turned off");
+                fire(lastDevice, TriggerEvent.DISCONNECT, pending);
             }
 
             // Toggle new device
-            if (connectedDevice != null && connectedDevice.isEnabled()) {
+            if (plan.getPrimary() != WifiPrimary.NONE) {
+                boolean turnOn = plan.getPrimary() == WifiPrimary.CURRENT_ON;
+                WifiInfo device = turnOn ? connectedDevice : lastDevice;
                 if (mSharedPrefs.isWifiNotificationsEnabled()) {
-                    NotificationUtil.sendSimpleNotification(new NotificationInfo(connectedDevice.getSwitchIdx(),
+                    NotificationUtil.sendSimpleNotification(new NotificationInfo(device.getSwitchIdx(),
                             String.format(context.getString(turnOn ? R.string.wifi_connected_to : R.string.wifi_disconnected_to),
-                                    connectedDevice.getName()),
+                                    device.getName()),
                             context.getString(turnOn ? R.string.wifi_connected_to_text : R.string.wifi_disconnected_to_text),
                             0, new Date()), context);
                 }
-                mSharedPrefs.saveLastWifi(turnOn ? connectedDevice : null);
-                handleSwitch(context, connectedDevice.getSwitchIdx(), connectedDevice.getSwitchPassword(), turnOn,
-                        connectedDevice.getValue(), connectedDevice.isSceneOrGroup());
+                mSharedPrefs.saveLastWifi(turnOn ? device : null);
+                fire(device, turnOn ? TriggerEvent.CONNECT : TriggerEvent.DISCONNECT, pending);
             }
         } catch (Exception ignored) {
+        }
+        // The work is not done until the server has answered (or the executor gave up)
+        try {
+            for (CountDownLatch latch : pending)
+                latch.await(WidgetDeadline.TOTAL_MS + 2000L, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
         return Result.success();
     }
 
-    private void handleSwitch(final Context context, final int idx, final String password, final boolean checked, final String value, final boolean isSceneOrGroup) {
-        Log.i("WiseFyReceiver", "Requesting device to " + checked);
-        StaticHelper.getDomoticz(context).getDevice(new DevicesReceiver() {
-            @Override
-            public void onReceiveDevices(ArrayList<DevicesInfo> mDevicesInfo) {
-            }
-
-            @Override
-            public void onReceiveDevice(DevicesInfo mDevicesInfo) {
-                Log.i("WiseFyReceiver", "Received latest device status");
-                if (mDevicesInfo == null)
-                    return;
-
-                int jsonAction;
-                int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
-                int jsonValue = 0;
-
-                if (!isSceneOrGroup) {
-                    if (checked) {
-                        jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                        if (!UsefulBits.isEmpty(value)) {
-                            jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                            jsonValue = getSelectorValue(mDevicesInfo, value);
-                        }
-                    } else {
-                        jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                        if (!UsefulBits.isEmpty(value)) {
-                            jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                            jsonValue = 0;
-                            if (mDevicesInfo.getStatus() != value)//before turning stuff off check if the value is still the same as the on value (else something else took over)
-                                return;
-                        }
-                    }
-
-                    if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDS ||
-                            mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
-                            mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.DOORLOCKINVERTED) {
-                        if (checked)
-                            jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                        else
-                            jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                    } else if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.PUSH_ON_BUTTON)
-                        jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                    else if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.PUSH_OFF_BUTTON)
-                        jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                } else {
-                    jsonUrl = DomoticzValues.Json.Url.Set.SCENES;
-                    if (!checked) {
-                        jsonAction = DomoticzValues.Scene.Action.ON;
-                    } else
-                        jsonAction = DomoticzValues.Scene.Action.OFF;
-                    if (mDevicesInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
-                        jsonAction = DomoticzValues.Scene.Action.ON;
-                }
-
-                Log.i("WiseFyReceiver", "Toggling device to " + jsonAction + "|" + jsonValue);
-                StaticHelper.getDomoticz(context).setAction(idx, jsonUrl, jsonAction, jsonValue, password, new setCommandReceiver() {
-                    @Override
-                    public void onReceiveResult(String result) {
+    private void fire(WifiInfo device, TriggerEvent event, List<CountDownLatch> pending) {
+        Log.i("WiseFyReceiver", "Requesting device " + event);
+        final CountDownLatch done = new CountDownLatch(1);
+        pending.add(done);
+        TriggerFire.run(context, TriggerKind.WIFI, event, device.getSwitchIdx(), device.getSwitchPassword(),
+                device.getValue(), device.isSceneOrGroup(), device.getServerId(), device.getServerName(),
+                WidgetDeadline.TOTAL_MS, outcome -> {
+                    Log.i("WiseFyReceiver", "Wifi trigger " + event + ": " + outcome);
+                    if (outcome != TriggerOutcome.NOTHING_TO_SEND && outcome != TriggerOutcome.SERVER_MISSING) {
                         // Request a widget reload so widgets reflect the changed device state after a Wifi-triggered toggle
                         try {
                             WidgetUpdateHelper.requestImmediateReload(context);
@@ -186,41 +141,7 @@ public class WifiReceiver extends Worker {
                             Log.w(TAG, "Failed requesting widget reload from WifiReceiver", e);
                         }
                     }
-
-                    @Override
-                    public void onError(Exception error) {
-                        // Even on error, request a reload: server might still have changed or widgets were stale
-                        try {
-                            WidgetUpdateHelper.requestImmediateReload(context);
-                        } catch (Exception e) {
-                            Log.w(TAG, "Failed requesting widget reload from WifiReceiver (error path)", e);
-                        }
-                    }
+                    done.countDown();
                 });
-            }
-
-            @Override
-            public void onError(Exception error) {
-            }
-
-        }, idx, isSceneOrGroup);
-    }
-
-    private int getSelectorValue(DevicesInfo mDevicesInfo, String value) {
-        if (mDevicesInfo == null || mDevicesInfo.getLevelNames() == null)
-            return 0;
-        int jsonValue = 0;
-        if (!UsefulBits.isEmpty(value)) {
-            ArrayList<String> levelNames = mDevicesInfo.getLevelNames();
-            int counter = 0;
-            for (String l : levelNames) {
-                if (l.equals(value))
-                    break;
-                else
-                    counter += 10;
-            }
-            jsonValue = counter;
-        }
-        return jsonValue;
     }
 }
