@@ -55,12 +55,39 @@ class TriggerStoreTest {
     }
 
     @Test
-    fun saveOverUnreadable_keepsBackupOnce() {
+    fun saveOverUnreadable_keepsBackup_untilLaterSaveIsReadable() {
         prefs.map["nfc_tags"] = "{broken"
         store.save(TriggerKind.NFC, listOf(NFCInfo().apply { id = "a" }))
         assertEquals("{broken", prefs.map[TriggerStore.backupKey(TriggerKind.NFC)])
         store.save(TriggerKind.NFC, listOf(NFCInfo().apply { id = "b" }))
         assertEquals("{broken", prefs.map[TriggerStore.backupKey(TriggerKind.NFC)])
+    }
+
+    @Test
+    fun laterCorruption_replacesBackupWithNewestUnreadableText() {
+        prefs.map["nfc_tags"] = "{broken"
+        store.save(TriggerKind.NFC, listOf(NFCInfo().apply { id = "a" }))
+        prefs.map["nfc_tags"] = "{broken again"
+        store.save(TriggerKind.NFC, listOf(NFCInfo().apply { id = "b" }))
+        assertEquals("{broken again", prefs.map[TriggerStore.backupKey(TriggerKind.NFC)])
+    }
+
+    @Test
+    fun sameUnreadableText_doesNotRewriteBackup() {
+        prefs.map["nfc_tags"] = "{broken"
+        prefs.map[TriggerStore.backupKey(TriggerKind.NFC)] = "{broken"
+        val before = prefs.writes
+        store.save(TriggerKind.NFC, listOf(NFCInfo().apply { id = "a" }))
+        assertEquals(before + 1, prefs.writes) // only the list itself
+    }
+
+    @Test
+    fun backupKeys_areRecognisedForExportSkip() {
+        for (kind in TriggerKind.values()) {
+            assertTrue(TriggerStore.isBackupKey(TriggerStore.backupKey(kind)))
+            assertFalse(TriggerStore.isBackupKey(kind.prefKey))
+        }
+        assertFalse(TriggerStore.isBackupKey(null))
     }
 
     @Test

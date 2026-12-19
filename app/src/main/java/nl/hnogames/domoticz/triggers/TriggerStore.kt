@@ -11,7 +11,9 @@ interface TriggerPrefs {
 /**
  * Reads and writes the stored trigger lists under their existing pref keys.
  * Reads never write. A list that cannot be parsed reads as empty; before a save replaces such
- * a value, the old text is copied to "<key>_unparsed_backup" (once) so it can be recovered.
+ * a value, the old text is copied to "<key>_unparsed_backup" so it can be recovered. The backup keeps the newest
+ * unreadable text: it is only left alone when it already equals the text being replaced.
+ * Backups can hold plaintext switch passwords, so they are never exported or imported ([isBackupKey]).
  */
 class TriggerStore(private val prefs: TriggerPrefs, private val gson: Gson = Gson()) {
 
@@ -32,12 +34,18 @@ class TriggerStore(private val prefs: TriggerPrefs, private val gson: Gson = Gso
     fun <T : Any> save(kind: TriggerKind, items: List<T>) {
         val previous = prefs.getString(kind.prefKey)
         if (previous != null && isUnreadable(kind) && previous != "null" && previous.isNotBlank() &&
-            prefs.getString(backupKey(kind)) == null
+            prefs.getString(backupKey(kind)) != previous
         ) prefs.putString(backupKey(kind), previous)
         prefs.putString(kind.prefKey, TriggerJson.serialize(gson, items, previous, kind))
     }
 
     companion object {
-        fun backupKey(kind: TriggerKind) = kind.prefKey + "_unparsed_backup"
+        private const val BACKUP_SUFFIX = "_unparsed_backup"
+
+        fun backupKey(kind: TriggerKind) = kind.prefKey + BACKUP_SUFFIX
+
+        /** True for the pref keys of unreadable-list backups; settings export and import skip them. */
+        @JvmStatic
+        fun isBackupKey(key: String?): Boolean = key != null && key.endsWith(BACKUP_SUFFIX)
     }
 }

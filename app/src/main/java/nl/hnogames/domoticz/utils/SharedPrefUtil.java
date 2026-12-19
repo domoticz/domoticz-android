@@ -1181,6 +1181,8 @@ public class SharedPrefUtil {
                         Log.i("PREFS", "Skipped: " + entry.getKey() + ": " + entry.getValue().toString());
                     else if (entry.getKey().equals("receivedNotifications") || entry.getKey().equals("receivedNotificationsLog"))
                         Log.i("PREFS", "Skipped: " + entry.getKey() + ": " + entry.getValue().toString());
+                    else if (TriggerStore.isBackupKey(entry.getKey()))
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
                     else {
                         Log.i("PREFS", "Exported: " + entry.getKey() + ": " + entry.getValue().toString());
                         oSavePrefs.put(entry.getKey(), entry.getValue());
@@ -1228,6 +1230,8 @@ public class SharedPrefUtil {
                         Log.i("PREFS", "Skipped: " + entry.getKey() + ": " + entry.getValue().toString());
                     else if (entry.getKey().equals("receivedNotifications") || entry.getKey().equals("receivedNotificationsLog"))
                         Log.i("PREFS", "Skipped: " + entry.getKey() + ": " + entry.getValue().toString());
+                    else if (TriggerStore.isBackupKey(entry.getKey()))
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
                     else {
                         try {
                             if (v instanceof Boolean)
