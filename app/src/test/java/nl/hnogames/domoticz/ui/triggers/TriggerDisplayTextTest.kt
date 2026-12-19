@@ -109,4 +109,9 @@ class TriggerDisplayTextTest {
         assertEquals("Home", TriggerKindUi.shownName(TriggerKind.WIFI, "Home"))
         assertFalse(TriggerKindUi.shownName(TriggerKind.WIFI, "Home\u200E") == "Home")
     }
+
+    @Test fun scannedHexOfTextWithHiddenCharactersShowsMarkers() {
+        val hex = "a\u200Bb\nc".toByteArray().joinToString("") { "%02X".format(it) }
+        assertEquals("a⟨U+200B⟩b⟨U+000A⟩c", TriggerDisplayText.of(TriggerQr.text(hex), 40))
+    }
 }

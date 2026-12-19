@@ -133,6 +133,11 @@ class AddTriggerFlowFragment : DialogFragment() {
             render()
         }
         chain.restore(savedInstanceState)
+        // a preset (a code scanned outside the flow) is applied once: a rotation or process death keeps what the user did since
+        if (savedInstanceState == null) {
+            @Suppress("UNCHECKED_CAST")
+            (arguments?.getSerializable(ARG_PRESET) as? HashMap<String, Any?>)?.let { model.state = AddTriggerState.fromMap(it) }
+        }
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_PASSWORD) { text ->
             model.password = text
             finish()
@@ -412,7 +417,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         if (existing != null) {
             val name = TriggerKindUi.shownName(kind, existing.draft.name).ifBlank {
                 when (kind) {
-                    TriggerKind.QR -> TriggerQr.text(code)
+                    TriggerKind.QR -> TriggerDisplayText.of(TriggerQr.text(code), 40)
                     TriggerKind.WIFI, TriggerKind.BLUETOOTH -> TriggerKindUi.shownName(kind, label ?: code)
                     else -> label ?: code
                 }
@@ -1018,6 +1023,7 @@ class AddTriggerFlowFragment : DialogFragment() {
 
     companion object {
         const val TAG = "add_trigger_flow"
+        private const val ARG_PRESET = "preset"
         private const val KEY_PASSWORD = "add:password_result"
         private const val KEY_SSID = "add:ssid_result"
         private const val TAG_RADIUS = "add:radius_dialog"
@@ -1026,9 +1032,11 @@ class AddTriggerFlowFragment : DialogFragment() {
         private const val EXTRA_ADDRESS = "location_address"
         private const val QRCodeCaptureActivity_EXTRA = "QRCODE"
 
-        fun show(fm: FragmentManager) {
+        fun show(fm: FragmentManager, preset: AddTriggerState? = null) {
             if (fm.isStateSaved || fm.findFragmentByTag(TAG) != null) return
-            AddTriggerFlowFragment().show(fm, TAG)
+            AddTriggerFlowFragment().apply {
+                if (preset != null) arguments = Bundle().apply { putSerializable(ARG_PRESET, HashMap(preset.toMap())) }
+            }.show(fm, TAG)
         }
     }
 }

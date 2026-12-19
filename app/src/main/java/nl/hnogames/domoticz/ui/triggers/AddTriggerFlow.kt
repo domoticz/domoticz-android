@@ -105,6 +105,13 @@ data class AddTriggerState(
 object AddTriggerFlow {
     fun start(): AddTriggerState = AddTriggerState()
 
+    /**
+     * A QR code scanned outside the flow, as hex: the state at the action step with the code captured, or null when [raw] is not a valid
+     * code (see [TriggerAddQr.isValidId]). Back goes to the capture step.
+     */
+    fun presetQr(raw: String?): AddTriggerState? =
+        if (TriggerAddQr.isValidId(raw)) AddTriggerState(step = AddStep.ACTION, kind = TriggerKind.QR, captured = raw) else null
+
     /** Choosing another source drops what was captured for the old one. */
     fun chooseKind(s: AddTriggerState, kind: TriggerKind): AddTriggerState =
         if (s.kind == kind) s else s.copy(kind = kind, captured = null, capturedLabel = null, major = 0, minor = 0, latitude = null, longitude = null, radius = TriggerRadius.DEFAULT)

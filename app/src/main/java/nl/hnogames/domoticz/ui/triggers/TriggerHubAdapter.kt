@@ -93,7 +93,7 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             val primary = MaterialColors.getColor(device, androidx.appcompat.R.attr.colorPrimary)
             val subtle = MaterialColors.getColor(device, com.google.android.material.R.attr.colorOnSurfaceVariant)
             device.setTextColor(if (item.device == DeviceLine.ChooseDevice) primary else subtle)
-            val source = if (item.kind == TriggerKind.QR) TriggerQr.text(d.detail) else d.detail
+            val source = if (item.kind == TriggerKind.QR) TriggerDisplayText.of(TriggerQr.text(d.detail), 40) else d.detail
             detail.text = source
             detail.visibility = if (source.isBlank()) View.GONE else View.VISIBLE
 

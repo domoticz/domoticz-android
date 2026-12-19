@@ -84,6 +84,10 @@ import nl.hnogames.domoticz.navigation.UserRow;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.ui.triggers.TriggerAddQr;
+import nl.hnogames.domoticz.ui.triggers.TriggerDisplayText;
+import nl.hnogames.domoticz.ui.triggers.TriggerQr;
+import nl.hnogames.domoticz.ui.triggers.TriggersActivity;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.graph.CompareArgs;
 import nl.hnogames.domoticz.utils.GCMUtils;
@@ -944,10 +948,12 @@ public class MainActivity extends AppCompatAssistActivity {
                         Log.i(TAG, "QR Code ID Found: " + QR_ID);
 
                         if (qrList != null && qrList.size() > 0) {
-                            for (QRCodeInfo n : qrList) {
-                                if (n.getId().equals(QR_ID))
-                                    foundQRCode = n;
-                            }
+                            List<String> qrIds = new ArrayList<>();
+                            for (QRCodeInfo n : qrList)
+                                qrIds.add(n.getId());
+                            int qrIndex = TriggerAddQr.INSTANCE.find(qrIds, QR_ID);
+                            if (qrIndex >= 0)
+                                foundQRCode = qrList.get(qrIndex);
                         }
 
                         if (foundQRCode != null && foundQRCode.isEnabled()) {
@@ -957,7 +963,7 @@ public class MainActivity extends AppCompatAssistActivity {
                             Toast.makeText(MainActivity.this, getString(R.string.qrcode) + " " + foundQRCode.getName(), Toast.LENGTH_SHORT).show();
                         } else {
                             if (foundQRCode == null)
-                                Toast.makeText(MainActivity.this, getString(R.string.qrcode_new_found), Toast.LENGTH_SHORT).show();
+                                showUnknownQrCode(QR_ID);
                             else
                                 Toast.makeText(MainActivity.this, getString(R.string.qr_code_disabled), Toast.LENGTH_SHORT).show();
                         }
@@ -1237,6 +1243,26 @@ public class MainActivity extends AppCompatAssistActivity {
             }
         });
         applyDrawerInsets();
+    }
+
+    /** An unknown QR code was scanned: say so and offer to add it as a trigger (premium). [hex] is shown only through TriggerDisplayText. */
+    private void showUnknownQrCode(String hex) {
+        if (frameLayout == null) {
+            Toast.makeText(MainActivity.this, getString(R.string.qrcode_new_found), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String shown = TriggerDisplayText.INSTANCE.of(TriggerQr.INSTANCE.text(hex), 40);
+        Snackbar.make(frameLayout, getString(R.string.qrcode_new_found_add, shown), Snackbar.LENGTH_LONG)
+                .setAction(R.string.add, view1 -> {
+                    if (!EntitlementRepository.isPremium()) {
+                        Snackbar.make(frameLayout, getString(R.string.triggers_title) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
+                                .setAction(R.string.upgrade, view2 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch()))
+                                .show();
+                    } else if (TriggerAddQr.INSTANCE.isValidId(hex)) {
+                        startActivity(TriggersActivity.intentAddQr(MainActivity.this, hex));
+                    }
+                })
+                .show();
     }
 
     /** The enabled servers the drawer rows were drawn from; row indexes refer to this list. */

@@ -114,6 +114,18 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             }
         }, viewLifecycleOwner, Lifecycle.State.RESUMED)
         model.pendingUndo?.let { showUndo(it) }
+        // a scanned code that is not known yet: only on a fresh start, so a rotation or process death never opens it again
+        if (savedInstanceState == null) requireArguments().getString(ARG_ADD_QR)?.let { addScanned(it) }
+    }
+
+    /** [hex] came from a scan: open the entry that has it, otherwise start the add flow at the action step (nothing when it is not a valid code). */
+    private fun addScanned(hex: String) {
+        val existing = TriggerAddQr.existing(repo.rows(TriggerKind.QR), hex)
+        if (existing != null) {
+            onOpenExisting(TriggerKind.QR, existing.draft.key)
+            return
+        }
+        AddTriggerFlow.presetQr(hex)?.let { AddTriggerFlowFragment.show(childFragmentManager, it) }
     }
 
     override fun onResume() {
@@ -428,6 +440,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     companion object {
         private const val ARG_FILTER = "filter"
+        private const val ARG_ADD_QR = "add_qr"
         private const val STATE_FILTER = "filter"
         private const val STATE_RENAME = "rename_target"
         private const val STATE_PASSWORD = "password_target"
@@ -435,5 +448,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         private const val KEY_PASSWORD = "hub:password_result"
 
         fun newInstance(filter: String?) = TriggerHubFragment().apply { arguments = bundleOf(ARG_FILTER to filter) }
+
+        /** The hub on [filter] that starts adding the scanned code [addQr] (hex). */
+        fun newInstance(filter: String?, addQr: String?) = TriggerHubFragment().apply { arguments = bundleOf(ARG_FILTER to filter, ARG_ADD_QR to addQr) }
     }
 }

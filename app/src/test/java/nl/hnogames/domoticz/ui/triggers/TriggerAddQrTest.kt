@@ -65,4 +65,22 @@ class TriggerAddQrTest {
     }
 
     private fun row(id: String) = TriggerRow(TriggerDraft(TriggerKey(id, 0)), TriggerServerState.Active)
+
+    @Test fun isValidIdAcceptsEvenHexOnly() {
+        assertTrue(TriggerAddQr.isValidId("68656c6C6F"))
+        assertFalse(TriggerAddQr.isValidId(null))
+        assertFalse(TriggerAddQr.isValidId(""))
+        assertFalse(TriggerAddQr.isValidId("ABC"))
+        assertFalse(TriggerAddQr.isValidId("GG"))
+        assertTrue(TriggerAddQr.isValidId("AB".repeat(4096)))
+        assertFalse(TriggerAddQr.isValidId("AB".repeat(4097)))
+    }
+
+    @Test fun findSkipsEntriesWithoutAnId() {
+        assertEquals(1, TriggerAddQr.find(listOf(null, "AA", null), "AA"))
+        assertEquals(-1, TriggerAddQr.find(listOf(null, "AA"), "BB"))
+        assertEquals(-1, TriggerAddQr.find(listOf("AA", null), null))
+        assertEquals(-1, TriggerAddQr.find(listOf("", null), ""))
+        assertEquals(-1, TriggerAddQr.find(emptyList(), "AA"))
+    }
 }

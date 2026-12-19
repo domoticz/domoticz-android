@@ -16,6 +16,20 @@ object TriggerAddQr {
     fun existing(rows: List<TriggerRow>, id: String?): TriggerRow? =
         if (id.isNullOrEmpty()) null else rows.firstOrNull { it.draft.key.id == id }
 
+    /** The longest scanned id taken from outside: 8192 hex characters (4096 bytes of text). */
+    const val MAX_ID_LENGTH = 8192
+
+    /** True when [hex] can be the id of a scanned code: not empty, an even number of hex digits, at most [MAX_ID_LENGTH] characters. */
+    fun isValidId(hex: String?): Boolean =
+        !hex.isNullOrEmpty() && hex.length <= MAX_ID_LENGTH && hex.length % 2 == 0 &&
+            hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+
+    /** The index in [ids] of the entry that has [code]; -1 when none, or when [code] is null or empty. Entries without an id (old or imported saves) are skipped. */
+    fun find(ids: List<String?>, code: String?): Int {
+        if (code.isNullOrEmpty()) return -1
+        return ids.indexOfLast { it == code }
+    }
+
     /** The name offered on the last step: the scanned text and the device. Empty when neither is known. */
     fun suggestion(s: AddTriggerState): String =
         TriggerNameSuggestion.suggest(TriggerKind.QR, TriggerQr.text(s.captured), null, s.deviceName)

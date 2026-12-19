@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.triggers
 import nl.hnogames.domoticz.triggers.TriggerKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -277,5 +278,29 @@ class AddTriggerFlowTest {
         val s = f.linkDevice(f.next(withPlace()), 5, "Door", false, null, needsPassword = true)
         assertFalse(s.toMap().keys.any { it.contains("assword", ignoreCase = true) && it != "protectedDevice" })
         assertEquals(true, s.toMap()["protectedDevice"])
+    }
+
+    @Test fun presetQrStartsAtTheActionStepWithTheCode() {
+        val s = f.presetQr("68656C6C6F")!!
+        assertEquals(AddStep.ACTION, s.step)
+        assertEquals(TriggerKind.QR, s.kind)
+        assertEquals("68656C6C6F", s.captured)
+        assertFalse(f.canAdvance(s))
+    }
+
+    @Test fun presetQrRefusesWhatIsNotAScannedCode() {
+        assertNull(f.presetQr(null))
+        assertNull(f.presetQr(""))
+        assertNull(f.presetQr("ABC"))
+        assertNull(f.presetQr("ZZ"))
+        assertNull(f.presetQr("68 65"))
+        assertNull(f.presetQr("A".repeat(8194)))
+        assertNotNull(f.presetQr("A".repeat(8192)))
+    }
+
+    @Test fun presetSurvivesTheMapAndBackGoesToCapture() {
+        val s = f.presetQr("68656C6C6F")!!
+        assertEquals(s, AddTriggerState.fromMap(HashMap(s.toMap())))
+        assertEquals(AddStep.CAPTURE, f.back(s)!!.step)
     }
 }
