@@ -20,7 +20,7 @@ class TriggerHubModelTest {
     private val allKinds = TriggerKind.values().toSet()
 
     @Test fun chipsAreAllPlusWiredKindsInOrder() {
-        assertEquals(listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON), TriggerHubKinds.chips().map { it.kind })
+        assertEquals(listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE), TriggerHubKinds.chips().map { it.kind })
         assertEquals(
             listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE, TriggerKind.SPEECH),
             TriggerHubKinds.chips(allKinds).map { it.kind },
@@ -28,8 +28,8 @@ class TriggerHubModelTest {
         assertEquals(listOf(null), TriggerHubKinds.chips(emptySet()).map { it.kind })
     }
 
-    @Test fun onlyNfcQrWifiBluetoothAndBeaconAreWiredInThisVersion() {
-        assertEquals(setOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON), TriggerHubKinds.WIRED)
+    @Test fun onlyNfcQrWifiBluetoothBeaconAndPlacesAreWiredInThisVersion() {
+        assertEquals(setOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE), TriggerHubKinds.WIRED)
     }
 
     @Test fun filterParsing() {
@@ -38,7 +38,8 @@ class TriggerHubModelTest {
         assertEquals(TriggerKind.WIFI, TriggerHubKinds.parseFilter("WIFI"))
         assertEquals(TriggerKind.BLUETOOTH, TriggerHubKinds.parseFilter("BLUETOOTH"))
         assertEquals(TriggerKind.BEACON, TriggerHubKinds.parseFilter("BEACON"))
-        assertNull(TriggerHubKinds.parseFilter("GEOFENCE"))
+        assertEquals(TriggerKind.GEOFENCE, TriggerHubKinds.parseFilter("GEOFENCE"))
+        assertNull(TriggerHubKinds.parseFilter("SPEECH"))
         assertNull(TriggerHubKinds.parseFilter("nope"))
         assertNull(TriggerHubKinds.parseFilter(null))
         assertEquals(TriggerKind.NFC, TriggerHubKinds.parseFilter("NFC", allKinds))
@@ -47,6 +48,13 @@ class TriggerHubModelTest {
     @Test fun everyKindHasATestEvent() {
         for (k in TriggerKind.values()) TriggerHubKinds.testEvent(k)
         assertEquals(TriggerEvent.FIRE, TriggerHubKinds.testEvent(TriggerKind.QR))
+        assertEquals(TriggerEvent.ENTER, TriggerHubKinds.testEvent(TriggerKind.GEOFENCE))
+    }
+
+    @Test fun aPlaceRunsUnderItsIdAsText() {
+        // the last run of a place is stored under the same text the geofence service uses for its id
+        val d = TriggerAccess.geofence.toDraft(nl.hnogames.domoticz.containers.LocationInfo(12, "Home", com.google.android.gms.maps.model.LatLng(1.0, 2.0), 250))
+        assertEquals(java.lang.String.valueOf(12), d.runId)
     }
 
     @Test fun sectionsFollowOrderAndSkipEmptyKinds() {

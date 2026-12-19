@@ -1460,4 +1460,5 @@
     <string name="trigger_place_duplicate_add">Add anyway</string>
     <string name="trigger_detail_location">Location</string>
     <string name="trigger_detail_radius">Radius</string>
+    <string name="trigger_kind_help_places">A place trigger runs when the phone enters its area and again when it leaves it. This works in the background, also when the app is closed.</string>
 </resources>

@@ -31,7 +31,7 @@ interface TriggerKindHost {
 /**
  * Settings of one kind: its master switch, the state of the permission it needs (with Fix), and a short help. Shown by the
  * hub in its child fragment manager; the hub owns the logic ([TriggerKindHost]) and calls [refresh] when something changed.
- * The "notify when it runs" row is shown for the kinds that have one ([hasNotify]): Wi-Fi, Bluetooth and beacon.
+ * The "notify when it runs" row is shown for the kinds that have one ([hasNotify]): Wi-Fi, Bluetooth, beacon and place.
  */
 class TriggerKindSheet : BottomSheetDialogFragment() {
     private val kind: TriggerKind
@@ -73,6 +73,7 @@ class TriggerKindSheet : BottomSheetDialogFragment() {
             when (kind) {
                 TriggerKind.BLUETOOTH -> R.string.title_notification_bluetooth
                 TriggerKind.BEACON -> R.string.title_notification_beacon
+                TriggerKind.GEOFENCE -> R.string.title_notification_geofence
                 else -> R.string.title_notification_wifi
             }
         )
@@ -80,6 +81,7 @@ class TriggerKindSheet : BottomSheetDialogFragment() {
             when (kind) {
                 TriggerKind.BLUETOOTH -> R.string.description_notification_bluetooth
                 TriggerKind.BEACON -> R.string.description_notification_beacon
+                TriggerKind.GEOFENCE -> R.string.description_notification_geofence
                 else -> R.string.description_notification_wifi
             }
         )
@@ -105,7 +107,7 @@ class TriggerKindSheet : BottomSheetDialogFragment() {
         private const val ARG_KIND = "kind"
 
         /** The kinds that can notify when a trigger runs. */
-        fun hasNotify(kind: TriggerKind): Boolean = kind == TriggerKind.WIFI || kind == TriggerKind.BLUETOOTH || kind == TriggerKind.BEACON
+        fun hasNotify(kind: TriggerKind): Boolean = kind == TriggerKind.WIFI || kind == TriggerKind.BLUETOOTH || kind == TriggerKind.BEACON || kind == TriggerKind.GEOFENCE
 
         const val TAG = "trigger_kind_sheet"
 

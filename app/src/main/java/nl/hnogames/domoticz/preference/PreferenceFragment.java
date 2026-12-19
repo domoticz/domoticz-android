@@ -45,7 +45,6 @@ import java.util.HashSet;
 
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.EventsActivity;
-import nl.hnogames.domoticz.GeoSettingsActivity;
 import nl.hnogames.domoticz.LogsActivity;
 import nl.hnogames.domoticz.NotificationSettingsActivity;
 import nl.hnogames.domoticz.R;
@@ -577,8 +576,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.geofence));
                     return false;
                 } else {
-                    Intent intent = new Intent(mContext, GeoSettingsActivity.class);
-                    startActivity(intent);
+                    startActivity(TriggersActivity.intent(mContext, TriggerKind.GEOFENCE));
                     return true;
                 }
             });

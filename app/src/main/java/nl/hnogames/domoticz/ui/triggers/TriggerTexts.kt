@@ -43,6 +43,7 @@ object TriggerKindUi {
         TriggerKind.WIFI -> R.string.trigger_kind_help_wifi
         TriggerKind.BLUETOOTH -> R.string.trigger_kind_help_bluetooth
         TriggerKind.BEACON -> R.string.trigger_kind_help_beacon
+        TriggerKind.GEOFENCE -> R.string.trigger_kind_help_places
         // the other kinds are not wired in the hub yet; they get their own text when they are
         else -> R.string.trigger_empty_text
     }
