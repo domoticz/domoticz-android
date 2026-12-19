@@ -22,7 +22,10 @@ sealed class TriggerEdit {
 }
 
 /** Why an edit was refused. */
-enum class TriggerRefusal { BLANK_NAME, SERVER_MISSING, NO_DEVICE, BAD_RADIUS, NO_SERVER }
+enum class TriggerRefusal { BLANK_NAME, SERVER_MISSING, NO_DEVICE, BAD_RADIUS, NO_SERVER,
+
+    /** A beacon is monitored under its name, so another beacon may not have it. */
+    DUPLICATE_NAME }
 
 /** What the screen has to do besides showing the new draft. */
 sealed class TriggerEffect {

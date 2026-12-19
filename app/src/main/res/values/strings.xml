@@ -1418,4 +1418,24 @@
     <string name="trigger_add_bt_on_button">Turn on Bluetooth</string>
     <string name="trigger_add_bt_settings_button">Open Bluetooth settings</string>
     <string name="trigger_add_bt_row_added">%1$s · Already added</string>
+    <string name="trigger_kind_help_beacon">A beacon trigger runs when the phone comes in range of its beacon and again when it leaves the range. This works in the background, also when the app is closed.</string>
+    <string name="trigger_empty_beacon">Come in range of a beacon to switch a light or start a scene. Add a trigger to begin.</string>
+    <string name="title_notification_beacon">Enable Notifications for Beacons</string>
+    <string name="description_notification_beacon">Show notifications when you enter or leave the range of a beacon.</string>
+    <string name="trigger_add_beacon_title">Choose a beacon</string>
+    <string name="trigger_add_beacon_text">Scan for a beacon nearby, or enter the UUID, major and minor of one you know. The trigger runs when the phone comes in range of the beacon and again when it leaves.</string>
+    <string name="trigger_add_beacon_scan">Scan for beacons</string>
+    <string name="trigger_add_beacon_stop">Stop scanning</string>
+    <string name="trigger_add_beacon_scanning">Scanning for beacons. This stops by itself after 30 seconds.</string>
+    <string name="trigger_add_beacon_none">No beacon found. Move closer to the beacon and scan again, or enter it below.</string>
+    <string name="trigger_add_beacon_permission">Android only lets apps scan for nearby devices after you allow it. Allow it to start a scan.</string>
+    <string name="trigger_add_beacon_permission_button">Allow scanning</string>
+    <string name="trigger_add_beacon_off">Bluetooth is turned off. Turn it on to scan for beacons.</string>
+    <string name="trigger_add_beacon_services">Location is turned off in the system settings. Android may then show no beacons.</string>
+    <string name="trigger_add_beacon_failed">The scan could not be started.</string>
+    <string name="trigger_add_beacon_manual_title">Or enter a beacon</string>
+    <string name="trigger_add_beacon_use">Use this beacon</string>
+    <string name="trigger_add_beacon_row_added">%1$s · Already added</string>
+    <string name="trigger_add_beacon_name_taken">Another beacon already has this name. Beacon names must be different.</string>
+    <string name="trigger_refused_duplicate_name">Another beacon already has this name.</string>
 </resources>

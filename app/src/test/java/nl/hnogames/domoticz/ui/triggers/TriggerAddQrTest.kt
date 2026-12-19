@@ -15,7 +15,7 @@ class TriggerAddQrTest {
     @Test fun tilesCoverAllKindsAndOnlyWiredAreEnabled() {
         val tiles = TriggerAddQr.tiles()
         assertEquals(TriggerHubKinds.ORDER, tiles.map { it.kind })
-        assertEquals(listOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH), tiles.filter { it.enabled }.map { it.kind })
+        assertEquals(listOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON), tiles.filter { it.enabled }.map { it.kind })
         assertEquals(TriggerHubKinds.ORDER.toSet(), TriggerAddQr.tiles(TriggerHubKinds.ORDER.toSet()).filter { it.enabled }.map { it.kind }.toSet())
     }
 

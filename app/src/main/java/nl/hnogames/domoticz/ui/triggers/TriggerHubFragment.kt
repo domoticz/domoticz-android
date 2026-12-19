@@ -195,8 +195,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                 nfcHardwareOn = NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true,
                 bluetoothOn = BluetoothAdapter.getDefaultAdapter()?.isEnabled == true,
                 locationServicesOn = LocationManagerCompat.isLocationEnabled(location),
-                // Wi-Fi and Bluetooth have a "notify when it runs" option
-                notificationsWanted = listOf(TriggerKind.WIFI, TriggerKind.BLUETOOTH).any { master.isOn(it) && notifyOn(it) },
+                // Wi-Fi, Bluetooth and beacon have a "notify when it runs" option
+                notificationsWanted = listOf(TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON).any { master.isOn(it) && notifyOn(it) },
                 notificationsDenied = !PermissionGate.isUsable(ctx, Feature.NOTIFICATIONS),
             )
         )
@@ -313,6 +313,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         when (kind) {
             TriggerKind.WIFI -> prefs.setWifiNotificationsEnabled(on)
             TriggerKind.BLUETOOTH -> prefs.setBluetoothNotificationsEnabled(on)
+            TriggerKind.BEACON -> prefs.setBeaconNotificationsEnabled(on)
             else -> return
         }
         if (on) master.requestPermission(Feature.NOTIFICATIONS)
@@ -323,6 +324,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         when (kind) {
             TriggerKind.WIFI -> it.isWifiNotificationsEnabled
             TriggerKind.BLUETOOTH -> it.isBluetoothNotificationsEnabled
+            TriggerKind.BEACON -> it.isBeaconNotificationsEnabled
             else -> false
         }
     }

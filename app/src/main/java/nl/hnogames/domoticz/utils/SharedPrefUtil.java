@@ -1015,6 +1015,11 @@ public class SharedPrefUtil {
         return prefs.getBoolean(PREF_BEACON_NOTIFICATIONS_ENABLED, false);
     }
 
+    public void setBeaconNotificationsEnabled(boolean enabled) {
+        editor.putBoolean(PREF_BEACON_NOTIFICATIONS_ENABLED, enabled).apply();
+        editor.commit();
+    }
+
     public boolean isTalkBackEnabled() {
         return prefs.getBoolean(PREF_TALK_BACK, false);
     }

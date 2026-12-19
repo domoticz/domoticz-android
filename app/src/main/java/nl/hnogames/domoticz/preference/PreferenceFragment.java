@@ -43,7 +43,6 @@ import com.google.android.material.snackbar.Snackbar;
 
 import java.util.HashSet;
 
-import nl.hnogames.domoticz.BeaconSettingsActivity;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.EventsActivity;
 import nl.hnogames.domoticz.GeoSettingsActivity;
@@ -691,7 +690,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.beacon));
                     return false;
                 } else {
-                    Intent intent = new Intent(mContext, BeaconSettingsActivity.class);
+                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.BEACON);
                     startActivity(intent);
                     return true;
                 }

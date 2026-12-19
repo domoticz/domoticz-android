@@ -39,6 +39,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.QRCodeCaptureActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
@@ -84,7 +85,7 @@ class AddTriggerViewModel(private val handle: SavedStateHandle) : ViewModel() {
 }
 
 /**
- * Full-screen add flow: Source, Capture, Action, Name. QR, NFC, Wi-Fi and Bluetooth are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible, Wi-Fi offers the connected and nearby networks or a typed name, Bluetooth lists the paired devices). Back goes one step back and leaves the flow at the
+ * Full-screen add flow: Source, Capture, Action, Name. QR, NFC, Wi-Fi, Bluetooth and beacons are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible, Wi-Fi offers the connected and nearby networks or a typed name, Bluetooth lists the paired devices, a beacon is scanned for on a tap or typed). Back goes one step back and leaves the flow at the
  * first step; nothing is stored until the last step finishes, and then only through [TriggerRepository].
  */
 class AddTriggerFlowFragment : DialogFragment() {
@@ -97,6 +98,11 @@ class AddTriggerFlowFragment : DialogFragment() {
     private var readerOn = false
     private var lastTagId: String? = null
     private var lastTagAt = 0L
+
+    // the beacon scan and what it found live only here: the scan never outlives the step (see stopScan), a rotation starts the step afresh
+    private var beaconScanner: TriggerBeaconScanner? = null
+    private val beaconsFound = TriggerAddBeacon.Collector()
+    private var beaconScanned = false
 
     private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) onScanned(result.data?.getStringExtra(QRCodeCaptureActivity_EXTRA))
@@ -137,7 +143,24 @@ class AddTriggerFlowFragment : DialogFragment() {
     override fun onPause() {
         resumed = false
         syncReader()
+        // no scan runs while the screen is not in front
+        stopScan()
         super.onPause()
+    }
+
+    override fun onStop() {
+        stopScan()
+        super.onStop()
+    }
+
+    override fun onDestroyView() {
+        stopScan()
+        super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        stopScan()
+        super.onDestroy()
     }
 
     override fun onStart() {
@@ -174,6 +197,9 @@ class AddTriggerFlowFragment : DialogFragment() {
         view.findViewById<MaterialButton>(R.id.wifi_location_button).setOnClickListener { permissions.request(Feature.WIFI_TRIGGER, false) }
         view.findViewById<MaterialButton>(R.id.bt_action).setOnClickListener { onBluetoothAction() }
         view.findViewById<MaterialButton>(R.id.bt_settings).setOnClickListener { openBluetoothSettings() }
+        view.findViewById<MaterialButton>(R.id.beacon_scan).setOnClickListener { onBeaconScanTap() }
+        view.findViewById<MaterialButton>(R.id.beacon_bt_settings).setOnClickListener { openBluetoothSettings() }
+        view.findViewById<MaterialButton>(R.id.beacon_use).setOnClickListener { onBeaconTyped() }
         view.findViewById<MaterialButton>(R.id.action_choose).setOnClickListener { chooseDevice() }
         view.findViewById<MaterialButton>(R.id.action_later).setOnClickListener {
             model.password = null
@@ -186,6 +212,7 @@ class AddTriggerFlowFragment : DialogFragment() {
             override fun afterTextChanged(s: Editable?) {
                 if (binding) return
                 model.state = AddTriggerFlow.rename(model.state, s?.toString().orEmpty())
+                view.findViewById<TextInputLayout>(R.id.name_layout).error = null
                 updateFinish()
             }
         })
@@ -271,6 +298,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         if (s.step == AddStep.NAME_REVIEW) renderName(view)
         renderCapture()
         syncReader()
+        syncScanner()
         updateFinish()
     }
 
@@ -280,6 +308,7 @@ class AddTriggerFlowFragment : DialogFragment() {
             TriggerKind.NFC -> TriggerAddNfc.suggestion(s)
             TriggerKind.WIFI -> TriggerAddWifi.suggestion(s)
             TriggerKind.BLUETOOTH -> TriggerAddBluetooth.suggestion(s)
+            TriggerKind.BEACON -> TriggerAddBeacon.suggestion(s, repo.rows(TriggerKind.BEACON).map { it.draft.name })
             else -> TriggerAddQr.suggestion(s)
         }
         s = AddTriggerFlow.suggestName(s, suggestion)
@@ -330,7 +359,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         when (feature) {
             Feature.QR_SCAN -> if (granted) startScan() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
             // the network list is read again in onResume and here, so a grant shows the networks at once
-            Feature.WIFI_TRIGGER, Feature.BLUETOOTH_TRIGGER ->
+            Feature.WIFI_TRIGGER, Feature.BLUETOOTH_TRIGGER, Feature.BEACON ->
                 if (granted) renderCapture() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
             else -> Unit
         }
@@ -526,6 +555,129 @@ class AddTriggerFlowFragment : DialogFragment() {
         }
     }
 
+    // ---- beacon capture ---------------------------------------------------------------------------------------
+
+    /**
+     * The beacons the scan found, the one button of the scan (allow it, start it, stop it) and what is needed to scan. Typing a beacon is
+     * always possible. A scan starts only from the button.
+     */
+    private fun renderBeacon(view: View) {
+        val ctx = requireContext()
+        val snap = TriggerBeaconReader.read(ctx)
+        val ready = snap.readiness == TriggerAddBluetooth.Readiness.READY
+        val scanning = beaconScanner?.running == true
+        val rows = repo.rows(TriggerKind.BEACON)
+        val list = view.findViewById<LinearLayout>(R.id.beacon_list)
+        list.removeAllViews()
+        val seen = beaconsFound.list()
+        for (b in seen) list.addView(beaconButton(b, rows))
+        val text = when {
+            snap.readiness == TriggerAddBluetooth.Readiness.NO_HARDWARE -> R.string.beacon_not_supported
+            snap.readiness == TriggerAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.trigger_add_beacon_permission
+            snap.readiness == TriggerAddBluetooth.Readiness.OFF -> R.string.trigger_add_beacon_off
+            scanning -> R.string.trigger_add_beacon_scanning
+            beaconScanned && seen.isEmpty() -> R.string.trigger_add_beacon_none
+            !snap.locationServicesOn -> R.string.trigger_add_beacon_services
+            else -> 0
+        }
+        val status = view.findViewById<TextView>(R.id.beacon_status)
+        status.visibility = if (text == 0) View.GONE else View.VISIBLE
+        if (text != 0) status.setText(text)
+        val button = view.findViewById<MaterialButton>(R.id.beacon_scan)
+        val buttonText = when {
+            snap.readiness == TriggerAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.trigger_add_beacon_permission_button
+            scanning -> R.string.trigger_add_beacon_stop
+            ready -> R.string.trigger_add_beacon_scan
+            else -> 0
+        }
+        button.visibility = if (buttonText == 0) View.GONE else View.VISIBLE
+        if (buttonText != 0) button.setText(buttonText)
+        view.findViewById<View>(R.id.beacon_progress).visibility = if (scanning) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.beacon_bt_settings).visibility = if (snap.readiness == TriggerAddBluetooth.Readiness.OFF) View.VISIBLE else View.GONE
+    }
+
+    private fun beaconButton(b: TriggerAddBeacon.Seen, rows: List<TriggerRow>): MaterialButton {
+        // the UUID is shown made safe (see TriggerDisplayText); the click uses the raw one
+        val label = TriggerAddBeacon.label(b.uuid, b.major, b.minor)
+        val added = TriggerAddBeacon.existing(rows, b.uuid, b.major, b.minor) != null
+        return MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = if (added) getString(R.string.trigger_add_beacon_row_added, label) else label
+            isAllCaps = false
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+            setOnClickListener { onBeaconChosen(b.uuid, b.major, b.minor) }
+        }
+    }
+
+    /** The scan button, only on a user tap: ask for the permission, start the scan, or stop it. */
+    private fun onBeaconScanTap() {
+        val ctx = requireContext()
+        when (TriggerBeaconReader.read(ctx).readiness) {
+            TriggerAddBluetooth.Readiness.PERMISSION_NEEDED -> permissions.request(Feature.BEACON, false)
+            TriggerAddBluetooth.Readiness.READY -> if (beaconScanner?.running == true) stopScan() else startBeaconScan(ctx)
+            else -> renderCapture()
+        }
+    }
+
+    private fun startBeaconScan(ctx: Context) {
+        val s = model.state
+        if (!TriggerAddBeacon.scanMayRun(s, resumed)) return
+        val scanner = beaconScanner ?: TriggerBeaconScanner(
+            ctx,
+            { seen, rssi -> if (isAdded && view != null && beaconsFound.add(seen, rssi)) renderCapture() },
+            { if (isAdded && view != null) renderCapture() },
+        ).also { beaconScanner = it }
+        beaconsFound.clear()
+        beaconScanned = true
+        if (!scanner.start()) {
+            snackbar(getString(R.string.trigger_add_beacon_failed), null, null)
+        }
+        renderCapture()
+    }
+
+    /** Stops the scan if one runs. Called when the step is left, the screen pauses, stops or is destroyed, and before saving. */
+    private fun stopScan() {
+        beaconScanner?.stop()
+    }
+
+    /** Stops a scan that may not run now (another step or kind, or the screen is not resumed). */
+    private fun syncScanner() {
+        if (!TriggerAddBeacon.scanMayRun(model.state, resumed)) stopScan()
+    }
+
+    private fun onBeaconTyped() {
+        val view = view ?: return
+        val uuid = view.findViewById<TextInputEditText>(R.id.beacon_uuid)
+        val major = view.findViewById<TextInputEditText>(R.id.beacon_major)
+        val minor = view.findViewById<TextInputEditText>(R.id.beacon_minor)
+        val m = TriggerAddBeacon.manual(uuid.text, major.text, minor.text)
+        view.findViewById<TextInputLayout>(R.id.beacon_uuid_layout).error = if (m.uuid != null) null else getString(R.string.beacon_error_uuid)
+        view.findViewById<TextInputLayout>(R.id.beacon_major_layout).error = if (m.major != null) null else getString(R.string.beacon_error_number)
+        view.findViewById<TextInputLayout>(R.id.beacon_minor_layout).error = if (m.minor != null) null else getString(R.string.beacon_error_number)
+        if (m.valid) onBeaconChosen(m.uuid!!, m.major!!, m.minor!!)
+    }
+
+    /** A beacon was chosen (scanned or typed): an entry that has it is offered for opening, otherwise the flow goes on. */
+    private fun onBeaconChosen(uuid: String, major: Int, minor: Int) {
+        val s = model.state
+        if (s.kind != TriggerKind.BEACON || s.step != AddStep.CAPTURE) return
+        stopScan()
+        val existing = TriggerAddBeacon.existing(repo.rows(TriggerKind.BEACON), uuid, major, minor)
+        if (existing != null) {
+            val name = TriggerDisplayText.of(existing.draft.name).ifBlank { TriggerDisplayText.of(uuid) }
+            snackbar(getString(R.string.trigger_add_already, name), getString(R.string.trigger_add_open)) {
+                (parentFragment as? TriggerAddHost)?.onOpenExisting(TriggerKind.BEACON, existing.draft.key)
+                dismissAllowingStateLoss()
+            }
+            renderCapture()
+            return
+        }
+        model.state = AddTriggerFlow.next(AddTriggerFlow.captureBeacon(s, uuid, major, minor))
+        render()
+    }
+
     // ---- NFC capture ------------------------------------------------------------------------------------------
 
     private fun nfcReadiness(): TriggerAddNfc.Readiness {
@@ -540,11 +692,13 @@ class AddTriggerFlowFragment : DialogFragment() {
         val nfc = kind == TriggerKind.NFC
         val wifi = kind == TriggerKind.WIFI
         val bluetooth = kind == TriggerKind.BLUETOOTH
+        val beacon = kind == TriggerKind.BEACON
         view.findViewById<TextView>(R.id.capture_title).setText(
             when (kind) {
                 TriggerKind.NFC -> R.string.trigger_add_capture_nfc_title
                 TriggerKind.WIFI -> R.string.trigger_add_wifi_title
                 TriggerKind.BLUETOOTH -> R.string.trigger_add_bt_title
+                TriggerKind.BEACON -> R.string.trigger_add_beacon_title
                 else -> R.string.trigger_add_capture_title
             }
         )
@@ -553,14 +707,17 @@ class AddTriggerFlowFragment : DialogFragment() {
                 TriggerKind.NFC -> R.string.trigger_add_capture_nfc_text
                 TriggerKind.WIFI -> R.string.trigger_add_wifi_text
                 TriggerKind.BLUETOOTH -> R.string.trigger_add_bt_text
+                TriggerKind.BEACON -> R.string.trigger_add_beacon_text
                 else -> R.string.trigger_add_capture_text
             }
         )
-        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi || bluetooth) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi || bluetooth || beacon) View.GONE else View.VISIBLE
         view.findViewById<View>(R.id.capture_wifi).visibility = if (wifi) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.capture_bluetooth).visibility = if (bluetooth) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.capture_beacon).visibility = if (beacon) View.VISIBLE else View.GONE
         if (wifi) renderWifi(view)
         if (bluetooth) renderBluetooth(view)
+        if (beacon) renderBeacon(view)
         val status = view.findViewById<TextView>(R.id.capture_nfc_status)
         val settings = view.findViewById<View>(R.id.capture_nfc_settings)
         if (!nfc) {
@@ -638,6 +795,8 @@ class AddTriggerFlowFragment : DialogFragment() {
         val s = model.state
         val kind = s.kind ?: return
         if (!AddTriggerFlow.canSave(s)) return
+        // no scan may run while the entry is stored
+        stopScan()
         // the password is not kept across process death: a protected device is never saved with an empty one, it is asked for again
         if (AddTriggerFlow.passwordMissing(s, model.password)) {
             TextInputDialogFragment.show(
@@ -648,10 +807,18 @@ class AddTriggerFlowFragment : DialogFragment() {
             return
         }
         // the entry may have appeared meanwhile (a second scan, another screen): never store a second one for the same code
-        val duplicate = if (kind == TriggerKind.BLUETOOTH) TriggerAddBluetooth.existing(repo.rows(kind), TriggerAddBluetooth.Device(s.captured.orEmpty(), s.capturedLabel))
-        else TriggerAddQr.existing(repo.rows(kind), s.captured)
+        val duplicate = when (kind) {
+            TriggerKind.BLUETOOTH -> TriggerAddBluetooth.existing(repo.rows(kind), TriggerAddBluetooth.Device(s.captured.orEmpty(), s.capturedLabel))
+            TriggerKind.BEACON -> TriggerAddBeacon.existing(repo.rows(kind), s.captured, s.major, s.minor)
+            else -> TriggerAddQr.existing(repo.rows(kind), s.captured)
+        }
         if (duplicate != null) {
             snackbar(getString(R.string.trigger_add_already, TriggerKindUi.shownName(kind, s.name)), null, null)
+            return
+        }
+        // a beacon is monitored under its name: two beacons may not share one
+        if (kind == TriggerKind.BEACON && TriggerValidation.isDuplicateBeaconName(repo.rows(kind).map { it.draft.name }, s.name)) {
+            view?.findViewById<TextInputLayout>(R.id.name_layout)?.error = getString(R.string.trigger_add_beacon_name_taken)
             return
         }
         val active = repo.activeServer()
@@ -662,6 +829,7 @@ class AddTriggerFlowFragment : DialogFragment() {
                 TriggerKind.NFC -> TriggerAddNfc.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.WIFI -> TriggerAddWifi.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.BLUETOOTH -> TriggerAddBluetooth.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
+                TriggerKind.BEACON -> TriggerAddBeacon.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 else -> TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
             },
         )

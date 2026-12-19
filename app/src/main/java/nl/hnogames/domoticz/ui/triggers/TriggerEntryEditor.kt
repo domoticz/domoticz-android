@@ -24,7 +24,11 @@ class TriggerEntryEditor(private val repo: TriggerRepository) {
     }
 
     fun apply(kind: TriggerKind, key: TriggerKey, edit: TriggerEdit): Outcome {
-        val row = repo.rows(kind).firstOrNull { it.draft.key == key } ?: return Outcome.Gone
+        val rows = repo.rows(kind)
+        val row = rows.firstOrNull { it.draft.key == key } ?: return Outcome.Gone
+        if (kind == TriggerKind.BEACON && edit is TriggerEdit.Rename &&
+            TriggerValidation.isDuplicateBeaconName(rows.filter { it.draft.key != key }.map { it.draft.name }, edit.name)
+        ) return Outcome.Refused(TriggerRefusal.DUPLICATE_NAME)
         val result = TriggerEditReducer.reduce(row.draft, edit, row.serverMissing)
         return when (val e = result.effect) {
             TriggerEffect.RequestLink -> Outcome.NeedsLink

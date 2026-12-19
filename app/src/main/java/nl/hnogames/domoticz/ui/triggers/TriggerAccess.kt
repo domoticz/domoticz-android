@@ -110,7 +110,7 @@ class TriggerAccess<T : Any> internal constructor(
         )
 
         val beacon = TriggerAccess<BeaconInfo>(
-            TriggerKind.BEACON, { it.id }, { TriggerDetail.beacon(it.id, it.major, it.minor) },
+            TriggerKind.BEACON, { it.id }, { TriggerAddBeacon.label(it.id, it.major, it.minor) },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
             { o, d ->
                 o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password

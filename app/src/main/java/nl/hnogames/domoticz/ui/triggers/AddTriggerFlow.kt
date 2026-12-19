@@ -15,6 +15,9 @@ data class AddTriggerState(
     val captured: String? = null,
     /** A readable name of the captured source when it has one apart from [captured] (Bluetooth: the device name; [captured] is its address). Not a secret. */
     val capturedLabel: String? = null,
+    /** A beacon's major and minor ([captured] is its UUID); 0 for every other kind. Plain numbers, not secrets. */
+    val major: Int = 0,
+    val minor: Int = 0,
     val deviceIdx: Int = 0,
     val deviceName: String = "",
     val isSceneOrGroup: Boolean = false,
@@ -36,7 +39,7 @@ data class AddTriggerState(
 
     /** Plain values only (String, Int, Boolean), so it fits a Bundle or SavedStateHandle. */
     fun toMap(): Map<String, Any?> = mapOf(
-        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_IDX to deviceIdx, K_DEVICE to deviceName,
+        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_IDX to deviceIdx, K_DEVICE to deviceName,
         K_SCENE to isSceneOrGroup, K_VALUE to value, K_SKIPPED to deviceSkipped, K_NEEDS_PW to needsPassword, K_NAME to name, K_EDITED to nameEdited,
     )
 
@@ -45,6 +48,8 @@ data class AddTriggerState(
         private const val K_KIND = "kind"
         private const val K_CAPTURED = "captured"
         private const val K_LABEL = "capturedLabel"
+        private const val K_MAJOR = "major"
+        private const val K_MINOR = "minor"
         private const val K_IDX = "deviceIdx"
         private const val K_DEVICE = "deviceName"
         private const val K_SCENE = "scene"
@@ -66,6 +71,8 @@ data class AddTriggerState(
                 step = step, kind = kind,
                 captured = m[K_CAPTURED] as? String,
                 capturedLabel = m[K_LABEL] as? String,
+                major = (m[K_MAJOR] as? Number)?.toInt() ?: 0,
+                minor = (m[K_MINOR] as? Number)?.toInt() ?: 0,
                 deviceIdx = (m[K_IDX] as? Number)?.toInt() ?: 0,
                 deviceName = m[K_DEVICE] as? String ?: "",
                 isSceneOrGroup = m[K_SCENE] as? Boolean ?: false,
@@ -85,9 +92,14 @@ object AddTriggerFlow {
 
     /** Choosing another source drops what was captured for the old one. */
     fun chooseKind(s: AddTriggerState, kind: TriggerKind): AddTriggerState =
-        if (s.kind == kind) s else s.copy(kind = kind, captured = null, capturedLabel = null)
+        if (s.kind == kind) s else s.copy(kind = kind, captured = null, capturedLabel = null, major = 0, minor = 0)
 
-    fun capture(s: AddTriggerState, captured: String?, label: String? = null): AddTriggerState = s.copy(captured = captured, capturedLabel = label)
+    fun capture(s: AddTriggerState, captured: String?, label: String? = null): AddTriggerState =
+        s.copy(captured = captured, capturedLabel = label, major = 0, minor = 0)
+
+    /** A beacon was chosen: its UUID is the captured text. */
+    fun captureBeacon(s: AddTriggerState, uuid: String, major: Int, minor: Int): AddTriggerState =
+        s.copy(captured = uuid, capturedLabel = null, major = major, minor = minor)
 
     fun linkDevice(s: AddTriggerState, idx: Int, name: String?, scene: Boolean, value: String?, needsPassword: Boolean = false): AddTriggerState =
         s.copy(deviceIdx = idx, deviceName = name.orEmpty(), isSceneOrGroup = scene, value = value, deviceSkipped = false, needsPassword = needsPassword)

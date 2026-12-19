@@ -42,6 +42,7 @@ object TriggerKindUi {
         TriggerKind.QR -> R.string.trigger_kind_help_qr
         TriggerKind.WIFI -> R.string.trigger_kind_help_wifi
         TriggerKind.BLUETOOTH -> R.string.trigger_kind_help_bluetooth
+        TriggerKind.BEACON -> R.string.trigger_kind_help_beacon
         // the other kinds are not wired in the hub yet; they get their own text when they are
         else -> R.string.trigger_empty_text
     }
@@ -53,6 +54,7 @@ object TriggerKindUi {
         TriggerKind.QR -> R.string.trigger_empty_qr
         TriggerKind.WIFI -> R.string.trigger_empty_wifi
         TriggerKind.BLUETOOTH -> R.string.trigger_empty_bluetooth
+        TriggerKind.BEACON -> R.string.trigger_empty_beacon
         else -> R.string.trigger_empty_text
     }
 }
@@ -95,6 +97,7 @@ object TriggerTexts {
             TriggerRefusal.BLANK_NAME -> R.string.trigger_refused_blank_name
             TriggerRefusal.SERVER_MISSING -> R.string.trigger_refused_server_missing
             TriggerRefusal.NO_SERVER -> R.string.trigger_refused_no_server
+            TriggerRefusal.DUPLICATE_NAME -> R.string.trigger_refused_duplicate_name
             TriggerRefusal.NO_DEVICE, TriggerRefusal.BAD_RADIUS -> R.string.trigger_refused_other
         }
     )

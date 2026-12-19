@@ -172,6 +172,21 @@ class AddTriggerFlowTest {
         }
     }
 
+    @Test fun beaconKeepsMajorAndMinorThroughSavedStateAndDropsThemWithTheKind() {
+        val atBeacon = f.next(f.chooseKind(f.start(), TriggerKind.BEACON))
+        val s = f.next(f.captureBeacon(atBeacon, "c5eac9cc-4643-4e2c-a368-a7f3d5a34341", 65535, 7))
+        assertEquals(AddStep.ACTION, s.step)
+        assertEquals(65535, s.toMap()["major"])
+        assertEquals(7, s.toMap()["minor"])
+        assertEquals(s, AddTriggerState.fromMap(s.toMap()))
+        // a plain capture or another kind never keeps an old beacon's numbers
+        assertEquals(0, f.capture(s, "x").major)
+        assertEquals(0, f.chooseKind(s, TriggerKind.QR).minor)
+        assertNull(f.chooseKind(s, TriggerKind.QR).captured)
+        // older saved state has no numbers
+        assertEquals(0, AddTriggerState.fromMap(s.toMap() - "major" - "minor").major)
+    }
+
     @Test fun savedMapHoldsNoSecretAndOnlyPlainValues() {
         val sentinel = "S3NTINEL-pw"
         // the link path: the controller passes only "a password exists" on, never the text

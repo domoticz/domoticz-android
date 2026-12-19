@@ -21,7 +21,7 @@ object TriggerHubKinds {
     )
 
     /** The kinds that are fully wired in the hub. */
-    val WIRED: Set<TriggerKind> = setOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH)
+    val WIRED: Set<TriggerKind> = setOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON)
 
     /** "All" first, then each wired kind in [ORDER]. */
     fun chips(wired: Set<TriggerKind> = WIRED): List<HubChip> =

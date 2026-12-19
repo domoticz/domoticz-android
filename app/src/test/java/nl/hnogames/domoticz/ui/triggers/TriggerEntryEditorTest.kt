@@ -55,6 +55,19 @@ class TriggerEntryEditorTest {
         assertEquals(before, raw.toMap())
     }
 
+    @Test fun beaconRenameToTheNameOfAnotherBeaconIsRefusedAndNothingWritten() {
+        raw[TriggerKind.BEACON.prefKey] = """[{"id":"u1","name":"Door"},{"id":"u2","name":"Gate"}]"""
+        val before = raw.toMap()
+        assertEquals(
+            TriggerEntryEditor.Outcome.Refused(TriggerRefusal.DUPLICATE_NAME),
+            editor.apply(TriggerKind.BEACON, TriggerKey("u2"), TriggerEdit.Rename(" Door ")),
+        )
+        assertEquals(before, raw.toMap())
+        // its own name, another name and the same name of another kind are fine
+        assertTrue(editor.apply(TriggerKind.BEACON, TriggerKey("u2"), TriggerEdit.Rename("Shed")) is TriggerEntryEditor.Outcome.Saved)
+        assertTrue(editor.apply(TriggerKind.BEACON, TriggerKey("u1"), TriggerEdit.Rename("Door ")) !is TriggerEntryEditor.Outcome.Refused)
+    }
+
     @Test fun enablingWithoutDeviceStartsTheLinkChainAndWritesNothing() {
         seed("""{"id":"q1","name":"Old"}""")
         val before = raw.toMap()
