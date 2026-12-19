@@ -1,0 +1,123 @@
+package nl.hnogames.domoticz.ui.triggers
+
+import nl.hnogames.domoticz.triggers.TriggerKind
+
+enum class AddStep { SOURCE, CAPTURE, ACTION, NAME_REVIEW }
+
+/**
+ * Where the add-trigger flow stands. [captured] is the identifying text of the chosen source (SSID, tag id, address, phrase, ...).
+ * No password is kept here: the state is meant for a SavedStateHandle.
+ * [deviceSkipped]: the user chose to link a device later, so the trigger is saved disabled.
+ */
+data class AddTriggerState(
+    val step: AddStep = AddStep.SOURCE,
+    val kind: TriggerKind? = null,
+    val captured: String? = null,
+    val deviceIdx: Int = 0,
+    val deviceName: String = "",
+    val isSceneOrGroup: Boolean = false,
+    val value: String? = null,
+    val deviceSkipped: Boolean = false,
+    val name: String = "",
+    /** True once the user typed the name, so a suggestion never overwrites it. */
+    val nameEdited: Boolean = false,
+) {
+    val hasDevice: Boolean get() = deviceIdx > 0
+
+    /** A trigger without a device is saved disabled. */
+    val enabledOnSave: Boolean get() = hasDevice
+
+    /** Plain values only (String, Int, Boolean), so it fits a Bundle or SavedStateHandle. */
+    fun toMap(): Map<String, Any?> = mapOf(
+        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_IDX to deviceIdx, K_DEVICE to deviceName,
+        K_SCENE to isSceneOrGroup, K_VALUE to value, K_SKIPPED to deviceSkipped, K_NAME to name, K_EDITED to nameEdited,
+    )
+
+    companion object {
+        private const val K_STEP = "step"
+        private const val K_KIND = "kind"
+        private const val K_CAPTURED = "captured"
+        private const val K_IDX = "deviceIdx"
+        private const val K_DEVICE = "deviceName"
+        private const val K_SCENE = "scene"
+        private const val K_VALUE = "value"
+        private const val K_SKIPPED = "skipped"
+        private const val K_NAME = "name"
+        private const val K_EDITED = "nameEdited"
+
+        /** Reads a map written by [toMap]; anything missing or of the wrong type falls back to the start value. */
+        fun fromMap(m: Map<String, Any?>?): AddTriggerState {
+            if (m == null) return AddTriggerState()
+            val kind = (m[K_KIND] as? String)?.let { n -> TriggerKind.values().firstOrNull { it.name == n } }
+            val step = (m[K_STEP] as? String)?.let { n -> AddStep.values().firstOrNull { it.name == n } } ?: AddStep.SOURCE
+            // a step past the source without a kind cannot be resumed
+            if (kind == null) return AddTriggerState()
+            return AddTriggerState(
+                step = step, kind = kind,
+                captured = m[K_CAPTURED] as? String,
+                deviceIdx = (m[K_IDX] as? Number)?.toInt() ?: 0,
+                deviceName = m[K_DEVICE] as? String ?: "",
+                isSceneOrGroup = m[K_SCENE] as? Boolean ?: false,
+                value = m[K_VALUE] as? String,
+                deviceSkipped = m[K_SKIPPED] as? Boolean ?: false,
+                name = m[K_NAME] as? String ?: "",
+                nameEdited = m[K_EDITED] as? Boolean ?: false,
+            )
+        }
+    }
+}
+
+/** Pure steps of the add-trigger flow: SOURCE, CAPTURE, ACTION, NAME_REVIEW. */
+object AddTriggerFlow {
+    fun start(): AddTriggerState = AddTriggerState()
+
+    /** Choosing another source drops what was captured for the old one. */
+    fun chooseKind(s: AddTriggerState, kind: TriggerKind): AddTriggerState =
+        if (s.kind == kind) s else s.copy(kind = kind, captured = null)
+
+    fun capture(s: AddTriggerState, captured: String?): AddTriggerState = s.copy(captured = captured)
+
+    fun linkDevice(s: AddTriggerState, idx: Int, name: String?, scene: Boolean, value: String?): AddTriggerState =
+        s.copy(deviceIdx = idx, deviceName = name.orEmpty(), isSceneOrGroup = scene, value = value, deviceSkipped = false)
+
+    /** The user typed [name]. */
+    fun rename(s: AddTriggerState, name: String): AddTriggerState = s.copy(name = name, nameEdited = true)
+
+    /** Fills in [suggestion] unless the user typed a name. */
+    fun suggestName(s: AddTriggerState, suggestion: String): AddTriggerState = if (s.nameEdited) s else s.copy(name = suggestion)
+
+    fun canAdvance(s: AddTriggerState): Boolean = when (s.step) {
+        AddStep.SOURCE -> s.kind != null
+        AddStep.CAPTURE -> !s.captured.isNullOrBlank()
+        AddStep.ACTION -> s.hasDevice
+        AddStep.NAME_REVIEW -> s.name.isNotBlank()
+    }
+
+    /** The next step, or [s] unchanged when it cannot advance or is at the last step (the last step is finished by saving). */
+    fun next(s: AddTriggerState): AddTriggerState {
+        if (!canAdvance(s)) return s
+        val to = when (s.step) {
+            AddStep.SOURCE -> AddStep.CAPTURE
+            AddStep.CAPTURE -> AddStep.ACTION
+            AddStep.ACTION -> AddStep.NAME_REVIEW
+            AddStep.NAME_REVIEW -> return s
+        }
+        return s.copy(step = to)
+    }
+
+    /** True when [s] is the last step and can be saved. */
+    fun canSave(s: AddTriggerState): Boolean = s.step == AddStep.NAME_REVIEW && canAdvance(s)
+
+    /** The previous step; null at [AddStep.SOURCE], which means leave the flow. */
+    fun back(s: AddTriggerState): AddTriggerState? = when (s.step) {
+        AddStep.SOURCE -> null
+        AddStep.CAPTURE -> s.copy(step = AddStep.SOURCE)
+        AddStep.ACTION -> s.copy(step = AddStep.CAPTURE)
+        AddStep.NAME_REVIEW -> s.copy(step = AddStep.ACTION)
+    }
+
+    /** "Choose later": from the action step, goes on to the name step with no device, so the trigger is saved disabled. Elsewhere unchanged. */
+    fun skipDevice(s: AddTriggerState): AddTriggerState =
+        if (s.step != AddStep.ACTION) s
+        else s.copy(step = AddStep.NAME_REVIEW, deviceIdx = 0, deviceName = "", isSceneOrGroup = false, value = null, deviceSkipped = true)
+}

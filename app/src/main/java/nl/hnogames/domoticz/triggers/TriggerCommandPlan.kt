@@ -56,7 +56,8 @@ object TriggerCommandPlan {
         if (event == TriggerEvent.FIRE) toggle(kind, device, isSceneOrGroup, value)
         else directional(kind, event.isOn, device, isSceneOrGroup, value)
 
-    private fun isInverted(kind: TriggerKind, switchTypeVal: Int): Boolean {
+    /** True when [kind] sends the opposite action for this device type (see the class comment). */
+    internal fun isInverted(kind: TriggerKind, switchTypeVal: Int): Boolean {
         return when (kind) {
             TriggerKind.QR, TriggerKind.SPEECH ->
                 switchTypeVal == T.BLINDS || switchTypeVal == T.BLINDSTOP ||

@@ -1,0 +1,112 @@
+package nl.hnogames.domoticz.ui.triggers
+
+import nl.hnogames.domoticz.triggers.TriggerKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AddTriggerFlowTest {
+    private val f = AddTriggerFlow
+
+    private fun atCapture() = f.next(f.chooseKind(f.start(), TriggerKind.WIFI))
+    private fun atAction() = f.next(f.capture(atCapture(), "MyNet"))
+
+    @Test fun startsAtSourceCannotAdvanceWithoutKind() {
+        val s = f.start()
+        assertEquals(AddStep.SOURCE, s.step)
+        assertFalse(f.canAdvance(s))
+        assertEquals(s, f.next(s))
+    }
+
+    @Test fun happyPathReachesNameReview() {
+        assertEquals(AddStep.CAPTURE, atCapture().step)
+        assertEquals(AddStep.ACTION, atAction().step)
+        val s = f.next(f.linkDevice(atAction(), 5, "Lamp", false, null))
+        assertEquals(AddStep.NAME_REVIEW, s.step)
+        assertFalse(f.canSave(s))
+        val named = f.rename(s, "Home")
+        assertTrue(f.canSave(named))
+        assertTrue(named.enabledOnSave)
+        assertEquals(named, f.next(named))
+    }
+
+    @Test fun captureNeedsText() {
+        assertFalse(f.canAdvance(atCapture()))
+        assertFalse(f.canAdvance(f.capture(atCapture(), "  ")))
+        assertEquals(AddStep.CAPTURE, f.next(atCapture()).step)
+    }
+
+    @Test fun actionNeedsDevice() {
+        assertFalse(f.canAdvance(atAction()))
+        assertEquals(AddStep.ACTION, f.next(atAction()).step)
+    }
+
+    @Test fun backWalksBackAndExitsAtSource() {
+        val s = f.next(f.linkDevice(atAction(), 5, "Lamp", false, null))
+        assertEquals(AddStep.ACTION, f.back(s)!!.step)
+        assertEquals(AddStep.CAPTURE, f.back(f.back(s)!!)!!.step)
+        assertEquals(AddStep.SOURCE, f.back(atCapture())!!.step)
+        assertNull(f.back(f.start()))
+    }
+
+    @Test fun skipDeviceSavesDisabled() {
+        val s = f.skipDevice(f.linkDevice(atAction(), 5, "Lamp", true, "L"))
+        assertEquals(AddStep.NAME_REVIEW, s.step)
+        assertEquals(0, s.deviceIdx)
+        assertEquals("", s.deviceName)
+        assertFalse(s.isSceneOrGroup)
+        assertNull(s.value)
+        assertTrue(s.deviceSkipped)
+        assertFalse(s.enabledOnSave)
+        assertTrue(f.canSave(f.rename(s, "x")))
+    }
+
+    @Test fun skipDeviceOnlyFromActionStep() {
+        val s = atCapture()
+        assertEquals(s, f.skipDevice(s))
+    }
+
+    @Test fun linkingAfterSkipClearsSkip() {
+        val s = f.linkDevice(f.skipDevice(atAction()), 3, "Fan", false, null)
+        assertFalse(s.deviceSkipped)
+        assertTrue(s.enabledOnSave)
+    }
+
+    @Test fun changingKindDropsCapture() {
+        val s = f.chooseKind(f.capture(atCapture(), "MyNet"), TriggerKind.NFC)
+        assertNull(s.captured)
+        assertEquals("MyNet", f.chooseKind(f.capture(atCapture(), "MyNet"), TriggerKind.WIFI).captured)
+    }
+
+    @Test fun suggestionNeverOverwritesTypedName() {
+        val s = f.suggestName(atAction(), "MyNet")
+        assertEquals("MyNet", s.name)
+        val typed = f.suggestName(f.rename(s, "Mine"), "Other")
+        assertEquals("Mine", typed.name)
+    }
+
+    @Test fun roundTripsThroughPlainMap() {
+        val s = f.rename(f.next(f.linkDevice(atAction(), 5, "Lamp", true, "L2")), "Home")
+        val m = s.toMap()
+        for (v in m.values) assertTrue(v == null || v is String || v is Int || v is Boolean)
+        assertEquals(s, AddTriggerState.fromMap(m))
+        val skipped = f.skipDevice(atAction())
+        assertEquals(skipped, AddTriggerState.fromMap(skipped.toMap()))
+    }
+
+    @Test fun badMapStartsOver() {
+        assertEquals(f.start(), AddTriggerState.fromMap(null))
+        assertEquals(f.start(), AddTriggerState.fromMap(mapOf("step" to "ACTION")))
+        assertEquals(f.start(), AddTriggerState.fromMap(mapOf("step" to "ACTION", "kind" to "NOPE")))
+        val s = AddTriggerState.fromMap(mapOf("step" to 7, "kind" to "NFC", "deviceIdx" to "x"))
+        assertEquals(AddStep.SOURCE, s.step)
+        assertEquals(TriggerKind.NFC, s.kind)
+        assertEquals(0, s.deviceIdx)
+    }
+
+    @Test fun mapNeverHoldsAPassword() {
+        assertFalse(f.start().toMap().keys.any { it.contains("assword", ignoreCase = true) })
+    }
+}
