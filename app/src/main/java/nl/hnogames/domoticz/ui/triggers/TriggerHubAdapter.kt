@@ -23,6 +23,7 @@ interface TriggerHubActions {
     fun onCardMenu(card: HubItem.Card, anchor: View)
     fun onMasterSwitch(kind: TriggerKind, on: Boolean)
     fun onKindSettings(kind: TriggerKind)
+    fun onSetting(setting: HubSetting)
 }
 
 /** The hub list: a header per kind, then its cards. Items are identified by [HubItem.key] (kind and entry key). */
@@ -33,17 +34,25 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         if (i >= 0) notifyItemChanged(i)
     }
 
-    override fun getItemViewType(position: Int) = if (getItem(position) is HubItem.Header) TYPE_HEADER else TYPE_CARD
+    override fun getItemViewType(position: Int) = when (getItem(position)) {
+        is HubItem.Header -> TYPE_HEADER
+        is HubItem.Setting -> TYPE_SETTING
+        is HubItem.Card -> TYPE_CARD
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
-        return if (viewType == TYPE_HEADER) HeaderHolder(inflater.inflate(R.layout.item_trigger_header, parent, false))
-        else CardHolder(inflater.inflate(R.layout.item_trigger_card, parent, false))
+        return when (viewType) {
+            TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_trigger_header, parent, false))
+            TYPE_SETTING -> SettingHolder(inflater.inflate(R.layout.item_trigger_setting, parent, false))
+            else -> CardHolder(inflater.inflate(R.layout.item_trigger_card, parent, false))
+        }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
             is HubItem.Header -> (holder as HeaderHolder).bind(item)
+            is HubItem.Setting -> (holder as SettingHolder).bind(item)
             is HubItem.Card -> (holder as CardHolder).bind(item)
         }
     }
@@ -69,6 +78,21 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             master.setOnCheckedChangeListener { _, on -> actions.onMasterSwitch(h.kind, on) }
             gear.contentDescription = c.getString(R.string.trigger_settings_desc, kindName)
             gear.setOnClickListener { actions.onKindSettings(h.kind) }
+        }
+    }
+
+    private inner class SettingHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val icon = view.findViewById<ImageView>(R.id.setting_icon)
+        private val title = view.findViewById<TextView>(R.id.setting_title)
+
+        fun bind(item: HubItem.Setting) {
+            when (item.setting) {
+                HubSetting.VOICE_HELP -> {
+                    icon.setImageResource(R.drawable.info_24px)
+                    title.setText(R.string.trigger_voice_help_row)
+                }
+            }
+            itemView.setOnClickListener { actions.onSetting(item.setting) }
         }
     }
 
@@ -139,6 +163,7 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
     private companion object {
         const val TYPE_HEADER = 0
         const val TYPE_CARD = 1
+        const val TYPE_SETTING = 2
         const val DIMMED = 0.6f
     }
 }

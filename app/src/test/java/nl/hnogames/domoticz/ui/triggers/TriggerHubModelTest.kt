@@ -125,4 +125,28 @@ class TriggerHubModelTest {
         assertEquals(BannerFix.LocationSettings, BannerFix.of(TriggerBanner(TriggerBannerType.LOCATION_OFF)))
         assertEquals(BannerFix.RequestNotifications, BannerFix.of(TriggerBanner(TriggerBannerType.NOTIFICATIONS_DENIED)))
     }
+
+    @Test fun theVoiceHelpRowSitsBetweenTheVoiceHeaderAndItsCards() {
+        val rows = mapOf(TriggerKind.QR to listOf(row("q")), TriggerKind.SPEECH to listOf(row("lights on"), row("good night")))
+        val items = TriggerHubSections.build(null, rows, { true }, 1, { _, _ -> null }, 0, allKinds)
+        assertEquals(listOf("h:QR", "c:QR:q:0", "h:SPEECH", "s:VOICE_HELP", "c:SPEECH:lights on:0", "c:SPEECH:good night:0"), items.map { it.key })
+        assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[3])
+        val filtered = TriggerHubSections.build(TriggerKind.SPEECH, rows, { true }, 1, { _, _ -> null }, 0, allKinds)
+        assertEquals(listOf("h:SPEECH", "s:VOICE_HELP", "c:SPEECH:lights on:0", "c:SPEECH:good night:0"), filtered.map { it.key })
+    }
+
+    @Test fun noVoiceRowsMeansNoSettingRowAndTheCardsDecideTheEmptyState() {
+        val none = TriggerHubSections.build(TriggerKind.SPEECH, mapOf(TriggerKind.QR to listOf(row("q"))), { true }, 1, { _, _ -> null }, 0, allKinds)
+        assertTrue(none.isEmpty())
+        val items = TriggerHubSections.build(null, mapOf(TriggerKind.QR to listOf(row("q"))), { true }, 1, { _, _ -> null }, 0, allKinds)
+        assertTrue(items.none { it is HubItem.Setting })
+    }
+
+    @Test fun aSettingRowIsNotACardForTheEmptyState() {
+        assertEquals(HubEmpty.All, TriggerHubSections.emptyState(listOf(HubItem.Setting(HubSetting.VOICE_HELP)), null))
+    }
+
+    @Test fun everySettingBelongsToAWiredKind() {
+        for (s in HubSetting.values()) assertTrue(s.kind in TriggerHubKinds.WIRED)
+    }
 }

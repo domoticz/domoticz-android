@@ -50,12 +50,23 @@ sealed class DeviceLine {
     data class Device(val idx: Int, val name: String, val level: String?) : DeviceLine()
 }
 
+/** A settings row of the hub, shown inside the section of its kind. Add a value here for each further row. */
+enum class HubSetting(val kind: TriggerKind) {
+    /** "What you can say", in the Voice section. */
+    VOICE_HELP(TriggerKind.SPEECH),
+}
+
 /** One item of the hub list. [key] is the stable DiffUtil identity, (kind, id, occurrence) for a card. */
 sealed class HubItem {
     abstract val key: String
 
     data class Header(val kind: TriggerKind, val count: Int, val masterOn: Boolean) : HubItem() {
         override val key: String get() = "h:${kind.name}"
+    }
+
+    /** A row of the section of [setting]'s kind, right under its header, before the cards. */
+    data class Setting(val setting: HubSetting) : HubItem() {
+        override val key: String get() = "s:${setting.name}"
     }
 
     data class Card(
@@ -85,7 +96,8 @@ object TriggerHubSections {
         if (!d.hasDevice) DeviceLine.ChooseDevice else DeviceLine.Device(d.deviceIdx, d.deviceName, d.value?.takeIf { it.isNotEmpty() })
 
     /**
-     * A section for each kind that [filter] lets through and that has at least one row, in display order.
+     * A section for each kind that [filter] lets through and that has at least one row, in display order: the header, the kind's
+     * [HubSetting] rows, then its cards.
      * [lastRun] looks up the stored last run by kind and entry id.
      */
     fun build(
@@ -104,6 +116,7 @@ object TriggerHubSections {
             if (list.isEmpty()) continue
             val on = masterOn(kind)
             out.add(HubItem.Header(kind, list.size, on))
+            for (setting in HubSetting.values()) if (setting.kind == kind) out.add(HubItem.Setting(setting))
             for (row in list) {
                 out.add(
                     HubItem.Card(

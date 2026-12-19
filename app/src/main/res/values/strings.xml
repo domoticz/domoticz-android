@@ -1448,6 +1448,13 @@
     <string name="trigger_add_voice_type_title">Phrase</string>
     <string name="trigger_add_voice_type_hint">Phrase to say</string>
     <string name="trigger_add_voice_error_long">A phrase is at most %1$d characters. Shorten it.</string>
+    <string name="trigger_voice_help_row">What you can say</string>
+    <string name="trigger_voice_help_title">What you can say</string>
+    <string name="trigger_voice_help_empty">No voice command is turned on yet. Add a voice trigger with a device, then say its phrase to the microphone button.</string>
+    <string name="trigger_voice_help_phrase">“%1$s”: %2$s</string>
+    <string name="trigger_voice_help_more">+%1$d more</string>
+    <string name="trigger_voice_help_grammar">Say “&lt;phrase&gt; %1$s” or “&lt;phrase&gt; %2$s” to switch a device on or off. The bare phrase toggles it.</string>
+    <string name="trigger_voice_help_tip">The name of a command works as a phrase too.</string>
     <string name="trigger_add_voice_name_taken">Another voice trigger already uses this as its phrase or name. Choose a different one.</string>
     <string name="device_picker_voice_hint">Locks, security devices and protected devices are not shown: a voice command should not operate them.</string>
     <string name="trigger_refused_duplicate_name">Another beacon already has this name.</string>

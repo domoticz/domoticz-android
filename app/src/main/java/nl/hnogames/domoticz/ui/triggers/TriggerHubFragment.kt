@@ -305,6 +305,10 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     override fun onKindSettings(kind: TriggerKind) = TriggerKindSheet.show(childFragmentManager, kind)
 
+    override fun onSetting(setting: HubSetting) = when (setting) {
+        HubSetting.VOICE_HELP -> TriggerVoiceHelpSheet.show(childFragmentManager)
+    }
+
     // ---- the kind settings sheet -------------------------------------------------------------------------------
 
     override fun isMasterOn(kind: TriggerKind): Boolean = master.isOn(kind)
