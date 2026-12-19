@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.triggers
 import nl.hnogames.domoticz.speech.SwitchCommand
 import nl.hnogames.domoticz.speech.SwitchCommandPlan
 import nl.hnogames.domoticzapi.DomoticzValues
+import nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value as T
 
 /** What happened to make a trigger run. */
 enum class TriggerEvent {
@@ -30,19 +31,20 @@ data class TriggerDevice(
 )
 
 /**
- * Pure decision of the command a trigger sends. One plan for every kind: the legacy per-kind handleSwitch
- * copies only differed by accident, so [kind] does not change the outcome (tests pin that).
+ * Pure decision of the command a trigger sends. One plan for every kind. [kind] only decides which
+ * device types are inverted (see below), which keeps what each trigger did before.
  *
  * - [TriggerEvent.FIRE] toggles on the current state.
  * - Enter/connect sends on, exit/disconnect sends off. With a selector value: on selects the level, off sets
  *   level 0 and is sent only when the device still shows that level (otherwise something else took over).
  * - Scenes and groups: on for enter, off for exit; a scene (not a group) can only be switched on.
- * - Blinds, percentage blinds and inverted door locks are inverted; push buttons always send their own action.
+ * - Inverted device types: NFC, geofence, bluetooth, wifi and beacon invert blinds, percentage blinds and inverted
+ *   door locks; QR and speech invert blinds, blind stop, percentage blinds and percentage blind stop (not door locks).
+ *   Push buttons always send their own action.
  *
  * Returns null when nothing should be sent.
  */
 object TriggerCommandPlan {
-    @Suppress("UNUSED_PARAMETER")
     @JvmStatic
     fun plan(
         kind: TriggerKind,
@@ -51,19 +53,24 @@ object TriggerCommandPlan {
         isSceneOrGroup: Boolean,
         value: String?,
     ): SwitchCommand? =
-        if (event == TriggerEvent.FIRE) toggle(device, isSceneOrGroup, value)
-        else directional(event.isOn, device, isSceneOrGroup, value)
+        if (event == TriggerEvent.FIRE) toggle(kind, device, isSceneOrGroup, value)
+        else directional(kind, event.isOn, device, isSceneOrGroup, value)
 
-    private fun isInverted(switchTypeVal: Int) =
-        switchTypeVal == DomoticzValues.Device.Type.Value.BLINDS ||
-            switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
-            switchTypeVal == DomoticzValues.Device.Type.Value.DOORLOCKINVERTED
+    private fun isInverted(kind: TriggerKind, switchTypeVal: Int): Boolean {
+        return when (kind) {
+            TriggerKind.QR, TriggerKind.SPEECH ->
+                switchTypeVal == T.BLINDS || switchTypeVal == T.BLINDSTOP ||
+                    switchTypeVal == T.BLINDPERCENTAGE || switchTypeVal == T.BLINDPERCENTAGESTOP
+            TriggerKind.NFC, TriggerKind.GEOFENCE, TriggerKind.BLUETOOTH, TriggerKind.WIFI, TriggerKind.BEACON ->
+                switchTypeVal == T.BLINDS || switchTypeVal == T.BLINDPERCENTAGE || switchTypeVal == T.DOORLOCKINVERTED
+        }
+    }
 
-    private fun toggle(device: TriggerDevice, isSceneOrGroup: Boolean, value: String?): SwitchCommand {
+    private fun toggle(kind: TriggerKind, device: TriggerDevice, isSceneOrGroup: Boolean, value: String?): SwitchCommand {
         if (isSceneOrGroup) return scene(!device.statusOn, device)
         val hasValue = !value.isNullOrEmpty()
         // inverted devices: the "on" branch is taken when a normal switch would go off
-        val sendOn = if (isInverted(device.switchTypeVal)) device.statusOn else !device.statusOn
+        val sendOn = if (isInverted(kind, device.switchTypeVal)) device.statusOn else !device.statusOn
         var action: Int
         var jsonValue = 0
         if (sendOn) {
@@ -79,7 +86,7 @@ object TriggerCommandPlan {
         return SwitchCommand(DomoticzValues.Json.Url.Set.SWITCHES, pushOverride(device.switchTypeVal, action), jsonValue)
     }
 
-    private fun directional(on: Boolean, device: TriggerDevice, isSceneOrGroup: Boolean, value: String?): SwitchCommand? {
+    private fun directional(kind: TriggerKind, on: Boolean, device: TriggerDevice, isSceneOrGroup: Boolean, value: String?): SwitchCommand? {
         if (isSceneOrGroup) return scene(on, device)
         val hasValue = !value.isNullOrEmpty()
         var action: Int
@@ -98,7 +105,7 @@ object TriggerCommandPlan {
                 if (device.status != value) return null
             }
         }
-        if (isInverted(device.switchTypeVal))
+        if (isInverted(kind, device.switchTypeVal))
             action = if (on) DomoticzValues.Device.Switch.Action.OFF else DomoticzValues.Device.Switch.Action.ON
         return SwitchCommand(DomoticzValues.Json.Url.Set.SWITCHES, pushOverride(device.switchTypeVal, action), jsonValue)
     }

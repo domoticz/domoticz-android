@@ -51,12 +51,49 @@ class TriggerCommandPlanTest {
         assertEquals(SwitchCommand(sw, DIM, 30), plan(TriggerKind.NFC, TriggerEvent.FIRE, dev(on = false), value = "Nope"))
     }
 
+    private val threeTypeKinds = listOf(TriggerKind.NFC, TriggerKind.GEOFENCE, TriggerKind.BLUETOOTH, TriggerKind.WIFI, TriggerKind.BEACON)
+    private val fourTypeKinds = listOf(TriggerKind.QR, TriggerKind.SPEECH)
+
     @Test
     fun toggle_blindsAndInvertedLock_areInverted() {
-        for (t in listOf(T.BLINDS, T.BLINDPERCENTAGE, T.DOORLOCKINVERTED)) {
+        for (t in listOf(T.BLINDS, T.BLINDPERCENTAGE)) {
             for (k in toggleKinds) {
                 assertEquals(SwitchCommand(sw, OFF, 0), plan(k, TriggerEvent.FIRE, dev(type = t, on = false)))
                 assertEquals(SwitchCommand(sw, ON, 0), plan(k, TriggerEvent.FIRE, dev(type = t, on = true)))
+            }
+        }
+    }
+
+    @Test
+    fun invertedTypes_dependOnKind_toggle() {
+        for (k in threeTypeKinds) {
+            assertEquals(SwitchCommand(sw, OFF, 0), plan(k, TriggerEvent.FIRE, dev(type = T.DOORLOCKINVERTED, on = false)))
+            for (t in listOf(T.BLINDSTOP, T.BLINDPERCENTAGESTOP))
+                assertEquals(SwitchCommand(sw, ON, 0), plan(k, TriggerEvent.FIRE, dev(type = t, on = false)))
+        }
+        for (k in fourTypeKinds) {
+            assertEquals(SwitchCommand(sw, ON, 0), plan(k, TriggerEvent.FIRE, dev(type = T.DOORLOCKINVERTED, on = false)))
+            for (t in listOf(T.BLINDSTOP, T.BLINDPERCENTAGESTOP)) {
+                assertEquals(SwitchCommand(sw, OFF, 0), plan(k, TriggerEvent.FIRE, dev(type = t, on = false)))
+                assertEquals(SwitchCommand(sw, ON, 0), plan(k, TriggerEvent.FIRE, dev(type = t, on = true)))
+            }
+        }
+    }
+
+    @Test
+    fun invertedTypes_dependOnKind_directional() {
+        for (k in threeTypeKinds) {
+            assertEquals(SwitchCommand(sw, OFF, 0), plan(k, TriggerEvent.ENTER, dev(type = T.DOORLOCKINVERTED)))
+            for (t in listOf(T.BLINDSTOP, T.BLINDPERCENTAGESTOP)) {
+                assertEquals(SwitchCommand(sw, ON, 0), plan(k, TriggerEvent.ENTER, dev(type = t)))
+                assertEquals(SwitchCommand(sw, OFF, 0), plan(k, TriggerEvent.EXIT, dev(type = t)))
+            }
+        }
+        for (k in fourTypeKinds) {
+            assertEquals(SwitchCommand(sw, ON, 0), plan(k, TriggerEvent.FIRE, dev(type = T.DOORLOCKINVERTED)))
+            for (t in listOf(T.BLINDSTOP, T.BLINDPERCENTAGESTOP)) {
+                assertEquals(SwitchCommand(sw, OFF, 0), plan(k, TriggerEvent.ENTER, dev(type = t)))
+                assertEquals(SwitchCommand(sw, ON, 0), plan(k, TriggerEvent.EXIT, dev(type = t)))
             }
         }
     }
@@ -117,7 +154,7 @@ class TriggerCommandPlanTest {
 
     @Test
     fun directional_blinds_areInverted() {
-        for (t in listOf(T.BLINDS, T.BLINDPERCENTAGE, T.DOORLOCKINVERTED)) for (k in toggleKinds) {
+        for (t in listOf(T.BLINDS, T.BLINDPERCENTAGE)) for (k in toggleKinds) {
             for (e in onEvents) assertEquals(SwitchCommand(sw, OFF, 0), plan(k, e, dev(type = t)))
             for (e in offEvents) assertEquals(SwitchCommand(sw, ON, 0), plan(k, e, dev(type = t)))
         }
