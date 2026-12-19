@@ -368,13 +368,15 @@
             android:launchMode="singleTask"
             android:name="nl.hnogames.domoticz.service.NFCServiceActivity">
             <intent-filter>
-                <action android:name="android.nfc.action.TAG"/>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED"/>
-                <action android:name="android.nfc.action.TECH"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data
                     android:host="domoticz"
                     android:scheme="app" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.nfc.action.TECH_DISCOVERED"/>
+                <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
             <meta-data
                 android:name="android.nfc.action.TECH_DISCOVERED"
