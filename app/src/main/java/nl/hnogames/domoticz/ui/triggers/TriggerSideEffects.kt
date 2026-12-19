@@ -25,7 +25,8 @@ interface TriggerSideEffects {
 
 /**
  * The real effects, the same as the old screens did them:
- * geofence: forget the registration and register again ([GeoUtils.AddGeofences] does nothing while geofencing is off);
+ * geofence: forget the registration and register again ([GeoUtils.AddGeofences] does nothing while geofencing is off), but only
+ * when the enabled geofences, their centres or radii changed ([GeofenceResync]): registering fires ENTER again inside a zone;
  * beacon: scanning is stopped BEFORE the save (stopping reads the stored list to find the regions to drop) and started
  * again after it when the beacon switch is on, as [AppController] expects;
  * Wi-Fi master: the worker is stopped or started as [TriggerFeatureSwitch.applyWifi] does.
@@ -33,16 +34,22 @@ interface TriggerSideEffects {
 class AndroidTriggerSideEffects(context: Context) : TriggerSideEffects {
     private val app = context.applicationContext
 
+    private val geofenceResync = GeofenceResync({ SharedPrefUtil(app).locations }) {
+        GeoUtils.geofencesAlreadyRegistered = false
+        GeoUtils(app, null).AddGeofences()
+    }
+
     override fun beforeSave(kind: TriggerKind) {
-        if (kind == TriggerKind.BEACON) AppController.getInstance().StopBeaconScanning()
+        when (kind) {
+            TriggerKind.BEACON -> AppController.getInstance().StopBeaconScanning()
+            TriggerKind.GEOFENCE -> geofenceResync.before()
+            else -> Unit
+        }
     }
 
     override fun afterSave(kind: TriggerKind) {
         when (kind) {
-            TriggerKind.GEOFENCE -> {
-                GeoUtils.geofencesAlreadyRegistered = false
-                GeoUtils(app, null).AddGeofences()
-            }
+            TriggerKind.GEOFENCE -> geofenceResync.after()
             TriggerKind.BEACON -> if (SharedPrefUtil(app).isBeaconEnabled) {
                 try {
                     AppController.getInstance().StartBeaconScanning()

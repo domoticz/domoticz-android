@@ -18,6 +18,10 @@ data class AddTriggerState(
     /** A beacon's major and minor ([captured] is its UUID); 0 for every other kind. Plain numbers, not secrets. */
     val major: Int = 0,
     val minor: Int = 0,
+    /** A place's centre and radius in metres (geofence; the address, if any, is [capturedLabel]). Plain numbers, not secrets. */
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val radius: Int = TriggerRadius.DEFAULT,
     val deviceIdx: Int = 0,
     val deviceName: String = "",
     val isSceneOrGroup: Boolean = false,
@@ -37,9 +41,9 @@ data class AddTriggerState(
     /** A trigger without a device is saved disabled. */
     val enabledOnSave: Boolean get() = hasDevice
 
-    /** Plain values only (String, Int, Boolean), so it fits a Bundle or SavedStateHandle. */
+    /** Plain values only (String, Int, Double, Boolean), so it fits a Bundle or SavedStateHandle. */
     fun toMap(): Map<String, Any?> = mapOf(
-        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_IDX to deviceIdx, K_DEVICE to deviceName,
+        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_LAT to latitude, K_LNG to longitude, K_RADIUS to radius, K_IDX to deviceIdx, K_DEVICE to deviceName,
         K_SCENE to isSceneOrGroup, K_VALUE to value, K_SKIPPED to deviceSkipped, K_NEEDS_PW to needsPassword, K_NAME to name, K_EDITED to nameEdited,
     )
 
@@ -50,6 +54,9 @@ data class AddTriggerState(
         private const val K_LABEL = "capturedLabel"
         private const val K_MAJOR = "major"
         private const val K_MINOR = "minor"
+        private const val K_LAT = "latitude"
+        private const val K_LNG = "longitude"
+        private const val K_RADIUS = "radius"
         private const val K_IDX = "deviceIdx"
         private const val K_DEVICE = "deviceName"
         private const val K_SCENE = "scene"
@@ -67,12 +74,20 @@ data class AddTriggerState(
             val step = (m[K_STEP] as? String)?.let { n -> AddStep.values().firstOrNull { it.name == n } } ?: AddStep.SOURCE
             // a step past the source without a kind cannot be resumed
             if (kind == null) return AddTriggerState()
+            val lat = (m[K_LAT] as? Number)?.toDouble()
+            val lng = (m[K_LNG] as? Number)?.toDouble()
+            // a place is both coordinates or none
+            val place = lat != null && lng != null && TriggerAddPlace.validCoordinates(lat, lng)
+            val radius = (m[K_RADIUS] as? Number)?.toDouble()?.takeIf { it.isFinite() }?.toInt()?.takeIf { it in TriggerRadius.RANGE } ?: TriggerRadius.DEFAULT
             return AddTriggerState(
                 step = step, kind = kind,
                 captured = m[K_CAPTURED] as? String,
                 capturedLabel = m[K_LABEL] as? String,
                 major = (m[K_MAJOR] as? Number)?.toInt() ?: 0,
                 minor = (m[K_MINOR] as? Number)?.toInt() ?: 0,
+                latitude = if (place) lat else null,
+                longitude = if (place) lng else null,
+                radius = radius,
                 deviceIdx = (m[K_IDX] as? Number)?.toInt() ?: 0,
                 deviceName = m[K_DEVICE] as? String ?: "",
                 isSceneOrGroup = m[K_SCENE] as? Boolean ?: false,
@@ -92,10 +107,18 @@ object AddTriggerFlow {
 
     /** Choosing another source drops what was captured for the old one. */
     fun chooseKind(s: AddTriggerState, kind: TriggerKind): AddTriggerState =
-        if (s.kind == kind) s else s.copy(kind = kind, captured = null, capturedLabel = null, major = 0, minor = 0)
+        if (s.kind == kind) s else s.copy(kind = kind, captured = null, capturedLabel = null, major = 0, minor = 0, latitude = null, longitude = null, radius = TriggerRadius.DEFAULT)
 
     fun capture(s: AddTriggerState, captured: String?, label: String? = null): AddTriggerState =
-        s.copy(captured = captured, capturedLabel = label, major = 0, minor = 0)
+        s.copy(captured = captured, capturedLabel = label, major = 0, minor = 0, latitude = null, longitude = null, radius = TriggerRadius.DEFAULT)
+
+    /** A place was chosen; [label] is its address, if any. Unchanged when the coordinates are not valid. */
+    fun capturePlace(s: AddTriggerState, lat: Double, lng: Double, label: String?): AddTriggerState =
+        if (!TriggerAddPlace.validCoordinates(lat, lng)) s
+        else s.copy(captured = null, capturedLabel = label?.trim()?.takeIf { it.isNotEmpty() }, major = 0, minor = 0, latitude = lat, longitude = lng)
+
+    /** The radius in metres, kept within [TriggerRadius.RANGE]. */
+    fun setRadius(s: AddTriggerState, r: Int): AddTriggerState = s.copy(radius = r.coerceIn(TriggerRadius.MIN, TriggerRadius.MAX))
 
     /** A beacon was chosen: its UUID is the captured text. */
     fun captureBeacon(s: AddTriggerState, uuid: String, major: Int, minor: Int): AddTriggerState =
@@ -115,7 +138,9 @@ object AddTriggerFlow {
 
     fun canAdvance(s: AddTriggerState): Boolean = when (s.step) {
         AddStep.SOURCE -> s.kind != null
-        AddStep.CAPTURE -> !s.captured.isNullOrBlank()
+        AddStep.CAPTURE ->
+            if (s.kind == TriggerKind.GEOFENCE) s.latitude != null && s.longitude != null && TriggerAddPlace.validCoordinates(s.latitude, s.longitude) && s.radius in TriggerRadius.RANGE
+            else !s.captured.isNullOrBlank()
         AddStep.ACTION -> s.hasDevice
         AddStep.NAME_REVIEW -> s.name.isNotBlank()
     }
@@ -138,7 +163,10 @@ object AddTriggerFlow {
     /** The previous step; null at [AddStep.SOURCE], which means leave the flow. */
     fun back(s: AddTriggerState): AddTriggerState? = when (s.step) {
         AddStep.SOURCE -> null
-        AddStep.CAPTURE -> s.copy(step = AddStep.SOURCE)
+        // the radius sub-step: back goes to the place choice
+        AddStep.CAPTURE ->
+            if (s.kind == TriggerKind.GEOFENCE && (s.latitude != null || s.longitude != null)) s.copy(latitude = null, longitude = null, capturedLabel = null)
+            else s.copy(step = AddStep.SOURCE)
         AddStep.ACTION -> s.copy(step = AddStep.CAPTURE)
         AddStep.NAME_REVIEW -> s.copy(step = AddStep.ACTION)
     }

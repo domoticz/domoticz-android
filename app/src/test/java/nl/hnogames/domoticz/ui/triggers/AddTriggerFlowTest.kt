@@ -90,7 +90,7 @@ class AddTriggerFlowTest {
     @Test fun roundTripsThroughPlainMap() {
         val s = f.rename(f.next(f.linkDevice(atAction(), 5, "Lamp", true, "L2")), "Home")
         val m = s.toMap()
-        for (v in m.values) assertTrue(v == null || v is String || v is Int || v is Boolean)
+        for (v in m.values) assertTrue(v == null || v is String || v is Int || v is Double || v is Boolean)
         assertEquals(s, AddTriggerState.fromMap(m))
         val skipped = f.skipDevice(atAction())
         assertEquals(skipped, AddTriggerState.fromMap(skipped.toMap()))
@@ -161,7 +161,7 @@ class AddTriggerFlowTest {
             val s = f.linkDevice(f.next(f.capture(f.next(f.chooseKind(f.start(), kind)), captured, labelOf)), 5, "Lamp", false, "Level 1", needsPassword = true)
             val map = s.toMap()
             for ((k, v) in map) {
-                assertTrue("$kind $k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Boolean)
+                assertTrue("$kind $k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Double || v is Boolean)
                 assertFalse("$kind $k holds the secret", v is String && v.contains(sentinel))
             }
             assertEquals(captured, map["captured"])
@@ -193,10 +193,89 @@ class AddTriggerFlowTest {
         val s = f.linkDevice(atAction(), 5, "Lamp", false, "Level 1", needsPassword = sentinel != null)
         assertTrue(s.needsPassword)
         for ((k, v) in s.toMap()) {
-            assertTrue("$k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Boolean)
+            assertTrue("$k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Double || v is Boolean)
             assertFalse("$k holds the secret", v == sentinel)
             assertFalse("$k contains the secret", v is String && v.contains(sentinel))
         }
+        assertEquals(true, s.toMap()["protectedDevice"])
+    }
+
+    private fun atPlace() = f.next(f.chooseKind(f.start(), TriggerKind.GEOFENCE))
+    private fun withPlace() = f.capturePlace(atPlace(), 52.37, 4.9, "Dam 1")
+
+    @Test fun placeSurvivesThePlainMapWithDoublesAndRadius() {
+        val s = f.setRadius(withPlace(), 750)
+        val m = s.toMap()
+        assertEquals(52.37, m["latitude"] as Double, 0.0)
+        assertEquals(750, m["radius"])
+        for (v in m.values) assertTrue(v == null || v is String || v is Int || v is Double || v is Boolean)
+        assertEquals(s, AddTriggerState.fromMap(m))
+        // numbers that came back as another Number type (a Bundle or JSON round trip) are read the same
+        assertEquals(s, AddTriggerState.fromMap(m + mapOf("radius" to 750L, "latitude" to 52.37)))
+    }
+
+    @Test fun corruptPlaceValuesFallBack() {
+        val base = mapOf("step" to "CAPTURE", "kind" to "GEOFENCE")
+        assertNull(AddTriggerState.fromMap(base + mapOf("latitude" to "x", "longitude" to 4.0)).latitude)
+        assertNull(AddTriggerState.fromMap(base + mapOf("latitude" to 91.0, "longitude" to 4.0)).longitude)
+        assertNull(AddTriggerState.fromMap(base + mapOf("latitude" to Double.NaN, "longitude" to 4.0)).latitude)
+        assertNull(AddTriggerState.fromMap(base + mapOf("latitude" to 10.0, "longitude" to 181.0)).latitude)
+        assertNull(AddTriggerState.fromMap(base + mapOf("latitude" to 10.0)).latitude)
+        assertEquals(TriggerRadius.DEFAULT, AddTriggerState.fromMap(base + mapOf("radius" to 5)).radius)
+        assertEquals(TriggerRadius.DEFAULT, AddTriggerState.fromMap(base + mapOf("radius" to 10001)).radius)
+        assertEquals(TriggerRadius.DEFAULT, AddTriggerState.fromMap(base + mapOf("radius" to Double.NaN)).radius)
+        assertEquals(TriggerRadius.DEFAULT, AddTriggerState.fromMap(base + mapOf("radius" to "400")).radius)
+        assertEquals(TriggerRadius.DEFAULT, AddTriggerState.fromMap(base).radius)
+    }
+
+    @Test fun choosingAnotherKindOrCapturingClearsThePlace() {
+        val s = f.setRadius(withPlace(), 900)
+        val other = f.chooseKind(s, TriggerKind.WIFI)
+        assertNull(other.latitude)
+        assertNull(other.longitude)
+        assertEquals(TriggerRadius.DEFAULT, other.radius)
+        assertEquals(s, f.chooseKind(s, TriggerKind.GEOFENCE))
+        val captured = f.capture(s, "text")
+        assertNull(captured.latitude)
+        assertEquals(TriggerRadius.DEFAULT, captured.radius)
+        assertEquals("Dam 1", s.capturedLabel)
+    }
+
+    @Test fun capturePlaceIgnoresBadCoordinates() {
+        val s = atPlace()
+        assertEquals(s, f.capturePlace(s, Double.NaN, 4.0, null))
+        assertEquals(s, f.capturePlace(s, 91.0, 4.0, null))
+        assertNull(f.capturePlace(s, 10.0, 20.0, "  ").capturedLabel)
+    }
+
+    @Test fun backFromTheRadiusSubStepClearsThePlaceAndStaysInCapture() {
+        val s = f.setRadius(withPlace(), 900)
+        val b = f.back(s)!!
+        assertEquals(AddStep.CAPTURE, b.step)
+        assertNull(b.latitude)
+        assertNull(b.longitude)
+        assertNull(b.capturedLabel)
+        assertEquals(AddStep.SOURCE, f.back(b)!!.step)
+    }
+
+    @Test fun placeCanAdvanceNeedsValidCoordinatesAndRadius() {
+        assertFalse(f.canAdvance(atPlace()))
+        assertEquals(AddStep.CAPTURE, f.next(atPlace()).step)
+        assertTrue(f.canAdvance(withPlace()))
+        assertEquals(AddStep.ACTION, f.next(withPlace()).step)
+        // a text capture does not make a place
+        assertFalse(f.canAdvance(atPlace().copy(captured = "text")))
+        assertFalse(f.canAdvance(withPlace().copy(latitude = 95.0)))
+        assertFalse(f.canAdvance(withPlace().copy(longitude = Double.POSITIVE_INFINITY)))
+        assertFalse(f.canAdvance(withPlace().copy(radius = 49)))
+        assertFalse(f.canAdvance(withPlace().copy(radius = 10001)))
+        assertEquals(10000, f.setRadius(withPlace(), 99999).radius)
+        assertEquals(50, f.setRadius(withPlace(), 1).radius)
+    }
+
+    @Test fun placeMapHoldsNoSecret() {
+        val s = f.linkDevice(f.next(withPlace()), 5, "Door", false, null, needsPassword = true)
+        assertFalse(s.toMap().keys.any { it.contains("assword", ignoreCase = true) && it != "protectedDevice" })
         assertEquals(true, s.toMap()["protectedDevice"])
     }
 }

@@ -54,30 +54,38 @@ public class GeoUtils {
      * Add the Geofences to the client
      */
     public void AddGeofences() {
-        if (this.mSharedPrefs.isGeofenceEnabled()) {
-            //only continue when we have the correct permissions!
-            if (PermissionGate.isUsable(mContext, Feature.GEOFENCE)) {
-                final List<Geofence> mGeofenceList = this.mSharedPrefs.getEnabledGeofences();
-                if (mGeofenceList != null && mGeofenceList.size() > 0) {
-                    if (ActivityCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-                        return;
-                    Log.i("GeoUtils", "Starting Geofences");
-                    if (mGeofencingClient != null) {
-                        RemoveGeofences();//clear existing ones
-                        try {
-                            mGeofencingClient.addGeofences(getGeofencingRequest(mGeofenceList), getGeofencePendingIntent())
-                                    .addOnSuccessListener(v -> lastGeofenceError = null)
-                                    .addOnFailureListener(e -> {
-                                        lastGeofenceError = String.valueOf(e.getMessage());
-                                        Log.e("GeoUtils", "Adding geofences failed: " + e.getMessage());
-                                    });
-                        } catch (SecurityException e) {
-                            lastGeofenceError = String.valueOf(e.getMessage());
-                            Log.e("GeoUtils", "Adding geofences not permitted: " + e.getMessage());
-                        }
+        final boolean master = this.mSharedPrefs.isGeofenceEnabled();
+        //only continue when we have the correct permissions!
+        final boolean usable = master && PermissionGate.isUsable(mContext, Feature.GEOFENCE);
+        final boolean fine = usable && ActivityCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        final List<Geofence> mGeofenceList = fine ? this.mSharedPrefs.getEnabledGeofences() : null;
+        final int enabled = mGeofenceList == null ? -1 : mGeofenceList.size();
+        switch (GeofenceRegistration.plan(master, usable, fine, enabled)) {
+            case ADD:
+                Log.i("GeoUtils", "Starting Geofences");
+                if (mGeofencingClient != null) {
+                    RemoveGeofences();//clear existing ones
+                    try {
+                        mGeofencingClient.addGeofences(getGeofencingRequest(mGeofenceList), getGeofencePendingIntent())
+                                .addOnSuccessListener(v -> lastGeofenceError = null)
+                                .addOnFailureListener(e -> {
+                                    lastGeofenceError = String.valueOf(e.getMessage());
+                                    Log.e("GeoUtils", "Adding geofences failed: " + e.getMessage());
+                                });
+                    } catch (SecurityException e) {
+                        lastGeofenceError = String.valueOf(e.getMessage());
+                        Log.e("GeoUtils", "Adding geofences not permitted: " + e.getMessage());
                     }
                 }
-            }
+                break;
+            case REMOVE:
+                //nothing enabled: a registration left over from an earlier list must not keep using location
+                Log.i("GeoUtils", "No enabled Geofences, removing the registration");
+                RemoveGeofences();
+                lastGeofenceError = null;
+                break;
+            default:
+                break;
         }
     }
 

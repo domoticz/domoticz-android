@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.triggers
 
 import android.content.Context
 import com.google.gson.JsonObject
+import nl.hnogames.domoticz.containers.LocationInfo
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.triggers.ServerScoped
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -48,7 +49,10 @@ class SharedPrefTriggerListPrefs(private val util: SharedPrefUtil) : TriggerList
 /** An entry taken out of its list, with what [TriggerRepository.restore] needs to put it back. */
 class TriggerRemoved internal constructor(
     val kind: TriggerKind, internal val dto: Any, val index: Int, internal val raw: JsonObject?, internal val copies: Int = 1,
-)
+) {
+    /** The entry as it was put back when it had to get another id (see [TriggerRepository.restore]), so a second undo finds it. */
+    internal var restoredAs: Any? = null
+}
 
 /**
  * Reads and changes the trigger lists. Every change loads the list fresh, finds the entry by [TriggerKey], changes it
@@ -115,9 +119,27 @@ class TriggerRepository(
     /** Puts a removed entry back where it was, with the fields this version does not know. Doing it twice changes nothing. */
     fun restore(removed: TriggerRemoved) {
         val list = load(removed.kind)
-        val back = TriggerListEdit.restore(list, removed.dto, removed.index, removed.copies)
+        val dto = removed.restoredAs ?: removed.dto
+        val back = TriggerListEdit.restore(list, dto, removed.index, removed.copies)
         if (back === list) return
-        save(removed.kind, back, listOfNotNull(removed.raw))
+        val taken = removed.kind == TriggerKind.GEOFENCE && dto is LocationInfo && list.any { it is LocationInfo && it.id == dto.id }
+        if (!taken) {
+            save(removed.kind, back, listOfNotNull(removed.raw))
+            return
+        }
+        // A new place took the id after the removal (ids are the highest + 1): two places with one id would share a geofence.
+        // The restored one gets a fresh id, also in its raw JSON (carried fields are matched by id). Its run history stays with the old id.
+        val old = dto as LocationInfo
+        val fresh = TriggerAddPlace.nextId(list.mapNotNull { (it as? LocationInfo)?.id })
+        val moved = LocationInfo(fresh, old.name, old.location, old.radius).also {
+            it.switchIdx = old.switchIdx; it.switchPassword = old.switchPassword; it.enabled = old.enabled; it.address = old.address
+            it.switchName = old.switchName; it.value = old.value; it.isSceneOrGroup = old.isSceneOrGroup
+            it.serverId = old.serverId; it.serverName = old.serverName
+        }
+        val raw = removed.raw?.deepCopy()?.also { it.addProperty(removed.kind.idField, fresh) }
+        runLog?.forget(removed.kind, access(removed.kind).runId(moved))
+        save(removed.kind, TriggerListEdit.restore(list, moved, removed.index), listOfNotNull(raw))
+        removed.restoredAs = moved
     }
 
     /**

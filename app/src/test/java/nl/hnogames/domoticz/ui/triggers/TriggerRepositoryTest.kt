@@ -3,7 +3,9 @@ package nl.hnogames.domoticz.ui.triggers
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.android.gms.maps.model.LatLng
 import nl.hnogames.domoticz.containers.BeaconInfo
+import nl.hnogames.domoticz.containers.LocationInfo
 import nl.hnogames.domoticz.containers.NFCInfo
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -191,5 +193,74 @@ class TriggerRepositoryTest {
     @Test fun masterChangeRunsEffect() {
         repo.masterChanged(TriggerKind.WIFI, true)
         assertEquals(listOf("master WIFI true"), events)
+    }
+
+    private fun place(id: Int, name: String, radius: Int = 400, lat: Double = 52.0) =
+        LocationInfo(id, name, LatLng(lat, 5.0), radius).apply { enabled = true; switchIdx = 3 }
+
+    private fun geoIds() = stored(TriggerKind.GEOFENCE).map { it.asJsonObject["id"].asInt }
+
+    @Test fun undoOfAPlaceWhoseIdWasTakenGetsAFreshIdAndKeepsItsRawFields() {
+        seed(TriggerKind.GEOFENCE,
+            """{"id":4,"name":"Four","radius":400,"enabled":true,"future":"four"}""",
+            """{"id":5,"name":"Five","radius":300,"enabled":true,"future":{"x":9}}""")
+        val removed = repo.remove(TriggerKind.GEOFENCE, TriggerKey("5"))!!
+        // the new place gets the id of the removed one: highest + 1
+        val id = TriggerAddPlace.nextId(geoIds())
+        assertEquals(5, id)
+        repo.add(TriggerKind.GEOFENCE, place(id, "New", radius = 600))
+        repo.restore(removed)
+        val arr = stored(TriggerKind.GEOFENCE).map { it.asJsonObject }
+        assertEquals(3, arr.size)
+        assertEquals(3, geoIds().toSet().size)
+        val fresh = arr.single { it["name"].asString == "Five" }
+        val new = arr.single { it["name"].asString == "New" }
+        // the new entry is unchanged
+        assertEquals(5, new["id"].asInt)
+        assertEquals(600, new["radius"].asInt)
+        assertFalse(new.has("future"))
+        // the restored one has another id, its own data, and its carried unknown field
+        assertEquals(6, fresh["id"].asInt)
+        assertEquals(300, fresh["radius"].asInt)
+        assertEquals(9, fresh["future"].asJsonObject["x"].asInt)
+        assertEquals("four", arr.single { it["id"].asInt == 4 }["future"].asString)
+        // undo twice does not add it again
+        val saves = events.count { it.startsWith("save") }
+        repo.restore(removed)
+        assertEquals(saves, events.count { it.startsWith("save") })
+        assertEquals(3, stored(TriggerKind.GEOFENCE).size())
+    }
+
+    @Test fun undoOfAPlaceWhoseIdIsFreeKeepsTheId() {
+        seed(TriggerKind.GEOFENCE,
+            """{"id":4,"name":"Four","radius":400,"enabled":true}""",
+            """{"id":5,"name":"Five","radius":300,"enabled":true,"future":1}""")
+        val removed = repo.remove(TriggerKind.GEOFENCE, TriggerKey("5"))!!
+        repo.add(TriggerKind.GEOFENCE, place(9, "Other"))
+        repo.restore(removed)
+        assertEquals(listOf(4, 5, 9), geoIds().sorted())
+        assertEquals(1, stored(TriggerKind.GEOFENCE).map { it.asJsonObject }.single { it["id"].asInt == 5 }["future"].asInt)
+    }
+
+    /** The real side effect of a geofence save, with the registrations counted. */
+    private class ResyncEffects(private val read: () -> List<LocationInfo>?) : TriggerSideEffects {
+        var registered = 0
+        private val sync = GeofenceResync(read) { registered++ }
+        override fun beforeSave(kind: TriggerKind) { if (kind == TriggerKind.GEOFENCE) sync.before() }
+        override fun afterSave(kind: TriggerKind) { if (kind == TriggerKind.GEOFENCE) sync.after() }
+        override fun masterChanged(kind: TriggerKind, on: Boolean) = Unit
+    }
+
+    @Test fun renameDoesNotRegisterButARadiusChangeDoes() {
+        seed(TriggerKind.GEOFENCE, """{"id":1,"name":"One","radius":400,"enabled":true,"latLng":{"latitude":52.0,"longitude":5.0}}""")
+        val fx = ResyncEffects { fakePrefs.load<LocationInfo>(TriggerKind.GEOFENCE) }
+        val r = TriggerRepository(fakePrefs, fx, { emptyList() }, { null }, runLog)
+        val key = TriggerKey("1")
+        r.update(TriggerKind.GEOFENCE, key, r.draft(TriggerKind.GEOFENCE, key)!!.copy(name = "Renamed", password = "pw"))
+        assertEquals(0, fx.registered)
+        assertEquals("Renamed", stored(TriggerKind.GEOFENCE)[0].asJsonObject["name"].asString)
+        r.update(TriggerKind.GEOFENCE, key, r.draft(TriggerKind.GEOFENCE, key)!!.copy(radius = 800))
+        assertEquals(1, fx.registered)
+        assertEquals(800, stored(TriggerKind.GEOFENCE)[0].asJsonObject["radius"].asInt)
     }
 }
