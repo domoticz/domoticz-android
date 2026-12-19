@@ -73,7 +73,6 @@ import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.fragments.Temperature;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.speech.SpeechSheet;
-import nl.hnogames.domoticz.speech.SwitchExecutor;
 import nl.hnogames.domoticz.service.WifiReceiver;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.navigation.DrawerAccounts;
@@ -85,6 +84,9 @@ import nl.hnogames.domoticz.navigation.ConfigUser;
 import nl.hnogames.domoticz.navigation.ServerRow;
 import nl.hnogames.domoticz.navigation.UserClick;
 import nl.hnogames.domoticz.navigation.UserRow;
+import nl.hnogames.domoticz.triggers.TriggerEvent;
+import nl.hnogames.domoticz.triggers.TriggerFire;
+import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.graph.CompareArgs;
 import nl.hnogames.domoticz.utils.GCMUtils;
@@ -97,6 +99,7 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.TalkBackUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.utils.WidgetUtils;
+import nl.hnogames.domoticz.widgets.WidgetDeadline;
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
@@ -957,7 +960,9 @@ public class MainActivity extends AppCompatAssistActivity {
                         }
 
                         if (foundQRCode != null && foundQRCode.isEnabled()) {
-                            handleSwitch(foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(), -1, foundQRCode.getValue(), foundQRCode.isSceneOrGroup());
+                            TriggerFire.run(this, TriggerKind.QR, TriggerEvent.FIRE, foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(),
+                                    foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(),
+                                    WidgetDeadline.TOTAL_MS, null);
                             Toast.makeText(MainActivity.this, getString(R.string.qrcode) + " " + foundQRCode.getName(), Toast.LENGTH_SHORT).show();
                         } else {
                             if (foundQRCode == null)
@@ -981,10 +986,6 @@ public class MainActivity extends AppCompatAssistActivity {
         }
 
         super.onActivityResult(requestCode, resultCode, data);
-    }
-
-    private void handleSwitch(final int idx, final String password, final int inputJSONAction, final String value, final boolean isSceneOrGroup) {
-        SwitchExecutor.execute(this, idx, password, inputJSONAction, value, isSceneOrGroup, null);
     }
 
     public void refreshFragment() {
