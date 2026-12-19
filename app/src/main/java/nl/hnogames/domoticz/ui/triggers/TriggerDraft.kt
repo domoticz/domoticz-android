@@ -34,6 +34,8 @@ data class TriggerDraft(
     val serverName: String? = null,
     val radius: Int? = null,
     val latLng: LatLng? = null,
+    /** The id the last run of this entry is stored under (see TriggerRunId); the key id unless the kind needs more. */
+    val runId: String? = key.id,
 ) {
     val hasDevice: Boolean get() = deviceIdx > 0
 

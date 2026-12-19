@@ -11,6 +11,7 @@ import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.containers.WifiInfo
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerRunId
 import java.util.Locale
 
 /**
@@ -27,7 +28,11 @@ class TriggerAccess<T : Any> internal constructor(
     private val copyOf: (T) -> T,
     /** Applied to an id to build its key; speech compares normalized phrases. */
     val normalizeKey: (String?) -> String? = { it },
+    /** The id the last run of an entry is stored under; the key id unless the kind needs more (beacons: UUID, major, minor). */
+    private val runIdOf: ((T) -> String?)? = null,
 ) {
+    fun runId(dto: T): String? = runIdOf?.invoke(dto) ?: normalizeKey(id(dto))
+
     fun key(dto: T, occurrence: Int = 0): TriggerKey = TriggerKey(normalizeKey(id(dto)), occurrence)
 
     /** The keys of [list], in order; the second entry with the same id has occurrence 1, and so on. */
@@ -42,7 +47,7 @@ class TriggerAccess<T : Any> internal constructor(
     }
 
     fun toDraft(dto: T, occurrence: Int = 0): TriggerDraft {
-        val base = TriggerDraft(key(dto, occurrence), detail = detail(dto))
+        val base = TriggerDraft(key(dto, occurrence), detail = detail(dto), runId = runId(dto))
         return read(dto, base)
     }
 
@@ -117,6 +122,7 @@ class TriggerAccess<T : Any> internal constructor(
                 o.value = d.value; o.isSceneOrGroup = d.isSceneOrGroup; o.isEnabled = d.enabled; o.serverId = d.serverId; o.serverName = d.serverName
             },
             ::copy,
+            runIdOf = { TriggerRunId.beacon(it.id, it.major, it.minor) },
         )
 
         val geofence = TriggerAccess<LocationInfo>(

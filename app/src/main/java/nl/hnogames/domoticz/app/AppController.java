@@ -62,6 +62,7 @@ import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
+import nl.hnogames.domoticz.triggers.TriggerRunId;
 import nl.hnogames.domoticz.triggers.TriggerRunLog;
 import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
@@ -386,7 +387,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         if (beacon.getSwitchIdx() <= 0)
             return;
         TriggerFire.run(this, TriggerKind.BEACON, event, beacon.getSwitchIdx(), beacon.getSwitchPassword(),
-                beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(), beacon.getId(),
+                beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(), TriggerRunId.beacon(beacon.getId(), beacon.getMajor(), beacon.getMinor()),
                 WidgetDeadline.TOTAL_MS, outcome -> Log.d(TAG, "Beacon trigger " + event + ": " + outcome));
     }
 

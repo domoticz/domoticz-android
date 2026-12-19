@@ -109,7 +109,7 @@ object TriggerHubSections {
                     HubItem.Card(
                         kind, row, deviceLine(row.draft), !on,
                         TriggerRowUi.serverLabel(row.draft.serverName, serverCount),
-                        TriggerRowUi.status(lastRun(kind, row.draft.key.id), now),
+                        TriggerRowUi.status(lastRun(kind, row.draft.runId), now),
                     )
                 )
             }

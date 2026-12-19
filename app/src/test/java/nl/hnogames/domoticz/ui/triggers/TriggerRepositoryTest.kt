@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerLastRun
 import nl.hnogames.domoticz.triggers.TriggerOutcome
+import nl.hnogames.domoticz.triggers.TriggerRunId
 import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.triggers.TriggerRunStore
 import nl.hnogames.domoticz.triggers.TriggerPrefs
@@ -160,6 +161,26 @@ class TriggerRepositoryTest {
         repo.remove(TriggerKind.NFC, TriggerKey("b"))
         repo.add(TriggerKind.NFC, NFCInfo().apply { id = "b"; name = "New" })
         assertNull(runLog.last(TriggerKind.NFC, "b"))
+    }
+
+    @Test fun sameUuidBeaconsKeepSeparateLastRuns() {
+        seed(TriggerKind.BEACON,
+            """{"id":"u","name":"A","major":1,"minor":2}""",
+            """{"id":"u","name":"B","major":1,"minor":3}""")
+        val ids = repo.rows(TriggerKind.BEACON).map { it.draft.runId }
+        assertEquals(listOf(TriggerRunId.beacon("u", 1, 2), TriggerRunId.beacon("u", 1, 3)), ids)
+        val run = TriggerLastRun(5, TriggerEvent.ENTER, TriggerOutcome.SENT)
+        runLog.record(TriggerKind.BEACON, TriggerRunId.beacon("u", 1, 2), run)
+        assertEquals(run, runLog.last(TriggerKind.BEACON, ids[0]))
+        assertNull(runLog.last(TriggerKind.BEACON, ids[1]))
+        // adding a third beacon with the same UUID leaves the history of the first alone
+        repo.add(TriggerKind.BEACON, BeaconInfo().apply { id = "u"; name = "C"; major = 1; minor = 4 })
+        assertEquals(run, runLog.last(TriggerKind.BEACON, ids[0]))
+        // adding one that reuses A's UUID, major and minor drops only A's history
+        runLog.record(TriggerKind.BEACON, ids[1], run)
+        repo.add(TriggerKind.BEACON, BeaconInfo().apply { id = "u"; name = "A2"; major = 1; minor = 2 })
+        assertNull(runLog.last(TriggerKind.BEACON, ids[0]))
+        assertEquals(run, runLog.last(TriggerKind.BEACON, ids[1]))
     }
 
     @Test fun addToMissingListCreatesIt() {

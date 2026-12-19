@@ -97,7 +97,7 @@ class TriggerRepository(
      * belongs to an earlier, deleted entry. (Not done in [remove], so undo keeps the history.)
      */
     fun add(kind: TriggerKind, dto: Any) {
-        runLog?.forget(kind, access(kind).key(dto).id)
+        runLog?.forget(kind, access(kind).runId(dto))
         save(kind, load(kind) + dto)
     }
 
