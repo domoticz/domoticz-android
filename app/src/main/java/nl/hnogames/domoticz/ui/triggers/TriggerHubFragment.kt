@@ -53,7 +53,7 @@ class TriggerHubViewModel : ViewModel() {
  * card per trigger) and the empty state. It reloads on resume. Every change goes through [TriggerEntryEditor] and
  * [TriggerRepository], never straight to the stored lists.
  */
-class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHost, TriggerHubActions, TriggerKindHost {
+class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHost, TriggerHubActions, TriggerKindHost, TriggerAddHost {
     private val model: TriggerHubViewModel by viewModels()
     private lateinit var repo: TriggerRepository
     private lateinit var editor: TriggerEntryEditor
@@ -101,6 +101,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             itemAnimator = null
         }
         buildChips(view)
+        view.findViewById<View>(R.id.trigger_fab).setOnClickListener { AddTriggerFlowFragment.show(childFragmentManager) }
+        view.findViewById<View>(R.id.empty_add).setOnClickListener { AddTriggerFlowFragment.show(childFragmentManager) }
         requireActivity().addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, inflater: MenuInflater) = inflater.inflate(R.menu.menu_triggers, menu)
 
@@ -346,6 +348,17 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         }
         onTriggerDeleted(removed, d.name.ifBlank { TriggerTexts.kindName(requireContext(), card.kind) })
     }
+
+    // ---- TriggerAddHost ------------------------------------------------------------------------------------------
+
+    override fun onTriggerAdded(kind: TriggerKind, name: String, turnMasterOn: Boolean) {
+        reload()
+        message(getString(R.string.trigger_added, name), null, null)
+        // the entry is stored; this only runs the usual switch flow (premium, permission) for the master
+        if (turnMasterOn && !master.isOn(kind)) master.toggle(kind, true)
+    }
+
+    override fun onOpenExisting(kind: TriggerKind, key: TriggerKey) = TriggerEditSheet.show(childFragmentManager, kind, key)
 
     // ---- TriggerHubHost ----------------------------------------------------------------------------------------
 

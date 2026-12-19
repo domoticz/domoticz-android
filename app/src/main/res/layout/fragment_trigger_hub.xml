@@ -95,8 +95,24 @@
                         android:gravity="center"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/empty_add"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp"
+                        android:minHeight="48dp"
+                        android:text="@string/trigger_add" />
                 </LinearLayout>
             </ScrollView>
         </FrameLayout>
     </LinearLayout>
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+        android:id="@+id/trigger_fab"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="16dp"
+        android:text="@string/trigger_add"
+        app:icon="@drawable/add_24px" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

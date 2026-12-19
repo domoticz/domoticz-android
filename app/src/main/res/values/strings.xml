@@ -1361,4 +1361,24 @@
     <string name="trigger_step_off">turn %1$s off</string>
     <string name="trigger_step_set_level">set %1$s to %2$s</string>
     <string name="trigger_step_clear_level">set %1$s to level 0</string>
+    <!-- Triggers hub: add flow -->
+    <string name="trigger_add">Add trigger</string>
+    <string name="trigger_added">Added: %1$s</string>
+    <string name="trigger_add_source_title">What starts it?</string>
+    <string name="trigger_add_source_soon">%1$s (coming soon)</string>
+    <string name="trigger_add_capture_title">Scan a QR code</string>
+    <string name="trigger_add_capture_text">Point the camera at the code that should start this trigger.</string>
+    <string name="trigger_add_scan">Scan</string>
+    <string name="trigger_add_scanned">Scanned: %1$s</string>
+    <string name="trigger_add_already">Already added: %1$s</string>
+    <string name="trigger_add_open">Open</string>
+    <string name="trigger_add_action_title">What should it do?</string>
+    <string name="trigger_add_action_text">Pick the switch, scene or group this trigger controls.</string>
+    <string name="trigger_add_choose_later">Choose later</string>
+    <string name="trigger_add_choose_later_hint">Without a device the trigger is saved turned off.</string>
+    <string name="trigger_add_name_title">Name it</string>
+    <string name="trigger_add_turn_on">Turn on now</string>
+    <string name="trigger_add_master_off">%1$s triggers are off. Finishing turns them on.</string>
+    <string name="trigger_add_progress">Step %1$d of %2$d</string>
+    <string name="trigger_add_close">Close</string>
 </resources>
