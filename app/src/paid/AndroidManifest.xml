@@ -374,7 +374,6 @@
         <activity android:exported="true"
             android:name="com.adevinta.leku.LocationPickerActivity"
             android:label="@string/title_add_location"
-            android:parentActivityName="nl.hnogames.domoticz.GeoSettingsActivity"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
                 <action android:name="android.intent.action.SEARCH" />
@@ -382,9 +381,6 @@
             <meta-data
                 android:name="android.app.searchable"
                 android:resource="@xml/searchable" />
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.GeoSettingsActivity" />
         </activity>
 
         <uses-library
