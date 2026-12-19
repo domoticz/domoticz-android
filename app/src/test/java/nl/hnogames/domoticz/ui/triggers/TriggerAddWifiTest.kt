@@ -125,5 +125,46 @@ class TriggerAddWifiTest {
         assertEquals("", e.switchPassword)
     }
 
+    @Test fun typedNameWithControlCharactersIsRefused() {
+        assertEquals(TriggerAddWifi.TypedError.CONTROL_CHARACTER, TriggerAddWifi.validateTyped("Home\u0000"))
+        assertEquals(TriggerAddWifi.TypedError.CONTROL_CHARACTER, TriggerAddWifi.validateTyped("a\nb"))
+        assertEquals(TriggerAddWifi.TypedError.CONTROL_CHARACTER, TriggerAddWifi.validateTyped("a\tb"))
+        assertEquals(TriggerAddWifi.TypedError.CONTROL_CHARACTER, TriggerAddWifi.validateTyped("a\u007Fb"))
+    }
+
+    @Test fun typedNameLongerThan32Utf8BytesIsRefused() {
+        assertNull(TriggerAddWifi.validateTyped("x".repeat(32)))
+        assertEquals(TriggerAddWifi.TypedError.TOO_LONG, TriggerAddWifi.validateTyped("x".repeat(33)))
+        // 16 two-byte letters fit, 17 do not; a 4-byte emoji counts 4
+        assertNull(TriggerAddWifi.validateTyped("é".repeat(16)))
+        assertEquals(TriggerAddWifi.TypedError.TOO_LONG, TriggerAddWifi.validateTyped("é".repeat(17)))
+        assertNull(TriggerAddWifi.validateTyped("🚗".repeat(8)))
+        assertEquals(TriggerAddWifi.TypedError.TOO_LONG, TriggerAddWifi.validateTyped("🚗".repeat(9)))
+        // quotes are not stored, so they are not counted
+        assertNull(TriggerAddWifi.validateTyped("\"" + "x".repeat(32) + "\""))
+    }
+
+    @Test fun typedNameThatIsPlainAndUsableIsAccepted() {
+        assertNull(TriggerAddWifi.validateTyped("Home"))
+        assertNull(TriggerAddWifi.validateTyped("My Net 5G"))
+        assertNull(TriggerAddWifi.validateTyped("日本語"))
+        assertEquals(TriggerAddWifi.TypedError.UNUSABLE, TriggerAddWifi.validateTyped(null))
+        assertEquals(TriggerAddWifi.TypedError.UNUSABLE, TriggerAddWifi.validateTyped("   "))
+        assertEquals(TriggerAddWifi.TypedError.UNUSABLE, TriggerAddWifi.validateTyped("<unknown ssid>"))
+    }
+
+    @Test fun scannedNamesStayRawInTheOptions() {
+        val o = TriggerAddWifi.options(true, true, null, listOf("Home\u200E", "Home"))
+        assertEquals(listOf("Home", "Home\u200E"), o.networks)
+    }
+
+    @Test fun locationServicesHintOnlyWhenWifiAndPermissionAreFineButLocationIsOff() {
+        val ok = TriggerAddWifi.options(true, true, null, emptyList())
+        assertTrue(TriggerAddWifi.showLocationServicesHint(ok, false))
+        assertFalse(TriggerAddWifi.showLocationServicesHint(ok, true))
+        assertFalse(TriggerAddWifi.showLocationServicesHint(TriggerAddWifi.options(false, true, null, emptyList()), false))
+        assertFalse(TriggerAddWifi.showLocationServicesHint(TriggerAddWifi.options(true, false, null, emptyList()), false))
+    }
+
     private fun row(id: String) = TriggerRow(TriggerDraft(TriggerKey(id, 0)), TriggerServerState.Active)
 }

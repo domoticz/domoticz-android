@@ -37,6 +37,31 @@ object TriggerAddWifi {
         return Options(connected, networks, !wifiOn, !locationGranted)
     }
 
+    /** Why a typed network name is refused (see [validateTyped]). */
+    enum class TypedError { UNUSABLE, CONTROL_CHARACTER, TOO_LONG }
+
+    /** An SSID is at most 32 bytes (UTF-8 as typed). */
+    const val MAX_SSID_BYTES = 32
+
+    /**
+     * The check of a typed network name: null when it is fine. A scanned name is never checked here (a nearby access point can
+     * name itself anything and must still be choosable and shown, see [TriggerDisplayText]); what the user types must be a plain name.
+     * Control characters are refused, the name (as it would be stored, without quotes) must fit 32 UTF-8 bytes.
+     */
+    fun validateTyped(raw: String?): TypedError? {
+        if (raw == null) return TypedError.UNUSABLE
+        if (raw.any { it.isISOControl() }) return TypedError.CONTROL_CHARACTER
+        val ssid = normalize(raw) ?: return TypedError.UNUSABLE
+        if (ssid.toByteArray(Charsets.UTF_8).size > MAX_SSID_BYTES) return TypedError.TOO_LONG
+        return null
+    }
+
+    /**
+     * Whether to tell that the system Location switch is off: scan results need it, even with the permission. Only said when
+     * Wi-Fi is on and the permission is there (the other helps cover those cases).
+     */
+    fun showLocationServicesHint(o: Options, locationServicesOn: Boolean): Boolean = !o.wifiOff && !o.needsLocation && !locationServicesOn
+
     /** The stored row that already has the network [ssid] (cleaned first), if any. */
     fun existing(rows: List<TriggerRow>, ssid: String?): TriggerRow? = TriggerAddQr.existing(rows, normalize(ssid))
 
@@ -44,7 +69,7 @@ object TriggerAddWifi {
     fun settingsAction(sdkInt: Int): String =
         if (sdkInt >= 29) "android.settings.panel.action.WIFI" else "android.settings.WIFI_SETTINGS"
 
-    /** The name offered on the last step: the SSID and the device. Empty when neither is known. */
+    /** The name offered on the last step: the SSID (made safe to show, see [TriggerNameSuggestion]) and the device. Empty when neither is known. */
     fun suggestion(s: AddTriggerState): String = TriggerNameSuggestion.suggest(TriggerKind.WIFI, s.captured, null, s.deviceName)
 
     /**

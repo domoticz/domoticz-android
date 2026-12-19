@@ -8,6 +8,7 @@ import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.LifecycleOwner
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.triggers.TriggerAddWifi
 import java.util.function.Consumer
 import java.util.function.Predicate
 
@@ -25,7 +26,21 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
         val requestKey = args.getString(ARG_REQUEST_KEY).orEmpty()
         val requireNonBlank = args.getBoolean(ARG_REQUIRE_NON_BLANK)
         val onResult = Consumer<String> { parentFragmentManager.setFragmentResult(requestKey, bundleOf(RESULT_TEXT to it)) }
-        val validator = if (requireNonBlank) Predicate<CharSequence> { TextInput.isAcceptable(it, true) } else null
+        val ssidRule = args.getBoolean(ARG_SSID_RULE)
+        val validator = when {
+            ssidRule -> Predicate<CharSequence> { TriggerAddWifi.validateTyped(it.toString()) == null }
+            requireNonBlank -> Predicate<CharSequence> { TextInput.isAcceptable(it, true) }
+            else -> null
+        }
+        // the reason is said on the field; nothing for an empty text (the button stays disabled)
+        val errorFor: ((android.content.Context, CharSequence) -> String?)? = if (!ssidRule) null else { ctx, text ->
+            if (text.isBlank()) null else when (TriggerAddWifi.validateTyped(text.toString())) {
+                TriggerAddWifi.TypedError.CONTROL_CHARACTER -> ctx.getString(R.string.trigger_add_wifi_error_control)
+                TriggerAddWifi.TypedError.TOO_LONG -> ctx.getString(R.string.trigger_add_wifi_error_long, TriggerAddWifi.MAX_SSID_BYTES)
+                TriggerAddWifi.TypedError.UNUSABLE -> ctx.getString(R.string.trigger_add_wifi_invalid)
+                null -> null
+            }
+        }
         val ok = getString(R.string.ok)
         val cancel = getString(R.string.cancel)
         val built = if (args.getBoolean(ARG_PASSWORD)) {
@@ -36,7 +51,7 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
         } else {
             DialogFactory.buildText(
                 requireContext(), args.getString(ARG_TITLE), args.getString(ARG_MESSAGE), args.getString(ARG_HINT), args.getString(ARG_PREFILL),
-                ok, cancel, onResult, validator, InputType.TYPE_CLASS_TEXT,
+                ok, cancel, onResult, validator, InputType.TYPE_CLASS_TEXT, errorFor = errorFor,
             )
         }
         return built.forFragment()
@@ -51,23 +66,24 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
         private const val ARG_PREFILL = "prefill"
         private const val ARG_PASSWORD = "password"
         private const val ARG_REQUIRE_NON_BLANK = "require_non_blank"
+        private const val ARG_SSID_RULE = "ssid_rule"
 
         /**
          * Shows the dialog in [fm] under [tag]; its result goes to the listener of [requestKey]. [password] masks the text (no [prefill] is
-         * used then and none is stored in the arguments). Typed password text lives in the view saved state and in the fragment result until it is consumed. Returns false when it could not be shown now (the state is saved); true when it is shown or one with this tag is open.
+         * used then and none is stored in the arguments). [ssidRule] makes OK act only on a usable typed Wi-Fi name (see [TriggerAddWifi.validateTyped]) and shows the reason on the field. Typed password text lives in the view saved state and in the fragment result until it is consumed. Returns false when it could not be shown now (the state is saved); true when it is shown or one with this tag is open.
          */
         @JvmStatic
         @JvmOverloads
         fun show(
             fm: FragmentManager, tag: String, requestKey: String, title: String?, message: String?, hint: String?, prefill: String?,
-            password: Boolean = false, requireNonBlank: Boolean = false,
+            password: Boolean = false, requireNonBlank: Boolean = false, ssidRule: Boolean = false,
         ): Boolean {
             if (fm.findFragmentByTag(tag) != null) return true
             if (fm.isStateSaved) return false
             TextInputDialogFragment().apply {
                 arguments = bundleOf(
                     ARG_REQUEST_KEY to requestKey, ARG_TITLE to title, ARG_MESSAGE to message, ARG_HINT to hint,
-                    ARG_PASSWORD to password, ARG_REQUIRE_NON_BLANK to requireNonBlank,
+                    ARG_PASSWORD to password, ARG_REQUIRE_NON_BLANK to requireNonBlank, ARG_SSID_RULE to ssidRule,
                 ).apply { if (!password) putString(ARG_PREFILL, prefill) }
             }.show(fm, tag)
             return true

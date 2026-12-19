@@ -453,7 +453,8 @@ object DialogFactory {
         validator: Predicate<CharSequence>? = null,
         inputType: Int = InputType.TYPE_CLASS_TEXT,
         onCancel: Runnable? = null,
-    ): Built = buildInput(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel, null)
+        errorFor: ((Context, CharSequence) -> String?)? = null,
+    ): Built = buildInput(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel, errorFor)
 
     /** Like [input] for a password: masked text with a show/hide toggle. */
     @JvmStatic

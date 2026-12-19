@@ -2,7 +2,9 @@ package nl.hnogames.domoticz.ui.triggers
 
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
+import android.content.Context
 import android.content.Intent
+import android.location.LocationManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.nfc.NfcAdapter
@@ -21,6 +23,7 @@ import android.widget.TextView
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.location.LocationManagerCompat
 import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -350,7 +353,13 @@ class AddTriggerFlowFragment : DialogFragment() {
         val existing = if (kind == TriggerKind.BLUETOOTH) TriggerAddBluetooth.existing(rows, TriggerAddBluetooth.Device(code, label))
         else TriggerAddQr.existing(rows, code)
         if (existing != null) {
-            val name = TriggerKindUi.shownName(kind, existing.draft.name).ifBlank { if (kind == TriggerKind.QR) TriggerQr.text(code) else label ?: code }
+            val name = TriggerKindUi.shownName(kind, existing.draft.name).ifBlank {
+                when (kind) {
+                    TriggerKind.QR -> TriggerQr.text(code)
+                    TriggerKind.WIFI, TriggerKind.BLUETOOTH -> TriggerKindUi.shownName(kind, label ?: code)
+                    else -> label ?: code
+                }
+            }
             snackbar(getString(R.string.trigger_add_already, name), getString(R.string.trigger_add_open)) {
                 (parentFragment as? TriggerAddHost)?.onOpenExisting(kind, existing.draft.key)
                 dismissAllowingStateLoss()
@@ -383,6 +392,9 @@ class AddTriggerFlowFragment : DialogFragment() {
         view.findViewById<View>(R.id.wifi_off_button).visibility = if (o.wifiOff) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.wifi_location_text).visibility = if (o.needsLocation) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.wifi_location_button).visibility = if (o.needsLocation) View.VISIBLE else View.GONE
+        val locationManager = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        val servicesOn = locationManager == null || LocationManagerCompat.isLocationEnabled(locationManager)
+        view.findViewById<View>(R.id.wifi_services_text).visibility = if (TriggerAddWifi.showLocationServicesHint(o, servicesOn)) View.VISIBLE else View.GONE
     }
 
     private fun networkButton(ssid: String, rows: List<TriggerRow>, tonal: Boolean): MaterialButton {
@@ -390,7 +402,9 @@ class AddTriggerFlowFragment : DialogFragment() {
         val added = TriggerAddWifi.existing(rows, ssid) != null
         val style = if (tonal) com.google.android.material.R.attr.materialButtonStyle else com.google.android.material.R.attr.materialButtonOutlinedStyle
         return MaterialButton(ctx, null, style).apply {
-            text = if (added) getString(R.string.trigger_add_wifi_row_added, ssid) else ssid
+            // the SSID is shown made safe (see TriggerDisplayText); the click uses the raw one
+            val shown = TriggerDisplayText.of(ssid)
+            text = if (added) getString(R.string.trigger_add_wifi_row_added, shown) else shown
             isAllCaps = false
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             minHeight = (48 * resources.displayMetrics.density).toInt()
@@ -415,11 +429,18 @@ class AddTriggerFlowFragment : DialogFragment() {
     private fun askSsid() {
         TextInputDialogFragment.show(
             childFragmentManager, "add:ssid_dialog", KEY_SSID, getString(R.string.trigger_add_wifi_name_title), null,
-            getString(R.string.trigger_add_wifi_name_hint), null, requireNonBlank = true,
+            getString(R.string.trigger_add_wifi_name_hint), null, requireNonBlank = true, ssidRule = true,
         )
     }
 
-    private fun onSsidTyped(text: String) = onNetworkChosen(text)
+    private fun onSsidTyped(text: String) {
+        // the dialog already refuses these; this is the backstop. Scanned names are not checked (see TriggerAddWifi.validateTyped)
+        if (TriggerAddWifi.validateTyped(text) != null) {
+            snackbar(getString(R.string.trigger_add_wifi_invalid), null, null)
+            return
+        }
+        onNetworkChosen(text)
+    }
 
     private fun openWifiSettings() {
         try {
@@ -630,7 +651,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val duplicate = if (kind == TriggerKind.BLUETOOTH) TriggerAddBluetooth.existing(repo.rows(kind), TriggerAddBluetooth.Device(s.captured.orEmpty(), s.capturedLabel))
         else TriggerAddQr.existing(repo.rows(kind), s.captured)
         if (duplicate != null) {
-            snackbar(getString(R.string.trigger_add_already, s.name), null, null)
+            snackbar(getString(R.string.trigger_add_already, TriggerKindUi.shownName(kind, s.name)), null, null)
             return
         }
         val active = repo.activeServer()

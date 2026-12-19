@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.triggers
 import nl.hnogames.domoticz.triggers.TriggerKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,18 +26,20 @@ class TriggerAddBluetoothTest {
         assertEquals(TriggerAddBluetooth.Readiness.READY, TriggerAddBluetooth.readiness(true, true, true))
     }
 
-    @Test fun displayTextDropsDirectionMarksAndControlCharacters() {
-        assertEquals("Car kit", TriggerAddBluetooth.displayText("\u202ECar\u202C\u200E kit\u061C"))
-        assertEquals("Car kit", TriggerAddBluetooth.displayText("Car\u0000\u0007 kit"))
-        assertEquals("Car kit", TriggerAddBluetooth.displayText("Car\u200B kit"))
-        assertEquals("Car kit", TriggerAddBluetooth.displayText("  Car \n\t kit  "))
+    @Test fun displayTextShowsDirectionMarksAndControlCharactersInsteadOfDroppingThem() {
+        assertEquals("⟨U+202E⟩Car⟨U+202C⟩⟨U+200E⟩ kit⟨U+061C⟩", TriggerAddBluetooth.displayText("\u202ECar\u202C\u200E kit\u061C"))
+        assertEquals("Car⟨U+0000⟩⟨U+0007⟩ kit", TriggerAddBluetooth.displayText("Car\u0000\u0007 kit"))
+        assertEquals("Car⟨U+200B⟩ kit", TriggerAddBluetooth.displayText("Car\u200B kit"))
+        assertEquals("Car ⟨U+000A⟩⟨U+0009⟩ kit", TriggerAddBluetooth.displayText("Car \n\t kit"))
         assertEquals("Café 🚗", TriggerAddBluetooth.displayText("Café 🚗"))
+        assertNotEquals(TriggerAddBluetooth.displayText("Car kit"), TriggerAddBluetooth.displayText("Car kit\u200E"))
     }
 
-    @Test fun displayTextGivesNullWhenNothingReadableIsLeft() {
+    @Test fun displayTextGivesNullOnlyWhenThereIsNothingToShow() {
         assertNull(TriggerAddBluetooth.displayText(null))
         assertNull(TriggerAddBluetooth.displayText(""))
-        assertNull(TriggerAddBluetooth.displayText(" \u202E\u0000 "))
+        assertNull(TriggerAddBluetooth.displayText("   "))
+        assertEquals("⟨U+202E⟩", TriggerAddBluetooth.displayText("\u202E"))
     }
 
     @Test fun displayTextCutsLongNames() {
@@ -111,9 +114,10 @@ class TriggerAddBluetoothTest {
         assertEquals("", e.switchPassword)
     }
 
-    @Test fun shownNameIsCleanedForBluetoothOnly() {
-        assertEquals("Car", TriggerKindUi.shownName(TriggerKind.BLUETOOTH, "\u202ECar"))
-        assertEquals("\u202ECar", TriggerKindUi.shownName(TriggerKind.WIFI, "\u202ECar"))
+    @Test fun shownNameIsMadeSafeForBluetoothAndWifiOnly() {
+        assertEquals("⟨U+202E⟩Car", TriggerKindUi.shownName(TriggerKind.BLUETOOTH, "\u202ECar"))
+        assertEquals("⟨U+202E⟩Car", TriggerKindUi.shownName(TriggerKind.WIFI, "\u202ECar"))
+        assertEquals("\u202ECar", TriggerKindUi.shownName(TriggerKind.NFC, "\u202ECar"))
     }
 
     @Test fun addFlowStaysOnTheCaptureStepUntilADeviceIsChosen() {

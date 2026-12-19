@@ -1403,6 +1403,9 @@
     <string name="trigger_add_wifi_off_button">Open Wi-Fi settings</string>
     <string name="trigger_add_wifi_location">Android only shows network names to apps that have location access. Allow location to see the network you are on and the ones nearby, or enter a name.</string>
     <string name="trigger_add_wifi_location_button">Allow location</string>
+    <string name="trigger_add_wifi_services">Location is turned off in the system settings. Android needs it on to list the networks nearby, so the list can be empty. Turn it on, or enter the name.</string>
+    <string name="trigger_add_wifi_error_control">A network name cannot contain control characters.</string>
+    <string name="trigger_add_wifi_error_long">A network name is at most %1$d bytes (UTF-8). Shorten it.</string>
     <string name="trigger_add_wifi_row_added">%1$s · Already added</string>
     <string name="trigger_kind_help_bluetooth">A Bluetooth trigger runs when the phone connects to its device and again when it disconnects. This works in the background, also when the app is closed.</string>
     <string name="trigger_empty_bluetooth">Connect a headset or car kit to switch a light or start a scene. Add a trigger to begin.</string>

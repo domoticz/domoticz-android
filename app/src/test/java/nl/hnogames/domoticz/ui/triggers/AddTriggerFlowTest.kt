@@ -147,6 +147,31 @@ class AddTriggerFlowTest {
         assertFalse(f.passwordMissing(f.skipDevice(s), null))
     }
 
+    @Test fun savedMapOfEveryKindHoldsOnlyPlainValuesAndTheRawCapturedText() {
+        val ssid = "Home\u200E \u202E\u0000é🚗"
+        val label = "Car\u061C kit"
+        val sentinel = "S3NTINEL-pw"
+        for (kind in TriggerKind.values()) {
+            val captured = when (kind) {
+                TriggerKind.WIFI -> ssid
+                TriggerKind.BLUETOOTH -> "AA:BB:CC:DD:EE:FF"
+                else -> "abc123"
+            }
+            val labelOf = if (kind == TriggerKind.BLUETOOTH) label else null
+            val s = f.linkDevice(f.next(f.capture(f.next(f.chooseKind(f.start(), kind)), captured, labelOf)), 5, "Lamp", false, "Level 1", needsPassword = true)
+            val map = s.toMap()
+            for ((k, v) in map) {
+                assertTrue("$kind $k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Boolean)
+                assertFalse("$kind $k holds the secret", v is String && v.contains(sentinel))
+            }
+            assertEquals(captured, map["captured"])
+            assertEquals(labelOf, map["capturedLabel"])
+            assertEquals(true, map["protectedDevice"])
+            // survives a save and restore as it was: nothing is made safe or cleaned in the stored state
+            assertEquals(s, AddTriggerState.fromMap(map))
+        }
+    }
+
     @Test fun savedMapHoldsNoSecretAndOnlyPlainValues() {
         val sentinel = "S3NTINEL-pw"
         // the link path: the controller passes only "a password exists" on, never the text

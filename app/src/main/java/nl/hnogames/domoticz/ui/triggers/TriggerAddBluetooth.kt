@@ -12,7 +12,7 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 /**
  * The pure parts of adding a Bluetooth trigger: what the "Choose a device" step offers (the paired devices only, nothing is
  * scanned), the "already added" check, the suggested name and the entry to store. A new entry has the device address as its
- * id (see [BluetoothMatch]); device names come from other devices and are cleaned before they are shown.
+ * id (see [BluetoothMatch]); device names come from other devices and are made safe by [TriggerDisplayText] before they are shown.
  */
 object TriggerAddBluetooth {
     /** What the step can do now, in the order the phone has to be made ready. */
@@ -21,13 +21,8 @@ object TriggerAddBluetooth {
     /** A paired device as the system reports it. */
     class Raw(val name: String?, val address: String?)
 
-    /** A paired device that can be chosen: [address] is upper case and valid, [name] is cleaned (null when it has none). */
+    /** A paired device that can be chosen: [address] is upper case and valid, [name] is made safe to show (null when it has none). */
     data class Device(val address: String, val name: String?)
-
-    private const val MAX_NAME = 64
-
-    /** Format (zero width, direction), line and paragraph separators and private use characters: never part of a readable name. */
-    private val DROPPED = setOf(CharCategory.FORMAT, CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR, CharCategory.PRIVATE_USE)
 
     fun readiness(hasAdapter: Boolean, permissionGranted: Boolean, enabled: Boolean): Readiness = when {
         !hasAdapter -> Readiness.NO_HARDWARE
@@ -37,16 +32,10 @@ object TriggerAddBluetooth {
     }
 
     /**
-     * Text from another device, safe to show: direction marks (see [TriggerQr]) and control or format characters are dropped,
-     * whitespace is collapsed and a very long text is cut. Null when nothing readable is left.
+     * Text from another device, safe to show: see [TriggerDisplayText] (hidden characters become visible markers, the text is cut
+     * when long). Null when there is nothing to show.
      */
-    fun displayText(raw: String?, max: Int = MAX_NAME): String? {
-        if (raw == null) return null
-        val kept = raw.filterNot { TriggerQr.isBidiFormat(it) || it.isISOControl() || it.category in DROPPED }
-        val text = kept.replace(Regex("\\s+"), " ").trim()
-        if (text.isEmpty()) return null
-        return if (text.length <= max) text else text.substring(0, max - 1).trimEnd() + "…"
-    }
+    fun displayText(raw: String?, max: Int = TriggerDisplayText.MAX): String? = TriggerDisplayText.of(raw, max).ifEmpty { null }
 
     /** The address to store for [raw] (trimmed, upper case), or null when it is not a Bluetooth address. */
     fun normalizeAddress(raw: String?): String? = raw?.trim()?.takeIf { BluetoothMatch.isAddress(it) }?.uppercase()

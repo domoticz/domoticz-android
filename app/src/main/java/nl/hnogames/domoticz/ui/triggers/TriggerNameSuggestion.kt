@@ -14,7 +14,9 @@ object TriggerNameSuggestion {
      */
     fun suggest(kind: TriggerKind, primary: String?, secondary: String?, deviceName: String?): String {
         val source = when (kind) {
-            TriggerKind.BLUETOOTH, TriggerKind.BEACON -> firstUsable(primary, secondary)
+            TriggerKind.BLUETOOTH -> firstUsable(::safeShort, primary, secondary)
+            TriggerKind.WIFI -> safeShort(primary)
+            TriggerKind.BEACON -> firstUsable(::shorten, primary, secondary)
             else -> shorten(primary)
         }
         val device = shorten(deviceName)
@@ -31,5 +33,12 @@ object TriggerNameSuggestion {
         return if (line.length <= max) line else line.substring(0, max - 1).trimEnd() + "…"
     }
 
-    private fun firstUsable(vararg parts: String?): String = parts.map { shorten(it) }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    /**
+     * The suggestion of a name another device chose (Wi-Fi SSID, Bluetooth name): hidden characters are shown as markers and the
+     * text is cut to [MAX_PART] (see [TriggerDisplayText]). It is the displayed text, so "Home" and "Home" plus an invisible mark
+     * never give the same suggestion. It is only a suggestion: the stored SSID or address is the raw one.
+     */
+    private fun safeShort(text: String?): String = TriggerDisplayText.of(text, MAX_PART)
+
+    private fun firstUsable(shape: (String?) -> String, vararg parts: String?): String = parts.map(shape).firstOrNull { it.isNotEmpty() }.orEmpty()
 }

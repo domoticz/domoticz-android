@@ -183,6 +183,16 @@
                         android:minHeight="48dp"
                         android:text="@string/trigger_add_wifi_location_button" />
 
+                    <TextView
+                        android:id="@+id/wifi_services_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/trigger_add_wifi_services"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurface"
+                        android:visibility="gone" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/wifi_hidden"
                         style="?attr/materialButtonOutlinedStyle"

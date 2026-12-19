@@ -90,7 +90,7 @@ class TriggerAccess<T : Any> internal constructor(
         )
 
         val wifi = TriggerAccess<WifiInfo>(
-            TriggerKind.WIFI, { it.ssid }, { it.ssid.orEmpty() },
+            TriggerKind.WIFI, { it.ssid }, { TriggerDisplayText.of(it.ssid) },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
             { o, d ->
                 o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password
