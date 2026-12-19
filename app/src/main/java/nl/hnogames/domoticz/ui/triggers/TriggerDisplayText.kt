@@ -8,6 +8,8 @@ package nl.hnogames.domoticz.ui.triggers
  * - direction marks, embeddings, overrides and isolates (see [TriggerQr.isBidiFormat]) and every other format character (zero width, tags, ...);
  * - control characters (tab, new line, NUL, ...), line and paragraph separators, lone surrogates and private use characters;
  * - spaces other than the plain one (no-break space, ideographic space, ...).
+ * - variation selectors (U+FE00-FE0F, U+E0100-E01EF), except U+FE0F right after a symbol or in a keycap; the invisible fillers and marks
+ *   U+034F, U+115F, U+1160, U+17B4, U+17B5, U+180B-180F, U+2800, U+3164, U+FFA0; and unassigned code points.
  * One exception: a zero width joiner between two symbols is part of an emoji sequence and is kept, so emoji show as they are.
  * Plain spaces inside the text are kept; plain spaces at the start or end are shown as `␣`, so "Home " differs from "Home".
  * A text of plain spaces only gives "". Text longer than [MAX] characters is cut at a character boundary and ends with "…".
@@ -34,7 +36,7 @@ object TriggerDisplayText {
                 when {
                     cp == ' '.code -> if (i < first || i > last) SPACE_MARK else " "
                     cp == ZWJ && i > 0 && i < cps.size - 1 && isSymbol(cps[i - 1]) && isSymbol(cps[i + 1]) -> "\u200D"
-                    isHidden(cp) -> marker(cp)
+                    isHidden(cp, if (i > 0) cps[i - 1] else -1, if (i + 1 < cps.size) cps[i + 1] else -1) -> marker(cp)
                     else -> String(Character.toChars(cp))
                 },
             )
@@ -54,11 +56,23 @@ object TriggerDisplayText {
     private fun isSymbol(cp: Int): Boolean =
         cp >= 0x1F000 || Character.getType(cp) == Character.OTHER_SYMBOL.toInt() || cp == 0xFE0F || cp == 0x20E3
 
-    private fun isHidden(cp: Int): Boolean {
+    /** Invisible characters that are not format characters: fillers, Mongolian and Khmer vowel marks, combining grapheme joiner, braille blank. */
+    private val INVISIBLE = intArrayOf(0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180E, 0x180F, 0x2800, 0x3164, 0xFFA0)
+
+    private fun isVariationSelector(cp: Int): Boolean = cp in 0xFE00..0xFE0F || cp in 0xE0100..0xE01EF
+
+    /** U+FE0F selects emoji presentation: harmless right after a symbol, or inside a keycap (digit, FE0F, U+20E3). */
+    private fun isEmojiSelector(cp: Int, prev: Int, next: Int): Boolean =
+        cp == 0xFE0F && prev >= 0 && ((prev != 0xFE0F && isSymbol(prev)) || next == 0x20E3)
+
+    private fun isHidden(cp: Int, prev: Int, next: Int): Boolean {
         if (cp <= 0xFFFF && TriggerQr.isBidiFormat(cp.toChar())) return true
+        if (isVariationSelector(cp)) return !isEmojiSelector(cp, prev, next)
+        if (cp in INVISIBLE) return true
         return when (Character.getType(cp).toByte()) {
             Character.FORMAT, Character.CONTROL, Character.PRIVATE_USE, Character.SURROGATE,
             Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SPACE_SEPARATOR,
+            Character.UNASSIGNED,
             -> true
             else -> false
         }

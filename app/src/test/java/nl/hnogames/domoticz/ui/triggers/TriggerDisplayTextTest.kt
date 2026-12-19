@@ -31,6 +31,26 @@ class TriggerDisplayTextTest {
         assertEquals("Home⟨U+061C⟩", d("Home\u061C"))
     }
 
+    @Test fun invisibleNonFormatCharactersAreMarked() {
+        val home = d("Home")
+        for (cp in listOf(0xFE0F, 0xFE00, 0xE0100, 0xE01EF, 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180F, 0x2800, 0x3164, 0xFFA0, 0xE0002)) {
+            val shown = d("Home" + String(Character.toChars(cp)))
+            assertNotEquals("U+%04X".format(cp), home, shown)
+            assertEquals("Home" + TriggerDisplayText.marker(cp), shown)
+        }
+        assertEquals("⟨U+3164⟩", d("\u3164"))
+        assertEquals("⟨U+2800⟩", d("\u2800"))
+        assertEquals("⟨U+E0100⟩", d(String(Character.toChars(0xE0100))))
+    }
+
+    @Test fun emojiSelectorAfterASymbolIsKept() {
+        assertEquals("❤\uFE0F", d("❤\uFE0F"))
+        assertEquals("Home ❤\uFE0F", d("Home ❤\uFE0F"))
+        assertEquals("❤⟨U+FE00⟩", d("❤\uFE00"))
+        assertEquals("a⟨U+FE0F⟩", d("a\uFE0F"))
+        assertEquals("⟨U+FE0F⟩", d("\uFE0F"))
+    }
+
     @Test fun controlAndPrivateUseCharactersAreMarked() {
         assertEquals("Home⟨U+0000⟩", d("Home\u0000"))
         assertEquals("Ho⟨U+0007⟩me", d("Ho\u0007me"))
