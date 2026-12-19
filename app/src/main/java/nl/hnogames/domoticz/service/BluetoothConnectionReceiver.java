@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -15,15 +14,13 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.BluetoothInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
-import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.triggers.TriggerEvent;
+import nl.hnogames.domoticz.triggers.TriggerFire;
+import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
-import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.utils.WidgetUtils;
-import nl.hnogames.domoticzapi.Containers.DevicesInfo;
-import nl.hnogames.domoticzapi.DomoticzValues;
-import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
-import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
+import nl.hnogames.domoticz.widgets.WidgetDeadline;
 
 public class BluetoothConnectionReceiver extends BroadcastReceiver {
     private SharedPrefUtil mSharedPrefs;
@@ -37,6 +34,12 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (mSharedPrefs == null)
             mSharedPrefs = new SharedPrefUtil(context);
+
+        final String action = intent.getAction();
+        final TriggerEvent event = BluetoothDevice.ACTION_ACL_CONNECTED.equals(action) ? TriggerEvent.CONNECT
+                : BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action) ? TriggerEvent.DISCONNECT : null;
+        if (event == null)
+            return;
 
         if (!mSharedPrefs.isBluetoothEnabled())
             return;
@@ -69,97 +72,15 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
                         String.format(context.getString(R.string.bluetooth_event_triggered), connectedDevice.getName()),
                         0, new Date()), context);
             }
-            handleSwitch(context, connectedDevice.getSwitchIdx(), connectedDevice.getSwitchPassword(), (BluetoothDevice.ACTION_ACL_CONNECTED.equals(intent.getAction())),
-                    connectedDevice.getValue(), connectedDevice.isSceneOrGroup());
+            // Keep the receiver alive until the trigger is done (the executor has its own deadline)
+            final BroadcastReceiver.PendingResult pending = goAsync();
+            try {
+                TriggerFire.run(context, TriggerKind.BLUETOOTH, event, connectedDevice.getSwitchIdx(), connectedDevice.getSwitchPassword(),
+                        connectedDevice.getValue(), connectedDevice.isSceneOrGroup(), connectedDevice.getServerId(), connectedDevice.getServerName(),
+                        WidgetDeadline.TOTAL_MS, outcome -> pending.finish());
+            } catch (RuntimeException e) {
+                pending.finish();
+            }
         }
-    }
-
-    private void handleSwitch(final Context context, final int idx, final String password, final boolean checked, final String value, final boolean isSceneOrGroup) {
-        StaticHelper.getDomoticz(context).getDevice(new DevicesReceiver() {
-            @Override
-            public void onReceiveDevices(ArrayList<DevicesInfo> mDevicesInfo) {
-            }
-
-            @Override
-            public void onReceiveDevice(DevicesInfo mDevicesInfo) {
-                if (mDevicesInfo == null)
-                    return;
-
-                int jsonAction;
-                int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
-                int jsonValue = 0;
-
-                if (!isSceneOrGroup) {
-                    if (checked) {
-                        jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                        if (!UsefulBits.isEmpty(value)) {
-                            jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                            jsonValue = getSelectorValue(mDevicesInfo, value);
-                        }
-                    } else {
-                        jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                        if (!UsefulBits.isEmpty(value)) {
-                            jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
-                            jsonValue = 0;
-                            if (mDevicesInfo.getStatus() != value)//before turning stuff off check if the value is still the same as the on value (else something else took over)
-                                return;
-                        }
-                    }
-
-                    if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDS ||
-                            mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
-                            mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.DOORLOCKINVERTED) {
-                        if (checked)
-                            jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                        else
-                            jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                    } else if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.PUSH_ON_BUTTON)
-                        jsonAction = DomoticzValues.Device.Switch.Action.ON;
-                    else if (mDevicesInfo.getSwitchTypeVal() == DomoticzValues.Device.Type.Value.PUSH_OFF_BUTTON)
-                        jsonAction = DomoticzValues.Device.Switch.Action.OFF;
-                } else {
-                    jsonUrl = DomoticzValues.Json.Url.Set.SCENES;
-                    if (!checked) {
-                        jsonAction = DomoticzValues.Scene.Action.ON;
-                    } else
-                        jsonAction = DomoticzValues.Scene.Action.OFF;
-                    if (mDevicesInfo.getType().equals(DomoticzValues.Scene.Type.SCENE))
-                        jsonAction = DomoticzValues.Scene.Action.ON;
-                }
-                StaticHelper.getDomoticz(context).setAction(idx, jsonUrl, jsonAction, jsonValue, password, new setCommandReceiver() {
-                    @Override
-                    public void onReceiveResult(String result) {
-                        WidgetUtils.RefreshWidgets(context);
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                    }
-                });
-            }
-
-            @Override
-            public void onError(Exception error) {
-            }
-
-        }, idx, isSceneOrGroup);
-    }
-
-    private int getSelectorValue(DevicesInfo mDevicesInfo, String value) {
-        if (mDevicesInfo == null || mDevicesInfo.getLevelNames() == null)
-            return 0;
-        int jsonValue = 0;
-        if (!UsefulBits.isEmpty(value)) {
-            ArrayList<String> levelNames = mDevicesInfo.getLevelNames();
-            int counter = 0;
-            for (String l : levelNames) {
-                if (l.equals(value))
-                    break;
-                else
-                    counter += 10;
-            }
-            jsonValue = counter;
-        }
-        return jsonValue;
     }
 }
