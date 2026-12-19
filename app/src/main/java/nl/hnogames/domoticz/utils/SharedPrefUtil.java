@@ -43,6 +43,10 @@ import nl.hnogames.domoticz.containers.SpeechInfo;
 import nl.hnogames.domoticz.containers.WifiInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
+import nl.hnogames.domoticz.triggers.TriggerJson;
+import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.triggers.TriggerPrefs;
+import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
@@ -146,6 +150,7 @@ public class SharedPrefUtil {
     private final SharedPreferences prefs;
     private final SharedPreferences.Editor editor;
     private final Gson gson;
+    private final TriggerStore triggerStore;
 
     @SuppressLint("CommitPrefEdits")
     public SharedPrefUtil(Context mContext) {
@@ -153,6 +158,18 @@ public class SharedPrefUtil {
         prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
         editor = prefs.edit();
         gson = new Gson();
+        triggerStore = new TriggerStore(new TriggerPrefs() {
+            @Override
+            public String getString(String key) {
+                return prefs.getString(key, null);
+            }
+
+            @Override
+            public void putString(String key, String value) {
+                editor.putString(key, value);
+                editor.commit();
+            }
+        }, gson);
         migrateWizardRemoval();
         migrateEnergyNav();
     }
@@ -977,31 +994,19 @@ public class SharedPrefUtil {
         editor.putBoolean(PREF_SPEECH_ENABLED, speechEnabled).apply();
     }
 
+    // Trigger lists live under their original keys; parsing and saving is done by TriggerStore (tolerant,
+    // never writes on read). A missing key still reads as null, as callers expect; unreadable data reads as empty.
+
     public void saveNFCList(List<NFCInfo> list) {
-        editor.putString(PREF_NFC_TAGS, gson.toJson(list));
-        editor.commit();
+        triggerStore.save(TriggerKind.NFC, list);
     }
 
     public ArrayList<NFCInfo> getNFCList() {
-        ArrayList<NFCInfo> oReturnValue = new ArrayList<>();
-        List<NFCInfo> nfcs;
-        if (prefs.contains(PREF_NFC_TAGS)) {
-            String jsonNFCs = prefs.getString(PREF_NFC_TAGS, null);
-            NFCInfo[] item = gson.fromJson(jsonNFCs,
-                    NFCInfo[].class);
-            nfcs = Arrays.asList(item);
-            for (NFCInfo n : nfcs) {
-                oReturnValue.add(n);
-            }
-        } else
-            return null;
-
-        return oReturnValue;
+        return loadTriggers(TriggerKind.NFC);
     }
 
     public void saveWifiList(List<WifiInfo> list) {
-        editor.putString(PREF_WIFI, gson.toJson(list));
-        editor.commit();
+        triggerStore.save(TriggerKind.WIFI, list);
     }
 
     public void saveLastWifi(WifiInfo wifi) {
@@ -1010,145 +1015,67 @@ public class SharedPrefUtil {
     }
 
     public WifiInfo getLastWifi() {
-        List<WifiInfo> Wifis;
-        if (prefs.contains(PREF_LAST_WIFI)) {
-            String jsonWifi = prefs.getString(PREF_LAST_WIFI, null);
-            return gson.fromJson(jsonWifi, WifiInfo.class);
-        } else
-            return null;
+        return TriggerJson.INSTANCE.parseObject(gson, prefs.getString(PREF_LAST_WIFI, null), WifiInfo.class);
     }
 
     public ArrayList<WifiInfo> getWifiList() {
-        ArrayList<WifiInfo> oReturnValue;
-        List<WifiInfo> Wifis;
-        if (prefs.contains(PREF_WIFI)) {
-            String jsonWifis = prefs.getString(PREF_WIFI, null);
-            WifiInfo[] item = gson.fromJson(jsonWifis,
-                    WifiInfo[].class);
-            Wifis = Arrays.asList(item);
-            oReturnValue = new ArrayList<>(Wifis);
-        } else
-            return null;
-        return oReturnValue;
+        return loadTriggers(TriggerKind.WIFI);
     }
 
     public void saveBluetoothList(List<BluetoothInfo> list) {
-        editor.putString(PREF_BLUETOOTH, gson.toJson(list));
-        editor.commit();
+        triggerStore.save(TriggerKind.BLUETOOTH, list);
     }
 
     public ArrayList<BluetoothInfo> getBluetoothList() {
-        ArrayList<BluetoothInfo> oReturnValue;
-        List<BluetoothInfo> Bluetooths;
-        if (prefs.contains(PREF_BLUETOOTH)) {
-            String jsonBluetooths = prefs.getString(PREF_BLUETOOTH, null);
-            BluetoothInfo[] item = gson.fromJson(jsonBluetooths,
-                    BluetoothInfo[].class);
-            Bluetooths = Arrays.asList(item);
-            oReturnValue = new ArrayList<>(Bluetooths);
-        } else
-            return null;
-        return oReturnValue;
+        return loadTriggers(TriggerKind.BLUETOOTH);
     }
 
     public void saveBeaconList(List<BeaconInfo> list) {
-        editor.putString(PREF_BEACON, gson.toJson(list));
-        editor.commit();
+        triggerStore.save(TriggerKind.BEACON, list);
     }
 
     public ArrayList<BeaconInfo> getBeaconList() {
-        ArrayList<BeaconInfo> oReturnValue;
-        List<BeaconInfo> beacons;
-        if (prefs.contains(PREF_BEACON)) {
-            String jsonBeacons = prefs.getString(PREF_BEACON, null);
-            BeaconInfo[] item = gson.fromJson(jsonBeacons, BeaconInfo[].class);
-            beacons = Arrays.asList(item);
-            oReturnValue = new ArrayList<>(beacons);
-        } else
-            return null;
-        return oReturnValue;
+        return loadTriggers(TriggerKind.BEACON);
     }
 
     public void saveQRCodeList(List<QRCodeInfo> list) {
-        editor.putString(PREF_QR_CODES, gson.toJson(list));
-        editor.commit();
+        triggerStore.save(TriggerKind.QR, list);
     }
 
     public ArrayList<QRCodeInfo> getQRCodeList() {
-        ArrayList<QRCodeInfo> oReturnValue = new ArrayList<>();
-        List<QRCodeInfo> qrs;
-        if (prefs.contains(PREF_QR_CODES)) {
-            String jsonNFCs = prefs.getString(PREF_QR_CODES, null);
-            QRCodeInfo[] item = gson.fromJson(jsonNFCs,
-                    QRCodeInfo[].class);
-            qrs = Arrays.asList(item);
-            for (QRCodeInfo n : qrs) {
-                oReturnValue.add(n);
-            }
-        } else
-            return null;
-
-        return oReturnValue;
+        return loadTriggers(TriggerKind.QR);
     }
 
     public void saveSpeechList(List<SpeechInfo> list) {
-        editor.putString(PREF_SPEECH_COMMANDS, gson.toJson(list));
-        editor.commit();
+        triggerStore.save(TriggerKind.SPEECH, list);
     }
 
     public ArrayList<SpeechInfo> getSpeechList() {
-        ArrayList<SpeechInfo> oReturnValue = new ArrayList<>();
-        List<SpeechInfo> qrs;
-        if (prefs.contains(PREF_SPEECH_COMMANDS)) {
-            String jsonNFCs = prefs.getString(PREF_SPEECH_COMMANDS, null);
-            SpeechInfo[] item = gson.fromJson(jsonNFCs,
-                    SpeechInfo[].class);
-            qrs = Arrays.asList(item);
-            for (SpeechInfo n : qrs) {
-                oReturnValue.add(n);
-            }
-        } else
-            return null;
-
-        return oReturnValue;
+        return loadTriggers(TriggerKind.SPEECH);
     }
 
     public void saveLocations(List<LocationInfo> locations) {
-        String jsonLocations = gson.toJson(locations);
-        editor.putString(PREF_GEOFENCE_LOCATIONS, jsonLocations);
-        editor.commit();
+        triggerStore.save(TriggerKind.GEOFENCE, locations);
     }
 
+    /**
+     * All stored geofence locations, including ones that can not be turned into a Geofence (those are
+     * only skipped when registering, see {@link #getEnabledGeofences()}). Null when nothing was ever saved.
+     */
     public ArrayList<LocationInfo> getLocations() {
-        ArrayList<LocationInfo> returnValue = new ArrayList<>();
-        List<LocationInfo> locations;
-        boolean incorrectDetected = false;
+        return loadTriggers(TriggerKind.GEOFENCE);
+    }
 
-        if (prefs.contains(PREF_GEOFENCE_LOCATIONS)) {
-            String jsonLocations = prefs.getString(PREF_GEOFENCE_LOCATIONS, null);
-            LocationInfo[] locationItem = gson.fromJson(jsonLocations,
-                    LocationInfo[].class);
-            locations = Arrays.asList(locationItem);
-            for (LocationInfo l : locations) {
-                if (l.toGeofence() != null) {
-                    returnValue.add(l);
-                } else {
-                    incorrectDetected = true;
-                }
-            }
-            if (incorrectDetected) {
-                saveLocations(returnValue);
-                Toast.makeText(mContext,
-                        R.string.geofence_error_recreateLocations,
-                        Toast.LENGTH_LONG).show();
-            }
-        } else
+    private <T> ArrayList<T> loadTriggers(TriggerKind kind) {
+        if (!triggerStore.contains(kind))
             return null;
-        return returnValue;
+        return new ArrayList<T>(triggerStore.<T>load(kind));
     }
 
     public LocationInfo getLocation(int id) {
         List<LocationInfo> locations = getLocations();
+        if (locations == null)
+            return null;
         for (LocationInfo l : locations) {
             if (l.getID() == id)
                 return l;
@@ -1439,8 +1366,11 @@ public class SharedPrefUtil {
 
         if (locations != null) {
             for (LocationInfo locationInfo : locations)
-                if (locationInfo.getEnabled())
-                    mGeofenceList.add(locationInfo.toGeofence());
+                if (locationInfo.getEnabled()) {
+                    Geofence geofence = locationInfo.toGeofence();
+                    if (geofence != null)
+                        mGeofenceList.add(geofence);
+                }
             return mGeofenceList;
         } else return null;
     }
