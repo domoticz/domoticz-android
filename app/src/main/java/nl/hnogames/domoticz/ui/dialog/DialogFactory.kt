@@ -436,9 +436,24 @@ object DialogFactory {
         inputType: Int = InputType.TYPE_CLASS_TEXT,
         onCancel: Runnable? = null,
     ): AlertDialog {
-        val built = buildInput(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel, null)
+        val built = buildText(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, onCancel)
         return safeShow(built.dialog, context, built.onShow)
     }
+
+    /** The unshown dialog of [input]. */
+    fun buildText(
+        context: Context,
+        title: CharSequence?,
+        message: CharSequence?,
+        hint: CharSequence?,
+        prefill: CharSequence?,
+        positive: CharSequence,
+        negative: CharSequence?,
+        onResult: Consumer<String>,
+        validator: Predicate<CharSequence>? = null,
+        inputType: Int = InputType.TYPE_CLASS_TEXT,
+        onCancel: Runnable? = null,
+    ): Built = buildInput(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, false, onCancel, null)
 
     /** Like [input] for a password: masked text with a show/hide toggle. */
     @JvmStatic
@@ -454,12 +469,25 @@ object DialogFactory {
         validator: Predicate<CharSequence>? = null,
         onCancel: Runnable? = null,
     ): AlertDialog {
-        val built = buildInput(
-            context, title, message, hint, null, positive, negative, onResult, validator,
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, true, onCancel, null,
-        )
+        val built = buildPassword(context, title, message, hint, positive, negative, onResult, validator, onCancel)
         return safeShow(built.dialog, context, built.onShow)
     }
+
+    /** The unshown dialog of [password]. */
+    fun buildPassword(
+        context: Context,
+        title: CharSequence?,
+        message: CharSequence?,
+        hint: CharSequence?,
+        positive: CharSequence,
+        negative: CharSequence?,
+        onResult: Consumer<String>,
+        validator: Predicate<CharSequence>? = null,
+        onCancel: Runnable? = null,
+    ): Built = buildInput(
+        context, title, message, hint, null, positive, negative, onResult, validator,
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, true, onCancel, null,
+    )
 
     /**
      * A number field in [min]..[max]: the positive button and the IME Done key act only on a valid number, and an invalid text shows its
