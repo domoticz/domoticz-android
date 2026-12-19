@@ -3,11 +3,8 @@ package nl.hnogames.domoticz.triggers
 import android.content.Context
 import android.nfc.NfcAdapter
 import android.os.RemoteException
-import androidx.work.OneTimeWorkRequest
-import androidx.work.WorkManager
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.permissions.Feature
-import nl.hnogames.domoticz.service.WifiReceiver
 import nl.hnogames.domoticz.service.WifiReceiverManager
 
 /**
@@ -84,12 +81,7 @@ object TriggerFeatureSwitch {
     /** Wi-Fi trigger: stop the workers, and start the manager again when [enabled]. */
     @JvmStatic
     fun applyWifi(context: Context, enabled: Boolean) {
-        val work = WorkManager.getInstance(context)
-        work.cancelAllWorkByTag(WifiReceiver.workTag)
-        work.cancelAllWorkByTag(WifiReceiverManager.workTag)
-        if (enabled) {
-            work.enqueue(OneTimeWorkRequest.Builder(WifiReceiverManager::class.java).addTag(WifiReceiverManager.workTag).build())
-        }
+        if (enabled) WifiReceiverManager.schedule(context) else WifiReceiverManager.cancel(context)
     }
 
     /** Beacon scanning: stop when off, start when [enabled]. */

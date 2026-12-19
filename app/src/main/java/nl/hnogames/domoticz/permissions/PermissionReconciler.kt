@@ -2,11 +2,8 @@ package nl.hnogames.domoticz.permissions
 
 import android.content.Context
 import androidx.annotation.StringRes
-import androidx.work.OneTimeWorkRequest
-import androidx.work.WorkManager
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
-import nl.hnogames.domoticz.service.WifiReceiver
 import nl.hnogames.domoticz.service.WifiReceiverManager
 import nl.hnogames.domoticz.utils.GeoUtils
 import nl.hnogames.domoticz.utils.SharedPrefUtil
@@ -97,10 +94,7 @@ object PermissionReconciler {
             when (feature) {
                 Feature.GEOFENCE -> GeoUtils(context.applicationContext, null).AddGeofences()
                 Feature.WIFI_TRIGGER -> {
-                    val work = WorkManager.getInstance(context.applicationContext)
-                    work.cancelAllWorkByTag(WifiReceiver.workTag)
-                    work.cancelAllWorkByTag(WifiReceiverManager.workTag)
-                    work.enqueue(OneTimeWorkRequest.Builder(WifiReceiverManager::class.java).addTag(WifiReceiverManager.workTag).build())
+                    WifiReceiverManager.schedule(context.applicationContext)
                 }
                 else -> Unit
             }

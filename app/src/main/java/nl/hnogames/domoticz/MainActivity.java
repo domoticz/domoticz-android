@@ -35,8 +35,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
-import androidx.work.OneTimeWorkRequest;
-import androidx.work.WorkManager;
 
 import com.google.android.gms.analytics.HitBuilders;
 import com.google.android.gms.analytics.Tracker;
@@ -73,7 +71,6 @@ import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.fragments.Temperature;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.speech.SpeechSheet;
-import nl.hnogames.domoticz.service.WifiReceiver;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.navigation.DrawerAccounts;
 import nl.hnogames.domoticz.navigation.DrawerDestinations;
@@ -589,13 +586,7 @@ public class MainActivity extends AppCompatAssistActivity {
     public void resetWorkerThreads() {
         if (mSharedPrefs.isWifiEnabled()) {
             try {
-                WorkManager.getInstance(getApplicationContext()).cancelAllWorkByTag(WifiReceiver.workTag);
-                WorkManager.getInstance(getApplicationContext()).cancelAllWorkByTag(WifiReceiverManager.workTag);
-                OneTimeWorkRequest workRequest = new OneTimeWorkRequest
-                        .Builder(WifiReceiverManager.class)
-                        .addTag(WifiReceiverManager.workTag)
-                        .build();
-                WorkManager.getInstance(this).enqueue(workRequest);
+                WifiReceiverManager.schedule(getApplicationContext());
             } catch (Exception ex) {
                 Log.e(TAG, ex.getMessage());
             }
