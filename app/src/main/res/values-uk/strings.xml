@@ -79,7 +79,6 @@
     <string name="switch_off">Перемикач вимкнено</string>
     <string name="switch_night">Переведення вимикача у нічне освітлення</string>
     <string name="switch_full">Переведення вимикача у повне освітлення</string>
-    <string name="switch_connection_removed">Підключення до вимикача видалено.</string>
     <string name="blind_up">Жалюзі вгору</string>
     <string name="blind_down">Жалюзі вниз</string>
     <string name="blind_stop">Жалюзі вгору</string>
@@ -117,23 +116,17 @@
     <string name="action_camera_play">Відтворити</string>
     <string name="action_camera_pause">Пауза</string>
     <string name="action_qrcode_scan">Сканувати QR-код</string>
-    <string name="action_bluetooth_show">Показати спарені пристрої</string>
     <string name="action_speech">Розпізнавання мовлення</string>
     <string name="send">Надіслати</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Маяки не підримуються на цьому пристрої</string>
     <string name="beacon_register">Підключити маяк</string>
-    <string name="beacon_found">Знайдено новий маяк</string>
     <string name="beacon_edit">Змінити маяк</string>
-    <string name="beacon_name">Дайте власну назву цьому маяку.</string>
     <string name="beacon_desc">Перевірити список зв\'язаних пристроїв маяків.</string>
     <string name="beacon_exists">Маяк вже налаштований в Domoticz.</string>
     <string name="beacon_turned_off">Необхідно увімкнути Bluetooth в налаштуваннях вашого пристрою.</string>
-    <string name="beacon_saved">Зберегти нове з\'єднання з маяком. </string>
-    <string name="action_beacon_show">Додати новий маяк</string>
     <string name="beacon">Маяк</string>
     <string name="beacon_disabled">Автоматизацію за допомогою маяків вимкнено, будь ласка змініть налаштування.</string>
-    <string name="noSwitchSelected_explanation_beacon">Для того щоб пристрій-маяк приймав участь в автоматизації в Domoticz, вимикач повинен бути зв\'язаний з маяком.</string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Основний (не обов\'язково)</string>
     <string name="beacon_minor">Допоміжний (не обов\'язково)</string>
@@ -150,15 +143,11 @@
     <string name="bluetooth_edit">Редагувати пристрій Bluetooth</string>
     <string name="bluetooth_name">Дайте власну назву цьому пристрою bluetooth</string>
     <string name="bluetooth_desc">Перевірте список зв\'язаних пристроїв Bluetooth</string>
-    <string name="bluetooth_exists">Bluetooth вже налаштований в Domoticz. </string>
-    <string name="bluetooth_turned_off">Необхідно увімкнути Bluetooth в налаштуваннях вашого пристрою.</string>
-    <string name="bluetooth_saved">Нове підключення пристрою bluetooth збережено.</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="title_notification_bluetooth">Enable Notifications for Bluetooth</string>
     <string name="description_notification_bluetooth">Show notifications when you connect or disconnect a bluetooth device.</string>
     <string name="bluetooth_event_triggered">"Bluetooth event triggered for %1$s"</string>
     <string name="bluetooth_disabled">Автоматизацію Bluetooth відключено, будь ласка, змініть налаштування.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">Для того щоб пристрій bluetooth приймав участь в автоматизації в Domoticz, вимикач повинен бути зв\'язаний з bluetooth</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">Камера</string>
@@ -186,15 +175,11 @@
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">Додати розташування</string>
-    <string name="title_edit_location">Змінити розташування</string>
     <string name="longitude">Довгота</string>
     <string name="latitude">Широта</string>
     <string name="radius">Радіус (в метрах)</string>
-    <string name="connectedSwitch">Підключений вимикач</string>
-    <string name="unable_to_get_switches">Не вдалося отримати всі перемикачі, будь ласка, спробуйте ще раз</string>
     <string name="delete_short">Видалити</string>
     <string name="delete">Видалити</string>
-    <string name="Location_name">Назва місцезнаходження</string>
     <string name="currentLocation">Поточне місце розташування</string>
     <string name="manual">Вручну</string>
     <string name="getLocation">ОТРИМАТИ</string>
@@ -207,8 +192,6 @@
     <string name="google_play_services_unavailable">Служба Google Play недоступна.</string>
     <string name="location_not_found">Розташування не знайдено.</string>
     <string name="geofence">Геозони</string>
-    <string name="title_geofence">Увімкнути Геозони</string>
-    <string name="description_geofence">Увімкнути та конфігурувати геозони</string>
     <string name="title_geofence_notifications">Увімкнути сповіщення</string>
     <string name="description_geofence_notifications">Увімкнути сповіщення про ваші пересувань</string>
     <string name="geofence_place">Місце: %s</string>
@@ -217,9 +200,6 @@
     <string name="geofence_location_entering_text">Введення одного з місць</string>
     <string name="geofence_location_leaving_text">Зміна одного з місць</string>
     <string name="geofence_error_recreateLocations">Внаслідок змін на Geofencing будь ласка повторно створіть ваші місця</string>
-    <string name="noSwitchSelected_title">Не вибрано жодного перемикача</string>
-    <string name="noSwitchSelected_explanation">Для впливу геозонна перемикач потрібно підключитися до GeoFence</string>
-    <string name="noSwitchSelected_connectOneNow">Підключайте один зараз?</string>
     <string name="geofencing_disabled_no_enabled_fences">Geofencing вимкнено, оскільки немає включених геозон</string>
     <string name="geofence_not_available">Послуга геозон зараз не доступна</string>
     <string name="geofence_too_many_geofences">Зареєстровано забагато геозон</string>
@@ -230,14 +210,7 @@
     <string name="title_logs">Журнали подій</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">Цей пристрій не підтримує NFC </string>
-    <string name="nfc_register">Зареєструвати NFC тег</string>
-    <string name="nfc_tag_found">Знайдено новий тег NFC</string>
-    <string name="nfc_tag_edit">Редагувати NFC тег</string>
-    <string name="nfc_tag_name">Дати назву NFC </string>
-    <string name="nfc_exists">NFC тег вже зареєстрований. </string>
-    <string name="nfc_saved">Зберегти нову позначку NFC. </string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">Для роботи NFC, перемикачі повинні бути пов\'язані з NFC тегами</string>
     <!-- Notifications -->
     <string name="priority">Пріорітет</string>
     <string name="emergency">Надзвичайний стан</string>
@@ -275,17 +248,10 @@
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">QR-код на цьому пристрої не підтримується</string>
-    <string name="qrcode_register">Зареєструвати QR-код </string>
-    <string name="qrcode_found">Знайдено новий QR-код</string>
-    <string name="qrcode_edit">Редагувати QR-код</string>
-    <string name="qrcode_name">Дати назву QR-коду. </string>
     <string name="qrcode_desc">Скануйте QR-код. </string>
-    <string name="qrcode_exists">QR-код вже зареєстрований. </string>
-    <string name="qrcode_saved">Зберегти новий QR-код. </string>
     <string name="qrcode">QR-код</string>
     <string name="qrcode_new_found">Виявлено новий QR-код, будь ласка, використай його в налаштуваннях.</string>
     <string name="qr_code_disabled">QR-код деактивовано, будь ласка, змініть налаштування.</string>
-    <string name="noSwitchSelected_explanation_qrcode">Для того доб відбулася дія після сканування QR-коду, перемикачі повинні бути пов\'язані з QR-кодами</string>
     <string name="permission_camera_rationale">Доступ до камери, необхідний для виявлення</string>
     <string name="low_storage_error">Недостатньо місця в памяті телефона для використання QR-кодів</string>
     <string name="no_camera_permission">Цей застосунок не можна запустити, тому що він не має дозвіл на використання камери.  Роботу додатку буде завершено.</string>
@@ -390,7 +356,6 @@
     <string name="server_force_fetch_config">Отримати налаштування з сервера</string>
     <string name="title_activity_server_settings">Налаштування сервера</string>
     <string name="multi_server">Multi-сервер</string>
-    <string name="enable_nfc">Увімкнути NFC</string>
     <string name="export_settings">Експорт налаштувань</string>
     <string name="reset_settings">Увага!!! Скидання всіх налаштувань додатку</string>
     <string name="import_settings">Імпортувати налаштування</string>
@@ -495,15 +460,9 @@
     <string name="support">Підтримка</string>
     <!-- Speech -->
     <string name="Speech_not_supported">Голосові команди на цьому пристрої не підтримуються</string>
-    <string name="Speech_register">Зареєструвати голосову команду</string>
-    <string name="Speech_edit">Редагувати голосову команду</string>
-    <string name="Speech_name">Дайте цій голосовій команді імя. </string>
     <string name="Speech_exists">Голосова команда вже зареєстрована. </string>
-    <string name="Speech_saved">Зберегти нову голосову команду. </string>
     <string name="Speech_desc">Створити нову голосову команду. </string>
-    <string name="Speech">Голосові команди</string>
     <string name="Speech_disabled">Голосові команди відключенні, будь ласка змініть параметри через меню налаштуваннь.</string>
-    <string name="noSwitchSelected_explanation_Speech">Щоб голосова команда спрацювала, потрібно привязати перемикач</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Перемикачі</string>
@@ -648,11 +607,7 @@
     <string name="wifi_edit">Edit wifi access point</string>
     <string name="wifi_name">Give this access point a proper name. </string>
     <string name="wifi_desc">Check the list of paired access point. </string>
-    <string name="wifi_exists">This access point already configured on Domoticz. </string>
-    <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
-    <string name="wifi_saved">Saved a new access point connection. </string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>
     <string name="description_notification_wifi">Show notifications when you connect or disconnect a wifi access point.</string>
     <string name="wifi_connected_to">"Connected to %1$s"</string>

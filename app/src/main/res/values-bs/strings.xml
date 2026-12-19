@@ -79,7 +79,6 @@
     <string name="switch_off">Isključi prekidač</string>
     <string name="switch_night">Prebacivanje na noćno svjetlo</string>
     <string name="switch_full">Prebacivanje na puno svjetlo</string>
-    <string name="switch_connection_removed">Veza prekidača je uklonjena.</string>
     <string name="blind_up">Podigni zavjese</string>
     <string name="blind_down">Spusti zavjese</string>
     <string name="blind_stop">Zaustavi zavjese</string>
@@ -117,23 +116,17 @@
     <string name="action_camera_play">Pokreni</string>
     <string name="action_camera_pause">Pauza</string>
     <string name="action_qrcode_scan">Skeniraj QR kod</string>
-    <string name="action_bluetooth_show">Pokaži uparene uređaje</string>
     <string name="action_speech">Raspoznavanje glasa</string>
     <string name="send">Pošalji</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Na ovom uređaju nije podržan signalizator</string>
     <string name="beacon_register">Spojite na signalizator</string>
-    <string name="beacon_found">Novi signalizator je pronađen</string>
     <string name="beacon_edit">Uredi signalizator</string>
-    <string name="beacon_name">Dodijelite naziv ovom signalizatoru</string>
     <string name="beacon_desc">Provjerite listu uparenih signalizatornih uređaja</string>
     <string name="beacon_exists">Signalizator je već konfigurisan na Domoticzu</string>
     <string name="beacon_turned_off">Bluetooth mora biti uključen u postavkama vašeg uređaja.</string>
-    <string name="beacon_saved">Pohrani novu vezu signalizatora.</string>
-    <string name="action_beacon_show">Dodaj novi signalizator</string>
     <string name="beacon">Signalizator</string>
     <string name="beacon_disabled">Automatizacija signalizatora je onemogućena, postavite je u postavkama.</string>
-    <string name="noSwitchSelected_explanation_beacon">Da bi signalizator automatizirao nešto u Domoticzu, prekidač bi trebao biti povezan s signalizatorom.</string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Glavni (opcija)</string>
     <string name="beacon_minor">Sporedni (opcija)</string>
@@ -150,16 +143,12 @@
     <string name="bluetooth_edit">Uredite bluetooth uređaj</string>
     <string name="bluetooth_name">Dodijelite naziv ovom bluetooth uređaju.</string>
     <string name="bluetooth_desc">Pogledajte popis uparenih bluetooth uređaja.</string>
-    <string name="bluetooth_exists">Bluetooth je već konfiguriran na Domoticzu.</string>
-    <string name="bluetooth_turned_off">Bluetooth mora biti uključen u postavkama vašeg uređaja.</string>
-    <string name="bluetooth_saved">Spremljena je nova veza s bluetooth uređajem.</string>
     <string name="bluetooth">Bluetooth</string>
     <string name="title_notification_bluetooth">Omogući obavijesti za Bluetooth</string>
     <string name="description_notification_bluetooth">Prikaži obavijesti kada spojite ili isključite bluetooth uređaj.</string>
     <string name="bluetooth_event_triggered">"Bluetooth događaj aktiviran za %1$s
 "</string>
     <string name="bluetooth_disabled">Automatizacija Bluetootha je onemogućena, postavite je preko postavki.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">Da bi bluetooth uređaj automatizirao nešto u Domoticzu, prekidač bi trebao biti povezan s bluetoothom</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">Kamere</string>
@@ -187,15 +176,11 @@
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">Dodaj lokaciju</string>
-    <string name="title_edit_location">Uredi lokaciju</string>
     <string name="longitude">Geografska dužina</string>
     <string name="latitude">Geografska širina</string>
     <string name="radius">Radijus (metara)</string>
-    <string name="connectedSwitch">Povezani prekidači</string>
-    <string name="unable_to_get_switches">Ne dobivam sve prekidače, kasnije pokušajte nanovo</string>
     <string name="delete_short">DEL</string>
     <string name="delete">Brisati</string>
-    <string name="Location_name">Naziv lokacije</string>
     <string name="currentLocation">Trenutna lokacija</string>
     <string name="manual">Ručno</string>
     <string name="getLocation">GET</string>
@@ -208,8 +193,6 @@
     <string name="google_play_services_unavailable">Google Play usluga je nedostupna.</string>
     <string name="location_not_found">Lokacija nije nađena.</string>
     <string name="geofence">Geofencing</string>
-    <string name="title_geofence">Omogući Geofencing</string>
-    <string name="description_geofence">Omogući i konfiguriši Geofencing</string>
     <string name="title_geofence_notifications">Omogući obavijesti</string>
     <string name="description_geofence_notifications">Omogući obavijesti za pokretanje događaja</string>
     <string name="geofence_place">Pozicija: %s</string>
@@ -218,9 +201,6 @@
     <string name="geofence_location_entering_text">Ulaz u jedno od lokacija</string>
     <string name="geofence_location_leaving_text">Napuštanje jedne od lokacija</string>
     <string name="geofence_error_recreateLocations">Zbog promjena na Geofencingu, ponovo stvorite svoje lokacije</string>
-    <string name="noSwitchSelected_title">Nije odabran prekidač</string>
-    <string name="noSwitchSelected_explanation">Da bi GeoFencing imao učinak, prekidač bi trebao biti povezan s GeoFencingom</string>
-    <string name="noSwitchSelected_connectOneNow">Poveži jedan sada?</string>
     <string name="geofencing_disabled_no_enabled_fences">Geofencing je onemogućen jer nisu omogućene Geofencije</string>
     <string name="geofence_not_available">Geofence servis je trenutno nedostupan</string>
     <string name="geofence_too_many_geofences">Aplikacija je registrovala previše Geofenci</string>
@@ -231,14 +211,7 @@
     <string name="title_logs">Log</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">NFC nije podržan na ovom uređaju</string>
-    <string name="nfc_register">Registruj NFC tag</string>
-    <string name="nfc_tag_found">Novi NFC tag je pronađen</string>
-    <string name="nfc_tag_edit">Uredi NFC tag</string>
-    <string name="nfc_tag_name">Daj ovom NFC-u odgovarajući naziv. </string>
-    <string name="nfc_exists">Ovaj NFC tag je već registrovan. </string>
-    <string name="nfc_saved">Pohrani novi NFC tag. </string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">Da bi NFC imao efekta, prekidač mora biti povezan sa NFC tagom</string>
     <!-- Notifications -->
     <string name="priority">Prioritet</string>
     <string name="emergency">Hitno</string>
@@ -275,17 +248,10 @@
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">QR kod nije podržana na ovom uređaju</string>
-    <string name="qrcode_register">Registruj QR kod </string>
-    <string name="qrcode_found">Pronađen je novi QR kod</string>
-    <string name="qrcode_edit">Uredi QR kod</string>
-    <string name="qrcode_name">Daj ovom QR kodu odgovarajući naziv. </string>
     <string name="qrcode_desc">Skeniraj QR kod. </string>
-    <string name="qrcode_exists">QR kod je već registrovan. </string>
-    <string name="qrcode_saved">Spasi novi QR kod. </string>
     <string name="qrcode">QR kod</string>
     <string name="qrcode_new_found">Otkriven je novi QR kod, postavite putem postavki.</string>
     <string name="qr_code_disabled">QR kod onemogućen, molimo postavite putem postavki.</string>
-    <string name="noSwitchSelected_explanation_qrcode">Da bi QR kod imao efekta, prekidač mora biti povezan sa QR kodom</string>
     <string name="permission_camera_rationale">Pristup kameri je potrebno za otkrivanje</string>
     <string name="low_storage_error">QR kod ovisnosti nije moguće preuzeti zbog premalo mjesta za pohranu</string>
     <string name="no_camera_permission">Ovaj program se ne može pokrenuti jer nema dozvolu za kamera.  Aplikacija će se sada zatvoriti.</string>
@@ -390,7 +356,6 @@
     <string name="server_force_fetch_config">Dohvati konfiguraciju poslužitelja</string>
     <string name="title_activity_server_settings">Postavke servera</string>
     <string name="multi_server">Multi Server</string>
-    <string name="enable_nfc">Omogućiti NFC</string>
     <string name="export_settings">Postavke izvoza</string>
     <string name="reset_settings">Vraćanje svih postavki aplikacija (UPOZORENJE!)</string>
     <string name="import_settings">Postavke uvoza</string>
@@ -495,15 +460,9 @@
     <string name="support">Podrška</string>
     <!-- Speech -->
     <string name="Speech_not_supported">Prepoznavanje govora nije podržano na ovom uređaju</string>
-    <string name="Speech_register">Registruj govornu klomandu</string>
-    <string name="Speech_edit">Uredi govornu komandu</string>
-    <string name="Speech_name">Dodijeli ovoj govornoj komandi odgovarajući naziv. </string>
     <string name="Speech_exists">Govorna komanda je već registrovana. </string>
-    <string name="Speech_saved">Spasi novu govornu komandu. </string>
     <string name="Speech_desc">Izvrši novu govornu komandu. </string>
-    <string name="Speech">Govor</string>
     <string name="Speech_disabled">Glasovne komande onemogućene, postavite putem postavki.</string>
-    <string name="noSwitchSelected_explanation_Speech">Govorna komanda nema efekta, prekidač treba biti povezan</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Prekidači</string>
@@ -648,11 +607,7 @@
     <string name="wifi_edit">Uredi wifi pristupnu tačku</string>
     <string name="wifi_name">Dodijeli naziv ovoj WiFi pristupnoj tačci</string>
     <string name="wifi_desc">Pogledaj listu uparenih pristupnih tački</string>
-    <string name="wifi_exists">Ova pristupna tačka je već konfigurisana u Domoticzu.</string>
-    <string name="wifi_turned_off">Wifi mora biti uključen u postavkama vašeg uređaja.</string>
-    <string name="wifi_saved">Spremljena je nova veza s pristupnom tačkom.</string>
     <string name="wifi_disabled">Wifi automatizacija je onemogućena, postavite je preko postavki.</string>
-    <string name="noSwitchSelected_explanation_wifi">Da bi pristupna tačka automatizirala nešto u Domoticzu, prekidač bi trebao biti povezan s pristupnom tačkom.</string>
     <string name="title_notification_wifi">Omogući obavijesti</string>
     <string name="description_notification_wifi">Prikažite obavijesti kada se zakačite ili otkačite od wifi pristupne tačke.</string>
     <string name="wifi_connected_to">"Zakačeno s %1$s"</string>

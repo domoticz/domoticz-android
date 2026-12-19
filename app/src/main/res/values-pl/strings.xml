@@ -79,7 +79,6 @@
     <string name="switch_off">Przełącznik przełączony na wył.</string>
     <string name="switch_night">Przełącz na światło nocne</string>
     <string name="switch_full">Przełącz na światło pełne</string>
-    <string name="switch_connection_removed">Połączenie z przełącznikiem zostało usunięte.</string>
     <string name="blind_up">Przełaczenie na odsłanianie rolety</string>
     <string name="blind_down">Przełaczenie na zasłanianie rolety</string>
     <string name="blind_stop">Zatrzymaj roletę</string>
@@ -117,23 +116,17 @@
     <string name="action_camera_play">Odtwórz</string>
     <string name="action_camera_pause">Wstrzymaj</string>
     <string name="action_qrcode_scan">Skanuj kod QR</string>
-    <string name="action_bluetooth_show">Pokaż sparowane urządzenia</string>
     <string name="action_speech">Polecenia głosowe</string>
     <string name="send">Wyślij</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Punkty rozgłoszeniowe (boje) nie są wspierane na tym urządzeniu</string>
     <string name="beacon_register">Połącz boję</string>
-    <string name="beacon_found">Znaleziono nową boję</string>
     <string name="beacon_edit">Edytuj boję</string>
-    <string name="beacon_name">Nadaj tej boi odpowiednią nazwę. </string>
     <string name="beacon_desc">Sprawdź listę sparowanych boj.</string>
     <string name="beacon_exists">Boja została już skonfigurowana w Domoticz. </string>
     <string name="beacon_turned_off">Bluetooth musi być włączony w ustawieniach urządzenia. </string>
-    <string name="beacon_saved">Zapisano nowe połączenie z boją.</string>
-    <string name="action_beacon_show">Dodaj nową boję</string>
     <string name="beacon">Punkt rozgłoszeniowy (boja)</string>
     <string name="beacon_disabled">Automatyzacja boją wyłączona, proszę skonfigurować za pomocą ustawień.</string>
-    <string name="noSwitchSelected_explanation_beacon">Aby zautomatyzować coś w Domoticz za pomocą urządzenia typu boja, przełącznik powinien być podłączony do tego urządzenia. </string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Główne (nieobowiązkowo)</string>
     <string name="beacon_minor">Inne (nieobowiązkowo)</string>
@@ -150,15 +143,11 @@
     <string name="bluetooth_edit">Edytuj urządzenie bluetooth</string>
     <string name="bluetooth_name">Nadaj temu urządzeniu bluetooth właściwą nazwę. </string>
     <string name="bluetooth_desc">Sprawdź listę sparowanych urządzeń bluetooth. </string>
-    <string name="bluetooth_exists">Bluetooth jest już skonfigurowany w Domoticz. </string>
-    <string name="bluetooth_turned_off">Należy włączyć Bluetooth w ustawieniach twojego smartfonu.</string>
-    <string name="bluetooth_saved">Zapisano nowe połączenie z urządzeniem Bluetooth. </string>
     <string name="bluetooth">Urządzenie Bluetooth</string>
     <string name="title_notification_bluetooth">Włącz powiadomienia dla Bluetooth</string>
     <string name="description_notification_bluetooth">Pokaż powiadomienia, gdy podłączysz lub rozłączysz urządzenie Bluetooth.</string>
     <string name="bluetooth_event_triggered">"Wydarzenie Bluetooth wyzwalane dla %1$s"</string>
     <string name="bluetooth_disabled">Automatyzacja Bluetooth wyłączona, proszę skonfigurować poprzez ustawienia.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">Aby urządzenie bluetooth zautomatyzować coś w Domoticz, przełącznik powinien być podłączony do Bluetooth</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">Kamery</string>
@@ -186,15 +175,11 @@
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">Dodaj lokalizację</string>
-    <string name="title_edit_location">Edytuj lokalizację</string>
     <string name="longitude">Długość geograficzna</string>
     <string name="latitude">Szerokość geograficzna</string>
     <string name="radius">Promień (w metrach)</string>
-    <string name="connectedSwitch">Powiązany przełącznik</string>
-    <string name="unable_to_get_switches">Nie można pobrać wszystkich przełączników, proszę spróbować ponownie</string>
     <string name="delete_short">USUŃ</string>
     <string name="delete">Usuń</string>
-    <string name="Location_name">Nazwa lokalizacji</string>
     <string name="currentLocation">Obecna lokalizacja</string>
     <string name="manual">Ręcznie</string>
     <string name="getLocation">POBIERZ</string>
@@ -207,8 +192,6 @@
     <string name="google_play_services_unavailable">Usługa Google Play niedostępna.</string>
     <string name="location_not_found">Nie znaleziona lokalizacja.</string>
     <string name="geofence">Geofencing</string>
-    <string name="title_geofence">Włącz Geofencing</string>
-    <string name="description_geofence">Włącz i skonfiguruj geofences</string>
     <string name="title_geofence_notifications">Włącz powiadomienia</string>
     <string name="description_geofence_notifications">Włacz powiadomienia dla wyzwalanych zdarzeń</string>
     <string name="geofence_place">Miejsce: %s</string>
@@ -217,9 +200,6 @@
     <string name="geofence_location_entering_text">Wprowadzenie jednej z lokalizacji</string>
     <string name="geofence_location_leaving_text">Pozostawienie jednej z lokalizacji</string>
     <string name="geofence_error_recreateLocations">W związku ze zmianami na Geofencing należy odtworzyć lokalizację</string>
-    <string name="noSwitchSelected_title">Brak wybranego przełącznika</string>
-    <string name="noSwitchSelected_explanation">Aby GeoFencing zadziałało, musi być podłączony jakiś przełącznik</string>
-    <string name="noSwitchSelected_connectOneNow">Podłącz jeden teraz?</string>
     <string name="geofencing_disabled_no_enabled_fences">Geofencing wyłączony ponieważ nie ma żadnych ograniczeń terenowych</string>
     <string name="geofence_not_available">Usługa Geofence jest w tej chwili niedostępna</string>
     <string name="geofence_too_many_geofences">Aplikacja zarejestrowała zbyt dużo stref geofence</string>
@@ -230,14 +210,7 @@
     <string name="title_logs">Logi</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">NFC nie jest obsługiwane na tym urządzeniu</string>
-    <string name="nfc_register">Rejestruj znacznik NFC</string>
-    <string name="nfc_tag_found">Znaleziony nowy znacznik NFC</string>
-    <string name="nfc_tag_edit">Edytuj znacznik NFC</string>
-    <string name="nfc_tag_name">Nadaj właściwą nazwę temu NFC.</string>
-    <string name="nfc_exists">Znacznik NFC już zarejestrowany.</string>
-    <string name="nfc_saved">Zapisano nowy znacznik NFC.</string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">Dla uzyskania efektu NFC, przełącznik powinien być powiązany ze znacznikiem NFC</string>
     <!-- Notifications -->
     <string name="priority">Priorytet</string>
     <string name="emergency">Awaria</string>
@@ -275,17 +248,10 @@
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">Kod QR nie jest wspierany na tym urządzeniu</string>
-    <string name="qrcode_register">Zarejestruj kod QR</string>
-    <string name="qrcode_found">Nowy kod QR odnaleziony</string>
-    <string name="qrcode_edit">Edycja kodu QR</string>
-    <string name="qrcode_name">Nadaj właściwą nazwę dla tego kodu QR.</string>
     <string name="qrcode_desc">Skanuj kod QR</string>
-    <string name="qrcode_exists">Kod QR jest już zarejestrowany.</string>
-    <string name="qrcode_saved">Zapisz nowy kod QR.</string>
     <string name="qrcode">Kod QR</string>
     <string name="qrcode_new_found">Nowy kod QR wykryty, proszę skonfigurować za pomocą ustawień.</string>
     <string name="qr_code_disabled">Kod QR wyłączony, proszę skonfigurować za pomocą ustawień.</string>
-    <string name="noSwitchSelected_explanation_qrcode">Dla uzyskania efektu zeskanowanego kodu QR, przełącznik powinien być powiązany z kodem QR</string>
     <string name="permission_camera_rationale">Dostęp do aparatu jest wymagany dla detekcji</string>
     <string name="low_storage_error">Zależności dla kodu QR nie można pobrać ze względu na małą ilość pamięci urządzenia</string>
     <string name="no_camera_permission">Nie można uruchomić tej aplikacji, ponieważ nie posiada uprawnień do aparatu. Aplikacja zakończy działanie.</string>
@@ -390,7 +356,6 @@
     <string name="server_force_fetch_config">Pobierz konfigurację serwera</string>
     <string name="title_activity_server_settings">Ustawienia serwera</string>
     <string name="multi_server">Wielo-serwerowość</string>
-    <string name="enable_nfc">Włącz NFC</string>
     <string name="export_settings">Eksport ustawień</string>
     <string name="reset_settings">Reset wszystkich ustawień aplikacji (Ostrożnie!!)</string>
     <string name="import_settings">Import ustawień</string>
@@ -495,15 +460,9 @@
     <string name="support">Support</string>
     <!-- Speech -->
     <string name="Speech_not_supported">Polecenia głosowe nie są obsługiwane na tym urządzeniu</string>
-    <string name="Speech_register">Rejestruj polecenie głosowe</string>
-    <string name="Speech_edit">Edytuj polecenie głosowe</string>
-    <string name="Speech_name">Nadaj temu poleceniu głosowemu właściwą nazwę.</string>
     <string name="Speech_exists">Polecenia głosowe jest już zarejestrowane. </string>
-    <string name="Speech_saved">Zapisz nowe polecenie głosowe.</string>
     <string name="Speech_desc">Utwórz nowe polecenie głosowe.</string>
-    <string name="Speech">Polecenia głosowe</string>
     <string name="Speech_disabled">Polecenia głosowe wyłączone, proszę ustaw je poprzez ustawienia.</string>
-    <string name="noSwitchSelected_explanation_Speech">Dla uzyskania efektu polecenia głosowego przełącznik powinien być z nim powiązany</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Przełączniki</string>
@@ -648,11 +607,7 @@
     <string name="wifi_edit">Edytuj punkt dostępu WiFi</string>
     <string name="wifi_name">Nadaj temu punktowi dostęp właściwą nazwę. </string>
     <string name="wifi_desc">Sprawdź listę sparowanego punktu dostępu. </string>
-    <string name="wifi_exists">Ten punkt dostępu jest już skonfigurowany w Domoticz. </string>
-    <string name="wifi_turned_off">Wifi musi być włączone w ustawieniach urządzenia. </string>
-    <string name="wifi_saved">Zapisano nowe połączenie punktu dostępu. </string>
     <string name="wifi_disabled">Automatyzacja WiFi wyłączona, proszę skonfigurować za pomocą ustawień.</string>
-    <string name="noSwitchSelected_explanation_wifi">Aby punkt dostępu zautomatyzował coś w Domoticz, przełącznik powinien być powiązany z punktem dostępu.</string>
     <string name="title_notification_wifi">Włącz powiadomienia</string>
     <string name="description_notification_wifi">Pokaż powiadomienia, gdy podłączysz lub rozłączysz punkt dostępu Wifi.</string>
     <string name="wifi_connected_to">"Połączono z %1$s"</string>

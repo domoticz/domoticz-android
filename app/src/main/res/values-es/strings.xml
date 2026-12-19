@@ -79,7 +79,6 @@
     <string name="switch_off">Apagar el interruptor</string>
     <string name="switch_night">Interruptor para luz de noche</string>
     <string name="switch_full">Interruptor para luz a plena potencia</string>
-    <string name="switch_connection_removed">Conexión de interruptor eliminada.</string>
     <string name="blind_up">Subir persianas</string>
     <string name="blind_down">Bajar persianas</string>
     <string name="blind_stop">Parar persianas</string>
@@ -177,23 +176,17 @@
     <string name="action_camera_play">Reproducir</string>
     <string name="action_camera_pause">Pausar</string>
     <string name="action_qrcode_scan">Escanear Código QR</string>
-    <string name="action_bluetooth_show">Mostrar dispositivos vinculados</string>
     <string name="action_speech">Reconocimiento de voz</string>
     <string name="send">Enviar</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Beacons are not supported on this device</string>
     <string name="beacon_register">Connect a beacon</string>
-    <string name="beacon_found">New beacon found</string>
     <string name="beacon_edit">Edit beacon</string>
-    <string name="beacon_name">Give this beacon a proper name. </string>
     <string name="beacon_desc">Check the list of paired beacon devices. </string>
     <string name="beacon_exists">Beacon already configured on Domoticz. </string>
     <string name="beacon_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="beacon_saved">Saved a new beacon connection. </string>
-    <string name="action_beacon_show">Add new beacon</string>
     <string name="beacon">Beacon</string>
     <string name="beacon_disabled">Beacon automation disabled, please setup via settings. </string>
-    <string name="noSwitchSelected_explanation_beacon">For a Beacon device to automate something in Domoticz, a switch should be linked to an beacon. </string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Major (optional)</string>
     <string name="beacon_minor">Minor (optional)</string>
@@ -210,15 +203,11 @@
     <string name="bluetooth_edit">Editar dispositivo bluetooth</string>
     <string name="bluetooth_name">Dar un nombre adecuado a este dispositivo bluetooth. </string>
     <string name="bluetooth_desc">Comprueba la lista de dispositivos bluetooth enlazados. </string>
-    <string name="bluetooth_exists">Bluetooth ya configurado en Domoticz. </string>
-    <string name="bluetooth_turned_off">Bluetooth debe estar activado en la configuración del dispositivo. </string>
-    <string name="bluetooth_saved">Se ha guardado una nueva conexión de dispositivo bluetooth. </string>
     <string name="bluetooth">Bluetooth</string>
     <string name="title_notification_bluetooth">Enable Notifications for Bluetooth</string>
     <string name="description_notification_bluetooth">Show notifications when you connect or disconnect a bluetooth device.</string>
     <string name="bluetooth_event_triggered">"Bluetooth event triggered for %1$s"</string>
     <string name="bluetooth_disabled">Automatización Bluetooth desactivada, por favor, configúrala en los ajustes.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">Para que un dispositivo bluetooth automatice algo en Domoticz, un switch debe estar conectado a un bluetooth</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">Cámaras</string>
@@ -246,15 +235,11 @@
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">Añadir ubicación</string>
-    <string name="title_edit_location">Editar ubicación</string>
     <string name="longitude">Longitud</string>
     <string name="latitude">Latitud</string>
     <string name="radius">Radio (metros)</string>
-    <string name="connectedSwitch">Interruptor conectado</string>
-    <string name="unable_to_get_switches">Incapaz de cargar todos los interruptores, por favor, inténtelo de nuevo</string>
     <string name="delete_short">SUPR</string>
     <string name="delete">Eliminar</string>
-    <string name="Location_name">Nombre de ubicación</string>
     <string name="currentLocation">Ubicación actual</string>
     <string name="manual">Manual</string>
     <string name="getLocation">Obtener</string>
@@ -267,8 +252,6 @@
     <string name="google_play_services_unavailable">Servicios de Google Play no disponibles.</string>
     <string name="location_not_found">Ubucación no encontrada.</string>
     <string name="geofence">Geocercas</string>
-    <string name="title_geofence">Habilitar Geocercas</string>
-    <string name="description_geofence">Habilitar y configurar Geocercas</string>
     <string name="title_geofence_notifications">Habilitar las notificaciones</string>
     <string name="description_geofence_notifications">Habilitar notificaciónes para factores desencadenandos</string>
     <string name="geofence_place">Ubicación: %s</string>
@@ -277,9 +260,6 @@
     <string name="geofence_location_entering_text">Entrando en una de las ubicaciones</string>
     <string name="geofence_location_leaving_text">Saliendo de una de las ubicaciones</string>
     <string name="geofence_error_recreateLocations">Debido a los cambios en el Geofencing, por favor, recree las ubicaciones</string>
-    <string name="noSwitchSelected_title">Ningun interruptor seleccionado</string>
-    <string name="noSwitchSelected_explanation">Para que GeoFencing tenga efecto, debe conectarse un interruptor a un GeoFence</string>
-    <string name="noSwitchSelected_connectOneNow">Conectar uno ahora?</string>
     <string name="geofencing_disabled_no_enabled_fences">Geofencing deshabilitado ya que no hay GeoFences habilitadas</string>
     <string name="geofence_not_available">El servicio de Geo-cercas no está disponible ahora</string>
     <string name="geofence_too_many_geofences">La app ha registrado demasiadas geo-cercas</string>
@@ -290,14 +270,7 @@
     <string name="title_logs">Registros</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">NFC no es compatible con este dispositivo</string>
-    <string name="nfc_register">Registrar un tag NFC</string>
-    <string name="nfc_tag_found">Nuevo tag NFC encontrado</string>
-    <string name="nfc_tag_edit">Editar tag NFC</string>
-    <string name="nfc_tag_name">Identificar este tag NFC</string>
-    <string name="nfc_exists">Tag NFC ya registrado. </string>
-    <string name="nfc_saved">Nueva etiqueta NFC guardada. </string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">Para que NFC tenga efecto, un interruptor debe estar vinculado a una etiqueta NFC</string>
     <!-- Notifications -->
     <string name="priority">Prioridad</string>
     <string name="emergency">Emergencia</string>
@@ -333,17 +306,10 @@
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">Codigo QR no es compatible con este dispositivo</string>
-    <string name="qrcode_register">Registrar un código QR </string>
-    <string name="qrcode_found">Nuevo código QR encontrado</string>
-    <string name="qrcode_edit">Editar el código QR</string>
-    <string name="qrcode_name">Dar un nombre apropiado a este código QR. </string>
     <string name="qrcode_desc">Escanea un código QR. </string>
-    <string name="qrcode_exists">Código QR ya esta registrado. </string>
-    <string name="qrcode_saved">Nuevo código QR guardado. </string>
     <string name="qrcode">Código QR</string>
     <string name="qrcode_new_found">Nuevo código QR detectado, por favor ajustarlo mediante el menu de configuración.</string>
     <string name="qr_code_disabled">Código QR deshabilitado, por favor ajustar mediante el menu de configuración.</string>
-    <string name="noSwitchSelected_explanation_qrcode">Para que la analisis de código QR tenga efecto, un interruptor debe estar vinculado a un código QR</string>
     <string name="permission_camera_rationale">Se requiere acceso a la cámara para detección</string>
     <string name="low_storage_error">Dependencias de el código QR no se pueden descargar debido a poco almacenamiento del dispositivo</string>
     <string name="no_camera_permission">Esta aplicación no se puede ejecutar porque no tiene el permiso de la cámara.  Ahora saldras de la aplicación.</string>
@@ -448,7 +414,6 @@
     <string name="server_force_fetch_config">Recuperar Configuración del servidor</string>
     <string name="title_activity_server_settings">Ajustes del Servidor</string>
     <string name="multi_server">Servidor múltiple</string>
-    <string name="enable_nfc">Activar NFC</string>
     <string name="export_settings">Exportar ajustes</string>
     <string name="reset_settings">Restablecer todos los ajustes de la aplicación (¡¡CUIDADO!!)</string>
     <string name="import_settings">Importar ajustes</string>
@@ -553,15 +518,9 @@
     <string name="support">Support</string>
     <!-- Speech -->
     <string name="Speech_not_supported">Discurso no es compatible con este dispositivo</string>
-    <string name="Speech_register">Registrar un comando de voz</string>
-    <string name="Speech_edit">Editar comando de voz</string>
-    <string name="Speech_name">Dar un nombre apropiado a este comando de voz. </string>
     <string name="Speech_exists">Comando de voz ya registrado. </string>
-    <string name="Speech_saved">Nuevo comando de voz guardado. </string>
     <string name="Speech_desc">Haz un nuevo comando de voz. </string>
-    <string name="Speech">Voz</string>
     <string name="Speech_disabled">Comando de voz deshabilitado, por favor ajustar mediante el menu de configuración.</string>
-    <string name="noSwitchSelected_explanation_Speech">Para que comando de voz tenga efecto, debe de estar vinculado a un interruptor</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Interruptores</string>
@@ -706,11 +665,7 @@
     <string name="wifi_edit">Edit wifi access point</string>
     <string name="wifi_name">Give this access point a proper name. </string>
     <string name="wifi_desc">Check the list of paired access point. </string>
-    <string name="wifi_exists">This access point already configured on Domoticz. </string>
-    <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
-    <string name="wifi_saved">Saved a new access point connection. </string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>
     <string name="description_notification_wifi">Show notifications when you connect or disconnect a wifi access point.</string>
     <string name="wifi_connected_to">"Connected to %1$s"</string>

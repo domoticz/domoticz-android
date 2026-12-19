@@ -79,7 +79,6 @@
     <string name="switch_off">Slukker switch</string>
     <string name="switch_night">Turning switch to night light</string>
     <string name="switch_full">Turning switch to full light</string>
-    <string name="switch_connection_removed">Switch connection removed.</string>
     <string name="blind_up">Ruller persienner op</string>
     <string name="blind_down">Ruller persienner ned</string>
     <string name="blind_stop">Stop persienner</string>
@@ -117,23 +116,17 @@
     <string name="action_camera_play">Afspil</string>
     <string name="action_camera_pause">Pause</string>
     <string name="action_qrcode_scan">Scan QR Code</string>
-    <string name="action_bluetooth_show">Show paired devices</string>
     <string name="action_speech">Speech Recognition</string>
     <string name="send">Send</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Beacons are not supported on this device</string>
     <string name="beacon_register">Connect a beacon</string>
-    <string name="beacon_found">New beacon found</string>
     <string name="beacon_edit">Edit beacon</string>
-    <string name="beacon_name">Give this beacon a proper name. </string>
     <string name="beacon_desc">Check the list of paired beacon devices. </string>
     <string name="beacon_exists">Beacon already configured on Domoticz. </string>
     <string name="beacon_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="beacon_saved">Saved a new beacon connection. </string>
-    <string name="action_beacon_show">Add new beacon</string>
     <string name="beacon">Beacon</string>
     <string name="beacon_disabled">Beacon automation disabled, please setup via settings. </string>
-    <string name="noSwitchSelected_explanation_beacon">For a Beacon device to automate something in Domoticz, a switch should be linked to an beacon. </string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Major (optional)</string>
     <string name="beacon_minor">Minor (optional)</string>
@@ -150,15 +143,11 @@
     <string name="bluetooth_edit">Edit bluetooth device</string>
     <string name="bluetooth_name">Give this bluetooth device a proper name. </string>
     <string name="bluetooth_desc">Check the list of paired bluetooth devices. </string>
-    <string name="bluetooth_exists">Bluetooth already configured on Domoticz. </string>
-    <string name="bluetooth_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="bluetooth_saved">Saved a new bluetooth device connection. </string>
     <string name="bluetooth">Bluetooth</string>
     <string name="title_notification_bluetooth">Enable Notifications for Bluetooth</string>
     <string name="description_notification_bluetooth">Show notifications when you connect or disconnect a bluetooth device.</string>
     <string name="bluetooth_event_triggered">"Bluetooth event triggered for %1$s"</string>
     <string name="bluetooth_disabled">Bluetooth automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">For a bluetooth device to automate something in Domoticz, a switch should be linked to an bluetooth</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">Kameraer</string>
@@ -186,15 +175,11 @@
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">Tilføj placering</string>
-    <string name="title_edit_location">Rediger placering</string>
     <string name="longitude">Længdegrad</string>
     <string name="latitude">Breddegrad</string>
     <string name="radius">Radius (meter)</string>
-    <string name="connectedSwitch">Tilsluttet switch</string>
-    <string name="unable_to_get_switches">Kunne ikke få alle switches, prøv igen</string>
     <string name="delete_short">DEL</string>
     <string name="delete">Slet</string>
-    <string name="Location_name">Placerings navn</string>
     <string name="currentLocation">Nuværrende placering</string>
     <string name="manual">Manuelt</string>
     <string name="getLocation">GET</string>
@@ -207,8 +192,6 @@
     <string name="google_play_services_unavailable">Google Play services utilgængelig.</string>
     <string name="location_not_found">Ingen placering fundet.</string>
     <string name="geofence">GeoFencing</string>
-    <string name="title_geofence">Aktivere Geofencing</string>
-    <string name="description_geofence">Aktiver og konfigurer geofences</string>
     <string name="title_geofence_notifications">Aktivere notifikationer</string>
     <string name="description_geofence_notifications">Aktiver notifikationer for udløsende begivenheder</string>
     <string name="geofence_place">Sted: %s</string>
@@ -217,9 +200,6 @@
     <string name="geofence_location_entering_text">Går ind i en af placeringerne</string>
     <string name="geofence_location_leaving_text">Forlader en af placeringerne</string>
     <string name="geofence_error_recreateLocations">På grund af ændringer på Geofencing, skal du genskabe dine placeringer</string>
-    <string name="noSwitchSelected_title">Ingen switch valgt</string>
-    <string name="noSwitchSelected_explanation">For at GeoFencing skal fungere, skal en switch tilsluttes en GeoFence</string>
-    <string name="noSwitchSelected_connectOneNow">Tilslut en nu?</string>
     <string name="geofencing_disabled_no_enabled_fences">GeoFencing deaktiveret da ingen geofences er aktiveret</string>
     <string name="geofence_not_available">Geofence service is not available now</string>
     <string name="geofence_too_many_geofences">App registered too many geofences</string>
@@ -230,14 +210,7 @@
     <string name="title_logs">Logfiler</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">NFC understøttes ikke på denne enhed</string>
-    <string name="nfc_register">Registrere et NFC-Tag</string>
-    <string name="nfc_tag_found">Fundet ny NFC Tag</string>
-    <string name="nfc_tag_edit">Edit NFC Tag</string>
-    <string name="nfc_tag_name">Give denne NFC et brugbart navn. </string>
-    <string name="nfc_exists">NFC Tag allerede registreret. </string>
-    <string name="nfc_saved">Gem et nyt NFC Tag. </string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">For at NFC kan fungere, bør en switch være knyttet til en NFC-Tag</string>
     <!-- Notifications -->
     <string name="priority">Prioritet</string>
     <string name="emergency">Nødsituation</string>
@@ -273,17 +246,10 @@
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">QR kode understøttes ikke på denne enhed</string>
-    <string name="qrcode_register">Registrer en QR-kode </string>
-    <string name="qrcode_found">Nye QR kode fundet</string>
-    <string name="qrcode_edit">Edit QR Code</string>
-    <string name="qrcode_name">Give denne QR kode et brugbart navn. </string>
     <string name="qrcode_desc">Scan a QR Code. </string>
-    <string name="qrcode_exists">QR koden er allerede registreret. </string>
-    <string name="qrcode_saved">Gemte en ny QR kode. </string>
     <string name="qrcode">QR kode</string>
     <string name="qrcode_new_found">Ny QR kode fundet, venligst tilpas via indstillinger.</string>
     <string name="qr_code_disabled">QR kode deaktiveret, venligst tilpas via indstillinger.</string>
-    <string name="noSwitchSelected_explanation_qrcode">For QR kode scanneren kan fungere, bør en switch være knyttet til en QR kode</string>
     <string name="permission_camera_rationale">Adgang til kameraet er nødvendig for registrering</string>
     <string name="low_storage_error">QR kode afhængigheder kan ikke hentes på grund af lav enheds plads</string>
     <string name="no_camera_permission">Dette program kan ikke køre, fordi det ikke har tilladelser til kameraet.  Programmet vil nu afslutte.</string>
@@ -388,7 +354,6 @@
     <string name="server_force_fetch_config">Hent server konfiguration</string>
     <string name="title_activity_server_settings">Serverindstillinger</string>
     <string name="multi_server">Multi Server</string>
-    <string name="enable_nfc">Aktivere NFC</string>
     <string name="export_settings">Eksporter indstillinger</string>
     <string name="reset_settings">Reset all app settings (WARNING!!)</string>
     <string name="import_settings">Importer indstillinger</string>
@@ -493,15 +458,9 @@
     <string name="support">Support</string>
     <!-- Speech -->
     <string name="Speech_not_supported">Speech is not supported on this device</string>
-    <string name="Speech_register">Register a Speech Command</string>
-    <string name="Speech_edit">Edit Speech Command</string>
-    <string name="Speech_name">Give this Speech Command a proper name. </string>
     <string name="Speech_exists">Speech Command already registered. </string>
-    <string name="Speech_saved">Saved a New Speech Command. </string>
     <string name="Speech_desc">Do a new voice command. </string>
-    <string name="Speech">Speech</string>
     <string name="Speech_disabled">Speech Command disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_Speech">For Speech Command to have effect, a switch should be linked</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Switche</string>
@@ -646,11 +605,7 @@
     <string name="wifi_edit">Edit wifi access point</string>
     <string name="wifi_name">Give this access point a proper name. </string>
     <string name="wifi_desc">Check the list of paired access point. </string>
-    <string name="wifi_exists">This access point already configured on Domoticz. </string>
-    <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
-    <string name="wifi_saved">Saved a new access point connection. </string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>
     <string name="description_notification_wifi">Show notifications when you connect or disconnect a wifi access point.</string>
     <string name="wifi_connected_to">"Connected to %1$s"</string>

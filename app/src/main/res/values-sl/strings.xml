@@ -79,7 +79,6 @@
     <string name="switch_off">Izklop stikala</string>
     <string name="switch_night">Turning switch to night light</string>
     <string name="switch_full">Turning switch to full light</string>
-    <string name="switch_connection_removed">Switch connection removed.</string>
     <string name="blind_up">Dvig rolet</string>
     <string name="blind_down">Spust rolet</string>
     <string name="blind_stop">Ustavi rolete</string>
@@ -117,23 +116,17 @@
     <string name="action_camera_play">Predvajaj</string>
     <string name="action_camera_pause">Premor</string>
     <string name="action_qrcode_scan">Skeniraj QR kodo</string>
-    <string name="action_bluetooth_show">Show paired devices</string>
     <string name="action_speech">Prepoznavanje govora</string>
     <string name="send">Send</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Beacons are not supported on this device</string>
     <string name="beacon_register">Connect a beacon</string>
-    <string name="beacon_found">New beacon found</string>
     <string name="beacon_edit">Edit beacon</string>
-    <string name="beacon_name">Give this beacon a proper name. </string>
     <string name="beacon_desc">Check the list of paired beacon devices. </string>
     <string name="beacon_exists">Beacon already configured on Domoticz. </string>
     <string name="beacon_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="beacon_saved">Saved a new beacon connection. </string>
-    <string name="action_beacon_show">Add new beacon</string>
     <string name="beacon">Beacon</string>
     <string name="beacon_disabled">Beacon automation disabled, please setup via settings. </string>
-    <string name="noSwitchSelected_explanation_beacon">For a Beacon device to automate something in Domoticz, a switch should be linked to an beacon. </string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Major (optional)</string>
     <string name="beacon_minor">Minor (optional)</string>
@@ -150,15 +143,11 @@
     <string name="bluetooth_edit">Edit bluetooth device</string>
     <string name="bluetooth_name">Give this bluetooth device a proper name. </string>
     <string name="bluetooth_desc">Check the list of paired bluetooth devices. </string>
-    <string name="bluetooth_exists">Bluetooth already configured on Domoticz. </string>
-    <string name="bluetooth_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="bluetooth_saved">Saved a new bluetooth device connection. </string>
     <string name="bluetooth">Bluetooth</string>
     <string name="title_notification_bluetooth">Enable Notifications for Bluetooth</string>
     <string name="description_notification_bluetooth">Show notifications when you connect or disconnect a bluetooth device.</string>
     <string name="bluetooth_event_triggered">"Bluetooth event triggered for %1$s"</string>
     <string name="bluetooth_disabled">Bluetooth automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">For a bluetooth device to automate something in Domoticz, a switch should be linked to an bluetooth</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">Kamera</string>
@@ -186,15 +175,11 @@
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">Dodaj lokacijo</string>
-    <string name="title_edit_location">Uredi lokacijo</string>
     <string name="longitude">Geog. dolžina</string>
     <string name="latitude">Geog. širina</string>
     <string name="radius">Polmer (m)</string>
-    <string name="connectedSwitch">Povezano stikalo</string>
-    <string name="unable_to_get_switches">Ne morem dobiti vseh stikal, poskusite znova</string>
     <string name="delete_short">DEL</string>
     <string name="delete">Izbriši</string>
-    <string name="Location_name">Ime lokacije</string>
     <string name="currentLocation">Trenutna lokacija</string>
     <string name="manual">Ročno</string>
     <string name="getLocation">Zahtevaj</string>
@@ -207,8 +192,6 @@
     <string name="google_play_services_unavailable">Google Play storitev ni na voljo.</string>
     <string name="location_not_found">Ne najdem lokacije.</string>
     <string name="geofence">GeoFencing</string>
-    <string name="title_geofence">Aktiviraj Zemljepisno ogrado</string>
-    <string name="description_geofence">Aktiviraj in nastavi Zemljepisno ogrado</string>
     <string name="title_geofence_notifications">Omogoči obvestila</string>
     <string name="description_geofence_notifications">Omogoči obvestila za sprožitev dogodkov</string>
     <string name="geofence_place">Mesto: %s</string>
@@ -217,9 +200,6 @@
     <string name="geofence_location_entering_text">Vstop v eno od lokacij</string>
     <string name="geofence_location_leaving_text">Izhod iz ene od lokacij</string>
     <string name="geofence_error_recreateLocations">Zaradi sprememb pri geoinformaciji, ponovno ustvarite svoje lokacije</string>
-    <string name="noSwitchSelected_title">Nobeno stikalo ni bilo izbrano</string>
-    <string name="noSwitchSelected_explanation">Za delovanje GeoFencing mora biti stikalo povezano z GeoFence storitvijo</string>
-    <string name="noSwitchSelected_connectOneNow">Priključiti eno zdaj?</string>
     <string name="geofencing_disabled_no_enabled_fences">GeoFencing onemogočen, saj nobeno GeoFencing ni omogočene</string>
     <string name="geofence_not_available">Geofence strežnik ni na voljo</string>
     <string name="geofence_too_many_geofences">Preveč registracij Geofencing-a</string>
@@ -230,14 +210,7 @@
     <string name="title_logs">Dnevnik</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">NFC ni podprt na tej napravi</string>
-    <string name="nfc_register">Registriraj NFC oznako</string>
-    <string name="nfc_tag_found">NFC oznaka najdena</string>
-    <string name="nfc_tag_edit">Uredi NFC oznako</string>
-    <string name="nfc_tag_name">Poimenuj NFC oznako. </string>
-    <string name="nfc_exists">Oznaka NFC že registrirana. </string>
-    <string name="nfc_saved">Shrani novo NFC oznako. </string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">Za delovanje NFC, mora biti povezano stikalo na NFC oznako</string>
     <!-- Notifications -->
     <string name="priority">Prioritetno</string>
     <string name="emergency">Nujni primeri</string>
@@ -275,17 +248,10 @@
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">QR ni podprt na tej napravi</string>
-    <string name="qrcode_register">Registriraj Qr kodo </string>
-    <string name="qrcode_found">Najdena nova QR koda</string>
-    <string name="qrcode_edit">Uredi QR kodo</string>
-    <string name="qrcode_name">Poimenuj QR kodo. </string>
     <string name="qrcode_desc">Skeniraj QR kodo. </string>
-    <string name="qrcode_exists">QR koda že registrirana. </string>
-    <string name="qrcode_saved">Nova QR koda shranjena. </string>
     <string name="qrcode">Qr koda</string>
     <string name="qrcode_new_found">Zaznana nova QR koda, dodajte jo v nastavitvah.</string>
     <string name="qr_code_disabled">QR koda onemogočena, omogočite v nastavitvah.</string>
-    <string name="noSwitchSelected_explanation_qrcode">Da bi zajem QR kode uspel, mora biti s QR kodo povezano stikalo</string>
     <string name="permission_camera_rationale">Dostop do kamere je potreben za zaznavo</string>
     <string name="low_storage_error">Odvisnosti QR kode ne morejo biti prenesene zaradi pomanjkanja prostora na napravi</string>
     <string name="no_camera_permission">Aplikacija ne more delovati ker nima dostopa do kamere. Izhod iz aplikacije.</string>
@@ -390,7 +356,6 @@
     <string name="server_force_fetch_config">Pridobi nastavitev strežnika</string>
     <string name="title_activity_server_settings">Nastavitve strežnika</string>
     <string name="multi_server">Več strežnikov</string>
-    <string name="enable_nfc">Omogoči NFC</string>
     <string name="export_settings">Izvoz nastavitev</string>
     <string name="reset_settings">Ponastavite vse nastavitve aplikacije (OPOZORILO!)</string>
     <string name="import_settings">Uvoz nastavitev</string>
@@ -495,15 +460,9 @@
     <string name="support">Support</string>
     <!-- Speech -->
     <string name="Speech_not_supported">Govor v tej napravi ni podprt</string>
-    <string name="Speech_register">Regisrirajte govorni ukaz</string>
-    <string name="Speech_edit">Urejanje govornih ukazov</string>
-    <string name="Speech_name">Poimenuj govorni ukaz s primernim imenom.</string>
     <string name="Speech_exists">Govorni ukaz je že registriran. </string>
-    <string name="Speech_saved">Shranite nov govorni ukaz.</string>
     <string name="Speech_desc">Ustvarite nov govorni ukaz.</string>
-    <string name="Speech">Govor</string>
     <string name="Speech_disabled">Govorni ukaz onemogočen, prosim nastavite v nastavitvah.</string>
-    <string name="noSwitchSelected_explanation_Speech">Da bi govorni ukaz imel učinek, mora biti povezan s stikalom</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Stikala</string>
@@ -651,11 +610,7 @@
     <string name="wifi_edit">Edit wifi access point</string>
     <string name="wifi_name">Give this access point a proper name. </string>
     <string name="wifi_desc">Check the list of paired access point. </string>
-    <string name="wifi_exists">This access point already configured on Domoticz. </string>
-    <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
-    <string name="wifi_saved">Saved a new access point connection. </string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>
     <string name="description_notification_wifi">Show notifications when you connect or disconnect a wifi access point.</string>
     <string name="wifi_connected_to">"Connected to %1$s"</string>

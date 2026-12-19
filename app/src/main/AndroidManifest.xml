@@ -357,23 +357,6 @@
                 android:value="nl.hnogames.domoticz.SettingsActivity" />
         </activity>
 
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.GeoSettingsActivity"
-            android:label="@string/title_activity_server_settings"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
-            android:resizeableActivity="true">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.GeoSettingsActivity" />
-        </activity>
-
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.NFCSettingsActivity"
-            android:label="@string/category_nfc"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
-            android:resizeableActivity="true">
-        </activity>
-
         <activity android:exported="true"
             android:launchMode="singleTask"
             android:theme="@style/AppTheme.NfcTag"
@@ -395,52 +378,8 @@
         </activity>
 
         <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.BluetoothSettingsActivity"
-            android:label="@string/category_bluetooth"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.SettingsActivity" />
-        </activity>
-
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.WifiSettingsActivity"
-
-            android:label="@string/category_bluetooth"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.SettingsActivity" />
-        </activity>
-
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.BeaconSettingsActivity"
-
-            android:label="@string/category_bluetooth"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.SettingsActivity" />
-        </activity>
-
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.SpeechSettingsActivity"
-
-            android:label="@string/category_Speech"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
-            android:resizeableActivity="true" />
-
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.QRCodeSettingsActivity"
-
-            android:label="@string/category_QRCode"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
-            android:resizeableActivity="true" />
-
-        <activity android:exported="false"
             android:name="nl.hnogames.domoticz.QRCodeCaptureActivity"
-            android:label="@string/category_QRCode"
-            android:parentActivityName="nl.hnogames.domoticz.QRCodeSettingsActivity" />
+            android:label="@string/category_QRCode" />
 
         <activity android:exported="false"
             android:name="nl.hnogames.domoticz.ServerListSettingsActivity"

@@ -79,7 +79,6 @@
     <string name="switch_off">关闭开关</string>
     <string name="switch_night">Turning switch to night light</string>
     <string name="switch_full">Turning switch to full light</string>
-    <string name="switch_connection_removed">Switch connection removed.</string>
     <string name="blind_up">打开百叶窗</string>
     <string name="blind_down">关闭百叶窗</string>
     <string name="blind_stop">停止百叶窗</string>
@@ -117,23 +116,17 @@
     <string name="action_camera_play">播放</string>
     <string name="action_camera_pause">暂停</string>
     <string name="action_qrcode_scan">扫描二维码</string>
-    <string name="action_bluetooth_show">Show paired devices</string>
     <string name="action_speech">语音识别</string>
     <string name="send">Send</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Beacons are not supported on this device</string>
     <string name="beacon_register">Connect a beacon</string>
-    <string name="beacon_found">New beacon found</string>
     <string name="beacon_edit">Edit beacon</string>
-    <string name="beacon_name">Give this beacon a proper name. </string>
     <string name="beacon_desc">Check the list of paired beacon devices. </string>
     <string name="beacon_exists">Beacon already configured on Domoticz. </string>
     <string name="beacon_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="beacon_saved">Saved a new beacon connection. </string>
-    <string name="action_beacon_show">Add new beacon</string>
     <string name="beacon">Beacon</string>
     <string name="beacon_disabled">Beacon automation disabled, please setup via settings. </string>
-    <string name="noSwitchSelected_explanation_beacon">For a Beacon device to automate something in Domoticz, a switch should be linked to an beacon. </string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Major (optional)</string>
     <string name="beacon_minor">Minor (optional)</string>
@@ -150,15 +143,11 @@
     <string name="bluetooth_edit">Edit bluetooth device</string>
     <string name="bluetooth_name">Give this bluetooth device a proper name. </string>
     <string name="bluetooth_desc">Check the list of paired bluetooth devices. </string>
-    <string name="bluetooth_exists">Bluetooth already configured on Domoticz. </string>
-    <string name="bluetooth_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="bluetooth_saved">Saved a new bluetooth device connection. </string>
     <string name="bluetooth">Bluetooth</string>
     <string name="title_notification_bluetooth">Enable Notifications for Bluetooth</string>
     <string name="description_notification_bluetooth">Show notifications when you connect or disconnect a bluetooth device.</string>
     <string name="bluetooth_event_triggered">"Bluetooth event triggered for %1$s"</string>
     <string name="bluetooth_disabled">Bluetooth automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">For a bluetooth device to automate something in Domoticz, a switch should be linked to an bluetooth</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">摄像头</string>
@@ -186,15 +175,11 @@
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">添加位置</string>
-    <string name="title_edit_location">编辑位置</string>
     <string name="longitude">经度</string>
     <string name="latitude">纬度</string>
     <string name="radius">半径(米)</string>
-    <string name="connectedSwitch">已连接的开关</string>
-    <string name="unable_to_get_switches">无法获得所有开关，请再试一次</string>
     <string name="delete_short">删除</string>
     <string name="delete">删除</string>
-    <string name="Location_name">位置名称</string>
     <string name="currentLocation">当前位置</string>
     <string name="manual">使用手册</string>
     <string name="getLocation">获取</string>
@@ -207,8 +192,6 @@
     <string name="google_play_services_unavailable">GooglePlay服务不可用</string>
     <string name="location_not_found">没有找到位置。</string>
     <string name="geofence">地理围栏</string>
-    <string name="title_geofence">启用地理围栏</string>
-    <string name="description_geofence">启用并配置地里围栏</string>
     <string name="title_geofence_notifications">启用通知</string>
     <string name="description_geofence_notifications">为触发事件启用通知</string>
     <string name="geofence_place">地点︰ %s</string>
@@ -217,9 +200,6 @@
     <string name="geofence_location_entering_text">进入某一地址</string>
     <string name="geofence_location_leaving_text">离开某一地址</string>
     <string name="geofence_error_recreateLocations">由于地理围栏上的更改，请重新创建您的位置</string>
-    <string name="noSwitchSelected_title">没有选择开关</string>
-    <string name="noSwitchSelected_explanation">为使地理围栏生效，必须把地理围栏连接到一个开关上</string>
-    <string name="noSwitchSelected_connectOneNow">现在连接一个吗？</string>
     <string name="geofencing_disabled_no_enabled_fences">没有启用的地理围栏，地理围栏服务已关闭</string>
     <string name="geofence_not_available">地里围栏服务不可用</string>
     <string name="geofence_too_many_geofences">程序中注册了太多的地理围栏</string>
@@ -230,14 +210,7 @@
     <string name="title_logs">日志</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">此设备不支持NFC</string>
-    <string name="nfc_register">注册一个NFC标签</string>
-    <string name="nfc_tag_found">找到新的NFC标签</string>
-    <string name="nfc_tag_edit">编辑NFC标签</string>
-    <string name="nfc_tag_name">给此NFC起一个合适的名字。 </string>
-    <string name="nfc_exists">NFC标签已经注册。 </string>
-    <string name="nfc_saved">新NFC标签已保存。</string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">为使NFC生效，必须把NFC标签连接到一个开关上</string>
     <!-- Notifications -->
     <string name="priority">优先级</string>
     <string name="emergency">紧急情况</string>
@@ -272,17 +245,10 @@
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">此设备不支持二维码</string>
-    <string name="qrcode_register">注册一个二维码</string>
-    <string name="qrcode_found">发现新的二维码</string>
-    <string name="qrcode_edit">编辑二维码</string>
-    <string name="qrcode_name">给此二维码起一个合适的名字。 </string>
     <string name="qrcode_desc">扫描二维码。</string>
-    <string name="qrcode_exists">二维码已经注册。</string>
-    <string name="qrcode_saved">保存新的二维码。</string>
     <string name="qrcode">二维码</string>
     <string name="qrcode_new_found">检测到新的二维码，请通过设置安装。</string>
     <string name="qr_code_disabled">二维码已禁用，请通过设置安装。</string>
-    <string name="noSwitchSelected_explanation_qrcode">为使二维码扫描生效，必须把二维码连接到一个开关上</string>
     <string name="permission_camera_rationale">检测需要相机权限</string>
     <string name="low_storage_error">由于设备存储空间不足，无法下载二维码依赖项</string>
     <string name="no_camera_permission">没有相机权限此程序将不能运行。 应用程序现在将退出。</string>
@@ -387,7 +353,6 @@
     <string name="server_force_fetch_config">获取服务器配置</string>
     <string name="title_activity_server_settings">服务器设置</string>
     <string name="multi_server">多服务器</string>
-    <string name="enable_nfc">启用NFC</string>
     <string name="export_settings">导出设置</string>
     <string name="reset_settings">重置所有应用程序设置(警告!!)</string>
     <string name="import_settings">导入设置</string>
@@ -492,15 +457,9 @@
     <string name="support">Support</string>
     <!-- Speech -->
     <string name="Speech_not_supported">此设备上不支持语音</string>
-    <string name="Speech_register">注册语音指令</string>
-    <string name="Speech_edit">编辑语音指令</string>
-    <string name="Speech_name">给此语音指令起一个合适的名字。 </string>
     <string name="Speech_exists">语音指令已经注册。</string>
-    <string name="Speech_saved">保存新的语音指令。</string>
     <string name="Speech_desc">做一个新的语音指令。</string>
-    <string name="Speech">语音</string>
     <string name="Speech_disabled">语音指令已禁用，请通过设置开启。</string>
-    <string name="noSwitchSelected_explanation_Speech">为使语音指令生效，必须把语音指令连接到一个开关上</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">开关</string>
@@ -645,11 +604,7 @@
     <string name="wifi_edit">Edit wifi access point</string>
     <string name="wifi_name">Give this access point a proper name. </string>
     <string name="wifi_desc">Check the list of paired access point. </string>
-    <string name="wifi_exists">This access point already configured on Domoticz. </string>
-    <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
-    <string name="wifi_saved">Saved a new access point connection. </string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>
     <string name="description_notification_wifi">Show notifications when you connect or disconnect a wifi access point.</string>
     <string name="wifi_connected_to">"Connected to %1$s"</string>

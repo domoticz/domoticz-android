@@ -79,7 +79,6 @@
     <string name="switch_off">Kytkin pois päältä</string>
     <string name="switch_night">Turning switch to night light</string>
     <string name="switch_full">Turning switch to full light</string>
-    <string name="switch_connection_removed">Switch connection removed.</string>
     <string name="blind_up">Kaihdin ylös</string>
     <string name="blind_down">Kaihdin alas</string>
     <string name="blind_stop">Pysäytä kaihdin</string>
@@ -117,23 +116,17 @@
     <string name="action_camera_play">Toista</string>
     <string name="action_camera_pause">Tauko</string>
     <string name="action_qrcode_scan">Lue QR-koodi</string>
-    <string name="action_bluetooth_show">Show paired devices</string>
     <string name="action_speech">Puheentunnistus</string>
     <string name="send">Send</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Beacons are not supported on this device</string>
     <string name="beacon_register">Connect a beacon</string>
-    <string name="beacon_found">New beacon found</string>
     <string name="beacon_edit">Edit beacon</string>
-    <string name="beacon_name">Give this beacon a proper name. </string>
     <string name="beacon_desc">Check the list of paired beacon devices. </string>
     <string name="beacon_exists">Beacon already configured on Domoticz. </string>
     <string name="beacon_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="beacon_saved">Saved a new beacon connection. </string>
-    <string name="action_beacon_show">Add new beacon</string>
     <string name="beacon">Beacon</string>
     <string name="beacon_disabled">Beacon automation disabled, please setup via settings. </string>
-    <string name="noSwitchSelected_explanation_beacon">For a Beacon device to automate something in Domoticz, a switch should be linked to an beacon. </string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Major (optional)</string>
     <string name="beacon_minor">Minor (optional)</string>
@@ -150,15 +143,11 @@
     <string name="bluetooth_edit">Edit bluetooth device</string>
     <string name="bluetooth_name">Give this bluetooth device a proper name. </string>
     <string name="bluetooth_desc">Check the list of paired bluetooth devices. </string>
-    <string name="bluetooth_exists">Bluetooth already configured on Domoticz. </string>
-    <string name="bluetooth_turned_off">Bluetooth needs to be turned on in your device settings. </string>
-    <string name="bluetooth_saved">Saved a new bluetooth device connection. </string>
     <string name="bluetooth">Bluetooth</string>
     <string name="title_notification_bluetooth">Enable Notifications for Bluetooth</string>
     <string name="description_notification_bluetooth">Show notifications when you connect or disconnect a bluetooth device.</string>
     <string name="bluetooth_event_triggered">"Bluetooth event triggered for %1$s"</string>
     <string name="bluetooth_disabled">Bluetooth automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">For a bluetooth device to automate something in Domoticz, a switch should be linked to an bluetooth</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">Kamerat</string>
@@ -213,15 +202,11 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">Lisää sijainti</string>
-    <string name="title_edit_location">Muokkaa sijaintia</string>
     <string name="longitude">Pituuspiiri</string>
     <string name="latitude">Leveyspiiri</string>
     <string name="radius">Säde (m)</string>
-    <string name="connectedSwitch">Yhdistetty kytkin</string>
-    <string name="unable_to_get_switches">Kaikkien kytkimien hakeminen epäonnistui, yritä uudelleen</string>
     <string name="delete_short">POIS</string>
     <string name="delete">Poista</string>
-    <string name="Location_name">Sijainnin nimi</string>
     <string name="currentLocation">Nykyinen sijainti</string>
     <string name="manual">Manuaali</string>
     <string name="getLocation">HAE</string>
@@ -234,8 +219,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="google_play_services_unavailable">Google Play-Palvelut ei käytettävissä.</string>
     <string name="location_not_found">Sijaintia ei löytynyt.</string>
     <string name="geofence">Geo-aidat</string>
-    <string name="title_geofence">Kytke Geo-aidat päälle</string>
-    <string name="description_geofence">Ota käyttöön ja määritä geo-aidat</string>
     <string name="title_geofence_notifications">Kytke ilmoitukset päälle</string>
     <string name="description_geofence_notifications">Kytke tapahtumailmoitukset päälle</string>
     <string name="geofence_place">Paikka: %s</string>
@@ -244,9 +227,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="geofence_location_entering_text">Saavutaan määritettyyn sijaintiin</string>
     <string name="geofence_location_leaving_text">Poistutaan määritetystä sijainnista</string>
     <string name="geofence_error_recreateLocations">Geo-aitoihin on tehty muutoksia, määritä sijainnit uudelleen</string>
-    <string name="noSwitchSelected_title">Kytkintä ei valittu</string>
-    <string name="noSwitchSelected_explanation">Toimiakseen Geo-aita on liitettävä kytkimeen</string>
-    <string name="noSwitchSelected_connectOneNow">Yhdistä nyt?</string>
     <string name="geofencing_disabled_no_enabled_fences">Geo-aidat on poistettu käytöstä, koska yksikään geo-aita ei ole käytössä</string>
     <string name="geofence_not_available">Geoaita-palvelu ei ole saatavilla</string>
     <string name="geofence_too_many_geofences">Sovellus on rekisteröinyt liian monta geoaitaa</string>
@@ -257,14 +237,7 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="title_logs">Lokit</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">Tämä laite ei tue NFC:tä</string>
-    <string name="nfc_register">Määritä NFC-tagi</string>
-    <string name="nfc_tag_found">Uusi NFC-tagi löydetty</string>
-    <string name="nfc_tag_edit">Muokkaa NFC-tagia</string>
-    <string name="nfc_tag_name">Anna NFC-tagille selkeä nimi. </string>
-    <string name="nfc_exists">NFC-tagi on jo määritetty. </string>
-    <string name="nfc_saved">Uusi NFC-tagi tallennettu. </string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">Toimiakseen NFC-tagi on liitettävä kytkimeen</string>
     <!-- Notifications -->
     <string name="priority">Prioriteetti</string>
     <string name="emergency">Hätätila</string>
@@ -300,17 +273,10 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">Tämä laite ei tue QR-koodia</string>
-    <string name="qrcode_register">Määritä QR-koodi </string>
-    <string name="qrcode_found">Uusi QR-koodi löydetty</string>
-    <string name="qrcode_edit">Muokkaa QR-koodia</string>
-    <string name="qrcode_name">Anna QR-koodille selkeä nimi. </string>
     <string name="qrcode_desc">Lue QR-koodi. </string>
-    <string name="qrcode_exists">QR-koodi on jo määritetty. </string>
-    <string name="qrcode_saved">Uusi QR-koodi tallennettu. </string>
     <string name="qrcode">QR-koodi</string>
     <string name="qrcode_new_found">Uusi QR-koodi tunnistettu, määritä asetukset.</string>
     <string name="qr_code_disabled">QR-koodi poistettu käytöstä, määritä asetukset.</string>
-    <string name="noSwitchSelected_explanation_qrcode">Toimiakseen QR-koodi on liitettävä kytkimeen</string>
     <string name="permission_camera_rationale">Tunnistaminen vaatii käyttöoikeuden kameraan</string>
     <string name="low_storage_error">QR-koodien riippuvuuksia ei voitu ladata, koska tallennustila on vähissä</string>
     <string name="no_camera_permission">Sovellus ei voi käynnistyä, koska sillä ei ole käyttöoikeutta kameraan. Sovellus pysäytetään.</string>
@@ -415,7 +381,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="server_force_fetch_config">Nouda palvelinasetukset</string>
     <string name="title_activity_server_settings">Palvelimen asetukset</string>
     <string name="multi_server">Monipalvelintuki</string>
-    <string name="enable_nfc">Ota NFC käyttöön</string>
     <string name="export_settings">Vie asetukset</string>
     <string name="reset_settings">Palauta sovelluksen oletusasetukset (VAROITUS!)</string>
     <string name="import_settings">Tuo asetukset</string>
@@ -520,15 +485,9 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="support">Support</string>
     <!-- Speech -->
     <string name="Speech_not_supported">Tämä laite ei tue puheentunnistusta</string>
-    <string name="Speech_register">Määritä puhekomento</string>
-    <string name="Speech_edit">Muokka puhekomentoa</string>
-    <string name="Speech_name">Anna puhekomennolle selkeä nimi. </string>
     <string name="Speech_exists">Puhekomento on jo määritetty. </string>
-    <string name="Speech_saved">Uusi puhekomento tallennettu. </string>
     <string name="Speech_desc">Luo uusi puhekomento. </string>
-    <string name="Speech">Puhe</string>
     <string name="Speech_disabled">Puhekomento poistettu käytöstä, määritä asetukset.</string>
-    <string name="noSwitchSelected_explanation_Speech">Toimiakseen puhekomento täytyy yhdistää kytkimeen</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Kytkimet</string>
@@ -673,11 +632,7 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="wifi_edit">Edit wifi access point</string>
     <string name="wifi_name">Give this access point a proper name. </string>
     <string name="wifi_desc">Check the list of paired access point. </string>
-    <string name="wifi_exists">This access point already configured on Domoticz. </string>
-    <string name="wifi_turned_off">Wifi needs to be turned on in your device settings. </string>
-    <string name="wifi_saved">Saved a new access point connection. </string>
     <string name="wifi_disabled">Wifi automation disabled, please setup via settings.</string>
-    <string name="noSwitchSelected_explanation_wifi">For an access point to automate something in Domoticz, a switch should be linked to an access point.</string>
     <string name="title_notification_wifi">Enable Notifications</string>
     <string name="description_notification_wifi">Show notifications when you connect or disconnect a wifi access point.</string>
     <string name="wifi_connected_to">"Connected to %1$s"</string>

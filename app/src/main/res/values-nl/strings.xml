@@ -79,7 +79,6 @@
     <string name="switch_off">Zet schakelaar uit</string>
     <string name="switch_night">Verander schakelaar naar nachtverlichting</string>
     <string name="switch_full">Verander schakelaar naar vol aan</string>
-    <string name="switch_connection_removed">Apparaat verbinding verwijderd.</string>
     <string name="blind_up">Draai rolluik omhoog</string>
     <string name="blind_down">Draai rolluik naar beneden</string>
     <string name="blind_stop">Stop rolluik</string>
@@ -177,23 +176,17 @@
     <string name="action_camera_play">Afspelen</string>
     <string name="action_camera_pause">Pauze</string>
     <string name="action_qrcode_scan">QR Code scannen</string>
-    <string name="action_bluetooth_show">Toon gekoppelde apparaten</string>
     <string name="action_speech">Spraakherkenning</string>
     <string name="send">Verstuur</string>
     <!-- Beacon -->
     <string name="beacon_not_supported">Beacons worden niet ondersteund op dit apparaat</string>
     <string name="beacon_register">Verbinding maken met een beacon</string>
-    <string name="beacon_found">Nieuwe beacon gevonden</string>
     <string name="beacon_edit">Beacon aanpassen</string>
-    <string name="beacon_name">Geef deze beacon een juiste naam</string>
     <string name="beacon_desc">Controleer de lijst van gekoppelde beacons. </string>
     <string name="beacon_exists">Deze beacon is al geconfigureerd op Domoticz. </string>
     <string name="beacon_turned_off">Bluetooth moet worden ingeschakeld in uw telefoon instellingen. </string>
-    <string name="beacon_saved">Er is een nieuwe beacon opgeslagen</string>
-    <string name="action_beacon_show">Voeg nieuwe beacon toe</string>
     <string name="beacon">Beacon</string>
     <string name="beacon_disabled">Beacon automatisering uitgeschakeld, controleer uw instellingen.</string>
-    <string name="noSwitchSelected_explanation_beacon">Er moet eerst een schakelaar worden gekoppeld aan deze beacon</string>
     <string name="beacon_UUID">UUID</string>
     <string name="beacon_major">Major (optioneel)</string>
     <string name="beacon_minor">Minor (optioneel)</string>
@@ -210,15 +203,11 @@
     <string name="bluetooth_edit">Bewerk bluetooth apparaat</string>
     <string name="bluetooth_name">Geef dit bluetooth apparaat een juiste naam. </string>
     <string name="bluetooth_desc">Controleer de lijst van gekoppelde bluetooth apparaten. </string>
-    <string name="bluetooth_exists">Dit bluetooth apparaat is al geconfigureerd op Domoticz. </string>
-    <string name="bluetooth_turned_off">Bluetooth moet worden ingeschakeld in uw telefoon instellingen. </string>
-    <string name="bluetooth_saved">Een nieuw bluetooth apparaat opgeslagen. </string>
     <string name="bluetooth">Bluetooth</string>
     <string name="title_notification_bluetooth">Meldingen voor Bluetooth inschakelen</string>
     <string name="description_notification_bluetooth">Toon meldingen wanneer je een bluetooth apparaat verbindt of verbreekt.</string>
     <string name="bluetooth_event_triggered">"Bluetooth event ontvangen voor %1$s"</string>
     <string name="bluetooth_disabled">Bluetooth automatisering uitgeschakeld, controleer uw instellingen.</string>
-    <string name="noSwitchSelected_explanation_bluetooth">Er moet eerst een schakelaar worden gekoppeld aan dit bluetooth apparaat</string>
     <!-- Cameras -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_cameras">Camera\'s</string>
@@ -246,15 +235,11 @@
     <!-- Locations -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_add_location">Locatie toevoegen</string>
-    <string name="title_edit_location">Locatie bewerken</string>
     <string name="longitude">Lengtegraad</string>
     <string name="latitude">Breedtegraad</string>
     <string name="radius">Straal (meter)</string>
-    <string name="connectedSwitch">Verbonden schakelaar</string>
-    <string name="unable_to_get_switches">Kan niet alle schakelaars ophalen, probeer opnieuw</string>
     <string name="delete_short">DEL</string>
     <string name="delete">Verwijderen</string>
-    <string name="Location_name">Locatienaam</string>
     <string name="currentLocation">Huidige locatie</string>
     <string name="manual">Handmatig</string>
     <string name="getLocation">LAAD</string>
@@ -267,8 +252,6 @@
     <string name="google_play_services_unavailable">Google Play diensten niet beschikbaar.</string>
     <string name="location_not_found">Geen locatie gevonden.</string>
     <string name="geofence">Geofencing</string>
-    <string name="title_geofence">Geofencing inschakelen</string>
-    <string name="description_geofence">Inschakelen en Geofences configureren</string>
     <string name="title_geofence_notifications">Meldingen inschakelen</string>
     <string name="description_geofence_notifications">Meldingen inschakelen voor gebeurtenissen rondom de locaties</string>
     <string name="geofence_place">Plaats: %s</string>
@@ -277,9 +260,6 @@
     <string name="geofence_location_entering_text">Betreedt een van de locaties</string>
     <string name="geofence_location_leaving_text">Verlaat een van de locaties</string>
     <string name="geofence_error_recreateLocations">Gelieve uw locaties opnieuw aanmaken wegens veranderingen aan Geofencing</string>
-    <string name="noSwitchSelected_title">Geen schakelaar geselecteerd</string>
-    <string name="noSwitchSelected_explanation">Om Geofencing te laten werken, moet een switch gekoppeld worden aan een locatie.</string>
-    <string name="noSwitchSelected_connectOneNow">Meteen een koppelen?</string>
     <string name="geofencing_disabled_no_enabled_fences">Geofencing uitgeschakeld omdat er geen locaties zijn ingeschakeld</string>
     <string name="geofence_not_available">Geofencing service is nu niet beschikbaar</string>
     <string name="geofence_too_many_geofences">Teveel locaties geregistreerd</string>
@@ -290,14 +270,7 @@
     <string name="title_logs">Logboeken</string>
     <!-- Nfc -->
     <string name="nfc_not_supported">NFC wordt niet ondersteund op dit apparaat</string>
-    <string name="nfc_register">Registreer een NFC Tag</string>
-    <string name="nfc_tag_found">Nieuwe NFC Tag gevonden</string>
-    <string name="nfc_tag_edit">NFC Tag bewerken</string>
-    <string name="nfc_tag_name">Geef deze NFC Tag een eigen naam. </string>
-    <string name="nfc_exists">NFC tag is al geregistreerd. </string>
-    <string name="nfc_saved">Een nieuwe NFC Tag opgeslagen. </string>
     <string name="nfc">NFC</string>
-    <string name="noSwitchSelected_explanation_nfc">NFC werkt pas wanneer een schakelaar aan de Tag gekoppeld wordt</string>
     <!-- Notifications -->
     <string name="priority">Prioriteit</string>
     <string name="emergency">Noodgeval</string>
@@ -333,17 +306,10 @@
     </plurals>
     <!-- Qrcode -->
     <string name="qrcode_not_supported">De QR-Code scanner wordt niet ondersteund op dit apparaat.</string>
-    <string name="qrcode_register">Registreren van een QR-Code </string>
-    <string name="qrcode_found">Nieuwe QR-Code gevonden</string>
-    <string name="qrcode_edit">QR-Code bewerken</string>
-    <string name="qrcode_name">Geef deze QR-Code een naam. </string>
     <string name="qrcode_desc">Scan een QR-Code. </string>
-    <string name="qrcode_exists">Deze QR-Code is al geregistreerd. </string>
-    <string name="qrcode_saved">Nieuwe QR-Code opgeslagen. </string>
     <string name="qrcode">QR-Code</string>
     <string name="qrcode_new_found">Nieuwe QR-Code gedetecteerd! Stel deze in via het instellingen menu.</string>
     <string name="qr_code_disabled">QR-Code functionaliteit uitgeschakeld. Activeer deze functie via het instellingen menu.</string>
-    <string name="noSwitchSelected_explanation_qrcode">Om QR-Codes te laten werken, moet er een schakelaar worden gekoppeld aan een code.</string>
     <string name="permission_camera_rationale">Er is toegang nodig tot de camera om te kunnen scannen!</string>
     <string name="low_storage_error">Hulpbronnen voor de QR-Code functionaliteit kunnen niet worden gedownload wegens te weinig opslag capaciteit.</string>
     <string name="no_camera_permission">Deze toepassing kan niet worden uitgevoerd omdat het niet over de machtiging van de camera beschikt. De toepassing wordt nu afgesloten.</string>
@@ -448,7 +414,6 @@
     <string name="server_force_fetch_config">Serverconfiguratie ophalen</string>
     <string name="title_activity_server_settings">Server instellingen</string>
     <string name="multi_server">Meerdere servers</string>
-    <string name="enable_nfc">NFC Inschakelen</string>
     <string name="export_settings">Exporteer instellingen</string>
     <string name="reset_settings">Reset alle app instellingen (LET OP!)</string>
     <string name="import_settings">Importeer instellingen</string>
@@ -554,15 +519,9 @@
     <string name="support">Ondersteuning</string>
     <!-- Speech -->
     <string name="Speech_not_supported">Spraakherkenning wordt niet ondersteund op dit apparaat</string>
-    <string name="Speech_register">Registreer een spraak opdracht</string>
-    <string name="Speech_edit">Spraak opdracht bewerken</string>
-    <string name="Speech_name">Geef deze opdracht een naam. </string>
     <string name="Speech_exists">Spraak opdracht is al geregistreerd. </string>
-    <string name="Speech_saved">Spraak opdracht opgeslagen. </string>
     <string name="Speech_desc">Geef een spraakopdracht. </string>
-    <string name="Speech">Spraak</string>
     <string name="Speech_disabled">Spraak opdrachten uitgeschakeld, inschakelen via de systeem instellingen.</string>
-    <string name="noSwitchSelected_explanation_Speech">Een spraak opdracht moet gekoppeld worden aan een schakelaar</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Schakelaar weergave</string>
@@ -707,11 +666,7 @@
     <string name="wifi_edit">Wifi access point verbinding aanpassen</string>
     <string name="wifi_name">Geef deze Wifi Access Point een naam. </string>
     <string name="wifi_desc">Controleer de lijst van gekoppelde wifi access points. </string>
-    <string name="wifi_exists">Deze wifi access point is al geconfigureerd op Domoticz. </string>
-    <string name="wifi_turned_off">Wifi moet worden ingeschakeld in uw telefoon instellingen. </string>
-    <string name="wifi_saved">Er is een nieuwe wifi access point opgeslagen</string>
     <string name="wifi_disabled">Wifi automatisering uitgeschakeld, controleer uw instellingen.</string>
-    <string name="noSwitchSelected_explanation_wifi">Er moet eerst een schakelaar worden gekoppeld aan deze wifi access point.</string>
     <string name="title_notification_wifi">Notificaties activeren</string>
     <string name="description_notification_wifi">Toon een melding wanneer u een verbinding maakt of een verbinding verliest met een wifi access point.</string>
     <string name="wifi_connected_to">"Verbonden met %1$s"</string>
