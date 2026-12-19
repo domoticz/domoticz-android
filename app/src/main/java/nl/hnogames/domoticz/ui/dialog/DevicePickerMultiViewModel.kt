@@ -24,7 +24,7 @@ class DevicePickerMultiViewModel(app: Application, private val saved: SavedState
     /** Sets the start selection and starts the first load; only the first call does anything. */
     fun start(stored: Collection<String>) {
         if (_state.value != null) return
-        val selected = saved.get<ArrayList<String>>(KEY_SELECTED) ?: stored
+        val selected = savedSelection(saved.get<Any>(KEY_SELECTED)) ?: stored
         _state.value = DevicePickerMultiState.start(selected)
         load()
     }
@@ -72,6 +72,10 @@ class DevicePickerMultiViewModel(app: Application, private val saved: SavedState
     }
 
     private companion object {
-        const val KEY_SELECTED = "selected"
+        /** Not "selected": the fragment arguments use that key (as a String[]) and seed this handle. */
+        const val KEY_SELECTED = "picker_selected"
     }
 }
+
+/** The selection kept in the saved state, or null when there is none or it is not a list (then the stored one is used). */
+internal fun savedSelection(value: Any?): List<String>? = (value as? List<*>)?.filterIsInstance<String>()
