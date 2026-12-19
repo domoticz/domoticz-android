@@ -22,7 +22,7 @@ interface TriggerKindHost {
     fun requestMaster(kind: TriggerKind, on: Boolean)
     fun requestPermission(kind: TriggerKind)
 
-    /** Whether "notify when it runs" is on for [kind]; only asked for kinds that have it (Wi-Fi). */
+    /** Whether "notify when it runs" is on for [kind]; only asked for kinds that have it (Wi-Fi, Bluetooth). */
     fun isNotifyOn(kind: TriggerKind): Boolean
 
     fun setNotify(kind: TriggerKind, on: Boolean)
@@ -31,7 +31,7 @@ interface TriggerKindHost {
 /**
  * Settings of one kind: its master switch, the state of the permission it needs (with Fix), and a short help. Shown by the
  * hub in its child fragment manager; the hub owns the logic ([TriggerKindHost]) and calls [refresh] when something changed.
- * The "notify when it runs" row is shown for the kinds that have one ([hasNotify]): Wi-Fi.
+ * The "notify when it runs" row is shown for the kinds that have one ([hasNotify]): Wi-Fi and Bluetooth.
  */
 class TriggerKindSheet : BottomSheetDialogFragment() {
     private val kind: TriggerKind
@@ -69,6 +69,12 @@ class TriggerKindSheet : BottomSheetDialogFragment() {
 
         val notifyRow = view.findViewById<View>(R.id.kind_notify_row)
         notifyRow.visibility = if (hasNotify(kind)) View.VISIBLE else View.GONE
+        view.findViewById<TextView>(R.id.kind_notify_title).setText(
+            if (kind == TriggerKind.BLUETOOTH) R.string.title_notification_bluetooth else R.string.title_notification_wifi
+        )
+        view.findViewById<TextView>(R.id.kind_notify_text).setText(
+            if (kind == TriggerKind.BLUETOOTH) R.string.description_notification_bluetooth else R.string.description_notification_wifi
+        )
         view.findViewById<MaterialSwitch>(R.id.kind_notify).apply {
             setOnCheckedChangeListener(null)
             isChecked = host()?.isNotifyOn(kind) == true
@@ -91,7 +97,7 @@ class TriggerKindSheet : BottomSheetDialogFragment() {
         private const val ARG_KIND = "kind"
 
         /** The kinds that can notify when a trigger runs. */
-        fun hasNotify(kind: TriggerKind): Boolean = kind == TriggerKind.WIFI
+        fun hasNotify(kind: TriggerKind): Boolean = kind == TriggerKind.WIFI || kind == TriggerKind.BLUETOOTH
 
         const val TAG = "trigger_kind_sheet"
 

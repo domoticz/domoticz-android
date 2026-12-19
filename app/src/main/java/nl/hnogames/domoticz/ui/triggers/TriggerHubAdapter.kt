@@ -88,7 +88,7 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             val c = itemView.context
             val d = item.row.draft
             icon.setImageResource(TriggerKindUi.icon(item.kind))
-            title.text = d.name.ifBlank { TriggerTexts.kindName(c, item.kind) }
+            title.text = TriggerKindUi.shownName(item.kind, d.name).ifBlank { TriggerTexts.kindName(c, item.kind) }
             device.text = TriggerTexts.deviceLine(c, item.device)
             val primary = MaterialColors.getColor(device, androidx.appcompat.R.attr.colorPrimary)
             val subtle = MaterialColors.getColor(device, com.google.android.material.R.attr.colorOnSurfaceVariant)

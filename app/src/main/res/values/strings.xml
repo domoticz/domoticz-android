@@ -1404,4 +1404,15 @@
     <string name="trigger_add_wifi_location">Android only shows network names to apps that have location access. Allow location to see the network you are on and the ones nearby, or enter a name.</string>
     <string name="trigger_add_wifi_location_button">Allow location</string>
     <string name="trigger_add_wifi_row_added">%1$s · Already added</string>
+    <string name="trigger_kind_help_bluetooth">A Bluetooth trigger runs when the phone connects to its device and again when it disconnects. This works in the background, also when the app is closed.</string>
+    <string name="trigger_empty_bluetooth">Connect a headset or car kit to switch a light or start a scene. Add a trigger to begin.</string>
+    <string name="trigger_add_bt_title">Choose a device</string>
+    <string name="trigger_add_bt_text">Pick a paired Bluetooth device. The trigger runs when the phone connects to it and again when it disconnects.</string>
+    <string name="trigger_add_bt_none">No paired devices. Pair the device in the Bluetooth settings first, then come back.</string>
+    <string name="trigger_add_bt_permission">Android only shows paired devices to apps that may use nearby devices. Allow it to see the list.</string>
+    <string name="trigger_add_bt_permission_button">Allow nearby devices</string>
+    <string name="trigger_add_bt_off">Bluetooth is turned off. Turn it on to see the paired devices.</string>
+    <string name="trigger_add_bt_on_button">Turn on Bluetooth</string>
+    <string name="trigger_add_bt_settings_button">Open Bluetooth settings</string>
+    <string name="trigger_add_bt_row_added">%1$s · Already added</string>
 </resources>

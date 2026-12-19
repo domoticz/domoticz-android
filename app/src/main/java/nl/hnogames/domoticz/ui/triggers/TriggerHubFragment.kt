@@ -195,8 +195,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                 nfcHardwareOn = NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true,
                 bluetoothOn = BluetoothAdapter.getDefaultAdapter()?.isEnabled == true,
                 locationServicesOn = LocationManagerCompat.isLocationEnabled(location),
-                // only Wi-Fi has a "notify when it runs" option
-                notificationsWanted = master.isOn(TriggerKind.WIFI) && notifyOn(TriggerKind.WIFI),
+                // Wi-Fi and Bluetooth have a "notify when it runs" option
+                notificationsWanted = listOf(TriggerKind.WIFI, TriggerKind.BLUETOOTH).any { master.isOn(it) && notifyOn(it) },
                 notificationsDenied = !PermissionGate.isUsable(ctx, Feature.NOTIFICATIONS),
             )
         )
@@ -309,14 +309,23 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     override fun isNotifyOn(kind: TriggerKind): Boolean = notifyOn(kind)
 
     override fun setNotify(kind: TriggerKind, on: Boolean) {
-        if (kind == TriggerKind.WIFI) {
-            SharedPrefUtil(requireContext()).setWifiNotificationsEnabled(on)
-            if (on) master.requestPermission(Feature.NOTIFICATIONS)
+        val prefs = SharedPrefUtil(requireContext())
+        when (kind) {
+            TriggerKind.WIFI -> prefs.setWifiNotificationsEnabled(on)
+            TriggerKind.BLUETOOTH -> prefs.setBluetoothNotificationsEnabled(on)
+            else -> return
         }
+        if (on) master.requestPermission(Feature.NOTIFICATIONS)
         reload()
     }
 
-    private fun notifyOn(kind: TriggerKind): Boolean = kind == TriggerKind.WIFI && SharedPrefUtil(requireContext()).isWifiNotificationsEnabled
+    private fun notifyOn(kind: TriggerKind): Boolean = SharedPrefUtil(requireContext()).let {
+        when (kind) {
+            TriggerKind.WIFI -> it.isWifiNotificationsEnabled
+            TriggerKind.BLUETOOTH -> it.isBluetoothNotificationsEnabled
+            else -> false
+        }
+    }
 
     // ---- edits -------------------------------------------------------------------------------------------------
 

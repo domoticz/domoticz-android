@@ -96,6 +96,16 @@ class AddTriggerFlowTest {
         assertEquals(skipped, AddTriggerState.fromMap(skipped.toMap()))
     }
 
+    @Test fun capturedLabelSurvivesTheMapAndIsDroppedWithTheKind() {
+        val s = f.capture(f.chooseKind(f.start(), TriggerKind.BLUETOOTH), "AA:BB:CC:DD:EE:FF", "Car")
+        assertEquals("Car", s.capturedLabel)
+        assertEquals(s, AddTriggerState.fromMap(s.toMap()))
+        val other = f.chooseKind(s, TriggerKind.WIFI)
+        assertNull(other.captured)
+        assertNull(other.capturedLabel)
+        assertNull(f.capture(s, "11:22:33:44:55:66").capturedLabel)
+    }
+
     @Test fun badMapStartsOver() {
         assertEquals(f.start(), AddTriggerState.fromMap(null))
         assertEquals(f.start(), AddTriggerState.fromMap(mapOf("step" to "ACTION")))

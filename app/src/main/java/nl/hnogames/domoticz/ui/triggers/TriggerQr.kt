@@ -13,7 +13,7 @@ object TriggerQr {
     }
 
     /** The invisible direction marks (including the Arabic letter mark U+061C), embeddings, overrides and isolates: a code can use them to make its text read differently from what it is. */
-    private fun isBidiFormat(c: Char): Boolean =
+    internal fun isBidiFormat(c: Char): Boolean =
         c == '\u061C' || c == '\u200E' || c == '\u200F' || c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069'
 
 }

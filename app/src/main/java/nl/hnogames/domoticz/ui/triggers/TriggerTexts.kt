@@ -9,6 +9,10 @@ import nl.hnogames.domoticz.triggers.TriggerOutcome
 
 /** Icon and name of each kind. */
 object TriggerKindUi {
+    /** The name of an entry as shown: a Bluetooth name may come from the device (see [TriggerAddBluetooth.displayText]), the others are the user's own. */
+    fun shownName(kind: TriggerKind, name: String): String =
+        if (kind == TriggerKind.BLUETOOTH) TriggerAddBluetooth.displayText(name).orEmpty() else name
+
     @DrawableRes
     fun icon(kind: TriggerKind): Int = when (kind) {
         TriggerKind.NFC -> R.drawable.nfc_24px
@@ -37,6 +41,7 @@ object TriggerKindUi {
         TriggerKind.NFC -> R.string.trigger_kind_help_nfc
         TriggerKind.QR -> R.string.trigger_kind_help_qr
         TriggerKind.WIFI -> R.string.trigger_kind_help_wifi
+        TriggerKind.BLUETOOTH -> R.string.trigger_kind_help_bluetooth
         // the other kinds are not wired in the hub yet; they get their own text when they are
         else -> R.string.trigger_empty_text
     }
@@ -47,6 +52,7 @@ object TriggerKindUi {
         TriggerKind.NFC -> R.string.trigger_empty_nfc
         TriggerKind.QR -> R.string.trigger_empty_qr
         TriggerKind.WIFI -> R.string.trigger_empty_wifi
+        TriggerKind.BLUETOOTH -> R.string.trigger_empty_bluetooth
         else -> R.string.trigger_empty_text
     }
 }

@@ -72,7 +72,7 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
         }
         val d = row.draft
         val ctx = requireContext()
-        view.findViewById<TextView>(R.id.detail_title).text = d.name.ifBlank { TriggerTexts.kindName(ctx, kind) }
+        view.findViewById<TextView>(R.id.detail_title).text = TriggerKindUi.shownName(kind, d.name).ifBlank { TriggerTexts.kindName(ctx, kind) }
         val source = if (kind == TriggerKind.QR) TriggerQr.text(d.detail) else d.detail
         view.findViewById<TextView>(R.id.detail_source).apply {
             text = source

@@ -14,6 +14,7 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.BluetoothInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
+import nl.hnogames.domoticz.triggers.BluetoothMatch;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerKind;
@@ -55,16 +56,9 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
             return;
 
         BluetoothDevice bluetoothDevice = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-        BluetoothInfo connectedDevice = null;
-        for (BluetoothInfo b : connectedDevices) {
-            if (bluetoothDevice == null)
-                break;
-            String devName = bluetoothDevice.getName();
-            String devAddress = bluetoothDevice.getAddress();
-            if ((b.getName() != null && (b.getName().equals(devName) || b.getName().equals(devAddress)))
-                    || (b.getId() != null && (b.getId().equals(devName) || b.getId().equals(devAddress))))
-                connectedDevice = b;
-        }
+        // Matched by address; an old entry that has only a device name still matches by name (see BluetoothMatch)
+        BluetoothInfo connectedDevice = bluetoothDevice == null ? null
+                : BluetoothMatch.find(connectedDevices, bluetoothDevice.getAddress(), bluetoothDevice.getName());
 
         if (connectedDevice != null && connectedDevice.isEnabled()) {
             //Toast.makeText(context, context.getString(R.string.bluetooth) + " " + connectedDevice.getName(), Toast.LENGTH_SHORT).show();

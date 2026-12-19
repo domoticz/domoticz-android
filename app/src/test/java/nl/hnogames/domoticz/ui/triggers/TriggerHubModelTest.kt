@@ -20,7 +20,7 @@ class TriggerHubModelTest {
     private val allKinds = TriggerKind.values().toSet()
 
     @Test fun chipsAreAllPlusWiredKindsInOrder() {
-        assertEquals(listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI), TriggerHubKinds.chips().map { it.kind })
+        assertEquals(listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH), TriggerHubKinds.chips().map { it.kind })
         assertEquals(
             listOf(null, TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE, TriggerKind.SPEECH),
             TriggerHubKinds.chips(allKinds).map { it.kind },
@@ -28,15 +28,16 @@ class TriggerHubModelTest {
         assertEquals(listOf(null), TriggerHubKinds.chips(emptySet()).map { it.kind })
     }
 
-    @Test fun onlyNfcQrAndWifiAreWiredInThisVersion() {
-        assertEquals(setOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI), TriggerHubKinds.WIRED)
+    @Test fun onlyNfcQrWifiAndBluetoothAreWiredInThisVersion() {
+        assertEquals(setOf(TriggerKind.NFC, TriggerKind.QR, TriggerKind.WIFI, TriggerKind.BLUETOOTH), TriggerHubKinds.WIRED)
     }
 
     @Test fun filterParsing() {
         assertEquals(TriggerKind.QR, TriggerHubKinds.parseFilter("QR"))
         assertEquals(TriggerKind.NFC, TriggerHubKinds.parseFilter("NFC"))
         assertEquals(TriggerKind.WIFI, TriggerHubKinds.parseFilter("WIFI"))
-        assertNull(TriggerHubKinds.parseFilter("BLUETOOTH"))
+        assertEquals(TriggerKind.BLUETOOTH, TriggerHubKinds.parseFilter("BLUETOOTH"))
+        assertNull(TriggerHubKinds.parseFilter("BEACON"))
         assertNull(TriggerHubKinds.parseFilter("nope"))
         assertNull(TriggerHubKinds.parseFilter(null))
         assertEquals(TriggerKind.NFC, TriggerHubKinds.parseFilter("NFC", allKinds))

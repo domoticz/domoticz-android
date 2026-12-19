@@ -120,6 +120,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/kind_notify_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/title_notification_wifi"
@@ -127,6 +128,7 @@
                 android:textColor="?attr/colorOnSurface" />
 
             <TextView
+                android:id="@+id/kind_notify_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/description_notification_wifi"

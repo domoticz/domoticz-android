@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.triggers
 
 import android.app.Activity
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -80,7 +81,7 @@ class AddTriggerViewModel(private val handle: SavedStateHandle) : ViewModel() {
 }
 
 /**
- * Full-screen add flow: Source, Capture, Action, Name. QR, NFC and Wi-Fi are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible, Wi-Fi offers the connected and nearby networks or a typed name). Back goes one step back and leaves the flow at the
+ * Full-screen add flow: Source, Capture, Action, Name. QR, NFC, Wi-Fi and Bluetooth are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible, Wi-Fi offers the connected and nearby networks or a typed name, Bluetooth lists the paired devices). Back goes one step back and leaves the flow at the
  * first step; nothing is stored until the last step finishes, and then only through [TriggerRepository].
  */
 class AddTriggerFlowFragment : DialogFragment() {
@@ -97,6 +98,9 @@ class AddTriggerFlowFragment : DialogFragment() {
     private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) onScanned(result.data?.getStringExtra(QRCodeCaptureActivity_EXTRA))
     }
+
+    // the system dialog that turns Bluetooth on; whatever the answer, the step reads the state again
+    private val bluetoothEnable = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { renderCapture() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -165,6 +169,8 @@ class AddTriggerFlowFragment : DialogFragment() {
         view.findViewById<MaterialButton>(R.id.wifi_hidden).setOnClickListener { askSsid() }
         view.findViewById<MaterialButton>(R.id.wifi_off_button).setOnClickListener { openWifiSettings() }
         view.findViewById<MaterialButton>(R.id.wifi_location_button).setOnClickListener { permissions.request(Feature.WIFI_TRIGGER, false) }
+        view.findViewById<MaterialButton>(R.id.bt_action).setOnClickListener { onBluetoothAction() }
+        view.findViewById<MaterialButton>(R.id.bt_settings).setOnClickListener { openBluetoothSettings() }
         view.findViewById<MaterialButton>(R.id.action_choose).setOnClickListener { chooseDevice() }
         view.findViewById<MaterialButton>(R.id.action_later).setOnClickListener {
             model.password = null
@@ -270,6 +276,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val suggestion = when (s.kind) {
             TriggerKind.NFC -> TriggerAddNfc.suggestion(s)
             TriggerKind.WIFI -> TriggerAddWifi.suggestion(s)
+            TriggerKind.BLUETOOTH -> TriggerAddBluetooth.suggestion(s)
             else -> TriggerAddQr.suggestion(s)
         }
         s = AddTriggerFlow.suggestName(s, suggestion)
@@ -320,7 +327,8 @@ class AddTriggerFlowFragment : DialogFragment() {
         when (feature) {
             Feature.QR_SCAN -> if (granted) startScan() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
             // the network list is read again in onResume and here, so a grant shows the networks at once
-            Feature.WIFI_TRIGGER -> if (granted) renderCapture() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
+            Feature.WIFI_TRIGGER, Feature.BLUETOOTH_TRIGGER ->
+                if (granted) renderCapture() else snackbar(getString(PermissionGate.spec(feature).ifDenied), null, null)
             else -> Unit
         }
     }
@@ -333,18 +341,23 @@ class AddTriggerFlowFragment : DialogFragment() {
         onCaptured(kind, code)
     }
 
-    /** The capture step got [code] (QR text as hex, or the NFC tag id): an entry that has it is offered for opening, otherwise the flow goes on. */
-    private fun onCaptured(kind: TriggerKind, code: String) {
-        val existing = TriggerAddQr.existing(repo.rows(kind), code)
+    /**
+     * The capture step got [code] (QR text as hex, the NFC tag id, the Wi-Fi network or the Bluetooth address; [label] is the
+     * Bluetooth device name): an entry that has it is offered for opening, otherwise the flow goes on.
+     */
+    private fun onCaptured(kind: TriggerKind, code: String, label: String? = null) {
+        val rows = repo.rows(kind)
+        val existing = if (kind == TriggerKind.BLUETOOTH) TriggerAddBluetooth.existing(rows, TriggerAddBluetooth.Device(code, label))
+        else TriggerAddQr.existing(rows, code)
         if (existing != null) {
-            val name = existing.draft.name.ifBlank { if (kind == TriggerKind.QR) TriggerQr.text(code) else code }
+            val name = TriggerKindUi.shownName(kind, existing.draft.name).ifBlank { if (kind == TriggerKind.QR) TriggerQr.text(code) else label ?: code }
             snackbar(getString(R.string.trigger_add_already, name), getString(R.string.trigger_add_open)) {
                 (parentFragment as? TriggerAddHost)?.onOpenExisting(kind, existing.draft.key)
                 dismissAllowingStateLoss()
             }
             return
         }
-        model.state = AddTriggerFlow.next(AddTriggerFlow.capture(model.state, code))
+        model.state = AddTriggerFlow.next(AddTriggerFlow.capture(model.state, code, label))
         render()
     }
 
@@ -420,6 +433,78 @@ class AddTriggerFlowFragment : DialogFragment() {
         }
     }
 
+    // ---- Bluetooth capture ------------------------------------------------------------------------------------
+
+    /** Shows the paired devices (no scan), or what is needed to see them: the permission, Bluetooth switched on, or hardware. */
+    private fun renderBluetooth(view: View) {
+        val ctx = requireContext()
+        val snap = TriggerBluetoothReader.read(ctx)
+        val readiness = TriggerAddBluetooth.readiness(snap.hasAdapter, snap.permissionGranted, snap.enabled)
+        val devices = if (readiness == TriggerAddBluetooth.Readiness.READY) TriggerAddBluetooth.devices(snap.bonded) else emptyList()
+        val rows = repo.rows(TriggerKind.BLUETOOTH)
+        val list = view.findViewById<LinearLayout>(R.id.bt_list)
+        list.removeAllViews()
+        for (d in devices) list.addView(deviceButton(d, rows))
+        val status = view.findViewById<TextView>(R.id.bt_status)
+        val action = view.findViewById<MaterialButton>(R.id.bt_action)
+        val text = when (readiness) {
+            TriggerAddBluetooth.Readiness.NO_HARDWARE -> R.string.bluetooth_not_supported
+            TriggerAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.trigger_add_bt_permission
+            TriggerAddBluetooth.Readiness.OFF -> R.string.trigger_add_bt_off
+            TriggerAddBluetooth.Readiness.READY -> if (devices.isEmpty()) R.string.trigger_add_bt_none else 0
+        }
+        status.visibility = if (text == 0) View.GONE else View.VISIBLE
+        if (text != 0) status.setText(text)
+        val actionText = when (readiness) {
+            TriggerAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.trigger_add_bt_permission_button
+            TriggerAddBluetooth.Readiness.OFF -> R.string.trigger_add_bt_on_button
+            else -> 0
+        }
+        action.visibility = if (actionText == 0) View.GONE else View.VISIBLE
+        if (actionText != 0) action.setText(actionText)
+        view.findViewById<View>(R.id.bt_settings).visibility =
+            if (readiness == TriggerAddBluetooth.Readiness.OFF || readiness == TriggerAddBluetooth.Readiness.READY) View.VISIBLE else View.GONE
+    }
+
+    private fun deviceButton(d: TriggerAddBluetooth.Device, rows: List<TriggerRow>): MaterialButton {
+        val label = TriggerAddBluetooth.label(d)
+        val added = TriggerAddBluetooth.existing(rows, d) != null
+        return MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = if (added) getString(R.string.trigger_add_bt_row_added, label) else label
+            isAllCaps = false
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+            setOnClickListener {
+                val s = model.state
+                if (s.kind == TriggerKind.BLUETOOTH && s.step == AddStep.CAPTURE) onCaptured(TriggerKind.BLUETOOTH, d.address, d.name)
+            }
+        }
+    }
+
+    /** The one button of the step, only on a user tap: ask for the permission, or ask the system to turn Bluetooth on. */
+    private fun onBluetoothAction() {
+        val snap = TriggerBluetoothReader.read(requireContext())
+        when (TriggerAddBluetooth.readiness(snap.hasAdapter, snap.permissionGranted, snap.enabled)) {
+            TriggerAddBluetooth.Readiness.PERMISSION_NEEDED -> permissions.request(Feature.BLUETOOTH_TRIGGER, false)
+            TriggerAddBluetooth.Readiness.OFF -> try {
+                bluetoothEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            } catch (e: Exception) {
+                openBluetoothSettings()
+            }
+            else -> renderCapture()
+        }
+    }
+
+    private fun openBluetoothSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        } catch (e: Exception) {
+            PermissionManager.openAppSettings(requireContext())
+        }
+    }
+
     // ---- NFC capture ------------------------------------------------------------------------------------------
 
     private fun nfcReadiness(): TriggerAddNfc.Readiness {
@@ -433,10 +518,12 @@ class AddTriggerFlowFragment : DialogFragment() {
         val kind = model.state.kind
         val nfc = kind == TriggerKind.NFC
         val wifi = kind == TriggerKind.WIFI
+        val bluetooth = kind == TriggerKind.BLUETOOTH
         view.findViewById<TextView>(R.id.capture_title).setText(
             when (kind) {
                 TriggerKind.NFC -> R.string.trigger_add_capture_nfc_title
                 TriggerKind.WIFI -> R.string.trigger_add_wifi_title
+                TriggerKind.BLUETOOTH -> R.string.trigger_add_bt_title
                 else -> R.string.trigger_add_capture_title
             }
         )
@@ -444,12 +531,15 @@ class AddTriggerFlowFragment : DialogFragment() {
             when (kind) {
                 TriggerKind.NFC -> R.string.trigger_add_capture_nfc_text
                 TriggerKind.WIFI -> R.string.trigger_add_wifi_text
+                TriggerKind.BLUETOOTH -> R.string.trigger_add_bt_text
                 else -> R.string.trigger_add_capture_text
             }
         )
-        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi || bluetooth) View.GONE else View.VISIBLE
         view.findViewById<View>(R.id.capture_wifi).visibility = if (wifi) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.capture_bluetooth).visibility = if (bluetooth) View.VISIBLE else View.GONE
         if (wifi) renderWifi(view)
+        if (bluetooth) renderBluetooth(view)
         val status = view.findViewById<TextView>(R.id.capture_nfc_status)
         val settings = view.findViewById<View>(R.id.capture_nfc_settings)
         if (!nfc) {
@@ -537,7 +627,9 @@ class AddTriggerFlowFragment : DialogFragment() {
             return
         }
         // the entry may have appeared meanwhile (a second scan, another screen): never store a second one for the same code
-        if (TriggerAddQr.existing(repo.rows(kind), s.captured) != null) {
+        val duplicate = if (kind == TriggerKind.BLUETOOTH) TriggerAddBluetooth.existing(repo.rows(kind), TriggerAddBluetooth.Device(s.captured.orEmpty(), s.capturedLabel))
+        else TriggerAddQr.existing(repo.rows(kind), s.captured)
+        if (duplicate != null) {
             snackbar(getString(R.string.trigger_add_already, s.name), null, null)
             return
         }
@@ -548,6 +640,7 @@ class AddTriggerFlowFragment : DialogFragment() {
             when (kind) {
                 TriggerKind.NFC -> TriggerAddNfc.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.WIFI -> TriggerAddWifi.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
+                TriggerKind.BLUETOOTH -> TriggerAddBluetooth.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 else -> TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
             },
         )

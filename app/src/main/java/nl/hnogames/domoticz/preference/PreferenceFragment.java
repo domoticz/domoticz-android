@@ -44,7 +44,6 @@ import com.google.android.material.snackbar.Snackbar;
 import java.util.HashSet;
 
 import nl.hnogames.domoticz.BeaconSettingsActivity;
-import nl.hnogames.domoticz.BluetoothSettingsActivity;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.EventsActivity;
 import nl.hnogames.domoticz.GeoSettingsActivity;
@@ -680,7 +679,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_bluetooth));
                     return false;
                 } else {
-                    Intent intent = new Intent(mContext, BluetoothSettingsActivity.class);
+                    Intent intent = TriggersActivity.intent(mContext, TriggerKind.BLUETOOTH);
                     startActivity(intent);
                     return true;
                 }
