@@ -26,5 +26,6 @@ class TriggerQrTest {
         assertEquals("gpj.exe", TriggerQr.text(hex("gp\u202Ej.exe")))
         assertEquals("abcd", TriggerQr.text(hex("\u200Fa\u200Eb\u202Ac\u2066\u2069d")))
         assertEquals("ab", TriggerQr.text(hex("a\u202Db")))
+        assertEquals("ab", TriggerQr.text(hex("a\u061Cb")))
     }
 }

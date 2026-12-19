@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.triggers
 
+import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules.Verdict
 import nl.hnogames.domoticz.ui.triggers.TriggerMasterRules.AfterPermission
 import org.junit.Assert.assertEquals
@@ -25,4 +26,15 @@ class TriggerMasterRulesTest {
     }
 
     @Test fun lapsedPremiumWithoutPendingStaysQuiet() = assertEquals(AfterPermission.NOTHING, r(pending = false, verdict = Verdict.PREMIUM_REQUIRED))
+
+    @Test fun pendingSurvivesTheSavedForm() {
+        val names = TriggerMasterRules.pendingToNames(listOf("WIFI", "QR", "WIFI"))
+        assertEquals(listOf("QR", "WIFI"), names)
+        assertEquals(setOf(TriggerKind.QR, TriggerKind.WIFI), TriggerMasterRules.pendingFromNames(names))
+    }
+
+    @Test fun unknownOrMissingSavedNamesAreDropped() {
+        assertEquals(setOf(TriggerKind.NFC), TriggerMasterRules.pendingFromNames(listOf("NFC", "GONE", "")))
+        assertEquals(emptySet<TriggerKind>(), TriggerMasterRules.pendingFromNames(null))
+    }
 }

@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.triggers
 
 import android.content.Context
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.billing.EntitlementRepository
@@ -56,8 +57,21 @@ class TriggerMasterController(
     private val manager = PermissionManager.forFragment(fragment) { feature, granted -> onPermission(feature, granted) }
     private val context: Context get() = fragment.requireContext().applicationContext
 
-    /** Kinds whose master switch was flipped on and waits for a permission. Memory only: after process death nothing is turned on. */
+    /**
+     * Kinds whose master switch was flipped on and waits for a permission. The kind names (not secret) are kept in the
+     * fragment's saved state, so a grant that arrives after a rotation or process death still turns the switch on; the
+     * verdict is evaluated again at that moment ([onPermission]).
+     */
     private val pending = HashSet<TriggerKind>()
+
+    init {
+        fragment.savedStateRegistry.consumeRestoredStateForKey(STATE_KEY)?.let {
+            pending.addAll(TriggerMasterRules.pendingFromNames(it.getStringArrayList(STATE_PENDING)))
+        }
+        fragment.savedStateRegistry.registerSavedStateProvider(STATE_KEY) {
+            bundleOf(STATE_PENDING to ArrayList(TriggerMasterRules.pendingToNames(pending.map { k -> k.name })))
+        }
+    }
 
     fun isOn(kind: TriggerKind): Boolean = TriggerMasterPrefs.isOn(context, kind)
 
@@ -133,6 +147,11 @@ class TriggerMasterController(
             message(context.getString(PermissionGate.spec(feature).ifDenied), null, null)
         }
         onChanged()
+    }
+
+    private companion object {
+        const val STATE_KEY = "trigger_master"
+        const val STATE_PENDING = "pending"
     }
 
     private fun openPremium() {

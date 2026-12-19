@@ -47,6 +47,7 @@ data class AddTriggerState(
         private const val K_SCENE = "scene"
         private const val K_VALUE = "value"
         private const val K_SKIPPED = "skipped"
+        // Holds only a boolean ("a password was needed"). It must never hold the password or any other secret.
         private const val K_NEEDS_PW = "protectedDevice"
         private const val K_NAME = "name"
         private const val K_EDITED = "nameEdited"

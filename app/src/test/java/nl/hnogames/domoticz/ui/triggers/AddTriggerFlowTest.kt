@@ -136,4 +136,17 @@ class AddTriggerFlowTest {
         assertFalse(f.linkDevice(s, 6, "Lamp", false, null).needsPassword)
         assertFalse(f.passwordMissing(f.skipDevice(s), null))
     }
+
+    @Test fun savedMapHoldsNoSecretAndOnlyPlainValues() {
+        val sentinel = "S3NTINEL-pw"
+        // the link path: the controller passes only "a password exists" on, never the text
+        val s = f.linkDevice(atAction(), 5, "Lamp", false, "Level 1", needsPassword = sentinel != null)
+        assertTrue(s.needsPassword)
+        for ((k, v) in s.toMap()) {
+            assertTrue("$k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Boolean)
+            assertFalse("$k holds the secret", v == sentinel)
+            assertFalse("$k contains the secret", v is String && v.contains(sentinel))
+        }
+        assertEquals(true, s.toMap()["protectedDevice"])
+    }
 }

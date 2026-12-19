@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.triggers
 
+import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules
 
 /** Pure rule for what a permission result does to the master switch of a kind. */
@@ -25,4 +26,11 @@ object TriggerMasterRules {
         verdict == TriggerSwitchRules.Verdict.PREMIUM_REQUIRED -> AfterPermission.PREMIUM_REQUIRED
         else -> AfterPermission.NOTHING
     }
+
+    /** The kind names to save for the pending set: sorted, so the saved form does not depend on set order. */
+    fun pendingToNames(names: Collection<String>): List<String> = names.distinct().sorted()
+
+    /** The pending kinds read back from saved [names]; unknown names (an older or newer build) and null are dropped. */
+    fun pendingFromNames(names: Collection<String>?): Set<TriggerKind> =
+        names.orEmpty().mapNotNull { n -> TriggerKind.values().firstOrNull { it.name == n } }.toSet()
 }

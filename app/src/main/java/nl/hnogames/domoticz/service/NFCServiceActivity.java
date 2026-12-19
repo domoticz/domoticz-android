@@ -6,6 +6,7 @@ import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.WindowManager;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
@@ -27,6 +28,8 @@ public class NFCServiceActivity extends AppCompatActivity {
     public void onCreate(Bundle savedInstanceState) {
         // no window of its own: the theme is translucent and the activity shows nothing, so a scan does not flash a screen
         super.onCreate(savedInstanceState);
+        // the activity can stay up to the widget deadline while the request runs: it must not swallow touches or take focus from the app behind
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         handleIntent(getIntent());
     }
 
