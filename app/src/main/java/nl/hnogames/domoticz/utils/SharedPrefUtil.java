@@ -1199,13 +1199,13 @@ public class SharedPrefUtil {
                 if (entry.getValue() != null) {
                     //Log.d("map values", entry.getKey() + ": " + entry.getValue().toString());
                     if (entry.getKey().startsWith("WIDGET") || entry.getKey().startsWith("SMALLWIDGET") || entry.getKey().startsWith("SMALLTEMPWIDGET") || entry.getKey().startsWith("WIDGETSECURITY"))
-                        Log.i("PREFS", "Skipped: " + entry.getKey() + ": " + entry.getValue().toString());
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (entry.getKey().equals("receivedNotifications") || entry.getKey().equals("receivedNotificationsLog"))
-                        Log.i("PREFS", "Skipped: " + entry.getKey() + ": " + entry.getValue().toString());
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (TriggerStore.isBackupKey(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else {
-                        Log.i("PREFS", "Exported: " + entry.getKey() + ": " + entry.getValue().toString());
+                        Log.i("PREFS", "Exported: " + entry.getKey());
                         oSavePrefs.put(entry.getKey(), entry.getValue());
                     }
                 }
@@ -1248,9 +1248,9 @@ public class SharedPrefUtil {
                 String key = entry.getKey();
                 if (v != null && !UsefulBits.isEmpty(key)) {
                     if (entry.getKey().startsWith("WIDGET") || entry.getKey().startsWith("SMALLWIDGET") || entry.getKey().startsWith("SMALLTEMPWIDGET") || entry.getKey().startsWith("WIDGETSECURITY"))
-                        Log.i("PREFS", "Skipped: " + entry.getKey() + ": " + entry.getValue().toString());
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (entry.getKey().equals("receivedNotifications") || entry.getKey().equals("receivedNotificationsLog"))
-                        Log.i("PREFS", "Skipped: " + entry.getKey() + ": " + entry.getValue().toString());
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (TriggerStore.isBackupKey(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else {
