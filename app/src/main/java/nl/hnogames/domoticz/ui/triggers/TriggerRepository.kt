@@ -1,0 +1,152 @@
+package nl.hnogames.domoticz.ui.triggers
+
+import android.content.Context
+import com.google.gson.JsonObject
+import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.triggers.ServerScoped
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.utils.SharedPrefUtil
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+
+/**
+ * The stored trigger lists as the screens need them, one list per kind. Over [SharedPrefUtil] in the app:
+ * saving through it stamps the server and keeps the fields this version does not know.
+ */
+interface TriggerListPrefs {
+    /** The stored entries of [kind]; null when the list was never saved. */
+    fun <T : Any> load(kind: TriggerKind): List<T>?
+
+    /** [carried]: raw entries removed meanwhile whose unknown fields must survive (see TriggerJson.serialize). */
+    fun <T : Any> save(kind: TriggerKind, list: List<T>, carried: List<JsonObject> = emptyList())
+
+    /** The stored entries as raw JSON, in stored order. */
+    fun rawEntries(kind: TriggerKind): List<JsonObject>
+}
+
+/** [TriggerListPrefs] over [SharedPrefUtil]. Every write goes through its save methods. */
+class SharedPrefTriggerListPrefs(private val util: SharedPrefUtil) : TriggerListPrefs {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : Any> load(kind: TriggerKind): List<T>? = when (kind) {
+        TriggerKind.NFC -> util.getNFCList()
+        TriggerKind.QR -> util.getQRCodeList()
+        TriggerKind.WIFI -> util.getWifiList()
+        TriggerKind.BLUETOOTH -> util.getBluetoothList()
+        TriggerKind.BEACON -> util.getBeaconList()
+        TriggerKind.GEOFENCE -> util.getLocations()
+        TriggerKind.SPEECH -> util.getSpeechList()
+    } as List<T>?
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : Any> save(kind: TriggerKind, list: List<T>, carried: List<JsonObject>) {
+        util.saveTriggerList(kind, list as List<ServerScoped>, carried)
+    }
+
+    override fun rawEntries(kind: TriggerKind): List<JsonObject> = util.getTriggerRawEntries(kind)
+}
+
+/** An entry taken out of its list, with what [TriggerRepository.restore] needs to put it back. */
+class TriggerRemoved internal constructor(val kind: TriggerKind, internal val dto: Any, val index: Int, internal val raw: JsonObject?)
+
+/**
+ * Reads and changes the trigger lists. Every change loads the list fresh, finds the entry by [TriggerKey], changes it
+ * and saves through [TriggerListPrefs], so a screen that holds an old copy never overwrites newer data and fields
+ * this version does not know survive. [effects] run around each save.
+ * [servers] and [active] come from the app's server util (never construct ServerUtil here: its constructor writes).
+ */
+class TriggerRepository(
+    private val prefs: TriggerListPrefs,
+    private val effects: TriggerSideEffects,
+    private val servers: () -> List<ServerInfo>?,
+    private val active: () -> ServerInfo?,
+) {
+    /** All configured servers; the hub lists the triggers of all of them. */
+    fun serverList(): List<ServerInfo> = servers().orEmpty()
+
+    fun activeServer(): ServerInfo? = active()
+
+    fun rows(kind: TriggerKind): List<TriggerRow> {
+        val list = load(kind)
+        val all = servers()
+        val act = active()
+        return access(kind).drafts(list).map { TriggerRow.of(it, all, act) }
+    }
+
+    fun draft(kind: TriggerKind, key: TriggerKey): TriggerDraft? {
+        val list = load(kind)
+        val i = access(kind).indexOf(list, key)
+        return if (i < 0) null else access(kind).toDraft(list[i], key.occurrence)
+    }
+
+    /** Writes the fields of [draft] into the stored entry with [key]. False when that entry is gone. */
+    fun update(kind: TriggerKind, key: TriggerKey, draft: TriggerDraft): Boolean {
+        val acc = access(kind)
+        val list = load(kind).toMutableList()
+        val i = acc.indexOf(list, key)
+        if (i < 0) return false
+        list[i] = acc.apply(list[i], draft)
+        save(kind, list)
+        return true
+    }
+
+    /** Appends [dto] (an entry of the class of [kind]) and saves. */
+    fun add(kind: TriggerKind, dto: Any) {
+        save(kind, load(kind) + dto)
+    }
+
+    /** Takes the entry out and saves. Null when it is already gone. */
+    fun remove(kind: TriggerKind, key: TriggerKey): TriggerRemoved? {
+        val acc = access(kind)
+        val list = load(kind)
+        val r = TriggerListEdit.remove(list, key, acc)
+        val dto = r.dto ?: return null
+        val raw = prefs.rawEntries(kind).getOrNull(r.index)
+        save(kind, r.list)
+        return TriggerRemoved(kind, dto, r.index, raw)
+    }
+
+    /** Puts a removed entry back where it was, with the fields this version does not know. Doing it twice changes nothing. */
+    fun restore(removed: TriggerRemoved) {
+        val list = load(removed.kind)
+        val back = TriggerListEdit.restore(list, removed.dto, removed.index)
+        if (back === list) return
+        save(removed.kind, back, listOfNotNull(removed.raw))
+    }
+
+    /** After the master switch of [kind] was stored. */
+    fun masterChanged(kind: TriggerKind, on: Boolean) = effects.masterChanged(kind, on)
+
+    private fun load(kind: TriggerKind): List<Any> = prefs.load<Any>(kind).orEmpty()
+
+    private fun save(kind: TriggerKind, list: List<Any>, carried: List<JsonObject> = emptyList()) {
+        effects.beforeSave(kind)
+        prefs.save(kind, list, carried)
+        effects.afterSave(kind)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun access(kind: TriggerKind): TriggerAccess<Any> = (when (kind) {
+        TriggerKind.NFC -> TriggerAccess.nfc
+        TriggerKind.QR -> TriggerAccess.qr
+        TriggerKind.WIFI -> TriggerAccess.wifi
+        TriggerKind.BLUETOOTH -> TriggerAccess.bluetooth
+        TriggerKind.BEACON -> TriggerAccess.beacon
+        TriggerKind.GEOFENCE -> TriggerAccess.geofence
+        TriggerKind.SPEECH -> speechAccess
+    }) as TriggerAccess<Any>
+
+    private val speechAccess by lazy { TriggerAccess.speech() }
+
+    companion object {
+        /** The app's repository. Reads servers from the shared server util (no new ServerUtil). */
+        @JvmStatic
+        fun create(context: Context): TriggerRepository {
+            val app = context.applicationContext
+            return TriggerRepository(
+                SharedPrefTriggerListPrefs(SharedPrefUtil(app)),
+                AndroidTriggerSideEffects(app),
+                { StaticHelper.getServerUtil(app).serverList },
+                { StaticHelper.getServerUtil(app).activeServer },
+            )
+        }
+    }
+}

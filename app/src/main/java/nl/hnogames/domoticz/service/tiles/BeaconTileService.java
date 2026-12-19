@@ -1,14 +1,13 @@
 package nl.hnogames.domoticz.service.tiles;
 
 import nl.hnogames.domoticz.billing.EntitlementRepository;
-import android.os.RemoteException;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.TilePermissions;
+import nl.hnogames.domoticz.triggers.TriggerFeatureSwitch;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -34,15 +33,7 @@ public class BeaconTileService extends TileService {
             return;
 
         mSharedPrefUtil.setBeaconEnabled(isEnabled);
-        if (!isEnabled)
-            AppController.getInstance().StopBeaconScanning();
-        else {
-            try {
-                AppController.getInstance().StartBeaconScanning();
-            } catch (RemoteException e) {
-                e.printStackTrace();
-            }
-        }
+        TriggerFeatureSwitch.applyBeacon(isEnabled);
 
         updateTile(isEnabled);
     }

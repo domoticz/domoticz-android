@@ -55,4 +55,26 @@ class TriggerValidationTest {
         // radius is only checked for a geofence
         assertTrue(TriggerValidation.validateNew(TriggerKind.WIFI, "n", "s", emptyList(), radius = 1).isEmpty())
     }
+
+    @Test fun duplicateBeaconNameRefused() {
+        assertTrue(TriggerValidation.isDuplicateBeaconName(listOf("Door", "Shed"), "Shed"))
+        assertTrue(TriggerValidation.isDuplicateBeaconName(listOf("Door", null), "  Door "))
+        assertFalse(TriggerValidation.isDuplicateBeaconName(listOf("Door"), "door"))
+        assertFalse(TriggerValidation.isDuplicateBeaconName(listOf("Door", null), null))
+        assertFalse(TriggerValidation.isDuplicateBeaconName(listOf("", null), " "))
+        assertFalse(TriggerValidation.isDuplicateBeaconName(emptyList(), "Door"))
+    }
+
+    @Test fun validateNewBeaconChecksNameOnlyForBeacons() {
+        assertEquals(
+            listOf(Problem.DUPLICATE_BEACON_NAME),
+            TriggerValidation.validateNew(TriggerKind.BEACON, "Door", "uuid-2", keys("uuid-1"), existingBeaconNames = listOf("Door")),
+        )
+        assertEquals(
+            listOf(Problem.DUPLICATE, Problem.DUPLICATE_BEACON_NAME),
+            TriggerValidation.validateNew(TriggerKind.BEACON, "Door", "uuid-1", keys("uuid-1"), existingBeaconNames = listOf("Door")),
+        )
+        assertTrue(TriggerValidation.validateNew(TriggerKind.BEACON, "Shed", "uuid-2", keys("uuid-1"), existingBeaconNames = listOf("Door")).isEmpty())
+        assertTrue(TriggerValidation.validateNew(TriggerKind.NFC, "Door", "b", keys("a"), existingBeaconNames = listOf("Door")).isEmpty())
+    }
 }

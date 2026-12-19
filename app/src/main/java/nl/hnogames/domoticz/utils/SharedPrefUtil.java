@@ -13,6 +13,7 @@ import android.widget.Toast;
 
 import com.google.android.gms.location.Geofence;
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 
 import java.io.FileNotFoundException;
@@ -1110,6 +1111,20 @@ public class SharedPrefUtil {
 
     public ArrayList<SpeechInfo> getSpeechList() {
         return loadTriggers(TriggerKind.SPEECH);
+    }
+
+    /**
+     * Saves a list of any kind like the save*List methods (entries without a server get the active one).
+     * {@code carried}: raw entries removed meanwhile whose unknown fields must survive (undo of a delete).
+     */
+    public <T extends ServerScoped> void saveTriggerList(TriggerKind kind, List<T> list, List<JsonObject> carried) {
+        stampNewTriggers(list);
+        triggerStore.save(kind, list, carried);
+    }
+
+    /** The stored entries of {@code kind} as raw JSON objects, in stored order. */
+    public List<JsonObject> getTriggerRawEntries(TriggerKind kind) {
+        return triggerStore.rawEntries(kind);
     }
 
     public void saveLocations(List<LocationInfo> locations) {

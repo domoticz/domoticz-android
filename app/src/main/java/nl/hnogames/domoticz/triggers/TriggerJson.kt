@@ -64,19 +64,21 @@ object TriggerJson {
     /**
      * Serialize [items]; fields present in the previously stored JSON that the DTO does not know
      * (written by a newer version) are copied over, matched by the kind's id field.
+     * [carried] are raw entries that are no longer in [previousRaw] but whose unknown fields must survive anyway
+     * (an entry that was deleted and is put back by undo); they are used after the entries of [previousRaw].
      */
-    fun <T : Any> serialize(gson: Gson, items: List<T>, previousRaw: String?, kind: TriggerKind): String {
+    fun <T : Any> serialize(gson: Gson, items: List<T>, previousRaw: String?, kind: TriggerKind, carried: List<JsonObject> = emptyList()): String {
         val known = knownFields(kind.dtoClass)
         val leftovers = HashMap<String, ArrayDeque<JsonObject>>()
-        parseArray(previousRaw)?.forEach { e ->
-            if (e != null && e.isJsonObject) {
-                val obj = e.asJsonObject
-                val extra = JsonObject()
-                for ((k, v) in obj.entrySet()) if (k !in known) extra.add(k, v)
-                if (extra.size() > 0) {
-                    val id = idOf(obj, kind)
-                    if (id != null) leftovers.getOrPut(id) { ArrayDeque() }.addLast(extra)
-                }
+        val raws = ArrayList<JsonObject>()
+        parseArray(previousRaw)?.forEach { e -> if (e != null && e.isJsonObject) raws.add(e.asJsonObject) }
+        raws.addAll(carried)
+        for (obj in raws) {
+            val extra = JsonObject()
+            for ((k, v) in obj.entrySet()) if (k !in known) extra.add(k, v)
+            if (extra.size() > 0) {
+                val id = idOf(obj, kind)
+                if (id != null) leftovers.getOrPut(id) { ArrayDeque() }.addLast(extra)
             }
         }
         val out = JsonArray()

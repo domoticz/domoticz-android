@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.triggers
 
 import com.google.gson.Gson
+import com.google.gson.JsonObject
 
 /** The slice of SharedPreferences the store needs; lets tests run without Android. */
 interface TriggerPrefs {
@@ -31,12 +32,20 @@ class TriggerStore(private val prefs: TriggerPrefs, private val gson: Gson = Gso
     fun isUnreadable(kind: TriggerKind): Boolean =
         TriggerJson.parse(gson, prefs.getString(kind.prefKey), kind.dtoClass) is TriggerJson.Parsed.Invalid
 
-    fun <T : Any> save(kind: TriggerKind, items: List<T>) {
+    /** The stored entries of [kind] as raw JSON objects, in stored order; empty when the list is missing or unreadable. */
+    fun rawEntries(kind: TriggerKind): List<JsonObject> {
+        val array = TriggerJson.parseArray(prefs.getString(kind.prefKey)) ?: return emptyList()
+        return array.filter { it != null && it.isJsonObject }.map { it.asJsonObject }
+    }
+
+    /** [carried]: see [TriggerJson.serialize]. */
+    @JvmOverloads
+    fun <T : Any> save(kind: TriggerKind, items: List<T>, carried: List<JsonObject> = emptyList()) {
         val previous = prefs.getString(kind.prefKey)
         if (previous != null && isUnreadable(kind) && previous != "null" && previous.isNotBlank() &&
             prefs.getString(backupKey(kind)) != previous
         ) prefs.putString(backupKey(kind), previous)
-        prefs.putString(kind.prefKey, TriggerJson.serialize(gson, items, previous, kind))
+        prefs.putString(kind.prefKey, TriggerJson.serialize(gson, items, previous, kind, carried))
     }
 
     companion object {

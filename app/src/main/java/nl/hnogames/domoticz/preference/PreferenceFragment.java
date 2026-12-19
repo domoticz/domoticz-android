@@ -15,11 +15,9 @@ import android.content.res.TypedArray;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
-import android.nfc.NfcAdapter;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.RemoteException;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Menu;
@@ -40,8 +38,6 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreference;
-import androidx.work.OneTimeWorkRequest;
-import androidx.work.WorkManager;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -63,14 +59,14 @@ import nl.hnogames.domoticz.SettingsActivity;
 import nl.hnogames.domoticz.SpeechSettingsActivity;
 import nl.hnogames.domoticz.UserVariablesActivity;
 import nl.hnogames.domoticz.WifiSettingsActivity;
-import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
-import nl.hnogames.domoticz.service.WifiReceiver;
-import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
+import nl.hnogames.domoticz.triggers.TriggerFeatureSwitch;
+import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.triggers.TriggerSwitchRules;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper;
@@ -593,59 +589,28 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableNFCPreference != null)
             EnableNFCPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_nfc));
-                    return false;
-                }
-
-                if (NfcAdapter.getDefaultAdapter(mContext) == null) {
-                    showSnackbar(mContext.getString(R.string.nfc_not_supported));
-                    return false;
-                }
-                return true;
+                return checkTriggerSwitch(TriggerKind.NFC, R.string.category_nfc, (boolean) newValue);
             });
 
         if (EnableBluetoothPreference != null)
             EnableBluetoothPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_bluetooth));
-                    return false;
-                }
-                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.BLUETOOTH_TRIGGER)) {
-                    permissionManager.request(Feature.BLUETOOTH_TRIGGER);
-                    return false;
-                }
-                return true;
+                return checkTriggerSwitch(TriggerKind.BLUETOOTH, R.string.category_bluetooth, (boolean) newValue);
             });
 
         if (EnableWifiPreference != null)
             EnableWifiPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_wifi));
+                // Without the permission the switch is turned on once it is granted (see onPermissionResult)
+                if (!checkTriggerSwitch(TriggerKind.WIFI, R.string.category_wifi, (boolean) newValue))
                     return false;
-                }
-
-                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.WIFI_TRIGGER)) {
-                    // Switched on once the permissions are granted (see onPermissionResult)
-                    permissionManager.request(Feature.WIFI_TRIGGER);
-                    return false;
-                }
-                applyWifiTrigger((boolean) newValue);
+                TriggerFeatureSwitch.applyWifi(mContext, (boolean) newValue);
                 return true;
             });
 
         if (EnableBeaconPreference != null)
             EnableBeaconPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.beacon));
+                if (!checkTriggerSwitch(TriggerKind.BEACON, R.string.beacon, (boolean) newValue))
                     return false;
-                }
-
-                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.BEACON)) {
-                    permissionManager.request(Feature.BEACON, false);
-                    return false;
-                }
-                applyBeacon((boolean) newValue);
+                TriggerFeatureSwitch.applyBeacon((boolean) newValue);
                 return true;
             });
 
@@ -658,28 +623,12 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableQRCodePreference != null)
             EnableQRCodePreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_QRCode));
-                    return false;
-                }
-                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.QR_SCAN)) {
-                    permissionManager.request(Feature.QR_SCAN);
-                    return false;
-                }
-                return true;
+                return checkTriggerSwitch(TriggerKind.QR, R.string.category_QRCode, (boolean) newValue);
             });
 
         if (EnableSpeechPreference != null)
             EnableSpeechPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
-                    showPremiumSnackbar(getString(R.string.category_Speech));
-                    return false;
-                }
-                if (((boolean) newValue) && !PermissionGate.isUsable(mContext, Feature.SPEECH)) {
-                    permissionManager.request(Feature.SPEECH);
-                    return false;
-                }
-                return true;
+                return checkTriggerSwitch(TriggerKind.SPEECH, R.string.category_Speech, (boolean) newValue);
             });
 
         if (EnableTalkBackPreference != null)
@@ -883,51 +832,36 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
             });
     }
 
-    private void applyWifiTrigger(boolean enabled) {
-        WorkManager.getInstance(mContext).cancelAllWorkByTag(WifiReceiver.workTag);
-        WorkManager.getInstance(mContext).cancelAllWorkByTag(WifiReceiverManager.workTag);
-        if (enabled) {
-            WorkManager.getInstance(mContext).enqueue(new OneTimeWorkRequest
-                    .Builder(WifiReceiverManager.class)
-                    .addTag(WifiReceiverManager.workTag)
-                    .build());
-        }
-    }
-
-    private void applyBeacon(boolean enabled) {
-        if (!enabled) {
-            AppController.getInstance().StopBeaconScanning();
-            return;
-        }
-        try {
-            AppController.getInstance().StartBeaconScanning();
-        } catch (RemoteException e) {
-            e.printStackTrace();
+    /**
+     * Premium, hardware and permission checks of the switch of a trigger kind (rules in {@link TriggerSwitchRules}).
+     * Shows what is wrong, starts the permission flow when needed and returns true only when the change may go through.
+     */
+    private boolean checkTriggerSwitch(TriggerKind kind, int premiumLabel, boolean turningOn) {
+        Feature feature = TriggerSwitchRules.featureOf(kind);
+        TriggerSwitchRules.Verdict verdict = TriggerSwitchRules.verdict(kind, EntitlementRepository.isPremium(), turningOn,
+                feature == null || PermissionGate.isUsable(mContext, feature),
+                kind != TriggerKind.NFC || TriggerFeatureSwitch.isNfcSupported(mContext));
+        switch (verdict) {
+            case PREMIUM_REQUIRED:
+                showPremiumSnackbar(getString(premiumLabel));
+                return false;
+            case NFC_UNSUPPORTED:
+                showSnackbar(mContext.getString(R.string.nfc_not_supported));
+                return false;
+            case NEEDS_PERMISSION:
+                if (kind == TriggerKind.BEACON)
+                    permissionManager.request(feature, false);
+                else
+                    permissionManager.request(feature);
+                return false;
+            default:
+                return true;
         }
     }
 
     /** Result of the permission flow started from a switch: the switch is turned on only when granted. */
     private void onPermissionResult(Feature feature, boolean granted) {
-        String key = null;
-        switch (feature) {
-            case WIFI_TRIGGER:
-                key = "enableWifi";
-                break;
-            case BLUETOOTH_TRIGGER:
-                key = "enableBluetooth";
-                break;
-            case BEACON:
-                key = "enableBeacon";
-                break;
-            case QR_SCAN:
-                key = "enableQRCode";
-                break;
-            case SPEECH:
-                key = "enableSpeech";
-                break;
-            default:
-                break;
-        }
+        String key = TriggerSwitchRules.prefKeyOf(feature);
         if (key == null)
             return;
         SwitchPreference pref = findPreference(key);
@@ -939,16 +873,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         }
         if (pref != null)
             pref.setChecked(true);
-        switch (feature) {
-            case WIFI_TRIGGER:
-                applyWifiTrigger(true);
-                break;
-            case BEACON:
-                applyBeacon(true);
-                break;
-            default:
-                break;
-        }
+        TriggerFeatureSwitch.onPermissionGranted(mContext, feature);
     }
 
     private void GetVersion() {

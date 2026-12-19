@@ -1,0 +1,146 @@
+package nl.hnogames.domoticz.ui.triggers
+
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import nl.hnogames.domoticz.containers.BeaconInfo
+import nl.hnogames.domoticz.containers.NFCInfo
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerPrefs
+import nl.hnogames.domoticz.triggers.TriggerStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TriggerRepositoryTest {
+    private val gson = Gson()
+    private val events = ArrayList<String>()
+
+    /** Raw string storage, the same way SharedPrefUtil stores the lists. */
+    private val raw = HashMap<String, String>()
+    private val store = TriggerStore(object : TriggerPrefs {
+        override fun getString(key: String): String? = raw[key]
+        override fun putString(key: String, value: String) {
+            raw[key] = value
+        }
+    }, gson)
+
+    private val fakePrefs = object : TriggerListPrefs {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : Any> load(kind: TriggerKind): List<T>? = if (store.contains(kind)) store.load<T>(kind) else null
+        override fun <T : Any> save(kind: TriggerKind, list: List<T>, carried: List<JsonObject>) {
+            events.add("save ${kind.name}")
+            store.save(kind, list, carried)
+        }
+
+        override fun rawEntries(kind: TriggerKind): List<JsonObject> = store.rawEntries(kind)
+    }
+
+    private val effects = object : TriggerSideEffects {
+        override fun beforeSave(kind: TriggerKind) { events.add("before ${kind.name}") }
+        override fun afterSave(kind: TriggerKind) { events.add("after ${kind.name}") }
+        override fun masterChanged(kind: TriggerKind, on: Boolean) { events.add("master ${kind.name} $on") }
+    }
+
+    private val repo = TriggerRepository(fakePrefs, effects, { emptyList() }, { null })
+
+    private fun seed(kind: TriggerKind, vararg json: String) {
+        raw[kind.prefKey] = "[" + json.joinToString(",") + "]"
+    }
+
+    private fun stored(kind: TriggerKind) = JsonParser.parseString(raw[kind.prefKey]!!).asJsonArray
+
+    private val nfcA = """{"id":"a","name":"A","switchIdx":1,"futureField":"keep-a"}"""
+    private val nfcB = """{"id":"b","name":"B","switchIdx":2,"futureField":{"x":1}}"""
+    private val nfcC = """{"id":"c","name":"C","switchIdx":3}"""
+
+    @Test fun editKeepsUnknownFields() {
+        seed(TriggerKind.NFC, nfcA, nfcB)
+        val key = TriggerKey("b")
+        val draft = repo.draft(TriggerKind.NFC, key)!!
+        assertTrue(repo.update(TriggerKind.NFC, key, draft.copy(name = "Renamed")))
+        val arr = stored(TriggerKind.NFC)
+        assertEquals(2, arr.size())
+        assertEquals("keep-a", arr[0].asJsonObject["futureField"].asString)
+        assertEquals("Renamed", arr[1].asJsonObject["name"].asString)
+        assertEquals(1, arr[1].asJsonObject["futureField"].asJsonObject["x"].asInt)
+    }
+
+    @Test fun deleteThenUndoKeepsUnknownFieldsAndPosition() {
+        seed(TriggerKind.NFC, nfcA, nfcB, nfcC)
+        val removed = repo.remove(TriggerKind.NFC, TriggerKey("b"))!!
+        var arr = stored(TriggerKind.NFC)
+        assertEquals(listOf("a", "c"), arr.map { it.asJsonObject["id"].asString })
+        assertFalse(raw[TriggerKind.NFC.prefKey]!!.contains("futureField\":{"))
+        repo.restore(removed)
+        arr = stored(TriggerKind.NFC)
+        assertEquals(listOf("a", "b", "c"), arr.map { it.asJsonObject["id"].asString })
+        assertEquals(1, arr[1].asJsonObject["futureField"].asJsonObject["x"].asInt)
+        assertEquals("keep-a", arr[0].asJsonObject["futureField"].asString)
+    }
+
+    @Test fun undoTwiceDoesNotDuplicate() {
+        seed(TriggerKind.NFC, nfcA, nfcB)
+        val removed = repo.remove(TriggerKind.NFC, TriggerKey("a"))!!
+        repo.restore(removed)
+        val saves = events.count { it.startsWith("save") }
+        repo.restore(removed)
+        assertEquals(2, stored(TriggerKind.NFC).size())
+        assertEquals(saves, events.count { it.startsWith("save") })
+    }
+
+    @Test fun undoKeepsEntriesAddedMeanwhile() {
+        seed(TriggerKind.NFC, nfcA, nfcB)
+        val removed = repo.remove(TriggerKind.NFC, TriggerKey("a"))!!
+        repo.add(TriggerKind.NFC, NFCInfo().apply { id = "z"; name = "Z" })
+        repo.restore(removed)
+        assertEquals(listOf("a", "b", "z"), stored(TriggerKind.NFC).map { it.asJsonObject["id"].asString })
+    }
+
+    @Test fun removeOfMissingEntryDoesNothing() {
+        seed(TriggerKind.NFC, nfcA)
+        assertNull(repo.remove(TriggerKind.NFC, TriggerKey("zzz")))
+        assertFalse(repo.update(TriggerKind.NFC, TriggerKey("zzz"), TriggerDraft(TriggerKey("zzz"))))
+        assertTrue(events.isEmpty())
+    }
+
+    @Test fun updateLoadsFreshSoNewerDataIsKept() {
+        seed(TriggerKind.NFC, nfcA)
+        val draft = repo.draft(TriggerKind.NFC, TriggerKey("a"))!!
+        // another writer adds an entry after the screen read its copy
+        seed(TriggerKind.NFC, nfcA, nfcC)
+        repo.update(TriggerKind.NFC, TriggerKey("a"), draft.copy(name = "New"))
+        assertEquals(listOf("a", "c"), stored(TriggerKind.NFC).map { it.asJsonObject["id"].asString })
+    }
+
+    @Test fun everyWriteRunsEffectsAroundTheSave() {
+        seed(TriggerKind.BEACON, """{"id":"u","name":"Door","major":1,"minor":2}""")
+        val draft = repo.draft(TriggerKind.BEACON, TriggerKey("u"))!!
+        repo.update(TriggerKind.BEACON, TriggerKey("u"), draft.copy(name = "Gate"))
+        assertEquals(listOf("before BEACON", "save BEACON", "after BEACON"), events)
+        assertEquals("Gate", stored(TriggerKind.BEACON)[0].asJsonObject["name"].asString)
+        assertEquals(1, stored(TriggerKind.BEACON)[0].asJsonObject["major"].asInt)
+    }
+
+    @Test fun rowsMapStoredEntries() {
+        seed(TriggerKind.NFC, nfcA, nfcB)
+        val rows = repo.rows(TriggerKind.NFC)
+        assertEquals(listOf("A", "B"), rows.map { it.draft.name })
+        assertNotNull(repo.draft(TriggerKind.NFC, TriggerKey("a")))
+        assertNull(repo.draft(TriggerKind.NFC, TriggerKey("q")))
+        assertTrue(repo.rows(TriggerKind.WIFI).isEmpty())
+    }
+
+    @Test fun addToMissingListCreatesIt() {
+        repo.add(TriggerKind.BEACON, BeaconInfo().apply { id = "u"; name = "Door" })
+        assertEquals(1, stored(TriggerKind.BEACON).size())
+    }
+
+    @Test fun masterChangeRunsEffect() {
+        repo.masterChanged(TriggerKind.WIFI, true)
+        assertEquals(listOf("master WIFI true"), events)
+    }
+}
