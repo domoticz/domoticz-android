@@ -36,6 +36,7 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 
 /** What the add flow tells the hub that shows it. */
 interface TriggerAddHost {
@@ -48,8 +49,8 @@ interface TriggerAddHost {
 
 /**
  * State of the add flow. The step data lives in [SavedStateHandle], so rotation and process death keep it. The device
- * password is held in memory only (it is never written to saved state); after process death it is asked for again through
- * "Update password" when a Test says the code is wrong.
+ * password is held in memory only (it is never written to saved state); after process death [AddTriggerState.needsPassword]
+ * is still set and finishing asks for the password again.
  */
 class AddTriggerViewModel(private val handle: SavedStateHandle) : ViewModel() {
     var password: String? = null
@@ -94,10 +95,14 @@ class AddTriggerFlowFragment : DialogFragment() {
         permissions = PermissionManager.forFragment(this) { feature, granted -> onPermission(feature, granted) }
         chain = TriggerLinkChainController(this, "add") { r ->
             model.password = r.password
-            model.state = AddTriggerFlow.next(AddTriggerFlow.linkDevice(model.state, r.idx, r.name, r.isSceneOrGroup, r.value))
+            model.state = AddTriggerFlow.next(AddTriggerFlow.linkDevice(model.state, r.idx, r.name, r.isSceneOrGroup, r.value, r.password != null))
             render()
         }
         chain.restore(savedInstanceState)
+        TextInputDialogFragment.listen(childFragmentManager, this, KEY_PASSWORD) { text ->
+            model.password = text
+            finish()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -311,6 +316,15 @@ class AddTriggerFlowFragment : DialogFragment() {
         val s = model.state
         val kind = s.kind ?: return
         if (!AddTriggerFlow.canSave(s)) return
+        // the password is not kept across process death: a protected device is never saved with an empty one, it is asked for again
+        if (AddTriggerFlow.passwordMissing(s, model.password)) {
+            TextInputDialogFragment.show(
+                childFragmentManager, "add:password_dialog", KEY_PASSWORD, getString(R.string.trigger_password_title),
+                getString(R.string.trigger_password_message), getString(R.string.trigger_password_title), null,
+                password = true, requireNonBlank = true,
+            )
+            return
+        }
         // the entry may have appeared meanwhile (a second scan, another screen): never store a second one for the same code
         if (TriggerAddQr.existing(repo.rows(kind), s.captured) != null) {
             snackbar(getString(R.string.trigger_add_already, s.name), null, null)
@@ -334,6 +348,7 @@ class AddTriggerFlowFragment : DialogFragment() {
 
     companion object {
         const val TAG = "add_trigger_flow"
+        private const val KEY_PASSWORD = "add:password_result"
         private const val QRCodeCaptureActivity_EXTRA = "QRCODE"
 
         fun show(fm: FragmentManager) {

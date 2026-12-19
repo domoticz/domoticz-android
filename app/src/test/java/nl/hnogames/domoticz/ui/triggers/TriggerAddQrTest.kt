@@ -3,7 +3,6 @@ package nl.hnogames.domoticz.ui.triggers
 import nl.hnogames.domoticz.triggers.TriggerKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,7 +61,7 @@ class TriggerAddQrTest {
 
     @Test fun noPasswordIsStoredAsEmpty() {
         assertEquals("", TriggerAddQr.entry(withDevice, null, null, null, true).switchPassword)
-        assertNotNull(TriggerAddQr.entry(withDevice, null, null, null, true))
+        assertEquals("", TriggerAddQr.entry(withDevice, null, null, "", true).switchPassword)
     }
 
     private fun row(id: String) = TriggerRow(TriggerDraft(TriggerKey(id, 0)), TriggerServerState.Active)

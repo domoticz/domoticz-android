@@ -109,4 +109,31 @@ class AddTriggerFlowTest {
     @Test fun mapNeverHoldsAPassword() {
         assertFalse(f.start().toMap().keys.any { it.contains("assword", ignoreCase = true) })
     }
+
+    @Test fun protectedDeviceWithoutPasswordIsAskedAgain() {
+        val s = f.next(f.linkDevice(atAction(), 5, "Door", false, null, needsPassword = true))
+        assertTrue(s.needsPassword)
+        assertTrue(f.passwordMissing(s, null))
+        assertTrue(f.passwordMissing(s, ""))
+        assertFalse(f.passwordMissing(s, "secret"))
+    }
+
+    @Test fun flagSurvivesSavedStateWhilePasswordDoesNot() {
+        val s = f.next(f.linkDevice(atAction(), 5, "Door", false, null, needsPassword = true))
+        val back = AddTriggerState.fromMap(s.toMap())
+        assertTrue(back.needsPassword)
+        assertTrue(f.passwordMissing(back, null))
+    }
+
+    @Test fun deviceWithoutPasswordNeverAsks() {
+        val s = f.next(f.linkDevice(atAction(), 5, "Lamp", false, null))
+        assertFalse(f.passwordMissing(s, null))
+    }
+
+    @Test fun skippingOrRelinkingClearsTheFlag() {
+        val s = f.linkDevice(atAction(), 5, "Door", false, null, needsPassword = true)
+        assertFalse(f.skipDevice(s).needsPassword)
+        assertFalse(f.linkDevice(s, 6, "Lamp", false, null).needsPassword)
+        assertFalse(f.passwordMissing(f.skipDevice(s), null))
+    }
 }

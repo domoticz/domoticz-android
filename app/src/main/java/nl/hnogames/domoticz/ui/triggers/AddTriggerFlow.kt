@@ -18,6 +18,11 @@ data class AddTriggerState(
     val isSceneOrGroup: Boolean = false,
     val value: String? = null,
     val deviceSkipped: Boolean = false,
+    /**
+     * The linked device asked for a password. Not a secret: it only says that one was needed, because the password itself
+     * is never kept here (it is lost on process death and must then be asked for again).
+     */
+    val needsPassword: Boolean = false,
     val name: String = "",
     /** True once the user typed the name, so a suggestion never overwrites it. */
     val nameEdited: Boolean = false,
@@ -30,7 +35,7 @@ data class AddTriggerState(
     /** Plain values only (String, Int, Boolean), so it fits a Bundle or SavedStateHandle. */
     fun toMap(): Map<String, Any?> = mapOf(
         K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_IDX to deviceIdx, K_DEVICE to deviceName,
-        K_SCENE to isSceneOrGroup, K_VALUE to value, K_SKIPPED to deviceSkipped, K_NAME to name, K_EDITED to nameEdited,
+        K_SCENE to isSceneOrGroup, K_VALUE to value, K_SKIPPED to deviceSkipped, K_NEEDS_PW to needsPassword, K_NAME to name, K_EDITED to nameEdited,
     )
 
     companion object {
@@ -42,6 +47,7 @@ data class AddTriggerState(
         private const val K_SCENE = "scene"
         private const val K_VALUE = "value"
         private const val K_SKIPPED = "skipped"
+        private const val K_NEEDS_PW = "protectedDevice"
         private const val K_NAME = "name"
         private const val K_EDITED = "nameEdited"
 
@@ -60,6 +66,7 @@ data class AddTriggerState(
                 isSceneOrGroup = m[K_SCENE] as? Boolean ?: false,
                 value = m[K_VALUE] as? String,
                 deviceSkipped = m[K_SKIPPED] as? Boolean ?: false,
+                needsPassword = m[K_NEEDS_PW] as? Boolean ?: false,
                 name = m[K_NAME] as? String ?: "",
                 nameEdited = m[K_EDITED] as? Boolean ?: false,
             )
@@ -77,8 +84,11 @@ object AddTriggerFlow {
 
     fun capture(s: AddTriggerState, captured: String?): AddTriggerState = s.copy(captured = captured)
 
-    fun linkDevice(s: AddTriggerState, idx: Int, name: String?, scene: Boolean, value: String?): AddTriggerState =
-        s.copy(deviceIdx = idx, deviceName = name.orEmpty(), isSceneOrGroup = scene, value = value, deviceSkipped = false)
+    fun linkDevice(s: AddTriggerState, idx: Int, name: String?, scene: Boolean, value: String?, needsPassword: Boolean = false): AddTriggerState =
+        s.copy(deviceIdx = idx, deviceName = name.orEmpty(), isSceneOrGroup = scene, value = value, deviceSkipped = false, needsPassword = needsPassword)
+
+    /** True when saving would store a protected device without its password (the password was lost, e.g. by process death): ask for it first. */
+    fun passwordMissing(s: AddTriggerState, password: String?): Boolean = s.hasDevice && s.needsPassword && password.isNullOrEmpty()
 
     /** The user typed [name]. */
     fun rename(s: AddTriggerState, name: String): AddTriggerState = s.copy(name = name, nameEdited = true)
@@ -119,5 +129,5 @@ object AddTriggerFlow {
     /** "Choose later": from the action step, goes on to the name step with no device, so the trigger is saved disabled. Elsewhere unchanged. */
     fun skipDevice(s: AddTriggerState): AddTriggerState =
         if (s.step != AddStep.ACTION) s
-        else s.copy(step = AddStep.NAME_REVIEW, deviceIdx = 0, deviceName = "", isSceneOrGroup = false, value = null, deviceSkipped = true)
+        else s.copy(step = AddStep.NAME_REVIEW, deviceIdx = 0, deviceName = "", isSceneOrGroup = false, value = null, deviceSkipped = true, needsPassword = false)
 }

@@ -56,6 +56,9 @@ class TriggerMasterController(
     private val manager = PermissionManager.forFragment(fragment) { feature, granted -> onPermission(feature, granted) }
     private val context: Context get() = fragment.requireContext().applicationContext
 
+    /** Kinds whose master switch was flipped on and waits for a permission. Memory only: after process death nothing is turned on. */
+    private val pending = HashSet<TriggerKind>()
+
     fun isOn(kind: TriggerKind): Boolean = TriggerMasterPrefs.isOn(context, kind)
 
     /** Starts the permission flow of [feature] (a banner or "Fix" button). */
@@ -80,7 +83,10 @@ class TriggerMasterController(
                 return false
             }
             TriggerSwitchRules.Verdict.NEEDS_PERMISSION -> {
-                if (feature != null) manager.request(feature, kind != TriggerKind.BEACON)
+                if (feature != null) {
+                    pending.add(kind)
+                    manager.request(feature, kind != TriggerKind.BEACON)
+                }
                 return false
             }
             TriggerSwitchRules.Verdict.ALLOW -> {
@@ -104,9 +110,24 @@ class TriggerMasterController(
 
     private fun onPermission(feature: Feature, granted: Boolean) {
         val kind = TriggerKind.values().firstOrNull { TriggerSwitchRules.featureOf(it) == feature }
-        if (kind != null && granted && !isOn(kind)) {
-            apply(kind, true)
-            return
+        if (kind != null) {
+            val wasPending = pending.remove(kind)
+            val verdict = TriggerSwitchRules.verdict(
+                kind, EntitlementRepository.isPremium(), true, granted, kind != TriggerKind.NFC || TriggerFeatureSwitch.isNfcSupported(context),
+            )
+            when (TriggerMasterRules.afterPermission(wasPending, granted, isOn(kind), verdict)) {
+                TriggerMasterRules.AfterPermission.APPLY -> {
+                    apply(kind, true)
+                    return
+                }
+                TriggerMasterRules.AfterPermission.PREMIUM_REQUIRED -> {
+                    val name = TriggerTexts.kindName(context, kind)
+                    message("$name ${context.getString(R.string.premium_feature)}", context.getString(R.string.upgrade)) { openPremium() }
+                    onChanged()
+                    return
+                }
+                TriggerMasterRules.AfterPermission.NOTHING -> Unit
+            }
         }
         if (!granted && feature != Feature.NOTIFICATIONS) {
             message(context.getString(PermissionGate.spec(feature).ifDenied), null, null)
