@@ -4,7 +4,10 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.nfc.NfcAdapter
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -16,6 +19,7 @@ import android.widget.TextView
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.DialogFragment
@@ -75,7 +79,7 @@ class AddTriggerViewModel(private val handle: SavedStateHandle) : ViewModel() {
 }
 
 /**
- * Full-screen add flow: Source, Capture, Action, Name. Only QR is wired. Back goes one step back and leaves the flow at the
+ * Full-screen add flow: Source, Capture, Action, Name. QR and NFC are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible). Back goes one step back and leaves the flow at the
  * first step; nothing is stored until the last step finishes, and then only through [TriggerRepository].
  */
 class AddTriggerFlowFragment : DialogFragment() {
@@ -84,6 +88,10 @@ class AddTriggerFlowFragment : DialogFragment() {
     private lateinit var chain: TriggerLinkChainController
     private lateinit var permissions: PermissionManager
     private var binding = false
+    private var resumed = false
+    private var readerOn = false
+    private var lastTagId: String? = null
+    private var lastTagAt = 0L
 
     private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) onScanned(result.data?.getStringExtra(QRCodeCaptureActivity_EXTRA))
@@ -108,6 +116,19 @@ class AddTriggerFlowFragment : DialogFragment() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         chain.save(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        renderCapture()
+        syncReader()
+    }
+
+    override fun onPause() {
+        resumed = false
+        syncReader()
+        super.onPause()
     }
 
     override fun onStart() {
@@ -138,6 +159,7 @@ class AddTriggerFlowFragment : DialogFragment() {
 
         buildTiles(view)
         view.findViewById<MaterialButton>(R.id.capture_scan).setOnClickListener { startScan() }
+        view.findViewById<MaterialButton>(R.id.capture_nfc_settings).setOnClickListener { openNfcSettings() }
         view.findViewById<MaterialButton>(R.id.action_choose).setOnClickListener { chooseDevice() }
         view.findViewById<MaterialButton>(R.id.action_later).setOnClickListener {
             model.password = null
@@ -233,12 +255,14 @@ class AddTriggerFlowFragment : DialogFragment() {
         val device = view.findViewById<MaterialButton>(R.id.action_choose)
         device.text = if (s.hasDevice) s.deviceName.ifBlank { getString(R.string.trigger_device_unnamed, s.deviceIdx) } else getString(R.string.trigger_choose_device)
         if (s.step == AddStep.NAME_REVIEW) renderName(view)
+        renderCapture()
+        syncReader()
         updateFinish()
     }
 
     private fun renderName(view: View) {
         var s = model.state
-        val suggestion = TriggerAddQr.suggestion(s)
+        val suggestion = if (s.kind == TriggerKind.NFC) TriggerAddNfc.suggestion(s) else TriggerAddQr.suggestion(s)
         s = AddTriggerFlow.suggestName(s, suggestion)
         model.state = s
         binding = true
@@ -247,7 +271,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         view.findViewById<TextView>(R.id.name_summary).text =
             if (!s.hasDevice) getString(R.string.trigger_summary_none)
             else TriggerTexts.summary(
-                requireContext(), TriggerActionSummary.of(TriggerKind.QR, null, s.isSceneOrGroup, false, s.value),
+                requireContext(), TriggerActionSummary.of(s.kind ?: TriggerKind.QR, null, s.isSceneOrGroup, false, s.value),
                 s.deviceName.ifBlank { getString(R.string.trigger_device_unnamed, s.deviceIdx) },
             )
         view.findViewById<MaterialSwitch>(R.id.name_turn_on).apply {
@@ -291,10 +315,17 @@ class AddTriggerFlowFragment : DialogFragment() {
 
     private fun onScanned(code: String?) {
         if (code.isNullOrEmpty()) return
-        val kind = model.state.kind ?: return
+        val s = model.state
+        val kind = s.kind ?: return
+        if (kind != TriggerKind.QR || s.step != AddStep.CAPTURE) return
+        onCaptured(kind, code)
+    }
+
+    /** The capture step got [code] (QR text as hex, or the NFC tag id): an entry that has it is offered for opening, otherwise the flow goes on. */
+    private fun onCaptured(kind: TriggerKind, code: String) {
         val existing = TriggerAddQr.existing(repo.rows(kind), code)
         if (existing != null) {
-            val name = existing.draft.name.ifBlank { TriggerQr.text(code) }
+            val name = existing.draft.name.ifBlank { if (kind == TriggerKind.QR) TriggerQr.text(code) else code }
             snackbar(getString(R.string.trigger_add_already, name), getString(R.string.trigger_add_open)) {
                 (parentFragment as? TriggerAddHost)?.onOpenExisting(kind, existing.draft.key)
                 dismissAllowingStateLoss()
@@ -303,6 +334,86 @@ class AddTriggerFlowFragment : DialogFragment() {
         }
         model.state = AddTriggerFlow.next(AddTriggerFlow.capture(model.state, code))
         render()
+    }
+
+    // ---- NFC capture ------------------------------------------------------------------------------------------
+
+    private fun nfcReadiness(): TriggerAddNfc.Readiness {
+        val adapter = NfcAdapter.getDefaultAdapter(requireContext())
+        return TriggerAddNfc.readiness(adapter != null, adapter?.isEnabled == true)
+    }
+
+    /** The capture step shows the QR scan button or the NFC state, and the matching words. */
+    private fun renderCapture() {
+        val view = view ?: return
+        val nfc = model.state.kind == TriggerKind.NFC
+        view.findViewById<TextView>(R.id.capture_title).setText(if (nfc) R.string.trigger_add_capture_nfc_title else R.string.trigger_add_capture_title)
+        view.findViewById<TextView>(R.id.capture_text).setText(if (nfc) R.string.trigger_add_capture_nfc_text else R.string.trigger_add_capture_text)
+        view.findViewById<View>(R.id.capture_scan).visibility = if (nfc) View.GONE else View.VISIBLE
+        val status = view.findViewById<TextView>(R.id.capture_nfc_status)
+        val settings = view.findViewById<View>(R.id.capture_nfc_settings)
+        if (!nfc) {
+            status.visibility = View.GONE
+            settings.visibility = View.GONE
+            return
+        }
+        val readiness = nfcReadiness()
+        status.visibility = View.VISIBLE
+        status.setText(
+            when (readiness) {
+                TriggerAddNfc.Readiness.READY -> R.string.trigger_add_nfc_waiting
+                TriggerAddNfc.Readiness.OFF -> R.string.trigger_add_nfc_off
+                TriggerAddNfc.Readiness.NO_HARDWARE -> R.string.nfc_not_supported
+            }
+        )
+        settings.visibility = if (readiness == TriggerAddNfc.Readiness.OFF) View.VISIBLE else View.GONE
+    }
+
+    /** Reader mode is on only while the NFC capture step is in front: enabled from onResume, disabled in onPause and when the step changes. */
+    private fun syncReader() {
+        val activity = activity ?: return
+        val adapter = NfcAdapter.getDefaultAdapter(activity)
+        val wanted = adapter != null && TriggerAddNfc.readerWanted(model.state, resumed, nfcReadiness())
+        try {
+            if (wanted && !readerOn) {
+                adapter!!.enableReaderMode(
+                    activity,
+                    { tag ->
+                        val id = TriggerAddNfc.tagId(tag.id)
+                        activity.runOnUiThread { if (isAdded && view != null && id != null) onTagRead(id) }
+                    },
+                    NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V or
+                        NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS,
+                    // some Broadcom chips drop a read when the presence check comes too early (as the old tag screen did)
+                    bundleOf(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY to 5000),
+                )
+                readerOn = true
+            } else if (!wanted && readerOn) {
+                adapter?.disableReaderMode(activity)
+                readerOn = false
+            }
+        } catch (e: Exception) {
+            // the adapter went away or the activity is finishing: reader mode is off then
+            readerOn = false
+        }
+    }
+
+    private fun onTagRead(id: String) {
+        val s = model.state
+        if (s.kind != TriggerKind.NFC || s.step != AddStep.CAPTURE) return
+        val now = SystemClock.elapsedRealtime()
+        if (TriggerAddNfc.isRepeat(lastTagId, lastTagAt, id, now)) return
+        lastTagId = id
+        lastTagAt = now
+        onCaptured(TriggerKind.NFC, id)
+    }
+
+    private fun openNfcSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
+        } catch (e: Exception) {
+            PermissionManager.openAppSettings(requireContext())
+        }
     }
 
     // ---- action and finish ------------------------------------------------------------------------------------
@@ -332,7 +443,11 @@ class AddTriggerFlowFragment : DialogFragment() {
         }
         val active = repo.activeServer()
         val turnOn = model.turnOn && s.enabledOnSave
-        repo.add(kind, TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn))
+        repo.add(
+            kind,
+            if (kind == TriggerKind.NFC) TriggerAddNfc.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
+            else TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn),
+        )
         model.password = null
         val masterOff = !TriggerMasterPrefs.isOn(requireContext(), kind)
         (parentFragment as? TriggerAddHost)?.onTriggerAdded(kind, s.name.trim(), turnOn && masterOff)

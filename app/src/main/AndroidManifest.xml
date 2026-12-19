@@ -376,6 +376,7 @@
 
         <activity android:exported="true"
             android:launchMode="singleTask"
+            android:theme="@style/AppTheme.NfcTag"
             android:name="nl.hnogames.domoticz.service.NFCServiceActivity">
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED"/>

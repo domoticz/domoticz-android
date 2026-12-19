@@ -1339,6 +1339,8 @@
     <string name="trigger_empty_qr">Scan a QR code to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="trigger_kind_master">Triggers on</string>
     <string name="trigger_kind_permission">Permission</string>
+    <string name="trigger_kind_help_nfc">An NFC trigger runs when you hold its tag to the phone. This works in the background, also when the app is closed.</string>
+    <string name="trigger_empty_nfc">Hold an NFC tag to the phone to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="trigger_kind_help_qr">A QR trigger runs when you scan its code with the camera in this app.</string>
     <string name="trigger_detail_name">Name</string>
     <string name="trigger_detail_device">Device</string>
@@ -1368,6 +1370,11 @@
     <string name="trigger_add_source_soon">%1$s (coming soon)</string>
     <string name="trigger_add_capture_title">Scan a QR code</string>
     <string name="trigger_add_capture_text">Point the camera at the code that should start this trigger.</string>
+    <string name="trigger_add_capture_nfc_title">Hold a tag to the phone</string>
+    <string name="trigger_add_capture_nfc_text">Hold the NFC tag against the back of the phone. It is read as soon as it is close.</string>
+    <string name="trigger_add_nfc_waiting">Waiting for a tag</string>
+    <string name="trigger_add_nfc_off">NFC is turned off. Turn it on to read a tag.</string>
+    <string name="trigger_add_nfc_settings">Open NFC settings</string>
     <string name="trigger_add_scan">Scan</string>
     <string name="trigger_add_scanned">Scanned: %1$s</string>
     <string name="trigger_add_already">Already added: %1$s</string>

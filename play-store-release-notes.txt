@@ -2,6 +2,7 @@
 - New modern onboarding for easier setup
 - Better Android 15 support and edge-to-edge layouts
 - Improved notifications, widgets, and stability
+- Any NFC tag may now briefly wake the app; NFC triggers are managed in the new Triggers screen
 </en-GB>
 <ca>
 - Nou onboarding modern per facilitar la configuracio inicial

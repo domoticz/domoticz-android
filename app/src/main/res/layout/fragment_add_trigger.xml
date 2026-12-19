@@ -60,6 +60,7 @@
                 android:visibility="gone">
 
                 <TextView
+                    android:id="@+id/capture_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/trigger_add_capture_title"
@@ -67,6 +68,7 @@
                     android:textColor="?attr/colorOnSurface" />
 
                 <TextView
+                    android:id="@+id/capture_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -81,6 +83,25 @@
                     android:layout_marginTop="24dp"
                     android:minHeight="48dp"
                     android:text="@string/trigger_add_scan" />
+
+                <TextView
+                    android:id="@+id/capture_nfc_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?attr/colorOnSurface"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/capture_nfc_settings"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:minHeight="48dp"
+                    android:text="@string/trigger_add_nfc_settings"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <LinearLayout

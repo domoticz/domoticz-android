@@ -7,14 +7,12 @@ import android.nfc.Tag;
 import android.os.Bundle;
 import android.util.Log;
 
-import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 
 import java.util.ArrayList;
 
 import nl.hnogames.domoticz.containers.NFCInfo;
-import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.triggers.NfcTagIntent;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
@@ -27,10 +25,7 @@ public class NFCServiceActivity extends AppCompatActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        ThemeManager.apply(this);
-        EdgeToEdge.enable(this);
-        ThemeManager.updateStatusBarContrast(this);
-
+        // no window of its own: the theme is translucent and the activity shows nothing, so a scan does not flash a screen
         super.onCreate(savedInstanceState);
         handleIntent(getIntent());
     }

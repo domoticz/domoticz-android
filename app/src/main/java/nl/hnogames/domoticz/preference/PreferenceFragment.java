@@ -49,7 +49,6 @@ import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.EventsActivity;
 import nl.hnogames.domoticz.GeoSettingsActivity;
 import nl.hnogames.domoticz.LogsActivity;
-import nl.hnogames.domoticz.NFCSettingsActivity;
 import nl.hnogames.domoticz.NotificationSettingsActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ServerListSettingsActivity;
@@ -645,7 +644,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     showPremiumSnackbar(getString(R.string.category_nfc));
                     return false;
                 } else {
-                    Intent intent = new Intent(mContext, NFCSettingsActivity.class);
+                    Intent intent = nl.hnogames.domoticz.ui.triggers.TriggersActivity.intent(mContext, TriggerKind.NFC);
                     startActivity(intent);
                     return true;
                 }
