@@ -43,7 +43,22 @@ class WifiTransitionTest {
 
     @Test
     fun movingToDisabledEntryOnlySwitchesPreviousOff() {
-        assertEquals(WifiPlan(true, WifiPrimary.NONE), WifiTransition.plan(off, home))
+        assertEquals(WifiPlan(true, WifiPrimary.NONE, forgetPrevious = true), WifiTransition.plan(off, home))
+    }
+
+    @Test
+    fun movingToDisabledEntryForgetsPreviousSoReturningSwitchesOnAgain() {
+        val plan = WifiTransition.plan(off, home)
+        assertEquals(true, plan.forgetPrevious)
+        // the worker cleared the remembered entry, so coming back to home is not "already processed"
+        assertEquals(WifiPlan(false, WifiPrimary.CURRENT_ON), WifiTransition.plan(home, null))
+    }
+
+    @Test
+    fun otherPlansKeepThePreviousEntry() {
+        assertEquals(false, WifiTransition.plan(work, home).forgetPrevious)
+        assertEquals(false, WifiTransition.plan(home, home).forgetPrevious)
+        assertEquals(false, WifiTransition.plan(null, home).forgetPrevious)
     }
 
     @Test

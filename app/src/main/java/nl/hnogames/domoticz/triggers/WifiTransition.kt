@@ -14,8 +14,11 @@ enum class WifiPrimary {
     PREVIOUS_OFF,
 }
 
-/** [turnOffPrevious]: also switch the previous entry off (moved from one known network to another). */
-data class WifiPlan(val turnOffPrevious: Boolean, val primary: WifiPrimary)
+/**
+ * [turnOffPrevious]: also switch the previous entry off (moved from one known network to another).
+ * [forgetPrevious]: clear the remembered entry, it was switched off and no new entry takes its place.
+ */
+data class WifiPlan(val turnOffPrevious: Boolean, val primary: WifiPrimary, val forgetPrevious: Boolean = false)
 
 /** Pure decisions of the wifi trigger worker. Keeps the order of rules the worker always had. */
 object WifiTransition {
@@ -47,7 +50,7 @@ object WifiTransition {
         if (current != null && previous != null) {
             if (previous.ssid == current.ssid) return WifiPlan(false, WifiPrimary.NONE) // already processed
             val primary = if (current.enabled) WifiPrimary.CURRENT_ON else WifiPrimary.NONE
-            return WifiPlan(true, primary)
+            return WifiPlan(true, primary, forgetPrevious = primary == WifiPrimary.NONE)
         }
         if (current != null) return WifiPlan(false, if (current.enabled) WifiPrimary.CURRENT_ON else WifiPrimary.NONE)
         if (previous != null && previous.enabled) return WifiPlan(false, WifiPrimary.PREVIOUS_OFF)

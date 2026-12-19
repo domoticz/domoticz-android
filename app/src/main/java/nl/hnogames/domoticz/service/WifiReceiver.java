@@ -102,6 +102,10 @@ public class WifiReceiver extends Worker {
                 Log.i("WiseFyReceiver", "Other device needs to be turned off");
                 fire(lastDevice, TriggerEvent.DISCONNECT, pending);
             }
+            if (plan.getForgetPrevious()) {
+                // The previous network is switched off and nothing replaces it: coming back must switch it on again
+                mSharedPrefs.saveLastWifi(null);
+            }
 
             // Toggle new device
             if (plan.getPrimary() != WifiPrimary.NONE) {
