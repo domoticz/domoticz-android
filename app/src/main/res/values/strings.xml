@@ -1475,6 +1475,10 @@
     <!-- Translator: spoken by a screen reader after a value was set; %1$s is the device name, %2$s the value, as in "Kitchen light set to 40 %" -->
     <string name="speech_value_set_description">%1$s set to %2$s</string>
     <string name="speech_result_error_description">Error</string>
+    <string name="speech_undo">Undo</string>
+    <string name="speech_undone">Undone</string>
+    <string name="speech_undo_failed">Could not undo</string>
+    <string name="speech_undo_changed">The device changed since; nothing was undone</string>
     <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->
     <string name="trigger_voice_help_builtin_value">Set a dimmer or thermostat, for example “%1$s”.</string>
 </resources>

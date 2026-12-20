@@ -17,7 +17,8 @@ data class VoiceChoice(val key: VoiceKey, val name: String)
 
 /** What a fetched device comes to for a voice command. */
 sealed class VoiceSendDecision {
-    data class Send(val step: PlannedStep.Send) : VoiceSendDecision()
+    /** [undo] is what it takes to put the device back, taken from the device as fetched; null when there is nothing to put back. */
+    data class Send(val step: PlannedStep.Send, val undo: VoiceUndo? = null) : VoiceSendDecision()
     data class Refused(val reason: VoiceRefusal) : VoiceSendDecision()
 
     /** The device cannot take the value heard: nothing is sent. [spec] is the setpoint range for a setpoint problem, for the text. */
@@ -61,17 +62,24 @@ object VoiceSend {
     ): VoiceSendDecision {
         if (action !is VoiceAction.Value) {
             val intent = if (action == VoiceAction.On) VoiceIntent.ON else VoiceIntent.OFF
-            return decide(device, key, name, intent, facts.family, locale)
+            return withUndo(decide(device, key, name, intent, facts.family, locale), device, key, name, action, facts)
         }
         VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
         if (VoiceText.fold(device.name, locale) != VoiceText.fold(name, locale)) return VoiceSendDecision.Changed
         if (!VoicePolicy.controllable(action.intent, facts.family)) return VoiceSendDecision.Changed
-        return when (VoicePolicy.valueIntent(action.intent, facts.family)) {
+        val decision = when (VoicePolicy.valueIntent(action.intent, facts.family)) {
             VoiceIntent.LEVEL -> level(device, action.value)
             VoiceIntent.SETPOINT -> setpoint(device, action.value, facts, bounds)
             else -> VoiceSendDecision.Changed
         }
+        return withUndo(decision, device, key, name, action, facts)
     }
+
+    /** A send gets the undo of the device as it is now; any other decision is as it was. */
+    private fun withUndo(
+        d: VoiceSendDecision, device: DevicesInfo, key: VoiceKey, name: String, action: VoiceAction, facts: VoiceDeviceFacts,
+    ): VoiceSendDecision =
+        if (d is VoiceSendDecision.Send) d.copy(undo = VoiceUndoPlan.capture(device, key, name, action, facts)) else d
 
     private fun level(device: DevicesInfo, value: VoiceValue): VoiceSendDecision {
         VoiceValues.level(value.number)?.let { return VoiceSendDecision.Invalid(it, null) }

@@ -11,7 +11,14 @@ sealed interface SpeechUiState {
 
     /** [value] is the display text of a level or setpoint being set ("40 %"); the sheet shows it in place of the action. */
     data class Sending(val name: String, val action: SpeechAction, val value: String? = null) : SpeechUiState
-    data class Sent(val name: String, val action: SpeechAction, val value: String? = null) : SpeechUiState
+
+    /** [undoUntil] is the end of the time an undo is offered, on the elapsed-realtime clock; null when there is no undo (or it ran out). */
+    data class Sent(val name: String, val action: SpeechAction, val value: String? = null, val undoUntil: Long? = null) : SpeechUiState
+
+    /** The command is being taken back. */
+    data class UndoSending(val name: String, val value: String? = null) : SpeechUiState
+    data class Undone(val name: String) : SpeechUiState
+    data class UndoFailed(val name: String, val reason: String) : SpeechUiState
     data class Failed(val name: String, val action: SpeechAction, val reason: String, val value: String? = null) : SpeechUiState
     data class NotUnderstood(val heard: String, val suggestions: List<SpeechInfo>) : SpeechUiState
     data class Disabled(val name: String) : SpeechUiState
@@ -49,6 +56,11 @@ sealed interface SpeechEvent {
     object NoRecognizer : SpeechEvent
     object NoPermission : SpeechEvent
     object SendOk : SpeechEvent
+
+    /** As [SendOk], and the command can be taken back until [until] (elapsed realtime). */
+    data class SendOkUndo(val until: Long) : SpeechEvent
+    object UndoStart : SpeechEvent
+    object UndoExpired : SpeechEvent
     data class SendFailed(val reason: String) : SpeechEvent
     data class Heard(val match: SpeechMatch) : SpeechEvent
     data class RecognizerError(val kind: SpeechErrorKind) : SpeechEvent
@@ -77,7 +89,15 @@ object SpeechReducer {
         if (state is SpeechUiState.Sending) {
             return when (event) {
                 SpeechEvent.SendOk -> SpeechUiState.Sent(state.name, state.action, state.value)
+                is SpeechEvent.SendOkUndo -> SpeechUiState.Sent(state.name, state.action, state.value, event.until)
                 is SpeechEvent.SendFailed -> SpeechUiState.Failed(state.name, state.action, event.reason, state.value)
+                else -> state
+            }
+        }
+        if (state is SpeechUiState.UndoSending) {
+            return when (event) {
+                SpeechEvent.SendOk -> SpeechUiState.Undone(state.name)
+                is SpeechEvent.SendFailed -> SpeechUiState.UndoFailed(state.name, event.reason)
                 else -> state
             }
         }
@@ -87,7 +107,11 @@ object SpeechReducer {
             SpeechEvent.Cancel -> if (state.recognizing()) SpeechUiState.Idle else state
             SpeechEvent.NoRecognizer -> SpeechUiState.Unavailable
             SpeechEvent.NoPermission -> SpeechUiState.NoPermission
-            SpeechEvent.SendOk, is SpeechEvent.SendFailed -> state
+            SpeechEvent.SendOk, is SpeechEvent.SendOkUndo, is SpeechEvent.SendFailed -> state
+            SpeechEvent.UndoStart ->
+                if (state is SpeechUiState.Sent && state.undoUntil != null) SpeechUiState.UndoSending(state.name, state.value) else state
+            SpeechEvent.UndoExpired ->
+                if (state is SpeechUiState.Sent && state.undoUntil != null) state.copy(undoUntil = null) else state
             is SpeechEvent.Captured -> when {
                 !state.recognizing() -> state
                 event.text.isEmpty() -> SpeechUiState.Error(SpeechErrorKind.RETRY)

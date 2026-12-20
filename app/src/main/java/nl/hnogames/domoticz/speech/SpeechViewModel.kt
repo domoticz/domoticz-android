@@ -4,10 +4,13 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.accessibility.AccessibilityManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -45,6 +48,15 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     private var gen = 0
     private var pendingWait: VoiceCatalogLoader.Wait? = null
     private var cleared = false
+
+    /** What puts the last built-in command back, with the server it was sent to; only in memory, never saved. */
+    private var pendingUndo: VoiceUndo? = null
+    private var undoServerId: String? = null
+    private var undoServerName: String? = null
+    private val expireUndo = Runnable {
+        pendingUndo = null
+        post(SpeechEvent.UndoExpired)
+    }
 
     // only touched on the VoiceWork thread
     private var index: VoiceIndex? = null
@@ -84,6 +96,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** A new start of something: what was waited for is dropped. */
     private fun bump() {
+        dropUndo()
         gen++
         pendingWait?.cancel()
         pendingWait = null
@@ -91,6 +104,23 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** The context of the display locale, for texts the sheet shows that the model also puts in a state. */
     fun textContext(): Context = localized()
+
+    /** The undo is gone: it was not taken in time, or something new started. */
+    private fun dropUndo() {
+        VoiceWork.main.removeCallbacks(expireUndo)
+        if (pendingUndo != null) {
+            pendingUndo = null
+            post(SpeechEvent.UndoExpired)
+        }
+    }
+
+    private fun undoWindow(): Long {
+        val recommended = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            (app.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
+                ?.getRecommendedTimeoutMillis(VoiceUndoPlan.WINDOW_MS.toInt(), AccessibilityManager.FLAG_CONTENT_CONTROLS)?.toLong()
+        else null
+        return VoiceUndoPlan.window(recommended ?: VoiceUndoPlan.WINDOW_MS)
+    }
 
     private fun localized(): Context {
         val conf = Configuration(app.resources.configuration)
@@ -101,7 +131,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     /** Starts listening, unless a command is being sent or listening is on already. */
     fun start() {
         val s = current
-        if (s is SpeechUiState.Sending || s is SpeechUiState.Listening || s is SpeechUiState.Processing) return
+        if (s is SpeechUiState.Sending || s is SpeechUiState.UndoSending || s is SpeechUiState.Listening || s is SpeechUiState.Processing) return
         bump()
         languageDropped = false
         if (!captureMode && SharedPrefUtil(app).isSpeechTemplatesEnabled) VoiceCatalogLoader.prefetch(app)
@@ -179,7 +209,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** Runs a command chosen by hand: the chips. */
     fun run(info: SpeechInfo, action: SpeechAction = SpeechAction.TOGGLE) {
-        if (current is SpeechUiState.Sending) return
+        if (current is SpeechUiState.Sending || current is SpeechUiState.UndoSending) return
         bump()
         destroy()
         _level.value = 0f
@@ -239,8 +269,50 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             }
         ) { outcome, reason ->
             val event = VoiceSend.event(outcome, reason, decision, texts) { invalidText(ctx, it) }
-            post(event)
+            val undo = (decision as? VoiceSendDecision.Send)?.undo
+            if (event == SpeechEvent.SendOk && undo != null && !cleared) {
+                // the window runs from the answer of the server
+                val window = undoWindow()
+                pendingUndo = undo
+                undoServerId = serverId
+                undoServerName = serverName
+                VoiceWork.main.removeCallbacks(expireUndo)
+                VoiceWork.main.postDelayed(expireUndo, window)
+                post(SpeechEvent.SendOkUndo(SystemClock.elapsedRealtime() + window))
+            } else post(event)
             if (decision === VoiceSendDecision.Changed) VoiceCatalogLoader.invalidate()
+            if (event == SpeechEvent.SendOk) _sent.value = true
+        }
+    }
+
+    /**
+     * Takes the last built-in command back, once, while the window of the sheet is open. The device is fetched again and only put
+     * back when it is still the one that was changed and still as the command left it (see [VoiceUndoPlan.decide]).
+     */
+    fun undo() {
+        val s = current as? SpeechUiState.Sent ?: return
+        val until = s.undoUntil ?: return
+        val undo = pendingUndo ?: return
+        if (SystemClock.elapsedRealtime() >= until) return
+        pendingUndo = null
+        VoiceWork.main.removeCallbacks(expireUndo)
+        post(SpeechEvent.UndoStart)
+        val ctx = localized()
+        val texts = VoiceSendTexts(
+            ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.speech_refused_protected),
+            ctx.getString(R.string.speech_undo_changed), ctx.getString(R.string.trigger_server_missing),
+        )
+        val locale = UsefulBits.getDisplayLocale(app)
+        var decision: VoiceSendDecision? = null
+        TriggerExecutor.runPlanned(
+            app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(undo.key, undoServerId, undoServerName), WidgetDeadline.TOTAL_MS,
+            { device ->
+                VoiceUndoPlan.decide(device, undo, VoiceDeviceFacts.of(mapper.fromDevice(device)), locale)
+                    .also { decision = it }.let(VoiceSend::stepOf)
+            }
+        ) { outcome, reason ->
+            val event = VoiceSend.event(outcome, reason, decision, texts) { "" }
+            post(event)
             if (event == SpeechEvent.SendOk) _sent.value = true
         }
     }
@@ -348,6 +420,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     override fun onCleared() {
         cleared = true
+        VoiceWork.main.removeCallbacks(expireUndo)
+        pendingUndo = null
         pendingWait?.cancel()
         pendingWait = null
         destroy()

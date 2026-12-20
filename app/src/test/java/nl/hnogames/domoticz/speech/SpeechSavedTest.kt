@@ -50,6 +50,8 @@ class SpeechSavedTest {
         val others = listOf(
             SpeechUiState.Idle, SpeechUiState.Listening, SpeechUiState.Processing,
             SpeechUiState.Sending("Lamp", SpeechAction.ON), SpeechUiState.Sent("Lamp", SpeechAction.ON),
+            SpeechUiState.Sent("Lamp", SpeechAction.ON, "40 %", 5_000L), SpeechUiState.UndoSending("Lamp", "40 %"),
+            SpeechUiState.Undone("Lamp"), SpeechUiState.UndoFailed("Lamp", "x"),
             SpeechUiState.Disabled("x"), SpeechUiState.Error(SpeechErrorKind.RETRY), SpeechUiState.Unavailable, SpeechUiState.NoPermission,
         )
         for (s in others) {

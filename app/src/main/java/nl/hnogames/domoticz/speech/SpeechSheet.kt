@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -43,6 +44,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
     private var pulse: ObjectAnimator? = null
     private var halo: View? = null
     private var levelSeen = false
+
+    /** The state before the one shown had an undo on offer (it ran out, or was taken). */
+    private var undoWasOffered = false
     private val startPulse = Runnable { pulseOn() }
     private val closeAfterSent = Runnable { dismissAllowingStateLoss() }
 
@@ -86,6 +90,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
         val icon = view.findViewById<ImageView>(R.id.speech_result_icon)
         val tryAgain = view.findViewById<MaterialButton>(R.id.speech_try_again)
         val useButton = view.findViewById<MaterialButton>(R.id.speech_use)
+        val undoButton = view.findViewById<MaterialButton>(R.id.speech_undo)
         val commandsLabel = view.findViewById<View>(R.id.speech_commands_label)
         val openSettings = view.findViewById<MaterialButton>(R.id.speech_open_settings)
         val suggestionsLabel = view.findViewById<TextView>(R.id.speech_suggestions_label)
@@ -95,6 +100,10 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         mic.setOnClickListener { model.toggleListening() }
         tryAgain.setOnClickListener { model.start() }
+        undoButton.setOnClickListener {
+            undoButton.isEnabled = false // a second tap must not undo twice
+            model.undo()
+        }
         useButton.setOnClickListener {
             val captured = model.current as? SpeechUiState.Captured ?: return@setOnClickListener
             useButton.isEnabled = false // a second tap must not deliver the result twice
@@ -140,7 +149,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         model.state.observe(viewLifecycleOwner) { state ->
             val listening = state is SpeechUiState.Listening || state is SpeechUiState.Processing
-            val sending = state is SpeechUiState.Sending
+            val sending = state is SpeechUiState.Sending || state is SpeechUiState.UndoSending
+            val undoOffered = state is SpeechUiState.Sent && state.undoUntil != null
             handler.removeCallbacks(closeAfterSent)
             handler.removeCallbacks(startPulse)
             if (listening) {
@@ -163,6 +173,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 SpeechUiState.Processing -> getString(R.string.speech_processing)
                 is SpeechUiState.Sending -> ""
                 is SpeechUiState.Sent -> getString(R.string.speech_sent)
+                is SpeechUiState.UndoSending -> ""
+                is SpeechUiState.Undone -> getString(R.string.speech_undone)
+                is SpeechUiState.UndoFailed -> getString(R.string.speech_undo_failed)
                 is SpeechUiState.Failed -> getString(R.string.speech_send_failed)
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
                 is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
@@ -184,6 +197,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
             val partialText = when (state) {
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Failed -> state.reason // only the server's own message, empty otherwise
+                is SpeechUiState.UndoFailed -> state.reason
                 is SpeechUiState.Disabled -> state.name
                 is SpeechUiState.Asking -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Refused -> state.name
@@ -201,6 +215,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Sending -> { name = state.name; action = state.action; value = state.value }
                 is SpeechUiState.Sent -> { name = state.name; action = state.action; value = state.value }
                 is SpeechUiState.Failed -> { name = state.name; action = state.action; value = state.value }
+                is SpeechUiState.UndoSending -> { name = state.name; action = null; value = state.value }
+                is SpeechUiState.Undone -> { name = state.name; action = null; value = null }
+                is SpeechUiState.UndoFailed -> { name = state.name; action = null; value = null }
                 else -> { name = null; action = null; value = null }
             }
             val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected
@@ -208,9 +225,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
             // a screen reader says the result in one phrase ("Kitchen light set to 40 %")
             resultRow.contentDescription = if (state is SpeechUiState.Sent && name != null && value != null)
                 getString(R.string.speech_value_set_description, name, value) else null
-            if (name != null && action != null) {
+            if (name != null) {
                 resultName.text = name
-                resultAction.text = value ?: actionLabel(action)
+                resultAction.text = value ?: action?.let { actionLabel(it) }.orEmpty()
             } else if (refused) {
                 // the name is the partial line; the row only carries the icon
                 resultName.text = ""
@@ -218,13 +235,19 @@ class SpeechSheet : BottomSheetDialogFragment() {
             }
             progress.visibility = if (sending) View.VISIBLE else View.GONE
             when (state) {
-                is SpeechUiState.Sent -> {
+                is SpeechUiState.Sent, is SpeechUiState.Undone -> {
                     icon.setImageResource(R.drawable.check_24px)
                     icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorPrimary))
                     icon.visibility = View.VISIBLE
-                    handler.postDelayed(closeAfterSent, CLOSE_AFTER_SENT_MS)
+                    // an offered undo keeps the sheet open until it runs out; the sheet closes as soon as it does
+                    val closeIn = when {
+                        state is SpeechUiState.Sent && state.undoUntil != null -> state.undoUntil - SystemClock.elapsedRealtime()
+                        undoWasOffered -> 0L
+                        else -> CLOSE_AFTER_SENT_MS
+                    }
+                    handler.postDelayed(closeAfterSent, closeIn.coerceAtLeast(0L))
                 }
-                is SpeechUiState.Failed, is SpeechUiState.Refused, is SpeechUiState.Rejected -> {
+                is SpeechUiState.Failed, is SpeechUiState.UndoFailed, is SpeechUiState.Refused, is SpeechUiState.Rejected -> {
                     icon.setImageResource(R.drawable.error_outline_24px)
                     icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorError))
                     icon.visibility = View.VISIBLE
@@ -234,12 +257,16 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 }
                 else -> icon.visibility = View.GONE
             }
-            if (state !is SpeechUiState.Failed && state !is SpeechUiState.Refused && state !is SpeechUiState.Rejected) {
+            undoWasOffered = undoOffered
+            undoButton.visibility = if (undoOffered) View.VISIBLE else View.GONE
+            if (undoOffered) undoButton.isEnabled = true
+            if (state !is SpeechUiState.Failed && state !is SpeechUiState.UndoFailed && state !is SpeechUiState.Refused && state !is SpeechUiState.Rejected) {
                 icon.contentDescription = null
                 icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
 
             tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed ||
+                state is SpeechUiState.UndoFailed ||
                 state is SpeechUiState.Captured || state is SpeechUiState.Asking || state is SpeechUiState.Refused || state is SpeechUiState.Rejected)
                 View.VISIBLE else View.GONE
             useButton.visibility = if (state is SpeechUiState.Captured && !state.exists) View.VISIBLE else View.GONE

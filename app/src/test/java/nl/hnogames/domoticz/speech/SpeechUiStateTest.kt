@@ -238,4 +238,62 @@ class SpeechUiStateTest {
         assertEquals(SpeechUiState.Sent("Lamp", SpeechAction.ON, "40 %"), reduce(sending, SpeechEvent.SendOk))
         assertEquals(SpeechUiState.Failed("Lamp", SpeechAction.ON, "no", "40 %"), reduce(sending, SpeechEvent.SendFailed("no")))
     }
+
+    // undo
+    private val sending = SpeechUiState.Sending("Lamp", SpeechAction.ON, "40 %")
+    private val sentUndo = SpeechUiState.Sent("Lamp", SpeechAction.ON, "40 %", 5_000L)
+    private val undoSending = SpeechUiState.UndoSending("Lamp", "40 %")
+
+    @Test fun sendingWithAnUndoAnswerKeepsTheDeadline() {
+        assertEquals(sentUndo, reduce(sending, SpeechEvent.SendOkUndo(5_000L)))
+        assertEquals(SpeechUiState.Sent("Lamp", SpeechAction.ON, "40 %"), reduce(sending, SpeechEvent.SendOk))
+        assertEquals(SpeechUiState.Failed("Lamp", SpeechAction.ON, "x", "40 %"), reduce(sending, SpeechEvent.SendFailed("x")))
+    }
+
+    @Test fun sendOkUndoOutsideSendingIsIgnored() {
+        for (s in listOf(SpeechUiState.Idle, listening, sentUndo, undoSending, asking))
+            assertSame(s, reduce(s, SpeechEvent.SendOkUndo(1L)))
+    }
+
+    @Test fun undoStartsOnlyWithADeadline() {
+        assertEquals(undoSending, reduce(sentUndo, SpeechEvent.UndoStart))
+        val plain = SpeechUiState.Sent("Lamp", SpeechAction.ON, "40 %")
+        assertSame(plain, reduce(plain, SpeechEvent.UndoStart))
+        for (s in listOf(SpeechUiState.Idle, listening, asking, SpeechUiState.Failed("a", SpeechAction.ON, ""), SpeechUiState.Undone("a")))
+            assertSame(s, reduce(s, SpeechEvent.UndoStart))
+    }
+
+    @Test fun undoExpiresOnlyWithADeadline() {
+        assertEquals(SpeechUiState.Sent("Lamp", SpeechAction.ON, "40 %", null), reduce(sentUndo, SpeechEvent.UndoExpired))
+        val plain = SpeechUiState.Sent("Lamp", SpeechAction.ON, "40 %")
+        assertSame(plain, reduce(plain, SpeechEvent.UndoExpired))
+        for (s in listOf(SpeechUiState.Idle, listening, asking, undoSending, SpeechUiState.Undone("a")))
+            assertSame(s, reduce(s, SpeechEvent.UndoExpired))
+    }
+
+    @Test fun undoAnswers() {
+        assertEquals(SpeechUiState.Undone("Lamp"), reduce(undoSending, SpeechEvent.SendOk))
+        assertEquals(SpeechUiState.UndoFailed("Lamp", "why"), reduce(undoSending, SpeechEvent.SendFailed("why")))
+    }
+
+    @Test fun undoSendingIgnoresEverythingButItsAnswer() {
+        val others = listOf(
+            SpeechEvent.Start, SpeechEvent.EndOfSpeech, SpeechEvent.Cancel, SpeechEvent.NoRecognizer, SpeechEvent.NoPermission,
+            SpeechEvent.SendOkUndo(9L), SpeechEvent.UndoStart, SpeechEvent.UndoExpired,
+            SpeechEvent.Heard(SpeechMatch.NotFound("x", emptyList())), SpeechEvent.RecognizerError(SpeechErrorKind.RETRY),
+            SpeechEvent.Captured("x", false), template(runPlan), SpeechEvent.Run("a", SpeechAction.ON),
+        )
+        for (e in others) assertSame(e.toString(), undoSending, reduce(undoSending, e))
+    }
+
+    @Test fun aSentWithAnUndoLeavesForANewStartOrRun() {
+        assertEquals(listening, reduce(sentUndo, SpeechEvent.Start))
+        assertEquals(SpeechUiState.Sending("b", SpeechAction.OFF), reduce(sentUndo, SpeechEvent.Run("b", SpeechAction.OFF)))
+        assertSame(sentUndo, reduce(sentUndo, SpeechEvent.Cancel))
+    }
+
+    @Test fun afterAnUndoANewStartListens() {
+        assertEquals(listening, reduce(SpeechUiState.Undone("Lamp"), SpeechEvent.Start))
+        assertEquals(listening, reduce(SpeechUiState.UndoFailed("Lamp", "x"), SpeechEvent.Start))
+    }
 }
