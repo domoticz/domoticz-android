@@ -148,4 +148,112 @@ class VoiceInterpreterTest {
         assertTrue(p.toString(), p is VoicePlan.Ask)
         assertEquals(1, (p as VoicePlan.Ask).choices.single().key.idx)
     }
+
+    // region value commands
+
+    private val valued = VoiceGrammar(
+        mapOf(
+            VoiceIntent.ON to listOf("turn on {name}"),
+            VoiceIntent.LEVEL to listOf("dim {name} to {value}"),
+            VoiceIntent.SETPOINT to listOf("heat {name} to {value}"),
+            VoiceIntent.SET to listOf("set {name} to {value}"),
+        ),
+        setOf("the", "please"), "on", "off", en, VoiceTestWords.words, VoiceTestWords.units,
+    )
+
+    private fun vplan(vararg heard: String, candidates: List<VoiceCandidate>) =
+        VoiceInterpreter.interpret(heard.toList(), valued, VoiceCatalog(null, candidates, 0L), en)
+
+    private fun num(s: String, unit: VoiceUnit = VoiceUnit.NONE) = VoiceValue(java.math.BigDecimal(s), unit)
+
+    private val lamp = cand(1, "Lamp", DeviceFamily.DIMMER)
+    private val heat = cand(2, "Heating", DeviceFamily.THERMOSTAT)
+
+    @Test fun aLevelRunsOnADimmer() {
+        val s = step(vplan("dim the lamp to forty percent", candidates = listOf(lamp, heat)))
+        assertEquals(1, s.key.idx)
+        assertEquals(VoiceAction.Value(VoiceIntent.LEVEL, num("40", VoiceUnit.PERCENT)), s.action)
+    }
+
+    @Test fun aSetpointRunsOnAThermostat() {
+        val s = step(vplan("heat heating to 21.5", candidates = listOf(lamp, heat)))
+        assertEquals(2, s.key.idx)
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("21.5")), s.action)
+    }
+
+    @Test fun setIsResolvedByTheFamily() {
+        val level = step(vplan("set lamp to 40", candidates = listOf(lamp, heat)))
+        assertEquals(VoiceAction.Value(VoiceIntent.LEVEL, num("40")), level.action)
+        val setpoint = step(vplan("set heating to 21", candidates = listOf(lamp, heat)))
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("21")), setpoint.action)
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("21", VoiceUnit.DEGREES)), step(vplan("set heating to 21 degrees", candidates = listOf(lamp, heat))).action)
+        assertEquals(VoiceAction.Value(VoiceIntent.LEVEL, num("40", VoiceUnit.PERCENT)), step(vplan("set lamp to 40 %", candidates = listOf(lamp, heat))).action)
+    }
+
+    @Test fun aLevelIsNotForAThermostatAndASetpointIsNotForADimmer() {
+        assertTrue(vplan("dim heating to 40", candidates = listOf(lamp, heat)) is VoicePlan.None)
+        assertTrue(vplan("heat lamp to 21", candidates = listOf(lamp, heat)) is VoicePlan.None)
+        assertTrue(vplan("set heating to 40 percent", candidates = listOf(lamp, heat)) is VoicePlan.None)
+        assertTrue(vplan("set lamp to 21 degrees", candidates = listOf(lamp, heat)) is VoicePlan.None)
+    }
+
+    @Test fun otherFamiliesTakeNoValue() {
+        for (f in listOf(DeviceFamily.SELECTOR, DeviceFamily.BLINDS, DeviceFamily.TOGGLE, DeviceFamily.PUSH, DeviceFamily.GROUP, DeviceFamily.THERMOSTAT_MODE)) {
+            assertTrue(f.name, vplan("set lamp to 40", candidates = listOf(cand(1, "Lamp", f))) is VoicePlan.None)
+        }
+        val scene = cand(1, "Lamp", DeviceFamily.SCENE, VoiceTargetKind.SCENE)
+        assertTrue(vplan("set lamp to 40", candidates = listOf(scene)) is VoicePlan.None)
+    }
+
+    @Test fun aFractionOfALevelIsRejectedAndTheSecondCandidateIsNotTried() {
+        val other = cand(3, "Lamp heat", DeviceFamily.THERMOSTAT)
+        val p = vplan("set lamp to 40.5", candidates = listOf(lamp, other))
+        assertEquals(VoicePlan.Rejected("Lamp", num("40.5"), VoiceValueProblem.LEVEL_WHOLE), p)
+    }
+
+    @Test fun aLevelOutOfRangeIsRejected() {
+        assertEquals(
+            VoicePlan.Rejected("Lamp", num("150", VoiceUnit.PERCENT), VoiceValueProblem.LEVEL_RANGE),
+            vplan("dim lamp to 150 %", candidates = listOf(lamp)),
+        )
+        assertEquals(VoiceValueProblem.LEVEL_RANGE, (vplan("dim lamp to -5", candidates = listOf(lamp)) as VoicePlan.Rejected).problem)
+    }
+
+    @Test fun aLevelBoundaryRuns() {
+        assertEquals(VoiceAction.Value(VoiceIntent.LEVEL, num("100")), step(vplan("dim lamp to 100", candidates = listOf(lamp))).action)
+        assertEquals(VoiceAction.Value(VoiceIntent.LEVEL, num("0")), step(vplan("dim lamp to 0", candidates = listOf(lamp))).action)
+    }
+
+    @Test fun anAskOffersOnlyWhatTakesTheValue() {
+        val c = listOf(cand(1, "Lamp left", DeviceFamily.DIMMER), cand(2, "Lamp lift", DeviceFamily.THERMOSTAT), cand(3, "Hall", DeviceFamily.DIMMER))
+        val whole = vplan("set lamp lft to 40", candidates = c) as VoicePlan.Ask
+        assertEquals(setOf(1, 2), whole.choices.map { it.key.idx }.toSet())
+        assertEquals(num("40"), whole.value)
+        assertEquals(VoiceIntent.SET, whole.intent)
+        // 40.5 is no level: the one that can take it is still asked
+        val fraction = vplan("set lamp lft to 40.5", candidates = c) as VoicePlan.Ask
+        assertEquals(listOf(2), fraction.choices.map { it.key.idx })
+    }
+
+    @Test fun anAskOfNothingThatTakesTheValueIsRejected() {
+        val c = listOf(cand(1, "Lamp left", DeviceFamily.DIMMER), cand(2, "Lamp lift", DeviceFamily.COLOR_LIGHT))
+        val p = vplan("dim lamp lft to 40.5", candidates = c)
+        assertTrue(p.toString(), p is VoicePlan.Rejected)
+        assertEquals(VoiceValueProblem.LEVEL_WHOLE, (p as VoicePlan.Rejected).problem)
+    }
+
+    @Test fun aRefusedThingIsRefusedWhateverTheValue() {
+        val c = listOf(cand(1, "Lamp", DeviceFamily.DIMMER, refused = VoiceRefusal.PROTECTED))
+        assertEquals(VoicePlan.Refused("Lamp", VoiceRefusal.PROTECTED), vplan("dim lamp to 40.5", candidates = c))
+    }
+
+    @Test fun onToAThermostatDoesNotRun() {
+        assertTrue(vplan("turn on heating", candidates = listOf(heat)) is VoicePlan.None)
+        assertTrue(plan("turn off heating", candidates = listOf(heat)) is VoicePlan.None)
+    }
+
+    @Test fun onAndOffStillRunWithTheValueGrammar() {
+        assertEquals(VoiceAction.On, step(vplan("turn on lamp", candidates = listOf(lamp, heat))).action)
+        assertEquals(VoiceAction.Off, step(vplan("lamp off", candidates = listOf(lamp, heat))).action)
+    }
 }

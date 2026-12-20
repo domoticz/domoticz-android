@@ -42,6 +42,24 @@ class VoiceCatalogBuilderTest {
         assertTrue(build(listOf(DeviceFixtures.sensor(extra = { put("Protected", true) }))).candidates.isEmpty())
     }
 
+    private fun thermostat(idx: Int, type: String, hardware: String? = null) =
+        DeviceFixtures.sensor(type = type, subType = "SetPoint", idx = idx, extra = {
+            put("SetPoint", "21.5")
+            hardware?.let { put("HardwareName", it) }
+        }).also { it.name = "Heat $idx" }
+
+    @Test fun aThermostatIsKept() {
+        val c = build(listOf(thermostat(1, "Thermostat")))
+        assertEquals(DeviceFamily.THERMOSTAT, c.candidates.single().family)
+        assertNull(c.candidates.single().refused)
+    }
+
+    @Test fun anEvohomeZoneIsSkipped() {
+        // only type Heating from the evohome hardware is a zone
+        val c = build(listOf(thermostat(1, "Heating", "evohome"), thermostat(2, "Heating", "Dummy"), thermostat(3, "Thermostat", "evohome")))
+        assertEquals(listOf(2, 3), c.candidates.map { it.key.idx })
+    }
+
     @Test fun aSensorIsDropped() {
         assertTrue(build(listOf(DeviceFixtures.sensor())).candidates.isEmpty())
     }

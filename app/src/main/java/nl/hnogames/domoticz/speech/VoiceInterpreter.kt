@@ -1,10 +1,14 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.ui.device.DeviceFamily
 import java.util.Locale
 
 sealed class VoiceAction {
     object On : VoiceAction()
     object Off : VoiceAction()
+
+    /** A level (percent of the device's scale) or a setpoint; [intent] is LEVEL or SETPOINT, never SET. */
+    data class Value(val intent: VoiceIntent, val value: VoiceValue) : VoiceAction()
 }
 
 /** One thing to switch. */
@@ -13,7 +17,10 @@ data class VoiceStep(val key: VoiceKey, val name: String, val action: VoiceActio
 /** What a heard phrase comes to. */
 sealed class VoicePlan {
     data class Run(val steps: List<VoiceStep>) : VoicePlan()
-    data class Ask(val intent: VoiceIntent, val choices: List<VoiceCandidate>) : VoicePlan()
+    data class Ask(val intent: VoiceIntent, val choices: List<VoiceCandidate>, val value: VoiceValue? = null) : VoicePlan()
+
+    /** The best thing is named, but it cannot take the [value] heard; nothing is sent, and no other candidate is tried. */
+    data class Rejected(val name: String, val value: VoiceValue, val problem: VoiceValueProblem) : VoicePlan()
     data class Refused(val name: String, val reason: VoiceRefusal) : VoicePlan()
     data class None(val heard: String) : VoicePlan()
 }
@@ -62,18 +69,49 @@ object VoiceInterpreter {
         val entries = index.entries.filter { it.candidate.refused != null || VoicePolicy.controllable(parse.intent, it.candidate.family) }
         val ranked = VoiceScore.rank(parse.nameTokens, entries, grammar.fillers)
         val top = ranked.firstOrNull()?.score ?: return null
+        val value = parse.value
         return when (val d = VoiceScore.decide(ranked)) {
             VoiceDecision.None -> null
             is VoiceDecision.Run -> {
-                val action = if (parse.intent == VoiceIntent.ON) VoiceAction.On else VoiceAction.Off
+                val family = d.c.candidate.family
+                val action: VoiceAction = when {
+                    value != null -> {
+                        val intent = VoicePolicy.valueIntent(parse.intent, family)
+                        val problem = if (intent == null) VoiceValueProblem.NOT_SETTABLE else problem(intent, value)
+                        if (problem != null) return Option(VoicePlan.Rejected(d.c.candidate.name, value, problem), top)
+                        VoiceAction.Value(intent!!, value)
+                    }
+                    parse.intent == VoiceIntent.ON -> VoiceAction.On
+                    else -> VoiceAction.Off
+                }
                 Option(VoicePlan.Run(listOf(VoiceStep(d.c.candidate.key, d.c.candidate.name, action))), top)
             }
             is VoiceDecision.Ask -> {
                 // a refused candidate that is not the best must never be offered
-                val choices = d.choices.filter { it.candidate.refused == null }
-                if (choices.isEmpty()) null else Option(VoicePlan.Ask(parse.intent, choices.map { it.candidate }), top)
+                var choices = d.choices.filter { it.candidate.refused == null }
+                if (choices.isEmpty()) return null
+                if (value != null) {
+                    // only what takes this value is offered; when nothing does, the best one is told why not
+                    val fits = choices.filter { problemOf(parse.intent, it.candidate.family, value) == null }
+                    if (fits.isEmpty()) {
+                        val first = choices.first().candidate
+                        val problem = problemOf(parse.intent, first.family, value) ?: VoiceValueProblem.NOT_SETTABLE
+                        return Option(VoicePlan.Rejected(first.name, value, problem), top)
+                    }
+                    choices = fits
+                }
+                Option(VoicePlan.Ask(parse.intent, choices.map { it.candidate }, value), top)
             }
             is VoiceDecision.Refused -> Option(VoicePlan.Refused(d.c.candidate.name, d.reason), top)
         }
     }
+
+    /** Why a thing of [family] cannot take [value] as [intent]; null when it can. A setpoint is checked against the device when it is sent. */
+    private fun problemOf(intent: VoiceIntent, family: DeviceFamily, value: VoiceValue): VoiceValueProblem? {
+        val resolved = VoicePolicy.valueIntent(intent, family) ?: return VoiceValueProblem.NOT_SETTABLE
+        return problem(resolved, value)
+    }
+
+    private fun problem(intent: VoiceIntent, value: VoiceValue): VoiceValueProblem? =
+        if (intent == VoiceIntent.LEVEL) VoiceValues.level(value.number) else null
 }

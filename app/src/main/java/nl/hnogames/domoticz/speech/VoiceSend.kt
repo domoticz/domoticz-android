@@ -36,6 +36,8 @@ object VoiceSend {
         VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
         if (VoiceText.fold(device.name, locale) != VoiceText.fold(name, locale)) return VoiceSendDecision.Changed
         if (!VoicePolicy.controllable(intent, family)) return VoiceSendDecision.Changed
+        // a value is not sent yet
+        if (intent != VoiceIntent.ON && intent != VoiceIntent.OFF) return VoiceSendDecision.Changed
         val sceneOrGroup = key.kind == VoiceTargetKind.SCENE || key.kind == VoiceTargetKind.GROUP
         val command = SwitchCommandPlan.plan(
             device.switchTypeVal, device.statusBoolean, sceneOrGroup,

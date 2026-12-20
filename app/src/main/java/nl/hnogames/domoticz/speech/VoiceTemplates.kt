@@ -5,17 +5,31 @@ import java.util.Locale
 /** Pure: the translatable pieces of the spoken templates (separated by `|`) to a [VoiceGrammar] and to examples for the help. */
 object VoiceTemplates {
     private const val NAME = "{name}"
+    private const val VALUE = "{value}"
 
     private fun split(text: String): List<String> = text.split('|').map { it.trim() }.filter { it.isNotEmpty() }
 
     private fun patterns(text: String): List<String> = split(text).filter { it.contains(NAME) }
 
+    private fun valuePatterns(text: String): List<String> = patterns(text).filter { it.contains(VALUE) }
+
     /** Patterns are trimmed; a blank one and one without `{name}` are dropped. */
     @JvmStatic
     fun grammar(onPatterns: String, offPatterns: String, fillers: String, onWord: String, offWord: String, locale: Locale): VoiceGrammar =
+        grammar(onPatterns, offPatterns, "", "", fillers, onWord, offWord, locale, VoiceNumberWords.NONE, VoiceUnits.NONE)
+
+    /** As above, with the level patterns and the set patterns (each needs `{name}` and `{value}`), and the number words and units they hear. */
+    @JvmStatic
+    fun grammar(
+        onPatterns: String, offPatterns: String, levelPatterns: String, setPatterns: String, fillers: String,
+        onWord: String, offWord: String, locale: Locale, words: VoiceNumberWords, units: VoiceUnits,
+    ): VoiceGrammar =
         VoiceGrammar(
-            mapOf(VoiceIntent.ON to patterns(onPatterns), VoiceIntent.OFF to patterns(offPatterns)),
-            split(fillers).toSet(), onWord, offWord, locale,
+            mapOf(
+                VoiceIntent.ON to patterns(onPatterns), VoiceIntent.OFF to patterns(offPatterns),
+                VoiceIntent.LEVEL to valuePatterns(levelPatterns), VoiceIntent.SET to valuePatterns(setPatterns),
+            ),
+            split(fillers).toSet(), onWord, offWord, locale, words, units,
         )
 
     /** The first ON and the first OFF pattern with [placeholder] in place of `{name}`; null when either has none. */

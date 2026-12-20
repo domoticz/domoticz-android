@@ -102,7 +102,12 @@ object SpeechReducer {
         return when (val plan = event.plan) {
             is VoicePlan.Run -> {
                 val step = plan.steps.firstOrNull() ?: return fallback
-                SpeechUiState.Sending(step.name, if (step.action == VoiceAction.On) SpeechAction.ON else SpeechAction.OFF)
+                when (step.action) {
+                    VoiceAction.On -> SpeechUiState.Sending(step.name, SpeechAction.ON)
+                    VoiceAction.Off -> SpeechUiState.Sending(step.name, SpeechAction.OFF)
+                    // nothing sends a value yet
+                    is VoiceAction.Value -> fallback
+                }
             }
             is VoicePlan.Ask ->
                 if (plan.choices.isEmpty()) fallback
@@ -110,6 +115,8 @@ object SpeechReducer {
                     event.fallback.heard, plan.intent, plan.choices.map { VoiceChoice(it.key, it.name) }, event.serverId, event.serverName,
                 )
             is VoicePlan.Refused -> SpeechUiState.Refused(plan.name, plan.reason)
+            // no text for it yet
+            is VoicePlan.Rejected -> fallback
             is VoicePlan.None -> fallback
         }
     }

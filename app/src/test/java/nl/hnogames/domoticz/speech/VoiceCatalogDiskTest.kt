@@ -27,13 +27,13 @@ class VoiceCatalogDiskTest {
     @Test fun wrongServerWrongVersionAndNullGiveNull() {
         val d = VoiceCatalogDisk.toDisk(catalog)
         assertNull(VoiceCatalogDisk.fromDisk(d, "other"))
-        assertNull(VoiceCatalogDisk.fromDisk(d.copy(v = 2), "srv"))
+        assertNull(VoiceCatalogDisk.fromDisk(d.copy(v = 1), "srv"))
         assertNull(VoiceCatalogDisk.fromDisk(null, "srv"))
         assertNull(VoiceCatalogDisk.fromDisk(d.copy(serverId = null), "srv"))
     }
 
     @Test fun badItemsAreDropped() {
-        val json = """{"v":1,"serverId":"srv","loadedAt":5,"items":[
+        val json = """{"v":2,"serverId":"srv","loadedAt":5,"items":[
             {"kind":"DEVICE","idx":1,"name":"Ok","family":"TOGGLE"},
             {"kind":"DEVICE","idx":2,"family":"TOGGLE"},
             {"kind":"PLANET","idx":3,"name":"X","family":"TOGGLE"},
@@ -46,16 +46,21 @@ class VoiceCatalogDiskTest {
     @Test fun itemCountAndNameLengthAreCapped() {
         val items = (1..2100).map { VoiceCatalogDisk.Item("DEVICE", it, "Lamp $it", "TOGGLE", null) } +
             VoiceCatalogDisk.Item("DEVICE", 5000, "x".repeat(VoiceCatalogDisk.MAX_NAME + 1), "TOGGLE", null)
-        val c = VoiceCatalogDisk.fromDisk(VoiceCatalogDisk.Disk(1, "srv", null, 5L, items), "srv")!!
+        val c = VoiceCatalogDisk.fromDisk(VoiceCatalogDisk.Disk(VoiceCatalogDisk.VERSION, "srv", null, 5L, items), "srv")!!
         assertEquals(VoiceCatalogDisk.MAX_ITEMS, c.candidates.size)
         val long = VoiceCatalogDisk.Item("DEVICE", 1, "x".repeat(VoiceCatalogDisk.MAX_NAME + 1), "TOGGLE", null)
         val ok = VoiceCatalogDisk.Item("DEVICE", 2, "x".repeat(VoiceCatalogDisk.MAX_NAME), "TOGGLE", null)
-        val two = VoiceCatalogDisk.fromDisk(VoiceCatalogDisk.Disk(1, "srv", null, 5L, listOf(long, ok)), "srv")!!
+        val two = VoiceCatalogDisk.fromDisk(VoiceCatalogDisk.Disk(VoiceCatalogDisk.VERSION, "srv", null, 5L, listOf(long, ok)), "srv")!!
         assertEquals(listOf(2), two.candidates.map { it.key.idx })
     }
 
+    @Test fun aVersion1CacheIsNotReadSoItIsRebuilt() {
+        assertEquals(2, VoiceCatalogDisk.VERSION)
+        assertNull(roundTrip("""{"v":1,"serverId":"srv","loadedAt":5,"items":[{"kind":"DEVICE","idx":1,"name":"Lamp","family":"TOGGLE"}]}"""))
+    }
+
     @Test fun noItemsIsAnEmptyCatalog() {
-        assertEquals(emptyList<VoiceCandidate>(), roundTrip("""{"v":1,"serverId":"srv","loadedAt":5}""")!!.candidates)
+        assertEquals(emptyList<VoiceCandidate>(), roundTrip("""{"v":2,"serverId":"srv","loadedAt":5}""")!!.candidates)
     }
 
     @Test fun keyAndFreshness() {

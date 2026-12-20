@@ -7,7 +7,7 @@ enum class VoiceFreshness { FRESH, STALE, WRONG_SERVER, NONE }
 
 /** Pure: the stored form of a [VoiceCatalog] (what Gson reads and writes) and its freshness. Tolerant of whatever was stored. */
 object VoiceCatalogDisk {
-    const val VERSION = 1
+    const val VERSION = 2
     const val FRESH_MS = 600_000L
     const val MAX_ITEMS = 2000
     const val MAX_NAME = 200

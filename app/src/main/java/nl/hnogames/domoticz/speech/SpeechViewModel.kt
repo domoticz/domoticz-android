@@ -189,9 +189,14 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         destroy()
         _level.value = 0f
         _partial.value = ""
-        val on = asking.intent == VoiceIntent.ON
-        post(SpeechEvent.Run(choice.name, if (on) SpeechAction.ON else SpeechAction.OFF))
-        sendTemplate(VoiceStep(choice.key, choice.name, if (on) VoiceAction.On else VoiceAction.Off), asking.serverId, asking.serverName)
+        val action = when (asking.intent) {
+            VoiceIntent.ON -> VoiceAction.On
+            VoiceIntent.OFF -> VoiceAction.Off
+            // nothing asks for a value yet
+            VoiceIntent.LEVEL, VoiceIntent.SETPOINT, VoiceIntent.SET -> return
+        }
+        post(SpeechEvent.Run(choice.name, if (action == VoiceAction.On) SpeechAction.ON else SpeechAction.OFF))
+        sendTemplate(VoiceStep(choice.key, choice.name, action), asking.serverId, asking.serverName)
     }
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
@@ -215,7 +220,11 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             ctx.getString(R.string.speech_tpl_changed), ctx.getString(R.string.trigger_server_missing),
         )
         val locale = UsefulBits.getDisplayLocale(app)
-        val intent = if (step.action == VoiceAction.On) VoiceIntent.ON else VoiceIntent.OFF
+        val intent = when (val a = step.action) {
+            VoiceAction.On -> VoiceIntent.ON
+            VoiceAction.Off -> VoiceIntent.OFF
+            is VoiceAction.Value -> a.intent
+        }
         var decision: VoiceSendDecision? = null
         TriggerExecutor.runPlanned(
             app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), WidgetDeadline.TOTAL_MS,

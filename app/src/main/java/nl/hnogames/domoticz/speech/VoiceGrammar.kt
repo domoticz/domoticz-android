@@ -2,16 +2,22 @@ package nl.hnogames.domoticz.speech
 
 import java.util.Locale
 
-/** What a spoken command asks for. Later steps add SET and ASK. */
-enum class VoiceIntent { ON, OFF }
+/**
+ * What a spoken command asks for. [LEVEL] is a percentage of a dimmer, light or percent blind, [SETPOINT] a temperature of a
+ * thermostat, [SET] a number without a unit that the family of the thing named turns into one of the two.
+ */
+enum class VoiceIntent { ON, OFF, LEVEL, SETPOINT, SET }
 
-/** One reading of a heard phrase: the [intent] and the words left for the name. */
-data class VoiceParse(val intent: VoiceIntent, val nameTokens: List<String>, val pattern: String)
+/** One reading of a heard phrase: the [intent] and the words left for the name, and the [value] of a value command. */
+data class VoiceParse(val intent: VoiceIntent, val nameTokens: List<String>, val pattern: String, val value: VoiceValue? = null)
 
 /**
  * Templates of spoken commands. A pattern has one `{name}` between literal words ("turn on {name}", "{name} off", "turn {name} on");
- * the name is whatever sits between the words around it, one word or more. Fillers are dropped from the heard phrase and the
- * patterns. The patterns `{name} <onWord>` and `{name} <offWord>` are always there, so "keuken aan" works with on = "aan".
+ * the name is whatever sits between the words around it, one word or more. A [VoiceIntent.LEVEL], [VoiceIntent.SETPOINT] or
+ * [VoiceIntent.SET] pattern has one `{value}` too ("set {name} to {value}"), with a literal word between the two slots; the value
+ * is the words that make a number (with a unit word last), and a literal that occurs more than once between the slots is tried at each
+ * place. Fillers are dropped from the heard phrase and the patterns. The patterns `{name} <onWord>` and `{name} <offWord>` are
+ * always there, so "keuken aan" works with on = "aan".
  */
 class VoiceGrammar(
     patterns: Map<VoiceIntent, List<String>>,
@@ -19,10 +25,25 @@ class VoiceGrammar(
     onWord: String = "",
     offWord: String = "",
     private val locale: Locale = Locale.ROOT,
+    words: VoiceNumberWords = VoiceNumberWords.NONE,
+    units: VoiceUnits = VoiceUnits.NONE,
 ) {
-    private class Template(val intent: VoiceIntent, val pattern: String, val prefix: List<String>, val suffix: List<String>)
+    private class Template(
+        val intent: VoiceIntent,
+        val pattern: String,
+        val prefix: List<String>,
+        val middle: List<String>,
+        val suffix: List<String>,
+        val hasValue: Boolean,
+        val nameFirst: Boolean,
+    )
 
     val fillers: Set<String> = fillers.map { VoiceText.fold(it, locale) }.filter { it.isNotEmpty() }.toSet()
+    private val words = VoiceNumberWords(
+        words.ones.map { VoiceText.fold(it, locale) }, words.tens.map { VoiceText.fold(it, locale) },
+        fold(words.hundred), fold(words.point), fold(words.half), fold(words.and), fold(words.minus),
+    )
+    private val units = VoiceUnits(fold(units.percent), fold(units.degrees))
     private val templates: List<Template>
 
     init {
@@ -33,32 +54,89 @@ class VoiceGrammar(
         templates = all
     }
 
+    private fun fold(set: Set<String>): Set<String> = set.map { VoiceText.fold(it, locale) }.filter { it.isNotEmpty() }.toSet()
+
     private fun template(intent: VoiceIntent, pattern: String): Template? {
         val at = pattern.indexOf(NAME)
         if (at < 0 || pattern.indexOf(NAME, at + NAME.length) >= 0) return null
-        val prefix = literal(pattern.substring(0, at))
-        val suffix = literal(pattern.substring(at + NAME.length))
-        return Template(intent, pattern, prefix, suffix)
+        val vat = pattern.indexOf(VALUE)
+        if (vat >= 0 && pattern.indexOf(VALUE, vat + VALUE.length) >= 0) return null
+        val valueIntent = intent != VoiceIntent.ON && intent != VoiceIntent.OFF
+        if ((vat >= 0) != valueIntent) return null
+        if (vat < 0) {
+            return Template(
+                intent, pattern, literal(pattern.substring(0, at)), emptyList(), literal(pattern.substring(at + NAME.length)),
+                hasValue = false, nameFirst = true,
+            )
+        }
+        val nameFirst = at < vat
+        val firstEnd = if (nameFirst) at + NAME.length else vat + VALUE.length
+        val secondAt = if (nameFirst) vat else at
+        val secondEnd = secondAt + (if (nameFirst) VALUE.length else NAME.length)
+        val middle = literal(pattern.substring(firstEnd, secondAt))
+        // two slots with no word between them cannot be told apart
+        if (middle.isEmpty()) return null
+        return Template(
+            intent, pattern, literal(pattern.substring(0, minOf(at, vat))), middle, literal(pattern.substring(secondEnd)),
+            hasValue = true, nameFirst = nameFirst,
+        )
     }
 
     private fun literal(text: String): List<String> = VoiceText.tokens(VoiceText.fold(text, locale)).filter { it !in fillers }
 
-    /** Every reading of the folded phrase (see [VoiceText.fold]), in pattern order; empty when no pattern fits. */
+    /**
+     * Every reading of the folded phrase (see [VoiceText.fold]), in pattern order; empty when no pattern fits. A reading of a
+     * value pattern needs value words that make a number; its intent follows the unit (see [resolve]).
+     */
     fun parse(folded: String): List<VoiceParse> {
         val heard = VoiceText.tokens(folded).filter { it !in fillers }
         val out = ArrayList<VoiceParse>()
+        fun add(p: VoiceParse) {
+            if (out.none { it.intent == p.intent && it.nameTokens == p.nameTokens && it.value == p.value }) out.add(p)
+        }
         for (t in templates) {
-            if (heard.size < t.prefix.size + t.suffix.size + 1) continue
+            val slots = if (t.hasValue) t.middle.size + 2 else 1
+            if (heard.size < t.prefix.size + t.suffix.size + slots) continue
             if (heard.subList(0, t.prefix.size) != t.prefix) continue
             if (heard.subList(heard.size - t.suffix.size, heard.size) != t.suffix) continue
-            val name = heard.subList(t.prefix.size, heard.size - t.suffix.size)
-            val parse = VoiceParse(t.intent, name, t.pattern)
-            if (out.none { it.intent == parse.intent && it.nameTokens == parse.nameTokens }) out.add(parse)
+            val rest = heard.subList(t.prefix.size, heard.size - t.suffix.size)
+            if (!t.hasValue) {
+                add(VoiceParse(t.intent, rest, t.pattern))
+                continue
+            }
+            val m = t.middle.size
+            for (i in 1..(rest.size - m - 1)) {
+                if (rest.subList(i, i + m) != t.middle) continue
+                val first = rest.subList(0, i)
+                val second = rest.subList(i + m, rest.size)
+                val name = if (t.nameFirst) first else second
+                val value = VoiceValues.value(if (t.nameFirst) second else first, words, units) ?: continue
+                val intent = resolve(t.intent, value.unit) ?: continue
+                add(VoiceParse(intent, name, t.pattern, value))
+            }
         }
         return out
     }
 
-    private companion object {
-        const val NAME = "{name}"
+    companion object {
+        private const val NAME = "{name}"
+        private const val VALUE = "{value}"
+
+        /**
+         * The intent a pattern of [intent] gives for a value said with [unit], null when they do not go together (a level in
+         * degrees, a setpoint in percent). A [VoiceIntent.SET] with a % is a level, with a degree a setpoint, and stays a
+         * [VoiceIntent.SET] without a unit, to be settled by the family of the thing named.
+         */
+        @JvmStatic
+        fun resolve(intent: VoiceIntent, unit: VoiceUnit): VoiceIntent? = when (intent) {
+            VoiceIntent.LEVEL -> if (unit == VoiceUnit.DEGREES) null else VoiceIntent.LEVEL
+            VoiceIntent.SETPOINT -> if (unit == VoiceUnit.PERCENT) null else VoiceIntent.SETPOINT
+            VoiceIntent.SET -> when (unit) {
+                VoiceUnit.PERCENT -> VoiceIntent.LEVEL
+                VoiceUnit.DEGREES -> VoiceIntent.SETPOINT
+                VoiceUnit.NONE -> VoiceIntent.SET
+            }
+            else -> null
+        }
     }
 }

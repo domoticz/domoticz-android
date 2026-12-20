@@ -76,7 +76,7 @@ class SpeechSavedTest {
         val failed = JSONObject(SpeechSaved.encode(SpeechUiState.Failed("L", SpeechAction.ON, ""))!!)
         assertEquals(SpeechUiState.Idle, SpeechSaved.decode(failed.put("action", "SIDEWAYS").toString()))
         val asking = JSONObject(SpeechSaved.encode(SpeechUiState.Asking("h", VoiceIntent.ON, choices, null, null))!!)
-        assertEquals(SpeechUiState.Idle, SpeechSaved.decode(JSONObject(asking.toString()).put("intent", "SET").toString()))
+        assertEquals(SpeechUiState.Idle, SpeechSaved.decode(JSONObject(asking.toString()).put("intent", "SIDEWAYS").toString()))
         val kind = JSONObject(asking.toString())
         kind.getJSONArray("choices").getJSONObject(0).put("k", "PLANET")
         assertEquals(SpeechUiState.Idle, SpeechSaved.decode(kind.toString()))

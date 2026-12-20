@@ -14,7 +14,7 @@ object VoiceCatalogBuilder {
 
     /**
      * A lock or security panel is kept, so that it is refused when named and not passed over; any other device (a protected
-     * one too, which is refused) is kept when it can be switched on or off. Scene and group rows of the device list are left to [scenes].
+     * one too, which is refused) is kept when it can be switched on or off or given a value (a thermostat); an evohome zone is left out. Scene and group rows of the device list are left to [scenes].
      */
     @JvmStatic
     fun build(
@@ -36,9 +36,10 @@ object VoiceCatalogBuilder {
             if (type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP) continue
             val name = d.name
             if (name.isNullOrBlank() || name.startsWith("$")) continue
+            if (VoicePolicy.evohomeZone(type, d.hardwareName)) continue
             val refused = VoicePolicy.refusal(d.switchTypeVal, d.switchType, type, d.subType, d.isProtected)
             val fam = family(d)
-            val controllable = VoicePolicy.controllable(VoiceIntent.ON, fam) || VoicePolicy.controllable(VoiceIntent.OFF, fam)
+            val controllable = VoiceIntent.values().any { VoicePolicy.controllable(it, fam) }
             if (refused != VoiceRefusal.LOCK && !controllable) continue
             add(VoiceCandidate(VoiceKey(VoiceTargetKind.DEVICE, d.idx), name, fam, refused, null), deviceLimit)
         }
