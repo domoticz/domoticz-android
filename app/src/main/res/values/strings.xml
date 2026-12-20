@@ -1420,4 +1420,12 @@
     <string name="trigger_detail_location">Location</string>
     <string name="trigger_detail_radius">Radius</string>
     <string name="trigger_kind_help_places">A place trigger runs when the phone enters its area and again when it leaves it. This works in the background, also when the app is closed.</string>
+
+    <!-- Voice templates -->
+    <!-- Translator: spoken commands to switch a device on, separated by |; keep {name} (the device name) in each and keep the | separators -->
+    <string name="speech_tpl_on">turn on {name}|switch on {name}|turn {name} on|switch {name} on</string>
+    <!-- Translator: spoken commands to switch a device off, separated by |; keep {name} (the device name) in each and keep the | separators -->
+    <string name="speech_tpl_off">turn off {name}|switch off {name}|turn {name} off|switch {name} off</string>
+    <!-- Translator: filler words that are ignored when a command is heard, separated by |; keep the | separators -->
+    <string name="speech_tpl_fillers">the|please|a|an|my</string>
 </resources>

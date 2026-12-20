@@ -18,4 +18,9 @@ data class VoiceCandidate(
 )
 
 /** The speakable things of one server ([serverId] null: the active server), read at [loadedAt] (epoch ms). */
-data class VoiceCatalog(val serverId: String?, val candidates: List<VoiceCandidate>, val loadedAt: Long)
+data class VoiceCatalog(
+    val serverId: String?,
+    val candidates: List<VoiceCandidate>,
+    val loadedAt: Long,
+    val serverName: String? = null,
+)
