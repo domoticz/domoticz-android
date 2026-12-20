@@ -52,6 +52,9 @@ sealed class DeviceLine {
 
 /** A settings row of the hub, shown inside the section of its kind. Add a value here for each further row. */
 enum class HubSetting(val kind: TriggerKind) {
+    /** "Built-in commands" switch, in the Voice section. */
+    VOICE_TEMPLATES(TriggerKind.SPEECH),
+
     /** "What you can say", in the Voice section. */
     VOICE_HELP(TriggerKind.SPEECH),
 }
@@ -64,8 +67,8 @@ sealed class HubItem {
         override val key: String get() = "h:${kind.name}"
     }
 
-    /** A row of the section of [setting]'s kind, right under its header, before the cards. */
-    data class Setting(val setting: HubSetting) : HubItem() {
+    /** A row of the section of [setting]'s kind, right under its header, before the cards. [checked] is the switch state, null for a row with no switch. */
+    data class Setting(val setting: HubSetting, val checked: Boolean? = null) : HubItem() {
         override val key: String get() = "s:${setting.name}"
     }
 
@@ -109,6 +112,7 @@ object TriggerHubSections {
         lastRun: (TriggerKind, String?) -> TriggerLastRun?,
         now: Long,
         wired: Set<TriggerKind> = TriggerHubKinds.WIRED,
+        settingChecked: (HubSetting) -> Boolean? = { null },
     ): List<HubItem> {
         val out = ArrayList<HubItem>()
         for (kind in TriggerHubKinds.kinds(wired)) {
@@ -117,7 +121,7 @@ object TriggerHubSections {
             val on = masterOn(kind)
             if (list.isEmpty() && !on) continue
             out.add(HubItem.Header(kind, list.size, on))
-            for (setting in HubSetting.values()) if (setting.kind == kind) out.add(HubItem.Setting(setting))
+            for (setting in HubSetting.values()) if (setting.kind == kind) out.add(HubItem.Setting(setting, settingChecked(setting)))
             for (row in list) {
                 out.add(
                     HubItem.Card(

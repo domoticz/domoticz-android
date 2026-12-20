@@ -129,10 +129,10 @@ class TriggerHubModelTest {
     @Test fun theVoiceHelpRowSitsBetweenTheVoiceHeaderAndItsCards() {
         val rows = mapOf(TriggerKind.QR to listOf(row("q")), TriggerKind.SPEECH to listOf(row("lights on"), row("good night")))
         val items = TriggerHubSections.build(null, rows, { it in rows.keys }, 1, { _, _ -> null }, 0, allKinds)
-        assertEquals(listOf("h:QR", "c:QR:q:0", "h:SPEECH", "s:VOICE_HELP", "c:SPEECH:lights on:0", "c:SPEECH:good night:0"), items.map { it.key })
-        assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[3])
+        assertEquals(listOf("h:QR", "c:QR:q:0", "h:SPEECH", "s:VOICE_TEMPLATES", "s:VOICE_HELP", "c:SPEECH:lights on:0", "c:SPEECH:good night:0"), items.map { it.key })
+        assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[4])
         val filtered = TriggerHubSections.build(TriggerKind.SPEECH, rows, { it in rows.keys }, 1, { _, _ -> null }, 0, allKinds)
-        assertEquals(listOf("h:SPEECH", "s:VOICE_HELP", "c:SPEECH:lights on:0", "c:SPEECH:good night:0"), filtered.map { it.key })
+        assertEquals(listOf("h:SPEECH", "s:VOICE_TEMPLATES", "s:VOICE_HELP", "c:SPEECH:lights on:0", "c:SPEECH:good night:0"), filtered.map { it.key })
     }
 
     @Test fun noVoiceRowsMeansNoSettingRowAndTheCardsDecideTheEmptyState() {
@@ -155,8 +155,20 @@ class TriggerHubModelTest {
 
     @Test fun voiceOnWithNoRowsShowsHeaderAndHelpRow() {
         val items = TriggerHubSections.build(null, emptyMap(), { it == TriggerKind.SPEECH }, 1, { _, _ -> null }, 0, allKinds)
-        assertEquals(listOf("h:SPEECH", "s:VOICE_HELP"), items.map { it.key })
-        assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[1])
+        assertEquals(listOf("h:SPEECH", "s:VOICE_TEMPLATES", "s:VOICE_HELP"), items.map { it.key })
+        assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[2])
+    }
+
+    @Test fun theCheckedStateIsPassedToTheTemplatesRowOnly() {
+        for (on in listOf(true, false)) {
+            val items = TriggerHubSections.build(
+                null, emptyMap(), { it == TriggerKind.SPEECH }, 1, { _, _ -> null }, 0, allKinds,
+                settingChecked = { if (it == HubSetting.VOICE_TEMPLATES) on else null },
+            )
+            assertEquals(HubItem.Setting(HubSetting.VOICE_TEMPLATES, on), items[1])
+            assertEquals(HubItem.Setting(HubSetting.VOICE_HELP, null), items[2])
+            assertEquals("s:VOICE_TEMPLATES", items[1].key)
+        }
     }
 
     @Test fun aFilteredKindThatIsOnWithNoRowsShowsItsHeader() {

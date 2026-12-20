@@ -159,6 +159,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val runLog = TriggerRunLog.of(ctx)
         val items = TriggerHubSections.build(
             filter, rows, master::isOn, repo.serverList().size, runLog::last, System.currentTimeMillis(),
+            settingChecked = { if (it == HubSetting.VOICE_TEMPLATES) SharedPrefUtil(ctx).isSpeechTemplatesEnabled else null },
         )
         adapter.submitList(items)
         showEmpty(view, TriggerHubSections.emptyState(items, filter))
@@ -307,6 +308,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     override fun onSetting(setting: HubSetting) = when (setting) {
         HubSetting.VOICE_HELP -> TriggerVoiceHelpSheet.show(childFragmentManager)
+        HubSetting.VOICE_TEMPLATES -> Unit
+    }
+
+    override fun onSettingSwitch(setting: HubSetting, on: Boolean) {
+        if (setting == HubSetting.VOICE_TEMPLATES) SharedPrefUtil(requireContext()).setSpeechTemplatesEnabled(on)
+        reload()
     }
 
     // ---- the kind settings sheet -------------------------------------------------------------------------------

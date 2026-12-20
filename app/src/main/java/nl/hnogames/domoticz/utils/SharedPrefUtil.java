@@ -103,6 +103,7 @@ public class SharedPrefUtil {
     private static final String PREF_WIFI_NOTIFICATIONS_ENABLED = "wifi_notifications_enabled";
     private static final String PREF_BEACON_NOTIFICATIONS_ENABLED = "beacon_notifications_enabled";
     private static final String PREF_SPEECH_ENABLED = "enableSpeech";
+    private static final String PREF_SPEECH_TEMPLATES = "speechTemplates";
     private static final String PREF_QRCODE_ENABLED = "enableQRCode";
     private static final String PREF_GEOFENCE_STARTED = "geofence_started";
     private static final String PREF_ADVANCED_SETTINGS_ENABLED = "advanced_settings_enabled";
@@ -1038,6 +1039,14 @@ public class SharedPrefUtil {
 
     public void setSpeechEnabled(boolean speechEnabled) {
         editor.putBoolean(PREF_SPEECH_ENABLED, speechEnabled).apply();
+    }
+
+    public boolean isSpeechTemplatesEnabled() {
+        return prefs.getBoolean(PREF_SPEECH_TEMPLATES, true);
+    }
+
+    public void setSpeechTemplatesEnabled(boolean enabled) {
+        editor.putBoolean(PREF_SPEECH_TEMPLATES, enabled).apply();
     }
 
     /**

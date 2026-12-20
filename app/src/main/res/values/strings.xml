@@ -1387,6 +1387,8 @@
     <string name="trigger_add_voice_type_title">Phrase</string>
     <string name="trigger_add_voice_type_hint">Phrase to say</string>
     <string name="trigger_add_voice_error_long">A phrase is at most %1$d characters. Shorten it.</string>
+    <string name="speech_tpl_row">Built-in commands</string>
+    <string name="speech_tpl_row_summary">Say “turn on” or “turn off” with a device name, without a saved phrase</string>
     <string name="trigger_voice_help_row">What you can say</string>
     <string name="trigger_voice_help_title">What you can say</string>
     <string name="trigger_voice_help_empty">No voice command is turned on yet. Add a voice trigger with a device, then say its phrase to the microphone button.</string>

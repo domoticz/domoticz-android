@@ -24,6 +24,7 @@ interface TriggerHubActions {
     fun onMasterSwitch(kind: TriggerKind, on: Boolean)
     fun onKindSettings(kind: TriggerKind)
     fun onSetting(setting: HubSetting)
+    fun onSettingSwitch(setting: HubSetting, on: Boolean)
 }
 
 /** The hub list: a header per kind, then its cards. Items are identified by [HubItem.key] (kind and entry key). */
@@ -84,15 +85,39 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
     private inner class SettingHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val icon = view.findViewById<ImageView>(R.id.setting_icon)
         private val title = view.findViewById<TextView>(R.id.setting_title)
+        private val summary = view.findViewById<TextView>(R.id.setting_summary)
+        private val switch = view.findViewById<MaterialSwitch>(R.id.setting_switch)
+        private val chevron = view.findViewById<ImageView>(R.id.setting_chevron)
 
         fun bind(item: HubItem.Setting) {
+            summary.visibility = View.GONE
             when (item.setting) {
                 HubSetting.VOICE_HELP -> {
                     icon.setImageResource(R.drawable.info_24px)
                     title.setText(R.string.trigger_voice_help_row)
                 }
+                HubSetting.VOICE_TEMPLATES -> {
+                    icon.setImageResource(R.drawable.mic_24px)
+                    title.setText(R.string.speech_tpl_row)
+                    summary.setText(R.string.speech_tpl_row_summary)
+                    summary.visibility = View.VISIBLE
+                }
             }
-            itemView.setOnClickListener { actions.onSetting(item.setting) }
+            val checked = item.checked
+            // clear the listener, set the state, then listen again, so binding never counts as a tap
+            switch.setOnCheckedChangeListener(null)
+            if (checked == null) {
+                switch.visibility = View.GONE
+                chevron.visibility = View.VISIBLE
+                itemView.setOnClickListener { actions.onSetting(item.setting) }
+            } else {
+                switch.visibility = View.VISIBLE
+                chevron.visibility = View.GONE
+                switch.contentDescription = title.text
+                switch.isChecked = checked
+                switch.setOnCheckedChangeListener { _, on -> actions.onSettingSwitch(item.setting, on) }
+                itemView.setOnClickListener { switch.toggle() }
+            }
         }
     }
 
