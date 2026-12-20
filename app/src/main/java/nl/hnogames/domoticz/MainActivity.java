@@ -1843,7 +1843,15 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         if (feature == Feature.QR_SCAN)
             startQrScanner();
-        else if (feature == Feature.SPEECH)
-            SpeechSheet.show(getSupportFragmentManager());
+        else if (feature == Feature.SPEECH) {
+            if (mainState.getAuthPending()) {
+                // the permission dialog stopped the activity, so the app lock is still to come: open the sheet after unlock
+                listenPending = true;
+                listenRequestedAt = SystemClock.elapsedRealtime();
+                maybeStartListen();
+            } else {
+                SpeechSheet.show(getSupportFragmentManager());
+            }
+        }
     }
 }
