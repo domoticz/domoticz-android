@@ -131,4 +131,77 @@ class VoiceScoreTest {
         assertEquals("ısık", VoiceText.fold("ISIK", tr))
         assertEquals("1.0", VoiceScore.score(tokens("ISIK", tr), tokens("ısık", tr), fillers).toString())
     }
+
+    // the score() of before the length pruning, kept here as the reference
+    private fun reference(heardTokens: List<String>, aliasTokens: List<String>): Double {
+        fun lev(a: String, b: String): Int {
+            var prev = IntArray(b.length + 1) { it }
+            for (i in 1..a.length) {
+                val cur = IntArray(b.length + 1)
+                cur[0] = i
+                for (j in 1..b.length) {
+                    val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                    cur[j] = minOf(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
+                }
+                prev = cur
+            }
+            return prev[b.length]
+        }
+        fun sim(a: String, b: String): Double {
+            val max = maxOf(a.length, b.length)
+            return if (max == 0) 1.0 else 1.0 - lev(a, b).toDouble() / max
+        }
+        val h = heardTokens.filter { it !in fillers }
+        val a = aliasTokens.filter { it !in fillers }
+        if (h.isEmpty() || a.isEmpty()) return 0.0
+        if (h == a) return 1.0
+        val jh = h.joinToString(" ")
+        val ja = a.joinToString(" ")
+        val tokenSim = a.sumOf { t ->
+            val best = h.maxOf { sim(t, it) }
+            if (best >= 0.75) best else 0.0
+        } / maxOf(a.size, h.size)
+        var s = minOf(maxOf(sim(jh, ja), tokenSim), 0.99)
+        if (ja.length <= 3) s = minOf(s, 0.84)
+        if (Regex("\\d+").findAll(jh).map { it.value }.toList() != Regex("\\d+").findAll(ja).map { it.value }.toList()) s = minOf(s, 0.84)
+        return s
+    }
+
+    @Test fun lengthPruningKeepsEveryScoreFromAskUp() {
+        val words = listOf(
+            "lamp", "lamps", "lam", "kitchen", "kitchens", "chicken", "light", "lights", "sight", "tv", "tvs", "hall",
+            "hallway", "bedroom", "bed", "room", "living", "livingroom", "heater", "heat", "a1", "lamp 1", "lamp 2", "x",
+            "garden", "gardening", "porch", "torch", "ceiling", "ceil", "desk", "disk", "fan", "van", "fans",
+        )
+        val phrases = words.flatMap { a -> listOf(listOf(a)) + words.map { b -> listOf(a, b) } }.map { p -> p.flatMap { tokens(it) } }
+        var checked = 0
+        for (h in phrases) for (a in phrases) {
+            val old = reference(h, a)
+            val new = VoiceScore.score(h, a, fillers)
+            if (old >= VoiceScore.ASK) assertEquals("$h vs $a", old, new, 0.0)
+            else assertTrue("$h vs $a: $new", new < VoiceScore.ASK)
+            checked++
+        }
+        assertTrue(checked > 1000)
+    }
+
+    @Test fun numberCapStillApplies() {
+        val r = rank("bedroom lamp 1", cand(1, "bedroom lamp 2"))
+        assertEquals(0.84, r[0].score, 1e-9)
+        assertFalse(VoiceScore.decide(r) is VoiceDecision.Run)
+    }
+
+    @Test fun rankOverAnIndexEqualsRankOverCandidates() {
+        val c = listOf(cand(1, "Lamp (Hue)"), cand(2, "Kitchen light"))
+        val viaIndex = VoiceScore.rank(tokens("lamp"), VoiceIndex(VoiceCatalog(null, c, 0L), en).entries, fillers)
+        assertEquals(VoiceScore.rank(tokens("lamp"), c, en, fillers), viaIndex)
+    }
+
+    @Test fun roughTimingOf1000CandidatesBy5Alternatives() {
+        val c = (1..1000).map { cand(it, "Device number $it in room ${it % 17}") }
+        val index = VoiceIndex(VoiceCatalog(null, c, 0L), en)
+        val t0 = System.nanoTime()
+        repeat(5) { VoiceScore.rank(tokens("turn on the kitchen light $it"), index.entries, fillers) }
+        println("rank 1000 x 5: ${(System.nanoTime() - t0) / 1_000_000} ms")
+    }
 }

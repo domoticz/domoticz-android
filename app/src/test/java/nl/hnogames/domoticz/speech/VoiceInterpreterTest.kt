@@ -103,4 +103,42 @@ class VoiceInterpreterTest {
         assertEquals(VoicePlan.None("what time is it"), plan("what time is it", candidates = listOf(cand(1, "Lamp"))))
         assertEquals(VoicePlan.None(""), plan(candidates = emptyList()))
     }
+
+    @Test fun anAlternativeOver120CharsIsSkippedAndAShorterOneStillRuns() {
+        val c = listOf(cand(1, "Lamp"))
+        val long = "turn on lamp " + "x".repeat(108)
+        assertEquals(121, long.length)
+        assertEquals(VoicePlan.None(long.take(120)), plan(long, candidates = c))
+        assertEquals(1, step(plan(long, "turn on lamp", candidates = c)).key.idx)
+    }
+
+    @Test fun anAlternativeOf13WordsIsSkippedAndAShorterOneStillRuns() {
+        val c = listOf(cand(1, "Lamp"))
+        val words13 = "turn on lamp " + (1..10).joinToString(" ") { "w" }
+        assertEquals(13, words13.split(' ').size)
+        assertTrue(plan(words13, candidates = c) is VoicePlan.None)
+        assertEquals(1, step(plan(words13, "turn on lamp", candidates = c)).key.idx)
+    }
+
+    @Test fun onlyTheFirstFiveAlternativesAreUsed() {
+        val c = listOf(cand(1, "Lamp"))
+        val junk = Array(5) { "nothing here $it" }
+        assertTrue(plan(*junk, "turn on lamp", candidates = c) is VoicePlan.None)
+        assertEquals(1, step(plan(*junk.copyOfRange(0, 4), "turn on lamp", candidates = c)).key.idx)
+    }
+
+    @Test fun anAskNeverOffersARefusedCandidate() {
+        val c = listOf(
+            cand(1, "Hall light"), cand(2, "Hall lights"), cand(3, "Hall lamp", refused = VoiceRefusal.PROTECTED),
+        )
+        for (heard in listOf("turn on hall light", "turn on hall lamps", "turn on hall")) {
+            val p = plan(heard, candidates = c)
+            if (p is VoicePlan.Ask) assertTrue(heard, p.choices.none { it.refused != null })
+        }
+    }
+
+    @Test fun differentNumbersNeverRun() {
+        val c = listOf(cand(1, "Lamp 1"))
+        assertTrue(plan("turn on lamp 2", candidates = c) !is VoicePlan.Run)
+    }
 }

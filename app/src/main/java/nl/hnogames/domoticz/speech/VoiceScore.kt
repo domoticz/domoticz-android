@@ -20,6 +20,7 @@ object VoiceScore {
     const val ASK = 0.60
     private const val FUZZY_CAP = 0.99
     private const val SHORT_CAP = 0.84
+    private const val NUMBER_CAP = 0.84
     private const val SHORT_LENGTH = 3
     private const val TOKEN_MIN = 0.75
     private const val MAX_CHOICES = 3
@@ -35,22 +36,28 @@ object VoiceScore {
         if (h == a) return 1.0
         val joinedH = h.joinToString(" ")
         val joinedA = a.joinToString(" ")
-        val charSim = sim(joinedH, joinedA)
+        val charSim = simAtLeast(joinedH, joinedA, ASK)
         val tokenSim = a.sumOf { t ->
-            val best = h.maxOf { sim(t, it) }
+            val best = h.maxOf { simAtLeast(t, it, TOKEN_MIN) }
             if (best >= TOKEN_MIN) best else 0.0
         } / maxOf(a.size, h.size)
         var s = minOf(maxOf(charSim, tokenSim), FUZZY_CAP)
         if (joinedA.length <= SHORT_LENGTH) s = minOf(s, SHORT_CAP)
-        if (numbers(joinedH) != numbers(joinedA)) s = minOf(s, SHORT_CAP)
+        if (numbers(joinedH) != numbers(joinedA)) s = minOf(s, NUMBER_CAP)
         return s
     }
 
     private fun numbers(s: String): List<String> = NUMBER.findAll(s).map { it.value }.toList()
 
-    private fun sim(a: String, b: String): Double {
+    /**
+     * The letter similarity, or 0.0 without the edit distance when the lengths alone keep it below [floor] (the distance
+     * is at least the length difference). Exact for every similarity of [floor] or more.
+     */
+    private fun simAtLeast(a: String, b: String, floor: Double): Double {
         val max = maxOf(a.length, b.length)
-        return if (max == 0) 1.0 else 1.0 - lev(a, b).toDouble() / max
+        if (max == 0) return 1.0
+        if (1.0 - abs(a.length - b.length).toDouble() / max < floor) return 0.0
+        return 1.0 - lev(a, b).toDouble() / max
     }
 
     private fun lev(a: String, b: String): Int {
@@ -72,10 +79,16 @@ object VoiceScore {
      * candidate comes first, then a device or group before a room.
      */
     @JvmStatic
-    fun rank(heardTokens: List<String>, candidates: List<VoiceCandidate>, locale: Locale, fillers: Set<String>): List<VoiceRanked> {
+    fun rank(heardTokens: List<String>, candidates: List<VoiceCandidate>, locale: Locale, fillers: Set<String>): List<VoiceRanked> =
+        rank(heardTokens, VoiceIndex(VoiceCatalog(null, candidates, 0L), locale).entries, fillers)
+
+    /** [rank] over a prebuilt index: nothing is folded here. */
+    @JvmStatic
+    fun rank(heardTokens: List<String>, entries: List<VoiceIndex.Entry>, fillers: Set<String>): List<VoiceRanked> {
         val best = LinkedHashMap<VoiceKey, VoiceRanked>()
-        for (c in candidates) {
-            val s = VoiceText.aliases(c.name, locale).maxOfOrNull { score(heardTokens, VoiceText.tokens(it), fillers) } ?: 0.0
+        for (e in entries) {
+            val c = e.candidate
+            val s = e.aliasTokens.maxOfOrNull { score(heardTokens, it, fillers) } ?: 0.0
             val old = best[c.key]
             if (old == null || s > old.score) best[c.key] = VoiceRanked(c, s)
         }
