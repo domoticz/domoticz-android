@@ -15,8 +15,12 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerExecutor
+import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
+import nl.hnogames.domoticz.widgets.WidgetDeadline
 
 /**
  * Owns the recognizer of the speech sheet, so listening survives a rotation, and runs the command that was heard
@@ -147,19 +151,16 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
-        SwitchExecutor.execute(
-            app, info.switchIdx, info.switchPassword, action.jsonAction, info.value, info.isSceneOrGroup,
-            object : SwitchResult {
-                override fun onSent() {
-                    post(SpeechEvent.SendOk)
-                    _sent.value = true
-                }
-
-                override fun onFailed(message: String) {
-                    post(SpeechEvent.SendFailed(message))
-                }
-            },
-            VoiceSendGuard::refuses, localized().getString(R.string.speech_refused_lock))
+        val ctx = localized()
+        val texts = SpeechSendTexts(ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.trigger_server_missing))
+        TriggerExecutor.runPlanned(
+            app, TriggerKind.SPEECH, TriggerEvent.FIRE, SpeechSend.target(info), WidgetDeadline.TOTAL_MS,
+            { device -> SpeechSend.plan(device, action, info.value, info.isSceneOrGroup) }
+        ) { outcome, reason ->
+            val event = SpeechSend.event(outcome, reason, texts)
+            post(event)
+            if (event == SpeechEvent.SendOk) _sent.value = true
+        }
     }
 
     private fun onResults(results: Bundle?) {

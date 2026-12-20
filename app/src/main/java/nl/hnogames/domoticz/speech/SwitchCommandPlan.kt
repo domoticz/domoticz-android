@@ -80,8 +80,3 @@ object SwitchCommandPlan {
     }
 }
 
-/** Outcome of a switch command, reported once. */
-interface SwitchResult {
-    fun onSent()
-    fun onFailed(message: String)
-}
