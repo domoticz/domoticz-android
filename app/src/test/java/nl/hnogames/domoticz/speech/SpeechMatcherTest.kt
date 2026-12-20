@@ -168,4 +168,13 @@ class SpeechMatcherTest {
         val c = cmd("I\u015eIK")
         assertSame(c, matched(tr.match(listOf("\u0131\u015f\u0131k"), listOf(c))).info)
     }
+
+    @Test
+    fun normalizeUnchanged() {
+        assertEquals("living room lamp", en.normalize("  Living   ROOM lamp!? "))
+        assertEquals("café (hue)", en.normalize("Café (Hue)."))
+        assertEquals("a.b", en.normalize("A.B"))
+        assertEquals("ısık", SpeechMatcher("on", "off", Locale("tr")).normalize("ISIK"))
+        assertEquals("", en.normalize(null))
+    }
 }
