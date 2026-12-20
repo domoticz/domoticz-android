@@ -106,6 +106,9 @@ class VoiceGrammar(
         }
     }
 
+    /** True when the folded phrase holds a spoken minus word ([VoiceNumberWords.minus]), whether or not a number follows it that parses. */
+    fun hasMinusWord(folded: String): Boolean = VoiceText.tokens(folded).any { it in words.minus }
+
     /**
      * Every reading of the folded phrase (see [VoiceText.fold]), in pattern order; empty when no pattern fits. A reading of a
      * value pattern needs value words that make a number; its intent follows the unit (see [resolve]).

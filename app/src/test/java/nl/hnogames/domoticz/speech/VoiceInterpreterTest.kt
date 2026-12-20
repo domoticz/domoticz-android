@@ -200,6 +200,27 @@ class VoiceInterpreterTest {
         }
     }
 
+    @Test fun aMinusWordInOneAlternativeAndAPositiveNumberInAnotherNeverRunsAValue() {
+        for (heard in listOf(listOf("set freezer to 18", "set freezer to minus 18"), listOf("set freezer to minus 18", "set freezer to 18"),
+            listOf("set freezer to 18", "set freezer to minus eighteen"), listOf("set freezer to minus eighteen", "set freezer to 18"))) {
+            assertTrue(heard.toString(), VoiceInterpreter.interpret(heard, valued, VoiceCatalog(null, listOf(freezer), 0L), en) is VoicePlan.None)
+        }
+    }
+
+    @Test fun aMinusWordStillLetsOnAndOffRunWhenTheSignIsInDoubt() {
+        val p = vplan("set freezer to 18", "set freezer to minus eighteen", "turn on freezer", candidates = listOf(cand(3, "Freezer")))
+        assertEquals(VoiceAction.On, step(p).action)
+    }
+
+    @Test fun aMinusWordThatAllAlternativesAgreeOnStillRuns() {
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("-18")), step(vplan("set freezer to minus eighteen", candidates = listOf(freezer))).action)
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("-18")), step(vplan("set freezer to minus eighteen", "set freezer to minus eighteen", candidates = listOf(freezer))).action)
+    }
+
+    @Test fun positiveOnlyAlternativesStillRun() {
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("18")), step(vplan("set freezer to 18", "set freezer to eighteen", candidates = listOf(freezer))).action)
+    }
+
     @Test fun aLostMinusStillLetsOnAndOffRun() {
         val p = vplan("set freezer to - 18", "turn on freezer", candidates = listOf(cand(3, "Freezer")))
         assertEquals(VoiceAction.On, step(p).action)

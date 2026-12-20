@@ -50,16 +50,28 @@ object VoiceInterpreter {
      * A sign that may have been lost in any of the alternatives ([VoiceGrammar.signLost]: "- 18", "-.5", "to -eighteen")
      * blocks the value templates for all of them, as another alternative may be the same words without the sign and would
      * read as a positive number. Coarse on purpose: ON and OFF still run.
+     *
+     * The same holds for a sign heard as a word ([VoiceGrammar.hasMinusWord]) or a negative number: when any considered
+     * alternative has one and any alternative parses a positive number ("set freezer to 18" next to "set freezer to minus
+     * 18"), the sign is in doubt and no value runs, in either order. Alternatives that all agree on a negative number
+     * still run it.
      */
     @JvmStatic
     fun interpret(alternatives: List<String>, grammar: VoiceGrammar, index: VoiceIndex): VoicePlan {
         var best: Option? = null
-        val signLost = alternatives.take(MAX_ALTERNATIVES).any { grammar.signLost(it.trim()) }
-        for (raw in alternatives.take(MAX_ALTERNATIVES)) {
+        val considered = alternatives.take(MAX_ALTERNATIVES)
+        val folds = ArrayList<String>()
+        for (raw in considered) {
             val alternative = raw.trim()
             if (alternative.isEmpty() || alternative.length > MAX_CHARS) continue
             val folded = VoiceText.fold(alternative, index.locale)
             if (VoiceText.tokens(folded).size > MAX_TOKENS) continue
+            folds.add(folded)
+        }
+        val numbers = folds.flatMap { f -> grammar.parse(f).mapNotNull { it.value?.number } }
+        val signInDoubt = folds.any { grammar.hasMinusWord(it) } || numbers.any { it.signum() < 0 }
+        val signLost = considered.any { grammar.signLost(it.trim()) } || (signInDoubt && numbers.any { it.signum() > 0 })
+        for (folded in folds) {
             for (parse in grammar.parse(folded, signLost)) {
                 val option = option(parse, grammar, index) ?: continue
                 if (best == null || option.score > best.score) best = option
