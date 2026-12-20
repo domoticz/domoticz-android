@@ -946,6 +946,8 @@
                                                                 <string name="wizard_graph">Graphs</string>
                                                                                         <string name="speech_not_available">Speech recognition is not available on this device</string>
     <string name="speech_no_result">No speech recognized, please try again</string>
+    <string name="speech_listen_short">Voice command</string>
+    <string name="speech_listen_long">Start a voice command</string>
     <string name="speech_listen_off">Turn on voice commands and add a command first</string>
     <string name="speech_listening">Listening…</string>
     <string name="speech_processing">Processing…</string>

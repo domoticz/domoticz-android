@@ -72,6 +72,7 @@ import nl.hnogames.domoticz.fragments.Temperature;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.speech.SpeechEntry;
 import nl.hnogames.domoticz.speech.SpeechLaunch;
+import nl.hnogames.domoticz.speech.SpeechShortcut;
 import nl.hnogames.domoticz.speech.SpeechSheet;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.navigation.DrawerAccounts;
@@ -1701,6 +1702,7 @@ public class MainActivity extends AppCompatAssistActivity {
             }
         }
         nl.hnogames.domoticz.permissions.PermissionReconciler.onResume(this);
+        SpeechShortcut.sync(this, false);
         maybeStartListen();
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect

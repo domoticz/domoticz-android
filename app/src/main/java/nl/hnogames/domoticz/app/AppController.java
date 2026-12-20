@@ -114,6 +114,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     private static void HandleCustomerInfo(@NonNull CustomerInfo customerInfo) {
         customer = customerInfo;
         EntitlementRepository.onCustomerInfo(customerInfo);
+        if (mInstance != null)
+            nl.hnogames.domoticz.speech.SpeechShortcut.sync(mInstance, true);
     }
 
     @Override
