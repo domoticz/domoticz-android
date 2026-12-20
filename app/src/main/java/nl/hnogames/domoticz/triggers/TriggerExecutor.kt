@@ -10,6 +10,7 @@ import nl.hnogames.domoticz.widgets.WidgetDeadline
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticz.widgets.WidgetServers
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
@@ -92,7 +93,7 @@ object TriggerExecutor {
         data class Send(val jsonUrl: Int, val jsonAction: Int, val value: Int, val doubleValue: Double? = null) : PlannedStep()
 
         /** Nothing is to be sent (the caller's plan found nothing to do). */
-        object Nothing : PlannedStep()
+        object NoOp : PlannedStep()
 
         /** The caller refuses to operate this device. */
         object Refuse : PlannedStep()
@@ -102,7 +103,7 @@ object TriggerExecutor {
     @JvmStatic
     internal fun outcomeOf(step: PlannedStep): TriggerOutcome? = when (step) {
         is PlannedStep.Send -> null
-        PlannedStep.Nothing -> TriggerOutcome.NOTHING_TO_SEND
+        PlannedStep.NoOp -> TriggerOutcome.NOTHING_TO_SEND
         PlannedStep.Refuse -> TriggerOutcome.REFUSED
     }
 
@@ -126,7 +127,7 @@ object TriggerExecutor {
                 if (target.isSceneOrGroup) device.type else null
             )
             val command = TriggerCommandPlan.plan(kind, event, facts, target.isSceneOrGroup, target.value)
-            if (command == null) PlannedStep.Nothing
+            if (command == null) PlannedStep.NoOp
             else PlannedStep.Send(command.jsonUrl, command.jsonAction, command.jsonValue)
         }) { outcome, _ -> onDone(outcome) }
     }
@@ -148,15 +149,18 @@ object TriggerExecutor {
         val app = context.applicationContext
         val main = Handler(Looper.getMainLooper())
         val once = AtomicBoolean(false)
+        lateinit var timeout: Runnable
         fun done(outcome: TriggerOutcome, reason: String? = null) {
             if (once.compareAndSet(false, true)) {
+                main.removeCallbacks(timeout)
                 record(app, kind, event, target, outcome)
                 onDone(outcome, reason)
             }
         }
+        timeout = Runnable { done(TriggerOutcome.FAILED) }
         main.post {
             try {
-                start(app, main, kind, target, timeoutMs, planner, ::done)
+                start(app, main, kind, target, timeoutMs, planner, ::done, once, timeout)
             } catch (e: Exception) {
                 Log.e(TAG, "$kind trigger for idx ${target.idx} failed to start", e)
                 done(TriggerOutcome.FAILED)
@@ -177,6 +181,7 @@ object TriggerExecutor {
     private fun start(
         app: Context, main: Handler, kind: TriggerKind, target: TriggerTarget,
         timeoutMs: Long, planner: (DevicesInfo) -> PlannedStep, done: (TriggerOutcome, String?) -> Unit,
+        once: AtomicBoolean, timeout: Runnable,
     ) {
         val util = ServerUtil(app)
         val resolved = resolveServer(util.serverList, target.serverId, target.serverName, util.activeServer)
@@ -187,49 +192,78 @@ object TriggerExecutor {
             return
         }
         val domoticz = WidgetDomoticz.forServer(app, server)
-        main.postDelayed({ done(TriggerOutcome.FAILED, null) }, timeoutMs)
+        main.postDelayed(timeout, timeoutMs)
+        val run = PlannedRun(isDone = once::get, planner = { d ->
+            try {
+                planner(d)
+            } catch (e: Exception) {
+                Log.w(TAG, "$kind trigger for idx ${target.idx}: planning failed: ${e.javaClass.simpleName}")
+                throw e
+            }
+        }, send = { step -> sendStep(domoticz, kind, target, step, done) }, done = done)
         domoticz.getDevice(object : DevicesReceiver {
             override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) {}
 
-            override fun onReceiveDevice(device: DevicesInfo?) {
-                if (device == null) {
-                    done(TriggerOutcome.FAILED, null)
-                    return
-                }
-                val step = try {
-                    planner(device)
-                } catch (e: Exception) {
-                    Log.w(TAG, "$kind trigger for idx ${target.idx}: planning failed: ${e.javaClass.simpleName}")
-                    done(TriggerOutcome.FAILED, null)
-                    return
-                }
-                if (step !is PlannedStep.Send) {
-                    done(outcomeOf(step) ?: TriggerOutcome.FAILED, null)
-                    return
-                }
-                val receiver = object : setCommandReceiver {
-                    override fun onReceiveResult(result: String?) {
-                        val outcome = outcomeOf(result)
-                        Log.d(TAG, "$kind trigger for idx ${target.idx}: $outcome")
-                        val reason = if (outcome == TriggerOutcome.SENT) null else SwitchResponse.reason(result).takeIf { it.isNotEmpty() }
-                        done(outcome, reason)
-                    }
-
-                    override fun onError(error: Exception?) {
-                        Log.w(TAG, "$kind trigger for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
-                        done(TriggerOutcome.FAILED, null)
-                    }
-                }
-                if (step.doubleValue != null)
-                    domoticz.setAction(target.idx, step.jsonUrl, step.jsonAction, step.doubleValue, target.password, receiver)
-                else
-                    domoticz.setAction(target.idx, step.jsonUrl, step.jsonAction, step.value, target.password, receiver)
-            }
+            override fun onReceiveDevice(device: DevicesInfo?) = run.onDevice(device)
 
             override fun onError(error: Exception?) {
                 Log.w(TAG, "$kind trigger for idx ${target.idx}: device lookup failed: ${error?.javaClass?.simpleName}")
                 done(TriggerOutcome.FAILED, null)
             }
         }, target.idx, target.isSceneOrGroup)
+    }
+
+    private fun sendStep(
+        domoticz: Domoticz, kind: TriggerKind, target: TriggerTarget, step: PlannedStep.Send,
+        done: (TriggerOutcome, String?) -> Unit,
+    ) {
+        val receiver = object : setCommandReceiver {
+            override fun onReceiveResult(result: String?) {
+                val outcome = outcomeOf(result)
+                Log.d(TAG, "$kind trigger for idx ${target.idx}: $outcome")
+                val reason = if (outcome == TriggerOutcome.SENT) null else SwitchResponse.reason(result).takeIf { it.isNotEmpty() }
+                done(outcome, reason)
+            }
+
+            override fun onError(error: Exception?) {
+                Log.w(TAG, "$kind trigger for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
+                done(TriggerOutcome.FAILED, null)
+            }
+        }
+        if (step.doubleValue != null)
+            domoticz.setAction(target.idx, step.jsonUrl, step.jsonAction, step.doubleValue, target.password, receiver)
+        else
+            domoticz.setAction(target.idx, step.jsonUrl, step.jsonAction, step.value, target.password, receiver)
+    }
+}
+
+/**
+ * The device-arrived half of a planned run, without Android: nothing is planned or sent once the run is [isDone] (the
+ * deadline passed), and the deadline is checked again after planning, before the send.
+ */
+internal class PlannedRun(
+    private val isDone: () -> Boolean,
+    private val planner: (DevicesInfo) -> TriggerExecutor.PlannedStep,
+    private val send: (TriggerExecutor.PlannedStep.Send) -> Unit,
+    private val done: (TriggerOutcome, String?) -> Unit,
+) {
+    fun onDevice(device: DevicesInfo?) {
+        if (isDone()) return
+        if (device == null) {
+            done(TriggerOutcome.FAILED, null)
+            return
+        }
+        val step = try {
+            planner(device)
+        } catch (e: Exception) {
+            done(TriggerOutcome.FAILED, null)
+            return
+        }
+        if (step !is TriggerExecutor.PlannedStep.Send) {
+            done(TriggerExecutor.outcomeOf(step) ?: TriggerOutcome.FAILED, null)
+            return
+        }
+        if (isDone()) return
+        send(step)
     }
 }

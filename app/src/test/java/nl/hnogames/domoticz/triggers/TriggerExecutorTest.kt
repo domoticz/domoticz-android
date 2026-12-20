@@ -75,7 +75,7 @@ class TriggerExecutorTest {
 
     @Test
     fun nothingStep_isNothingToSend() {
-        assertEquals(TriggerOutcome.NOTHING_TO_SEND, TriggerExecutor.outcomeOf(TriggerExecutor.PlannedStep.Nothing))
+        assertEquals(TriggerOutcome.NOTHING_TO_SEND, TriggerExecutor.outcomeOf(TriggerExecutor.PlannedStep.NoOp))
     }
 
     @Test
