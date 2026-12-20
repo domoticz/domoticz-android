@@ -11,7 +11,7 @@ object VoiceText {
 
     /**
      * Lowercase in [locale], without accents, punctuation as a space (but a decimal "." or "," between digits stays),
-     * "50%" as "50 %", "21°" as "21 °", single spaces, trimmed.
+     * "50%" as "50 %", "21°" as "21 °", a minus sign right before a digit and not inside a word ("-18") stays, single spaces, trimmed.
      */
     @JvmStatic
     fun fold(text: String?, locale: Locale): String {
@@ -23,6 +23,7 @@ object VoiceText {
             val c = plain[i]
             when {
                 c == '%' || c == '°' -> out.append(' ').append(c).append(' ')
+                c == '-' && i < plain.length - 1 && plain[i + 1].isDigit() && (i == 0 || !plain[i - 1].isLetterOrDigit()) -> out.append(c)
                 (c == '.' || c == ',') && i > 0 && i < plain.length - 1 &&
                     plain[i - 1].isDigit() && plain[i + 1].isDigit() -> out.append(c)
                 c.isLetterOrDigit() -> out.append(c)

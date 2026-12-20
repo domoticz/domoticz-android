@@ -118,6 +118,23 @@ class VoiceScoreTest {
         assertEquals("1,5", VoiceText.fold("1,5", en))
     }
 
+    @Test fun minusSignStaysBeforeADigit() {
+        assertEquals("-18", VoiceText.fold("-18", en))
+        assertEquals("set -18", VoiceText.fold("Set -18", en))
+        assertEquals("set -18.5 °", VoiceText.fold("set -18.5°", en))
+        assertEquals("set -5", VoiceText.fold("set_-5", en))
+    }
+
+    @Test fun minusSignInsideAWordStillSplits() {
+        assertEquals("lamp 2", VoiceText.fold("Lamp-2", en))
+        assertEquals("a 1", VoiceText.fold("a-1", en))
+        assertEquals("1 2", VoiceText.fold("1-2", en))
+        assertEquals("lamp 1 left", VoiceText.fold("lamp 1 - left", en))
+        assertEquals("lamp 2", VoiceText.fold("lamp - 2", en))
+        assertEquals("lamp", VoiceText.fold("lamp-", en))
+        assertEquals("lamp x", VoiceText.fold("lamp -x", en))
+    }
+
     @Test fun aliasesDropBracketedPart() {
         assertEquals(listOf("lamp hue", "lamp"), VoiceText.aliases("Lamp (Hue)", en))
         assertEquals(listOf("lamp"), VoiceText.aliases("Lamp", en))
