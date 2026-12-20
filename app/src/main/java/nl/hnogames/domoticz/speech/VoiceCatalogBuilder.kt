@@ -9,9 +9,12 @@ import nl.hnogames.domoticzapi.DomoticzValues
 object VoiceCatalogBuilder {
     const val MAX_CANDIDATES = 2000
 
+    /** Room kept free for scenes and groups: devices stop this many short of [MAX_CANDIDATES] when there are that many. */
+    const val SCENE_RESERVE = 200
+
     /**
-     * A refused thing (lock, security panel, protected) is kept, so that it is refused when named and not passed over; any
-     * other device is kept when it can be switched on or off. Scene and group rows of the device list are left to [scenes].
+     * A lock or security panel is kept, so that it is refused when named and not passed over; any other device (a protected
+     * one too, which is refused) is kept when it can be switched on or off. Scene and group rows of the device list are left to [scenes].
      */
     @JvmStatic
     fun build(
@@ -23,9 +26,11 @@ object VoiceCatalogBuilder {
         now: Long,
     ): VoiceCatalog {
         val out = LinkedHashMap<VoiceKey, VoiceCandidate>()
-        fun add(c: VoiceCandidate) {
-            if (out.size < MAX_CANDIDATES && c.key !in out) out[c.key] = c
+        fun add(c: VoiceCandidate, limit: Int) {
+            if (out.size < limit && c.key !in out) out[c.key] = c
         }
+        val speakableScenes = scenes.orEmpty().count { !it.name.isNullOrBlank() && !it.name.startsWith("$") }
+        val deviceLimit = MAX_CANDIDATES - minOf(speakableScenes, SCENE_RESERVE)
         for (d in devices) {
             val type = d.type
             if (type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP) continue
@@ -33,8 +38,9 @@ object VoiceCatalogBuilder {
             if (name.isNullOrBlank() || name.startsWith("$")) continue
             val refused = VoicePolicy.refusal(d.switchTypeVal, d.switchType, type, d.subType, d.isProtected)
             val fam = family(d)
-            if (refused == null && !VoicePolicy.controllable(VoiceIntent.ON, fam) && !VoicePolicy.controllable(VoiceIntent.OFF, fam)) continue
-            add(VoiceCandidate(VoiceKey(VoiceTargetKind.DEVICE, d.idx), name, fam, refused, null))
+            val controllable = VoicePolicy.controllable(VoiceIntent.ON, fam) || VoicePolicy.controllable(VoiceIntent.OFF, fam)
+            if (refused != VoiceRefusal.LOCK && !controllable) continue
+            add(VoiceCandidate(VoiceKey(VoiceTargetKind.DEVICE, d.idx), name, fam, refused, null), deviceLimit)
         }
         for (s in scenes.orEmpty()) {
             val name = s.name
@@ -45,7 +51,8 @@ object VoiceCatalogBuilder {
                     VoiceKey(if (group) VoiceTargetKind.GROUP else VoiceTargetKind.SCENE, s.idx), name,
                     if (group) DeviceFamily.GROUP else DeviceFamily.SCENE,
                     if (s.isProtected) VoiceRefusal.PROTECTED else null, null,
-                )
+                ),
+                MAX_CANDIDATES,
             )
         }
         return VoiceCatalog(serverId, out.values.toList(), now, serverName)

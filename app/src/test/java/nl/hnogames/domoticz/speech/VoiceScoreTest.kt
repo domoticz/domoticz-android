@@ -202,6 +202,8 @@ class VoiceScoreTest {
         val index = VoiceIndex(VoiceCatalog(null, c, 0L), en)
         val t0 = System.nanoTime()
         repeat(5) { VoiceScore.rank(tokens("turn on the kitchen light $it"), index.entries, fillers) }
-        println("rank 1000 x 5: ${(System.nanoTime() - t0) / 1_000_000} ms")
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        println("rank 1000 x 5: $ms ms")
+        assertTrue("took $ms ms", ms < 5_000)
     }
 }

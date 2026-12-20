@@ -10,8 +10,8 @@ import nl.hnogames.domoticz.widgets.WidgetDeadline
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticz.widgets.WidgetServers
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
-import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.ServerUtil

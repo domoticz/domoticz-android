@@ -131,14 +131,21 @@ class VoiceInterpreterTest {
         val c = listOf(
             cand(1, "Hall light"), cand(2, "Hall lights"), cand(3, "Hall lamp", refused = VoiceRefusal.PROTECTED),
         )
+        var asks = 0
         for (heard in listOf("turn on hall light", "turn on hall lamps", "turn on hall")) {
             val p = plan(heard, candidates = c)
-            if (p is VoicePlan.Ask) assertTrue(heard, p.choices.none { it.refused != null })
+            if (p is VoicePlan.Ask) {
+                asks++
+                assertTrue(heard, p.choices.none { it.refused != null })
+            }
         }
+        assertTrue("at least one case must be an Ask", asks > 0)
     }
 
     @Test fun differentNumbersNeverRun() {
         val c = listOf(cand(1, "Lamp 1"))
-        assertTrue(plan("turn on lamp 2", candidates = c) !is VoicePlan.Run)
+        val p = plan("turn on lamp 2", candidates = c)
+        assertTrue(p.toString(), p is VoicePlan.Ask)
+        assertEquals(1, (p as VoicePlan.Ask).choices.single().key.idx)
     }
 }

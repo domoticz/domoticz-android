@@ -38,6 +38,10 @@ class VoiceCatalogBuilderTest {
         assertEquals(VoiceRefusal.PROTECTED, c.candidates.single().refused)
     }
 
+    @Test fun aProtectedSensorIsDropped() {
+        assertTrue(build(listOf(DeviceFixtures.sensor(extra = { put("Protected", true) }))).candidates.isEmpty())
+    }
+
     @Test fun aSensorIsDropped() {
         assertTrue(build(listOf(DeviceFixtures.sensor())).candidates.isEmpty())
     }
@@ -69,5 +73,20 @@ class VoiceCatalogBuilderTest {
     @Test fun capsAt2000() {
         val c = build((1..2100).map { dev(it, "Lamp $it") })
         assertEquals(2000, c.candidates.size)
+    }
+
+    @Test fun devicesCannotStarveScenesAndGroups() {
+        val scenes = (1..5).map { scene(it, "Scene $it") } + scene(6, "Floor", "Group")
+        val c = build((1..2100).map { dev(it, "Lamp $it") }, scenes)
+        assertEquals(2000, c.candidates.size)
+        assertEquals(6, c.candidates.count { it.key.kind != VoiceTargetKind.DEVICE })
+        assertEquals(1994, c.candidates.count { it.key.kind == VoiceTargetKind.DEVICE })
+    }
+
+    @Test fun theSceneReserveIsBounded() {
+        val scenes = (1..300).map { scene(it, "Scene $it") }
+        val c = build((1..2100).map { dev(it, "Lamp $it") }, scenes)
+        assertEquals(2000, c.candidates.size)
+        assertEquals(VoiceCatalogBuilder.SCENE_RESERVE, c.candidates.count { it.key.kind == VoiceTargetKind.SCENE })
     }
 }

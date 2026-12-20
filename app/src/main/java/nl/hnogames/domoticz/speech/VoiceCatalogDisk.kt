@@ -9,6 +9,8 @@ enum class VoiceFreshness { FRESH, STALE, WRONG_SERVER, NONE }
 object VoiceCatalogDisk {
     const val VERSION = 1
     const val FRESH_MS = 600_000L
+    const val MAX_ITEMS = 2000
+    const val MAX_NAME = 200
 
     data class Item(val kind: String?, val idx: Int, val name: String?, val family: String?, val refused: String?)
 
@@ -23,14 +25,16 @@ object VoiceCatalogDisk {
         catalog.candidates.map { Item(it.key.kind.name, it.key.idx, it.name, it.family.name, it.refused?.name) },
     )
 
-    /** Null when [d] is null, of another version or of another server. An item with no name or an unknown value is dropped. */
+    /** Null when [d] is null, of another version or of another server. An item with no name, a name over [MAX_NAME] characters or an unknown value is dropped; at most [MAX_ITEMS] are read. */
     @JvmStatic
     fun fromDisk(d: Disk?, expectedServerId: String): VoiceCatalog? {
         if (d == null || d.v != VERSION || d.serverId != expectedServerId) return null
         val candidates = ArrayList<VoiceCandidate>()
         for (i in d.items.orEmpty()) {
+            if (candidates.size >= MAX_ITEMS) break
             if (i == null) continue
             val name = i.name ?: continue
+            if (name.length > MAX_NAME) continue
             val kind = enumOrNull<VoiceTargetKind>(i.kind) ?: continue
             val family = enumOrNull<DeviceFamily>(i.family) ?: continue
             val refused = if (i.refused == null) null else (enumOrNull<VoiceRefusal>(i.refused) ?: continue)

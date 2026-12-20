@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.ui.device.card.SwitchPolarity
 import nl.hnogames.domoticzapi.DomoticzValues
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -37,7 +38,7 @@ class SwitchCommandPlanTest {
     }
 
     @Test fun blindsAreInvertedForEveryBlindType() {
-        for (t in listOf(V.BLINDS, V.BLINDSTOP, V.BLINDPERCENTAGE, V.BLINDPERCENTAGESTOP)) {
+        for (t in listOf(V.BLINDS, V.BLINDPERCENTAGE, V.BLINDPERCENTAGESTOP)) {
             assertEquals(SwitchCommand(sw, off, 0), device(t, false, -1))
             assertEquals(SwitchCommand(sw, on, 0), device(t, true, -1))
             assertEquals(SwitchCommand(sw, off, 0), device(t, true, 1))
@@ -45,9 +46,22 @@ class SwitchCommandPlanTest {
         }
     }
 
-    @Test fun doorLockIsNotInverted() {
-        assertEquals(SwitchCommand(sw, on, 0), device(V.DOORLOCKINVERTED, false, -1))
-        assertEquals(SwitchCommand(sw, off, 0), device(V.DOORLOCKINVERTED, true, -1))
+    @Test fun invertedLockIsInvertedLikeTheCard() {
+        assertEquals(SwitchCommand(sw, off, 0), device(V.DOORLOCKINVERTED, false, -1))
+        assertEquals(SwitchCommand(sw, on, 0), device(V.DOORLOCKINVERTED, true, -1))
+    }
+
+    @Test fun followsTheCardPolarityForEveryType() {
+        val types = listOf(V.ON_OFF, V.BLINDS, V.BLINDSTOP, V.BLINDPERCENTAGE, V.BLINDPERCENTAGESTOP, V.DOORLOCKINVERTED)
+        for (t in types) for (turnOn in listOf(true, false)) {
+            val card = SwitchPolarity.wireAction(t, turnOn)
+            assertEquals("type $t on=$turnOn", SwitchCommand(sw, card, 0), device(t, !turnOn, if (turnOn) 1 else 0))
+        }
+    }
+
+    @Test fun blindsWithStopSendsLikeTheCard() {
+        assertEquals(SwitchCommand(sw, on, 0), device(V.BLINDSTOP, false, 1))
+        assertEquals(SwitchCommand(sw, off, 0), device(V.BLINDSTOP, true, 0))
     }
 
     @Test fun pushOnAlwaysSendsOn() {

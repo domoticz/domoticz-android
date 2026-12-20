@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.ui.device.card.SwitchPolarity
 import nl.hnogames.domoticzapi.DomoticzValues
 
 /** What MainActivity.handleSwitch sends to Domoticz: url type, action and (dim) value. */
@@ -32,11 +33,8 @@ object SwitchCommandPlan {
         val hasValue = !value.isNullOrEmpty()
 
         if (!isSceneOrGroup) {
-            val blind = switchTypeVal == DomoticzValues.Device.Type.Value.BLINDS ||
-                switchTypeVal == DomoticzValues.Device.Type.Value.BLINDSTOP ||
-                switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
-                switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP
-            // Blinds are inverted: the "on" branch below is taken when a normal switch would go off.
+            val blind = SwitchPolarity.isInverted(switchTypeVal)
+            // Inverted types (see SwitchPolarity, the card rule) are: the "on" branch below is taken when a normal switch would go off.
             val normalOn = if (inputAction < 0) !statusOn else inputAction == 1
             val sendOn = if (blind) !normalOn else normalOn
             if (sendOn) {

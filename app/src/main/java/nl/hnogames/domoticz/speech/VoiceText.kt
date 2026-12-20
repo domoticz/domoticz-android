@@ -6,6 +6,7 @@ import java.util.Locale
 /** Pure text folding for matching what was heard against names. Not used for stored ids (see SpeechMatcher.normalize). */
 object VoiceText {
     private val MARKS = Regex("\\p{Mn}+")
+    private val SPACES = Regex(" +")
     private val BRACKETED = Regex("\\s*[(\\[][^)\\]]*[)\\]]")
 
     /**
@@ -28,7 +29,7 @@ object VoiceText {
                 else -> out.append(' ')
             }
         }
-        return out.toString().trim().replace(Regex(" +"), " ")
+        return out.toString().trim().replace(SPACES, " ")
     }
 
     /** The words of a folded text. */
