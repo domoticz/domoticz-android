@@ -20,6 +20,7 @@ import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerServer
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.utils.SharedPrefUtil
@@ -87,6 +88,9 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         pendingWait?.cancel()
         pendingWait = null
     }
+
+    /** The context of the display locale, for texts the sheet shows that the model also puts in a state. */
+    fun textContext(): Context = localized()
 
     private fun localized(): Context {
         val conf = Configuration(app.resources.configuration)
@@ -225,7 +229,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             ctx.getString(R.string.speech_tpl_changed), ctx.getString(R.string.trigger_server_missing),
         )
         val locale = UsefulBits.getDisplayLocale(app)
-        val bounds = setpointBounds()
+        val bounds = setpointBounds(serverId, serverName)
         var decision: VoiceSendDecision? = null
         TriggerExecutor.runPlanned(
             app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), WidgetDeadline.TOTAL_MS,
@@ -241,9 +245,16 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         }
     }
 
-    /** The temperature set preferences of the active server's unit; main thread, as the setpoint control of the detail sheet reads them. */
-    private fun setpointBounds(): VoiceSetpointBounds {
-        val sign = runCatching { StaticHelper.getServerUtil(app).activeServer.getConfigInfo(app)?.tempSign }.getOrNull().orEmpty().ifEmpty { "C" }
+    /**
+     * The temperature set preferences of the unit of the server the command goes to (the one of the catalog, resolved as the
+     * executor does), not of the active one; main thread, as the setpoint control of the detail sheet reads them.
+     */
+    private fun setpointBounds(serverId: String?, serverName: String?): VoiceSetpointBounds {
+        val sign = runCatching {
+            val util = StaticHelper.getServerUtil(app)
+            val found = TriggerExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer) as? TriggerServer.Found
+            (found?.server ?: util.activeServer).getConfigInfo(app)?.tempSign
+        }.getOrNull().orEmpty().ifEmpty { "C" }
         val prefs = SharedPrefUtil(app)
         return VoiceSetpointBounds(prefs.getTemperatureSetMin(sign).toDouble(), prefs.getTemperatureSetMax(sign).toDouble())
     }

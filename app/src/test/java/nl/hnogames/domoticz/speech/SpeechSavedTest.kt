@@ -144,4 +144,26 @@ class SpeechSavedTest {
         val f = SpeechUiState.Failed("Lamp", SpeechAction.ON, "no", "40 %")
         assertEquals(f, roundTrip(f))
     }
+
+    @Test fun aHugeValueIsNotSavedAndDecodesToIdle() {
+        val huge = VoiceValue(java.math.BigDecimal("1E+999999999"), VoiceUnit.NONE)
+        assertNull(SpeechSaved.encode(SpeechUiState.Rejected("Lamp", huge, VoiceValueProblem.LEVEL_RANGE)))
+        assertNull(SpeechSaved.encode(SpeechUiState.Asking("x", VoiceIntent.SET, choices, null, null, huge)))
+        val tiny = VoiceValue(java.math.BigDecimal("1E-999999999"), VoiceUnit.NONE)
+        assertNull(SpeechSaved.encode(SpeechUiState.Rejected("Lamp", tiny, VoiceValueProblem.LEVEL_RANGE)))
+        assertNull(SpeechSaved.encode(SpeechUiState.Rejected("Lamp", VoiceValue(java.math.BigDecimal("1".repeat(60)), VoiceUnit.NONE), VoiceValueProblem.LEVEL_RANGE)))
+    }
+
+    @Test fun aSavedValueThatIsTooLongOrHasAHugeExponentIsIdle() {
+        val saved = JSONObject(SpeechSaved.encode(SpeechUiState.Rejected("Lamp", forty, VoiceValueProblem.LEVEL_RANGE))!!)
+        for (bad in listOf("1E+999999999", "1E+99999999999", "1E-999999999", "1".repeat(SpeechSaved.MAX_VALUE + 1), "1E+1000"))
+            assertEquals(bad, SpeechUiState.Idle, SpeechSaved.decode(JSONObject(saved.toString()).put("val", bad).toString()))
+        val asking = JSONObject(SpeechSaved.encode(SpeechUiState.Asking("x", VoiceIntent.LEVEL, choices, null, null, forty))!!)
+        assertEquals(SpeechUiState.Idle, SpeechSaved.decode(asking.put("val", "1E+999999999").toString()))
+    }
+
+    @Test fun aValueAtTheLimitStillRoundTrips() {
+        val v = VoiceValue(java.math.BigDecimal("1".repeat(SpeechSaved.MAX_VALUE)), VoiceUnit.NONE)
+        assertEquals(SpeechUiState.Rejected("L", v, VoiceValueProblem.LEVEL_RANGE), roundTrip(SpeechUiState.Rejected("L", v, VoiceValueProblem.LEVEL_RANGE)))
+    }
 }

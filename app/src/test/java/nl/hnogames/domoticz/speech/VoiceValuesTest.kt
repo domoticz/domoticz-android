@@ -88,4 +88,9 @@ class VoiceValuesTest {
         val whole = SetpointMath.spec(5.0, 30.0, 1.0)
         assertEquals(VoiceValueProblem.SETPOINT_STEP, VoiceValues.setpoint(n("21.5"), whole))
     }
+
+    @Test fun displayOfAHugeScaleStaysShort() {
+        assertEquals(true, VoiceValue(n("1E+999999999"), VoiceUnit.NONE).display().length < 40)
+        assertEquals(true, VoiceValue(n("1E-999999999"), VoiceUnit.PERCENT).display().length < 40)
+    }
 }

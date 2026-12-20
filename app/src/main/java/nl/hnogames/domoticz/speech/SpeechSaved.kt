@@ -19,6 +19,9 @@ object SpeechSaved {
     const val MAX_NAME = 200
     const val MAX_REASON = 500
 
+    /** The most characters of a saved value ("-123.456"); a longer one (a huge exponent) is not kept. */
+    const val MAX_VALUE = 40
+
     @JvmStatic
     fun encode(state: SpeechUiState): String? = try {
         when (state) {
@@ -31,9 +34,9 @@ object SpeechSaved {
                 for (c in state.choices.take(MAX_CHOICES))
                     arr.put(JSONObject().put("k", c.key.kind.name).put("i", c.key.idx).put("n", c.name.take(MAX_NAME)))
                 put("choices", arr)
-                state.value?.let { put("val", it.number.toPlainString()).put("unit", it.unit.name) }
+                state.value?.let { put("val", plain(it.number)).put("unit", it.unit.name) }
             }
-            is SpeechUiState.Rejected -> base("rejected").put("name", state.name.take(MAX_NAME)).put("val", state.value.number.toPlainString())
+            is SpeechUiState.Rejected -> base("rejected").put("name", state.name.take(MAX_NAME)).put("val", plain(state.value.number))
                 .put("unit", state.value.unit.name).put("problem", state.problem.name)
             is SpeechUiState.Refused -> base("refused").put("name", state.name.take(MAX_NAME)).put("reason", state.reason.name)
             is SpeechUiState.Captured -> base("captured").put("text", state.text).put("exists", state.exists)
@@ -90,9 +93,20 @@ object SpeechSaved {
         )
     }
 
+    /** The plain text of [n]; a number that does not fit in [MAX_VALUE] characters (huge exponent) is not saved. */
+    private fun plain(n: BigDecimal): String {
+        if (n.scale() > MAX_VALUE || n.scale() < -MAX_VALUE || n.precision() > MAX_VALUE) throw JSONException("value too large")
+        return n.toPlainString().also { if (it.length > MAX_VALUE) throw JSONException("value too large") }
+    }
+
+    /** Throws (and so decodes to Idle) for a value that is too long or has a huge exponent. */
     private fun value(o: JSONObject): VoiceValue? {
         if (!o.has("val")) return null
-        return VoiceValue(BigDecimal(o.getString("val")), enumOf<VoiceUnit>(o.getString("unit")))
+        val text = o.getString("val")
+        require(text.length <= MAX_VALUE)
+        val n = BigDecimal(text)
+        require(n.scale() in -MAX_VALUE..MAX_VALUE && n.precision() <= MAX_VALUE)
+        return VoiceValue(n, enumOf<VoiceUnit>(o.getString("unit")))
     }
 
     private fun base(type: String) = JSONObject().put("v", VERSION).put("t", type)

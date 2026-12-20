@@ -93,7 +93,7 @@ class VoiceSendTest {
         assertEquals(PlannedStep.Refuse, VoiceSend.stepOf(VoiceSendDecision.Refused(VoiceRefusal.LOCK)))
     }
 
-    private fun failed(o: TriggerOutcome, r: String?, d: VoiceSendDecision?) = VoiceSend.event(o, r, d, texts)
+    private fun failed(o: TriggerOutcome, r: String?, d: VoiceSendDecision?) = VoiceSend.event(o, r, d, texts) { "invalid" }
 
     @Test fun eventTextsFollowTheDecision() {
         assertEquals(SpeechEvent.SendFailed("lock"), failed(TriggerOutcome.REFUSED, null, VoiceSendDecision.Refused(VoiceRefusal.LOCK)))

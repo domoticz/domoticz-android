@@ -118,7 +118,7 @@ object VoiceSend {
     @JvmStatic
     fun event(
         outcome: TriggerOutcome, reason: String?, decision: VoiceSendDecision?, texts: VoiceSendTexts,
-        invalid: (VoiceSendDecision.Invalid) -> String = { "" },
+        invalid: (VoiceSendDecision.Invalid) -> String,
     ): SpeechEvent {
         if (outcome == TriggerOutcome.REFUSED) {
             return SpeechEvent.SendFailed(

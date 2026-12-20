@@ -9,9 +9,15 @@ enum class VoiceUnit { NONE, PERCENT, DEGREES }
 
 /** A number heard with the unit said after it. */
 data class VoiceValue(val number: BigDecimal, val unit: VoiceUnit) {
+    private companion object {
+        const val MAX_SCALE = 40
+    }
+
     /** "40 %", "21.5°", or the bare number. Locale independent. */
     fun display(): String {
-        val n = number.stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }.toPlainString()
+        // a number with a huge exponent would make a huge plain text: it is shown in the short scientific form
+        val n = if (number.scale() > MAX_SCALE || number.scale() < -MAX_SCALE) number.toString()
+        else number.stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }.toPlainString()
         return when (unit) {
             VoiceUnit.NONE -> n
             VoiceUnit.PERCENT -> "$n %"

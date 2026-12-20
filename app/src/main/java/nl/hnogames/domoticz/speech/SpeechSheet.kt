@@ -167,7 +167,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
                 is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
                 is SpeechUiState.Asking -> getString(R.string.speech_tpl_choose)
-                is SpeechUiState.Rejected -> SpeechValueTexts.of(requireContext(), state.problem)
+                is SpeechUiState.Rejected -> SpeechValueTexts.of(model.textContext(), state.problem)
                 is SpeechUiState.Refused -> getString(
                     if (state.reason == VoiceRefusal.PROTECTED) R.string.speech_refused_protected else R.string.speech_refused_lock
                 )
@@ -205,6 +205,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
             }
             val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected
             resultRow.visibility = if (name != null || refused) View.VISIBLE else View.GONE
+            // a screen reader says the result in one phrase ("Kitchen light set to 40 %")
+            resultRow.contentDescription = if (state is SpeechUiState.Sent && name != null && value != null)
+                getString(R.string.speech_value_set_description, name, value) else null
             if (name != null && action != null) {
                 resultName.text = name
                 resultAction.text = value ?: actionLabel(action)
@@ -225,8 +228,15 @@ class SpeechSheet : BottomSheetDialogFragment() {
                     icon.setImageResource(R.drawable.error_outline_24px)
                     icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorError))
                     icon.visibility = View.VISIBLE
+                    // the row has no text of its own for a refusal: the icon says it is an error
+                    icon.contentDescription = getString(R.string.speech_result_error_description)
+                    icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 }
                 else -> icon.visibility = View.GONE
+            }
+            if (state !is SpeechUiState.Failed && state !is SpeechUiState.Refused && state !is SpeechUiState.Rejected) {
+                icon.contentDescription = null
+                icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
 
             tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed ||
