@@ -949,6 +949,7 @@
     <string name="speech_listen_short">Voice command</string>
     <string name="speech_listen_long">Start a voice command</string>
     <string name="speech_listen_off">Turn on voice commands and add a command first</string>
+    <string name="speech_listen_unverified">Could not check your premium status. Try again later.</string>
     <string name="speech_listening">Listening…</string>
     <string name="speech_processing">Processing…</string>
     <string name="speech_tap_to_speak">Tap the microphone to speak</string>

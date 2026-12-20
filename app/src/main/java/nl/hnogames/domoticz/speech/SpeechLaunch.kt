@@ -10,6 +10,9 @@ object SpeechLaunch {
 
     enum class Ready { READY, NOT_PREMIUM, PREMIUM_UNKNOWN, SPEECH_OFF, NOTHING_TO_SAY }
     enum class ShortcutChange { PUBLISH, REMOVE, NONE }
+    /** A listen request older than this is dropped (e.g. the app lock stayed up for minutes). */
+    const val LISTEN_MAX_AGE_MS = 60_000L
+
     enum class Gate { NONE, WAIT, DROP, CHECK }
 
     /** Only the private alias counts: the same action sent straight to MainActivity is refused, as is a history relaunch. */
@@ -43,8 +46,9 @@ object SpeechLaunch {
 
     /** When a pending listen request may open the sheet. A pending app lock always waits. */
     @JvmStatic
-    fun gate(pending: Boolean, finishing: Boolean, welcomeDone: Boolean, authPending: Boolean, stateSaved: Boolean): Gate = when {
+    fun gate(pending: Boolean, finishing: Boolean, welcomeDone: Boolean, authPending: Boolean, stateSaved: Boolean, ageMs: Long): Gate = when {
         !pending -> Gate.NONE
+        ageMs < 0 || ageMs > LISTEN_MAX_AGE_MS -> Gate.DROP
         finishing || !welcomeDone -> Gate.DROP
         authPending || stateSaved -> Gate.WAIT
         else -> Gate.CHECK

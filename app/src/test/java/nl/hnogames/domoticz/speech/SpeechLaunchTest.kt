@@ -66,17 +66,26 @@ class SpeechLaunchTest {
 
     @Test fun authPendingAlwaysWaits() {
         for (fin in bools) for (w in bools) for (saved in bools) {
-            val g = SpeechLaunch.gate(true, fin, w, true, saved)
+            val g = SpeechLaunch.gate(true, fin, w, true, saved, 0L)
             assertNotEquals(Gate.CHECK, g)
             if (!fin && w) assertEquals(Gate.WAIT, g)
         }
     }
 
     @Test fun gateRules() {
-        assertEquals(Gate.NONE, SpeechLaunch.gate(false, true, false, true, true))
-        assertEquals(Gate.DROP, SpeechLaunch.gate(true, true, true, false, false))
-        assertEquals(Gate.DROP, SpeechLaunch.gate(true, false, false, false, false))
-        assertEquals(Gate.WAIT, SpeechLaunch.gate(true, false, true, false, true))
-        assertEquals(Gate.CHECK, SpeechLaunch.gate(true, false, true, false, false))
+        assertEquals(Gate.NONE, SpeechLaunch.gate(false, true, false, true, true, 0L))
+        assertEquals(Gate.DROP, SpeechLaunch.gate(true, true, true, false, false, 0L))
+        assertEquals(Gate.DROP, SpeechLaunch.gate(true, false, false, false, false, 0L))
+        assertEquals(Gate.WAIT, SpeechLaunch.gate(true, false, true, false, true, 0L))
+        assertEquals(Gate.CHECK, SpeechLaunch.gate(true, false, true, false, false, 0L))
+    }
+
+    @Test fun staleRequestDropped() {
+        val max = SpeechLaunch.LISTEN_MAX_AGE_MS
+        assertEquals(Gate.CHECK, SpeechLaunch.gate(true, false, true, false, false, max))
+        assertEquals(Gate.DROP, SpeechLaunch.gate(true, false, true, false, false, max + 1))
+        assertEquals(Gate.DROP, SpeechLaunch.gate(true, false, true, true, false, max + 1))
+        assertEquals(Gate.DROP, SpeechLaunch.gate(true, false, true, false, false, -1L))
+        assertEquals(Gate.NONE, SpeechLaunch.gate(false, false, true, false, false, max + 1))
     }
 }
