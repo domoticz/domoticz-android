@@ -49,6 +49,9 @@ enum class TriggerOutcome {
 
     /** The plan decided nothing is to be sent (for example the selector no longer shows the stored level). */
     NOTHING_TO_SEND,
+
+    /** The caller refused to operate the device (voice never operates a lock). Nothing was sent. */
+    REFUSED,
 }
 
 /** Pure server decision for a trigger: the widget rules ([WidgetServers.resolve]), without a session side. */
@@ -83,6 +86,26 @@ object TriggerExecutor {
         WidgetCommandResult.UNKNOWN -> TriggerOutcome.FAILED
     }
 
+    /** What a caller's planner decided to do with the fetched device. */
+    sealed class PlannedStep {
+        /** Send one set command; a [doubleValue] picks the double overload of setAction. */
+        data class Send(val jsonUrl: Int, val jsonAction: Int, val value: Int, val doubleValue: Double? = null) : PlannedStep()
+
+        /** Nothing is to be sent (the caller's plan found nothing to do). */
+        object Nothing : PlannedStep()
+
+        /** The caller refuses to operate this device. */
+        object Refuse : PlannedStep()
+    }
+
+    /** The outcome a step ends in without a send; null for [PlannedStep.Send] (the server answer decides). */
+    @JvmStatic
+    internal fun outcomeOf(step: PlannedStep): TriggerOutcome? = when (step) {
+        is PlannedStep.Send -> null
+        PlannedStep.Nothing -> TriggerOutcome.NOTHING_TO_SEND
+        PlannedStep.Refuse -> TriggerOutcome.REFUSED
+    }
+
     /**
      * Run [target] for [event]. [onDone] is called exactly once, on the main thread, within [timeoutMs].
      * Safe to call from any thread.
@@ -97,18 +120,43 @@ object TriggerExecutor {
         timeoutMs: Long = WidgetDeadline.TOTAL_MS,
         onDone: (TriggerOutcome) -> Unit,
     ) {
+        runPlanned(context, kind, event, target, timeoutMs, { device ->
+            val facts = TriggerDevice(
+                device.switchTypeVal, device.statusBoolean, device.status, device.levelNames,
+                if (target.isSceneOrGroup) device.type else null
+            )
+            val command = TriggerCommandPlan.plan(kind, event, facts, target.isSceneOrGroup, target.value)
+            if (command == null) PlannedStep.Nothing
+            else PlannedStep.Send(command.jsonUrl, command.jsonAction, command.jsonValue)
+        }) { outcome, _ -> onDone(outcome) }
+    }
+
+    /**
+     * Like [run], but the caller's [planner] decides what to send from the fetched device. [onDone] gets the outcome and,
+     * for a server refusal, the reason the server gave (null otherwise). Called exactly once, on the main thread.
+     */
+    @JvmStatic
+    fun runPlanned(
+        context: Context,
+        kind: TriggerKind,
+        event: TriggerEvent,
+        target: TriggerTarget,
+        timeoutMs: Long,
+        planner: (DevicesInfo) -> PlannedStep,
+        onDone: (TriggerOutcome, String?) -> Unit,
+    ) {
         val app = context.applicationContext
         val main = Handler(Looper.getMainLooper())
         val once = AtomicBoolean(false)
-        fun done(outcome: TriggerOutcome) {
+        fun done(outcome: TriggerOutcome, reason: String? = null) {
             if (once.compareAndSet(false, true)) {
                 record(app, kind, event, target, outcome)
-                onDone(outcome)
+                onDone(outcome, reason)
             }
         }
         main.post {
             try {
-                start(app, main, kind, event, target, timeoutMs, ::done)
+                start(app, main, kind, target, timeoutMs, planner, ::done)
             } catch (e: Exception) {
                 Log.e(TAG, "$kind trigger for idx ${target.idx} failed to start", e)
                 done(TriggerOutcome.FAILED)
@@ -127,55 +175,60 @@ object TriggerExecutor {
     }
 
     private fun start(
-        app: Context, main: Handler, kind: TriggerKind, event: TriggerEvent, target: TriggerTarget,
-        timeoutMs: Long, done: (TriggerOutcome) -> Unit,
+        app: Context, main: Handler, kind: TriggerKind, target: TriggerTarget,
+        timeoutMs: Long, planner: (DevicesInfo) -> PlannedStep, done: (TriggerOutcome, String?) -> Unit,
     ) {
         val util = ServerUtil(app)
         val resolved = resolveServer(util.serverList, target.serverId, target.serverName, util.activeServer)
         val server = (resolved as? TriggerServer.Found)?.server
         if (server == null) {
             Log.w(TAG, "Skipping $kind trigger for idx ${target.idx}: server \"${target.serverName.orEmpty()}\" is not configured")
-            done(TriggerOutcome.SERVER_MISSING)
+            done(TriggerOutcome.SERVER_MISSING, null)
             return
         }
         val domoticz = WidgetDomoticz.forServer(app, server)
-        main.postDelayed({ done(TriggerOutcome.FAILED) }, timeoutMs)
+        main.postDelayed({ done(TriggerOutcome.FAILED, null) }, timeoutMs)
         domoticz.getDevice(object : DevicesReceiver {
             override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) {}
 
             override fun onReceiveDevice(device: DevicesInfo?) {
                 if (device == null) {
-                    done(TriggerOutcome.FAILED)
+                    done(TriggerOutcome.FAILED, null)
                     return
                 }
-                val facts = TriggerDevice(
-                    device.switchTypeVal, device.statusBoolean, device.status, device.levelNames,
-                    if (target.isSceneOrGroup) device.type else null
-                )
-                val command = TriggerCommandPlan.plan(kind, event, facts, target.isSceneOrGroup, target.value)
-                if (command == null) {
-                    done(TriggerOutcome.NOTHING_TO_SEND)
+                val step = try {
+                    planner(device)
+                } catch (e: Exception) {
+                    Log.w(TAG, "$kind trigger for idx ${target.idx}: planning failed: ${e.javaClass.simpleName}")
+                    done(TriggerOutcome.FAILED, null)
                     return
                 }
-                domoticz.setAction(
-                    target.idx, command.jsonUrl, command.jsonAction, command.jsonValue, target.password,
-                    object : setCommandReceiver {
-                        override fun onReceiveResult(result: String?) {
-                            val outcome = outcomeOf(result)
-                            Log.d(TAG, "$kind trigger for idx ${target.idx}: $outcome")
-                            done(outcome)
-                        }
+                if (step !is PlannedStep.Send) {
+                    done(outcomeOf(step) ?: TriggerOutcome.FAILED, null)
+                    return
+                }
+                val receiver = object : setCommandReceiver {
+                    override fun onReceiveResult(result: String?) {
+                        val outcome = outcomeOf(result)
+                        Log.d(TAG, "$kind trigger for idx ${target.idx}: $outcome")
+                        val reason = if (outcome == TriggerOutcome.SENT) null else SwitchResponse.reason(result).takeIf { it.isNotEmpty() }
+                        done(outcome, reason)
+                    }
 
-                        override fun onError(error: Exception?) {
-                            Log.w(TAG, "$kind trigger for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
-                            done(TriggerOutcome.FAILED)
-                        }
-                    })
+                    override fun onError(error: Exception?) {
+                        Log.w(TAG, "$kind trigger for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
+                        done(TriggerOutcome.FAILED, null)
+                    }
+                }
+                if (step.doubleValue != null)
+                    domoticz.setAction(target.idx, step.jsonUrl, step.jsonAction, step.doubleValue, target.password, receiver)
+                else
+                    domoticz.setAction(target.idx, step.jsonUrl, step.jsonAction, step.value, target.password, receiver)
             }
 
             override fun onError(error: Exception?) {
                 Log.w(TAG, "$kind trigger for idx ${target.idx}: device lookup failed: ${error?.javaClass?.simpleName}")
-                done(TriggerOutcome.FAILED)
+                done(TriggerOutcome.FAILED, null)
             }
         }, target.idx, target.isSceneOrGroup)
     }

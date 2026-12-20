@@ -67,4 +67,19 @@ class TriggerExecutorTest {
         assertEquals(TriggerOutcome.FAILED, TriggerExecutor.outcomeOf("not json"))
         assertEquals(TriggerOutcome.FAILED, TriggerExecutor.outcomeOf("""{"status":"maybe"}"""))
     }
+
+    @Test
+    fun refuseStep_isRefused() {
+        assertEquals(TriggerOutcome.REFUSED, TriggerExecutor.outcomeOf(TriggerExecutor.PlannedStep.Refuse))
+    }
+
+    @Test
+    fun nothingStep_isNothingToSend() {
+        assertEquals(TriggerOutcome.NOTHING_TO_SEND, TriggerExecutor.outcomeOf(TriggerExecutor.PlannedStep.Nothing))
+    }
+
+    @Test
+    fun sendStep_leavesTheOutcomeToTheServer() {
+        assertEquals(null, TriggerExecutor.outcomeOf(TriggerExecutor.PlannedStep.Send(1, 2, 3)))
+    }
 }

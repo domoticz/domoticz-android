@@ -72,6 +72,7 @@ object TriggerTexts {
             TriggerOutcome.FAILED -> R.string.trigger_outcome_failed
             TriggerOutcome.SERVER_MISSING -> R.string.trigger_server_missing
             TriggerOutcome.NOTHING_TO_SEND -> R.string.trigger_outcome_nothing
+            TriggerOutcome.REFUSED -> R.string.trigger_outcome_refused
         }
     )
 

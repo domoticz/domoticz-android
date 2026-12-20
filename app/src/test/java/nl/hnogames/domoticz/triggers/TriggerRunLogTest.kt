@@ -24,6 +24,12 @@ class TriggerRunLogTest {
         }
     }
 
+    @Test fun refusedRoundTrips() {
+        val run = TriggerLastRun(7, TriggerEvent.FIRE, TriggerOutcome.REFUSED)
+        assertEquals("7|FIRE|REFUSED", TriggerRunCodec.encode(run))
+        assertEquals(run, TriggerRunCodec.decode("7|FIRE|REFUSED"))
+    }
+
     @Test fun valueFormat() {
         assertEquals("42|ENTER|SENT", TriggerRunCodec.encode(TriggerLastRun(42, TriggerEvent.ENTER, TriggerOutcome.SENT)))
     }

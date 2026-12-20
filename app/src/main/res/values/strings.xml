@@ -1252,6 +1252,7 @@
     <string name="trigger_outcome_rejected">Rejected</string>
     <string name="trigger_outcome_failed">Failed</string>
     <string name="trigger_outcome_nothing">Nothing to send</string>
+    <string name="trigger_outcome_refused">Not allowed</string>
     <string name="trigger_action_test">Test</string>
     <string name="trigger_action_rename">Rename</string>
     <string name="trigger_action_change_device">Change device</string>
