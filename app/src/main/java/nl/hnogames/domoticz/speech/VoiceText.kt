@@ -9,14 +9,17 @@ object VoiceText {
     private val SPACES = Regex(" +")
     private val BRACKETED = Regex("\\s*[(\\[][^)\\]]*[)\\]]")
 
-    private val DASHES = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\uFE63\uFF0D"
-    private val DASH_DIGIT = Regex("-\\s*\\d")
+    /** Minus glyphs that are not in the Unicode dash punctuation class. */
+    private val MINUS_SIGNS = "\u207B\u208B\u2043\u2212\u2796\u02D7"
+    private val DASH_DIGIT = Regex("-\\s*[.,]?\\s*\\d")
     private val KEPT_SIGN = Regex("(^| )-\\d")
 
-    private fun isDash(c: Char) = c == '-' || DASHES.indexOf(c) >= 0
+    /** A hyphen, any Unicode dash punctuation (U+2010..2015, U+FE58, U+FE63, U+FF0D, U+2043 ...) or a minus glyph. */
+    @JvmStatic
+    fun isDash(c: Char) = c == '-' || Character.getType(c) == Character.DASH_PUNCTUATION.toInt() || MINUS_SIGNS.indexOf(c) >= 0
 
     /**
-     * True when a dash or minus glyph stands before a digit in [text] ("- 18", "to-18") and [fold] does not keep it as a sign,
+     * True when a dash or minus glyph stands before a digit in [text] ("- 18", "to-18", "-.5") and [fold] does not keep it as a sign,
      * so a number after it would lose its sign. A value parse must then fail closed.
      */
     @JvmStatic

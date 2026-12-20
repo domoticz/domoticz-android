@@ -84,6 +84,28 @@ class VoiceGrammar(
 
     private fun literal(text: String): List<String> = VoiceText.tokens(VoiceText.fold(text, locale)).filter { it !in fillers }
 
+    private val numberWords: Set<String> =
+        (this.words.ones + this.words.tens).filter { it.isNotBlank() }.toSet() + this.words.hundred + this.words.half
+    private val tensWords: Set<String> = this.words.tens.filter { it.isNotBlank() }.toSet() + this.words.hundred
+    private val DASH_WORD = Regex("(\\p{L}*)(\\s*)-(\\s*)(\\p{L}+)")
+
+    /**
+     * True when the sign of a number in the raw [text] may have been lost: a dash before a digit that folding drops
+     * (see [VoiceText.signLost]), or a dash before a spelled number word ("to -eighteen"). A compound such as
+     * "twenty-one" is not a lost sign. A value parse must then fail closed.
+     */
+    fun signLost(text: String): Boolean {
+        if (VoiceText.signLost(text, locale)) return true
+        val plain = text.map { if (VoiceText.isDash(it)) '-' else it }.joinToString("")
+        return DASH_WORD.findAll(plain).any { m ->
+            val next = VoiceText.fold(m.groupValues[4], locale)
+            if (next !in numberWords) return@any false
+            val glued = m.groupValues[2].isEmpty() && m.groupValues[3].isEmpty()
+            val before = VoiceText.fold(m.groupValues[1], locale)
+            !(glued && before in tensWords)
+        }
+    }
+
     /**
      * Every reading of the folded phrase (see [VoiceText.fold]), in pattern order; empty when no pattern fits. A reading of a
      * value pattern needs value words that make a number; its intent follows the unit (see [resolve]).

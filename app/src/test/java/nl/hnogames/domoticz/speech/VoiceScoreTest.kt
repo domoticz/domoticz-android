@@ -225,6 +225,22 @@ class VoiceScoreTest {
         assertEquals("a b 5", VoiceText.fold("a\u2212b 5", en))
     }
 
+    @Test fun everyDashAndMinusGlyphBeforeADigitIsKeptOrFlagged() {
+        val glyphs = listOf('\u2010', '\u2011', '\u2012', '\u2013', '\u2014', '\u2015', '\u2212', '\u207B', '\u208B', '\u2796', '\u02D7', '\uFE58', '\u2043', '\uFE63', '\uFF0D')
+        for (g in glyphs) {
+            assertTrue("U+%04X spaced".format(g.code), VoiceText.signLost("set freezer to $g 18", en))
+            assertTrue("U+%04X glued".format(g.code), VoiceText.signLost("set freezer to${g}18", en))
+            assertFalse("U+%04X kept".format(g.code), VoiceText.signLost("set freezer to ${g}18", en))
+        }
+    }
+
+    @Test fun aDashBeforeADecimalPointLosesTheSign() {
+        assertTrue(VoiceText.signLost("set freezer to -.5", en))
+        assertTrue(VoiceText.signLost("set freezer to -,5", en))
+        assertTrue(VoiceText.signLost("set freezer to - .5", en))
+        assertFalse(VoiceText.signLost("set freezer to 0.5", en))
+    }
+
     @Test fun signLostOnlyWhenADashBeforeADigitIsDropped() {
         assertTrue(VoiceText.signLost("set freezer to - 18", en))
         assertTrue(VoiceText.signLost("set freezer to-18", en))

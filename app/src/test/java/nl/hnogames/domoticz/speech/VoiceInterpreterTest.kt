@@ -194,6 +194,28 @@ class VoiceInterpreterTest {
         }
     }
 
+    @Test fun aLostMinusInAnyAlternativeBlocksTheValueInEveryAlternative() {
+        for (heard in listOf(listOf("set freezer to - 18", "set freezer to 18"), listOf("set freezer to 18", "set freezer to - 18"))) {
+            assertTrue(heard.toString(), VoiceInterpreter.interpret(heard, valued, VoiceCatalog(null, listOf(freezer), 0L), en) is VoicePlan.None)
+        }
+    }
+
+    @Test fun aLostMinusStillLetsOnAndOffRun() {
+        val p = vplan("set freezer to - 18", "turn on freezer", candidates = listOf(cand(3, "Freezer")))
+        assertEquals(VoiceAction.On, step(p).action)
+    }
+
+    @Test fun aDashBeforeADecimalPointOrASpelledNumberNeverGivesAPositiveValue() {
+        for (said in listOf("set freezer to -.5", "set freezer to -,5", "set freezer to -eighteen", "set freezer to \u2212 eighteen", "set freezer to - eighteen")) {
+            assertTrue(said, vplan(said, "set freezer to 18", candidates = listOf(freezer)) is VoicePlan.None)
+        }
+    }
+
+    @Test fun aCompoundNumberWordIsNotALostSign() {
+        val s = step(vplan("set freezer to twenty-one", candidates = listOf(freezer)))
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("21")), s.action)
+    }
+
     @Test fun aSignedNameIsNotTheUnsignedOne() {
         for ((heard, name) in listOf("turn on zone 1" to "Zone -1", "turn on zone -1" to "Zone 1", "turn on freezer 18" to "Freezer -18")) {
             val p = plan(*heard.split(" ").toTypedArray(), candidates = listOf(cand(1, name)))

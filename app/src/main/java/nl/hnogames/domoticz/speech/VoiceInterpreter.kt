@@ -46,16 +46,21 @@ object VoiceInterpreter {
      * Each alternative is parsed and each parse ranked on its own (the margin is only taken within one parse). The parse
      * with the best top score wins; on a tie the earlier alternative (then the earlier parse) wins. Only the first
      * [MAX_ALTERNATIVES] are used, and an alternative over [MAX_CHARS] characters or [MAX_TOKENS] words is skipped.
+     *
+     * A sign that may have been lost in any of the alternatives ([VoiceGrammar.signLost]: "- 18", "-.5", "to -eighteen")
+     * blocks the value templates for all of them, as another alternative may be the same words without the sign and would
+     * read as a positive number. Coarse on purpose: ON and OFF still run.
      */
     @JvmStatic
     fun interpret(alternatives: List<String>, grammar: VoiceGrammar, index: VoiceIndex): VoicePlan {
         var best: Option? = null
+        val signLost = alternatives.take(MAX_ALTERNATIVES).any { grammar.signLost(it.trim()) }
         for (raw in alternatives.take(MAX_ALTERNATIVES)) {
             val alternative = raw.trim()
             if (alternative.isEmpty() || alternative.length > MAX_CHARS) continue
             val folded = VoiceText.fold(alternative, index.locale)
             if (VoiceText.tokens(folded).size > MAX_TOKENS) continue
-            for (parse in grammar.parse(folded, VoiceText.signLost(alternative, index.locale))) {
+            for (parse in grammar.parse(folded, signLost)) {
                 val option = option(parse, grammar, index) ?: continue
                 if (best == null || option.score > best.score) best = option
             }
