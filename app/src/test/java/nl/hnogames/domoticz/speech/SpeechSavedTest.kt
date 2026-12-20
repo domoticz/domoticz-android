@@ -108,4 +108,40 @@ class SpeechSavedTest {
         val saved = SpeechSaved.encode(SpeechUiState.Failed("Lamp", SpeechAction.ON, "ERR"))!!
         assertTrue(!saved.contains("assword"))
     }
+
+    private val forty = VoiceValue(java.math.BigDecimal("40"), VoiceUnit.PERCENT)
+
+    @Test fun askingWithAValueRoundTrips() {
+        val a = SpeechUiState.Asking("set lamp to 40 percent", VoiceIntent.LEVEL, choices, "srv", "Home", forty)
+        assertEquals(a, roundTrip(a))
+        val b = SpeechUiState.Asking("set lamp to 21.5", VoiceIntent.SET, choices, null, null, VoiceValue(java.math.BigDecimal("-21.5"), VoiceUnit.NONE))
+        assertEquals(b, roundTrip(b))
+    }
+
+    @Test fun aValueIntentWithoutAValueIsIdle() {
+        val saved = JSONObject(SpeechSaved.encode(SpeechUiState.Asking("x", VoiceIntent.LEVEL, choices, null, null, forty))!!)
+        saved.remove("val")
+        saved.remove("unit")
+        assertEquals(SpeechUiState.Idle, SpeechSaved.decode(saved.toString()))
+        saved.put("intent", "SET")
+        assertEquals(SpeechUiState.Idle, SpeechSaved.decode(saved.toString()))
+    }
+
+    @Test fun anOldAskingWithoutAValueStillDecodes() {
+        val old = JSONObject(SpeechSaved.encode(SpeechUiState.Asking("turn on lamp", VoiceIntent.ON, choices, null, null))!!)
+        assertTrue(!old.has("val"))
+        assertEquals(SpeechUiState.Asking("turn on lamp", VoiceIntent.ON, choices, null, null), SpeechSaved.decode(old.toString()))
+    }
+
+    @Test fun rejectedRoundTrips() {
+        for (p in VoiceValueProblem.values()) {
+            val r = SpeechUiState.Rejected("Lamp", forty, p)
+            assertEquals(r, roundTrip(r))
+        }
+    }
+
+    @Test fun failedKeepsItsValue() {
+        val f = SpeechUiState.Failed("Lamp", SpeechAction.ON, "no", "40 %")
+        assertEquals(f, roundTrip(f))
+    }
 }

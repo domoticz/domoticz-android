@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.containers.SpeechInfo
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.math.BigDecimal
 
 /**
  * Pure: the part of the sheet's state that survives a killed process (a SavedStateHandle string). Only what the user can
@@ -30,11 +31,14 @@ object SpeechSaved {
                 for (c in state.choices.take(MAX_CHOICES))
                     arr.put(JSONObject().put("k", c.key.kind.name).put("i", c.key.idx).put("n", c.name.take(MAX_NAME)))
                 put("choices", arr)
+                state.value?.let { put("val", it.number.toPlainString()).put("unit", it.unit.name) }
             }
+            is SpeechUiState.Rejected -> base("rejected").put("name", state.name.take(MAX_NAME)).put("val", state.value.number.toPlainString())
+                .put("unit", state.value.unit.name).put("problem", state.problem.name)
             is SpeechUiState.Refused -> base("refused").put("name", state.name.take(MAX_NAME)).put("reason", state.reason.name)
             is SpeechUiState.Captured -> base("captured").put("text", state.text).put("exists", state.exists)
             is SpeechUiState.Failed -> base("failed").put("name", state.name.take(MAX_NAME)).put("action", state.action.name)
-                .put("reason", state.reason.take(MAX_REASON))
+                .put("reason", state.reason.take(MAX_REASON)).apply { state.value?.let { put("value", it.take(MAX_NAME)) } }
             is SpeechUiState.NotUnderstood -> base("notunderstood").put("heard", state.heard.take(MAX_HEARD))
             else -> null
         }?.toString()
@@ -55,6 +59,10 @@ object SpeechSaved {
                 "captured" -> SpeechUiState.Captured(o.getString("text"), o.getBoolean("exists"))
                 "failed" -> SpeechUiState.Failed(
                     o.getString("name").take(MAX_NAME), enumOf<SpeechAction>(o.getString("action")), o.getString("reason").take(MAX_REASON),
+                    if (o.has("value")) o.getString("value").take(MAX_NAME) else null,
+                )
+                "rejected" -> SpeechUiState.Rejected(
+                    o.getString("name").take(MAX_NAME), value(o) ?: return SpeechUiState.Idle, enumOf<VoiceValueProblem>(o.getString("problem")),
                 )
                 "notunderstood" -> SpeechUiState.NotUnderstood(o.getString("heard").take(MAX_HEARD), emptyList<SpeechInfo>())
                 else -> SpeechUiState.Idle
@@ -72,10 +80,19 @@ object SpeechSaved {
             choices.add(VoiceChoice(VoiceKey(enumOf<VoiceTargetKind>(c.getString("k")), c.getInt("i")), c.getString("n").take(MAX_NAME)))
         }
         if (choices.isEmpty()) return SpeechUiState.Idle
+        val intent = enumOf<VoiceIntent>(o.getString("intent"))
+        val value = value(o)
+        // a value command that lost its value cannot be sent
+        if (value == null && intent != VoiceIntent.ON && intent != VoiceIntent.OFF) return SpeechUiState.Idle
         return SpeechUiState.Asking(
-            o.getString("heard").take(MAX_HEARD), enumOf<VoiceIntent>(o.getString("intent")), choices,
-            if (o.isNull("sid")) null else o.getString("sid"), if (o.isNull("sname")) null else o.getString("sname"),
+            o.getString("heard").take(MAX_HEARD), intent, choices,
+            if (o.isNull("sid")) null else o.getString("sid"), if (o.isNull("sname")) null else o.getString("sname"), value,
         )
+    }
+
+    private fun value(o: JSONObject): VoiceValue? {
+        if (!o.has("val")) return null
+        return VoiceValue(BigDecimal(o.getString("val")), enumOf<VoiceUnit>(o.getString("unit")))
     }
 
     private fun base(type: String) = JSONObject().put("v", VERSION).put("t", type)

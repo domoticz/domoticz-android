@@ -8,9 +8,11 @@ sealed interface SpeechUiState {
 
     /** The end of speech was heard, the result is awaited. */
     object Processing : SpeechUiState
-    data class Sending(val name: String, val action: SpeechAction) : SpeechUiState
-    data class Sent(val name: String, val action: SpeechAction) : SpeechUiState
-    data class Failed(val name: String, val action: SpeechAction, val reason: String) : SpeechUiState
+
+    /** [value] is the display text of a level or setpoint being set ("40 %"); the sheet shows it in place of the action. */
+    data class Sending(val name: String, val action: SpeechAction, val value: String? = null) : SpeechUiState
+    data class Sent(val name: String, val action: SpeechAction, val value: String? = null) : SpeechUiState
+    data class Failed(val name: String, val action: SpeechAction, val reason: String, val value: String? = null) : SpeechUiState
     data class NotUnderstood(val heard: String, val suggestions: List<SpeechInfo>) : SpeechUiState
     data class Disabled(val name: String) : SpeechUiState
 
@@ -21,7 +23,12 @@ sealed interface SpeechUiState {
         val choices: List<VoiceChoice>,
         val serverId: String?,
         val serverName: String?,
+        /** The value that was heard for a level or setpoint command; null for on and off. */
+        val value: VoiceValue? = null,
     ) : SpeechUiState
+
+    /** The thing named cannot take the [value] heard; nothing was sent. */
+    data class Rejected(val name: String, val value: VoiceValue, val problem: VoiceValueProblem) : SpeechUiState
 
     /** A built-in command named something voice never operates. */
     data class Refused(val name: String, val reason: VoiceRefusal) : SpeechUiState
@@ -58,7 +65,7 @@ sealed interface SpeechEvent {
     ) : SpeechEvent
 
     /** A command chosen by hand (a chip or a choice). */
-    data class Run(val name: String, val action: SpeechAction) : SpeechEvent
+    data class Run(val name: String, val action: SpeechAction, val value: String? = null) : SpeechEvent
 }
 
 object SpeechReducer {
@@ -69,8 +76,8 @@ object SpeechReducer {
         // a command in flight is not interrupted by anything but its own answer
         if (state is SpeechUiState.Sending) {
             return when (event) {
-                SpeechEvent.SendOk -> SpeechUiState.Sent(state.name, state.action)
-                is SpeechEvent.SendFailed -> SpeechUiState.Failed(state.name, state.action, event.reason)
+                SpeechEvent.SendOk -> SpeechUiState.Sent(state.name, state.action, state.value)
+                is SpeechEvent.SendFailed -> SpeechUiState.Failed(state.name, state.action, event.reason, state.value)
                 else -> state
             }
         }
@@ -86,7 +93,7 @@ object SpeechReducer {
                 event.text.isEmpty() -> SpeechUiState.Error(SpeechErrorKind.RETRY)
                 else -> SpeechUiState.Captured(event.text, event.exists)
             }
-            is SpeechEvent.Run -> SpeechUiState.Sending(event.name, event.action)
+            is SpeechEvent.Run -> SpeechUiState.Sending(event.name, event.action, event.value)
             is SpeechEvent.Template -> if (state.recognizing()) template(event) else state
             is SpeechEvent.RecognizerError -> when {
                 !state.recognizing() -> state
@@ -105,18 +112,16 @@ object SpeechReducer {
                 when (step.action) {
                     VoiceAction.On -> SpeechUiState.Sending(step.name, SpeechAction.ON)
                     VoiceAction.Off -> SpeechUiState.Sending(step.name, SpeechAction.OFF)
-                    // nothing sends a value yet
-                    is VoiceAction.Value -> fallback
+                    is VoiceAction.Value -> SpeechUiState.Sending(step.name, SpeechAction.ON, step.action.value.display())
                 }
             }
             is VoicePlan.Ask ->
                 if (plan.choices.isEmpty()) fallback
                 else SpeechUiState.Asking(
-                    event.fallback.heard, plan.intent, plan.choices.map { VoiceChoice(it.key, it.name) }, event.serverId, event.serverName,
+                    event.fallback.heard, plan.intent, plan.choices.map { VoiceChoice(it.key, it.name) }, event.serverId, event.serverName, plan.value,
                 )
             is VoicePlan.Refused -> SpeechUiState.Refused(plan.name, plan.reason)
-            // no text for it yet
-            is VoicePlan.Rejected -> fallback
+            is VoicePlan.Rejected -> SpeechUiState.Rejected(plan.name, plan.value, plan.problem)
             is VoicePlan.None -> fallback
         }
     }

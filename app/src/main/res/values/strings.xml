@@ -1396,7 +1396,7 @@
     <string name="trigger_add_voice_type_hint">Phrase to say</string>
     <string name="trigger_add_voice_error_long">A phrase is at most %1$d characters. Shorten it.</string>
     <string name="speech_tpl_row">Built-in commands</string>
-    <string name="speech_tpl_row_summary">Say “turn on” or “turn off” with a device name, without a saved phrase</string>
+    <string name="speech_tpl_row_summary">Say “turn on”, “turn off” or “set to” a value with a device name, without a saved phrase</string>
     <string name="trigger_voice_help_row">What you can say</string>
     <string name="trigger_voice_help_title">What you can say</string>
     <string name="trigger_voice_help_empty">No voice command is turned on yet. Add a voice trigger with a device, then say its phrase to the microphone button.</string>
@@ -1441,4 +1441,36 @@
     <string name="speech_tpl_off">turn off {name}|switch off {name}|turn {name} off|switch {name} off</string>
     <!-- Translator: filler words that are ignored when a command is heard, separated by |; keep the | separators -->
     <string name="speech_tpl_fillers">the|please|a|an|my</string>
+    <!-- Translator: spoken commands to set a dimmer to a percentage, separated by |; keep {name} (the device name) and {value} (the number) in each and keep the | separators -->
+    <string name="speech_tpl_level">dim {name} to {value}|brighten {name} to {value}</string>
+    <!-- Translator: spoken commands to set a level or a temperature, separated by |; keep {name} (the device name) and {value} (the number) in each and keep the | separators -->
+    <string name="speech_tpl_set">set {name} to {value}|set {name} at {value}|turn {name} to {value}</string>
+    <!-- Translator: words said after a number for a percentage, separated by |; keep the | separators and keep the percent sign -->
+    <string name="speech_tpl_unit_percent" formatted="false">percent|per cent|%</string>
+    <!-- Translator: words said after a number for degrees, separated by |; keep the | separators and keep the degree sign -->
+    <string name="speech_tpl_unit_degrees">degrees|degree|°</string>
+    <!-- Translator: the numbers zero to nineteen as spoken words, separated by |, in this order (exactly 20 words) -->
+    <string name="speech_num_ones">zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen</string>
+    <!-- Translator: the numbers twenty, thirty, forty, fifty, sixty, seventy, eighty and ninety as spoken words, separated by |, in this order (exactly 8 words) -->
+    <string name="speech_num_tens">twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety</string>
+    <!-- Translator: the spoken word for hundred (alternatives separated by |) -->
+    <string name="speech_num_hundred">hundred</string>
+    <!-- Translator: the spoken word for the decimal point, as in "twenty point five" (alternatives separated by |) -->
+    <string name="speech_num_point">point|comma</string>
+    <!-- Translator: the spoken word for a half, as in "twenty one and a half" (alternatives separated by |) -->
+    <string name="speech_num_half">half</string>
+    <!-- Translator: the spoken word that joins numbers, as in "twenty and one" (alternatives separated by |) -->
+    <string name="speech_num_and">and</string>
+    <!-- Translator: the spoken word for a negative number, as in "minus five" (alternatives separated by |) -->
+    <string name="speech_num_minus">minus|negative</string>
+    <!-- Translator: shown as the value in the example of what to say; the word for a number -->
+    <string name="speech_tpl_value">value</string>
+    <string name="speech_value_level_range">Say a level from 0 to 100 percent</string>
+    <!-- Translator: a level is whole percentages only, like 40 and not 40.5 -->
+    <string name="speech_value_whole">Say a whole percentage</string>
+    <!-- Translator: %1$s is the lowest temperature, %2$s the highest, %3$s the step between them -->
+    <string name="speech_value_setpoint_range">Say a value from %1$s to %2$s in steps of %3$s</string>
+    <string name="speech_value_not_settable">This device can\'t be set by voice</string>
+    <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->
+    <string name="trigger_voice_help_builtin_value">Set a dimmer or thermostat, for example “%1$s”.</string>
 </resources>

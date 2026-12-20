@@ -14,6 +14,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.triggers.TriggerEvent
@@ -46,6 +47,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     // only touched on the VoiceWork thread
     private var index: VoiceIndex? = null
+
+    // only touched on the main thread (the planner of a send runs there)
     private val mapper by lazy(LazyThreadSafetyMode.NONE) { DeviceUiMapper(MapperConfig()) }
 
     /** Capture mode (the settings record a new command): results are not matched but handed over as a phrase. */
@@ -189,13 +192,15 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         destroy()
         _level.value = 0f
         _partial.value = ""
-        val action = when (asking.intent) {
+        val value = asking.value
+        val action: VoiceAction = when (asking.intent) {
             VoiceIntent.ON -> VoiceAction.On
             VoiceIntent.OFF -> VoiceAction.Off
-            // nothing asks for a value yet
-            VoiceIntent.LEVEL, VoiceIntent.SETPOINT, VoiceIntent.SET -> return
+            // the family of the choice settles a SET; it is checked again when the device is fetched
+            VoiceIntent.LEVEL, VoiceIntent.SETPOINT, VoiceIntent.SET ->
+                VoiceAction.Value(asking.intent, value ?: return)
         }
-        post(SpeechEvent.Run(choice.name, if (action == VoiceAction.On) SpeechAction.ON else SpeechAction.OFF))
+        post(SpeechEvent.Run(choice.name, if (action == VoiceAction.Off) SpeechAction.OFF else SpeechAction.ON, value?.display()))
         sendTemplate(VoiceStep(choice.key, choice.name, action), asking.serverId, asking.serverName)
     }
 
@@ -220,32 +225,45 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             ctx.getString(R.string.speech_tpl_changed), ctx.getString(R.string.trigger_server_missing),
         )
         val locale = UsefulBits.getDisplayLocale(app)
-        val intent = when (val a = step.action) {
-            VoiceAction.On -> VoiceIntent.ON
-            VoiceAction.Off -> VoiceIntent.OFF
-            is VoiceAction.Value -> a.intent
-        }
+        val bounds = setpointBounds()
         var decision: VoiceSendDecision? = null
         TriggerExecutor.runPlanned(
             app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), WidgetDeadline.TOTAL_MS,
             { device ->
-                VoiceSend.decide(device, step.key, step.name, intent, mapper.fromDevice(device).family, locale)
+                VoiceSend.decide(device, step.key, step.name, step.action, VoiceDeviceFacts.of(mapper.fromDevice(device)), bounds, locale)
                     .also { decision = it }.let(VoiceSend::stepOf)
             }
         ) { outcome, reason ->
-            val event = VoiceSend.event(outcome, reason, decision, texts)
+            val event = VoiceSend.event(outcome, reason, decision, texts) { invalidText(ctx, it) }
             post(event)
             if (decision === VoiceSendDecision.Changed) VoiceCatalogLoader.invalidate()
             if (event == SpeechEvent.SendOk) _sent.value = true
         }
     }
 
+    /** The temperature set preferences of the active server's unit; main thread, as the setpoint control of the detail sheet reads them. */
+    private fun setpointBounds(): VoiceSetpointBounds {
+        val sign = runCatching { StaticHelper.getServerUtil(app).activeServer.getConfigInfo(app)?.tempSign }.getOrNull().orEmpty().ifEmpty { "C" }
+        val prefs = SharedPrefUtil(app)
+        return VoiceSetpointBounds(prefs.getTemperatureSetMin(sign).toDouble(), prefs.getTemperatureSetMax(sign).toDouble())
+    }
+
+    private fun invalidText(ctx: Context, invalid: VoiceSendDecision.Invalid): String =
+        SpeechValueTexts.of(ctx, invalid.problem, invalid.spec)
+
     /** What was heard matched no saved phrase: the built-in commands read it against the catalog of the server. */
     private fun interpret(matches: List<String>?, match: SpeechMatch.NotFound, ctx: Context, locale: Locale) {
         val g = gen
         val grammar = VoiceTemplates.grammar(
-            ctx.getString(R.string.speech_tpl_on), ctx.getString(R.string.speech_tpl_off), ctx.getString(R.string.speech_tpl_fillers),
+            ctx.getString(R.string.speech_tpl_on), ctx.getString(R.string.speech_tpl_off),
+            ctx.getString(R.string.speech_tpl_level), ctx.getString(R.string.speech_tpl_set), ctx.getString(R.string.speech_tpl_fillers),
             ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), locale,
+            VoiceTemplates.numberWords(
+                ctx.getString(R.string.speech_num_ones), ctx.getString(R.string.speech_num_tens), ctx.getString(R.string.speech_num_hundred),
+                ctx.getString(R.string.speech_num_point), ctx.getString(R.string.speech_num_half), ctx.getString(R.string.speech_num_and),
+                ctx.getString(R.string.speech_num_minus),
+            ),
+            VoiceTemplates.units(ctx.getString(R.string.speech_tpl_unit_percent), ctx.getString(R.string.speech_tpl_unit_degrees)),
         )
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared) return@get

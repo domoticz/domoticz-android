@@ -212,4 +212,30 @@ class SpeechUiStateTest {
         assertEquals(SpeechUiState.Sent("Lamp", SpeechAction.OFF), reduce(sending, SpeechEvent.SendOk))
         assertEquals(SpeechUiState.Failed("Lamp", SpeechAction.OFF, "x"), reduce(sending, SpeechEvent.SendFailed("x")))
     }
+
+    private val forty = VoiceValue(java.math.BigDecimal(40), VoiceUnit.PERCENT)
+
+    @Test fun aValueStepSendsWithTheValueShown() {
+        val plan = VoicePlan.Run(listOf(VoiceStep(key1, "Lamp", VoiceAction.Value(VoiceIntent.LEVEL, forty))))
+        assertEquals(SpeechUiState.Sending("Lamp", SpeechAction.ON, "40 %"), reduce(SpeechUiState.Processing, template(plan)))
+    }
+
+    @Test fun aRejectedPlanIsRejected() {
+        val plan = VoicePlan.Rejected("Lamp", forty, VoiceValueProblem.LEVEL_RANGE)
+        assertEquals(SpeechUiState.Rejected("Lamp", forty, VoiceValueProblem.LEVEL_RANGE), reduce(SpeechUiState.Processing, template(plan)))
+    }
+
+    @Test fun anAskKeepsTheValue() {
+        val plan = VoicePlan.Ask(VoiceIntent.SET, listOf(cand(key1, "Lamp"), cand(key2, "Lamps")), forty)
+        val s = reduce(SpeechUiState.Processing, template(plan)) as SpeechUiState.Asking
+        assertEquals(forty, s.value)
+        assertEquals(VoiceIntent.SET, s.intent)
+    }
+
+    @Test fun aRunWithAValueSendsAndKeepsItToTheEnd() {
+        val sending = reduce(SpeechUiState.Idle, SpeechEvent.Run("Lamp", SpeechAction.ON, "40 %"))
+        assertEquals(SpeechUiState.Sending("Lamp", SpeechAction.ON, "40 %"), sending)
+        assertEquals(SpeechUiState.Sent("Lamp", SpeechAction.ON, "40 %"), reduce(sending, SpeechEvent.SendOk))
+        assertEquals(SpeechUiState.Failed("Lamp", SpeechAction.ON, "no", "40 %"), reduce(sending, SpeechEvent.SendFailed("no")))
+    }
 }

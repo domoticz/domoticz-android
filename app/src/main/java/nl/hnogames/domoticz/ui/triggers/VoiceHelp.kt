@@ -20,6 +20,9 @@ sealed class VoiceHelpLine {
     /** Without a saved phrase: [on] and [off] are examples of what to say, with a placeholder for the name. */
     data class Builtin(val on: String, val off: String) : VoiceHelpLine()
 
+    /** A built-in example of setting a value, such as "set <name> to <value>". */
+    data class BuiltinValue(val example: String) : VoiceHelpLine()
+
     /** Locks, security panels and protected devices are never operated by voice. */
     object Safety : VoiceHelpLine()
 }
@@ -42,12 +45,13 @@ object VoiceHelp {
         normalize: (String?) -> String,
         max: Int = MAX_PHRASES,
         builtin: Pair<String, String>? = null,
+        valueExample: String? = null,
     ): List<VoiceHelpLine> {
         val enabled = rows.filter { it.draft.enabled }
         val out = ArrayList<VoiceHelpLine>()
         if (enabled.isEmpty()) {
             if (builtin == null) return listOf(VoiceHelpLine.Empty)
-            return withBuiltin(out, builtin)
+            return withBuiltin(out, builtin, valueExample)
         }
         for (row in enabled.take(max.coerceAtLeast(1))) {
             val d = row.draft
@@ -59,11 +63,12 @@ object VoiceHelp {
         val off = TriggerDisplayText.of(normalize(offWord))
         if (on.isNotBlank() && off.isNotBlank()) out.add(VoiceHelpLine.Grammar(on, off))
         out.add(VoiceHelpLine.Tip)
-        return if (builtin == null) out else withBuiltin(out, builtin)
+        return if (builtin == null) out else withBuiltin(out, builtin, valueExample)
     }
 
-    private fun withBuiltin(out: MutableList<VoiceHelpLine>, builtin: Pair<String, String>): List<VoiceHelpLine> {
+    private fun withBuiltin(out: MutableList<VoiceHelpLine>, builtin: Pair<String, String>, valueExample: String?): List<VoiceHelpLine> {
         out.add(VoiceHelpLine.Builtin(TriggerDisplayText.of(builtin.first), TriggerDisplayText.of(builtin.second)))
+        valueExample?.let { TriggerDisplayText.of(it) }?.takeIf { it.isNotBlank() }?.let { out.add(VoiceHelpLine.BuiltinValue(it)) }
         out.add(VoiceHelpLine.Safety)
         return out
     }

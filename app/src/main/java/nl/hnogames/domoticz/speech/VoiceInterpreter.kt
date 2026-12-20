@@ -7,7 +7,7 @@ sealed class VoiceAction {
     object On : VoiceAction()
     object Off : VoiceAction()
 
-    /** A level (percent of the device's scale) or a setpoint; [intent] is LEVEL or SETPOINT, never SET. */
+    /** A level (percent of the device's scale) or a setpoint; [intent] is LEVEL or SETPOINT, or SET when only the device fetched can settle which (see [VoicePolicy.valueIntent]). */
     data class Value(val intent: VoiceIntent, val value: VoiceValue) : VoiceAction()
 }
 

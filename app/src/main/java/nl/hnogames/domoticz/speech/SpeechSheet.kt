@@ -167,6 +167,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
                 is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
                 is SpeechUiState.Asking -> getString(R.string.speech_tpl_choose)
+                is SpeechUiState.Rejected -> SpeechValueTexts.of(requireContext(), state.problem)
                 is SpeechUiState.Refused -> getString(
                     if (state.reason == VoiceRefusal.PROTECTED) R.string.speech_refused_protected else R.string.speech_refused_lock
                 )
@@ -186,6 +187,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Disabled -> state.name
                 is SpeechUiState.Asking -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Refused -> state.name
+                is SpeechUiState.Rejected -> state.name + " " + state.value.display()
                 is SpeechUiState.Captured -> state.text
                 else -> if (listening) model.partial.value.orEmpty() else ""
             }
@@ -194,17 +196,18 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
             val name: String?
             val action: SpeechAction?
+            val value: String?
             when (state) {
-                is SpeechUiState.Sending -> { name = state.name; action = state.action }
-                is SpeechUiState.Sent -> { name = state.name; action = state.action }
-                is SpeechUiState.Failed -> { name = state.name; action = state.action }
-                else -> { name = null; action = null }
+                is SpeechUiState.Sending -> { name = state.name; action = state.action; value = state.value }
+                is SpeechUiState.Sent -> { name = state.name; action = state.action; value = state.value }
+                is SpeechUiState.Failed -> { name = state.name; action = state.action; value = state.value }
+                else -> { name = null; action = null; value = null }
             }
-            val refused = state is SpeechUiState.Refused
+            val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected
             resultRow.visibility = if (name != null || refused) View.VISIBLE else View.GONE
             if (name != null && action != null) {
                 resultName.text = name
-                resultAction.text = actionLabel(action)
+                resultAction.text = value ?: actionLabel(action)
             } else if (refused) {
                 // the name is the partial line; the row only carries the icon
                 resultName.text = ""
@@ -218,7 +221,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                     icon.visibility = View.VISIBLE
                     handler.postDelayed(closeAfterSent, CLOSE_AFTER_SENT_MS)
                 }
-                is SpeechUiState.Failed, is SpeechUiState.Refused -> {
+                is SpeechUiState.Failed, is SpeechUiState.Refused, is SpeechUiState.Rejected -> {
                     icon.setImageResource(R.drawable.error_outline_24px)
                     icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorError))
                     icon.visibility = View.VISIBLE
@@ -227,7 +230,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
             }
 
             tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed ||
-                state is SpeechUiState.Captured || state is SpeechUiState.Asking || state is SpeechUiState.Refused)
+                state is SpeechUiState.Captured || state is SpeechUiState.Asking || state is SpeechUiState.Refused || state is SpeechUiState.Rejected)
                 View.VISIBLE else View.GONE
             useButton.visibility = if (state is SpeechUiState.Captured && !state.exists) View.VISIBLE else View.GONE
             openSettings.visibility = if (state is SpeechUiState.NoPermission) View.VISIBLE else View.GONE

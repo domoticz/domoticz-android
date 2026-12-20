@@ -3,7 +3,12 @@ package nl.hnogames.domoticz.speech
 import nl.hnogames.domoticz.triggers.TriggerExecutor.PlannedStep
 import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.TriggerTarget
+import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
+import nl.hnogames.domoticz.ui.device.DeviceUiModel
+import nl.hnogames.domoticz.ui.device.detail.SetpointMath
+import nl.hnogames.domoticz.ui.device.detail.SetpointSpec
+import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import java.util.Locale
 
@@ -15,9 +20,24 @@ sealed class VoiceSendDecision {
     data class Send(val step: PlannedStep.Send) : VoiceSendDecision()
     data class Refused(val reason: VoiceRefusal) : VoiceSendDecision()
 
+    /** The device cannot take the value heard: nothing is sent. [spec] is the setpoint range for a setpoint problem, for the text. */
+    data class Invalid(val problem: VoiceValueProblem, val spec: SetpointSpec?) : VoiceSendDecision()
+
     /** The device is no longer what was heard (renamed, or of another family): nothing is sent. */
     object Changed : VoiceSendDecision()
 }
+
+/** What the card model says of a device: its family, its setpoint control, and whether it is an evohome zone. */
+data class VoiceDeviceFacts(val family: DeviceFamily, val setpoint: DeviceControl.Setpoint?, val evohomeZone: Boolean) {
+    companion object {
+        @JvmStatic
+        fun of(model: DeviceUiModel): VoiceDeviceFacts =
+            VoiceDeviceFacts(model.family, model.controls.filterIsInstance<DeviceControl.Setpoint>().firstOrNull(), model.isEvohomeZone)
+    }
+}
+
+/** The temperature set preferences (the bounds a device without its own min and max gets). */
+data class VoiceSetpointBounds(val prefMin: Double, val prefMax: Double)
 
 /** The texts a finished voice send needs. */
 data class VoiceSendTexts(val refusedLock: String, val refusedProtected: String, val changed: String, val serverMissing: String)
@@ -30,13 +50,54 @@ object VoiceSend {
         key.idx, null, null, key.kind == VoiceTargetKind.SCENE || key.kind == VoiceTargetKind.GROUP, serverId, serverName, null,
     )
 
+    /**
+     * As [decide] for a [VoiceAction]. Order: refusal (lock, security, protected), a changed name, the family, then the value
+     * (a level is a whole 0..100, a setpoint is in range and on a step), and only then the send. A level is sent as the card
+     * does (switches, dim level, on the device's own scale); a setpoint as the thermostat dialog does.
+     */
+    @JvmStatic
+    fun decide(
+        device: DevicesInfo, key: VoiceKey, name: String, action: VoiceAction, facts: VoiceDeviceFacts, bounds: VoiceSetpointBounds, locale: Locale,
+    ): VoiceSendDecision {
+        if (action !is VoiceAction.Value) {
+            val intent = if (action == VoiceAction.On) VoiceIntent.ON else VoiceIntent.OFF
+            return decide(device, key, name, intent, facts.family, locale)
+        }
+        VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
+        if (VoiceText.fold(device.name, locale) != VoiceText.fold(name, locale)) return VoiceSendDecision.Changed
+        if (!VoicePolicy.controllable(action.intent, facts.family)) return VoiceSendDecision.Changed
+        return when (VoicePolicy.valueIntent(action.intent, facts.family)) {
+            VoiceIntent.LEVEL -> level(device, action.value)
+            VoiceIntent.SETPOINT -> setpoint(device, action.value, facts, bounds)
+            else -> VoiceSendDecision.Changed
+        }
+    }
+
+    private fun level(device: DevicesInfo, value: VoiceValue): VoiceSendDecision {
+        VoiceValues.level(value.number)?.let { return VoiceSendDecision.Invalid(it, null) }
+        val raw = VoiceValues.levelRaw(value.number.toInt(), device.maxDimLevel)
+        return VoiceSendDecision.Send(PlannedStep.Send(DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Dimmer.Action.DIM_LEVEL, raw))
+    }
+
+    private fun setpoint(device: DevicesInfo, value: VoiceValue, facts: VoiceDeviceFacts, bounds: VoiceSetpointBounds): VoiceSendDecision {
+        // an evohome zone goes through its own dialog, and a device without a setpoint has nothing to compare with
+        if (facts.evohomeZone || facts.setpoint == null || device.setPoint.isNaN()) return VoiceSendDecision.Invalid(VoiceValueProblem.NOT_SETTABLE, null)
+        val spec = SetpointMath.spec(
+            if (device.hasMin()) device.min else bounds.prefMin, if (device.hasMax()) device.max else bounds.prefMax,
+            if (device.hasStep()) device.step else SetpointMath.DEFAULT_STEP,
+        )
+        VoiceValues.setpoint(value.number, spec)?.let { return VoiceSendDecision.Invalid(it, spec) }
+        val v = value.number.toDouble()
+        return VoiceSendDecision.Send(PlannedStep.Send(DomoticzValues.Json.Url.Set.TEMP, SetpointMath.action(device.setPoint, v), 0, v))
+    }
+
     /** Refused first (lock, protected), then a changed name or family; only then the plan of the plain switch command. */
     @JvmStatic
     fun decide(device: DevicesInfo, key: VoiceKey, name: String, intent: VoiceIntent, family: DeviceFamily, locale: Locale): VoiceSendDecision {
         VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
         if (VoiceText.fold(device.name, locale) != VoiceText.fold(name, locale)) return VoiceSendDecision.Changed
         if (!VoicePolicy.controllable(intent, family)) return VoiceSendDecision.Changed
-        // a value is not sent yet
+        // a value goes through the overload with a [VoiceAction]
         if (intent != VoiceIntent.ON && intent != VoiceIntent.OFF) return VoiceSendDecision.Changed
         val sceneOrGroup = key.kind == VoiceTargetKind.SCENE || key.kind == VoiceTargetKind.GROUP
         val command = SwitchCommandPlan.plan(
@@ -55,13 +116,17 @@ object VoiceSend {
 
     /** What the sheet is told of a finished run; a refusal says why, from the [decision] made for it. */
     @JvmStatic
-    fun event(outcome: TriggerOutcome, reason: String?, decision: VoiceSendDecision?, texts: VoiceSendTexts): SpeechEvent {
+    fun event(
+        outcome: TriggerOutcome, reason: String?, decision: VoiceSendDecision?, texts: VoiceSendTexts,
+        invalid: (VoiceSendDecision.Invalid) -> String = { "" },
+    ): SpeechEvent {
         if (outcome == TriggerOutcome.REFUSED) {
             return SpeechEvent.SendFailed(
                 when (decision) {
                     is VoiceSendDecision.Refused ->
                         if (decision.reason == VoiceRefusal.PROTECTED) texts.refusedProtected else texts.refusedLock
                     VoiceSendDecision.Changed -> texts.changed
+                    is VoiceSendDecision.Invalid -> invalid(decision)
                     else -> texts.refusedLock
                 }
             )

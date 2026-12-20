@@ -32,6 +32,19 @@ object VoiceTemplates {
             split(fillers).toSet(), onWord, offWord, locale, words, units,
         )
 
+    /** The number words of a language from its strings ([ones] 20 words, [tens] 8 words, the rest alternatives), all separated by `|`. */
+    @JvmStatic
+    fun numberWords(ones: String, tens: String, hundred: String, point: String, half: String, and: String, minus: String): VoiceNumberWords =
+        VoiceNumberWords(split(ones), split(tens), split(hundred).toSet(), split(point).toSet(), split(half).toSet(), split(and).toSet(), split(minus).toSet())
+
+    @JvmStatic
+    fun units(percent: String, degrees: String): VoiceUnits = VoiceUnits(split(percent).toSet(), split(degrees).toSet())
+
+    /** The first set pattern with [placeholder] for the name and [value] for the number; null when there is none. */
+    @JvmStatic
+    fun valueExample(setPatterns: String, placeholder: String, value: String): String? =
+        valuePatterns(setPatterns).firstOrNull()?.replace(NAME, placeholder)?.replace(VALUE, value)
+
     /** The first ON and the first OFF pattern with [placeholder] in place of `{name}`; null when either has none. */
     @JvmStatic
     fun examples(onPatterns: String, offPatterns: String, placeholder: String): Pair<String, String>? {

@@ -48,7 +48,13 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                 "\u2039" + localized.getString(R.string.speech_tpl_name) + "\u203A",
             )
         else null
-        for (line in VoiceHelp.lines(rows, on, off, matcher::normalize, builtin = builtin)) {
+        val valueExample = if (builtin != null)
+            VoiceTemplates.valueExample(
+                localized.getString(R.string.speech_tpl_set), "\u2039" + localized.getString(R.string.speech_tpl_name) + "\u203A",
+                "\u2039" + localized.getString(R.string.speech_tpl_value) + "\u203A",
+            )
+        else null
+        for (line in VoiceHelp.lines(rows, on, off, matcher::normalize, builtin = builtin, valueExample = valueExample)) {
             val tv = LayoutInflater.from(ctx).inflate(R.layout.item_voice_help_line, box, false) as TextView
             when (line) {
                 VoiceHelpLine.Empty -> tv.setText(R.string.trigger_voice_help_empty)
@@ -62,6 +68,7 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                 }
                 is VoiceHelpLine.Grammar -> tv.text = getString(R.string.trigger_voice_help_grammar, line.on, line.off)
                 is VoiceHelpLine.Builtin -> tv.text = getString(R.string.trigger_voice_help_builtin, line.on, line.off)
+                is VoiceHelpLine.BuiltinValue -> tv.text = getString(R.string.trigger_voice_help_builtin_value, line.example)
                 VoiceHelpLine.Safety -> {
                     tv.setText(R.string.trigger_voice_help_safety)
                     tv.setTextColor(subtle)
