@@ -27,6 +27,16 @@ class VoiceScoreTest {
         assertTrue(VoiceScore.decide(r) is VoiceDecision.Run)
     }
 
+    @Test fun differentNumberNeverRuns() {
+        val r = rank("bedroom lamp 2", cand(1, "Bedroom lamp 1"))
+        assertTrue(r[0].score < VoiceScore.RUN)
+        assertTrue(VoiceScore.decide(r) is VoiceDecision.Ask)
+        assertTrue(VoiceScore.score(tokens("lamp 10"), tokens("lamp 1"), fillers) < VoiceScore.RUN)
+        assertTrue(VoiceScore.score(tokens("bedroom lamp"), tokens("bedroom lamp 1"), fillers) < VoiceScore.RUN)
+        assertTrue(VoiceScore.score(tokens("bedroom lamp 1"), tokens("bedroom lamp"), fillers) < VoiceScore.RUN)
+        assertTrue(VoiceScore.decide(rank("bedroom lamp 1", cand(1, "Bedroom lamp 1"))) is VoiceDecision.Run)
+    }
+
     @Test fun wordOrderIgnored() {
         val s = VoiceScore.score(tokens("light kitchen"), tokens("kitchen light"), fillers)
         assertTrue(s >= VoiceScore.RUN)

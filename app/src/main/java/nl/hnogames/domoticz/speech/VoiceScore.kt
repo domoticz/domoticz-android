@@ -24,6 +24,7 @@ object VoiceScore {
     private const val TOKEN_MIN = 0.75
     private const val MAX_CHOICES = 3
     private const val EPS = 1e-9
+    private val NUMBER = Regex("\\d+")
 
     /** 1.0 for the same words (fillers apart), else the better of the letter and the word similarity, below 1. */
     @JvmStatic
@@ -41,8 +42,11 @@ object VoiceScore {
         } / maxOf(a.size, h.size)
         var s = minOf(maxOf(charSim, tokenSim), FUZZY_CAP)
         if (joinedA.length <= SHORT_LENGTH) s = minOf(s, SHORT_CAP)
+        if (numbers(joinedH) != numbers(joinedA)) s = minOf(s, SHORT_CAP)
         return s
     }
+
+    private fun numbers(s: String): List<String> = NUMBER.findAll(s).map { it.value }.toList()
 
     private fun sim(a: String, b: String): Double {
         val max = maxOf(a.length, b.length)

@@ -79,4 +79,3 @@ object SwitchCommandPlan {
         return counter
     }
 }
-
