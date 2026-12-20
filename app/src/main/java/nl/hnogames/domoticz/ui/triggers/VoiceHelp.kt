@@ -16,6 +16,12 @@ sealed class VoiceHelpLine {
 
     /** The name of a command works as a phrase too. */
     object Tip : VoiceHelpLine()
+
+    /** Without a saved phrase: [on] and [off] are examples of what to say, with a placeholder for the name. */
+    data class Builtin(val on: String, val off: String) : VoiceHelpLine()
+
+    /** Locks, security panels and protected devices are never operated by voice. */
+    object Safety : VoiceHelpLine()
 }
 
 /** The pure content of the "What you can say" sheet. Display only: nothing here is stored or compared. */
@@ -25,7 +31,8 @@ object VoiceHelp {
 
     /**
      * The lines for the enabled voice [rows]: each phrase with its device, at most [max] of them and then "+N more", the on/off
-     * grammar, and the tip. No enabled row gives [VoiceHelpLine.Empty] alone. [onWord] and [offWord] are the words the matcher
+     * grammar, and the tip. No enabled row gives [VoiceHelpLine.Empty] alone, or, with [builtin] (the on and off example of the
+     * built-in commands), nothing before them. With [builtin] the list ends with [VoiceHelpLine.Builtin] and [VoiceHelpLine.Safety]. [onWord] and [offWord] are the words the matcher
      * splits off a phrase (display language); they are cleaned with [normalize], the matcher's own. Text is shown through [TriggerDisplayText].
      */
     fun lines(
@@ -34,10 +41,14 @@ object VoiceHelp {
         offWord: String,
         normalize: (String?) -> String,
         max: Int = MAX_PHRASES,
+        builtin: Pair<String, String>? = null,
     ): List<VoiceHelpLine> {
         val enabled = rows.filter { it.draft.enabled }
-        if (enabled.isEmpty()) return listOf(VoiceHelpLine.Empty)
         val out = ArrayList<VoiceHelpLine>()
+        if (enabled.isEmpty()) {
+            if (builtin == null) return listOf(VoiceHelpLine.Empty)
+            return withBuiltin(out, builtin)
+        }
         for (row in enabled.take(max.coerceAtLeast(1))) {
             val d = row.draft
             val phrase = TriggerDisplayText.of(d.key.id).ifBlank { TriggerDisplayText.of(d.name) }
@@ -48,6 +59,12 @@ object VoiceHelp {
         val off = TriggerDisplayText.of(normalize(offWord))
         if (on.isNotBlank() && off.isNotBlank()) out.add(VoiceHelpLine.Grammar(on, off))
         out.add(VoiceHelpLine.Tip)
+        return if (builtin == null) out else withBuiltin(out, builtin)
+    }
+
+    private fun withBuiltin(out: MutableList<VoiceHelpLine>, builtin: Pair<String, String>): List<VoiceHelpLine> {
+        out.add(VoiceHelpLine.Builtin(TriggerDisplayText.of(builtin.first), TriggerDisplayText.of(builtin.second)))
+        out.add(VoiceHelpLine.Safety)
         return out
     }
 }

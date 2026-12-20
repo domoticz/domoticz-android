@@ -84,6 +84,34 @@ class VoiceHelpTest {
         assertEquals(nl.hnogames.domoticz.speech.SpeechAction.OFF, (m.match(listOf("lights ${g.off}"), listOf(on)) as nl.hnogames.domoticz.speech.SpeechMatch.Matched).action)
     }
 
+    private val builtin = "turn on ‹name›" to "turn off ‹name›"
+    private val builtinLines = listOf(VoiceHelpLine.Builtin("turn on ‹name›", "turn off ‹name›"), VoiceHelpLine.Safety)
+
+    @Test fun builtinWithNoRowsLeavesOutEmpty() {
+        assertEquals(builtinLines, VoiceHelp.lines(emptyList(), "On", "Off", en, builtin = builtin))
+        assertEquals(builtinLines, VoiceHelp.lines(listOf(row("a", enabled = false)), "On", "Off", en, builtin = builtin))
+    }
+
+    @Test fun builtinComesAfterTheRowsAndEndsTheList() {
+        val l = VoiceHelp.lines(listOf(row("lights")), "On", "Off", en, builtin = builtin)
+        assertEquals(
+            listOf(VoiceHelpLine.Phrase("lights", "Lamp", 5), VoiceHelpLine.Grammar("on", "off"), VoiceHelpLine.Tip) + builtinLines,
+            l,
+        )
+    }
+
+    @Test fun builtinTextIsMadeSafeToShow() {
+        val l = VoiceHelp.lines(emptyList(), "On", "Off", en, builtin = "a\u202Eb" to "c")
+        assertEquals(VoiceHelpLine.Builtin("a⟨U+202E⟩b", "c"), l[0])
+    }
+
+    @Test fun noBuiltinKeepsTheOldOutput() {
+        assertEquals(listOf(VoiceHelpLine.Empty), VoiceHelp.lines(emptyList(), "On", "Off", en, builtin = null))
+        val rows = listOf(row("lights"), row("night", idx = 7, device = "Fan"))
+        assertEquals(lines(rows), VoiceHelp.lines(rows, "On", "Off", en, builtin = null))
+        assertTrue(lines(rows).none { it is VoiceHelpLine.Builtin || it is VoiceHelpLine.Safety })
+    }
+
     @Test fun grammarIsLeftOutWhenTheWordsAreMissing() {
         val l = VoiceHelp.lines(listOf(row("a")), "", "", en)
         assertTrue(l.none { it is VoiceHelpLine.Grammar })

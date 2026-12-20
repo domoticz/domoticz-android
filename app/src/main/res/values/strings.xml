@@ -1400,6 +1400,9 @@
     <string name="trigger_voice_help_more">+%1$d more</string>
     <string name="trigger_voice_help_grammar">Say “&lt;phrase&gt; %1$s” or “&lt;phrase&gt; %2$s” to switch a device on or off. The bare phrase toggles it.</string>
     <string name="trigger_voice_help_tip">The name of a command works as a phrase too.</string>
+    <string name="speech_tpl_name">name</string>
+    <string name="trigger_voice_help_builtin">Without a saved phrase, say “%1$s” or “%2$s” with the name of a device, group or scene.</string>
+    <string name="trigger_voice_help_safety">Locks, security panels and protected devices are never operated by voice.</string>
     <string name="trigger_add_voice_name_taken">Another voice trigger already uses this as its phrase or name. Choose a different one.</string>
     <string name="device_picker_voice_hint">Locks, security devices and protected devices are not shown: a voice command should not operate them.</string>
     <string name="trigger_refused_duplicate_name">Another beacon already has this name.</string>

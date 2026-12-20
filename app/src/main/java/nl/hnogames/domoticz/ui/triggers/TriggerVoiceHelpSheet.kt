@@ -12,7 +12,9 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.color.MaterialColors
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
+import nl.hnogames.domoticz.speech.VoiceTemplates
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 
 /**
@@ -40,7 +42,13 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
         val box = view.findViewById<LinearLayout>(R.id.voice_help_lines)
         box.removeAllViews()
         val subtle = MaterialColors.getColor(box, com.google.android.material.R.attr.colorOnSurfaceVariant)
-        for (line in VoiceHelp.lines(rows, on, off, matcher::normalize)) {
+        val builtin = if (SharedPrefUtil(ctx).isSpeechTemplatesEnabled)
+            VoiceTemplates.examples(
+                localized.getString(R.string.speech_tpl_on), localized.getString(R.string.speech_tpl_off),
+                "\u2039" + localized.getString(R.string.speech_tpl_name) + "\u203A",
+            )
+        else null
+        for (line in VoiceHelp.lines(rows, on, off, matcher::normalize, builtin = builtin)) {
             val tv = LayoutInflater.from(ctx).inflate(R.layout.item_voice_help_line, box, false) as TextView
             when (line) {
                 VoiceHelpLine.Empty -> tv.setText(R.string.trigger_voice_help_empty)
@@ -53,6 +61,11 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                     tv.setTextColor(subtle)
                 }
                 is VoiceHelpLine.Grammar -> tv.text = getString(R.string.trigger_voice_help_grammar, line.on, line.off)
+                is VoiceHelpLine.Builtin -> tv.text = getString(R.string.trigger_voice_help_builtin, line.on, line.off)
+                VoiceHelpLine.Safety -> {
+                    tv.setText(R.string.trigger_voice_help_safety)
+                    tv.setTextColor(subtle)
+                }
                 VoiceHelpLine.Tip -> {
                     tv.setText(R.string.trigger_voice_help_tip)
                     tv.setTextColor(subtle)
