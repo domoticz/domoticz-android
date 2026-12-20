@@ -33,8 +33,7 @@ object VoiceCatalogLoader {
     }
 
     private var memory: VoiceCatalog? = null
-    private var generation = 0
-    private var inFlight: String? = null
+    private val state = VoiceLoadState()
     private val waiters = mutableListOf<Waiter>()
 
     /**
@@ -64,7 +63,7 @@ object VoiceCatalogLoader {
 
         val f = VoiceCatalogDisk.freshness(memory, id, now)
         if (f == VoiceFreshness.NONE || f == VoiceFreshness.WRONG_SERVER) readDisk(app, id)
-        if (inFlight != id) fetch(app, id)
+        if (state.needsFetch(id, now)) fetch(app, id, now)
         return wait
     }
 
@@ -73,8 +72,7 @@ object VoiceCatalogLoader {
     }
 
     fun invalidate() {
-        generation++
-        inFlight = null
+        state.invalidate()
         memory = null
     }
 
@@ -99,19 +97,18 @@ object VoiceCatalogLoader {
 
     /** Best effort: the read may never call back, and the stored form may not parse. */
     private fun readDisk(app: Context, id: String) {
-        val gen = generation
+        val ticket = state.diskTicket()
         try {
             SerializableManager.readSerializedObject(
                 app, VoiceCatalogDisk.key(id), VoiceCatalogDisk.Disk::class.java,
                 SerializableManager.JsonCacheCallback<VoiceCatalogDisk.Disk> { disk ->
-                    if (gen != generation) return@JsonCacheCallback
+                    if (!state.diskValid(ticket)) return@JsonCacheCallback
                     val c = try {
                         VoiceCatalogDisk.fromDisk(disk, id)
                     } catch (e: Exception) {
                         null
                     } ?: return@JsonCacheCallback
-                    val m = memory
-                    if (m == null || m.serverId != id || c.loadedAt > m.loadedAt) memory = c
+                    memory = VoiceLoadState.mergeDisk(memory, c, id)
                     if (VoiceCatalogDisk.freshness(memory, id, System.currentTimeMillis()) == VoiceFreshness.FRESH) deliverAll(id, memory)
                 },
             )
@@ -120,10 +117,9 @@ object VoiceCatalogLoader {
         }
     }
 
-    private fun fetch(app: Context, id: String) {
+    private fun fetch(app: Context, id: String, now: Long) {
         val server = ServerUtil(app).activeServer ?: return
-        val gen = ++generation
-        inFlight = id
+        val gen = state.beginFetch(id, now)
         val domoticz = try {
             WidgetDomoticz.forServer(app, server)
         } catch (e: Exception) {
@@ -205,14 +201,12 @@ object VoiceCatalogLoader {
     }
 
     private fun failed(gen: Int, id: String) {
-        if (gen != generation || inFlight != id) return
-        inFlight = null
+        if (!state.failFetch(gen, id)) return
         deliverAll(id, staleFor(id))
     }
 
     private fun finished(app: Context, gen: Int, id: String, catalog: VoiceCatalog, scenesOk: Boolean) {
-        if (gen != generation) return
-        inFlight = null
+        if (!state.finishFetch(gen)) return
         if (activeId(app) != id) return
         memory = catalog
         if (scenesOk) SerializableManager.saveSerializable(app, VoiceCatalogDisk.toDisk(catalog), VoiceCatalogDisk.key(id))
