@@ -33,7 +33,9 @@ object SwitchCommandPlan {
         val hasValue = !value.isNullOrEmpty()
 
         if (!isSceneOrGroup) {
-            val blind = SwitchPolarity.isInverted(switchTypeVal)
+            // Blinds + Stop is inverted here, unlike the card: the card drives it with open/close/stop buttons, so SwitchPolarity omits it.
+            // Voice, speech and Wear always sent it inverted, so saved phrases keep their meaning.
+            val blind = SwitchPolarity.isInverted(switchTypeVal) || switchTypeVal == DomoticzValues.Device.Type.Value.BLINDSTOP
             // Inverted types (see SwitchPolarity, the card rule) are: the "on" branch below is taken when a normal switch would go off.
             val normalOn = if (inputAction < 0) !statusOn else inputAction == 1
             val sendOn = if (blind) !normalOn else normalOn
