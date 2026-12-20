@@ -251,6 +251,12 @@
                 android:resource="@xml/searchable" />
         </activity>
 
+        <!-- Voice command entry (shortcut, tile): not exported, so only this app can start listening -->
+        <activity-alias
+            android:name="nl.hnogames.domoticz.VoiceListenAlias"
+            android:exported="false"
+            android:targetActivity="nl.hnogames.domoticz.MainActivity" />
+
         <activity android:exported="false"
             android:name="nl.hnogames.domoticz.SettingsActivity"
 

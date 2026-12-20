@@ -71,6 +71,7 @@ import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.fragments.Temperature;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.speech.SpeechEntry;
+import nl.hnogames.domoticz.speech.SpeechLaunch;
 import nl.hnogames.domoticz.speech.SpeechSheet;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.navigation.DrawerAccounts;
@@ -102,6 +103,7 @@ import nl.hnogames.domoticz.utils.TalkBackUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.utils.WidgetUtils;
 import nl.hnogames.domoticz.widgets.WidgetDeadline;
+import nl.hnogames.domoticz.widgets.WidgetEntitlement;
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
@@ -226,6 +228,8 @@ public class MainActivity extends AppCompatAssistActivity {
         }
 
         getOnBackPressedDispatcher().addCallback(this, backCallback);
+        // a listen request survives a rotation or recreate until it was handled
+        listenPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LISTEN_PENDING, false);
         if (savedInstanceState == null)
             handleShortcutAction(getIntent());
         fromSettings = false;
@@ -431,6 +435,59 @@ public class MainActivity extends AppCompatAssistActivity {
         handleShortcutAction(intent);
     }
 
+    /**
+     * Opens the speech sheet for a pending listen request (shortcut, tile) once it is safe: never while the
+     * app lock is pending, and only when voice commands are on and premium.
+     */
+    private void maybeStartListen() {
+        SpeechLaunch.Gate gate = SpeechLaunch.gate(listenPending, isFinishing() || isDestroyed(),
+                mSharedPrefs.isWelcomeWizardSuccess(), mainState.getAuthPending(),
+                getSupportFragmentManager().isStateSaved());
+        if (gate == SpeechLaunch.Gate.DROP) {
+            listenPending = false;
+            return;
+        }
+        if (gate != SpeechLaunch.Gate.CHECK)
+            return;
+        // the free flavour starts unknown per process; null asks RevenueCat below
+        Boolean premium = (!BuildConfig.NEW_VERSION || EntitlementRepository.isPremium()) ? Boolean.TRUE : null;
+        int savedCount = mSharedPrefs.getSpeechList() != null ? mSharedPrefs.getSpeechList().size() : 0;
+        SpeechLaunch.Ready ready = SpeechLaunch.readiness(premium, mSharedPrefs.isSpeechEnabled(), savedCount,
+                mSharedPrefs.isSpeechTemplatesEnabled());
+        switch (ready) {
+            case READY:
+                listenPending = false;
+                if (PermissionGate.isUsable(this, Feature.SPEECH))
+                    SpeechSheet.show(getSupportFragmentManager());
+                else
+                    permissionManager.request(Feature.SPEECH);
+                break;
+            case PREMIUM_UNKNOWN:
+                if (listenPremiumAsked)
+                    return;
+                listenPremiumAsked = true;
+                WidgetEntitlement.resolve(status -> runOnUiThread(() -> {
+                    listenPremiumAsked = false;
+                    if (status == nl.hnogames.domoticz.widgets.WidgetPremium.PREMIUM) {
+                        maybeStartListen();
+                    } else {
+                        listenPending = false;
+                        if (status == nl.hnogames.domoticz.widgets.WidgetPremium.FREE)
+                            UsefulBits.showPremiumToast(this, getString(R.string.category_Speech));
+                    }
+                }));
+                break;
+            case NOT_PREMIUM:
+                listenPending = false;
+                UsefulBits.showPremiumToast(this, getString(R.string.category_Speech));
+                break;
+            default:
+                listenPending = false;
+                UsefulBits.showSnackbar(this, frameLayout, R.string.speech_listen_off, Snackbar.LENGTH_LONG);
+                break;
+        }
+    }
+
     /** Set by the widget upsell: show the premium Snackbar. */
     public static final String EXTRA_WIDGET_UPSELL = "EXTRA_WIDGET_UPSELL";
 
@@ -452,6 +509,15 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void handleShortcutAction(Intent intent) {
+        if (intent != null && SpeechLaunch.isListenRequest(intent.getAction(),
+                intent.getComponent() != null ? intent.getComponent().getClassName() : null,
+                (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)) {
+            // one-shot: not again on recreate
+            intent.setAction(null);
+            listenPending = true;
+            maybeStartListen();
+            return;
+        }
         if (intent != null && intent.getBooleanExtra(EXTRA_WIDGET_UPSELL, false)) {
             // one-shot: not again on recreate
             intent.removeExtra(EXTRA_WIDGET_UPSELL);
@@ -620,6 +686,7 @@ public class MainActivity extends AppCompatAssistActivity {
             public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
                 super.onAuthenticationSucceeded(result);
                 mainState.setAuthPending(false);
+                runOnUiThread(MainActivity.this::maybeStartListen);
             }
 
             @Override
@@ -651,6 +718,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 } else {
                     if (password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
                         mainState.setAuthPending(false);
+                        maybeStartListen();
                         return;
                     }
                     else {
@@ -741,10 +809,14 @@ public class MainActivity extends AppCompatAssistActivity {
     private static final String STATE_FRAGMENT = "currentFragment";
     private static final String STATE_STACK = "fragmentStack";
     private static final String STATE_TITLE = "pageTitle";
+    private static final String STATE_LISTEN_PENDING = "listenPending";
+    private boolean listenPending;
+    private boolean listenPremiumAsked;
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_LISTEN_PENDING, listenPending);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
         outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);
         if (!fullReload && latestFragment != null && !(latestFragment instanceof Loading) && !(latestFragment instanceof nl.hnogames.domoticz.fragments.Error)) {
@@ -1629,6 +1701,7 @@ public class MainActivity extends AppCompatAssistActivity {
             }
         }
         nl.hnogames.domoticz.permissions.PermissionReconciler.onResume(this);
+        maybeStartListen();
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.
