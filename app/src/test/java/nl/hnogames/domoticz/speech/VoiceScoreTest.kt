@@ -208,6 +208,32 @@ class VoiceScoreTest {
         assertFalse(VoiceScore.decide(r) is VoiceDecision.Run)
     }
 
+    @Test fun aSignedNumberIsNotTheUnsignedOne() {
+        for ((heard, name) in listOf("zone 1" to "Zone -1", "zone -1" to "Zone 1", "freezer 18" to "Freezer -18", "freezer -18" to "Freezer 18")) {
+            val r = rank(heard, cand(1, name))
+            assertEquals(heard, 0.84, r[0].score, 1e-9)
+            assertFalse(heard, VoiceScore.decide(r) is VoiceDecision.Run)
+        }
+        assertTrue(VoiceScore.decide(rank("zone -1", cand(1, "Zone -1"))) is VoiceDecision.Run)
+    }
+
+    @Test fun unicodeMinusBeforeADigitIsKept() {
+        for (g in listOf('\u2212', '\u2010', '\u2011', '\u2012', '\u2013', '\u2014', '\u2015', '\uFE63', '\uFF0D')) {
+            assertEquals("set -18", VoiceText.fold("set ${g}18", en))
+            assertFalse(VoiceText.signLost("set ${g}18", en))
+        }
+        assertEquals("a b 5", VoiceText.fold("a\u2212b 5", en))
+    }
+
+    @Test fun signLostOnlyWhenADashBeforeADigitIsDropped() {
+        assertTrue(VoiceText.signLost("set freezer to - 18", en))
+        assertTrue(VoiceText.signLost("set freezer to-18", en))
+        assertTrue(VoiceText.signLost("set freezer to \u2212 18", en))
+        assertFalse(VoiceText.signLost("set freezer to -18", en))
+        assertFalse(VoiceText.signLost("set freezer to 18", en))
+        assertFalse(VoiceText.signLost("lamp - left", en))
+    }
+
     @Test fun rankOverAnIndexEqualsRankOverCandidates() {
         val c = listOf(cand(1, "Lamp (Hue)"), cand(2, "Kitchen light"))
         val viaIndex = VoiceScore.rank(tokens("lamp"), VoiceIndex(VoiceCatalog(null, c, 0L), en).entries, fillers)

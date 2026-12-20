@@ -55,7 +55,7 @@ object VoiceInterpreter {
             if (alternative.isEmpty() || alternative.length > MAX_CHARS) continue
             val folded = VoiceText.fold(alternative, index.locale)
             if (VoiceText.tokens(folded).size > MAX_TOKENS) continue
-            for (parse in grammar.parse(folded)) {
+            for (parse in grammar.parse(folded, VoiceText.signLost(alternative, index.locale))) {
                 val option = option(parse, grammar, index) ?: continue
                 if (best == null || option.score > best.score) best = option
             }

@@ -194,6 +194,14 @@ class VoiceSendTest {
         assertEquals(VoiceValueProblem.SETPOINT_STEP, step.problem)
     }
 
+    @Test fun aNegativeSetpointIsSentAsNegative() {
+        val d = heater { put("min", -30.0); put("max", 0.0); put("step", 1.0) }
+        val s = send(value(d, temp("-18"), DeviceFamily.THERMOSTAT, thermo))
+        assertEquals(DomoticzValues.Json.Url.Set.TEMP, s.jsonUrl)
+        assertEquals(-18.0, s.doubleValue!!, 0.0)
+        assertEquals(VoiceValueProblem.SETPOINT_RANGE, (value(d, temp("18"), DeviceFamily.THERMOSTAT, thermo) as VoiceSendDecision.Invalid).problem)
+    }
+
     @Test fun theDeviceOwnBoundsAndStepWin() {
         val d = heater { put("min", 15.0); put("max", 25.0); put("step", 1.0) }
         assertEquals(VoiceValueProblem.SETPOINT_RANGE, (value(d, temp("12"), DeviceFamily.THERMOSTAT, thermo) as VoiceSendDecision.Invalid).problem)

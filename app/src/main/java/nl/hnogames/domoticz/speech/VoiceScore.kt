@@ -25,7 +25,7 @@ object VoiceScore {
     private const val TOKEN_MIN = 0.75
     private const val MAX_CHOICES = 3
     private const val EPS = 1e-9
-    private val NUMBER = Regex("\\d+")
+    private val NUMBER = Regex("-?\\d+")
 
     /** 1.0 for the same words (fillers apart), else the better of the letter and the word similarity, below 1. */
     @JvmStatic

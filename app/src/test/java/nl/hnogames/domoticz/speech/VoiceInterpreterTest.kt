@@ -175,6 +175,32 @@ class VoiceInterpreterTest {
         assertEquals(VoiceAction.Value(VoiceIntent.LEVEL, num("40", VoiceUnit.PERCENT)), s.action)
     }
 
+    private val freezer = cand(3, "Freezer", DeviceFamily.THERMOSTAT)
+
+    @Test fun aNegativeSetpointRuns() {
+        val s = step(vplan("heat freezer to -18", candidates = listOf(freezer)))
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("-18")), s.action)
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("-18")), step(vplan("set freezer to -18", candidates = listOf(freezer))).action)
+    }
+
+    @Test fun aNegativeSetpointWithAUnicodeMinusKeepsItsSign() {
+        val s = step(vplan("set freezer to \u221218", candidates = listOf(freezer)))
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("-18")), s.action)
+    }
+
+    @Test fun aLostMinusNeverGivesAPositiveValue() {
+        for (said in listOf("set freezer to - 18", "set freezer to-18", "heat freezer to \u2212 18")) {
+            assertTrue(said, vplan(said, candidates = listOf(freezer)) is VoicePlan.None)
+        }
+    }
+
+    @Test fun aSignedNameIsNotTheUnsignedOne() {
+        for ((heard, name) in listOf("turn on zone 1" to "Zone -1", "turn on zone -1" to "Zone 1", "turn on freezer 18" to "Freezer -18")) {
+            val p = plan(*heard.split(" ").toTypedArray(), candidates = listOf(cand(1, name)))
+            assertTrue(heard, p is VoicePlan.Ask || p is VoicePlan.None)
+        }
+    }
+
     @Test fun aSetpointRunsOnAThermostat() {
         val s = step(vplan("heat heating to 21.5", candidates = listOf(lamp, heat)))
         assertEquals(2, s.key.idx)

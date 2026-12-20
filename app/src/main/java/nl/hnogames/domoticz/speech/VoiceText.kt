@@ -9,9 +9,26 @@ object VoiceText {
     private val SPACES = Regex(" +")
     private val BRACKETED = Regex("\\s*[(\\[][^)\\]]*[)\\]]")
 
+    private val DASHES = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\uFE63\uFF0D"
+    private val DASH_DIGIT = Regex("-\\s*\\d")
+    private val KEPT_SIGN = Regex("(^| )-\\d")
+
+    private fun isDash(c: Char) = c == '-' || DASHES.indexOf(c) >= 0
+
+    /**
+     * True when a dash or minus glyph stands before a digit in [text] ("- 18", "to-18") and [fold] does not keep it as a sign,
+     * so a number after it would lose its sign. A value parse must then fail closed.
+     */
+    @JvmStatic
+    fun signLost(text: String?, locale: Locale): Boolean {
+        if (text.isNullOrEmpty()) return false
+        val raw = DASH_DIGIT.findAll(text.map { if (isDash(it)) '-' else it }.joinToString("")).count()
+        return raw > KEPT_SIGN.findAll(fold(text, locale)).count()
+    }
+
     /**
      * Lowercase in [locale], without accents, punctuation as a space (but a decimal "." or "," between digits stays),
-     * "50%" as "50 %", "21°" as "21 °", a minus sign right before a digit and not inside a word ("-18") stays, single spaces, trimmed.
+     * "50%" as "50 %", "21°" as "21 °", a minus sign (also U+2212 and the Unicode dashes) right before a digit and not inside a word ("-18") stays, single spaces, trimmed.
      */
     @JvmStatic
     fun fold(text: String?, locale: Locale): String {
@@ -20,7 +37,7 @@ object VoiceText {
         val plain = MARKS.replace(Normalizer.normalize(lower, Normalizer.Form.NFD), "")
         val out = StringBuilder(plain.length + 4)
         for (i in plain.indices) {
-            val c = plain[i]
+            val c = plain[i].let { if (isDash(it) && i < plain.length - 1 && plain[i + 1].isDigit()) '-' else it }
             when {
                 c == '%' || c == '°' -> out.append(' ').append(c).append(' ')
                 c == '-' && i < plain.length - 1 && plain[i + 1].isDigit() && (i == 0 || !plain[i - 1].isLetterOrDigit()) -> out.append(c)

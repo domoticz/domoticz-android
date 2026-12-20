@@ -188,10 +188,6 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     fun choose(index: Int) {
         val asking = current as? SpeechUiState.Asking ?: return
         val choice = asking.choices.getOrNull(index) ?: return
-        bump()
-        destroy()
-        _level.value = 0f
-        _partial.value = ""
         val value = asking.value
         val action: VoiceAction = when (asking.intent) {
             VoiceIntent.ON -> VoiceAction.On
@@ -200,6 +196,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             VoiceIntent.LEVEL, VoiceIntent.SETPOINT, VoiceIntent.SET ->
                 VoiceAction.Value(asking.intent, value ?: return)
         }
+        bump()
+        destroy()
+        _level.value = 0f
+        _partial.value = ""
         post(SpeechEvent.Run(choice.name, if (action == VoiceAction.Off) SpeechAction.OFF else SpeechAction.ON, value?.display()))
         sendTemplate(VoiceStep(choice.key, choice.name, action), asking.serverId, asking.serverName)
     }

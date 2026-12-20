@@ -78,6 +78,8 @@ class VoiceNumbersTest {
         assertNull(p("five five"))
         assertNull(p("twenty one half and"))
         assertNull(p("hundred and one"))
+        assertNull(p("twenty and"))
+        assertNull(p("twenty and and half"))
         assertNull(p("one hundred one"))
         assertNull(p("two hundred"))
         assertNull(p("lamp"))

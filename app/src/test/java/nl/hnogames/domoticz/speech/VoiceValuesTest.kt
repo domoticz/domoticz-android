@@ -60,6 +60,16 @@ class VoiceValuesTest {
         assertEquals(VoiceValueProblem.LEVEL_WHOLE, VoiceValues.level(n("40.5")))
     }
 
+    @Test fun setpointWithNegativeBounds() {
+        val freezer = SetpointMath.spec(-30.0, 0.0, 1.0)
+        assertNull(VoiceValues.setpoint(n("-18"), freezer))
+        assertNull(VoiceValues.setpoint(n("-30"), freezer))
+        assertNull(VoiceValues.setpoint(n("0"), freezer))
+        assertEquals(VoiceValueProblem.SETPOINT_RANGE, VoiceValues.setpoint(n("-31"), freezer))
+        assertEquals(VoiceValueProblem.SETPOINT_RANGE, VoiceValues.setpoint(n("18"), freezer))
+        assertEquals(VoiceValueProblem.SETPOINT_STEP, VoiceValues.setpoint(n("-18.5"), freezer))
+    }
+
     @Test fun setpointRangeAndStep() {
         val half = SetpointMath.spec(5.0, 30.0, 0.5)
         assertNull(VoiceValues.setpoint(n("21.5"), half))

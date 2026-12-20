@@ -88,7 +88,7 @@ class VoiceGrammar(
      * Every reading of the folded phrase (see [VoiceText.fold]), in pattern order; empty when no pattern fits. A reading of a
      * value pattern needs value words that make a number; its intent follows the unit (see [resolve]).
      */
-    fun parse(folded: String): List<VoiceParse> {
+    fun parse(folded: String, signLost: Boolean = false): List<VoiceParse> {
         val heard = VoiceText.tokens(folded).filter { it !in fillers }
         val out = ArrayList<VoiceParse>()
         fun add(p: VoiceParse) {
@@ -100,6 +100,7 @@ class VoiceGrammar(
             if (heard.subList(0, t.prefix.size) != t.prefix) continue
             if (heard.subList(heard.size - t.suffix.size, heard.size) != t.suffix) continue
             val rest = heard.subList(t.prefix.size, heard.size - t.suffix.size)
+            if (t.hasValue && signLost) continue
             if (!t.hasValue) {
                 add(VoiceParse(t.intent, rest, t.pattern))
                 continue

@@ -80,7 +80,9 @@ object VoiceNumbers {
                 result = result.add(BigDecimal(digits.joinToString("")).movePointLeft(digits.size))
                 i = all.size
             } else {
-                if (all[i] in w.and) i++
+                val and = all[i] in w.and
+                if (and) i++
+                if (and && i >= all.size) return null
                 if (i == all.size - 1 && all[i] in w.half) {
                     result = result.add(BigDecimal("0.5"))
                     i++
