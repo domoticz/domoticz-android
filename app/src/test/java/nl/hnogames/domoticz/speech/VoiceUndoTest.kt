@@ -181,6 +181,22 @@ class VoiceUndoTest {
         assertEquals(DomoticzValues.Device.Dimmer.Action.DIM_LEVEL, step(decide(lamp("Set Level: 80 %", 80, 13), closed)).jsonAction)
     }
 
+    @Test fun aBlindSetToZeroOrFullIsStillPutBackWhateverItReports() {
+        val f = facts(DeviceFamily.BLINDS_PERCENT)
+        val zero = undoOf(lamp("Set Level: 30 %", 30, 13), level("0"), f)
+        assertEquals(VoiceState.Level(true, 0), zero.after)
+        // at 0% the device reports Open
+        assertEquals(30, step(decide(lamp("Open", 0, 13), zero)).value)
+        val full = undoOf(lamp("Set Level: 30 %", 30, 13), level("100"), f)
+        assertEquals(VoiceState.Level(true, 100), full.after)
+        // at 100% the device reports Closed
+        assertEquals(30, step(decide(lamp("Closed", 100, 13), full)).value)
+        // and a blind that was Closed (on = false) is put back by its level too
+        val fromClosed = undoOf(lamp("Closed", 100, 13), level("0"), f)
+        assertEquals(100, step(decide(lamp("Open", 0, 13), fromClosed)).value)
+        assertTrue(decide(lamp("Set Level: 55 %", 55, 13), zero) is VoiceSendDecision.Changed)
+    }
+
     @Test fun aSetpointIsPutBackInTheRightDirection() {
         val up = undoOf(heater("19.5"), temp("21"), facts(DeviceFamily.THERMOSTAT, thermo))
         val down = step(decide(heater("21.0"), up))

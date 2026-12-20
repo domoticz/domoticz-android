@@ -57,14 +57,15 @@ object VoiceUndoPlan {
                 VoiceState.Switch(device.statusBoolean) to VoiceState.Switch(on)
             }
             DeviceFamily.DIMMER, DeviceFamily.COLOR_LIGHT, DeviceFamily.BLINDS_PERCENT -> {
-                val before = levelOf(device)
+                val before = levelOf(device).let { if (family == DeviceFamily.BLINDS_PERCENT) it.copy(on = true) else it }
                 val after = when (action) {
                     VoiceAction.On -> if (family == DeviceFamily.BLINDS_PERCENT) return null else VoiceState.Level(true, VoiceState.Level.UNKNOWN)
                     VoiceAction.Off -> if (family == DeviceFamily.BLINDS_PERCENT) return null else VoiceState.Level(false, VoiceState.Level.UNKNOWN)
                     is VoiceAction.Value -> {
                         if (VoiceValues.level(action.value.number) != null) return null
                         val raw = VoiceValues.levelRaw(action.value.number.toInt(), device.maxDimLevel)
-                        VoiceState.Level(raw > 0, raw)
+                        // a percent blind counts as on whatever it reports (Open, Closed, Set Level): only its level is compared
+                        VoiceState.Level(family == DeviceFamily.BLINDS_PERCENT || raw > 0, raw)
                     }
                 }
                 before to after
@@ -115,7 +116,8 @@ object VoiceUndoPlan {
         VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
         if (VoiceText.fold(device.name, locale) != VoiceText.fold(undo.name, locale)) return VoiceSendDecision.Changed
         if (facts.family != undo.family) return VoiceSendDecision.Changed
-        val now = current(device, undo.after) ?: return VoiceSendDecision.Changed
+        val now = (current(device, undo.after) ?: return VoiceSendDecision.Changed)
+            .let { if (undo.family == DeviceFamily.BLINDS_PERCENT && it is VoiceState.Level) it.copy(on = true) else it }
         if (!same(now, undo.after) && !same(now, undo.before)) return VoiceSendDecision.Changed
         return VoiceSendDecision.Send(restore(device, undo) ?: return VoiceSendDecision.Changed)
     }
