@@ -485,6 +485,17 @@
         </service>
 
         <service
+            android:name="nl.hnogames.domoticz.service.tiles.SpeechListenTileService"
+            android:icon="@drawable/tileset_mic"
+            android:label="@string/speech_listen_short"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name="nl.hnogames.domoticz.service.tiles.BluetoothTileService"
             android:icon="@drawable/tileset_bluetooth"
             android:label="@string/bluetooth"
