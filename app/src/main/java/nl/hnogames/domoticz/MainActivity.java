@@ -70,6 +70,7 @@ import nl.hnogames.domoticz.fragments.Cameras;
 import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.fragments.Temperature;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.speech.SpeechEntry;
 import nl.hnogames.domoticz.speech.SpeechSheet;
 import nl.hnogames.domoticz.service.WifiReceiverManager;
 import nl.hnogames.domoticz.navigation.DrawerAccounts;
@@ -1462,10 +1463,10 @@ public class MainActivity extends AppCompatAssistActivity {
 
         if (mSharedPrefs.isSpeechEnabled()) {
             speechMenuItem = menu.findItem(R.id.action_speech);
-            if (speechMenuItem != null && mSharedPrefs != null && mSharedPrefs.getSpeechList() != null && mSharedPrefs.getSpeechList().size() > 0) {
-                speechMenuItem.setVisible(true);
-            } else if (speechMenuItem != null)
-                speechMenuItem.setVisible(false);
+            if (speechMenuItem != null) {
+                int savedCount = mSharedPrefs.getSpeechList() != null ? mSharedPrefs.getSpeechList().size() : 0;
+                speechMenuItem.setVisible(SpeechEntry.menuVisible(true, savedCount, mSharedPrefs.isSpeechTemplatesEnabled()));
+            }
         }
 
         return super.onCreateOptionsMenu(menu);

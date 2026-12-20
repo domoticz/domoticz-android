@@ -128,4 +128,88 @@ class SpeechUiStateTest {
 
     @Test fun startFromCapturedListens() =
         assertEquals(listening, reduce(SpeechUiState.Captured("lamp", false), SpeechEvent.Start))
+
+    // built-in commands
+    private val key1 = VoiceKey(VoiceTargetKind.DEVICE, 1)
+    private val key2 = VoiceKey(VoiceTargetKind.GROUP, 2)
+    private fun cand(key: VoiceKey, name: String) = VoiceCandidate(key, name, nl.hnogames.domoticz.ui.device.DeviceFamily.TOGGLE, null, null)
+    private val notFound = SpeechMatch.NotFound("turn on lamp", listOf(lamp))
+    private fun template(plan: VoicePlan) = SpeechEvent.Template(plan, notFound, "srv", "Home")
+    private val runPlan = VoicePlan.Run(listOf(VoiceStep(key1, "Lamp", VoiceAction.Off)))
+    private val askPlan = VoicePlan.Ask(VoiceIntent.ON, listOf(cand(key1, "Lamp"), cand(key2, "Lamps")))
+    private val asking = SpeechUiState.Asking(
+        "turn on lamp", VoiceIntent.ON, listOf(VoiceChoice(key1, "Lamp"), VoiceChoice(key2, "Lamps")), "srv", "Home",
+    )
+
+    @Test fun templateRunSends() {
+        assertEquals(SpeechUiState.Sending("Lamp", SpeechAction.OFF), reduce(listening, template(runPlan)))
+        val on = VoicePlan.Run(listOf(VoiceStep(key1, "Lamp", VoiceAction.On)))
+        assertEquals(SpeechUiState.Sending("Lamp", SpeechAction.ON), reduce(SpeechUiState.Processing, template(on)))
+    }
+
+    @Test fun templateAskAsksWithTheServer() {
+        assertEquals(asking, reduce(SpeechUiState.Processing, template(askPlan)))
+        assertEquals(asking, reduce(listening, template(askPlan)))
+    }
+
+    @Test fun templateAskWithNoChoicesIsNotUnderstood() {
+        assertEquals(
+            SpeechUiState.NotUnderstood("turn on lamp", listOf(lamp)),
+            reduce(listening, template(VoicePlan.Ask(VoiceIntent.ON, emptyList()))),
+        )
+    }
+
+    @Test fun templateRefusedRefuses() {
+        assertEquals(
+            SpeechUiState.Refused("Front door", VoiceRefusal.LOCK),
+            reduce(SpeechUiState.Processing, template(VoicePlan.Refused("Front door", VoiceRefusal.LOCK))),
+        )
+        assertEquals(
+            SpeechUiState.Refused("Safe", VoiceRefusal.PROTECTED),
+            reduce(listening, template(VoicePlan.Refused("Safe", VoiceRefusal.PROTECTED))),
+        )
+    }
+
+    @Test fun templateNoneIsTheFallback() {
+        assertEquals(SpeechUiState.NotUnderstood("turn on lamp", listOf(lamp)), reduce(listening, template(VoicePlan.None("x"))))
+        val nothing = SpeechEvent.Template(VoicePlan.None(""), SpeechMatch.NotFound("", emptyList()), null, null)
+        assertEquals(SpeechUiState.Error(SpeechErrorKind.RETRY), reduce(listening, nothing))
+        assertEquals(SpeechUiState.Error(SpeechErrorKind.RETRY), reduce(SpeechUiState.Processing, nothing))
+    }
+
+    @Test fun templateIsIgnoredWhenNotRecognizing() {
+        val sending = SpeechUiState.Sending("lamp", SpeechAction.ON)
+        for (s in listOf(SpeechUiState.Idle, sending, asking, SpeechUiState.Refused("a", VoiceRefusal.LOCK), SpeechUiState.Unavailable))
+            for (p in listOf(runPlan, askPlan, VoicePlan.Refused("a", VoiceRefusal.LOCK), VoicePlan.None("")))
+                assertSame(s, reduce(s, template(p)))
+    }
+
+    @Test fun runSendsFromAskingAndRefused() {
+        val sending = SpeechUiState.Sending("Lamp", SpeechAction.ON)
+        assertEquals(sending, reduce(asking, SpeechEvent.Run("Lamp", SpeechAction.ON)))
+        assertEquals(sending, reduce(SpeechUiState.Refused("a", VoiceRefusal.LOCK), SpeechEvent.Run("Lamp", SpeechAction.ON)))
+    }
+
+    @Test fun startListensFromAskingAndRefused() {
+        assertEquals(listening, reduce(asking, SpeechEvent.Start))
+        assertEquals(listening, reduce(SpeechUiState.Refused("a", VoiceRefusal.PROTECTED), SpeechEvent.Start))
+    }
+
+    @Test fun cancelKeepsAskingAndRefused() {
+        val refused = SpeechUiState.Refused("a", VoiceRefusal.LOCK)
+        assertSame(asking, reduce(asking, SpeechEvent.Cancel))
+        assertSame(refused, reduce(refused, SpeechEvent.Cancel))
+    }
+
+    @Test fun askingAndRefusedAreNotChangedByLateRecognizerEvents() {
+        assertSame(asking, reduce(asking, SpeechEvent.EndOfSpeech))
+        assertSame(asking, reduce(asking, SpeechEvent.RecognizerError(SpeechErrorKind.RETRY)))
+        assertSame(asking, reduce(asking, SpeechEvent.Heard(SpeechMatch.Matched(lamp, SpeechAction.ON, "lamp"))))
+    }
+
+    @Test fun sendAnswersOfATemplateRun() {
+        val sending = reduce(listening, template(runPlan))
+        assertEquals(SpeechUiState.Sent("Lamp", SpeechAction.OFF), reduce(sending, SpeechEvent.SendOk))
+        assertEquals(SpeechUiState.Failed("Lamp", SpeechAction.OFF, "x"), reduce(sending, SpeechEvent.SendFailed("x")))
+    }
 }

@@ -14,6 +14,18 @@ sealed interface SpeechUiState {
     data class NotUnderstood(val heard: String, val suggestions: List<SpeechInfo>) : SpeechUiState
     data class Disabled(val name: String) : SpeechUiState
 
+    /** A built-in command named more than one thing: [choices] are offered, the one picked is sent to the server they came from. */
+    data class Asking(
+        val heard: String,
+        val intent: VoiceIntent,
+        val choices: List<VoiceChoice>,
+        val serverId: String?,
+        val serverName: String?,
+    ) : SpeechUiState
+
+    /** A built-in command named something voice never operates. */
+    data class Refused(val name: String, val reason: VoiceRefusal) : SpeechUiState
+
     /** Capture mode: a new phrase was recorded; [exists] when a stored command has it already. */
     data class Captured(val text: String, val exists: Boolean) : SpeechUiState
     data class Error(val kind: SpeechErrorKind) : SpeechUiState
@@ -37,7 +49,15 @@ sealed interface SpeechEvent {
     /** Capture mode: the phrase that was heard, for the settings to store. */
     data class Captured(val text: String, val exists: Boolean) : SpeechEvent
 
-    /** A command chosen by hand (a chip). */
+    /** The plan the built-in commands made of what was heard; [fallback] is what to show when there is nothing to run or ask. */
+    data class Template(
+        val plan: VoicePlan,
+        val fallback: SpeechMatch.NotFound,
+        val serverId: String?,
+        val serverName: String?,
+    ) : SpeechEvent
+
+    /** A command chosen by hand (a chip or a choice). */
     data class Run(val name: String, val action: SpeechAction) : SpeechEvent
 }
 
@@ -67,19 +87,41 @@ object SpeechReducer {
                 else -> SpeechUiState.Captured(event.text, event.exists)
             }
             is SpeechEvent.Run -> SpeechUiState.Sending(event.name, event.action)
+            is SpeechEvent.Template -> if (state.recognizing()) template(event) else state
             is SpeechEvent.RecognizerError -> when {
                 !state.recognizing() -> state
                 event.kind == SpeechErrorKind.PERMISSION -> SpeechUiState.NoPermission
                 else -> SpeechUiState.Error(event.kind)
             }
-            is SpeechEvent.Heard -> if (!state.recognizing()) state else when (val m = event.match) {
-                is SpeechMatch.Matched -> SpeechUiState.Sending(m.info.name.orEmpty(), m.action)
-                is SpeechMatch.Disabled -> SpeechUiState.Disabled(m.info.name.orEmpty())
-                // nothing heard at all is the same as a no match
-                is SpeechMatch.NotFound ->
-                    if (m.heard.isEmpty()) SpeechUiState.Error(SpeechErrorKind.RETRY)
-                    else SpeechUiState.NotUnderstood(m.heard, m.suggestions)
+            is SpeechEvent.Heard -> if (!state.recognizing()) state else heard(event.match)
+        }
+    }
+
+    private fun template(event: SpeechEvent.Template): SpeechUiState {
+        val fallback = heard(event.fallback)
+        return when (val plan = event.plan) {
+            is VoicePlan.Run -> {
+                val step = plan.steps.firstOrNull() ?: return fallback
+                SpeechUiState.Sending(step.name, if (step.action == VoiceAction.On) SpeechAction.ON else SpeechAction.OFF)
             }
+            is VoicePlan.Ask ->
+                if (plan.choices.isEmpty()) fallback
+                else SpeechUiState.Asking(
+                    event.fallback.heard, plan.intent, plan.choices.map { VoiceChoice(it.key, it.name) }, event.serverId, event.serverName,
+                )
+            is VoicePlan.Refused -> SpeechUiState.Refused(plan.name, plan.reason)
+            is VoicePlan.None -> fallback
+        }
+    }
+
+    private fun heard(match: SpeechMatch): SpeechUiState {
+        return when (val m = match) {
+            is SpeechMatch.Matched -> SpeechUiState.Sending(m.info.name.orEmpty(), m.action)
+            is SpeechMatch.Disabled -> SpeechUiState.Disabled(m.info.name.orEmpty())
+            // nothing heard at all is the same as a no match
+            is SpeechMatch.NotFound ->
+                if (m.heard.isEmpty()) SpeechUiState.Error(SpeechErrorKind.RETRY)
+                else SpeechUiState.NotUnderstood(m.heard, m.suggestions)
         }
     }
 }

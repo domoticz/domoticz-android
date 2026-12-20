@@ -958,6 +958,10 @@
     <string name="speech_sent">Done</string>
     <string name="speech_send_failed">The command failed</string>
     <string name="speech_refused_lock">Voice commands do not operate locks or security panels</string>
+    <string name="speech_refused_protected">Voice commands do not operate protected devices</string>
+    <string name="speech_tpl_choose">Which one did you mean?</string>
+    <string name="speech_tpl_changed">This device changed on the server. Please try again.</string>
+    <string name="speech_tpl_hint">Say for example “turn on kitchen light”</string>
     <string name="speech_network_error">Speech recognition needs a connection. You can also tap a command below.</string>
     <string name="speech_busy">The microphone or the speech service is busy, please try again</string>
     <string name="speech_permission_needed">Microphone access is needed for speech control</string>

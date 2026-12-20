@@ -29,6 +29,7 @@ import com.google.android.material.progressindicator.CircularProgressIndicator
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.permissions.PermissionManager
+import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 
 /**
@@ -87,10 +88,10 @@ class SpeechSheet : BottomSheetDialogFragment() {
         val useButton = view.findViewById<MaterialButton>(R.id.speech_use)
         val commandsLabel = view.findViewById<View>(R.id.speech_commands_label)
         val openSettings = view.findViewById<MaterialButton>(R.id.speech_open_settings)
-        val suggestionsLabel = view.findViewById<View>(R.id.speech_suggestions_label)
+        val suggestionsLabel = view.findViewById<TextView>(R.id.speech_suggestions_label)
         val suggestions = view.findViewById<ChipGroup>(R.id.speech_suggestions)
         val commands = view.findViewById<ChipGroup>(R.id.speech_commands)
-        val commandsEmpty = view.findViewById<View>(R.id.speech_commands_empty)
+        val commandsEmpty = view.findViewById<TextView>(R.id.speech_commands_empty)
 
         mic.setOnClickListener { model.toggleListening() }
         tryAgain.setOnClickListener { model.start() }
@@ -111,6 +112,12 @@ class SpeechSheet : BottomSheetDialogFragment() {
         enabled.forEach { commands.addView(chip(it)) }
         commands.visibility = if (capture || enabled.isEmpty()) View.GONE else View.VISIBLE
         commandsEmpty.visibility = if (capture || enabled.isNotEmpty()) View.GONE else View.VISIBLE
+        // without saved phrases the built-in commands are the hint, and there is no list of commands to label
+        val templates = !capture && SharedPrefUtil(requireContext()).isSpeechTemplatesEnabled
+        if (enabled.isEmpty() && templates) {
+            commandsEmpty.setText(R.string.speech_tpl_hint)
+            commandsLabel.visibility = View.GONE
+        }
         if (capture) commandsLabel.visibility = View.GONE
 
         fun actionLabel(action: SpeechAction) = getString(
@@ -159,6 +166,10 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Failed -> getString(R.string.speech_send_failed)
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
                 is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
+                is SpeechUiState.Asking -> getString(R.string.speech_tpl_choose)
+                is SpeechUiState.Refused -> getString(
+                    if (state.reason == VoiceRefusal.PROTECTED) R.string.speech_refused_protected else R.string.speech_refused_lock
+                )
                 is SpeechUiState.Captured -> getString(if (state.exists) R.string.Speech_exists else nl.hnogames.domoticzapi.R.string.Speech_found)
                 is SpeechUiState.Error -> errorText(state.kind)
                 SpeechUiState.Unavailable -> getString(R.string.speech_not_available)
@@ -173,6 +184,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Failed -> state.reason // only the server's own message, empty otherwise
                 is SpeechUiState.Disabled -> state.name
+                is SpeechUiState.Asking -> getString(R.string.speech_heard, state.heard)
+                is SpeechUiState.Refused -> state.name
                 is SpeechUiState.Captured -> state.text
                 else -> if (listening) model.partial.value.orEmpty() else ""
             }
@@ -187,10 +200,15 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Failed -> { name = state.name; action = state.action }
                 else -> { name = null; action = null }
             }
-            resultRow.visibility = if (name != null) View.VISIBLE else View.GONE
+            val refused = state is SpeechUiState.Refused
+            resultRow.visibility = if (name != null || refused) View.VISIBLE else View.GONE
             if (name != null && action != null) {
                 resultName.text = name
                 resultAction.text = actionLabel(action)
+            } else if (refused) {
+                // the name is the partial line; the row only carries the icon
+                resultName.text = ""
+                resultAction.text = ""
             }
             progress.visibility = if (sending) View.VISIBLE else View.GONE
             when (state) {
@@ -200,7 +218,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                     icon.visibility = View.VISIBLE
                     handler.postDelayed(closeAfterSent, CLOSE_AFTER_SENT_MS)
                 }
-                is SpeechUiState.Failed -> {
+                is SpeechUiState.Failed, is SpeechUiState.Refused -> {
                     icon.setImageResource(R.drawable.error_outline_24px)
                     icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorError))
                     icon.visibility = View.VISIBLE
@@ -209,7 +227,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
             }
 
             tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed ||
-                state is SpeechUiState.Captured)
+                state is SpeechUiState.Captured || state is SpeechUiState.Asking || state is SpeechUiState.Refused)
                 View.VISIBLE else View.GONE
             useButton.visibility = if (state is SpeechUiState.Captured && !state.exists) View.VISIBLE else View.GONE
             openSettings.visibility = if (state is SpeechUiState.NoPermission) View.VISIBLE else View.GONE
@@ -218,6 +236,19 @@ class SpeechSheet : BottomSheetDialogFragment() {
             if (!capture && state is SpeechUiState.NotUnderstood && state.suggestions.isNotEmpty()) {
                 state.suggestions.forEach { suggestions.addView(chip(it)) }
                 suggestions.visibility = View.VISIBLE
+                suggestionsLabel.visibility = View.VISIBLE
+                suggestionsLabel.setText(R.string.speech_did_you_mean)
+            } else if (!capture && state is SpeechUiState.Asking) {
+                val labels = VoiceSend.choiceLabels(state.choices)
+                labels.forEachIndexed { i, label ->
+                    suggestions.addView(Chip(requireContext()).apply {
+                        text = label
+                        isEnabled = !sending
+                        setOnClickListener { model.choose(i) }
+                    })
+                }
+                suggestions.visibility = View.VISIBLE
+                suggestionsLabel.setText(R.string.speech_tpl_choose)
                 suggestionsLabel.visibility = View.VISIBLE
             } else {
                 suggestions.visibility = View.GONE

@@ -11,6 +11,7 @@ import android.speech.SpeechRecognizer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.SavedStateHandle
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.permissions.Feature
@@ -18,20 +19,34 @@ import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.ui.device.DeviceUiMapper
+import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetDeadline
+import java.util.Locale
 
 /**
  * Owns the recognizer of the speech sheet, so listening survives a rotation, and runs the command that was heard
- * (or chosen). Main thread only. A sent command raises [sent] once; the sheet turns it into the page refresh.
+ * (or chosen). Main thread only, except the interpreting of what was heard, which runs on [VoiceWork]. A sent command raises
+ * [sent] once; the sheet turns it into the page refresh. The state that the user can still act on is kept in [handle]
+ * (see [SpeechSaved]); a command is sent only for a recognizer result or a tap, never for a restored state.
  */
-class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
-    private val _state = MutableLiveData<SpeechUiState>(SpeechUiState.Idle)
+class SpeechViewModel(private val app: Application, private val handle: SavedStateHandle) : AndroidViewModel(app) {
+    private val _state = MutableLiveData<SpeechUiState>(SpeechSaved.decode(handle.get<String>(SpeechSaved.KEY)))
     private val _level = MutableLiveData(0f)
     private val _partial = MutableLiveData("")
     private var recognizer: SpeechRecognizer? = null
     private var languageDropped = false
+
+    /** Counts what was started; an answer of an older count (cancelled, replaced) is dropped. */
+    private var gen = 0
+    private var pendingWait: VoiceCatalogLoader.Wait? = null
+    private var cleared = false
+
+    // only touched on the VoiceWork thread
+    private var index: VoiceIndex? = null
+    private val mapper by lazy(LazyThreadSafetyMode.NONE) { DeviceUiMapper(MapperConfig()) }
 
     /** Capture mode (the settings record a new command): results are not matched but handed over as a phrase. */
     var captureMode = false
@@ -54,8 +69,20 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     /** The enabled commands, in the order of the settings. */
     fun commands(): List<SpeechInfo> = SharedPrefUtil(app).speechList.orEmpty().filter { it.isEnabled }
 
+    private fun setState(s: SpeechUiState) {
+        _state.value = s
+        handle[SpeechSaved.KEY] = SpeechSaved.encode(s)
+    }
+
     private fun post(event: SpeechEvent) {
-        _state.value = SpeechReducer.reduce(current, event)
+        setState(SpeechReducer.reduce(current, event))
+    }
+
+    /** A new start of something: what was waited for is dropped. */
+    private fun bump() {
+        gen++
+        pendingWait?.cancel()
+        pendingWait = null
     }
 
     private fun localized(): Context {
@@ -68,7 +95,9 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     fun start() {
         val s = current
         if (s is SpeechUiState.Sending || s is SpeechUiState.Listening || s is SpeechUiState.Processing) return
+        bump()
         languageDropped = false
+        if (!captureMode && SharedPrefUtil(app).isSpeechTemplatesEnabled) VoiceCatalogLoader.prefetch(app)
         listen()
     }
 
@@ -109,6 +138,7 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Ends a running recognition (also on its way to a result) and goes to Idle. A command in flight goes on. */
     fun cancel() {
+        bump()
         destroy()
         _level.value = 0f
         _partial.value = ""
@@ -123,7 +153,7 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
             else -> false
         }
         if (ready) {
-            _state.value = SpeechUiState.Idle
+            setState(SpeechUiState.Idle)
             start()
         }
     }
@@ -143,11 +173,25 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Runs a command chosen by hand: the chips. */
     fun run(info: SpeechInfo, action: SpeechAction = SpeechAction.TOGGLE) {
         if (current is SpeechUiState.Sending) return
+        bump()
         destroy()
         _level.value = 0f
         _partial.value = ""
         post(SpeechEvent.Run(info.name.orEmpty(), action))
         send(info, action)
+    }
+
+    /** Runs the [index]th choice of what is asked. Reads the state as it is now, so a rotation cannot send a stale list. */
+    fun choose(index: Int) {
+        val asking = current as? SpeechUiState.Asking ?: return
+        val choice = asking.choices.getOrNull(index) ?: return
+        bump()
+        destroy()
+        _level.value = 0f
+        _partial.value = ""
+        val on = asking.intent == VoiceIntent.ON
+        post(SpeechEvent.Run(choice.name, if (on) SpeechAction.ON else SpeechAction.OFF))
+        sendTemplate(VoiceStep(choice.key, choice.name, if (on) VoiceAction.On else VoiceAction.Off), asking.serverId, asking.serverName)
     }
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
@@ -163,7 +207,70 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A command made from a template: the device is fetched, checked against what was heard, and only then sent. */
+    private fun sendTemplate(step: VoiceStep, serverId: String?, serverName: String?) {
+        val ctx = localized()
+        val texts = VoiceSendTexts(
+            ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.speech_refused_protected),
+            ctx.getString(R.string.speech_tpl_changed), ctx.getString(R.string.trigger_server_missing),
+        )
+        val locale = UsefulBits.getDisplayLocale(app)
+        val intent = if (step.action == VoiceAction.On) VoiceIntent.ON else VoiceIntent.OFF
+        var decision: VoiceSendDecision? = null
+        TriggerExecutor.runPlanned(
+            app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), WidgetDeadline.TOTAL_MS,
+            { device ->
+                VoiceSend.decide(device, step.key, step.name, intent, mapper.fromDevice(device).family, locale)
+                    .also { decision = it }.let(VoiceSend::stepOf)
+            }
+        ) { outcome, reason ->
+            val event = VoiceSend.event(outcome, reason, decision, texts)
+            post(event)
+            if (decision === VoiceSendDecision.Changed) VoiceCatalogLoader.invalidate()
+            if (event == SpeechEvent.SendOk) _sent.value = true
+        }
+    }
+
+    /** What was heard matched no saved phrase: the built-in commands read it against the catalog of the server. */
+    private fun interpret(matches: List<String>?, match: SpeechMatch.NotFound, ctx: Context, locale: Locale) {
+        val g = gen
+        val grammar = VoiceTemplates.grammar(
+            ctx.getString(R.string.speech_tpl_on), ctx.getString(R.string.speech_tpl_off), ctx.getString(R.string.speech_tpl_fillers),
+            ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), locale,
+        )
+        pendingWait = VoiceCatalogLoader.get(app) { catalog ->
+            if (g != gen || cleared) return@get
+            if (catalog == null) {
+                post(SpeechEvent.Heard(match))
+                return@get
+            }
+            VoiceWork.executor.execute {
+                val plan = try {
+                    interpret(matches.orEmpty(), grammar, catalog, locale)
+                } catch (e: Exception) {
+                    VoicePlan.None(match.heard)
+                }
+                VoiceWork.main.post {
+                    if (g != gen || cleared) return@post
+                    post(SpeechEvent.Template(plan, match, catalog.serverId, catalog.serverName))
+                    (current as? SpeechUiState.Sending)?.let {
+                        val step = (plan as? VoicePlan.Run)?.steps?.firstOrNull() ?: return@post
+                        sendTemplate(step, catalog.serverId, catalog.serverName)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun interpret(alternatives: List<String>, grammar: VoiceGrammar, catalog: VoiceCatalog, locale: Locale): VoicePlan {
+        val cached = index
+        val idx = if (cached != null && cached.catalog === catalog && cached.locale == locale) cached
+        else VoiceIndex(catalog, locale).also { index = it }
+        return VoiceInterpreter.interpret(alternatives, grammar, idx)
+    }
+
     private fun onResults(results: Bundle?) {
+        bump()
         destroy()
         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
         val ctx = localized()
@@ -178,6 +285,11 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
             return
         }
         val match = matcher.match(matches, SharedPrefUtil(app).speechList)
+        // a saved phrase always wins; the built-in commands only read what no saved phrase took
+        if (match is SpeechMatch.NotFound && !matches.isNullOrEmpty() && SharedPrefUtil(app).isSpeechTemplatesEnabled) {
+            interpret(matches, match, ctx, UsefulBits.getDisplayLocale(app))
+            return
+        }
         post(SpeechEvent.Heard(match))
         (current as? SpeechUiState.Sending)?.let {
             val m = match as SpeechMatch.Matched
@@ -197,6 +309,9 @@ class SpeechViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        cleared = true
+        pendingWait?.cancel()
+        pendingWait = null
         destroy()
     }
 
