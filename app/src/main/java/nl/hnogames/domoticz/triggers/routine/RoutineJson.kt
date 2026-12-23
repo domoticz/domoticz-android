@@ -5,8 +5,11 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
+import java.io.StringReader
 
 /** Why a stored routine cannot run. */
 enum class RoutineProblem { DAMAGED, NEEDS_NEWER_VERSION }
@@ -53,13 +56,21 @@ sealed class RoutineList {
     }
 }
 
-/** Tolerant reading and writing of the routines, one routine at a time. Nothing here throws on bad input. */
+/**
+ * Tolerant reading and writing of the routines, one routine at a time. Nothing here throws on bad input.
+ *
+ * Unknown fields are kept and otherwise ignored, so any new field that narrows a check or an action must bump
+ * [VERSION] as the routine's schema: an older version would else run the routine without it.
+ */
 object RoutineJson {
     const val VERSION = 1
 
     private const val VERSION_KEY = "version"
     private const val ROUTINES = "routines"
     private const val SCHEMA = "schema"
+
+    /** Deeper input is not read: handling it recurses and could overflow the stack. */
+    private const val MAX_DEPTH = 64
 
     private val routineKeys = setOf(SCHEMA, "id", "name", "enabled", "server", "when", "checks", "actions")
     private val serverKeys = setOf("id", "name")
@@ -265,9 +276,28 @@ object RoutineJson {
         JsonArray().also { a -> items.forEach { a.add(map(it)) } }
 
     internal fun parseObject(raw: String): JsonObject? = try {
-        JsonParser.parseString(raw).takeIf { it.isJsonObject }?.asJsonObject
+        if (tooDeep(raw)) null else JsonParser.parseString(raw).takeIf { it.isJsonObject }?.asJsonObject
     } catch (e: Exception) {
         null
+    }
+
+    /** Walks the tokens without recursion, with the same leniency as the parser. */
+    private fun tooDeep(raw: String): Boolean {
+        val reader = JsonReader(StringReader(raw))
+        reader.isLenient = true
+        var depth = 0
+        while (true) {
+            when (reader.peek()) {
+                JsonToken.BEGIN_ARRAY -> { reader.beginArray(); depth++ }
+                JsonToken.BEGIN_OBJECT -> { reader.beginObject(); depth++ }
+                JsonToken.END_ARRAY -> { reader.endArray(); depth-- }
+                JsonToken.END_OBJECT -> { reader.endObject(); depth-- }
+                JsonToken.NAME -> reader.nextName()
+                JsonToken.END_DOCUMENT -> return false
+                else -> reader.skipValue()
+            }
+            if (depth > MAX_DEPTH) return true
+        }
     }
 
     internal fun without(o: JsonObject, keys: Set<String>): JsonObject =

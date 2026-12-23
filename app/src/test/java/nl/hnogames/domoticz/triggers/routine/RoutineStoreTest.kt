@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerStore
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.file
@@ -82,6 +83,7 @@ class RoutineStoreTest {
     fun blockedRoutine_staysClaimed_isNotReplaced_andCanBeDeleted() {
         val newer = json(routine("new", "tag-a")).apply { addProperty("schema", 2) }
         prefs.map[key] = file(newer)
+        prefs.map[claimsKey] = """{"version":1,"claims":[{"kind":"NFC","source":"tag-a"}]}"""
         assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
         assertEquals(RoutineWrite.BLOCKED, store.save(routine("new")))
         assertEquals(RoutineWrite.OK, store.save(routine("r1", "tag-b")))
@@ -185,10 +187,9 @@ class RoutineStoreTest {
     @Test
     fun import_withoutClaims_makesThemFromTheRoutines() {
         store.save(routine("r1", "tag-a"))
-        prefs.map.putAll(import(mapOf(key to file(json(routine("r2", "tag-b"))))))
+        prefs.map.putAll(import(mapOf(key to file(json(routine("r2", "tag-b"))), "nfc_tags" to "[]")))
         assertEquals(ClaimState.CLAIMED, claimed("tag-b"))
         assertEquals(ClaimState.FREE, claimed("tag-a"))
-        assertTrue(import(mapOf(key to "{broken")).isEmpty())
     }
 
     @Test
@@ -198,5 +199,170 @@ class RoutineStoreTest {
         val values = import(mapOf(key to file(json())))
         assertEquals("{a", values[RoutineStore.backupKey(key)])
         assertEquals("{b", values[RoutineStore.backupKey(claimsKey)])
+    }
+
+    private fun damageBoth() {
+        prefs.map[key] = "{broken"
+        prefs.map[claimsKey] = "{broken"
+    }
+
+    @Test
+    fun saveAfterBothDamaged_keepsUnnamedSourcesUnknown() {
+        damageBoth()
+        assertEquals(RoutineWrite.OK, store.save(routine("r1", "tag-b")))
+        assertEquals(ClaimState.CLAIMED, claimed("tag-b"))
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
+        store.save(routine("r2", "tag-c"))
+        store.delete(entry("r1"))
+        store.delete(entry("r2"))
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
+    }
+
+    @Test
+    fun damagedClaimsAndAnIncompleteRoutine_areUnknown_alsoAfterASaveAndADelete() {
+        val newer = json(routine("new", "tag-c")).apply { addProperty("schema", 2) }
+        prefs.map[key] = file(json(routine("r1", "tag-b")), newer)
+        for (claims in listOf("{broken", null)) {
+            if (claims == null) prefs.map.remove(claimsKey) else prefs.map[claimsKey] = claims
+            assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
+        }
+        store.save(routine("r2", "tag-d"))
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
+        store.delete(entries().first { it is RoutineEntry.Blocked })
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
+    }
+
+    @Test
+    fun theMarker_survivesExportAndImport_andOnlyTheUserClearsIt() {
+        damageBoth()
+        store.save(routine("r1", "tag-b"))
+        val exported = HashMap(prefs.map).apply { keys.retainAll(both); put("nfc_tags", "[]") }
+
+        prefs.map.clear()
+        prefs.map.putAll(import(exported))
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
+
+        store.save(routine("r2", "tag-c"))
+        prefs.map.putAll(import(mapOf(key to file(), claimsKey to """{"version":1,"claims":[]}""", "nfc_tags" to "[]")))
+        assertEquals("a clean import does not clear it", ClaimState.UNKNOWN, claimed("tag-a"))
+
+        assertEquals(RoutineWrite.OK, store.resolveUnknown())
+        assertEquals(ClaimState.FREE, claimed("tag-a"))
+    }
+
+    @Test
+    fun resolveUnknown_keepsNamedSources_andTheStoredRoutines() {
+        val newer = json(routine("new", "tag-c")).apply { addProperty("schema", 2) }
+        prefs.map[key] = file(newer)
+        prefs.map[claimsKey] = "{broken"
+        val routines = prefs.map[key]
+        assertEquals(RoutineWrite.OK, store.resolveUnknown())
+        assertEquals(ClaimState.FREE, claimed("tag-a"))
+        assertEquals(ClaimState.CLAIMED, claimed("tag-c"))
+        assertEquals(routines, prefs.map[key])
+        assertEquals("{broken", prefs.map[RoutineStore.backupKey(claimsKey)])
+    }
+
+    private fun wifi(source: String) = store.isClaimed(TriggerKind.WIFI, source)
+
+    private fun convertedWifi() = routine("w").copy(
+        triggers = listOf(RoutineTrigger(TriggerKind.WIFI, "home", TriggerEvent.CONNECT))
+    )
+
+    @Test
+    fun import_keepsClaimsOfKindsWhoseTriggersAreNotImported() {
+        store.save(convertedWifi())
+        for (imported in listOf(
+            mapOf(key to file()),
+            mapOf(key to file(json(routine("r1", "tag-a"))), "wifi" to 5),
+        )) {
+            prefs.map.putAll(import(imported))
+            assertEquals(ClaimState.CLAIMED, wifi("home"))
+        }
+
+        store.save(routine("r2", "tag-b"))
+        store.delete(entry("r2"))
+        assertEquals("a later save keeps it", ClaimState.CLAIMED, wifi("home"))
+
+        assertEquals(listOf(RoutineSource("WIFI", "home")), store.keptClaims())
+        assertEquals(RoutineWrite.OK, store.release(TriggerKind.WIFI, "home"))
+        assertEquals(ClaimState.FREE, wifi("home"))
+    }
+
+    @Test
+    fun aKeptClaimThatARoutineTakesOver_isReleasedWithThatRoutine() {
+        store.save(convertedWifi())
+        prefs.map.putAll(import(mapOf(key to file())))
+        store.save(convertedWifi())
+        assertEquals(RoutineWrite.INVALID, store.release(TriggerKind.WIFI, "home"))
+        store.delete(entry("w"))
+        assertEquals(ClaimState.FREE, wifi("home"))
+    }
+
+    @Test
+    fun import_ofTheTriggerList_replacesItsClaims() {
+        store.save(convertedWifi())
+        prefs.map.putAll(import(mapOf(key to file(), "wifi" to "[]")))
+        assertEquals(ClaimState.FREE, wifi("home"))
+    }
+
+    @Test
+    fun aTriggerListOfAnotherType_isNotImported() {
+        assertTrue(RoutineStore.isWrongTypeTriggerList("wifi", 5))
+        assertFalse(RoutineStore.isWrongTypeTriggerList("wifi", "[]"))
+        assertFalse(RoutineStore.isWrongTypeTriggerList("other", 5))
+    }
+
+    @Test
+    fun import_ofUnreadableRoutines_keepsTheCurrentOnes_andOnlyAddsClaims() {
+        store.save(routine("r1", "tag-a"))
+        val routines = prefs.map[key]
+        val theirs = """{"version":1,"claims":[{"kind":"NFC","source":"tag-z"}]}"""
+        for (broken in listOf("{broken", """{"version":2,"routines":[]}""")) {
+            val values = import(mapOf(key to broken, claimsKey to theirs, "nfc_tags" to "[]"))
+            assertFalse(values.containsKey(key))
+            prefs.map.putAll(values)
+        }
+        assertEquals(routines, prefs.map[key])
+        assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
+        assertEquals(ClaimState.CLAIMED, claimed("tag-z"))
+        assertEquals(ClaimState.FREE, claimed("tag-b"))
+        prefs.map.putAll(import(mapOf(key to "{broken")))
+        assertEquals("their claims are not known", ClaimState.UNKNOWN, claimed("tag-b"))
+    }
+
+    @Test
+    fun claimsAddedByARejectedImport_survive_whenABlockedRoutineIsDeletedLater() {
+        prefs.map[key] = file(json(routine("new", "tag-c")).apply { addProperty("schema", 2) })
+        val theirs = """{"version":1,"claims":[{"kind":"NFC","source":"tag-z"}]}"""
+        prefs.map.putAll(import(mapOf(key to "{broken", claimsKey to theirs, "nfc_tags" to "[]")))
+        store.delete(entries().single())
+        assertEquals(ClaimState.CLAIMED, claimed("tag-z"))
+    }
+
+    @Test
+    fun import_ofClaimsWithoutRoutines_addsThemAndTheMarker() {
+        val theirs = """{"version":1,"claims":[{"kind":"NFC","source":"tag-z"}],"incomplete":true}"""
+        val values = import(mapOf(claimsKey to theirs))
+        assertFalse(values.containsKey(key))
+        prefs.map.putAll(values)
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
+        store.save(routine("r1", "tag-b"))
+        assertEquals(ClaimState.CLAIMED, claimed("tag-z"))
+    }
+
+    @Test
+    fun newerClaims_areNeverOverwritten() {
+        store.save(routine("r1", "tag-a"))
+        val newer = """{"version":2,"claims":[]}"""
+        prefs.map[claimsKey] = newer
+        prefs.commits.clear()
+        assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-b"))
+        assertEquals(RoutineWrite.NEWER_VERSION, store.save(routine("r2", "tag-b")))
+        assertEquals(RoutineWrite.NEWER_VERSION, store.delete(entry("r1")))
+        assertEquals(RoutineWrite.NEWER_VERSION, store.resolveUnknown())
+        assertTrue(import(mapOf(key to file())).isEmpty())
+        assertTrue(prefs.commits.isEmpty())
     }
 }

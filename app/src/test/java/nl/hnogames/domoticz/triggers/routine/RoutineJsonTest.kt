@@ -171,6 +171,21 @@ class RoutineJsonTest {
     }
 
     @Test
+    fun deeplyNestedInput_isUnreadable_andDoesNotCrash() {
+        val n = 100_000
+        val deep = "[".repeat(n) + "]".repeat(n)
+        for (raw in listOf(
+            """{"version":1,"routines":[{"schema":1,"x":$deep}]}""",
+            """{"version":1,"routines":$deep}""",
+            // single quotes and comments are accepted by the parser, so they must not hide the depth
+            """{'version':1,/*"*/'x':$deep,'routines':[]}""",
+        )) {
+            assertEquals(RoutineList.Unreadable(false), RoutineJson.read(raw))
+            assertEquals(StoredClaims.Unreadable, RoutineClaims.read(raw))
+        }
+    }
+
+    @Test
     fun disabled_isNotRunnable() {
         assertFalse(entry(json(routine().copy(enabled = false))).runnable)
     }

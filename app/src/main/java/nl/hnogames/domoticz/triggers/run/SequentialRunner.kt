@@ -123,8 +123,8 @@ class SequentialRunner<M>(
     private fun step() {
         val left = limits.totalTimeoutMs - (clock() - startedAt)
         val end = when {
-            reports.size == members.size -> RunEnd.COMPLETED
             halt != null -> halt
+            reports.size == members.size -> RunEnd.COMPLETED
             stopRequested -> RunEnd.STOPPED
             left < limits.minStepMs -> RunEnd.OUT_OF_TIME
             else -> null

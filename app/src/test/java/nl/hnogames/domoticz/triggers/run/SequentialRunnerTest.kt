@@ -158,6 +158,18 @@ class SequentialRunnerTest {
     }
 
     @Test
+    fun missingServerOnTheLastMember_isNotCompleted() {
+        runner(2) { if (it == 2) MemberResult.MissingServer else sentOk }.start(listener)
+        assertEquals(RunEnd.SERVER_MISSING, finished.single().end)
+    }
+
+    @Test
+    fun secondNoAnswerOnTheLastMember_isNotCompleted() {
+        runner(2) { MemberResult.NoAnswer }.start(listener)
+        assertEquals(RunEnd.NO_ANSWERS, finished.single().end)
+    }
+
+    @Test
     fun doubleAndLateCallbacksAreIgnored() {
         runner(3).start(listener)
         val first = callbacks.last()

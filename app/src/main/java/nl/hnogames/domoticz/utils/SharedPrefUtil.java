@@ -1293,6 +1293,8 @@ public class SharedPrefUtil {
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (TriggerStore.isBackupKey(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
+                    else if (RoutineStore.isWrongTypeTriggerList(key, v))
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (!RoutineStore.isRoutineKey(key)) {
                         try {
                             if (v instanceof Boolean)
@@ -1318,8 +1320,7 @@ public class SharedPrefUtil {
             for (Map.Entry<String, String> entry : RoutineStore.importValues(entries,
                     prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null)).entrySet())
                 editor.putString(entry.getKey(), entry.getValue());
-            editor.commit();
-            res = true;
+            res = editor.commit();
         } catch (FileNotFoundException e) {
             e.printStackTrace();
         } catch (IOException e) {
