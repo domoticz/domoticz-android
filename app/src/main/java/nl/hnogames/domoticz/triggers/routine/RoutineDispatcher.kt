@@ -3,7 +3,6 @@ package nl.hnogames.domoticz.triggers.routine
 import android.content.Context
 import android.util.Log
 import androidx.core.content.ContextCompat
-import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
@@ -20,6 +19,9 @@ object RoutineDispatcher {
     private const val TAG = "RoutineDispatcher"
     private const val WORK_PREFIX = "routine_"
 
+    /** Held while the queued run of a routine is read and written: callers and workers are on different threads. */
+    internal val queueLock = Any()
+
     class Dispatched internal constructor(
         private val context: Context,
         /** Whether the source's own action may run. */
@@ -33,12 +35,6 @@ object RoutineDispatcher {
         }
     }
 
-    /**
-     * Same direction as the run queued last: a repeat, the queued or running one stays. The opposite direction (leaving
-     * while the arrive run is still going) is appended, so it runs after it and is not lost.
-     */
-    fun policy(last: RunDirection?, next: RunDirection): ExistingWorkPolicy =
-        if (last == null || last == next) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.APPEND_OR_REPLACE
 
     /** Never throws. */
     @JvmStatic
@@ -53,26 +49,43 @@ object RoutineDispatcher {
         } catch (e: Exception) {
             DispatchDecision.UNREADABLE
         }
-        val pending = ArrayList<ListenableFuture<*>>()
         try {
-            if (decision.unknown && RoutineRunLog.of(app).takeUnknownNotice(time)) RoutineNotifications.unknown(app)
+            if (decision.unknown) RoutineRunLog.of(app).takeUnknownNotice(time) { RoutineNotifications.unknown(app) }
         } catch (e: Exception) {
             Log.w(TAG, "Could not tell the user: ${e.javaClass.simpleName}")
         }
-        for (id in decision.routineIds) {
-            try {
-                pending.add(enqueue(app, RunRequest(id, kind, event, time, "")))
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not queue a routine for $kind: ${e.javaClass.simpleName}")
-            }
+        val failed = { id: String, e: Exception ->
+            Log.w(TAG, "Could not queue a routine for $kind: ${e.javaClass.simpleName}")
+            notStarted(app, id)
         }
+        val pending = queueAll(decision.routineIds, { id ->
+            val result = enqueue(app, RunRequest(id, kind, event, time, ""))
+            result.addListener({
+                try {
+                    result.get()
+                } catch (e: Exception) {
+                    failed(id, e)
+                }
+            }, ContextCompat.getMainExecutor(app))
+            result
+        }, failed)
         return Dispatched(app, decision.ownMayFire, pending)
     }
 
-    private fun enqueue(app: Context, request: RunRequest): ListenableFuture<*> {
+    private fun notStarted(app: Context, routineId: String) {
+        try {
+            val routine = (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
+                .filterIsInstance<RoutineEntry.Ready>()
+                .firstOrNull { it.routine.id == routineId }?.routine ?: return
+            RoutineNotifications.show(app, RoutineNotice.NotStarted(routine))
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not tell the user: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun enqueue(app: Context, request: RunRequest): ListenableFuture<*> = synchronized(queueLock) {
         val log = RoutineRunLog.of(app)
-        val direction = RunDirection.of(request.event)
-        val policy = policy(log.queued(request.routineId), direction)
+        val plan = QueuePlan.next(log.queued(request.routineId), RunDirection.of(request.event), request.eventTime)
         val work = OneTimeWorkRequestBuilder<RoutineWorker>()
             .setInputData(
                 workDataOf(
@@ -80,12 +93,13 @@ object RoutineDispatcher {
                     RoutineWorker.KIND to request.kind.name,
                     RoutineWorker.EVENT to request.event.name,
                     RoutineWorker.TIME to request.eventTime,
+                    RoutineWorker.GENERATION to plan.queued.generation,
                 )
             )
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-        val result = WorkManager.getInstance(app).enqueueUniqueWork(WORK_PREFIX + request.routineId, policy, work).result
-        log.queue(request.routineId, direction)
-        return result
+        val result = WorkManager.getInstance(app).enqueueUniqueWork(WORK_PREFIX + request.routineId, plan.policy, work).result
+        log.queue(request.routineId, plan.queued)
+        result
     }
 }

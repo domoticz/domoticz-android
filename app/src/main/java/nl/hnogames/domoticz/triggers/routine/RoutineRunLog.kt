@@ -91,17 +91,25 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         JSONObject().put("direction", direction.name).put("time", eventTime).toString()
     }
 
-    /** The direction of the run of the routine that was queued last. */
-    fun queued(routineId: String): RunDirection? = try {
-        store.get(QUEUED + routineId)?.let { RunDirection.valueOf(it) }
+    /** The run of the routine that was queued last. */
+    fun queued(routineId: String): QueuedRun? = try {
+        read(QUEUED + routineId)?.let {
+            QueuedRun(RunDirection.valueOf(it.getString("direction")), it.getLong("generation"), it.getLong("time"))
+        }
     } catch (e: Exception) {
         null
     }
 
-    fun queue(routineId: String, direction: RunDirection): Boolean = write(QUEUED + routineId) { direction.name }
+    fun queue(routineId: String, run: QueuedRun): Boolean = write(QUEUED + routineId) {
+        JSONObject().put("direction", run.direction.name).put("generation", run.generation).put("time", run.eventTime)
+            .toString()
+    }
 
-    /** Whether the user may be told now that the claims cannot be told; remembers that they were. */
-    fun takeUnknownNotice(now: Long): Boolean {
+    /**
+     * [tell]s the user that the claims cannot be told, unless that was done a short while ago. Only remembered when [tell]
+     * says it could be shown.
+     */
+    fun takeUnknownNotice(now: Long, tell: () -> Boolean): Boolean {
         val last = try {
             store.get(UNKNOWN_NOTICE)?.toLongOrNull()
         } catch (e: Exception) {
@@ -109,6 +117,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         }
         // a time in the future means the clock was set back
         if (last != null && now - last in 0 until UNKNOWN_NOTICE_EVERY_MS) return false
+        if (!tell()) return false
         write(UNKNOWN_NOTICE) { now.toString() }
         return true
     }

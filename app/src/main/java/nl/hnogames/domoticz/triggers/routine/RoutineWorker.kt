@@ -73,7 +73,14 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
         val event = TriggerEvent.values().firstOrNull { it.name == inputData.getString(EVENT) }
         val routine = inputData.getString(ROUTINE)
         if (kind == null || event == null || routine == null) return null
-        return RunRequest(routine, kind, event, inputData.getLong(TIME, 0L), id.toString())
+        // a newer event of the same direction may have arrived while this run waited
+        val time = synchronized(RoutineDispatcher.queueLock) {
+            QueuePlan.eventTime(
+                inputData.getLong(TIME, 0L), inputData.getLong(GENERATION, -1L),
+                RoutineRunLog.of(applicationContext).queued(routine),
+            )
+        }
+        return RunRequest(routine, kind, event, time, id.toString())
     }
 
     private fun execution(app: Context): RoutineExecution {
@@ -165,6 +172,7 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
         const val KIND = "kind"
         const val EVENT = "event"
         const val TIME = "time"
+        const val GENERATION = "generation"
         private const val TAG = "RoutineWorker"
 
         /** Past the runner's own total limit. */

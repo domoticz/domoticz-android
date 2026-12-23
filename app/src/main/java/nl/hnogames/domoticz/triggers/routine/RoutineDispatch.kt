@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.triggers.routine
 
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
+import androidx.work.ExistingWorkPolicy
 import java.util.concurrent.atomic.AtomicInteger
 
 /** What a fired source may do. */
@@ -34,6 +35,40 @@ data class DispatchDecision(
         }
     }
 }
+
+/** The run of one routine queued last; [generation] goes up each time the direction turns. */
+data class QueuedRun(val direction: RunDirection, val generation: Long, val eventTime: Long)
+
+/**
+ * How a run is queued behind the one queued before it. Same direction: KEEP, so a run that has started is never
+ * cancelled, and the event time of the newest event is handed to the run still waiting, which would otherwise be skipped
+ * as too old. Opposite direction (leaving while the arrive run is still there): appended, so it is not lost.
+ */
+data class QueuePlan(val policy: ExistingWorkPolicy, val queued: QueuedRun) {
+    companion object {
+        fun next(last: QueuedRun?, direction: RunDirection, eventTime: Long): QueuePlan = when {
+            last == null -> QueuePlan(ExistingWorkPolicy.KEEP, QueuedRun(direction, 0, eventTime))
+            last.direction == direction ->
+                QueuePlan(ExistingWorkPolicy.KEEP, last.copy(eventTime = maxOf(last.eventTime, eventTime)))
+            else -> QueuePlan(ExistingWorkPolicy.APPEND_OR_REPLACE, QueuedRun(direction, last.generation + 1, eventTime))
+        }
+
+        /** The event time a run that starts now goes by: the newest one of its own [generation]. */
+        fun eventTime(own: Long, generation: Long, queued: QueuedRun?): Long =
+            if (queued != null && queued.generation == generation) maxOf(own, queued.eventTime) else own
+    }
+}
+
+/** [enqueue]s every routine; one that fails is reported to [failed], as the claimed action of its source does not run. */
+fun <T> queueAll(routineIds: List<String>, enqueue: (String) -> T, failed: (String, Exception) -> Unit): List<T> =
+    routineIds.mapNotNull { id ->
+        try {
+            enqueue(id)
+        } catch (e: Exception) {
+            failed(id, e)
+            null
+        }
+    }
 
 /** Runs [end] once, after [done] was called [parts] times; at once for no parts. */
 class Countdown(parts: Int, private val end: Runnable) {

@@ -93,6 +93,16 @@ class RoutineExecutionTest {
     }
 
     @Test
+    fun aStopBeforeTheStart_sendsNothing() {
+        add(action(5), action(6))
+        execution.stop()
+        run()
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals(listOf(ActionStatus.NOT_STARTED, ActionStatus.NOT_STARTED), statuses())
+        assertEquals(1, finished)
+    }
+
+    @Test
     fun aRepeatedScan_isDropped_untilThreeSecondsPassed() {
         add()
         run()
@@ -196,8 +206,10 @@ class RoutineExecutionTest {
 
     @Test
     fun theUnknownNotice_isRateLimited() {
-        assertEquals(true, log.takeUnknownNotice(time))
-        assertEquals(false, log.takeUnknownNotice(time + RoutineRunLog.UNKNOWN_NOTICE_EVERY_MS - 1))
-        assertEquals(true, log.takeUnknownNotice(time + RoutineRunLog.UNKNOWN_NOTICE_EVERY_MS))
+        // one that could not be shown does not count as told
+        assertEquals(false, log.takeUnknownNotice(time) { false })
+        assertEquals(true, log.takeUnknownNotice(time) { true })
+        assertEquals(false, log.takeUnknownNotice(time + RoutineRunLog.UNKNOWN_NOTICE_EVERY_MS - 1) { true })
+        assertEquals(true, log.takeUnknownNotice(time + RoutineRunLog.UNKNOWN_NOTICE_EVERY_MS) { true })
     }
 }

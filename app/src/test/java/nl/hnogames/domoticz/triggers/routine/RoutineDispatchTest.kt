@@ -7,6 +7,9 @@ import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.file
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.json
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoutineDispatchTest {
@@ -79,11 +82,59 @@ class RoutineDispatchTest {
     }
 
     @Test
-    fun theSameDirectionKeeps_theOppositeOneIsAppended() {
-        assertEquals(ExistingWorkPolicy.KEEP, RoutineDispatcher.policy(null, RunDirection.ARRIVE))
-        assertEquals(ExistingWorkPolicy.KEEP, RoutineDispatcher.policy(RunDirection.SCAN, RunDirection.SCAN))
-        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, RoutineDispatcher.policy(RunDirection.ARRIVE, RunDirection.LEAVE))
-        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, RoutineDispatcher.policy(RunDirection.LEAVE, RunDirection.ARRIVE))
+    fun aWaitingRunGetsTheTimeOfTheNewestEventOfItsDirection() {
+        val first = QueuePlan.next(null, RunDirection.ARRIVE, 1_000)
+        assertEquals(QueuePlan(ExistingWorkPolicy.KEEP, QueuedRun(RunDirection.ARRIVE, 0, 1_000)), first)
+        val later = 1_000 + RoutineExecution.MAX_AGE_MS + 1
+        val again = QueuePlan.next(first.queued, RunDirection.ARRIVE, later)
+        assertEquals(ExistingWorkPolicy.KEEP, again.policy)
+        assertEquals(later, QueuePlan.eventTime(1_000, first.queued.generation, again.queued))
+        // a caller that was slower to get here does not turn the time back
+        assertEquals(later, QueuePlan.next(again.queued, RunDirection.ARRIVE, 2_000).queued.eventTime)
+    }
+
+    @Test
+    fun theOppositeDirectionIsAppended_andLeavesTheEarlierRunItsTime() {
+        val arrive = QueuePlan.next(null, RunDirection.ARRIVE, 1_000)
+        val leave = QueuePlan.next(arrive.queued, RunDirection.LEAVE, 2_000)
+        val back = QueuePlan.next(leave.queued, RunDirection.ARRIVE, 3_000)
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, leave.policy)
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, back.policy)
+        assertEquals(1_000, QueuePlan.eventTime(1_000, arrive.queued.generation, leave.queued))
+        assertEquals(1_000, QueuePlan.eventTime(1_000, arrive.queued.generation, back.queued))
+        assertEquals(2_000, QueuePlan.eventTime(2_000, leave.queued.generation, back.queued))
+        assertEquals(5, QueuePlan.eventTime(5, 0, null))
+    }
+
+    @Test
+    fun theQueuedRunIsStored() {
+        val log = RoutineRunLog(object : RoutineRunStore {
+            val map = HashMap<String, String>()
+            override fun get(key: String) = map[key]
+            override fun put(key: String, value: String): Boolean {
+                map[key] = value
+                return true
+            }
+        })
+        assertNull(log.queued("r1"))
+        log.queue("r1", QueuedRun(RunDirection.LEAVE, 3, 42))
+        assertEquals(QueuedRun(RunDirection.LEAVE, 3, 42), log.queued("r1"))
+    }
+
+    @Test
+    fun aRoutineThatCannotBeQueuedIsReported_andTheOthersAreStillQueued() {
+        val failed = mutableListOf<String>()
+        val queued = queueAll(listOf("a", "b", "c"), { if (it == "b") error("no") else it }, { id, _ -> failed.add(id) })
+        assertEquals(listOf("a", "c"), queued)
+        assertEquals(listOf("b"), failed)
+    }
+
+    @Test
+    fun theAppsNotificationSettingsAreFollowed() {
+        assertTrue(RoutineNotifications.wanted(true, emptyList(), "text"))
+        assertFalse(RoutineNotifications.wanted(false, emptyList(), "text"))
+        assertFalse(RoutineNotifications.wanted(true, listOf("text"), "text"))
+        assertFalse(RoutineNotifications.wanted(true, null, "text"))
     }
 
     @Test

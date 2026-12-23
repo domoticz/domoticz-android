@@ -39,7 +39,8 @@ object RoutineNotifications {
         post(context, notice.routine.id.hashCode(), name, text)
     }
 
-    fun unknown(context: Context) = post(
+    /** False when it could not be shown. */
+    fun unknown(context: Context): Boolean = post(
         context, UNKNOWN_ID, context.getString(R.string.routine_unknown_title),
         context.getString(R.string.routine_unknown_text),
     )
@@ -83,15 +84,23 @@ object RoutineNotifications {
             .build()
     }
 
+    /** The app's own notification switch and suppressed texts, as NotificationUtil.sendSimpleNotification applies them. */
+    internal fun wanted(enabled: Boolean, suppressed: List<String>?, text: String): Boolean =
+        enabled && suppressed != null && text !in suppressed
+
     @SuppressLint("MissingPermission")
-    private fun post(context: Context, id: Int, title: String, text: String) {
+    private fun post(context: Context, id: Int, title: String, text: String): Boolean {
         try {
+            val prefs = SharedPrefUtil(context)
+            if (!wanted(prefs.isNotificationsEnabled, prefs.suppressedNotifications, text)) return false
             val manager = NotificationManagerCompat.from(context)
-            if (!manager.areNotificationsEnabled()) return
+            if (!manager.areNotificationsEnabled()) return false
             channel(context, CHANNEL, R.string.routine_channel, NotificationManagerCompat.IMPORTANCE_DEFAULT)
             manager.notify(id, build(context, CHANNEL, title, text))
+            return true
         } catch (e: Exception) {
             Log.w(TAG, "Could not notify: ${e.javaClass.simpleName}")
+            return false
         }
     }
 }

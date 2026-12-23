@@ -152,6 +152,8 @@ class RoutineExecution(
             limits = RunLimits(),
         )
         this.runner = runner
+        // a stop that came before there was a runner
+        if (stopped) runner.stop()
         runner.start(object : RunListener<IndexedValue<RoutineAction>> {
             override fun onProgress(report: MemberReport<IndexedValue<RoutineAction>>, done: Int, total: Int) {
                 results.add(actionRecord(report.result, reasons[report.member.index]))
