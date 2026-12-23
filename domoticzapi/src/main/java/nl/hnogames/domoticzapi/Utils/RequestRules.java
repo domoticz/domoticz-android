@@ -1,0 +1,62 @@
+package nl.hnogames.domoticzapi.Utils;
+
+import com.android.volley.AuthFailureError;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import nl.hnogames.domoticzapi.DomoticzValues;
+import nl.hnogames.domoticzapi.Interfaces.VolleyErrorListener;
+
+/** Pure rules of sending a request again and of delivering its reply. */
+public final class RequestRules {
+    private RequestRules() {
+    }
+
+    /**
+     * Whether a failed request may be sent again (with basic auth, or after a login). A read always may. A set command only
+     * when the server refused to authenticate it: after any other error it may have run, and a push button or a scene
+     * would then act twice.
+     */
+    public static boolean mayResend(boolean setCommand, Throwable error) {
+        return !setCommand || isAuthFailure(error);
+    }
+
+    /**
+     * Volley turns a 401 or 403 into an [AuthFailureError]. Some HttpURLConnection versions instead throw an IOException
+     * for a 401 without a WWW-Authenticate header, which Volley wraps.
+     */
+    static boolean isAuthFailure(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof AuthFailureError) return true;
+            if (t.getMessage() != null && t.getMessage().contains("authentication challenge")) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Delivers a POST reply to the listener exactly once: the reply when it has a status, an error for status ERROR, else
+     * null. Returns that error, so the caller can log it.
+     */
+    public static Exception deliverReply(String body, VolleyErrorListener listener) {
+        JSONObject response;
+        String status;
+        try {
+            response = new JSONObject(body);
+            status = response.getString(DomoticzValues.Json.Field.STATUS);
+        } catch (JSONException ignored) {
+            if (listener != null)
+                listener.onDone(null);
+            return null;
+        }
+        if (status.equals(DomoticzValues.Json.Field.ERROR)) {
+            Exception error = new Exception("Failed: " + response.optString(DomoticzValues.Json.Field.MESSAGE, ""));
+            if (listener != null)
+                listener.onError(error);
+            return error;
+        }
+        if (listener != null)
+            listener.onDone(response);
+        return null;
+    }
+}

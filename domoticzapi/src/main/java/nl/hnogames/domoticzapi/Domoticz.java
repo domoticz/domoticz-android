@@ -98,6 +98,7 @@ import nl.hnogames.domoticzapi.Parsers.setCommandParser;
 import nl.hnogames.domoticzapi.Utils.LogRedactor;
 import nl.hnogames.domoticzapi.Utils.QueryEncoder;
 import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil;
+import nl.hnogames.domoticzapi.Utils.RequestRules;
 import nl.hnogames.domoticzapi.Utils.RequestUtil;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticzapi.Utils.SessionUtil;
@@ -404,7 +405,7 @@ public class Domoticz {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Set.LOG);
         url = url + message;
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     public void GetNotificationSystems(NotificationTypesReceiver receiver) {
@@ -419,7 +420,7 @@ public class Domoticz {
         url += "&subject=" + Subject;
         url += "&body=" + Body;
         url += "&subsystem=" + SubSystem;
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     /**
@@ -524,16 +525,17 @@ public class Domoticz {
     public void updateDomoticzServer(@Nullable UpdateDomoticzServerReceiver receiver) {
         UpdateDomoticzServerParser parser = new UpdateDomoticzServerParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UPDATE_DOMOTICZ_SERVER);
-        GetRequest(parser,
-                url, true);
+        CommandRequest(parser, url);
     }
 
     public void checkLogin(LoginReceiver loginReceiver) {
         mSessionUtil.clearSessionCookie();
         String baseUsername = getUserCredentials(Authentication.USERNAME);
         String basePassword = getUserCredentials(Authentication.PASSWORD);
-        if (UsefulBits.isEmpty(baseUsername) || UsefulBits.isEmpty(basePassword))
+        if (UsefulBits.isEmpty(baseUsername) || UsefulBits.isEmpty(basePassword)) {
             loginReceiver.OnReceive(new LoginInfo());
+            return;
+        }
 
         String username = UsefulBits.encodeBase64(getUserCredentials(Authentication.USERNAME));
         String password = UsefulBits.getMd5String(getUserCredentials(Authentication.PASSWORD));
@@ -619,7 +621,7 @@ public class Domoticz {
     public void setTimerActive(int timerIdx, boolean scene, boolean active, setCommandReceiver receiver) {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(timerActiveRequest(scene, active)) + timerIdx;
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     /** The query that follows the setused path for saving the colour ranges of a device; the device always stays in use (used=true). */
@@ -635,7 +637,7 @@ public class Domoticz {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SET_COLOR_RANGES)
                 + colorRangesQuery(idx, name, description, colorJson);
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     public void getNotifications(int idx, NotificationReceiver notificationReceiver) {
@@ -661,7 +663,7 @@ public class Domoticz {
         url += "&seccode=" + (seccode == null ? "" : encodeQueryValue(seccode));
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -676,7 +678,7 @@ public class Domoticz {
         url += "&vvalue=" + newValue;
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -691,7 +693,7 @@ public class Domoticz {
         url += UsefulBits.isEmpty(password) ? "&passcode=" : "&passcode=" + encodeQueryValue(password);
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -706,7 +708,7 @@ public class Domoticz {
         url += UsefulBits.isEmpty(password) ? "&passcode=" : "&passcode=" + encodeQueryValue(password);
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -719,7 +721,7 @@ public class Domoticz {
         String url = mDomoticzUrls.constructSetUrl(jsonUrl, idx, jsonAction, value);
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     public void setAction(int idx,
@@ -731,7 +733,7 @@ public class Domoticz {
         String url = mDomoticzUrls.constructSetUrl(jsonUrl, idx, jsonAction, value);
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser, url, true);
+        CommandRequest(parser, url);
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -754,8 +756,7 @@ public class Domoticz {
             url += "&passcode=" + encodeQueryValue(password);
         }
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser,
-                url, true);
+        CommandRequest(parser, url);
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -773,8 +774,7 @@ public class Domoticz {
             url += "&passcode=" + encodeQueryValue(password);
         }
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser,
-                url, true);
+        CommandRequest(parser, url);
     }
 
     @SuppressWarnings("SpellCheckingInspection")
@@ -791,8 +791,7 @@ public class Domoticz {
         }
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         setCommandParser parser = new setCommandParser(receiver);
-        GetRequest(parser,
-                url, true);
+        CommandRequest(parser, url);
     }
 
     public void setDeviceUsed(int id,
@@ -811,8 +810,7 @@ public class Domoticz {
         url += "&used=true";
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
-        GetRequest(parser,
-                url, true);
+        CommandRequest(parser, url);
     }
 
     public void getStatus(int idx, StatusReceiver receiver) {
@@ -1032,9 +1030,24 @@ public class Domoticz {
         GetResultRequest(parser, url, true);
     }
 
+    /**
+     * A GET that changes something on the server: it is only sent again (basic auth, or after a login) when the server
+     * refused to authenticate it, see [RequestRules.mayResend].
+     */
+    private void CommandRequest(@Nullable final JSONParserInterface parser, final String url) {
+        GetRequest(parser, url, true, true);
+    }
+
     private void GetRequest(@Nullable final JSONParserInterface parser,
                             final String url,
                             boolean retry) {
+        GetRequest(parser, url, retry, false);
+    }
+
+    private void GetRequest(@Nullable final JSONParserInterface parser,
+                            final String url,
+                            boolean retry,
+                            final boolean setCommand) {
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1058,6 +1071,11 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
+                if (!RequestRules.mayResend(setCommand, error)) {
+                    if (parser != null)
+                        parser.onError(error);
+                    return;
+                }
                 //retry after login
                 checkLogin(new LoginReceiver() {
                     @Override
@@ -1066,7 +1084,8 @@ public class Domoticz {
                                 getUserCredentials(Authentication.USERNAME),
                                 getUserCredentials(Authentication.PASSWORD),
                                 BasicAuthDetected,
-                                queue);
+                                queue,
+                                setCommand);
                     }
 
                     @Override
@@ -1082,7 +1101,7 @@ public class Domoticz {
                 url, mSessionUtil,
                 getUserCredentials(Authentication.USERNAME),
                 getUserCredentials(Authentication.PASSWORD),
-                BasicAuthDetected, queue);
+                BasicAuthDetected, queue, setCommand);
     }
 
     /**

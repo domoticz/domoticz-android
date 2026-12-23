@@ -17,7 +17,6 @@ import com.android.volley.VolleyError;
 import com.android.volley.toolbox.JsonObjectRequest;
 import com.android.volley.toolbox.StringRequest;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.Collections;
@@ -25,7 +24,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import nl.hnogames.domoticzapi.Domoticz;
-import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.VolleyErrorListener;
 
 public class RequestUtil {
@@ -38,6 +36,20 @@ public class RequestUtil {
                                           final String password,
                                           final boolean useBasicAuth,
                                           final RequestQueue queue) {
+        makeJsonGetRequest(listener, url, sessionUtil, username, password, useBasicAuth, queue, false);
+    }
+
+    /**
+     * @param setCommand the request changes something on the server: it is only sent again after an authentication failure
+     */
+    public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
+                                          final String url,
+                                          final SessionUtil sessionUtil,
+                                          final String username,
+                                          final String password,
+                                          final boolean useBasicAuth,
+                                          final RequestQueue queue,
+                                          final boolean setCommand) {
 
         JsonObjectRequest jsonObjReq =
                 new JsonObjectRequest(Request.Method.GET,
@@ -47,7 +59,7 @@ public class RequestUtil {
                     if (listener != null)
                         listener.onDone(response);
                 }, volleyError -> {
-                    if (useBasicAuth) {
+                    if (useBasicAuth || !RequestRules.mayResend(setCommand, volleyError)) {
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
@@ -59,7 +71,8 @@ public class RequestUtil {
                                 username,
                                 password,
                                 true,
-                                queue);
+                                queue,
+                                setCommand);
                     }
                 }) {
 
@@ -159,21 +172,9 @@ public class RequestUtil {
                         jsonObject -> {
                             if (useBasicAuth)
                                 Domoticz.BasicAuthDetected = useBasicAuth;
-                            String jsonString;
-
-                            try {
-                                JSONObject response = new JSONObject(jsonObject);
-                                jsonString = response.getString(DomoticzValues.Json.Field.STATUS);
-                                if (jsonString.equals(DomoticzValues.Json.Field.ERROR)) {
-                                    jsonErrorHandling(response, null, listener);
-                                } else {
-                                    if (listener != null)
-                                        listener.onDone(response);
-                                }
-                            } catch (JSONException ignored) {
-                            }
-                            if (listener != null)
-                                listener.onDone(null);
+                            Exception error = RequestRules.deliverReply(jsonObject, listener);
+                            if (error != null && error.getMessage() != null)
+                                Log.e(TAG, error.getMessage());
                         }, volleyError -> {
                     if (useBasicAuth) {
                         errorHandling(volleyError);
@@ -251,38 +252,6 @@ public class RequestUtil {
         if (volleyError.getMessage() != null) Log.e(TAG, volleyError.getMessage());
     }
 
-    /**
-     * Handle json errors (functional errors)
-     *
-     * @param response Json result of the call
-     * @param e        Exception that occurred during parsing
-     * @param listener Parser interface
-     */
-    private static void jsonErrorHandling(JSONObject response, Exception e, VolleyErrorListener listener) {
-        if (response == null)
-            return;
-
-        String message = "";
-        if (response.has(DomoticzValues.Json.Field.MESSAGE)) {
-            try {
-                message = response.getString(DomoticzValues.Json.Field.MESSAGE);
-            } catch (JSONException e1) {
-                e1.printStackTrace();
-            }
-        }
-
-        Exception exNew;
-        if (e != null && !UsefulBits.isEmpty(e.getMessage())) {
-            exNew = new Exception("Failed: " + message + " - " + e.getMessage());
-        } else {
-            exNew = new Exception("Failed: " + message);
-        }
-
-        if (exNew.getMessage() != null)
-            Log.e(TAG, exNew.getMessage());
-        if (listener != null)
-            listener.onError(exNew);
-    }
 
     private static <T> void addToRequestQueue(Request<T> req, RequestQueue queue) {
         req.setTag(TAG);
