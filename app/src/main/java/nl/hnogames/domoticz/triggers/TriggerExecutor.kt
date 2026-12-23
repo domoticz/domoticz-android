@@ -135,6 +135,7 @@ object TriggerExecutor {
     /**
      * Like [run], but the caller's [planner] decides what to send from the fetched device. [onDone] gets the outcome and,
      * for a server refusal, the reason the server gave (null otherwise). Called exactly once, on the main thread.
+     * [onNoDevice] is called just before [onDone] when the lookup found no such device.
      */
     @JvmStatic
     fun runPlanned(
@@ -144,6 +145,7 @@ object TriggerExecutor {
         target: TriggerTarget,
         timeoutMs: Long,
         planner: (DevicesInfo) -> PlannedStep,
+        onNoDevice: () -> Unit = {},
         onDone: (TriggerOutcome, String?) -> Unit,
     ) {
         val app = context.applicationContext
@@ -160,7 +162,7 @@ object TriggerExecutor {
         timeout = Runnable { done(TriggerOutcome.FAILED) }
         main.post {
             try {
-                start(app, main, kind, target, timeoutMs, planner, ::done, once, timeout)
+                start(app, main, kind, target, timeoutMs, planner, onNoDevice, ::done, once, timeout)
             } catch (e: Exception) {
                 Log.e(TAG, "$kind trigger for idx ${target.idx} failed to start", e)
                 done(TriggerOutcome.FAILED)
@@ -180,7 +182,8 @@ object TriggerExecutor {
 
     private fun start(
         app: Context, main: Handler, kind: TriggerKind, target: TriggerTarget,
-        timeoutMs: Long, planner: (DevicesInfo) -> PlannedStep, done: (TriggerOutcome, String?) -> Unit,
+        timeoutMs: Long, planner: (DevicesInfo) -> PlannedStep, onNoDevice: () -> Unit,
+        done: (TriggerOutcome, String?) -> Unit,
         once: AtomicBoolean, timeout: Runnable,
     ) {
         val util = ServerUtil(app)
@@ -200,7 +203,7 @@ object TriggerExecutor {
                 Log.w(TAG, "$kind trigger for idx ${target.idx}: planning failed: ${e.javaClass.simpleName}")
                 throw e
             }
-        }, send = { step -> sendStep(domoticz, kind, target, step, done) }, done = done)
+        }, send = { step -> sendStep(domoticz, kind, target, step, done) }, done = done, onNoDevice = onNoDevice)
         domoticz.getDevice(object : DevicesReceiver {
             override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) {}
 
@@ -208,6 +211,8 @@ object TriggerExecutor {
 
             override fun onError(error: Exception?) {
                 Log.w(TAG, "$kind trigger for idx ${target.idx}: device lookup failed: ${error?.javaClass?.simpleName}")
+                // a reply without a result: the server has no device with this idx
+                if (!once.get() && error != null && Domoticz.isMissingResult(error)) onNoDevice()
                 done(TriggerOutcome.FAILED, null)
             }
         }, target.idx, target.isSceneOrGroup)
@@ -246,10 +251,12 @@ internal class PlannedRun(
     private val planner: (DevicesInfo) -> TriggerExecutor.PlannedStep,
     private val send: (TriggerExecutor.PlannedStep.Send) -> Unit,
     private val done: (TriggerOutcome, String?) -> Unit,
+    private val onNoDevice: () -> Unit = {},
 ) {
     fun onDevice(device: DevicesInfo?) {
         if (isDone()) return
         if (device == null) {
+            onNoDevice()
             done(TriggerOutcome.FAILED, null)
             return
         }

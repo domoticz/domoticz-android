@@ -1481,4 +1481,14 @@
     <string name="speech_undo_changed">The device changed since; nothing was undone</string>
     <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->
     <string name="trigger_voice_help_builtin_value">Set a dimmer or thermostat, for example “%1$s”.</string>
+    <string name="routine_channel">Routines</string>
+    <string name="routine_progress_channel">Routine in progress</string>
+    <string name="routine_running">Running a routine</string>
+    <string name="routine_succeeded">Routine done</string>
+    <string name="routine_failed">Not all actions of this routine succeeded</string>
+    <string name="routine_interrupted">The routine was interrupted and was not run again. Check your devices.</string>
+    <string name="routine_checks_unreadable">The routine did not run: a condition could not be checked</string>
+    <string name="routine_not_started">The routine could not be started</string>
+    <string name="routine_unknown_title">A trigger did not run</string>
+    <string name="routine_unknown_text">The stored routines cannot be read, so the trigger’s own action was not run</string>
 </resources>

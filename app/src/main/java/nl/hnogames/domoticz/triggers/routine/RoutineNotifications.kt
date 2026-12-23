@@ -1,0 +1,97 @@
+package nl.hnogames.domoticz.triggers.routine
+
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.work.ForegroundInfo
+import nl.hnogames.domoticz.MainActivity
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.utils.SharedPrefUtil
+
+/** The routine notifications, on their own channel. */
+object RoutineNotifications {
+    private const val TAG = "RoutineNotifications"
+    private const val CHANNEL = "routines"
+    private const val PROGRESS_CHANNEL = "routines_progress"
+    private const val FOREGROUND_ID = 7301
+    private const val UNKNOWN_ID = 7302
+
+    /** A success is only told for the kinds that have a notification setting, and then follows it. */
+    fun show(context: Context, notice: RoutineNotice) {
+        val name = notice.routine.name
+        val text = when (notice) {
+            is RoutineNotice.Succeeded -> {
+                if (!successWanted(context, notice.kind)) return
+                context.getString(R.string.routine_succeeded)
+            }
+            is RoutineNotice.Failed -> context.getString(R.string.routine_failed)
+            is RoutineNotice.Interrupted -> context.getString(R.string.routine_interrupted)
+            is RoutineNotice.ChecksUnreadable -> context.getString(R.string.routine_checks_unreadable)
+            is RoutineNotice.NotStarted -> context.getString(R.string.routine_not_started)
+        }
+        post(context, notice.routine.id.hashCode(), name, text)
+    }
+
+    fun unknown(context: Context) = post(
+        context, UNKNOWN_ID, context.getString(R.string.routine_unknown_title),
+        context.getString(R.string.routine_unknown_text),
+    )
+
+    fun foreground(context: Context): ForegroundInfo {
+        channel(context, PROGRESS_CHANNEL, R.string.routine_progress_channel, NotificationManagerCompat.IMPORTANCE_LOW)
+        return ForegroundInfo(
+            FOREGROUND_ID,
+            build(context, PROGRESS_CHANNEL, context.getString(R.string.app_name_domoticz), context.getString(R.string.routine_running)),
+        )
+    }
+
+    private fun successWanted(context: Context, kind: TriggerKind): Boolean {
+        val prefs = SharedPrefUtil(context)
+        return when (kind) {
+            TriggerKind.WIFI -> prefs.isWifiNotificationsEnabled
+            TriggerKind.BLUETOOTH -> prefs.isBluetoothNotificationsEnabled
+            TriggerKind.BEACON -> prefs.isBeaconNotificationsEnabled
+            TriggerKind.GEOFENCE -> prefs.isGeofenceNotificationsEnabled
+            TriggerKind.NFC, TriggerKind.QR, TriggerKind.SPEECH -> false
+        }
+    }
+
+    private fun channel(context: Context, id: String, name: Int, importance: Int) {
+        NotificationManagerCompat.from(context).createNotificationChannel(
+            NotificationChannelCompat.Builder(id, importance).setName(context.getString(name)).build()
+        )
+    }
+
+    private fun build(context: Context, channel: String, title: String, text: String): Notification {
+        val open = PendingIntent.getActivity(
+            context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.domoticz_white)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun post(context: Context, id: Int, title: String, text: String) {
+        try {
+            val manager = NotificationManagerCompat.from(context)
+            if (!manager.areNotificationsEnabled()) return
+            channel(context, CHANNEL, R.string.routine_channel, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+            manager.notify(id, build(context, CHANNEL, title, text))
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not notify: ${e.javaClass.simpleName}")
+        }
+    }
+}

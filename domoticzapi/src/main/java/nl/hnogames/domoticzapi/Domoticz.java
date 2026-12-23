@@ -1089,7 +1089,7 @@ public class Domoticz {
      * Whether [error] is the JSON error for a reply without a "result" member (Domoticz leaves it out when a
      * request matches nothing).
      */
-    static boolean isMissingResult(Exception error) {
+    public static boolean isMissingResult(Exception error) {
         return error instanceof JSONException
                 && String.valueOf(error.getMessage()).startsWith("No value for " + DomoticzValues.Json.Field.RESULT);
     }

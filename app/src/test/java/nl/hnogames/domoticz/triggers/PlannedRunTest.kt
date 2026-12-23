@@ -62,4 +62,18 @@ class PlannedRunTest {
         assertEquals(listOf(step), sent)
         assertEquals(0, finished.size)
     }
+
+    @Test
+    fun nullDevice_reportsNoDeviceBeforeItEnds() {
+        val calls = mutableListOf<String>()
+        PlannedRun({ false }, { PlannedStep.NoOp }, {}, { _, _ -> calls += "done" }, { calls += "missing" }).onDevice(null)
+        assertEquals(listOf("missing", "done"), calls)
+    }
+
+    @Test
+    fun nullDevice_afterTheDeadline_reportsNothing() {
+        var missing = false
+        PlannedRun({ true }, { PlannedStep.NoOp }, {}, { _, _ -> }, { missing = true }).onDevice(null)
+        assertEquals(false, missing)
+    }
 }
