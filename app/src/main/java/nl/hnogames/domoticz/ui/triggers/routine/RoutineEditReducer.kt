@@ -1,0 +1,135 @@
+package nl.hnogames.domoticz.ui.triggers.routine
+
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineAction
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.ui.triggers.RoutineConversion
+
+sealed class RoutineEdit {
+    data class Rename(val name: String) : RoutineEdit()
+    data class SetServer(val id: String?, val name: String?) : RoutineEdit()
+    data class AddSource(val kind: TriggerKind, val source: String) : RoutineEdit()
+    data class SetEvents(val key: Int, val events: Set<TriggerEvent>) : RoutineEdit()
+    data class RemoveSource(val key: Int) : RoutineEdit()
+    data class AddCheck(val check: RoutineCheck) : RoutineEdit()
+    data class ReplaceCheck(val key: Int, val check: RoutineCheck) : RoutineEdit()
+    data class RemoveCheck(val key: Int) : RoutineEdit()
+    data class AddAction(val idx: Int, val name: String, val isSceneOrGroup: Boolean) : RoutineEdit()
+    data class ReplaceTarget(val key: Int, val idx: Int, val name: String, val isSceneOrGroup: Boolean) : RoutineEdit()
+    data class SetCommand(val key: Int, val command: RoutineCommand) : RoutineEdit()
+    data class SetValue(val key: Int, val value: Double?) : RoutineEdit()
+    data class SetSelectorLevel(val key: Int, val level: Int, val name: String) : RoutineEdit()
+    data class RemoveAction(val key: Int) : RoutineEdit()
+
+    /** [by] places later in the list, earlier when negative; it stops at the ends. */
+    data class MoveAction(val key: Int, val by: Int) : RoutineEdit()
+    object UndoRemove : RoutineEdit()
+}
+
+/** Pure: the draft after one edit. An edit that is not possible leaves the draft as it is. */
+object RoutineEditReducer {
+    fun reduce(d: RoutineDraft, edit: RoutineEdit): RoutineDraft = when (edit) {
+        is RoutineEdit.Rename -> d.copy(name = edit.name)
+        // an idx means another device on another server
+        is RoutineEdit.SetServer ->
+            if (d.actions.isEmpty()) d.copy(serverId = edit.id, serverName = edit.name) else d
+        is RoutineEdit.AddSource ->
+            if (d.sources.any { it.kind == edit.kind && it.source == edit.source }) d
+            else d.copy(
+                sources = d.sources + SourceRow(d.nextKey, edit.kind, edit.source, RoutineDefaults.events(edit.kind)),
+                nextKey = d.nextKey + 1,
+                removed = d.removed.takeUnless {
+                    it is RemovedRow.Source && it.row.kind == edit.kind && it.row.source == edit.source
+                },
+            )
+        is RoutineEdit.SetEvents -> d.copy(sources = d.sources.map { row ->
+            if (row.key != edit.key) row
+            else row.copy(events = RoutineConversion.events(row.kind).filter { it in edit.events }
+                .map { event -> row.events.firstOrNull { it.event == event } ?: EventRow(event) })
+        })
+        is RoutineEdit.RemoveSource -> d.sources.indexOfFirst { it.key == edit.key }.let { at ->
+            if (at < 0) d else d.copy(sources = d.sources - d.sources[at], removed = RemovedRow.Source(at, d.sources[at]))
+        }
+        is RoutineEdit.AddCheck -> addCheck(d, edit.check)
+        is RoutineEdit.ReplaceCheck ->
+            d.copy(checks = d.checks.map { if (it.key == edit.key) it.copy(check = edit.check) else it })
+        is RoutineEdit.RemoveCheck -> d.checks.indexOfFirst { it.key == edit.key }.let { at ->
+            if (at < 0) d else d.copy(checks = d.checks - d.checks[at], removed = RemovedRow.Check(at, d.checks[at]))
+        }
+        is RoutineEdit.AddAction ->
+            if (d.actions.size >= Routine.MAX_ACTIONS) d
+            else d.copy(
+                actions = d.actions + ActionRow(
+                    d.nextKey, RoutineAction(edit.idx, edit.name, edit.isSceneOrGroup, RoutineDefaults.COMMAND),
+                ),
+                nextKey = d.nextKey + 1,
+            )
+        is RoutineEdit.ReplaceTarget -> action(d, edit.key) {
+            // another target may not take the command; the same one was only renamed
+            if (it.idx == edit.idx && it.isSceneOrGroup == edit.isSceneOrGroup) it.copy(name = edit.name)
+            else RoutineAction(edit.idx, edit.name, edit.isSceneOrGroup, RoutineDefaults.COMMAND, extra = it.extra)
+        }
+        is RoutineEdit.SetCommand -> action(d, edit.key) {
+            // follow-trigger and colour are kept when stored, never newly chosen
+            if (edit.command == it.command || edit.command == RoutineCommand.FOLLOW_TRIGGER ||
+                edit.command == RoutineCommand.COLOR
+            ) it
+            else it.copy(command = edit.command, value = null, color = null, levelName = null)
+        }
+        is RoutineEdit.SetValue -> action(d, edit.key) {
+            if (it.command != RoutineCommand.LEVEL && it.command != RoutineCommand.SETPOINT) it
+            else it.copy(value = edit.value?.takeIf { v -> !v.isNaN() && !v.isInfinite() })
+        }
+        is RoutineEdit.SetSelectorLevel -> action(d, edit.key) {
+            if (it.command != RoutineCommand.SELECTOR_LEVEL) it
+            else it.copy(value = edit.level.toDouble(), levelName = edit.name)
+        }
+        is RoutineEdit.RemoveAction -> d.actions.indexOfFirst { it.key == edit.key }.let { at ->
+            if (at < 0) d else d.copy(actions = d.actions - d.actions[at], removed = RemovedRow.Action(at, d.actions[at]))
+        }
+        is RoutineEdit.MoveAction -> move(d, edit.key, edit.by)
+        RoutineEdit.UndoRemove -> undo(d)
+    }
+
+    private fun action(d: RoutineDraft, key: Int, change: (RoutineAction) -> RoutineAction) =
+        d.copy(actions = d.actions.map { if (it.key == key) it.copy(action = change(it.action)) else it })
+
+    /** At most one time window and one weekday check can be added; more that are stored stay. */
+    private fun addCheck(d: RoutineDraft, check: RoutineCheck): RoutineDraft {
+        val single = check is RoutineCheck.TimeWindow || check is RoutineCheck.Weekdays
+        if (single && d.checks.any { it.check.javaClass == check.javaClass }) return d
+        val removed = d.removed
+        return d.copy(
+            checks = d.checks + CheckRow(d.nextKey, check),
+            nextKey = d.nextKey + 1,
+            // putting the removed one back would give two
+            removed = removed.takeUnless {
+                single && it is RemovedRow.Check && it.row.check.javaClass == check.javaClass
+            },
+        )
+    }
+
+    private fun move(d: RoutineDraft, key: Int, by: Int): RoutineDraft {
+        val from = d.actions.indexOfFirst { it.key == key }
+        if (from < 0) return d
+        val to = (from + by).coerceIn(0, d.actions.lastIndex)
+        if (to == from) return d
+        val actions = d.actions.toMutableList()
+        actions.add(to, actions.removeAt(from))
+        return d.copy(actions = actions)
+    }
+
+    private fun <T> List<T>.with(at: Int, row: T): List<T> = toMutableList().apply { add(at.coerceIn(0, size), row) }
+
+    private fun undo(d: RoutineDraft): RoutineDraft = when (val r = d.removed) {
+        null -> d
+        is RemovedRow.Source -> d.copy(sources = d.sources.with(r.index, r.row), removed = null)
+        is RemovedRow.Check -> d.copy(checks = d.checks.with(r.index, r.row), removed = null)
+        is RemovedRow.Action ->
+            if (d.actions.size >= Routine.MAX_ACTIONS) d
+            else d.copy(actions = d.actions.with(r.index, r.row), removed = null)
+    }
+}

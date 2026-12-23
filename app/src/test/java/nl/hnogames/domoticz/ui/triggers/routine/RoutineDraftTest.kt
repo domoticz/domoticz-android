@@ -1,0 +1,102 @@
+package nl.hnogames.domoticz.ui.triggers.routine
+
+import com.google.gson.JsonObject
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
+import nl.hnogames.domoticz.triggers.routine.RoutineSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+
+class RoutineDraftTest {
+    private fun extra(value: String) = JsonObject().apply { addProperty("later", value) }
+
+    private fun RoutineDraft.edit(vararg edits: RoutineEdit) = edits.fold(this, RoutineEditReducer::reduce)
+
+    private fun full(): RoutineDraft {
+        val r = RoutineFixtures.routine("r1", "tag-a", "tag-b")
+        return RoutineDraft.of(
+            r.copy(
+                triggers = r.triggers.map { it.copy(extra = extra("t")) },
+                checks = listOf(
+                    RoutineCheck.TimeWindow(60, 120, extra("c")), RoutineCheck.Weekdays(setOf(1, 7)),
+                    RoutineCheck.Night(-10, 10), RoutineCheck.SensorRange(3, "Hall", "Temp", null, 20.5),
+                ),
+                actions = listOf(r.actions[0].copy(value = 21.5, command = RoutineCommand.SETPOINT, extra = extra("a"))),
+                extra = extra("r"), serverExtra = extra("s"),
+            )
+        )
+    }
+
+    @Test
+    fun draftsSurviveTheRoundTrip() {
+        val empty = RoutineDraft.new(null, null, "n1")
+        val incomplete = empty.edit(
+            RoutineEdit.AddSource(TriggerKind.WIFI, "home"),
+            RoutineEdit.SetEvents(1, emptySet()),
+            RoutineEdit.AddCheck(RoutineCheck.Weekdays(emptySet())),
+            RoutineEdit.AddCheck(RoutineCheck.TimeWindow(5, 5)),
+            RoutineEdit.AddCheck(RoutineCheck.SensorRange(3, "Hall", "Temp", null, null, extra = extra("min"))),
+            RoutineEdit.AddAction(5, "Lamp", false),
+            RoutineEdit.SetCommand(5, RoutineCommand.LEVEL),
+        )
+        val removed = full().edit(RoutineEdit.RemoveSource(1))
+        val drafts = listOf(
+            empty, incomplete, full(), removed, full().edit(RoutineEdit.RemoveCheck(3)), full().edit(RoutineEdit.RemoveAction(7)),
+        )
+        for (draft in drafts) assertEquals(draft, RoutineDraftJson.read(RoutineDraftJson.write(draft)))
+        assertNull(RoutineDraftJson.read("{}"))
+        assertNull(RoutineDraftJson.read(null))
+    }
+
+    @Test
+    fun dirty_isADifferenceFromTheBaseline() {
+        val new = RoutineDraft.new("s1", "Home")
+        assertFalse(new.isDirty)
+        assertTrue(new.edit(RoutineEdit.Rename("x")).isDirty)
+        val stored = full()
+        assertFalse(stored.isDirty)
+        assertTrue(stored.edit(RoutineEdit.Rename("x")).isDirty)
+        assertFalse(stored.edit(RoutineEdit.Rename("x"), RoutineEdit.Rename(stored.name)).isDirty)
+        assertFalse(stored.edit(RoutineEdit.RemoveSource(1), RoutineEdit.UndoRemove).isDirty)
+    }
+
+    @Test
+    fun claimDiff_namesWhatASaveTakesAndGivesUp() {
+        val draft = full().edit(RoutineEdit.RemoveSource(1), RoutineEdit.AddSource(TriggerKind.QR, "code"))
+        assertEquals(
+            RoutineClaimDiff(listOf(RoutineSource("QR", "code")), listOf(RoutineSource("NFC", "tag-a"))),
+            RoutineClaimDiff.of(draft),
+        )
+        assertEquals(RoutineClaimDiff(emptyList(), emptyList()), RoutineClaimDiff.of(full()))
+    }
+
+    @Test
+    fun anEmptyName_becomesTheNameOfTheFirstTrigger() {
+        assertEquals("tag-a!", RoutineDefaults.name(full().copy(name = "  ")) { it.source + "!" })
+        assertEquals("Evening", RoutineDefaults.name(full()) { null })
+        assertEquals("", RoutineDefaults.name(RoutineDraft.new(null, null)) { "x" })
+    }
+
+    @Test
+    fun texts_areBuiltFromTheInjectedStrings() {
+        val texts = RoutineEditorTexts(
+            RoutineEditorTexts.Strings(
+                "%1\$s-%2\$s", "%s, next day", "%1\$s: %2\$s", "%s%%", "%s\u00b0", "on", "off", "toggle", "follow", "colour", "?",
+            ),
+            Locale.US,
+        )
+        assertEquals("22:00-06:00, next day", texts.window(RoutineDefaults.window()))
+        assertEquals("01:05-02:00", texts.window(RoutineCheck.TimeWindow(65, 120)))
+        val lamp = RoutineFixtures.routine().actions[0].copy(name = "Lamp B")
+        assertEquals("Lamp B: 30%", texts.action(lamp.copy(command = RoutineCommand.LEVEL, value = 30.0)))
+        assertEquals("Lamp B: 21.5\u00b0", texts.action(lamp.copy(command = RoutineCommand.SETPOINT, value = 21.5)))
+        assertEquals("Lamp B: ?", texts.action(lamp.copy(command = RoutineCommand.LEVEL)))
+        assertEquals("Lamp B: on", texts.action(lamp))
+    }
+}

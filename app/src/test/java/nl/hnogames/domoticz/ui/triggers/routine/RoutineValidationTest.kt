@@ -1,0 +1,66 @@
+package nl.hnogames.domoticz.ui.triggers.routine
+
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineAction
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineIssue.Problem
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class RoutineValidationTest {
+    private val valid = RoutineDraft.of(RoutineFixtures.routine())
+
+    private fun problems(d: RoutineDraft, range: ClosedRange<Double>? = null) =
+        RoutineValidation.check(d) { range }.map { it.problem }
+
+    private fun with(command: RoutineCommand, value: Double? = null, levelName: String? = null) = valid.copy(
+        actions = listOf(ActionRow(2, RoutineAction(5, "Lamp", false, command, value, levelName = levelName))),
+    )
+
+    @Test
+    fun theDraftAsAWhole() {
+        assertEquals(emptyList<Problem>(), problems(valid))
+        assertEquals(listOf(Problem.NO_SERVER, Problem.NO_SOURCE, Problem.NO_ACTION), problems(RoutineDraft.new(null, null)))
+        val source = valid.sources[0]
+        assertEquals(listOf(Problem.NO_EVENT), problems(valid.copy(sources = listOf(source.copy(events = emptyList())))))
+        assertEquals(listOf(Problem.DUPLICATE_SOURCE), problems(valid.copy(sources = listOf(source, source.copy(key = 9)))))
+        val twice = source.copy(kind = TriggerKind.NFC, events = source.events + source.events)
+        assertEquals(listOf(Problem.DUPLICATE_SOURCE), problems(valid.copy(sources = listOf(twice))))
+        val many = valid.copy(actions = List(31) { valid.actions[0] })
+        assertEquals(listOf(Problem.TOO_MANY_ACTIONS), problems(many))
+    }
+
+    @Test
+    fun checksAndValues() {
+        fun check(c: RoutineCheck) = problems(valid.copy(checks = listOf(CheckRow(9, c))))
+        assertEquals(listOf(Problem.EMPTY_WINDOW), check(RoutineCheck.TimeWindow(5, 5)))
+        assertEquals(emptyList<Problem>(), check(RoutineCheck.TimeWindow(1320, 360)))
+        assertEquals(listOf(Problem.NO_WEEKDAY), check(RoutineCheck.Weekdays(emptySet())))
+
+        for (bad in listOf(null, -1.0, 101.0, 30.5, Double.NaN)) {
+            assertEquals(listOf(Problem.BAD_LEVEL), problems(with(RoutineCommand.LEVEL, bad)))
+        }
+        for (good in listOf(0.0, 100.0)) assertEquals(emptyList<Problem>(), problems(with(RoutineCommand.LEVEL, good)))
+
+        for (bad in listOf(null, Double.POSITIVE_INFINITY)) {
+            assertEquals(listOf(Problem.BAD_SETPOINT), problems(with(RoutineCommand.SETPOINT, bad)))
+        }
+        assertEquals(emptyList<Problem>(), problems(with(RoutineCommand.SETPOINT, 99.0)))
+        assertEquals(listOf(Problem.BAD_SETPOINT), problems(with(RoutineCommand.SETPOINT, 99.0), 5.0..30.0))
+
+        assertEquals(listOf(Problem.NO_SELECTOR_LEVEL), problems(with(RoutineCommand.SELECTOR_LEVEL, 10.0)))
+        assertEquals(emptyList<Problem>(), problems(with(RoutineCommand.SELECTOR_LEVEL, 10.0, "Low")))
+    }
+
+    @Test
+    fun aColourAction_blocksOnlyWhenChanged() {
+        val routine = RoutineFixtures.routine()
+        val colour = routine.actions[0].copy(command = RoutineCommand.COLOR, color = "{}")
+        val stored = RoutineDraft.of(routine.copy(actions = listOf(colour)))
+        assertEquals(emptyList<Problem>(), problems(stored))
+        val renamed = RoutineEditReducer.reduce(stored, RoutineEdit.ReplaceTarget(2, 5, "Other name", false))
+        assertEquals(listOf(Problem.READ_ONLY_COMMAND), problems(renamed))
+    }
+}

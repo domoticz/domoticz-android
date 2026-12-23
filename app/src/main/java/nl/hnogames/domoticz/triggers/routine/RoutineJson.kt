@@ -232,20 +232,20 @@ object RoutineJson {
             }
         })
         add("checks", arrayOf(r.checks, ::toJson))
-        add("actions", arrayOf(r.actions) { a ->
-            a.extra.deepCopy().apply {
-                addProperty("idx", a.idx)
-                addProperty("name", a.name)
-                addProperty("scene", a.isSceneOrGroup)
-                addProperty("command", a.command.name)
-                a.value?.let { add("value", number(it)) }
-                a.color?.let { addProperty("color", it) }
-                a.levelName?.let { addProperty("levelName", it) }
-            }
-        })
+        add("actions", arrayOf(r.actions, ::toJson))
     }
 
-    private fun toJson(c: RoutineCheck): JsonObject = c.extra.deepCopy().apply {
+    internal fun toJson(a: RoutineAction): JsonObject = a.extra.deepCopy().apply {
+        addProperty("idx", a.idx)
+        addProperty("name", a.name)
+        addProperty("scene", a.isSceneOrGroup)
+        addProperty("command", a.command.name)
+        a.value?.let { add("value", number(it)) }
+        a.color?.let { addProperty("color", it) }
+        a.levelName?.let { addProperty("levelName", it) }
+    }
+
+    internal fun toJson(c: RoutineCheck): JsonObject = c.extra.deepCopy().apply {
         when (c) {
             is RoutineCheck.TimeWindow -> {
                 addProperty("type", "time")
