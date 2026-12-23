@@ -185,9 +185,12 @@ class TriggerCommandPlanTest {
     }
 
     @Test
-    fun directional_scene_isAlwaysOn() {
-        for (e in TriggerEvent.values().filter { it != TriggerEvent.FIRE }) {
-            assertEquals(SwitchCommand(sc, DomoticzValues.Scene.Action.ON, 0), plan(TriggerKind.GEOFENCE, e, dev(sceneType = DomoticzValues.Scene.Type.SCENE), group = true))
+    fun directional_scene_isSwitchedOnForArrive_andLeftAloneForLeave() {
+        val scene = dev(sceneType = DomoticzValues.Scene.Type.SCENE)
+        for (k in toggleKinds) for (on in listOf(false, true)) {
+            val d = scene.copy(statusOn = on)
+            for (e in onEvents) assertEquals(SwitchCommand(sc, DomoticzValues.Scene.Action.ON, 0), plan(k, e, d, group = true))
+            for (e in offEvents) assertNull(plan(k, e, d, group = true))
         }
     }
 }

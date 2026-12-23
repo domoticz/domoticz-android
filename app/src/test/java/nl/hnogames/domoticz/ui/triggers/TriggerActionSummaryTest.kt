@@ -32,12 +32,14 @@ class TriggerActionSummaryTest {
     }
 
     @Test fun scenesActivate() {
-        for (k in TriggerKind.values()) assertEquals(TriggerActionSummary.Activate, of(k, null, sceneOrGroup = true, scene = true))
+        for (k in scan) assertEquals(TriggerActionSummary.Activate, of(k, null, sceneOrGroup = true, scene = true))
+        for (k in dir)
+            assertEquals(TriggerActionSummary.Directional(Step(Op.ON), Step(Op.NOTHING)), of(k, null, sceneOrGroup = true, scene = true))
     }
 
     @Test fun groupsFollowTheKind() {
         for (k in scan) assertEquals(TriggerActionSummary.Toggle(false), of(k, null, sceneOrGroup = true))
-        for (k in dir) assertEquals(TriggerActionSummary.Directional(Step(Op.ON), Step(Op.OFF)), of(k, null, sceneOrGroup = true))
+        for (k in dir) assertEquals(TriggerActionSummary.Directional(Step(Op.ON), Step(Op.GROUP_OFF)), of(k, null, sceneOrGroup = true))
     }
 
     @Test fun invertedDirectionalSwapsActions() {

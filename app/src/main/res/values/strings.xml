@@ -1314,6 +1314,8 @@
     <string name="trigger_step_off">turn %1$s off</string>
     <string name="trigger_step_set_level">set %1$s to %2$s</string>
     <string name="trigger_step_clear_level">set %1$s to level 0</string>
+    <string name="trigger_step_group_off">turn %1$s off (a scene stays as it is)</string>
+    <string name="trigger_step_nothing">do nothing</string>
     <!-- Triggers hub: add flow -->
     <string name="trigger_add">Add trigger</string>
     <string name="trigger_added">Added: %1$s</string>

@@ -182,12 +182,21 @@ class RoutineActionPlannerTest {
         for (kind in TriggerKind.values()) for (event in TriggerEvent.values()) for (case in cases) {
             val d = case.device
             val facts = TriggerDevice(d.switchTypeVal, d.statusBoolean, d.status, null, if (case.isScene) d.type else null)
-            val expected = TriggerCommandPlan.plan(kind, event, facts, case.isScene, null)!!
+            val expected = TriggerCommandPlan.plan(kind, event, facts, case.isScene, null)
+                ?.let { send(it.jsonUrl, it.jsonAction, it.jsonValue) } ?: RoutinePlan.Step(PlannedStep.NoOp)
             assertEquals(
                 "$kind $event ${d.switchTypeVal} ${d.type} ${d.status}",
-                send(expected.jsonUrl, expected.jsonAction, expected.jsonValue),
+                expected,
                 plan(action(RoutineCommand.FOLLOW_TRIGGER, scene = case.isScene), d, kind, event),
             )
+        }
+    }
+
+    @Test fun followTriggerLeavingSendsNothingToAScene() {
+        val follow = action(RoutineCommand.FOLLOW_TRIGGER, scene = true)
+        for (event in listOf(TriggerEvent.EXIT, TriggerEvent.DISCONNECT)) {
+            assertEquals(RoutinePlan.Step(PlannedStep.NoOp), plan(follow, scene("Scene", "On"), TriggerKind.GEOFENCE, event))
+            assertEquals(send(sc, DomoticzValues.Scene.Action.OFF, 0), plan(follow, scene("Group", "On"), TriggerKind.GEOFENCE, event))
         }
     }
 

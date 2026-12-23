@@ -119,5 +119,7 @@ object TriggerTexts {
         TriggerActionSummary.Op.OFF -> c.getString(R.string.trigger_step_off, device)
         TriggerActionSummary.Op.SET_LEVEL -> c.getString(R.string.trigger_step_set_level, device, s.level.orEmpty())
         TriggerActionSummary.Op.CLEAR_LEVEL -> c.getString(R.string.trigger_step_clear_level, device)
+        TriggerActionSummary.Op.GROUP_OFF -> c.getString(R.string.trigger_step_group_off, device)
+        TriggerActionSummary.Op.NOTHING -> c.getString(R.string.trigger_step_nothing)
     }
 }

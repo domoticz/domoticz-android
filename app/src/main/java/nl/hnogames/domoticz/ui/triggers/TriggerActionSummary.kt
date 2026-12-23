@@ -15,7 +15,7 @@ sealed class TriggerActionSummary {
     /** Push buttons send their own action whatever the trigger does. */
     data class Push(val on: Boolean) : TriggerActionSummary()
 
-    /** A scene can only be switched on. */
+    /** A scene can only be switched on: what a scan does to it. */
     object Activate : TriggerActionSummary()
 
     /** Directional kinds: [arrive] on enter or connect, [leave] on exit or disconnect. */
@@ -29,6 +29,12 @@ sealed class TriggerActionSummary {
 
         /** Sets level 0, and only while the device still shows the level this trigger set. */
         CLEAR_LEVEL,
+
+        /** Off for a group; a scene is left as it is. Used when it is not known to be a scene. */
+        GROUP_OFF,
+
+        /** Nothing is sent. */
+        NOTHING,
     }
 
     data class Step(val op: Op, val level: String? = null)
@@ -48,8 +54,8 @@ sealed class TriggerActionSummary {
             val directional = kind == TriggerKind.GEOFENCE || kind == TriggerKind.WIFI ||
                 kind == TriggerKind.BLUETOOTH || kind == TriggerKind.BEACON
             if (isSceneOrGroup) {
-                if (isScene) return Activate
-                return if (directional) Directional(Step(Op.ON), Step(Op.OFF)) else Toggle(false)
+                if (!directional) return if (isScene) Activate else Toggle(false)
+                return Directional(Step(Op.ON), Step(if (isScene) Op.NOTHING else Op.GROUP_OFF))
             }
             when (switchTypeVal) {
                 DomoticzValues.Device.Type.Value.PUSH_ON_BUTTON -> return Push(true)

@@ -37,7 +37,8 @@ data class TriggerDevice(
  * - [TriggerEvent.FIRE] toggles on the current state.
  * - Enter/connect sends on, exit/disconnect sends off. With a selector value: on selects the level, off sets
  *   level 0 and is sent only when the device still shows that level (otherwise something else took over).
- * - Scenes and groups: on for enter, off for exit; a scene (not a group) can only be switched on.
+ * - Scenes and groups: on for enter; a group is switched off for exit. A scene (not a group) can only be switched on,
+ *   so exit/disconnect sends nothing to it; a toggle always switches it on.
  * - Inverted device types: NFC, geofence, bluetooth, wifi and beacon invert blinds, percentage blinds and inverted
  *   door locks; QR and speech invert blinds, blind stop, percentage blinds and percentage blind stop (not door locks).
  *   Push buttons always send their own action.
@@ -88,7 +89,8 @@ object TriggerCommandPlan {
     }
 
     private fun directional(kind: TriggerKind, on: Boolean, device: TriggerDevice, isSceneOrGroup: Boolean, value: String?): SwitchCommand? {
-        if (isSceneOrGroup) return scene(on, device)
+        // a scene has no off, and sending on would activate it when leaving
+        if (isSceneOrGroup) return if (!on && device.sceneType == DomoticzValues.Scene.Type.SCENE) null else scene(on, device)
         val hasValue = !value.isNullOrEmpty()
         var action: Int
         var jsonValue = 0
