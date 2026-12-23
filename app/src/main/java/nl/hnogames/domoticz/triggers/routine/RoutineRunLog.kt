@@ -105,6 +105,8 @@ class RoutineRunLog(private val store: RoutineRunStore) {
             .toString()
     }
 
+    fun unqueue(routineId: String): Boolean = write(QUEUED + routineId) { "" }
+
     /**
      * [tell]s the user that the claims cannot be told, unless that was done a short while ago. Only remembered when [tell]
      * says it could be shown.

@@ -59,6 +59,21 @@ data class QueuePlan(val policy: ExistingWorkPolicy, val queued: QueuedRun) {
     }
 }
 
+/**
+ * Stores [queued] before [enqueue], so a process killed between the two cannot lose the event. Taken back when [enqueue]
+ * throws, as nothing was queued then.
+ */
+fun <T> queueThen(log: RoutineRunLog, routineId: String, queued: QueuedRun, enqueue: () -> T): T {
+    val before = log.queued(routineId)
+    log.queue(routineId, queued)
+    try {
+        return enqueue()
+    } catch (e: Exception) {
+        if (before != null) log.queue(routineId, before) else log.unqueue(routineId)
+        throw e
+    }
+}
+
 /** [enqueue]s every routine; one that fails is reported to [failed], as the claimed action of its source does not run. */
 fun <T> queueAll(routineIds: List<String>, enqueue: (String) -> T, failed: (String, Exception) -> Unit): List<T> =
     routineIds.mapNotNull { id ->

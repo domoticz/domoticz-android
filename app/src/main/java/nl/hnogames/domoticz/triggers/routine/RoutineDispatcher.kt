@@ -98,8 +98,8 @@ object RoutineDispatcher {
             )
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-        val result = WorkManager.getInstance(app).enqueueUniqueWork(WORK_PREFIX + request.routineId, plan.policy, work).result
-        log.queue(request.routineId, plan.queued)
-        result
+        queueThen(log, request.routineId, plan.queued) {
+            WorkManager.getInstance(app).enqueueUniqueWork(WORK_PREFIX + request.routineId, plan.policy, work).result
+        }
     }
 }

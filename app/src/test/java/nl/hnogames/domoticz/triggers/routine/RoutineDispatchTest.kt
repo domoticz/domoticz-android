@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,6 +126,25 @@ class RoutineDispatchTest {
         assertNull(log.queued("r1"))
         log.queue("r1", QueuedRun(RunDirection.LEAVE, 3, 42))
         assertEquals(QueuedRun(RunDirection.LEAVE, 3, 42), log.queued("r1"))
+    }
+
+    @Test
+    fun theRunIsStoredBeforeItIsEnqueued_andTakenBackWhenThatThrows() {
+        val map = HashMap<String, String>()
+        val log = RoutineRunLog(object : RoutineRunStore {
+            override fun get(key: String) = map[key]
+            override fun put(key: String, value: String): Boolean {
+                map[key] = value
+                return true
+            }
+        })
+        val first = QueuedRun(RunDirection.ARRIVE, 0, 1)
+        val second = QueuedRun(RunDirection.LEAVE, 1, 2)
+        assertThrows(IllegalStateException::class.java) { queueThen(log, "r1", first) { error("no") } }
+        assertNull(log.queued("r1"))
+        assertEquals(first, queueThen(log, "r1", first) { log.queued("r1") })
+        assertThrows(IllegalStateException::class.java) { queueThen(log, "r1", second) { error("no") } }
+        assertEquals(first, log.queued("r1"))
     }
 
     @Test
