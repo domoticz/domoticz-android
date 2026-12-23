@@ -119,15 +119,16 @@ class RoutineActionPlannerTest {
     @Test fun selectorLevelMustStillExist() {
         // FakeLabels: Off, Low, Mid, High
         val selector = device(18) { put("LevelNames", "Off|Low|Mid|High") }
-        assertEquals(send(sw, DIM, 30), plan(action(RoutineCommand.SELECTOR_LEVEL, 30.0), selector))
-        assertEquals(send(sw, DIM, 0), plan(action(RoutineCommand.SELECTOR_LEVEL, 0.0), selector))
-        for (v in listOf(40.0, 15.0)) {
-            assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(action(RoutineCommand.SELECTOR_LEVEL, v), selector))
-        }
+        fun level(value: Double?, name: String?) = action(RoutineCommand.SELECTOR_LEVEL, value, levelName = name)
+        assertEquals(send(sw, DIM, 30), plan(level(30.0, "High"), selector))
+        assertEquals(send(sw, DIM, 0), plan(level(0.0, "Off"), selector))
+        assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(level(30.0, "Away"), selector))
         val offHidden = device(18) { put("LevelNames", "Off|Low|Mid|High"); put("LevelOffHidden", true) }
-        assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(action(RoutineCommand.SELECTOR_LEVEL, 0.0), offHidden))
-        assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(RoutineCommand.SELECTOR_LEVEL), selector))
-        assertEquals(refused(RoutineRefusal.CHANGED), plan(action(RoutineCommand.SELECTOR_LEVEL, 10.0), device()))
+        assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(level(0.0, "Off"), offHidden))
+        // a number without the name of the level is not enough
+        assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(level(30.0, null), selector))
+        assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(level(null, "High"), selector))
+        assertEquals(refused(RoutineRefusal.CHANGED), plan(level(10.0, "Low"), device()))
     }
 
     @Test fun scenesOnlyOnAndGroupsOnOrOff() {

@@ -239,6 +239,15 @@ class RoutineChecksTest {
         assertTrue(sensorReasons(sensor(), reading(15.0, name = " ROOM ")).isEmpty())
     }
 
+    @Test fun namesThatFoldToNothingMustBeTheSameText() {
+        fun same(current: String?, stored: String?) = RoutineChecks.sameName(current, stored, Locale.ENGLISH)
+        assertFalse(same("\uD83C\uDF21", "\uD83D\uDEAA"))
+        assertFalse(same(null, ""))
+        assertFalse(same("\uD83C\uDF21", "Room"))
+        assertTrue(same(" \uD83C\uDF21 ", "\uD83C\uDF21"))
+        assertTrue(same("ROOM", " room "))
+    }
+
     @Test fun neededFacts() {
         val checks = listOf(window(8, 18), RoutineCheck.Night(), sensor(), sensor(min = 1.0), sensor().copy(field = "Humidity"))
         val needed = RoutineChecks.needed(checks, at("2027-01-01T12:00"), zone)

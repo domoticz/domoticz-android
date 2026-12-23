@@ -204,7 +204,8 @@ object RoutineJson {
         val fits = when (command) {
             RoutineCommand.ON, RoutineCommand.OFF, RoutineCommand.TOGGLE, RoutineCommand.FOLLOW_TRIGGER -> true
             RoutineCommand.LEVEL -> !scene.asBoolean && value != null && value % 1.0 == 0.0 && value in 0.0..100.0
-            RoutineCommand.SELECTOR_LEVEL -> !scene.asBoolean && value != null && value % 1.0 == 0.0 && value >= 0.0
+            RoutineCommand.SELECTOR_LEVEL ->
+                !scene.asBoolean && value != null && value % 1.0 == 0.0 && value >= 0.0 && levelName != null
             RoutineCommand.SETPOINT -> !scene.asBoolean && value != null
             RoutineCommand.COLOR -> !scene.asBoolean && !color.isNullOrEmpty()
         }

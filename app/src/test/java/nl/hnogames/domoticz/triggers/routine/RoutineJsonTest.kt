@@ -62,9 +62,11 @@ class RoutineJsonTest {
     }
 
     @Test
-    fun levelName_isOptional_butNotEmpty() {
+    fun aSelectorLevelNeedsItsName() {
         fun selector() = json().apply { first("actions").apply { addProperty("command", "SELECTOR_LEVEL"); addProperty("value", 10) } }
-        assertEquals(null, (entry(selector()) as RoutineEntry.Ready).routine.actions.single().levelName)
+        assertEquals(RoutineProblem.DAMAGED, problem(selector()))
+        val named = entry(selector().apply { first("actions").addProperty("levelName", "Low") }) as RoutineEntry.Ready
+        assertEquals("Low", named.routine.actions.single().levelName)
         assertEquals(RoutineProblem.DAMAGED, problem(selector().apply { first("actions").addProperty("levelName", "") }))
     }
 

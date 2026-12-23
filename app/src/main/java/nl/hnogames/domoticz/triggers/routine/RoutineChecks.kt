@@ -193,10 +193,20 @@ object RoutineChecks {
         return Night(null, afterMidnight = start > end && now.minute < end)
     }
 
+    /**
+     * Whether a stored name still names what the server calls [current]. [VoiceText.fold] leaves nothing of a blank or
+     * emoji-only name, so such a name has to be the same text.
+     */
+    internal fun sameName(current: String?, stored: String?, locale: Locale): Boolean {
+        val a = VoiceText.fold(current, locale)
+        val b = VoiceText.fold(stored, locale)
+        return if (a.isEmpty() || b.isEmpty()) current != null && current.trim() == stored?.trim() else a == b
+    }
+
     private fun sensor(check: RoutineCheck.SensorRange, at: Instant, reading: SensorReading?, locale: Locale): CheckReason? {
         if (reading == null) return CheckReason.NO_READING
         // an idx can be reused: judged before the value, which may belong to another sensor
-        if (VoiceText.fold(reading.name, locale) != VoiceText.fold(check.name, locale)) return CheckReason.CHANGED
+        if (!sameName(reading.name, check.name, locale)) return CheckReason.CHANGED
         val value = reading.value ?: return CheckReason.NO_READING
         val time = reading.at ?: return CheckReason.NO_READING
         return when {

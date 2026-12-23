@@ -12,7 +12,6 @@ import nl.hnogames.domoticz.speech.VoiceSendDecision
 import nl.hnogames.domoticz.speech.VoiceSendGuard
 import nl.hnogames.domoticz.speech.VoiceSetpointBounds
 import nl.hnogames.domoticz.speech.VoiceTargetKind
-import nl.hnogames.domoticz.speech.VoiceText
 import nl.hnogames.domoticz.speech.VoiceUnit
 import nl.hnogames.domoticz.speech.VoiceValue
 import nl.hnogames.domoticz.speech.VoiceValueProblem
@@ -97,10 +96,10 @@ object RoutineActionPlanner {
         if (device == null || device.idx != action.idx) return refused(RoutineRefusal.MISSING)
         val type = device.type
         val sceneOrGroup = type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP
-        // the lookup for a scene can come back with a plain device of the same idx
+        // a device and a scene number their idx apart
         if (sceneOrGroup != action.isSceneOrGroup) return refused(RoutineRefusal.CHANGED)
         VoiceSendGuard.refusal(device)?.let { return refused(refusalOf(it)) }
-        if (VoiceText.fold(device.name, locale) != VoiceText.fold(action.name, locale)) return refused(RoutineRefusal.CHANGED)
+        if (!RoutineChecks.sameName(device.name, action.name, locale)) return refused(RoutineRefusal.CHANGED)
 
         val command = action.command
         if (command == RoutineCommand.COLOR) return refused(RoutineRefusal.COLOR_NOT_YET)
@@ -199,11 +198,13 @@ object RoutineActionPlanner {
 
     /** The stored name wins over the number: the levels may have been reordered on the server. */
     private fun selectorLevel(action: RoutineAction, device: DevicesInfo, mapper: DeviceUiMapper): RoutinePlan {
-        val level = action.value?.takeIf { it.isFinite() } ?: return refused(RoutineRefusal.BAD_VALUE)
+        // a number alone would set another level after a reorder
+        val name = action.levelName
+        if (action.value?.isFinite() != true || name == null) return refused(RoutineRefusal.BAD_VALUE)
         val model = mapper.fromDevice(device)
         if (model.family != DeviceFamily.SELECTOR) return refused(RoutineRefusal.CHANGED)
         val option = model.controls.filterIsInstance<DeviceControl.Selector>().flatMap { it.options }
-            .firstOrNull { if (action.levelName == null) it.level.toDouble() == level else it.label == action.levelName }
+            .firstOrNull { it.label == name }
             ?: return refused(RoutineRefusal.NO_SUCH_LEVEL)
         return RoutinePlan.Step(
             PlannedStep.Send(DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Dimmer.Action.DIM_LEVEL, option.level)
