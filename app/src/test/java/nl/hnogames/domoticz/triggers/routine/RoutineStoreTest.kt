@@ -106,6 +106,16 @@ class RoutineStoreTest {
     }
 
     @Test
+    fun aBlockedRoutineWithoutTriggers_keepsItsClaim() {
+        assertEquals(RoutineWrite.OK, store.save(routine("r1", "tag-a")))
+        val claims = prefs.map.getValue(RoutineStore.CLAIMS_KEY)
+        prefs.map[RoutineStore.KEY] = file("""{"schema":1,"id":"r1","when":[]}""")
+        prefs.map[RoutineStore.CLAIMS_KEY] = claims
+        assertEquals(RoutineWrite.OK, store.save(routine("r2", "tag-b")))
+        assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
+    }
+
+    @Test
     fun damagedClaims_countEverySourceOfAReadableRoutine() {
         store.save(routine("r1", "tag-a"))
         prefs.map[claimsKey] = "{broken"

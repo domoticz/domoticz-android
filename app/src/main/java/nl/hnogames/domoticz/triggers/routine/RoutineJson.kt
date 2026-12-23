@@ -123,7 +123,7 @@ object RoutineJson {
         val obj = if (element.isJsonObject) element.asJsonObject else null
         val triggers = obj?.get("when")?.takeIf { it.isJsonArray }?.asJsonArray
         val sources = triggers?.mapNotNull { sourceOf(it) }.orEmpty()
-        val complete = readSources && triggers != null && sources.size == triggers.size()
+        val complete = readSources && triggers != null && sources.isNotEmpty() && sources.size == triggers.size()
         return RoutineEntry.Blocked(
             element.toString(), problem, stringOrNull(obj?.get("id")), stringOrNull(obj?.get("name")), sources, complete
         )
