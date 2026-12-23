@@ -1,0 +1,210 @@
+package nl.hnogames.domoticz.triggers.routine
+
+import nl.hnogames.domoticz.speech.VoiceSetpointBounds
+import nl.hnogames.domoticz.triggers.TriggerCommandPlan
+import nl.hnogames.domoticz.triggers.TriggerDevice
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerExecutor.PlannedStep
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerOutcome
+import nl.hnogames.domoticz.triggers.run.MemberResult
+import nl.hnogames.domoticz.ui.device.DeviceFixtures
+import nl.hnogames.domoticz.ui.device.DeviceUiMapper
+import nl.hnogames.domoticz.ui.device.MapperConfig
+import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import nl.hnogames.domoticzapi.DomoticzValues
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.util.Locale
+
+class RoutineActionPlannerTest {
+    private val sw = DomoticzValues.Json.Url.Set.SWITCHES
+    private val sc = DomoticzValues.Json.Url.Set.SCENES
+    private val temp = DomoticzValues.Json.Url.Set.TEMP
+    private val ON = DomoticzValues.Device.Switch.Action.ON
+    private val OFF = DomoticzValues.Device.Switch.Action.OFF
+    private val DIM = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL
+
+    private val mapper = DeviceUiMapper(MapperConfig(tempSign = "C"), DeviceFixtures.FakeLabels)
+    private val bounds = VoiceSetpointBounds(10.0, 30.0)
+
+    private fun action(command: RoutineCommand, value: Double? = null, scene: Boolean = false, name: String = "Test", idx: Int = 1) =
+        RoutineAction(idx, name, scene, command, value)
+
+    private fun plan(
+        a: RoutineAction, d: DevicesInfo?, kind: TriggerKind = TriggerKind.NFC, event: TriggerEvent = TriggerEvent.FIRE,
+    ) = RoutineActionPlanner.plan(a, kind, event, d, mapper, bounds, Locale.ENGLISH)
+
+    private fun send(url: Int, act: Int, value: Int = 0, double: Double? = null) =
+        RoutinePlan.Step(PlannedStep.Send(url, act, value, double))
+
+    private fun refused(r: RoutineRefusal) = RoutinePlan.Refused(r)
+
+    private fun device(type: Int = 0, status: String? = "Off", extra: org.json.JSONObject.() -> Unit = {}) =
+        DeviceFixtures.device(switchTypeVal = type, status = status, extra = extra)
+
+    private fun scene(type: String = "Scene", status: String? = "Off", protected: Boolean = false) =
+        DeviceFixtures.device(type = type, subType = null, switchType = null, status = status) { put("Protected", protected) }
+
+    private fun thermostat(extra: org.json.JSONObject.() -> Unit = {}) =
+        DeviceFixtures.sensor(type = "Thermostat", subType = "SetPoint") {
+            put("Name", "Test")
+            put("SetPoint", "20.0")
+            extra()
+        }
+
+    @Test fun onAndOff() {
+        assertEquals(send(sw, ON), plan(action(RoutineCommand.ON), device()))
+        assertEquals(send(sw, OFF), plan(action(RoutineCommand.OFF), device()))
+    }
+
+    @Test fun invertedBlinds() {
+        for (t in listOf(3, 13, 21)) {
+            assertEquals(send(sw, OFF), plan(action(RoutineCommand.ON), device(t, "Closed")))
+            assertEquals(send(sw, ON), plan(action(RoutineCommand.OFF), device(t, "Open")))
+            assertEquals(send(sw, OFF), plan(action(RoutineCommand.TOGGLE), device(t, "Closed")))
+            assertEquals(send(sw, ON), plan(action(RoutineCommand.TOGGLE), device(t, "Open")))
+        }
+    }
+
+    @Test fun toggleFlipsAKnownState() {
+        assertEquals(send(sw, ON), plan(action(RoutineCommand.TOGGLE), device(status = "Off")))
+        assertEquals(send(sw, OFF), plan(action(RoutineCommand.TOGGLE), device(status = "On")))
+    }
+
+    @Test fun toggleOfAnUnknownStateIsRefused() {
+        for (s in listOf(null, "", "Stopped", "Mixed")) {
+            assertEquals(refused(RoutineRefusal.UNKNOWN_STATE), plan(action(RoutineCommand.TOGGLE), device(3, s)))
+            assertEquals(refused(RoutineRefusal.UNKNOWN_STATE), plan(action(RoutineCommand.FOLLOW_TRIGGER), device(3, s)))
+        }
+    }
+
+    @Test fun aPushButtonIsNotToggled() {
+        assertEquals(refused(RoutineRefusal.UNSUPPORTED), plan(action(RoutineCommand.TOGGLE), device(9)))
+        assertEquals(send(sw, ON), plan(action(RoutineCommand.ON), device(9)))
+    }
+
+    @Test fun levelUsesTheDeviceScale() {
+        val dimmer = device(7) { put("MaxDimLevel", 15) }
+        assertEquals(send(sw, DIM, 8), plan(action(RoutineCommand.LEVEL, 50.0), dimmer))
+        assertEquals(send(sw, DIM, 0), plan(action(RoutineCommand.LEVEL, 0.0), dimmer))
+        assertEquals(send(sw, DIM, 15), plan(action(RoutineCommand.LEVEL, 100.0), dimmer))
+    }
+
+    @Test fun levelLimits() {
+        val dimmer = device(7)
+        assertEquals(refused(RoutineRefusal.LEVEL_RANGE), plan(action(RoutineCommand.LEVEL, -1.0), dimmer))
+        assertEquals(refused(RoutineRefusal.LEVEL_RANGE), plan(action(RoutineCommand.LEVEL, 101.0), dimmer))
+        assertEquals(refused(RoutineRefusal.LEVEL_WHOLE), plan(action(RoutineCommand.LEVEL, 1.5), dimmer))
+        assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(RoutineCommand.LEVEL), dimmer))
+        assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(RoutineCommand.LEVEL, Double.NaN), dimmer))
+        assertEquals(refused(RoutineRefusal.CHANGED), plan(action(RoutineCommand.LEVEL, 50.0), device()))
+    }
+
+    @Test fun setpointWithinTheDevicesRange() {
+        val t = thermostat { put("min", 15.0); put("max", 25.0); put("step", 0.5) }
+        val up = DomoticzValues.Device.Thermostat.Action.PLUS
+        val down = DomoticzValues.Device.Thermostat.Action.MIN
+        assertEquals(send(temp, up, 0, 25.0), plan(action(RoutineCommand.SETPOINT, 25.0), t))
+        assertEquals(send(temp, down, 0, 15.0), plan(action(RoutineCommand.SETPOINT, 15.0), t))
+        assertEquals(refused(RoutineRefusal.SETPOINT_RANGE), plan(action(RoutineCommand.SETPOINT, 25.5), t))
+        assertEquals(refused(RoutineRefusal.SETPOINT_RANGE), plan(action(RoutineCommand.SETPOINT, 14.5), t))
+        assertEquals(refused(RoutineRefusal.SETPOINT_STEP), plan(action(RoutineCommand.SETPOINT, 20.2), t))
+        assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(RoutineCommand.SETPOINT), t))
+        // without a range of its own the preferences bound it
+        assertEquals(refused(RoutineRefusal.SETPOINT_RANGE), plan(action(RoutineCommand.SETPOINT, 31.0), thermostat()))
+        assertEquals(refused(RoutineRefusal.CHANGED), plan(action(RoutineCommand.SETPOINT, 20.0), device()))
+    }
+
+    @Test fun selectorLevelMustStillExist() {
+        // FakeLabels: Off, Low, Mid, High
+        val selector = device(18) { put("LevelNames", "Off|Low|Mid|High") }
+        assertEquals(send(sw, DIM, 30), plan(action(RoutineCommand.SELECTOR_LEVEL, 30.0), selector))
+        assertEquals(send(sw, DIM, 0), plan(action(RoutineCommand.SELECTOR_LEVEL, 0.0), selector))
+        for (v in listOf(40.0, 15.0)) {
+            assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(action(RoutineCommand.SELECTOR_LEVEL, v), selector))
+        }
+        val offHidden = device(18) { put("LevelNames", "Off|Low|Mid|High"); put("LevelOffHidden", true) }
+        assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(action(RoutineCommand.SELECTOR_LEVEL, 0.0), offHidden))
+        assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(RoutineCommand.SELECTOR_LEVEL), selector))
+        assertEquals(refused(RoutineRefusal.CHANGED), plan(action(RoutineCommand.SELECTOR_LEVEL, 10.0), device()))
+    }
+
+    @Test fun scenesOnlyOnAndGroupsOnOrOff() {
+        val on = action(RoutineCommand.ON, scene = true)
+        val off = action(RoutineCommand.OFF, scene = true)
+        assertEquals(send(sc, DomoticzValues.Scene.Action.ON), plan(on, scene()))
+        assertEquals(refused(RoutineRefusal.UNSUPPORTED), plan(off, scene()))
+        assertEquals(send(sc, DomoticzValues.Scene.Action.ON), plan(on, scene("Group")))
+        assertEquals(send(sc, DomoticzValues.Scene.Action.OFF), plan(off, scene("Group")))
+        for (c in listOf(RoutineCommand.TOGGLE, RoutineCommand.LEVEL, RoutineCommand.SETPOINT, RoutineCommand.SELECTOR_LEVEL)) {
+            assertEquals(refused(RoutineRefusal.UNSUPPORTED), plan(action(c, 10.0, scene = true), scene("Group")))
+        }
+    }
+
+    @Test fun locksSecurityAndProtectedAreAlwaysRefused() {
+        val panel = DeviceFixtures.device(subType = "Security Panel", switchType = "Security")
+        val cases = listOf(
+            device(19) to RoutineRefusal.LOCK,
+            device(20) to RoutineRefusal.LOCK,
+            panel to RoutineRefusal.LOCK,
+            device { put("Protected", true) } to RoutineRefusal.PROTECTED,
+        )
+        for ((d, reason) in cases) for (c in RoutineCommand.values()) {
+            assertEquals(refused(reason), plan(action(c, 10.0), d))
+        }
+        for (type in listOf("Scene", "Group")) for (c in listOf(RoutineCommand.ON, RoutineCommand.FOLLOW_TRIGGER)) {
+            assertEquals(refused(RoutineRefusal.PROTECTED), plan(action(c, scene = true), scene(type, protected = true)))
+        }
+    }
+
+    @Test fun missingRenamedAndOfAnotherKind() {
+        for (c in listOf(RoutineCommand.ON, RoutineCommand.FOLLOW_TRIGGER)) {
+            assertEquals(refused(RoutineRefusal.MISSING), plan(action(c), null))
+            assertEquals(refused(RoutineRefusal.MISSING), plan(action(c, idx = 2), device()))
+            assertEquals(refused(RoutineRefusal.CHANGED), plan(action(c, name = "Other"), device()))
+            assertEquals(refused(RoutineRefusal.CHANGED), plan(action(c, scene = true), device()))
+            assertEquals(refused(RoutineRefusal.CHANGED), plan(action(c), scene()))
+        }
+    }
+
+    @Test fun colourIsRefusedForNow() {
+        assertEquals(refused(RoutineRefusal.COLOR_NOT_YET), plan(action(RoutineCommand.COLOR), device(7)))
+    }
+
+    @Test fun followTriggerIsWhatTheTriggerWouldSend() {
+        data class Case(val device: DevicesInfo, val isScene: Boolean)
+
+        val cases = (0..22).filter { it != 19 && it != 20 }.flatMap {
+            listOf(Case(device(it, "Off"), false), Case(device(it, "On"), false))
+        } + listOf("Scene", "Group").flatMap { listOf(Case(scene(it, "Off"), true), Case(scene(it, "On"), true)) }
+        for (kind in TriggerKind.values()) for (event in TriggerEvent.values()) for (case in cases) {
+            val d = case.device
+            val facts = TriggerDevice(d.switchTypeVal, d.statusBoolean, d.status, null, if (case.isScene) d.type else null)
+            val expected = TriggerCommandPlan.plan(kind, event, facts, case.isScene, null)!!
+            assertEquals(
+                "$kind $event ${d.switchTypeVal} ${d.type} ${d.status}",
+                send(expected.jsonUrl, expected.jsonAction, expected.jsonValue),
+                plan(action(RoutineCommand.FOLLOW_TRIGGER, scene = case.isScene), d, kind, event),
+            )
+        }
+    }
+
+    @Test fun followTriggerWithAStoredValueIsRefused() {
+        assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(RoutineCommand.FOLLOW_TRIGGER, 10.0), device(18)))
+    }
+
+    @Test fun everyOutcomeHasAMemberResult() {
+        val expected = mapOf(
+            TriggerOutcome.SENT to MemberResult.Sent,
+            TriggerOutcome.WRONG_CODE to MemberResult.Refused("why"),
+            TriggerOutcome.REJECTED to MemberResult.Refused("why"),
+            TriggerOutcome.FAILED to MemberResult.NoAnswer,
+            TriggerOutcome.SERVER_MISSING to MemberResult.MissingServer,
+            TriggerOutcome.NOTHING_TO_SEND to MemberResult.AlreadyInState,
+            TriggerOutcome.REFUSED to MemberResult.Refused("why"),
+        )
+        assertEquals(TriggerOutcome.values().toSet(), expected.keys)
+        for ((outcome, result) in expected) assertEquals(result, RoutineActionPlanner.memberResult(outcome, "why"))
+    }
+}
