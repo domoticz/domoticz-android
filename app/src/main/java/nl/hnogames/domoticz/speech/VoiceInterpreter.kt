@@ -54,22 +54,25 @@ object VoiceInterpreter {
      * The same holds for a sign heard as a word ([VoiceGrammar.hasMinusWord]) or a negative number: when any considered
      * alternative has one and any alternative parses a positive number ("set freezer to 18" next to "set freezer to minus
      * 18"), the sign is in doubt and no value runs, in either order. Alternatives that all agree on a negative number
-     * still run it.
+     * still run it. An alternative skipped for its length is not parsed, but a minus word or a negative number token in
+     * it counts too.
      */
     @JvmStatic
     fun interpret(alternatives: List<String>, grammar: VoiceGrammar, index: VoiceIndex): VoicePlan {
         var best: Option? = null
         val considered = alternatives.take(MAX_ALTERNATIVES)
         val folds = ArrayList<String>()
+        val skipped = ArrayList<String>()
         for (raw in considered) {
             val alternative = raw.trim()
-            if (alternative.isEmpty() || alternative.length > MAX_CHARS) continue
+            if (alternative.isEmpty()) continue
             val folded = VoiceText.fold(alternative, index.locale)
-            if (VoiceText.tokens(folded).size > MAX_TOKENS) continue
-            folds.add(folded)
+            if (alternative.length > MAX_CHARS || VoiceText.tokens(folded).size > MAX_TOKENS) skipped.add(folded) else folds.add(folded)
         }
         val numbers = folds.flatMap { f -> grammar.parse(f).mapNotNull { it.value?.number } }
-        val signInDoubt = folds.any { grammar.hasMinusWord(it) } || numbers.any { it.signum() < 0 }
+        // fold keeps a "-" at the start of a word only for a negative number
+        val signInDoubt = folds.any { grammar.hasMinusWord(it) } || numbers.any { it.signum() < 0 } ||
+            skipped.any { f -> grammar.hasMinusWord(f) || VoiceText.tokens(f).any { it.startsWith("-") } }
         val signLost = considered.any { grammar.signLost(it.trim()) } || (signInDoubt && numbers.any { it.signum() > 0 })
         for (folded in folds) {
             for (parse in grammar.parse(folded, signLost)) {

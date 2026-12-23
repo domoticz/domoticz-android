@@ -217,6 +217,25 @@ class VoiceInterpreterTest {
         assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("-18")), step(vplan("set freezer to minus eighteen", "set freezer to minus eighteen", candidates = listOf(freezer))).action)
     }
 
+    @Test fun aMinusInASkippedAlternativeStillBlocksThePositiveValue() {
+        val name = "old big chest freezer behind back garden shed door"
+        val c = listOf(cand(3, name, DeviceFamily.THERMOSTAT))
+        val said = "set $name to 18"
+        val sibling = "set $name to minus 18"
+        assertEquals(VoiceInterpreter.MAX_TOKENS, VoiceText.tokens(said).size)
+        assertEquals(VoiceInterpreter.MAX_TOKENS + 1, VoiceText.tokens(sibling).size)
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("18")), step(vplan(said, candidates = c)).action)
+        assertTrue(vplan(said, sibling, candidates = c) is VoicePlan.None)
+        assertTrue(vplan(sibling, said, candidates = c) is VoicePlan.None)
+    }
+
+    @Test fun aNegativeNumberInAnOverLongAlternativeStillBlocksThePositiveValue() {
+        val padding = " x".repeat(VoiceInterpreter.MAX_CHARS)
+        for (sibling in listOf("set freezer to -18$padding", "set freezer to minus eighteen$padding")) {
+            assertTrue(sibling, vplan("set freezer to 18", sibling, candidates = listOf(freezer)) is VoicePlan.None)
+        }
+    }
+
     @Test fun positiveOnlyAlternativesStillRun() {
         assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("18")), step(vplan("set freezer to 18", "set freezer to eighteen", candidates = listOf(freezer))).action)
     }
