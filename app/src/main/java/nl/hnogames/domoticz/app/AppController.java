@@ -52,6 +52,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
 
 import de.duenndns.ssl.MemorizingTrustManager;
+import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
@@ -386,10 +387,12 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     }
 
     private void fireBeacon(BeaconInfo beacon, TriggerEvent event) {
-        if (beacon.getSwitchIdx() <= 0)
+        String sourceId = TriggerRunId.beacon(beacon.getId(), beacon.getMajor(), beacon.getMinor());
+        boolean ownMayFire = RoutineDispatcher.dispatch(this, TriggerKind.BEACON, sourceId, event).ownMayFire();
+        if (!ownMayFire || beacon.getSwitchIdx() <= 0)
             return;
         TriggerFire.run(this, TriggerKind.BEACON, event, beacon.getSwitchIdx(), beacon.getSwitchPassword(),
-                beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(), TriggerRunId.beacon(beacon.getId(), beacon.getMajor(), beacon.getMinor()),
+                beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(), sourceId,
                 WidgetDeadline.TOTAL_MS, outcome -> Log.d(TAG, "Beacon trigger " + event + ": " + outcome));
     }
 

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
@@ -134,6 +135,13 @@ public class WifiReceiver extends Worker {
     }
 
     private void fire(WifiInfo device, TriggerEvent event, List<CountDownLatch> pending) {
+        // claims go by the SSID: the stored copy used when leaving is not trusted for them
+        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(context, TriggerKind.WIFI, device.getSSID(), event);
+        final CountDownLatch queued = new CountDownLatch(1);
+        pending.add(queued);
+        routines.whenQueued(queued::countDown);
+        if (!routines.ownMayFire() || device.getSwitchIdx() <= 0)
+            return;
         Log.i("WiseFyReceiver", "Requesting device " + event);
         final CountDownLatch done = new CountDownLatch(1);
         pending.add(done);

@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
@@ -1044,9 +1045,12 @@ public class MainActivity extends AppCompatAssistActivity {
                         }
 
                         if (foundQRCode != null && foundQRCode.isEnabled()) {
-                            TriggerFire.run(this, TriggerKind.QR, TriggerEvent.FIRE, foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(),
-                                    foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(), foundQRCode.getId(),
-                                    WidgetDeadline.TOTAL_MS, null);
+                            boolean ownMayFire = RoutineDispatcher.dispatch(this, TriggerKind.QR, foundQRCode.getId(), TriggerEvent.FIRE).ownMayFire();
+                            if (ownMayFire && foundQRCode.getSwitchIdx() > 0) {
+                                TriggerFire.run(this, TriggerKind.QR, TriggerEvent.FIRE, foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(),
+                                        foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(), foundQRCode.getId(),
+                                        WidgetDeadline.TOTAL_MS, null);
+                            }
                             Toast.makeText(MainActivity.this, getString(R.string.qrcode) + " " + foundQRCode.getName(), Toast.LENGTH_SHORT).show();
                         } else {
                             if (foundQRCode == null)

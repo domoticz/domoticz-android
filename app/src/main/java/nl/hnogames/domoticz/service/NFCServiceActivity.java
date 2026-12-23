@@ -13,6 +13,7 @@ import androidx.core.content.IntentCompat;
 
 import java.util.ArrayList;
 
+import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.containers.NFCInfo;
 import nl.hnogames.domoticz.triggers.NfcTagIntent;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
@@ -66,6 +67,12 @@ public class NFCServiceActivity extends AppCompatActivity {
         }
         if (foundNFC == null || !foundNFC.isEnabled()) {
             finish();
+            return;
+        }
+        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(this, TriggerKind.NFC, foundNFC.getId(), TriggerEvent.FIRE);
+        // a routine took the tag over, or it has no device of its own: stay only until the routines are queued
+        if (!routines.ownMayFire() || foundNFC.getSwitchIdx() <= 0) {
+            routines.whenQueued(this::finish);
             return;
         }
         TriggerFire.run(this, TriggerKind.NFC, TriggerEvent.FIRE, foundNFC.getSwitchIdx(), foundNFC.getSwitchPassword(),

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.containers.LocationInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
@@ -125,7 +126,11 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
 
     /** Fires the location's trigger; [pending] gets a latch that opens when the executor is done. */
     private void fire(LocationInfo location, TriggerEvent event, List<CountDownLatch> pending) {
-        if (location.getSwitchIdx() <= 0)
+        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(context, TriggerKind.GEOFENCE, String.valueOf(location.getID()), event);
+        final CountDownLatch queued = new CountDownLatch(1);
+        pending.add(queued);
+        routines.whenQueued(queued::countDown);
+        if (!routines.ownMayFire() || location.getSwitchIdx() <= 0)
             return;
         final CountDownLatch done = new CountDownLatch(1);
         pending.add(done);

@@ -9,6 +9,8 @@ import android.content.Intent;
 import java.util.Date;
 import java.util.List;
 
+import nl.hnogames.domoticz.triggers.routine.Countdown;
+import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
@@ -70,12 +72,19 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
             }
             // Keep the receiver alive until the trigger is done (the executor has its own, shorter deadline: goAsync allows about 10 s)
             final BroadcastReceiver.PendingResult pending = goAsync();
+            final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(context, TriggerKind.BLUETOOTH, connectedDevice.getId(), event);
+            final boolean own = routines.ownMayFire() && connectedDevice.getSwitchIdx() > 0;
+            // finished once the routines are queued and the device's own action, if it runs, is done
+            final Countdown work = new Countdown(own ? 2 : 1, pending::finish);
+            routines.whenQueued(work::done);
+            if (!own)
+                return;
             try {
                 TriggerFire.run(context, TriggerKind.BLUETOOTH, event, connectedDevice.getSwitchIdx(), connectedDevice.getSwitchPassword(),
                         connectedDevice.getValue(), connectedDevice.isSceneOrGroup(), connectedDevice.getServerId(), connectedDevice.getServerName(), connectedDevice.getId(),
-                        GOASYNC_TRIGGER_MS, outcome -> pending.finish());
+                        GOASYNC_TRIGGER_MS, outcome -> work.done());
             } catch (RuntimeException e) {
-                pending.finish();
+                work.done();
             }
         }
     }
