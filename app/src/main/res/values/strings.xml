@@ -1518,6 +1518,7 @@
     <string name="routine_note_missing_trigger">Trigger missing: the routine cannot start.</string>
     <string name="routine_note_missing_server">Server missing: the routine cannot run.</string>
     <string name="routine_note_master_off">This kind of trigger is turned off, so the routine does not start.</string>
+    <string name="routine_note_kinds_off">Turned off: %1$s. Triggers of this kind do not start the routine.</string>
     <string name="routine_note_trigger_off">The trigger is turned off, so the routine does not start.</string>
     <string name="routine_note_off">Routine is off. The trigger still does nothing on its own; delete the routine to get its action back.</string>
     <string name="routine_never_run">Not run yet</string>
@@ -1537,6 +1538,7 @@
     <string name="routine_reading_device">Reading the device…</string>
     <string name="routine_created">Routine created: %1$s</string>
     <string name="routine_not_saved">The change could not be saved.</string>
+    <string name="routine_no_list">The stored routines cannot be read. See the message at the top of the triggers screen first.</string>
     <string name="routine_no_speech">Voice triggers cannot be made into a routine yet.</string>
     <string name="routine_no_device">Choose a device first.</string>
     <string name="routine_no_changed">The trigger or its device changed. Try again.</string>

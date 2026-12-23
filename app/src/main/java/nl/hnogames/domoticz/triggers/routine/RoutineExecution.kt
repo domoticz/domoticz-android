@@ -164,10 +164,9 @@ class RoutineExecution(
                 val all = report.members.map { actionRecord(it.result, reasons[it.member.index]) }
                 log.record(request.routineId, record(request, RunState.DONE, all))
                 val failed = all.count { it.status != ActionStatus.SENT && it.status != ActionStatus.ALREADY }
-                notify(
-                    if (failed == 0 && report.end == RunEnd.COMPLETED) RoutineNotice.Succeeded(routine, request.kind)
-                    else RoutineNotice.Failed(routine, failed)
-                )
+                // an event that sent nothing at all, such as leaving on a scene, is no success to report
+                if (failed != 0 || report.end != RunEnd.COMPLETED) notify(RoutineNotice.Failed(routine, failed))
+                else if (all.any { it.status == ActionStatus.SENT }) notify(RoutineNotice.Succeeded(routine, request.kind))
                 done()
             }
         })

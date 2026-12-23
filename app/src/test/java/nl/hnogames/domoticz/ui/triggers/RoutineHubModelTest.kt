@@ -92,6 +92,29 @@ class RoutineHubModelTest {
         }
     }
 
+    @Test fun withSeveralKinds_onlyTheKindsThatAreOffAreNamed() {
+        val two = routine("tag").let { it.copy(triggers = it.triggers + RoutineTrigger(TriggerKind.WIFI, "home", TriggerEvent.CONNECT)) }
+        fun card(on: Set<TriggerKind>) = routineCard(
+            TriggerHubSections.build(
+                null, mapOf(TriggerKind.NFC to listOf(row("tag")), TriggerKind.WIFI to listOf(row("home"))),
+                { it in on }, 1, { _, _ -> null }, 0L, routines = input(ready(two)),
+            )
+        )
+        card(setOf(TriggerKind.NFC)).let {
+            assertEquals(listOf(RoutineNote.MASTER_KINDS_OFF), it.notes)
+            assertEquals(listOf(TriggerKind.WIFI), it.offKinds)
+        }
+        assertEquals(listOf(TriggerKind.NFC, TriggerKind.WIFI), card(emptySet()).offKinds)
+        assertEquals(emptyList<RoutineNote>(), card(setOf(TriggerKind.NFC, TriggerKind.WIFI)).notes)
+    }
+
+    @Test fun aPickInTheRepairListMeansThatClaim_alsoWhenTheListChanged() {
+        val first = RoutineSource("NFC", "a")
+        val second = RoutineSource("NFC", "b")
+        assertEquals(second, ClaimPayload.find(ClaimPayload.of(second), listOf(second)))
+        assertEquals(null, ClaimPayload.find(ClaimPayload.of(first), listOf(second)))
+    }
+
     @Test fun aListThatCannotBeReadIsNotShownAsNoneYet() {
         val items = build(input(list = RoutineList.Unreadable(false)))
         assertTrue(items.none { it is HubItem.NoRoutines || it is HubItem.RoutineHeader })

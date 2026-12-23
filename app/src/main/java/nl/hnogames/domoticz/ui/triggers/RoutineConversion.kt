@@ -20,6 +20,8 @@ import nl.hnogames.domoticzapi.DomoticzValues
 /** Pure: whether a stored trigger can become a routine, and the routine that does exactly what the trigger does. */
 object RoutineConversion {
     enum class Refusal {
+        /** The stored routines cannot be read; the repair banner of the hub comes first. */
+        LIST_UNREADABLE,
         SPEECH,
         NO_DEVICE,
         NO_ID,
@@ -59,9 +61,12 @@ object RoutineConversion {
      * What can be refused without asking the server. [sameSource] is how many entries of [kind] have the source of
      * [row], [row] included.
      */
-    fun precheck(kind: TriggerKind, row: TriggerRow, sameSource: Int, claim: ClaimState, serverCount: Int): Refusal? {
+    fun precheck(
+        kind: TriggerKind, row: TriggerRow, sameSource: Int, claim: ClaimState, serverCount: Int, listUnreadable: Boolean = false,
+    ): Refusal? {
         val d = row.draft
         return when {
+            listUnreadable -> Refusal.LIST_UNREADABLE
             kind == TriggerKind.SPEECH -> Refusal.SPEECH
             claim == ClaimState.CLAIMED -> Refusal.USED
             claim == ClaimState.UNKNOWN -> Refusal.UNKNOWN_CLAIM
@@ -119,7 +124,8 @@ object RoutineConversion {
     private fun valueIgnored(kind: TriggerKind, device: DevicesInfo, levels: List<String>?, value: String): Boolean =
         events(kind).all { event ->
             listOf(true, false).all { on ->
-                listOf(value, device.status).all { status ->
+                // "" stands for any other status: the device's own one may happen to be the value
+                listOf(value, device.status, "").all { status ->
                     val facts = TriggerDevice(device.switchTypeVal, on, status, levels, null)
                     TriggerCommandPlan.plan(kind, event, facts, false, value) ==
                         TriggerCommandPlan.plan(kind, event, facts, false, null)

@@ -104,6 +104,8 @@ sealed class HubItem {
         val notes: List<RoutineNote>,
         val run: RoutineRun?,
         val serverLabel: String?,
+        /** The kinds named by [RoutineNote.MASTER_KINDS_OFF]. */
+        val offKinds: List<TriggerKind> = emptyList(),
     ) : HubItem() {
         override val key: String get() = "r:$index"
     }

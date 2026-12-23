@@ -20,13 +20,31 @@ enum class RoutineWrite {
     /** The routine is not valid, or the claim cannot be released; nothing was written. */
     INVALID,
 
-    /** The stored routine with this id is damaged or of a newer version and cannot be replaced; delete it first. */
+    /**
+     * The stored routine with this id is damaged or of a newer version and cannot be replaced; delete it first. Also
+     * when the whole list cannot be read: only [RoutineStore.discardUnreadable] may rewrite it.
+     */
     BLOCKED,
 
     /** The stored routines or claims are of a newer version; nothing was written. */
     NEWER_VERSION,
 
     COMMIT_FAILED,
+}
+
+/** The routines and claims as read at one moment, to answer many questions without reading again. */
+class RoutineSnapshot internal constructor(val list: RoutineList, private val claims: StoredClaims) {
+    fun isClaimed(kind: TriggerKind, sourceId: String): ClaimState = RoutineClaims.state(list, claims, kind, sourceId)
+
+    /** The claims that no routine names, left by an import. [RoutineStore.release] frees one. */
+    fun keptClaims(): List<RoutineSource> = RoutineClaims.kept(claims, list)
+
+    /** True when sources that nothing names are [ClaimState.UNKNOWN]. */
+    fun cannotTell(): Boolean = RoutineClaims.cannotTell(list, claims)
+
+    /** True when the stored routines or claims are of a newer version, so nothing can be written. */
+    fun isNewer(): Boolean = claims == StoredClaims.Newer ||
+        (list as? RoutineList.Ok)?.newer == true || (list as? RoutineList.Unreadable)?.newer == true
 }
 
 /** A deleted routine with what [RoutineStore.restore] needs: where it was and both stored values before and after. */
@@ -49,17 +67,18 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
     fun list(): RoutineList = RoutineJson.read(prefs.getString(KEY))
 
-    fun isClaimed(kind: TriggerKind, sourceId: String): ClaimState =
-        RoutineClaims.state(list(), RoutineClaims.read(prefs.getString(CLAIMS_KEY)), kind, sourceId)
+    fun snapshot(): RoutineSnapshot = RoutineSnapshot(list(), RoutineClaims.read(prefs.getString(CLAIMS_KEY)))
 
-    /** The claims that no routine names, left by an import. [release] frees one. */
-    fun keptClaims(): List<RoutineSource> = RoutineClaims.kept(RoutineClaims.read(prefs.getString(CLAIMS_KEY)), list())
+    fun isClaimed(kind: TriggerKind, sourceId: String): ClaimState = snapshot().isClaimed(kind, sourceId)
 
-    /** True when sources that nothing names are [ClaimState.UNKNOWN]. */
-    fun cannotTell(): Boolean = RoutineClaims.cannotTell(list(), RoutineClaims.read(prefs.getString(CLAIMS_KEY)))
+    /** See [RoutineSnapshot.keptClaims]. */
+    fun keptClaims(): List<RoutineSource> = snapshot().keptClaims()
 
-    /** True when the stored routines or claims are of a newer version, so nothing can be written. */
-    fun isNewer(): Boolean = isNewer(list(), RoutineClaims.read(prefs.getString(CLAIMS_KEY)))
+    /** See [RoutineSnapshot.cannotTell]. */
+    fun cannotTell(): Boolean = snapshot().cannotTell()
+
+    /** See [RoutineSnapshot.isNewer]. */
+    fun isNewer(): Boolean = snapshot().isNewer()
 
     /** The source ids of [kind] that a stored routine names or a claim holds. */
     fun usedSources(kind: TriggerKind): Set<String> {
@@ -87,7 +106,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
      * every claim stays, as one [release] can free.
      */
     fun discardUnreadable(): RoutineWrite =
-        if (list() is RoutineList.Unreadable) change { RoutineWrite.OK } else RoutineWrite.INVALID
+        if (list() is RoutineList.Unreadable) change(discarding = true) { RoutineWrite.OK } else RoutineWrite.INVALID
 
     /**
      * Only after the user confirms that the old actions may run again: clears the marker that makes unnamed sources
@@ -179,12 +198,13 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         is RoutineEntry.Blocked -> entry.id
     }
 
-    private fun change(edit: (MutableList<RoutineEntry>) -> RoutineWrite): RoutineWrite {
+    private fun change(discarding: Boolean = false, edit: (MutableList<RoutineEntry>) -> RoutineWrite): RoutineWrite {
         val raw = prefs.getString(KEY)
         val list = RoutineJson.read(raw)
         val rawClaims = prefs.getString(CLAIMS_KEY)
         val claims = RoutineClaims.read(rawClaims)
         if (isNewer(list, claims)) return RoutineWrite.NEWER_VERSION
+        if (list is RoutineList.Unreadable && !discarding) return RoutineWrite.BLOCKED
         val ok = list as? RoutineList.Ok
         val entries = ok?.entries.orEmpty().toMutableList()
         val result = edit(entries)

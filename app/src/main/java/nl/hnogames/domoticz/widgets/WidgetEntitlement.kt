@@ -71,8 +71,15 @@ object WidgetEntitlement {
 
     private val main = Handler(Looper.getMainLooper())
 
-    private val resolver = WidgetEntitlementResolver(
-        isPremium = WidgetEntitlementResolver.premiumCheck(paidFlavour = !BuildConfig.NEW_VERSION) { EntitlementRepository.isPremium() },
+    private val resolver = resolver(
+        WidgetEntitlementResolver.premiumCheck(paidFlavour = !BuildConfig.NEW_VERSION) { EntitlementRepository.isPremium() }
+    )
+
+    /** Knows nothing about flavours: premium is what [EntitlementRepository] says once the store has answered. */
+    private val repositoryResolver = resolver { EntitlementRepository.isPremium() }
+
+    private fun resolver(isPremium: () -> Boolean) = WidgetEntitlementResolver(
+        isPremium = isPremium,
         configured = { Purchases.isConfigured },
         fetch = { onSuccess, onError ->
             Purchases.sharedInstance.getCustomerInfo(object : ReceiveCustomerInfoCallback {
@@ -93,4 +100,7 @@ object WidgetEntitlement {
     /** [callback] runs once, on whichever thread answers first (usually main). */
     @JvmStatic
     fun resolve(callback: WidgetPremiumCallback) = resolver.resolve(callback)
+
+    /** [resolve] for screens gated on [EntitlementRepository.isPremium] alone. */
+    fun resolveRepository(callback: WidgetPremiumCallback) = repositoryResolver.resolve(callback)
 }

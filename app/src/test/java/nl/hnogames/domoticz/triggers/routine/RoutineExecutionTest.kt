@@ -79,6 +79,16 @@ class RoutineExecutionTest {
     }
 
     @Test
+    fun aRunThatSentNothing_reportsNoSuccess() {
+        add(action(5, scene = true))
+        answer = { ActionAnswer(TriggerOutcome.NOTHING_TO_SEND) }
+        run()
+        assertEquals(listOf(ActionStatus.ALREADY), statuses())
+        assertEquals(emptyList<RoutineNotice>(), notices)
+        assertEquals(1, finished)
+    }
+
+    @Test
     fun disabledRoutine_masterSwitchOff_andOldEvent_sendNothing() {
         add { it.copy(enabled = false) }
         run()

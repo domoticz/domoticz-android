@@ -180,6 +180,12 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
     private fun test() {
         val d = row()?.draft ?: return
         val name = d.name.ifBlank { TriggerTexts.kindName(requireContext(), kind) }
+        // a routine may have taken the trigger over since the sheet was drawn
+        usedBy(d)?.let {
+            refresh()
+            message(RoutineTexts.usedBy(requireContext(), it))
+            return
+        }
         TriggerTestRunner.run(requireContext(), kind, d) { outcome ->
             if (view == null) return@run
             hubHostOf(this)?.onTriggerChanged()

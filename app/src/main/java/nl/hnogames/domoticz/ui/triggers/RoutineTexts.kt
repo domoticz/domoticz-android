@@ -66,8 +66,12 @@ object RoutineTexts {
             c.getString(R.string.routine_action_set, a.name)
     }
 
-    fun note(c: Context, n: RoutineNote): String = c.getString(
+    fun note(c: Context, n: RoutineNote, offKinds: List<TriggerKind>): String = if (n == RoutineNote.MASTER_KINDS_OFF) {
+        c.getString(R.string.routine_note_kinds_off, offKinds.joinToString(", ") { TriggerTexts.kindName(c, it) })
+    } else c.getString(
         when (n) {
+            // handled above
+            RoutineNote.MASTER_KINDS_OFF -> R.string.routine_note_kinds_off
             RoutineNote.DAMAGED -> R.string.routine_note_damaged
             RoutineNote.NEEDS_NEWER -> R.string.routine_note_newer
             RoutineNote.MISSING_TRIGGER -> R.string.routine_note_missing_trigger
@@ -96,6 +100,7 @@ object RoutineTexts {
 
     fun refusal(c: Context, r: RoutineConversion.Refusal): String = c.getString(
         when (r) {
+            RoutineConversion.Refusal.LIST_UNREADABLE -> R.string.routine_no_list
             RoutineConversion.Refusal.SPEECH -> R.string.routine_no_speech
             RoutineConversion.Refusal.NO_DEVICE -> R.string.routine_no_device
             RoutineConversion.Refusal.NO_ID, RoutineConversion.Refusal.CHANGED -> R.string.routine_no_changed

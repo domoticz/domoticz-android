@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.triggers.SceneMemberGuard
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerServer
+import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
@@ -32,6 +33,12 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
     private val _outcome = MutableLiveData<Outcome?>()
     val outcome: LiveData<Outcome?> get() = _outcome
     private var busy = false
+    private var cleared = false
+
+    /** The user left; a server answer that is still to come must change nothing. */
+    override fun onCleared() {
+        cleared = true
+    }
 
     /** The screen has shown the outcome. */
     fun shown() {
@@ -77,8 +84,11 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
             return null
         }
         val source = row.draft.runId
-        val claim = RoutineStore.of(getApplication()).isClaimed(kind, source.orEmpty())
-        val refusal = RoutineConversion.precheck(kind, row, rows.count { it.draft.runId == source }, claim, repo.serverList().size)
+        val stored = RoutineStore.of(getApplication()).snapshot()
+        val refusal = RoutineConversion.precheck(
+            kind, row, rows.count { it.draft.runId == source }, stored.isClaimed(kind, source.orEmpty()), repo.serverList().size,
+            stored.list is RoutineList.Unreadable,
+        )
         if (refusal != null) _outcome.value = Outcome.Refused(refusal)
         return if (refusal == null) row else null
     }
@@ -106,6 +116,7 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun unreadable() {
+        if (cleared) return
         busy = false
         _outcome.value = Outcome.Refused(RoutineConversion.Refusal.DEVICE_UNREADABLE)
     }
@@ -113,6 +124,7 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
     private fun finish(
         kind: TriggerKind, key: TriggerKey, read: TriggerDraft, server: ServerInfo, device: DevicesInfo, members: SceneBlock?,
     ) {
+        if (cleared) return
         busy = false
         // the trigger may have changed while the server was asked
         val repo = TriggerRepository.create(getApplication())

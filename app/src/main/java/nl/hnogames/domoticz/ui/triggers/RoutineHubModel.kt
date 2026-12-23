@@ -36,7 +36,7 @@ sealed class UsedBy {
 data class RoutineTriggerLine(val kind: TriggerKind, val name: String?, val events: List<TriggerEvent>)
 
 /** A state of a routine card, each shown as a sentence. */
-enum class RoutineNote { DAMAGED, NEEDS_NEWER, MISSING_TRIGGER, MISSING_SERVER, MASTER_OFF, TRIGGER_OFF, OFF }
+enum class RoutineNote { DAMAGED, NEEDS_NEWER, MISSING_TRIGGER, MISSING_SERVER, MASTER_OFF, MASTER_KINDS_OFF, TRIGGER_OFF, OFF }
 
 enum class RoutineRunText { RUNNING, DONE, FAILED, NO_MATCH, UNREADABLE, INTERRUPTED }
 
@@ -62,6 +62,13 @@ sealed class RoutineRepair {
             }
         }
     }
+}
+
+/** A kept claim as the payload of the repair list, so a pick means that claim whatever is stored by then. */
+object ClaimPayload {
+    fun of(claim: RoutineSource): String = "${claim.kind}\n${claim.source}"
+
+    fun find(payload: String, kept: List<RoutineSource>): RoutineSource? = kept.firstOrNull { of(it) == payload }
 }
 
 /** Pure building of the routine section of the hub. */
@@ -150,12 +157,15 @@ object RoutineHubSection {
         val notes = ArrayList<RoutineNote>()
         if (missing) notes.add(RoutineNote.MISSING_TRIGGER)
         if (input.serverMissing(routine)) notes.add(RoutineNote.MISSING_SERVER)
-        if (routine.triggers.any { !masterOn(it.kind) }) notes.add(RoutineNote.MASTER_OFF)
+        val kinds = routine.triggers.map { it.kind }.distinct()
+        val offKinds = kinds.filterNot(masterOn)
+        // with several kinds the others still start it, so name the ones that are off
+        if (offKinds.isNotEmpty()) notes.add(if (kinds.size > 1) RoutineNote.MASTER_KINDS_OFF else RoutineNote.MASTER_OFF)
         if (matched.any { !it.draft.enabled }) notes.add(RoutineNote.TRIGGER_OFF)
         if (!routine.enabled) notes.add(RoutineNote.OFF)
         return HubItem.RoutineCard(
             index, entry, triggers, notes, run(input.lastRun(routine.id), now),
-            TriggerRowUi.serverLabel(routine.serverName, serverCount),
+            TriggerRowUi.serverLabel(routine.serverName, serverCount), offKinds,
         )
     }
 }

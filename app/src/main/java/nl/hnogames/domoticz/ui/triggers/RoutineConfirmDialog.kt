@@ -10,7 +10,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * A yes or no question, or a list to pick from, that survives a rotation. Only "yes" or a pick is reported, with the action
- * and payload given to [show]; for a list the payload is the picked index. It has its own result key, so it does not take
+ * and payload given to [show]; for a list it is the payload of the picked item. It has its own result key, so it does not take
  * the listener of another dialog in the same fragment manager.
  */
 class RoutineConfirmDialog : AppCompatDialogFragment() {
@@ -21,7 +21,8 @@ class RoutineConfirmDialog : AppCompatDialogFragment() {
             .setNegativeButton(android.R.string.cancel, null)
         val items = args.getStringArray(ITEMS)
         if (items != null) {
-            return builder.setItems(items) { _, index -> send(index.toString()) }.create()
+            val payloads = args.getStringArray(PAYLOADS)
+            return builder.setItems(items) { _, index -> send(payloads?.getOrNull(index).orEmpty()) }.create()
         }
         return builder
             .setMessage(args.getString(MESSAGE))
@@ -42,11 +43,13 @@ class RoutineConfirmDialog : AppCompatDialogFragment() {
         private const val MESSAGE = "message"
         private const val POSITIVE = "positive"
         private const val ITEMS = "items"
+        private const val PAYLOADS = "payloads"
 
-        fun showList(fm: FragmentManager, action: String, title: String, items: List<String>) {
+        /** [payloads] belong to [items] by position and are stored with the dialog. */
+        fun showList(fm: FragmentManager, action: String, title: String, items: List<String>, payloads: List<String>) {
             if (fm.isStateSaved || fm.findFragmentByTag(TAG_DIALOG) != null) return
             RoutineConfirmDialog().apply {
-                arguments = bundleOf(ACTION to action, TITLE to title, ITEMS to items.toTypedArray())
+                arguments = bundleOf(ACTION to action, TITLE to title, ITEMS to items.toTypedArray(), PAYLOADS to payloads.toTypedArray())
             }.show(fm, TAG_DIALOG)
         }
 

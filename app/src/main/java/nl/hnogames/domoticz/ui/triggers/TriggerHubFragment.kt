@@ -43,6 +43,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineRemoved
 import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
+import nl.hnogames.domoticz.triggers.routine.RoutineSnapshot
 import nl.hnogames.domoticz.triggers.routine.RoutineSource
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
@@ -174,14 +175,15 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val kinds = TriggerHubKinds.kinds()
         val rows = kinds.associateWith { repo.rows(it) }
         val runLog = TriggerRunLog.of(ctx)
+        val stored = routines.snapshot()
         val items = TriggerHubSections.build(
             filter, rows, master::isOn, repo.serverList().size, runLog::last, System.currentTimeMillis(),
             settingChecked = { if (it == HubSetting.VOICE_TEMPLATES) SharedPrefUtil(ctx).isSpeechTemplatesEnabled else null },
-            routines = routineInput(),
+            routines = routineInput(stored),
         )
         adapter.submitList(items)
         showEmpty(view, TriggerHubSections.emptyState(items, filter))
-        showBanners(view, rows)
+        showBanners(view, stored, rows)
         (childFragmentManager.findFragmentByTag(TriggerKindSheet.TAG) as? TriggerKindSheet)?.refresh()
     }
 
@@ -213,7 +215,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     // ---- banners -------------------------------------------------------------------------------------------
 
     @Suppress("DEPRECATION")
-    private fun showBanners(view: View, rows: Map<TriggerKind, List<TriggerRow>>) {
+    private fun showBanners(view: View, stored: RoutineSnapshot, rows: Map<TriggerKind, List<TriggerRow>>) {
         val ctx = requireContext()
         val facts = rows.mapValues { (k, list) ->
             val feature = TriggerSwitchRules.featureOf(k)
@@ -233,7 +235,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         )
         val area = view.findViewById<LinearLayout>(R.id.banner_area)
         area.removeAllViews()
-        val repair = RoutineRepair.of(routines.list(), routines.isNewer(), routines.cannotTell(), routines.keptClaims())
+        val repair = RoutineRepair.of(stored.list, stored.isNewer(), stored.cannotTell(), stored.keptClaims())
         area.visibility = if (banners.isEmpty() && repair == null) View.GONE else View.VISIBLE
         if (repair != null) addRepairBanner(area, repair)
         for (b in banners) {
@@ -394,6 +396,14 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     private fun test(card: HubItem.Card) {
         val d = card.row.draft
         val name = d.name.ifBlank { TriggerTexts.kindName(requireContext(), card.kind) }
+        // a routine may have taken the trigger over since the menu was opened
+        val stored = routines.snapshot()
+        val usedBy = RoutineHubSection.usedBy(RoutineHubInput(stored.list, stored::isClaimed, { null }, { false }), card.kind, d.runId)
+        if (usedBy != null) {
+            reload()
+            message(RoutineTexts.usedBy(requireContext(), usedBy), null, null)
+            return
+        }
         TriggerTestRunner.run(requireContext(), card.kind, d) { outcome ->
             if (view == null) return@run
             reload()
@@ -437,12 +447,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     // ---- routines ------------------------------------------------------------------------------------------------
 
-    private fun routineInput(): RoutineHubInput {
+    private fun routineInput(stored: RoutineSnapshot): RoutineHubInput {
         val ctx = requireContext()
         val runs = RoutineRunLog.of(ctx)
         val servers = repo.serverList()
         val active = repo.activeServer()
-        return RoutineHubInput(routines.list(), routines::isClaimed, runs::last) {
+        return RoutineHubInput(stored.list, stored::isClaimed, runs::last) {
             TriggerRow.serverStateOf(servers, it.serverId, it.serverName, active) == TriggerServerState.Missing
         }
     }
@@ -493,7 +503,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             ACTION_DELETE_TRIGGER -> TriggerLinkTarget.decode(payload)?.let { (kind, key) -> deleteTrigger(kind, key) }
             ACTION_DELETE_ROUTINE -> deleteRoutine(payload)
             // after the list has closed, so the confirmation can use the same dialog tag
-            ACTION_PICK_CLAIM -> payload.toIntOrNull()?.let { index -> view?.post { if (isAdded) confirmRelease(index) } }
+            ACTION_PICK_CLAIM -> view?.post { if (isAdded) confirmRelease(payload) }
             ACTION_RESOLVE -> repaired(routines.resolveUnknown())
             ACTION_DISCARD -> repaired(routines.discardUnreadable())
             ACTION_RELEASE -> {
@@ -563,7 +573,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                     setOnClickListener {
                         RoutineConfirmDialog.showList(
                             childFragmentManager, ACTION_PICK_CLAIM, getString(R.string.routine_repair_review_title),
-                            repair.claims.map { claimLine(it) },
+                            repair.claims.map { claimLine(it) }, repair.claims.map { ClaimPayload.of(it) },
                         )
                     }
                 }
@@ -581,10 +591,10 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         return RoutineTexts.claim(requireContext(), kind, name?.takeIf { it.isNotBlank() } ?: TriggerDisplayText.of(claim.source, 40))
     }
 
-    private fun confirmRelease(index: Int) {
-        val claim = routines.keptClaims().filter { c -> TriggerKind.values().any { it.name == c.kind } }.getOrNull(index) ?: return
+    private fun confirmRelease(payload: String) {
+        val claim = ClaimPayload.find(payload, routines.keptClaims()) ?: return
         ask(
-            ACTION_RELEASE, "${claim.kind}\n${claim.source}", R.string.routine_repair_release,
+            ACTION_RELEASE, payload, R.string.routine_repair_release,
             getString(R.string.routine_repair_release_message, claimLine(claim)),
         )
     }

@@ -92,6 +92,10 @@ class RoutineConversionTest {
         assertEquals(refused(RoutineConversion.Refusal.OLD_VALUE), convert(TriggerKind.WIFI, draft("Low"), device(9)))
     }
 
+    @Test fun aStatusThatEqualsTheValue_doesNotHideThatTheValueMatters() {
+        assertEquals(refused(RoutineConversion.Refusal.OLD_VALUE), convert(TriggerKind.WIFI, draft("Low"), device(9, status = "Low")))
+    }
+
     @Test fun routineTakesSourceServerAndDeviceName() {
         val routine = routine(TriggerKind.WIFI, draft(), device())
         assertEquals(listOf("a", "a"), routine.triggers.map { it.source })
@@ -136,6 +140,10 @@ class RoutineConversionTest {
             claim: ClaimState = ClaimState.FREE, servers: Int = 1,
         ) = RoutineConversion.precheck(kind, row, same, claim, servers)
         assertNull(check())
+        assertEquals(
+            RoutineConversion.Refusal.LIST_UNREADABLE,
+            RoutineConversion.precheck(TriggerKind.NFC, row(), 1, ClaimState.FREE, 1, listUnreadable = true),
+        )
         assertNull(check(row = row(state = TriggerServerState.UnscopedFollowsActive)))
         assertEquals(RoutineConversion.Refusal.SPEECH, check(TriggerKind.SPEECH))
         assertEquals(RoutineConversion.Refusal.USED, check(claim = ClaimState.CLAIMED))

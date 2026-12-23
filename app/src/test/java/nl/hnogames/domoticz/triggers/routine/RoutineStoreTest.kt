@@ -133,6 +133,7 @@ class RoutineStoreTest {
         prefs.map[key] = "{broken"
         assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
         assertEquals(ClaimState.FREE, claimed("tag-b"))
+        assertEquals(RoutineWrite.OK, store.discardUnreadable())
         store.save(routine("r2", "tag-b"))
         assertEquals("{broken", prefs.map[RoutineStore.backupKey(key)])
         assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
@@ -223,6 +224,7 @@ class RoutineStoreTest {
     @Test
     fun saveAfterBothDamaged_keepsUnnamedSourcesUnknown() {
         damageBoth()
+        assertEquals(RoutineWrite.OK, store.discardUnreadable())
         assertEquals(RoutineWrite.OK, store.save(routine("r1", "tag-b")))
         assertEquals(ClaimState.CLAIMED, claimed("tag-b"))
         assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
@@ -249,6 +251,7 @@ class RoutineStoreTest {
     @Test
     fun theMarker_survivesExportAndImport_andOnlyTheUserClearsIt() {
         damageBoth()
+        store.discardUnreadable()
         store.save(routine("r1", "tag-b"))
         val exported = HashMap(prefs.map).apply { keys.retainAll(both); put("nfc_tags", "[]") }
 
@@ -509,6 +512,23 @@ class RoutineStoreTest {
         assertEquals(RoutineWrite.OK, store.release(TriggerKind.NFC, "tag-a"))
         assertEquals(ClaimState.FREE, claimed("tag-a"))
         assertEquals(RoutineWrite.INVALID, store.discardUnreadable())
+    }
+
+    @Test
+    fun anUnreadableList_isLeftByteIdentical_bySaveDeleteAndRestore() {
+        store.save(routine("r1", "tag-a"))
+        store.save(routine("r2", "tag-b"))
+        val removed = store.deleteForUndo(entry("r2")).second!!
+        // the claims are fine, so the sources look free
+        prefs.map[key] = "broken{"
+        val before = HashMap(prefs.map)
+        prefs.commits.clear()
+        assertEquals(ClaimState.FREE, claimed("tag-c"))
+        assertEquals(RoutineWrite.BLOCKED, store.save(routine("r3", "tag-c")))
+        assertEquals(RoutineWrite.BLOCKED, store.restore(removed))
+        assertEquals(RoutineWrite.BLOCKED, store.delete(RoutineEntry.Ready(routine("r1"))))
+        assertTrue(prefs.commits.isEmpty())
+        assertEquals(before, prefs.map)
     }
 
     @Test
