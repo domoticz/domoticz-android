@@ -31,9 +31,9 @@ class RoutineJsonTest {
             RoutineAction(3, "c", false, RoutineCommand.TOGGLE),
             RoutineAction(4, "d", false, RoutineCommand.LEVEL, 40.0),
             RoutineAction(5, "e", false, RoutineCommand.SETPOINT, 19.5),
-            RoutineAction(6, "f", false, RoutineCommand.SELECTOR_LEVEL, 20.0),
+            RoutineAction(6, "f", false, RoutineCommand.SELECTOR_LEVEL, 20.0, levelName = "Away"),
             RoutineAction(7, "g", false, RoutineCommand.COLOR, 80.0, "{\"m\":3}"),
-            RoutineAction(8, "h", false, RoutineCommand.FOLLOW_TRIGGER),
+            RoutineAction(8, "h", false, RoutineCommand.FOLLOW_TRIGGER, levelName = "Home"),
         ),
     )
 
@@ -59,6 +59,13 @@ class RoutineJsonTest {
         assertFalse(RoutineJson.write(listOf(RoutineEntry.Ready(full))).contains("password", ignoreCase = true))
         for (cls in listOf(Routine::class.java, RoutineAction::class.java, RoutineTrigger::class.java))
             assertTrue(cls.declaredFields.none { it.name.contains("pass", ignoreCase = true) })
+    }
+
+    @Test
+    fun levelName_isOptional_butNotEmpty() {
+        fun selector() = json().apply { first("actions").apply { addProperty("command", "SELECTOR_LEVEL"); addProperty("value", 10) } }
+        assertEquals(null, (entry(selector()) as RoutineEntry.Ready).routine.actions.single().levelName)
+        assertEquals(RoutineProblem.DAMAGED, problem(selector().apply { first("actions").addProperty("levelName", "") }))
     }
 
     @Test

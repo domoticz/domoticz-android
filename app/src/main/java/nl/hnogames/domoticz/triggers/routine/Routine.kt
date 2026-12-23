@@ -106,6 +106,8 @@ data class RoutineAction(
     val command: RoutineCommand,
     val value: Double? = null,
     val color: String? = null,
+    /** The selector level by name, for [RoutineCommand.SELECTOR_LEVEL] and [RoutineCommand.FOLLOW_TRIGGER]. */
+    val levelName: String? = null,
     val extra: JsonObject = JsonObject(),
 ) {
     override fun toString() = "RoutineAction($command)"

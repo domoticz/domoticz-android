@@ -23,9 +23,11 @@ import nl.hnogames.domoticz.triggers.TriggerExecutor.PlannedStep
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.run.MemberResult
+import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
+import nl.hnogames.domoticz.ui.device.LabelSource
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.DomoticzValues
 import java.math.BigDecimal
@@ -74,6 +76,7 @@ object RoutineActionPlanner {
      * @param device the device, scene or group just fetched for [action], null when there is none
      * @param kind the kind and [event] of the trigger that started the run; only [RoutineCommand.FOLLOW_TRIGGER] uses them
      * @param bounds the setpoint range of a device that reports none
+     * @param labels the selector level names, for a [RoutineCommand.FOLLOW_TRIGGER] with a level
      */
     fun plan(
         action: RoutineAction,
@@ -83,6 +86,7 @@ object RoutineActionPlanner {
         mapper: DeviceUiMapper,
         bounds: VoiceSetpointBounds,
         locale: Locale,
+        labels: LabelSource = AndroidLabelSource,
     ): RoutinePlan {
         if (device == null || device.idx != action.idx) return refused(RoutineRefusal.MISSING)
         val type = device.type
@@ -94,11 +98,15 @@ object RoutineActionPlanner {
 
         val command = action.command
         if (command == RoutineCommand.COLOR) return refused(RoutineRefusal.COLOR_NOT_YET)
-        if (command == RoutineCommand.FOLLOW_TRIGGER) return follow(action, kind, event, device, sceneOrGroup)
+        if (command == RoutineCommand.FOLLOW_TRIGGER) return follow(action, kind, event, device, sceneOrGroup, labels)
 
         val group = type == DomoticzValues.Scene.Type.GROUP
         if (sceneOrGroup && !(command == RoutineCommand.ON || (group && command == RoutineCommand.OFF))) {
             return refused(RoutineRefusal.UNSUPPORTED)
+        }
+        val takesNothing = command == RoutineCommand.ON || command == RoutineCommand.OFF || command == RoutineCommand.TOGGLE
+        if ((takesNothing && action.value != null) || (command != RoutineCommand.SELECTOR_LEVEL && action.levelName != null)) {
+            return refused(RoutineRefusal.BAD_VALUE)
         }
         val facts = when {
             group -> VoiceDeviceFacts(DeviceFamily.GROUP, null, false)
@@ -127,7 +135,7 @@ object RoutineActionPlanner {
             RoutineCommand.SETPOINT -> number(action.value)
                 ?.let { voice(VoiceAction.Value(VoiceIntent.SETPOINT, VoiceValue(it, VoiceUnit.DEGREES))) }
                 ?: refused(RoutineRefusal.BAD_VALUE)
-            RoutineCommand.SELECTOR_LEVEL -> selectorLevel(action.value, device, mapper)
+            RoutineCommand.SELECTOR_LEVEL -> selectorLevel(action, device, mapper)
             RoutineCommand.COLOR, RoutineCommand.FOLLOW_TRIGGER -> refused(RoutineRefusal.UNSUPPORTED)
         }
     }
@@ -183,30 +191,40 @@ object RoutineActionPlanner {
         return RoutinePlan.Step(PlannedStep.Send(command.jsonUrl, command.jsonAction, command.jsonValue))
     }
 
-    private fun selectorLevel(value: Double?, device: DevicesInfo, mapper: DeviceUiMapper): RoutinePlan {
-        val level = value?.takeIf { it.isFinite() } ?: return refused(RoutineRefusal.BAD_VALUE)
+    /** The stored name wins over the number: the levels may have been reordered on the server. */
+    private fun selectorLevel(action: RoutineAction, device: DevicesInfo, mapper: DeviceUiMapper): RoutinePlan {
+        val level = action.value?.takeIf { it.isFinite() } ?: return refused(RoutineRefusal.BAD_VALUE)
         val model = mapper.fromDevice(device)
         if (model.family != DeviceFamily.SELECTOR) return refused(RoutineRefusal.CHANGED)
         val option = model.controls.filterIsInstance<DeviceControl.Selector>().flatMap { it.options }
-            .firstOrNull { it.level.toDouble() == level } ?: return refused(RoutineRefusal.NO_SUCH_LEVEL)
+            .firstOrNull { if (action.levelName == null) it.level.toDouble() == level else it.label == action.levelName }
+            ?: return refused(RoutineRefusal.NO_SUCH_LEVEL)
         return RoutinePlan.Step(
             PlannedStep.Send(DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Dimmer.Action.DIM_LEVEL, option.level)
         )
     }
 
-    /** Exactly what the trigger itself would send for this device, see [TriggerCommandPlan]. */
+    /**
+     * Exactly what the trigger itself would send for this device, see [TriggerCommandPlan]. So neither an unknown state nor
+     * the family ([VoicePolicy.controllable]) refuses here: a simple trigger sends on or off to any device that is not a
+     * lock or protected, sensors and inverted blinds included.
+     */
     private fun follow(
         action: RoutineAction, kind: TriggerKind, event: TriggerEvent, device: DevicesInfo, sceneOrGroup: Boolean,
+        labels: LabelSource,
     ): RoutinePlan {
         // a stored value has no meaning here; ignoring it could switch a selector on or off instead of setting a level
         if (action.value != null) return refused(RoutineRefusal.BAD_VALUE)
-        // a scene or group trigger that fires flips on its state as well, but a scene is only ever switched on
-        val toggles = event == TriggerEvent.FIRE && device.type != DomoticzValues.Scene.Type.SCENE
-        if (toggles && unknownState(device)) return refused(RoutineRefusal.UNKNOWN_STATE)
+        val levelName = action.levelName
+        // a scene or group has no levels
+        if (levelName != null && sceneOrGroup) return refused(RoutineRefusal.BAD_VALUE)
+        val levelNames = levelName?.let { labels.levelNames(device) }
+        // the trigger's own plan would send a level past the last one for a name that is gone
+        if (levelName != null && levelNames?.contains(levelName) != true) return refused(RoutineRefusal.NO_SUCH_LEVEL)
         val facts = TriggerDevice(
-            device.switchTypeVal, device.statusBoolean, device.status, null, if (sceneOrGroup) device.type else null,
+            device.switchTypeVal, device.statusBoolean, device.status, levelNames, if (sceneOrGroup) device.type else null,
         )
-        val command = TriggerCommandPlan.plan(kind, event, facts, sceneOrGroup, null)
+        val command = TriggerCommandPlan.plan(kind, event, facts, sceneOrGroup, levelName)
             ?: return RoutinePlan.Step(PlannedStep.NoOp)
         return RoutinePlan.Step(PlannedStep.Send(command.jsonUrl, command.jsonAction, command.jsonValue))
     }

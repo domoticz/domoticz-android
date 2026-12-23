@@ -1,9 +1,11 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.speech.VoiceText
 import nl.hnogames.domoticz.ui.sun.SunTimes
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Locale
 
 /** Why a check blocks. [unreadable] ones could not be judged: the user is told of those, not of a check that did not match. */
 enum class CheckReason(val unreadable: Boolean) {
@@ -24,14 +26,17 @@ enum class CheckReason(val unreadable: Boolean) {
     BAD_VALUE(true),
     STALE(true),
     FUTURE_READING(true),
+
+    /** The sensor at this idx has another name now. */
+    CHANGED(true),
 }
 
 data class SensorKey(val idx: Int, val field: String) {
     override fun toString() = "SensorKey"
 }
 
-/** [value] of one sensor field and [at], when the sensor last reported. */
-data class SensorReading(val value: Double?, val at: Instant?) {
+/** [value] of one sensor field, [at], when the sensor last reported, and the [name] it has now. */
+data class SensorReading(val value: Double?, val at: Instant?, val name: String?) {
     override fun toString() = "SensorReading"
 }
 
@@ -55,8 +60,8 @@ data class CheckBlock(val index: Int, val check: RoutineCheck, val reason: Check
 data class ChecksResult(val blocks: List<CheckBlock>) {
     val passed: Boolean get() = blocks.isEmpty()
 
-    /** True when at least one check could not be judged. */
-    val unreadable: Boolean get() = blocks.any { it.reason.unreadable }
+    /** True when the checks block only because none of the blocking ones could be judged. */
+    val unreadable: Boolean get() = blocks.isNotEmpty() && blocks.all { it.reason.unreadable }
 }
 
 /**
@@ -93,7 +98,7 @@ object RoutineChecks {
         )
     }
 
-    fun evaluate(checks: List<RoutineCheck>, at: Instant, zone: ZoneId, facts: CheckFacts): ChecksResult {
+    fun evaluate(checks: List<RoutineCheck>, at: Instant, zone: ZoneId, facts: CheckFacts, locale: Locale): ChecksResult {
         val now = moment(at, zone)
         val cheap = cheapBlocks(checks, now)
         if (cheap.isNotEmpty()) return ChecksResult(cheap)
@@ -108,7 +113,7 @@ object RoutineChecks {
                     if (it.reason?.unreadable == true) nightUnknown = true
                     it.reason
                 }
-                is RoutineCheck.SensorRange -> sensor(check, at, facts.sensors[SensorKey(check.idx, check.field)])
+                is RoutineCheck.SensorRange -> sensor(check, at, facts.sensors[SensorKey(check.idx, check.field)], locale)
                 is RoutineCheck.TimeWindow, is RoutineCheck.Weekdays -> null
             }
             if (reason != null) blocks += CheckBlock(i, check, reason)
@@ -188,8 +193,11 @@ object RoutineChecks {
         return Night(null, afterMidnight = start > end && now.minute < end)
     }
 
-    private fun sensor(check: RoutineCheck.SensorRange, at: Instant, reading: SensorReading?): CheckReason? {
-        val value = reading?.value ?: return CheckReason.NO_READING
+    private fun sensor(check: RoutineCheck.SensorRange, at: Instant, reading: SensorReading?, locale: Locale): CheckReason? {
+        if (reading == null) return CheckReason.NO_READING
+        // an idx can be reused: judged before the value, which may belong to another sensor
+        if (VoiceText.fold(reading.name, locale) != VoiceText.fold(check.name, locale)) return CheckReason.CHANGED
+        val value = reading.value ?: return CheckReason.NO_READING
         val time = reading.at ?: return CheckReason.NO_READING
         return when {
             !value.isFinite() -> CheckReason.BAD_VALUE

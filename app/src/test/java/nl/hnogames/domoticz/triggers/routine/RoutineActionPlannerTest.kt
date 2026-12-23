@@ -28,12 +28,13 @@ class RoutineActionPlannerTest {
     private val mapper = DeviceUiMapper(MapperConfig(tempSign = "C"), DeviceFixtures.FakeLabels)
     private val bounds = VoiceSetpointBounds(10.0, 30.0)
 
-    private fun action(command: RoutineCommand, value: Double? = null, scene: Boolean = false, name: String = "Test", idx: Int = 1) =
-        RoutineAction(idx, name, scene, command, value)
+    private fun action(command: RoutineCommand, value: Double? = null, scene: Boolean = false, name: String = "Test", idx: Int = 1,
+                       levelName: String? = null) =
+        RoutineAction(idx, name, scene, command, value, levelName = levelName)
 
     private fun plan(
         a: RoutineAction, d: DevicesInfo?, kind: TriggerKind = TriggerKind.NFC, event: TriggerEvent = TriggerEvent.FIRE,
-    ) = RoutineActionPlanner.plan(a, kind, event, d, mapper, bounds, Locale.ENGLISH)
+    ) = RoutineActionPlanner.plan(a, kind, event, d, mapper, bounds, Locale.ENGLISH, DeviceFixtures.FakeLabels)
 
     private fun send(url: Int, act: Int, value: Int = 0, double: Double? = null) =
         RoutinePlan.Step(PlannedStep.Send(url, act, value, double))
@@ -75,7 +76,6 @@ class RoutineActionPlannerTest {
     @Test fun toggleOfAnUnknownStateIsRefused() {
         for (s in listOf(null, "", "Stopped", "Mixed")) {
             assertEquals(refused(RoutineRefusal.UNKNOWN_STATE), plan(action(RoutineCommand.TOGGLE), device(3, s)))
-            assertEquals(refused(RoutineRefusal.UNKNOWN_STATE), plan(action(RoutineCommand.FOLLOW_TRIGGER), device(3, s)))
         }
     }
 
@@ -175,9 +175,9 @@ class RoutineActionPlannerTest {
     @Test fun followTriggerIsWhatTheTriggerWouldSend() {
         data class Case(val device: DevicesInfo, val isScene: Boolean)
 
-        val cases = (0..22).filter { it != 19 && it != 20 }.flatMap {
-            listOf(Case(device(it, "Off"), false), Case(device(it, "On"), false))
-        } + listOf("Scene", "Group").flatMap { listOf(Case(scene(it, "Off"), true), Case(scene(it, "On"), true)) }
+        val states = listOf("Off", "On", "Mixed", "Stopped", null)
+        val cases = (0..22).filter { it != 19 && it != 20 }.flatMap { type -> states.map { Case(device(type, it), false) } } +
+            listOf("Scene", "Group").flatMap { type -> states.map { Case(scene(type, it), true) } }
         for (kind in TriggerKind.values()) for (event in TriggerEvent.values()) for (case in cases) {
             val d = case.device
             val facts = TriggerDevice(d.switchTypeVal, d.statusBoolean, d.status, null, if (case.isScene) d.type else null)
@@ -192,6 +192,63 @@ class RoutineActionPlannerTest {
 
     @Test fun followTriggerWithAStoredValueIsRefused() {
         assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(RoutineCommand.FOLLOW_TRIGGER, 10.0), device(18)))
+    }
+
+    private fun selector(names: String, status: String = "Off", hidden: Boolean = false) =
+        device(18, status) { put("LevelNames", names); put("LevelOffHidden", hidden) }
+
+    @Test fun followTriggerWithALevelIsWhatTheTriggerWouldSend() {
+        val names = listOf("Off", "Home", "Away")
+        for (status in listOf("Off", "Home", "Away", "Mixed")) for (kind in TriggerKind.values()) for (event in TriggerEvent.values()) {
+            val d = selector("Off|Home|Away", status)
+            val facts = TriggerDevice(18, d.statusBoolean, d.status, names, null)
+            val expected = TriggerCommandPlan.plan(kind, event, facts, false, "Away")
+                ?.let { send(it.jsonUrl, it.jsonAction, it.jsonValue) } ?: RoutinePlan.Step(PlannedStep.NoOp)
+            assertEquals(
+                "$kind $event $status",
+                expected, plan(action(RoutineCommand.FOLLOW_TRIGGER, levelName = "Away"), d, kind, event),
+            )
+        }
+    }
+
+    @Test fun enterSetsTheLevelAndExitOnlyUndoesItsOwn() {
+        val away = action(RoutineCommand.FOLLOW_TRIGGER, levelName = "Away")
+        fun run(event: TriggerEvent, status: String) =
+            plan(away, selector("Off|Home|Away", status), TriggerKind.GEOFENCE, event)
+        assertEquals(send(sw, DIM, 20), run(TriggerEvent.ENTER, "Off"))
+        assertEquals(send(sw, DIM, 0), run(TriggerEvent.EXIT, "Away"))
+        assertEquals(RoutinePlan.Step(PlannedStep.NoOp), run(TriggerEvent.EXIT, "Home"))
+    }
+
+    @Test fun aLevelNameThatIsGoneIsRefused() {
+        val away = action(RoutineCommand.FOLLOW_TRIGGER, levelName = "Away")
+        for (event in TriggerEvent.values()) for (d in listOf(selector("Off|Home|Holiday"), device(18), device())) {
+            assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(away, d, TriggerKind.GEOFENCE, event))
+        }
+        assertEquals(
+            refused(RoutineRefusal.NO_SUCH_LEVEL),
+            plan(action(RoutineCommand.SELECTOR_LEVEL, 20.0, levelName = "Away"), selector("Off|Home|Holiday")),
+        )
+    }
+
+    @Test fun selectorLevelFollowsTheStoredName() {
+        val away = action(RoutineCommand.SELECTOR_LEVEL, 20.0, levelName = "Away")
+        assertEquals(send(sw, DIM, 10), plan(away, selector("Off|Away|Home")))
+        val off = action(RoutineCommand.SELECTOR_LEVEL, 0.0, levelName = "Off")
+        assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(off, selector("Off|Home", hidden = true)))
+    }
+
+    @Test fun aValueWhereNoneBelongsIsRefused() {
+        for (c in listOf(RoutineCommand.ON, RoutineCommand.OFF, RoutineCommand.TOGGLE)) {
+            assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(c, 10.0), device()))
+        }
+        for (c in listOf(RoutineCommand.ON, RoutineCommand.OFF, RoutineCommand.TOGGLE, RoutineCommand.LEVEL)) {
+            assertEquals(refused(RoutineRefusal.BAD_VALUE), plan(action(c, levelName = "Away"), device(7)))
+        }
+        assertEquals(
+            refused(RoutineRefusal.BAD_VALUE),
+            plan(action(RoutineCommand.FOLLOW_TRIGGER, scene = true, levelName = "Away"), scene("Group")),
+        )
     }
 
     @Test fun everyOutcomeHasAMemberResult() {

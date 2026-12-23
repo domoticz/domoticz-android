@@ -9,6 +9,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Locale
 
 class RoutineChecksTest {
     private val zone = ZoneId.of("Europe/Amsterdam")
@@ -25,19 +26,19 @@ class RoutineChecksTest {
     private val sun = SunTimes(sunrise = 7 * 60, sunset = 19 * 60)
 
     private fun reasons(checks: List<RoutineCheck>, time: String, facts: CheckFacts = CheckFacts(sun)) =
-        RoutineChecks.evaluate(checks, at(time), zone, facts).blocks.map { it.reason }
+        RoutineChecks.evaluate(checks, at(time), zone, facts, Locale.ENGLISH).blocks.map { it.reason }
 
     private fun passes(check: RoutineCheck, time: String, facts: CheckFacts = CheckFacts(sun)) =
         reasons(listOf(check), time, facts).isEmpty()
 
-    private fun reading(value: Double?, time: String? = "2027-01-01T11:00") =
-        CheckFacts(sensors = mapOf(SensorKey(7, "Temp") to SensorReading(value, time?.let(::at))))
+    private fun reading(value: Double?, time: String? = "2027-01-01T11:00", name: String? = "Room") =
+        CheckFacts(sensors = mapOf(SensorKey(7, "Temp") to SensorReading(value, time?.let(::at), name)))
 
     private fun sensorReasons(check: RoutineCheck.SensorRange, facts: CheckFacts) =
         reasons(listOf(check), "2027-01-01T12:00", facts)
 
     @Test fun noChecksPass() {
-        val result = RoutineChecks.evaluate(emptyList(), at("2027-01-01T12:00"), zone, CheckFacts())
+        val result = RoutineChecks.evaluate(emptyList(), at("2027-01-01T12:00"), zone, CheckFacts(), Locale.ENGLISH)
         assertTrue(result.passed)
         assertFalse(result.unreadable)
     }
@@ -60,7 +61,7 @@ class RoutineChecksTest {
 
     @Test fun emptyOrOutOfRangeWindowIsInvalid() {
         for (w in listOf(window(8, 8), RoutineCheck.TimeWindow(-1, 60), RoutineCheck.TimeWindow(0, 1440))) {
-            val result = RoutineChecks.evaluate(listOf(w), at("2027-01-01T08:00"), zone, CheckFacts())
+            val result = RoutineChecks.evaluate(listOf(w), at("2027-01-01T08:00"), zone, CheckFacts(), Locale.ENGLISH)
             assertEquals(listOf(CheckReason.INVALID), result.blocks.map { it.reason })
             assertTrue(result.unreadable)
         }
@@ -68,15 +69,15 @@ class RoutineChecksTest {
 
     @Test fun windowUsesTheGivenZone() {
         val noonUtc = LocalDateTime.parse("2027-01-01T12:00").toInstant(ZoneOffset.UTC)
-        assertTrue(RoutineChecks.evaluate(listOf(window(13, 14)), noonUtc, zone, CheckFacts()).passed)
-        assertFalse(RoutineChecks.evaluate(listOf(window(13, 14)), noonUtc, ZoneOffset.UTC, CheckFacts()).passed)
+        assertTrue(RoutineChecks.evaluate(listOf(window(13, 14)), noonUtc, zone, CheckFacts(), Locale.ENGLISH).passed)
+        assertFalse(RoutineChecks.evaluate(listOf(window(13, 14)), noonUtc, ZoneOffset.UTC, CheckFacts(), Locale.ENGLISH).passed)
     }
 
     @Test fun springForwardSkipsTheHour() {
         // 2027-03-28: 01:59 is followed by 03:00
         val before = Instant.parse("2027-03-28T00:59:00Z")
         val after = Instant.parse("2027-03-28T01:00:00Z")
-        fun ok(w: RoutineCheck, t: Instant) = RoutineChecks.evaluate(listOf(w), t, zone, CheckFacts()).passed
+        fun ok(w: RoutineCheck, t: Instant) = RoutineChecks.evaluate(listOf(w), t, zone, CheckFacts(), Locale.ENGLISH).passed
         assertTrue(ok(window(1, 2), before))
         assertFalse(ok(window(1, 2), after))
         assertFalse(ok(window(2, 3), before))
@@ -87,7 +88,7 @@ class RoutineChecksTest {
     @Test fun fallBackRepeatsTheHour() {
         // 2027-10-31: 02:00..02:59 happens twice
         for (t in listOf("2027-10-31T00:30:00Z", "2027-10-31T01:30:00Z")) {
-            assertTrue(RoutineChecks.evaluate(listOf(window(2, 3)), Instant.parse(t), zone, CheckFacts()).passed)
+            assertTrue(RoutineChecks.evaluate(listOf(window(2, 3)), Instant.parse(t), zone, CheckFacts(), Locale.ENGLISH).passed)
         }
     }
 
@@ -95,7 +96,7 @@ class RoutineChecksTest {
         val check = sensor(maxAge = 3600)
         fun run(read: String, now: String) = RoutineChecks.evaluate(
             listOf(check), Instant.parse(now), zone,
-            CheckFacts(sensors = mapOf(SensorKey(7, "Temp") to SensorReading(15.0, Instant.parse(read)))),
+            CheckFacts(sensors = mapOf(SensorKey(7, "Temp") to SensorReading(15.0, Instant.parse(read), "Room"))), Locale.ENGLISH,
         ).passed
         // wall clock 01:30 to 03:00 is half an hour; 02:30 to 02:30 is a full hour
         assertTrue(run("2027-03-28T00:30:00Z", "2027-03-28T01:00:00Z"))
@@ -157,7 +158,7 @@ class RoutineChecksTest {
 
     @Test fun nightWithoutSunTimesIsUnreadable() {
         for (facts in listOf(CheckFacts(), CheckFacts(SunTimes(sunrise = 420)), CheckFacts(SunTimes(sunset = 1140)))) {
-            val result = RoutineChecks.evaluate(listOf(RoutineCheck.Night()), at("2027-01-01T23:00"), zone, facts)
+            val result = RoutineChecks.evaluate(listOf(RoutineCheck.Night()), at("2027-01-01T23:00"), zone, facts, Locale.ENGLISH)
             assertEquals(listOf(CheckReason.NO_SUN_TIMES), result.blocks.map { it.reason })
             assertTrue(result.unreadable)
         }
@@ -215,9 +216,27 @@ class RoutineChecksTest {
 
     @Test fun everyBlockingCheckIsReportedWithItsPlace() {
         val checks = listOf(RoutineCheck.Night(), sensor())
-        val result = RoutineChecks.evaluate(checks, at("2027-01-01T12:00"), zone, CheckFacts(sun))
+        val result = RoutineChecks.evaluate(checks, at("2027-01-01T12:00"), zone, CheckFacts(sun), Locale.ENGLISH)
         assertEquals(listOf(0 to CheckReason.NOT_NIGHT, 1 to CheckReason.NO_READING), result.blocks.map { it.index to it.reason })
+        // one check already said no
+        assertFalse(result.unreadable)
+    }
+
+    @Test fun unreadableOnlyWhenNoBlockingCheckCouldBeJudged() {
+        val result = RoutineChecks.evaluate(
+            listOf(RoutineCheck.Night(), sensor()), at("2027-01-01T12:00"), zone, CheckFacts(), Locale.ENGLISH,
+        )
+        assertEquals(listOf(CheckReason.NO_SUN_TIMES, CheckReason.NO_READING), result.blocks.map { it.reason })
         assertTrue(result.unreadable)
+    }
+
+    @Test fun aSensorWithAnotherNameIsNotRead() {
+        for (facts in listOf(reading(15.0, name = "Garage"), reading(15.0, name = null), reading(null, name = "Garage"))) {
+            val result = RoutineChecks.evaluate(listOf(sensor()), at("2027-01-01T12:00"), zone, facts, Locale.ENGLISH)
+            assertEquals(listOf(CheckReason.CHANGED), result.blocks.map { it.reason })
+            assertTrue(result.unreadable)
+        }
+        assertTrue(sensorReasons(sensor(), reading(15.0, name = " ROOM ")).isEmpty())
     }
 
     @Test fun neededFacts() {

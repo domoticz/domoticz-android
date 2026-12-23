@@ -75,7 +75,7 @@ object RoutineJson {
     private val routineKeys = setOf(SCHEMA, "id", "name", "enabled", "server", "when", "checks", "actions")
     private val serverKeys = setOf("id", "name")
     private val triggerKeys = setOf("kind", "source", "event")
-    private val actionKeys = setOf("idx", "name", "scene", "command", "value", "color")
+    private val actionKeys = setOf("idx", "name", "scene", "command", "value", "color", "levelName")
 
     private class Damaged : Exception()
     private class Newer : Exception()
@@ -200,6 +200,7 @@ object RoutineJson {
         if (scene == null || !scene.isJsonPrimitive || !scene.asJsonPrimitive.isBoolean) throw Damaged()
         val value = optionalNumber(o, "value")
         val color = optionalString(o, "color")
+        val levelName = if (o.has("levelName")) nonEmpty(o, "levelName") else null
         val fits = when (command) {
             RoutineCommand.ON, RoutineCommand.OFF, RoutineCommand.TOGGLE, RoutineCommand.FOLLOW_TRIGGER -> true
             RoutineCommand.LEVEL -> !scene.asBoolean && value != null && value % 1.0 == 0.0 && value in 0.0..100.0
@@ -209,7 +210,7 @@ object RoutineJson {
         }
         if (!fits) throw Damaged()
         return RoutineAction(
-            int(o, "idx", 1..Int.MAX_VALUE), string(o, "name"), scene.asBoolean, command, value, color, without(o, actionKeys)
+            int(o, "idx", 1..Int.MAX_VALUE), string(o, "name"), scene.asBoolean, command, value, color, levelName, without(o, actionKeys)
         )
     }
 
@@ -238,6 +239,7 @@ object RoutineJson {
                 addProperty("command", a.command.name)
                 a.value?.let { add("value", number(it)) }
                 a.color?.let { addProperty("color", it) }
+                a.levelName?.let { addProperty("levelName", it) }
             }
         })
     }
