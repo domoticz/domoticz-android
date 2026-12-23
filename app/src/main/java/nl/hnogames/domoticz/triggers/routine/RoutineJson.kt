@@ -1,0 +1,305 @@
+package nl.hnogames.domoticz.triggers.routine
+
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
+
+/** Why a stored routine cannot run. */
+enum class RoutineProblem { DAMAGED, NEEDS_NEWER_VERSION }
+
+/** One stored routine. */
+sealed class RoutineEntry {
+    /** The sources this entry names, as far as they can be read. */
+    abstract val sources: List<RoutineSource>
+
+    /** False when the entry may name sources that are not in [sources]; no claim is released while one is stored. */
+    abstract val sourcesComplete: Boolean
+
+    data class Ready(val routine: Routine) : RoutineEntry() {
+        override val sources get() = routine.triggers.map { RoutineSource(it.kind.name, it.source) }
+        override val sourcesComplete get() = true
+        override fun toString() = "Ready($routine)"
+    }
+
+    /** Never runnable; [raw] is written back as it is. */
+    data class Blocked(
+        val raw: String,
+        val problem: RoutineProblem,
+        val id: String?,
+        val name: String?,
+        override val sources: List<RoutineSource>,
+        override val sourcesComplete: Boolean,
+    ) : RoutineEntry() {
+        override fun toString() = "Blocked($problem)"
+    }
+
+    val runnable: Boolean get() = this is Ready && routine.enabled
+}
+
+/** The stored value of the routines key. */
+sealed class RoutineList {
+    object Missing : RoutineList()
+
+    /** Present but not a routine list. [newer]: written by a newer version, so it is not to be overwritten. */
+    data class Unreadable(val newer: Boolean) : RoutineList()
+
+    /** [newer]: the file is of a newer version; every entry is blocked and nothing may be written. */
+    data class Ok(val entries: List<RoutineEntry>, val newer: Boolean, val extra: JsonObject) : RoutineList() {
+        override fun toString() = "Ok(${entries.size}, newer=$newer)"
+    }
+}
+
+/** Tolerant reading and writing of the routines, one routine at a time. Nothing here throws on bad input. */
+object RoutineJson {
+    const val VERSION = 1
+
+    private const val VERSION_KEY = "version"
+    private const val ROUTINES = "routines"
+    private const val SCHEMA = "schema"
+
+    private val routineKeys = setOf(SCHEMA, "id", "name", "enabled", "server", "when", "checks", "actions")
+    private val serverKeys = setOf("id", "name")
+    private val triggerKeys = setOf("kind", "source", "event")
+    private val actionKeys = setOf("idx", "name", "scene", "command", "value", "color")
+
+    private class Damaged : Exception()
+    private class Newer : Exception()
+
+    fun read(raw: String?): RoutineList {
+        if (raw == null) return RoutineList.Missing
+        val root = parseObject(raw) ?: return RoutineList.Unreadable(false)
+        val version = intOrNull(root.get(VERSION_KEY))?.takeIf { it >= 1 } ?: return RoutineList.Unreadable(false)
+        val newer = version > VERSION
+        val array = root.get(ROUTINES)?.takeIf { it.isJsonArray }?.asJsonArray ?: return RoutineList.Unreadable(newer)
+        val entries = array.map { if (newer) blocked(it, RoutineProblem.NEEDS_NEWER_VERSION, false) else readEntry(it) }
+        return RoutineList.Ok(entries, newer, without(root, setOf(VERSION_KEY, ROUTINES)))
+    }
+
+    fun write(entries: List<RoutineEntry>, extra: JsonObject = JsonObject()): String {
+        val root = extra.deepCopy()
+        root.addProperty(VERSION_KEY, VERSION)
+        val array = JsonArray()
+        for (entry in entries) array.add(
+            when (entry) {
+                is RoutineEntry.Ready -> toJson(entry.routine)
+                is RoutineEntry.Blocked -> JsonParser.parseString(entry.raw)
+            }
+        )
+        root.add(ROUTINES, array)
+        return root.toString()
+    }
+
+    fun readEntry(element: JsonElement): RoutineEntry {
+        val obj = if (element.isJsonObject) element.asJsonObject else return blocked(element, RoutineProblem.DAMAGED, false)
+        val schema = intOrNull(obj.get(SCHEMA))
+        if (schema != null && schema > VERSION) return blocked(element, RoutineProblem.NEEDS_NEWER_VERSION, false)
+        return try {
+            if (schema != VERSION) throw Damaged()
+            RoutineEntry.Ready(readRoutine(obj))
+        } catch (e: Newer) {
+            blocked(element, RoutineProblem.NEEDS_NEWER_VERSION, true)
+        } catch (e: Exception) {
+            blocked(element, RoutineProblem.DAMAGED, true)
+        }
+    }
+
+    /** [readSources]: false when the entry's layout is not known to be ours, so its sources may be incomplete. */
+    private fun blocked(element: JsonElement, problem: RoutineProblem, readSources: Boolean): RoutineEntry.Blocked {
+        val obj = if (element.isJsonObject) element.asJsonObject else null
+        val triggers = obj?.get("when")?.takeIf { it.isJsonArray }?.asJsonArray
+        val sources = triggers?.mapNotNull { sourceOf(it) }.orEmpty()
+        val complete = readSources && triggers != null && sources.size == triggers.size()
+        return RoutineEntry.Blocked(
+            element.toString(), problem, stringOrNull(obj?.get("id")), stringOrNull(obj?.get("name")), sources, complete
+        )
+    }
+
+    private fun sourceOf(element: JsonElement): RoutineSource? {
+        if (!element.isJsonObject) return null
+        val kind = stringOrNull(element.asJsonObject.get("kind")) ?: return null
+        val source = stringOrNull(element.asJsonObject.get("source")) ?: return null
+        return RoutineSource(kind, source)
+    }
+
+    private fun readRoutine(o: JsonObject): Routine {
+        val server = obj(o.get("server"))
+        val serverId = optionalString(server, "id")
+        val serverName = optionalString(server, "name")
+        if (serverId.isNullOrEmpty() && serverName.isNullOrEmpty()) throw Damaged()
+        val triggers = array(o, "when").map { readTrigger(obj(it)) }
+        val checks = array(o, "checks").map { readCheck(obj(it)) }
+        val actions = array(o, "actions").map { readAction(obj(it)) }
+        if (triggers.isEmpty() || actions.isEmpty() || actions.size > Routine.MAX_ACTIONS) throw Damaged()
+        val enabled = o.get("enabled")
+        if (enabled == null || !enabled.isJsonPrimitive || !enabled.asJsonPrimitive.isBoolean) throw Damaged()
+        return Routine(
+            string(o, "name"), serverId, serverName, triggers, checks, actions, enabled.asBoolean, nonEmpty(o, "id"),
+            without(o, routineKeys), without(server, serverKeys)
+        )
+    }
+
+    private fun readTrigger(o: JsonObject): RoutineTrigger {
+        val kind = known(TriggerKind.values(), string(o, "kind"))
+        val event = known(TriggerEvent.values(), string(o, "event"))
+        val fits = when (kind) {
+            TriggerKind.NFC, TriggerKind.QR, TriggerKind.SPEECH -> event == TriggerEvent.FIRE
+            TriggerKind.GEOFENCE, TriggerKind.BEACON -> event == TriggerEvent.ENTER || event == TriggerEvent.EXIT
+            TriggerKind.WIFI, TriggerKind.BLUETOOTH -> event == TriggerEvent.CONNECT || event == TriggerEvent.DISCONNECT
+        }
+        if (!fits) throw Damaged()
+        return RoutineTrigger(kind, nonEmpty(o, "source"), event, without(o, triggerKeys))
+    }
+
+    private fun readCheck(o: JsonObject): RoutineCheck = when (string(o, "type")) {
+        "time" -> {
+            val start = int(o, "start", 0..1439)
+            val end = int(o, "end", 0..1439)
+            if (start == end) throw Damaged()
+            RoutineCheck.TimeWindow(start, end, without(o, setOf("type", "start", "end")))
+        }
+        "weekdays" -> {
+            val days = array(o, "days").map { intOrNull(it)?.takeIf { d -> d in 1..7 } ?: throw Damaged() }
+            if (days.isEmpty()) throw Damaged()
+            RoutineCheck.Weekdays(days.toSet(), without(o, setOf("type", "days")))
+        }
+        "night" -> RoutineCheck.Night(
+            int(o, "sunsetOffset", -720..720), int(o, "sunriseOffset", -720..720),
+            without(o, setOf("type", "sunsetOffset", "sunriseOffset"))
+        )
+        "sensor" -> {
+            val min = optionalNumber(o, "min")
+            val max = optionalNumber(o, "max")
+            if ((min == null && max == null) || (min != null && max != null && min > max)) throw Damaged()
+            val maxAge = if (o.has("maxAge")) int(o, "maxAge", 1..Int.MAX_VALUE) else RoutineCheck.SensorRange.DEFAULT_MAX_AGE_SECONDS
+            RoutineCheck.SensorRange(
+                int(o, "idx", 1..Int.MAX_VALUE), string(o, "name"), nonEmpty(o, "field"), min, max, maxAge,
+                without(o, setOf("type", "idx", "name", "field", "min", "max", "maxAge"))
+            )
+        }
+        else -> throw Newer()
+    }
+
+    private fun readAction(o: JsonObject): RoutineAction {
+        val command = known(RoutineCommand.values(), string(o, "command"))
+        val scene = o.get("scene")
+        if (scene == null || !scene.isJsonPrimitive || !scene.asJsonPrimitive.isBoolean) throw Damaged()
+        val value = optionalNumber(o, "value")
+        val color = optionalString(o, "color")
+        val fits = when (command) {
+            RoutineCommand.ON, RoutineCommand.OFF, RoutineCommand.TOGGLE, RoutineCommand.FOLLOW_TRIGGER -> true
+            RoutineCommand.LEVEL -> !scene.asBoolean && value != null && value % 1.0 == 0.0 && value in 0.0..100.0
+            RoutineCommand.SELECTOR_LEVEL -> !scene.asBoolean && value != null && value % 1.0 == 0.0 && value >= 0.0
+            RoutineCommand.SETPOINT -> !scene.asBoolean && value != null
+            RoutineCommand.COLOR -> !scene.asBoolean && !color.isNullOrEmpty()
+        }
+        if (!fits) throw Damaged()
+        return RoutineAction(
+            int(o, "idx", 1..Int.MAX_VALUE), string(o, "name"), scene.asBoolean, command, value, color, without(o, actionKeys)
+        )
+    }
+
+    fun toJson(r: Routine): JsonObject = r.extra.deepCopy().apply {
+        addProperty(SCHEMA, VERSION)
+        addProperty("id", r.id)
+        addProperty("name", r.name)
+        addProperty("enabled", r.enabled)
+        add("server", r.serverExtra.deepCopy().apply {
+            r.serverId?.let { addProperty("id", it) }
+            r.serverName?.let { addProperty("name", it) }
+        })
+        add("when", arrayOf(r.triggers) { t ->
+            t.extra.deepCopy().apply {
+                addProperty("kind", t.kind.name)
+                addProperty("source", t.source)
+                addProperty("event", t.event.name)
+            }
+        })
+        add("checks", arrayOf(r.checks, ::toJson))
+        add("actions", arrayOf(r.actions) { a ->
+            a.extra.deepCopy().apply {
+                addProperty("idx", a.idx)
+                addProperty("name", a.name)
+                addProperty("scene", a.isSceneOrGroup)
+                addProperty("command", a.command.name)
+                a.value?.let { add("value", number(it)) }
+                a.color?.let { addProperty("color", it) }
+            }
+        })
+    }
+
+    private fun toJson(c: RoutineCheck): JsonObject = c.extra.deepCopy().apply {
+        when (c) {
+            is RoutineCheck.TimeWindow -> {
+                addProperty("type", "time")
+                addProperty("start", c.startMinute)
+                addProperty("end", c.endMinute)
+            }
+            is RoutineCheck.Weekdays -> {
+                addProperty("type", "weekdays")
+                add("days", arrayOf(c.days.sorted()) { JsonPrimitive(it) })
+            }
+            is RoutineCheck.Night -> {
+                addProperty("type", "night")
+                addProperty("sunsetOffset", c.sunsetOffsetMin)
+                addProperty("sunriseOffset", c.sunriseOffsetMin)
+            }
+            is RoutineCheck.SensorRange -> {
+                addProperty("type", "sensor")
+                addProperty("idx", c.idx)
+                addProperty("name", c.name)
+                addProperty("field", c.field)
+                c.min?.let { add("min", number(it)) }
+                c.max?.let { add("max", number(it)) }
+                addProperty("maxAge", c.maxAgeSeconds)
+            }
+        }
+    }
+
+    private fun number(v: Double) = JsonPrimitive(v)
+
+    private fun <T> arrayOf(items: List<T>, map: (T) -> JsonElement): JsonArray =
+        JsonArray().also { a -> items.forEach { a.add(map(it)) } }
+
+    internal fun parseObject(raw: String): JsonObject? = try {
+        JsonParser.parseString(raw).takeIf { it.isJsonObject }?.asJsonObject
+    } catch (e: Exception) {
+        null
+    }
+
+    internal fun without(o: JsonObject, keys: Set<String>): JsonObject =
+        JsonObject().also { out -> for ((k, v) in o.entrySet()) if (k !in keys) out.add(k, v) }
+
+    internal fun stringOrNull(e: JsonElement?): String? =
+        if (e != null && e.isJsonPrimitive && e.asJsonPrimitive.isString) e.asString else null
+
+    /** A finite number; null for anything else, including infinity and NaN. */
+    private fun numberOrNull(e: JsonElement?): Double? =
+        if (e != null && e.isJsonPrimitive && e.asJsonPrimitive.isNumber) e.asDouble.takeIf { !it.isNaN() && !it.isInfinite() }
+        else null
+
+    internal fun intOrNull(e: JsonElement?): Int? =
+        numberOrNull(e)?.takeIf { it % 1.0 == 0.0 && it >= Int.MIN_VALUE && it <= Int.MAX_VALUE }?.toInt()
+
+    private fun <E : Enum<E>> known(values: Array<E>, name: String): E = values.firstOrNull { it.name == name } ?: throw Newer()
+
+    private fun obj(e: JsonElement?): JsonObject = e?.takeIf { it.isJsonObject }?.asJsonObject ?: throw Damaged()
+
+    private fun array(o: JsonObject, key: String): List<JsonElement> =
+        o.get(key)?.takeIf { it.isJsonArray }?.asJsonArray?.toList() ?: throw Damaged()
+
+    private fun string(o: JsonObject, key: String): String = stringOrNull(o.get(key)) ?: throw Damaged()
+
+    private fun nonEmpty(o: JsonObject, key: String): String = string(o, key).ifEmpty { throw Damaged() }
+
+    private fun optionalString(o: JsonObject, key: String): String? = if (o.has(key)) string(o, key) else null
+
+    private fun optionalNumber(o: JsonObject, key: String): Double? =
+        if (o.has(key)) numberOrNull(o.get(key)) ?: throw Damaged() else null
+
+    private fun int(o: JsonObject, key: String, range: IntRange): Int =
+        intOrNull(o.get(key))?.takeIf { it in range } ?: throw Damaged()
+}

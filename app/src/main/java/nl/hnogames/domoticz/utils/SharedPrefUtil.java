@@ -51,6 +51,7 @@ import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
 import nl.hnogames.domoticz.triggers.TriggerStamp;
 import nl.hnogames.domoticz.triggers.TriggerStore;
+import nl.hnogames.domoticz.triggers.routine.RoutineStore;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
@@ -1292,7 +1293,7 @@ public class SharedPrefUtil {
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (TriggerStore.isBackupKey(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else {
+                    else if (!RoutineStore.isRoutineKey(key)) {
                         try {
                             if (v instanceof Boolean)
                                 editor.putBoolean(key, ((Boolean) v).booleanValue());
@@ -1313,6 +1314,10 @@ public class SharedPrefUtil {
                     }
                 }
             }
+            // routines and their claims only go in together
+            for (Map.Entry<String, String> entry : RoutineStore.importValues(entries,
+                    prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null)).entrySet())
+                editor.putString(entry.getKey(), entry.getValue());
             editor.commit();
             res = true;
         } catch (FileNotFoundException e) {
