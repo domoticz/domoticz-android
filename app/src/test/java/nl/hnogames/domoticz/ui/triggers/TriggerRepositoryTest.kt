@@ -200,6 +200,11 @@ class TriggerRepositoryTest {
     private fun place(id: Int, name: String, radius: Int = 400, lat: Double = 52.0) =
         LocationInfo(id, name, LatLng(lat, 5.0), radius).apply { enabled = true; switchIdx = 3 }
 
+    @Test fun aNewPlaceDoesNotGetTheIdOfARoutinesPlace() {
+        val r = TriggerRepository(fakePrefs, effects, { emptyList() }, { null }, runLog, reservedPlaceIds = { listOf("9") })
+        assertEquals(10, r.nextPlaceId())
+    }
+
     private fun geoIds() = stored(TriggerKind.GEOFENCE).map { it.asJsonObject["id"].asInt }
 
     @Test fun undoOfAPlaceWhoseIdWasTakenGetsAFreshIdAndKeepsItsRawFields() {

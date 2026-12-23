@@ -118,7 +118,8 @@ object TriggerAddPlace {
     }
 
     /** The id of a new place: one more than the highest. */
-    fun nextId(ids: Collection<Int>?): Int = TriggerMigration.nextGeofenceId(ids)
+    fun nextId(ids: Collection<Int>?, reserved: Collection<String> = emptyList()): Int =
+        TriggerMigration.nextGeofenceId(ids.orEmpty() + reserved.mapNotNull { it.toIntOrNull() })
 
     /**
      * The entry for [s]. It is enabled only when [turnOn] is set and a device is linked. [password] is the device password from the

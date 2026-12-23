@@ -445,4 +445,77 @@ class RoutineStoreTest {
         assertTrue(import(mapOf(key to file())).isEmpty())
         assertTrue(prefs.commits.isEmpty())
     }
+
+    @Test
+    fun deleteThenRestore_putsBothValuesBackExactly() {
+        store.save(routine("r1", "tag-a"))
+        store.save(routine("r2", "tag-b"))
+        val routines = prefs.map[key]
+        val claims = prefs.map[claimsKey]
+        val (result, removed) = store.deleteForUndo(entry("r1"))
+        assertEquals(RoutineWrite.OK, result)
+        assertEquals(ClaimState.FREE, claimed("tag-a"))
+        assertEquals(RoutineWrite.OK, store.restore(removed!!))
+        assertEquals(routines, prefs.map[key])
+        assertEquals(claims, prefs.map[claimsKey])
+        store.restore(removed)
+        assertEquals("twice changes nothing", 2, entries().size)
+    }
+
+    @Test
+    fun restore_afterAnotherChange_putsTheRoutineBackAtItsPlace() {
+        store.save(routine("r1", "tag-a"))
+        store.save(routine("r2", "tag-b"))
+        val removed = store.deleteForUndo(entry("r1")).second!!
+        store.save(routine("r3", "tag-c"))
+        assertEquals(RoutineWrite.OK, store.restore(removed))
+        assertEquals(listOf("r1", "r2", "r3"), entries().map { (it as RoutineEntry.Ready).routine.id })
+        assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
+    }
+
+    @Test
+    fun deleteOfAMissingEntry_givesNothingToRestore() {
+        assertEquals(null, store.deleteForUndo(RoutineEntry.Ready(routine())).second)
+        assertTrue(prefs.commits.isEmpty())
+    }
+
+    @Test
+    fun heldAfterDelete_onlyWhenSomethingElseKeepsTheSource() {
+        store.save(routine("r1", "tag-a"))
+        assertFalse(store.heldAfterDelete(entry("r1")))
+        store.save(routine("r2", "tag-a"))
+        assertTrue(store.heldAfterDelete(entry("r1")))
+    }
+
+    @Test
+    fun unknown_resolveFreesUnnamedSources() {
+        prefs.map[key] = file(json(routine("r1", "tag-a")))
+        assertTrue("routines without claims", store.cannotTell())
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-x"))
+        assertEquals(RoutineWrite.OK, store.resolveUnknown())
+        assertFalse(store.cannotTell())
+        assertEquals(ClaimState.FREE, claimed("tag-x"))
+        assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
+    }
+
+    @Test
+    fun discardUnreadable_keepsABackupAndReleasableClaims() {
+        store.save(routine("r1", "tag-a"))
+        prefs.map[key] = "broken{"
+        assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
+        assertEquals(RoutineWrite.OK, store.discardUnreadable())
+        assertEquals("broken{", prefs.map[RoutineStore.backupKey(key)])
+        assertEquals(listOf(RoutineSource("NFC", "tag-a")), store.keptClaims())
+        assertEquals(RoutineWrite.OK, store.release(TriggerKind.NFC, "tag-a"))
+        assertEquals(ClaimState.FREE, claimed("tag-a"))
+        assertEquals(RoutineWrite.INVALID, store.discardUnreadable())
+    }
+
+    @Test
+    fun usedSources_coversRoutinesAndClaims() {
+        store.save(routine("r1", "tag-a"))
+        prefs.map[key] = "broken{"
+        assertEquals(setOf("tag-a"), store.usedSources(TriggerKind.NFC))
+        assertTrue(store.usedSources(TriggerKind.QR).isEmpty())
+    }
 }

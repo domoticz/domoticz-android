@@ -8,6 +8,7 @@ import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.ServerScoped
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerRunLog
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -74,7 +75,12 @@ class TriggerRepository(
      * is the device default locale, which only tests rely on.
      */
     val speechNormalize: (String?) -> String = { SpeechMatcher("", "", Locale.getDefault()).normalize(it) },
+    /** Place ids that routines or their claims still use; a new place must not get one, or it would inherit the routine. */
+    private val reservedPlaceIds: () -> Collection<String> = { emptyList() },
 ) {
+    /** The id for a new place. */
+    fun nextPlaceId(): Int = TriggerAddPlace.nextId(load(TriggerKind.GEOFENCE).mapNotNull { (it as? LocationInfo)?.id }, reservedPlaceIds())
+
     /** All configured servers; the hub lists the triggers of all of them. */
     fun serverList(): List<ServerInfo> = servers().orEmpty()
 
@@ -138,7 +144,7 @@ class TriggerRepository(
         // A new place took the id after the removal (ids are the highest + 1): two places with one id would share a geofence.
         // The restored one gets a fresh id, also in its raw JSON (carried fields are matched by id). Its run history stays with the old id.
         val old = dto as LocationInfo
-        val fresh = TriggerAddPlace.nextId(list.mapNotNull { (it as? LocationInfo)?.id })
+        val fresh = TriggerAddPlace.nextId(list.mapNotNull { (it as? LocationInfo)?.id }, reservedPlaceIds())
         val moved = LocationInfo(fresh, old.name, old.location, old.radius).also {
             it.switchIdx = old.switchIdx; it.switchPassword = old.switchPassword; it.enabled = old.enabled; it.address = old.address
             it.switchName = old.switchName; it.value = old.value; it.isSceneOrGroup = old.isSceneOrGroup
@@ -190,6 +196,7 @@ class TriggerRepository(
                 TriggerRunLog.of(app),
                 // the same locale the matcher and the capture sheet use, so the hub and the runtime agree on what a phrase is
                 SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize,
+                { RoutineStore.of(app).usedSources(TriggerKind.GEOFENCE) },
             )
         }
     }

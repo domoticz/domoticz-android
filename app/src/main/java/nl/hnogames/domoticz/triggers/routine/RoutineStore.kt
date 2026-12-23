@@ -29,6 +29,16 @@ enum class RoutineWrite {
     COMMIT_FAILED,
 }
 
+/** A deleted routine with what [RoutineStore.restore] needs: where it was and both stored values before and after. */
+class RoutineRemoved internal constructor(
+    internal val entry: RoutineEntry,
+    internal val index: Int,
+    internal val routinesBefore: String,
+    internal val claimsBefore: String?,
+    internal val routinesAfter: String?,
+    internal val claimsAfter: String?,
+)
+
 /**
  * The routines and their claims under their two keys. A change to the routines writes both in one commit;
  * [resolveUnknown] and [release] write only the claims. Reads never write. A value that cannot
@@ -44,6 +54,40 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
     /** The claims that no routine names, left by an import. [release] frees one. */
     fun keptClaims(): List<RoutineSource> = RoutineClaims.kept(RoutineClaims.read(prefs.getString(CLAIMS_KEY)), list())
+
+    /** True when sources that nothing names are [ClaimState.UNKNOWN]. */
+    fun cannotTell(): Boolean = RoutineClaims.cannotTell(list(), RoutineClaims.read(prefs.getString(CLAIMS_KEY)))
+
+    /** True when the stored routines or claims are of a newer version, so nothing can be written. */
+    fun isNewer(): Boolean = isNewer(list(), RoutineClaims.read(prefs.getString(CLAIMS_KEY)))
+
+    /** The source ids of [kind] that a stored routine names or a claim holds. */
+    fun usedSources(kind: TriggerKind): Set<String> {
+        val named = (list() as? RoutineList.Ok)?.entries.orEmpty().flatMap { it.sources }
+        val claimed = (RoutineClaims.read(prefs.getString(CLAIMS_KEY)) as? StoredClaims.Ok)?.claims?.keys.orEmpty()
+        return (named + claimed).filter { it.kind == kind.name }.map { it.source }.toSet()
+    }
+
+    /** True when a source of [entry] would still not be free after [delete]: the old action would stay suppressed. */
+    fun heldAfterDelete(entry: RoutineEntry): Boolean {
+        val list = list()
+        val claims = RoutineClaims.read(prefs.getString(CLAIMS_KEY))
+        val ok = list as? RoutineList.Ok ?: return true
+        val rest = ok.entries.toMutableList().also { remove(it, entry) }
+        val after = RoutineClaims.read(RoutineClaims.next(claims, rest, true, RoutineClaims.cannotTell(list, claims)))
+        val left = RoutineList.Ok(rest, ok.newer, ok.extra)
+        return entry.sources.any { source ->
+            val kind = TriggerKind.values().firstOrNull { it.name == source.kind } ?: return@any false
+            RoutineClaims.state(left, after, kind, source.source) != ClaimState.FREE
+        }
+    }
+
+    /**
+     * Only after the user confirms: drops stored routines that cannot be read. They are kept in the backup key, and
+     * every claim stays, as one [release] can free.
+     */
+    fun discardUnreadable(): RoutineWrite =
+        if (list() is RoutineList.Unreadable) change { RoutineWrite.OK } else RoutineWrite.INVALID
 
     /**
      * Only after the user confirms that the old actions may run again: clears the marker that makes unnamed sources
@@ -90,11 +134,44 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
     /** Removes [entry]: a ready one by its id, a blocked one by its stored text. */
     fun delete(entry: RoutineEntry): RoutineWrite = change { entries ->
+        remove(entries, entry)
+        RoutineWrite.OK
+    }
+
+    /** [delete], with what [restore] needs; null when nothing was deleted. */
+    fun deleteForUndo(entry: RoutineEntry): Pair<RoutineWrite, RoutineRemoved?> {
+        val before = prefs.getString(KEY)
+        val claimsBefore = prefs.getString(CLAIMS_KEY)
+        val index = (RoutineJson.read(before) as? RoutineList.Ok)?.entries.orEmpty().indexOfFirst { same(it, entry) }
+        if (before == null || index < 0) return RoutineWrite.INVALID to null
+        val result = delete(entry)
+        if (result != RoutineWrite.OK) return result to null
+        return result to RoutineRemoved(entry, index, before, claimsBefore, prefs.getString(KEY), prefs.getString(CLAIMS_KEY))
+    }
+
+    /**
+     * Brings a deleted routine back. When nothing changed since, both stored values are exactly as before; otherwise
+     * the routine is put back at its place among what is stored now. Doing it twice changes nothing.
+     */
+    fun restore(removed: RoutineRemoved): RoutineWrite {
+        val claims = removed.claimsBefore
+        if (claims != null && prefs.getString(KEY) == removed.routinesAfter && prefs.getString(CLAIMS_KEY) == removed.claimsAfter) {
+            return commit(mapOf(KEY to removed.routinesBefore, CLAIMS_KEY to claims))
+        }
+        return change { entries ->
+            if (entries.none { same(it, removed.entry) }) entries.add(removed.index.coerceIn(0, entries.size), removed.entry)
+            RoutineWrite.OK
+        }
+    }
+
+    private fun same(a: RoutineEntry, b: RoutineEntry) =
+        if (a is RoutineEntry.Ready && b is RoutineEntry.Ready) a.routine.id == b.routine.id else a == b
+
+    private fun remove(entries: MutableList<RoutineEntry>, entry: RoutineEntry) {
         when (entry) {
             is RoutineEntry.Ready -> entries.removeAll { it is RoutineEntry.Ready && it.routine.id == entry.routine.id }
             is RoutineEntry.Blocked -> entries.remove(entry)
         }
-        RoutineWrite.OK
     }
 
     private fun idOf(entry: RoutineEntry) = when (entry) {

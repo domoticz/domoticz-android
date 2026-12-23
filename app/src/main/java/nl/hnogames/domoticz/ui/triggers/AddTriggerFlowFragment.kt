@@ -1065,7 +1065,7 @@ class AddTriggerFlowFragment : DialogFragment() {
                 TriggerKind.BLUETOOTH -> TriggerAddBluetooth.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.BEACON -> TriggerAddBeacon.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.GEOFENCE -> TriggerAddPlace.entry(
-                    s, TriggerAddPlace.nextId(repo.rows(kind).mapNotNull { it.draft.key.id?.toIntOrNull() }),
+                    s, repo.nextPlaceId(),
                     active?.serverUniqueId, active?.serverName, model.password, turnOn,
                 )
                 else -> TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)

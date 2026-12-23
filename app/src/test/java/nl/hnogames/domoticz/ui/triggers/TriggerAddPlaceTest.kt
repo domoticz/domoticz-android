@@ -169,4 +169,10 @@ class TriggerAddPlaceTest {
         assertFalse(p.fixMayRun(AddTriggerFlow.start(), true))
         assertFalse(p.fixMayRun(AddTriggerFlow.next(AddTriggerFlow.chooseKind(AddTriggerFlow.start(), TriggerKind.WIFI)), true))
     }
+
+    @Test fun nextIdSkipsPlacesThatRoutinesStillUse() {
+        org.junit.Assert.assertEquals(3, TriggerAddPlace.nextId(listOf(1, 2)))
+        org.junit.Assert.assertEquals(8, TriggerAddPlace.nextId(listOf(1, 2), listOf("7", "x")))
+        org.junit.Assert.assertEquals(8, TriggerAddPlace.nextId(emptyList(), listOf("7")))
+    }
 }
