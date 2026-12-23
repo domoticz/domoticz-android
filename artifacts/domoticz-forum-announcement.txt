@@ -1,0 +1,67 @@
+[b]DRAFT - not for posting yet[/b]
+
+[size=150][b]Domoticz for Android {VERSION}[/b][/size]
+Release date: {DATE}
+Google Play: {STORE_LINK}
+
+Hi all,
+
+A new version of the Domoticz Android app is coming. Much of what you see on screen has been rebuilt, and I would like to hear how it works with your setup.
+
+[b]What is new[/b]
+[list]
+[*]Redesigned tiles for devices, scenes and groups. A tap switches lights, switches, groups and scenes and presses push buttons; other devices open their details.
+[*]Sensor tiles show live values with a small trend line.
+[*]Rebuilt graphs: hour to year or your own period, pinch to zoom, touch to read values, min, max and average, and last year as an overlay (week and longer).
+[*]Compare several sensors of the same kind in one graph, not only temperature.
+[*]The Energy dashboard has been redesigned.
+[*]A new detail sheet with graphs, shown as a side panel on wide screens.
+[*]Log, timers and notifications together in one history sheet. Timers can be switched on and off there.
+[*]Range bars in your own colours for devices that have value ranges set, plus a range editor (depending on your user rights).
+[*]Redesigned colour light, security panel and sunrise/sunset sheets.
+[*]Filter chips on the device pages.
+[*]New device icons (also on Wear OS) and a Material 3 navigation drawer.
+[*]The back gesture works properly again, and rotating the screen or returning from Settings keeps your page.
+[*]Newer Android versions: setup asks for local network access when your server is on your own network.
+[/list]
+
+[b]New for Premium[/b]
+[list]
+[*]One Triggers screen for NFC tags, QR codes, Wi-Fi, Bluetooth, beacons, places (geofencing) and voice. Each trigger belongs to one server. You can test a trigger and see when it last ran.
+[*]Built-in voice commands, in English: "turn on" or "turn off" plus the name of a device, group or scene, without saving a phrase first. You can set dimmers, percentage blinds and thermostats to a value, and undo a command. Voice does not operate locks or security panels directly, but a scene or group you start by voice can include them. Built-in commands also never operate protected devices directly (a scene or group can include those too); a phrase you save yourself can operate one, with the passcode you stored for it.
+[*]A "Voice command" Quick Settings tile and app shortcut.
+[*]A new graph widget: the chart of one sensor on your home screen.
+[*]The other home screen widgets have been redesigned.
+[/list]
+
+[b]Please check after updating[/b]
+[list]
+[*]Your NFC, QR code, Wi-Fi, Bluetooth, beacon, geofence and speech settings are now in the Triggers screen. Please check that your triggers are there and still work.
+[*]Any NFC tag may now briefly wake the app.
+[*]Many of the new texts are only in English for now.
+[/list]
+
+[b]Free and Premium[/b]
+The free app controls your devices, scenes, sensors and energy, includes the graphs, and shows ads.
+Premium is an in-app purchase. It removes the ads and adds:
+[list]
+[*]Widgets, Android device controls and Quick Settings tiles
+[*]Wear OS companion
+[*]Triggers, including geofencing and voice commands
+[*]Talk back
+[*]Multiple servers
+[*]Colour themes, custom sorting and camera previews on the dashboard
+[*]Always-on screen, auto refresh and fingerprint or biometric lock
+[/list]
+
+[b]Requirements[/b]
+[list]
+[*]Android 8.0 or newer. This is higher than before: Android 7 is no longer supported by this version.
+[*]Your own Domoticz server.
+[*]For push notifications: your own Firebase project. See [url=https://github.com/domoticz/domoticz-android/blob/beta-development/FIREBASE_SETUP.md]the setup guide[/url].
+[/list]
+
+[b]Feedback[/b]
+Reply in this topic. For a bug, please include the app version, your Android version and device, your Domoticz version, and the steps to reproduce it. Please remove addresses, passwords and other private details from logs and screenshots. You can also open an issue on [url=https://github.com/domoticz/domoticz-android/issues]GitHub[/url].
+
+Thanks for testing!

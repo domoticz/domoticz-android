@@ -1,0 +1,47 @@
+Domoticz for Android puts your own Domoticz home automation system in your pocket.
+
+IMPORTANT: a Domoticz server is required. This app is a client for that server and does nothing without one.
+
+WHAT IS NEW IN THIS VERSION
+- Redesigned tiles with live values and small trend lines on sensors
+- Rebuilt graphs: from one hour to a year or your own period, pinch to zoom, touch to read values, and compare with last year
+- Compare several sensors of the same kind in one graph
+- A redesigned Energy dashboard
+- A device detail sheet with graphs, and log, timers and notifications in one history
+- Coloured range bars for devices that have value ranges set, with a range editor
+- One Triggers screen for NFC, QR codes, Wi-Fi, Bluetooth, beacons, places and voice (Premium)
+- Built-in voice commands (Premium) and a graph widget (Premium)
+
+CONTROL YOUR HOME
+- Switches, dimmers, colour lights, blinds, scenes and groups
+- Temperature, weather and utility sensors
+- Redesigned controls for colour lights and the security panel
+- Sunrise and sunset times
+- Filter chips to find devices quickly
+
+FREE AND PREMIUM
+The app is free to use and shows ads. The Premium upgrade is an in-app purchase. It removes the ads and adds:
+- Home screen widgets, including a new graph widget for one sensor
+- Android device controls and Quick Settings tiles
+- Wear OS companion
+- Triggers: NFC tags, QR codes, Wi-Fi, Bluetooth, beacons, places (geofencing) and voice
+- Voice commands: your own phrases, or built-in English commands such as "turn on" followed by a device name. Set dimmers, percentage blinds and thermostats by voice, and undo a command. Voice does not operate locks or security panels directly, but a scene or group you start by voice can include them. Built-in commands also never operate protected devices directly (a scene or group can include those too); a phrase you save yourself can operate one, with the passcode you stored for it.
+- Talk back
+- Multiple servers
+- Colour themes and custom sorting
+- Camera previews on the dashboard
+- Always-on screen and auto refresh
+- Fingerprint or biometric lock at startup
+
+PUSH NOTIFICATIONS
+Push notifications do not work out of the box. You need to create your own Firebase project and enter its settings in the app.
+
+REQUIREMENTS
+- Android 8.0 or newer
+- Your own Domoticz server that the app can reach
+- On Android versions that ask for it, permission to access your local network
+
+FEEDBACK
+Questions, ideas and bug reports are welcome on the Domoticz forum: https://www.domoticz.com/forum/
+
+Domoticz for Android is open source: https://github.com/domoticz/domoticz-android

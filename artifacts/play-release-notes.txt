@@ -1,0 +1,8 @@
+- Redesigned tiles and Energy dashboard
+- Rebuilt graphs: zoom, last year, compare sensors
+- Device detail sheet with history and timers
+- One Triggers screen for NFC, QR, Wi-Fi, Bluetooth, beacons, places and voice (Premium)
+- Built-in voice commands in English (Premium)
+- New graph widget (Premium)
+- Any NFC tag may now briefly wake the app
+- Now requires Android 8.0 or newer

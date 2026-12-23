@@ -50,3 +50,9 @@ libs/MemorizingTrustManager/build/
 # Android Studio build files
 ajcore.*
 *.hprof
+
+# Claude Code personal files (added by claudebox)
+.claude/settings.local.json
+CLAUDE.local.md
+.claude/worktrees/
+.render/

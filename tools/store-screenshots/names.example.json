@@ -1,0 +1,23 @@
+{
+  "devices": {
+    "9001": "Living Room Lights",
+    "9002": "Kitchen Spotlights",
+    "9003": "Bedroom Blinds",
+    "9004": "Outdoor Temperature",
+    "9005": "TV Scene Selector"
+  },
+  "scenes": {
+    "9001": "Movie Night",
+    "9002": "Good Morning"
+  },
+  "plans": {
+    "9001": "Ground Floor",
+    "9002": "Upstairs"
+  },
+  "hardware": {
+    "9001": "Demo Hub"
+  },
+  "levels": {
+    "9005": ["Off", "Cinema", "Sports", "Music"]
+  }
+}

@@ -1,0 +1,5 @@
+names.json
+captures/
+*.log
+*.apk
+__pycache__/
