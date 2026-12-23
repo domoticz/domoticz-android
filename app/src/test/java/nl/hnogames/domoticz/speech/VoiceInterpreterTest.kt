@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.speech
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceFixtures
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -258,6 +259,45 @@ class VoiceInterpreterTest {
         }
     }
 
+    @Test fun aNumberStartingWithItsDecimalMarkGivesNoValue() {
+        for (said in listOf("set freezer to .5", "set freezer to ,5", "set freezer to minus .5", "set freezer to minus ,5", "set freezer to.5")) {
+            assertTrue(said, vplan(said, candidates = listOf(freezer)) is VoicePlan.None)
+            assertTrue(said, vplan(said, "set freezer to 5", candidates = listOf(freezer)) is VoicePlan.None)
+            assertTrue(said, vplan("set freezer to 5", said, candidates = listOf(freezer)) is VoicePlan.None)
+        }
+        assertEquals(VoiceAction.On, step(vplan("set freezer to .5", "turn on freezer", candidates = listOf(cand(3, "Freezer")))).action)
+        assertEquals(VoiceAction.On, step(vplan("turn on freezer", "set freezer to .5", candidates = listOf(cand(3, "Freezer")))).action)
+    }
+
+    @Test fun aMarkThatDoesNotStartANumberKeepsTheValue() {
+        for ((said, value) in listOf("set freezer to 20.5" to "20.5", "set freezer to 20,5" to "20.5", "set freezer, to. 20" to "20")) {
+            assertEquals(said, VoiceAction.Value(VoiceIntent.SETPOINT, num(value)), step(vplan(said, candidates = listOf(freezer))).action)
+        }
+        for (said in listOf("kitchen, 20", "lamp. 5", "20.5", "20,5", "5.")) assertFalse(said, VoiceText.leadingMark(said))
+    }
+
+    @Test fun doubtInALaterAlternativeBlocksTheValue() {
+        val x = "set freezer to 18"
+        for (late in listOf("set freezer to minus 18", "set freezer to -18", "set freezer to - 18", "set freezer to .5")) {
+            assertTrue(late, vplan(x, x, x, x, x, late, candidates = listOf(freezer)) is VoicePlan.None)
+        }
+        assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("18")), step(vplan(x, x, x, x, x, x, candidates = listOf(freezer))).action)
+    }
+
+    @Test fun aLaterAlternativeIsNotParsed() {
+        val x = "xyz"
+        assertTrue(vplan(x, x, x, x, x, "turn on freezer", candidates = listOf(freezer)) is VoicePlan.None)
+    }
+
+    @Test fun tooMuchToSearchForDoubtBlocksTheValueButNotOn() {
+        val long = "a".repeat(VoiceInterpreter.MAX_DOUBT_CHARS)
+        val many = Array(VoiceInterpreter.MAX_DOUBT_CHARS) { "" }
+        for (rest in listOf(arrayOf(long), many)) {
+            assertTrue(vplan("set freezer to 18", *rest, candidates = listOf(freezer)) is VoicePlan.None)
+            assertEquals(VoiceAction.On, step(vplan("turn on freezer", *rest, candidates = listOf(cand(3, "Freezer")))).action)
+        }
+    }
+
     @Test fun aCompoundNumberWordIsNotALostSign() {
         val s = step(vplan("set freezer to twenty-one", candidates = listOf(freezer)))
         assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("21")), s.action)
@@ -312,6 +352,10 @@ class VoiceInterpreterTest {
             vplan("dim lamp to 150 %", candidates = listOf(lamp)),
         )
         assertEquals(VoiceValueProblem.LEVEL_RANGE, (vplan("dim lamp to -5", candidates = listOf(lamp)) as VoicePlan.Rejected).problem)
+    }
+
+    @Test fun aSpokenMinusLevelIsRejected() {
+        assertEquals(VoicePlan.Rejected("Lamp", num("-5"), VoiceValueProblem.LEVEL_RANGE), vplan("set lamp to minus 5", candidates = listOf(lamp)))
     }
 
     @Test fun aLevelBoundaryRuns() {

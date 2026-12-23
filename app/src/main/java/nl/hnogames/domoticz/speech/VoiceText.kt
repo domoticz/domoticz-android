@@ -30,6 +30,15 @@ object VoiceText {
     }
 
     /**
+     * True when a "." or "," in [text] stands right before a digit with no digit before it (".5", "minus ,5", "to.5"):
+     * [fold] drops the mark, so the number would read ten times too large or more. A value parse must then fail closed.
+     */
+    @JvmStatic
+    fun leadingMark(text: String): Boolean = text.indices.any { i ->
+        (text[i] == '.' || text[i] == ',') && text.getOrNull(i + 1)?.isDigit() == true && text.getOrNull(i - 1)?.isDigit() != true
+    }
+
+    /**
      * Lowercase in [locale], without accents, punctuation as a space (but a decimal "." or "," between digits stays),
      * "50%" as "50 %", "21°" as "21 °", a minus sign (also U+2212 and the Unicode dashes) right before a digit and not inside a word ("-18") stays, single spaces, trimmed.
      */

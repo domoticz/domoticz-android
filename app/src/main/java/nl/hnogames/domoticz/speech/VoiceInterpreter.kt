@@ -27,7 +27,7 @@ sealed class VoicePlan {
 
 /** Pure: from the recognizer's alternatives and the catalog of a server to a plan. Nothing is sent from here. */
 object VoiceInterpreter {
-    /** At most this many recognizer alternatives are looked at. */
+    /** At most this many recognizer alternatives are parsed. */
     const val MAX_ALTERNATIVES = 5
 
     /** An alternative longer than this (after trim) is skipped, not cut. */
@@ -35,6 +35,12 @@ object VoiceInterpreter {
 
     /** An alternative of more words than this (after folding) is skipped. */
     const val MAX_TOKENS = 12
+
+    /**
+     * At most this many characters (plus one for each alternative) are searched for doubt about a number, over all
+     * alternatives. When there is more, no value runs.
+     */
+    const val MAX_DOUBT_CHARS = 4000
 
     private class Option(val plan: VoicePlan, val score: Double)
 
@@ -45,35 +51,44 @@ object VoiceInterpreter {
     /**
      * Each alternative is parsed and each parse ranked on its own (the margin is only taken within one parse). The parse
      * with the best top score wins; on a tie the earlier alternative (then the earlier parse) wins. Only the first
-     * [MAX_ALTERNATIVES] are used, and an alternative over [MAX_CHARS] characters or [MAX_TOKENS] words is skipped.
+     * [MAX_ALTERNATIVES] are parsed, and an alternative over [MAX_CHARS] characters or [MAX_TOKENS] words is skipped.
+     * The checks for doubt below cover all alternatives; past [MAX_DOUBT_CHARS] they are not made and no value runs.
      *
      * A sign that may have been lost in any of the alternatives ([VoiceGrammar.signLost]: "- 18", "-.5", "to -eighteen")
      * blocks the value templates for all of them, as another alternative may be the same words without the sign and would
-     * read as a positive number. Coarse on purpose: ON and OFF still run.
+     * read as a positive number. Coarse on purpose: ON and OFF still run. A number that starts with its decimal mark
+     * ([VoiceText.leadingMark]: ".5") blocks them in the same way.
      *
      * The same holds for a sign heard as a word ([VoiceGrammar.hasMinusWord]) or a negative number: when any considered
      * alternative has one and any alternative parses a positive number ("set freezer to 18" next to "set freezer to minus
      * 18"), the sign is in doubt and no value runs, in either order. Alternatives that all agree on a negative number
-     * still run it. An alternative skipped for its length is not parsed, but a minus word or a negative number token in
-     * it counts too.
+     * still run it. An alternative that is not parsed (past [MAX_ALTERNATIVES], or skipped for its length) still counts
+     * with a minus word or a negative number token in it.
      */
     @JvmStatic
     fun interpret(alternatives: List<String>, grammar: VoiceGrammar, index: VoiceIndex): VoicePlan {
         var best: Option? = null
-        val considered = alternatives.take(MAX_ALTERNATIVES)
+        var size = 0L
+        val tooMuch = alternatives.any {
+            size += it.length + 1
+            size > MAX_DOUBT_CHARS
+        }
+        val scanned = if (tooMuch) alternatives.take(MAX_ALTERNATIVES) else alternatives
         val folds = ArrayList<String>()
         val skipped = ArrayList<String>()
-        for (raw in considered) {
+        for ((i, raw) in scanned.withIndex()) {
             val alternative = raw.trim()
             if (alternative.isEmpty()) continue
             val folded = VoiceText.fold(alternative, index.locale)
-            if (alternative.length > MAX_CHARS || VoiceText.tokens(folded).size > MAX_TOKENS) skipped.add(folded) else folds.add(folded)
+            val unparsed = i >= MAX_ALTERNATIVES || alternative.length > MAX_CHARS || VoiceText.tokens(folded).size > MAX_TOKENS
+            if (unparsed) skipped.add(folded) else folds.add(folded)
         }
         val numbers = folds.flatMap { f -> grammar.parse(f).mapNotNull { it.value?.number } }
         // fold keeps a "-" at the start of a word only for a negative number
         val signInDoubt = folds.any { grammar.hasMinusWord(it) } || numbers.any { it.signum() < 0 } ||
             skipped.any { f -> grammar.hasMinusWord(f) || VoiceText.tokens(f).any { it.startsWith("-") } }
-        val signLost = considered.any { grammar.signLost(it.trim()) } || (signInDoubt && numbers.any { it.signum() > 0 })
+        val signLost = tooMuch || scanned.any { grammar.signLost(it.trim()) || VoiceText.leadingMark(it.trim()) } ||
+            (signInDoubt && numbers.any { it.signum() > 0 })
         for (folded in folds) {
             for (parse in grammar.parse(folded, signLost)) {
                 val option = option(parse, grammar, index) ?: continue
