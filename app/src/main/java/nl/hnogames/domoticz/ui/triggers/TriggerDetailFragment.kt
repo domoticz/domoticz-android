@@ -12,6 +12,7 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerOutcome
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 import java.util.Locale
 
@@ -35,6 +36,7 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
         editor = TriggerEntryEditor(repo)
         chain = TriggerLinkChainController(this, "detail") { result -> handle(editor.link(kind, key, result)) }
         chain.restore(savedInstanceState)
+        RoutineConfirmDialog.listen(childFragmentManager, this) { _, _ -> deleteNow() }
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_NAME) { handle(editor.apply(kind, key, TriggerEdit.Rename(it))) }
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_PASSWORD) { handle(editor.apply(kind, key, TriggerEdit.SetPassword(it))) }
         // the place sheet saves by itself; this only shows what it changed
@@ -57,6 +59,7 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
         view.findViewById<MaterialButton>(R.id.detail_move_server).setOnClickListener { moveToActive() }
         view.findViewById<MaterialButton>(R.id.detail_test).setOnClickListener { test() }
         view.findViewById<MaterialButton>(R.id.detail_delete).setOnClickListener { delete() }
+        view.findViewById<MaterialButton>(R.id.detail_make_routine).setOnClickListener { makeRoutine() }
     }
 
     override fun onResume() {
@@ -100,8 +103,10 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
         view.findViewById<View>(R.id.row_password).visibility = if (d.hasDevice && d.password.isNotEmpty()) View.VISIBLE else View.GONE
         view.findViewById<TextView>(R.id.value_password).setText(if (d.password.isNotEmpty()) R.string.trigger_detail_password_set else R.string.trigger_detail_password_unset)
 
+        val usedBy = usedBy(d)
         view.findViewById<TextView>(R.id.value_what).text =
-            if (!d.hasDevice) getString(R.string.trigger_summary_none)
+            if (usedBy != null) RoutineTexts.usedBy(ctx, usedBy)
+            else if (!d.hasDevice) getString(R.string.trigger_summary_none)
             else TriggerTexts.summary(
                 ctx, TriggerActionSummary.of(kind, null, d.isSceneOrGroup, false, d.value),
                 d.deviceName.ifBlank { getString(R.string.trigger_device_unnamed, d.deviceIdx) },
@@ -119,6 +124,20 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
         view.findViewById<TextView>(R.id.value_server).text = serverText
         view.findViewById<View>(R.id.detail_move_server).visibility = if (row.serverMissing) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.detail_test).isEnabled = row.canEnable
+        // the test runs the trigger's own action, without the checks of a routine that holds it
+        view.findViewById<View>(R.id.detail_test).visibility = if (usedBy == null) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.detail_make_routine).visibility =
+            if (usedBy == null && kind != TriggerKind.SPEECH) View.VISIBLE else View.GONE
+    }
+
+    private fun usedBy(d: TriggerDraft): UsedBy? {
+        val store = RoutineStore.of(requireContext())
+        return RoutineHubSection.usedBy(RoutineHubInput(store.list(), store::isClaimed, { null }, { false }), kind, d.runId)
+    }
+
+    private fun makeRoutine() {
+        hubHostOf(this)?.onMakeRoutine(kind, key)
+        (parentFragment as? DialogFragment)?.dismissAllowingStateLoss()
     }
 
     /** Shows what [outcome] of an edit means, and reloads. */
@@ -171,6 +190,19 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
     }
 
     private fun delete() {
+        val d = row()?.draft ?: return
+        val using = d.runId?.let { RoutineHubSection.using(RoutineStore.of(requireContext()).list(), kind, it) }.orEmpty()
+        if (using.isEmpty()) {
+            deleteNow()
+            return
+        }
+        RoutineConfirmDialog.show(
+            childFragmentManager, "delete_trigger", "", getString(R.string.routine_delete_trigger_title),
+            getString(R.string.routine_delete_trigger_message, RoutineTexts.names(requireContext(), using)), getString(R.string.delete),
+        )
+    }
+
+    private fun deleteNow() {
         val d = row()?.draft ?: return
         val removed = repo.remove(kind, key)
         if (removed == null) {

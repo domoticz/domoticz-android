@@ -34,13 +34,18 @@ object TriggerRowUi {
     /** Relative-time bucket of [last] at [now] (a time in the future counts as just now); null without a last run. */
     fun status(last: TriggerLastRun?, now: Long): Status? {
         if (last == null) return null
-        val d = (now - last.epochMs).coerceAtLeast(0L)
-        val (age, n) = when {
+        val (age, n) = age(last.epochMs, now)
+        return Status(age, n, last.event, last.outcome)
+    }
+
+    /** The bucket of [then] at [now] and how many of its units. */
+    fun age(then: Long, now: Long): Pair<Age, Int> {
+        val d = (now - then).coerceAtLeast(0L)
+        return when {
             d < MINUTE -> Age.JUST_NOW to 0
             d < HOUR -> Age.MINUTES to (d / MINUTE).toInt()
             d < DAY -> Age.HOURS to (d / HOUR).toInt()
             else -> Age.DAYS to (d / DAY).toInt()
         }
-        return Status(age, n, last.event, last.outcome)
     }
 }

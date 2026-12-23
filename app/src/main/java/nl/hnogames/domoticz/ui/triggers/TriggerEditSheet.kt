@@ -20,6 +20,9 @@ interface TriggerHubHost {
 
     /** The entry was deleted; the host offers the undo. */
     fun onTriggerDeleted(removed: TriggerRemoved, name: String)
+
+    /** "Make this a routine" was chosen for the entry. */
+    fun onMakeRoutine(kind: TriggerKind, key: TriggerKey)
 }
 
 /** The host of [fragment]: the closest parent fragment or the activity that implements [TriggerHubHost]. */

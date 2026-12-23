@@ -13,6 +13,7 @@ import androidx.work.ForegroundInfo
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.ui.triggers.TriggersActivity
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** The routine notifications, on their own channel. */
@@ -39,10 +40,10 @@ object RoutineNotifications {
         post(context, notice.routine.id.hashCode(), name, text)
     }
 
-    /** False when it could not be shown. */
+    /** False when it could not be shown. It opens the trigger screen, where this can be resolved. */
     fun unknown(context: Context): Boolean = post(
         context, UNKNOWN_ID, context.getString(R.string.routine_unknown_title),
-        context.getString(R.string.routine_unknown_text),
+        context.getString(R.string.routine_unknown_text), TriggersActivity.intent(context),
     )
 
     fun foreground(context: Context): ForegroundInfo {
@@ -70,9 +71,11 @@ object RoutineNotifications {
         )
     }
 
-    private fun build(context: Context, channel: String, title: String, text: String): Notification {
+    private fun build(context: Context, channel: String, title: String, text: String, target: Intent? = null): Notification {
+        // a request code of its own, so the other notifications keep opening the main screen
         val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            context, if (target == null) 0 else UNKNOWN_ID, target ?: Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.domoticz_white)
@@ -89,14 +92,14 @@ object RoutineNotifications {
         enabled && suppressed != null && text !in suppressed
 
     @SuppressLint("MissingPermission")
-    private fun post(context: Context, id: Int, title: String, text: String): Boolean {
+    private fun post(context: Context, id: Int, title: String, text: String, target: Intent? = null): Boolean {
         try {
             val prefs = SharedPrefUtil(context)
             if (!wanted(prefs.isNotificationsEnabled, prefs.suppressedNotifications, text)) return false
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
             channel(context, CHANNEL, R.string.routine_channel, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-            manager.notify(id, build(context, CHANNEL, title, text))
+            manager.notify(id, build(context, CHANNEL, title, text, target))
             return true
         } catch (e: Exception) {
             Log.w(TAG, "Could not notify: ${e.javaClass.simpleName}")

@@ -4,6 +4,9 @@
         android:id="@+id/action_test"
         android:title="@string/trigger_action_test" />
     <item
+        android:id="@+id/action_make_routine"
+        android:title="@string/routine_make" />
+    <item
         android:id="@+id/action_rename"
         android:title="@string/trigger_action_rename" />
     <item

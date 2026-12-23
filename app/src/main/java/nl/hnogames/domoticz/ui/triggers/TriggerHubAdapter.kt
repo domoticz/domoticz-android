@@ -15,6 +15,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 
 /** What the hub does with a tap in its list. */
 interface TriggerHubActions {
@@ -25,6 +26,8 @@ interface TriggerHubActions {
     fun onKindSettings(kind: TriggerKind)
     fun onSetting(setting: HubSetting)
     fun onSettingSwitch(setting: HubSetting, on: Boolean)
+    fun onRoutineSwitch(card: HubItem.RoutineCard, on: Boolean)
+    fun onRoutineDelete(card: HubItem.RoutineCard)
 }
 
 /** The hub list: a header per kind, then its cards. Items are identified by [HubItem.key] (kind and entry key). */
@@ -39,6 +42,9 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         is HubItem.Header -> TYPE_HEADER
         is HubItem.Setting -> TYPE_SETTING
         is HubItem.Card -> TYPE_CARD
+        is HubItem.RoutineHeader -> TYPE_ROUTINE_HEADER
+        HubItem.NoRoutines -> TYPE_NO_ROUTINES
+        is HubItem.RoutineCard -> TYPE_ROUTINE
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -46,6 +52,9 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         return when (viewType) {
             TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_trigger_header, parent, false))
             TYPE_SETTING -> SettingHolder(inflater.inflate(R.layout.item_trigger_setting, parent, false))
+            TYPE_ROUTINE_HEADER -> PlainHolder(inflater.inflate(R.layout.item_routine_header, parent, false))
+            TYPE_NO_ROUTINES -> PlainHolder(inflater.inflate(R.layout.item_routine_none, parent, false))
+            TYPE_ROUTINE -> RoutineHolder(inflater.inflate(R.layout.item_routine_card, parent, false))
             else -> CardHolder(inflater.inflate(R.layout.item_trigger_card, parent, false))
         }
     }
@@ -55,6 +64,46 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             is HubItem.Header -> (holder as HeaderHolder).bind(item)
             is HubItem.Setting -> (holder as SettingHolder).bind(item)
             is HubItem.Card -> (holder as CardHolder).bind(item)
+            is HubItem.RoutineCard -> (holder as RoutineHolder).bind(item)
+            is HubItem.RoutineHeader, HubItem.NoRoutines -> Unit
+        }
+    }
+
+    private class PlainHolder(view: View) : RecyclerView.ViewHolder(view)
+
+    private inner class RoutineHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val title = view.findViewById<TextView>(R.id.routine_title)
+        private val body = view.findViewById<TextView>(R.id.routine_body)
+        private val notes = view.findViewById<TextView>(R.id.routine_notes)
+        private val last = view.findViewById<TextView>(R.id.routine_last)
+        private val switch = view.findViewById<MaterialSwitch>(R.id.routine_switch)
+        private val delete = view.findViewById<ImageButton>(R.id.routine_delete)
+
+        fun bind(item: HubItem.RoutineCard) {
+            val c = itemView.context
+            val routine = (item.entry as? RoutineEntry.Ready)?.routine
+            title.text = RoutineTexts.name(c, item.entry)
+            body.visibility = if (routine == null) View.GONE else View.VISIBLE
+            last.visibility = body.visibility
+            if (routine != null) {
+                val lines = ArrayList<String>()
+                lines.add(c.getString(R.string.routine_when, item.triggers.joinToString("; ") { RoutineTexts.whenLine(c, it) }))
+                lines.add(c.getString(R.string.routine_only_if, RoutineTexts.onlyIf(c, routine.checks)))
+                lines.add(c.getString(R.string.routine_do, routine.actions.joinToString("; ") { RoutineTexts.action(c, it) }))
+                item.serverLabel?.let { lines.add(it) }
+                body.text = lines.joinToString("\n")
+                last.text = RoutineTexts.run(c, item.run)
+            }
+            notes.visibility = if (item.notes.isEmpty()) View.GONE else View.VISIBLE
+            notes.text = item.notes.joinToString("\n") { RoutineTexts.note(c, it) }
+            switch.visibility = if (routine == null) View.GONE else View.VISIBLE
+            switch.contentDescription = title.text
+            // clear the listener, set the state, then listen again, so binding never counts as a tap
+            switch.setOnCheckedChangeListener(null)
+            switch.isChecked = routine?.enabled == true
+            switch.setOnCheckedChangeListener { _, on -> actions.onRoutineSwitch(item, on) }
+            delete.contentDescription = c.getString(R.string.routine_delete_desc, title.text)
+            delete.setOnClickListener { actions.onRoutineDelete(item) }
         }
     }
 
@@ -138,10 +187,11 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             val d = item.row.draft
             icon.setImageResource(TriggerKindUi.icon(item.kind))
             title.text = TriggerKindUi.shownName(item.kind, d.name).ifBlank { TriggerTexts.kindName(c, item.kind) }
-            device.text = TriggerTexts.deviceLine(c, item.device)
+            val usedBy = item.usedBy
+            device.text = usedBy?.let { RoutineTexts.usedBy(c, it) } ?: TriggerTexts.deviceLine(c, item.device)
             val primary = MaterialColors.getColor(device, androidx.appcompat.R.attr.colorPrimary)
             val subtle = MaterialColors.getColor(device, com.google.android.material.R.attr.colorOnSurfaceVariant)
-            device.setTextColor(if (item.device == DeviceLine.ChooseDevice) primary else subtle)
+            device.setTextColor(if (usedBy == null && item.device == DeviceLine.ChooseDevice) primary else subtle)
             val source = if (item.kind == TriggerKind.QR) TriggerDisplayText.of(TriggerQr.text(d.detail), 40) else d.detail
             detail.text = source
             detail.visibility = if (source.isBlank()) View.GONE else View.VISIBLE
@@ -189,6 +239,9 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         const val TYPE_HEADER = 0
         const val TYPE_CARD = 1
         const val TYPE_SETTING = 2
+        const val TYPE_ROUTINE_HEADER = 3
+        const val TYPE_NO_ROUTINES = 4
+        const val TYPE_ROUTINE = 5
         const val DIMMED = 0.6f
     }
 }

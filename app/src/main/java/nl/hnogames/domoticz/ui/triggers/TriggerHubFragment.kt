@@ -39,6 +39,13 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.triggers.routine.RoutineRemoved
+import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
+import nl.hnogames.domoticz.triggers.routine.RoutineSource
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
@@ -47,6 +54,10 @@ class TriggerHubViewModel : ViewModel() {
     class Pending(val removed: TriggerRemoved, val name: String)
 
     var pendingUndo: Pending? = null
+
+    class PendingRoutine(val removed: RoutineRemoved, val name: String)
+
+    var pendingRoutineUndo: PendingRoutine? = null
 }
 
 /**
@@ -56,6 +67,8 @@ class TriggerHubViewModel : ViewModel() {
  */
 class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHost, TriggerHubActions, TriggerKindHost, TriggerAddHost {
     private val model: TriggerHubViewModel by viewModels()
+    private val conversion: RoutineConvertViewModel by viewModels()
+    private lateinit var routines: RoutineStore
     private lateinit var repo: TriggerRepository
     private lateinit var editor: TriggerEntryEditor
     private lateinit var master: TriggerMasterController
@@ -68,6 +81,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repo = TriggerRepository.create(requireContext())
+        routines = RoutineStore.of(requireContext())
+        RoutineConfirmDialog.listen(childFragmentManager, this, ::confirmed)
         editor = TriggerEntryEditor(repo)
         filter = TriggerHubKinds.parseFilter(savedInstanceState?.getString(STATE_FILTER) ?: requireArguments().getString(ARG_FILTER))
         renameTarget = savedInstanceState?.getString(STATE_RENAME)
@@ -114,6 +129,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             }
         }, viewLifecycleOwner, Lifecycle.State.RESUMED)
         model.pendingUndo?.let { showUndo(it) }
+        model.pendingRoutineUndo?.let { showRoutineUndo(it) }
+        conversion.outcome.observe(viewLifecycleOwner) { converted(it ?: return@observe) }
         // a scanned code that is not known yet: only on a fresh start, so a rotation or process death never opens it again
         if (savedInstanceState == null) requireArguments().getString(ARG_ADD_QR)?.let { addScanned(it) }
     }
@@ -160,6 +177,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val items = TriggerHubSections.build(
             filter, rows, master::isOn, repo.serverList().size, runLog::last, System.currentTimeMillis(),
             settingChecked = { if (it == HubSetting.VOICE_TEMPLATES) SharedPrefUtil(ctx).isSpeechTemplatesEnabled else null },
+            routines = routineInput(),
         )
         adapter.submitList(items)
         showEmpty(view, TriggerHubSections.emptyState(items, filter))
@@ -215,7 +233,9 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         )
         val area = view.findViewById<LinearLayout>(R.id.banner_area)
         area.removeAllViews()
-        area.visibility = if (banners.isEmpty()) View.GONE else View.VISIBLE
+        val repair = RoutineRepair.of(routines.list(), routines.isNewer(), routines.cannotTell(), routines.keptClaims())
+        area.visibility = if (banners.isEmpty() && repair == null) View.GONE else View.VISIBLE
+        if (repair != null) addRepairBanner(area, repair)
         for (b in banners) {
             val item = LayoutInflater.from(ctx).inflate(R.layout.item_trigger_banner, area, false)
             item.findViewById<TextView>(R.id.banner_text).text = bannerText(b)
@@ -272,13 +292,16 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val popup = androidx.appcompat.widget.PopupMenu(requireContext(), anchor)
         popup.menuInflater.inflate(R.menu.menu_trigger_card, popup.menu)
         val row = card.row
-        popup.menu.findItem(R.id.action_test).isVisible = row.canEnable
+        // the test runs the trigger's own action, without the checks of a routine that holds it
+        popup.menu.findItem(R.id.action_test).isVisible = row.canEnable && card.usedBy == null
+        popup.menu.findItem(R.id.action_make_routine).isVisible = card.usedBy == null && card.kind != TriggerKind.SPEECH
         popup.menu.findItem(R.id.action_change_device).isVisible = !row.serverMissing
         popup.menu.findItem(R.id.action_remove_device).isVisible = row.draft.hasDevice
         popup.menu.findItem(R.id.action_move_server).isVisible = row.serverMissing
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_test -> test(card)
+                R.id.action_make_routine -> onMakeRoutine(card.kind, row.draft.key)
                 R.id.action_rename -> {
                     renameTarget = TriggerLinkTarget.encode(card.kind, row.draft.key)
                     TextInputDialogFragment.show(
@@ -389,13 +412,186 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     private fun delete(card: HubItem.Card) {
         val d = card.row.draft
-        val removed = repo.remove(card.kind, d.key)
+        val using = d.runId?.let { RoutineHubSection.using(routines.list(), card.kind, it) }.orEmpty()
+        if (using.isEmpty()) {
+            deleteTrigger(card.kind, d.key)
+            return
+        }
+        RoutineConfirmDialog.show(
+            childFragmentManager, ACTION_DELETE_TRIGGER, TriggerLinkTarget.encode(card.kind, d.key),
+            getString(R.string.routine_delete_trigger_title),
+            getString(R.string.routine_delete_trigger_message, RoutineTexts.names(requireContext(), using)), getString(R.string.delete),
+        )
+    }
+
+    private fun deleteTrigger(kind: TriggerKind, key: TriggerKey) {
+        val d = repo.draft(kind, key)
+        val removed = if (d == null) null else repo.remove(kind, key)
         if (removed == null) {
             message(getString(R.string.trigger_gone), null, null)
             reload()
             return
         }
-        onTriggerDeleted(removed, d.name.ifBlank { TriggerTexts.kindName(requireContext(), card.kind) })
+        onTriggerDeleted(removed, d?.name.orEmpty().ifBlank { TriggerTexts.kindName(requireContext(), kind) })
+    }
+
+    // ---- routines ------------------------------------------------------------------------------------------------
+
+    private fun routineInput(): RoutineHubInput {
+        val ctx = requireContext()
+        val runs = RoutineRunLog.of(ctx)
+        val servers = repo.serverList()
+        val active = repo.activeServer()
+        return RoutineHubInput(routines.list(), routines::isClaimed, runs::last) {
+            TriggerRow.serverStateOf(servers, it.serverId, it.serverName, active) == TriggerServerState.Missing
+        }
+    }
+
+    override fun onMakeRoutine(kind: TriggerKind, key: TriggerKey) {
+        if (conversion.start(kind, key)) message(getString(R.string.routine_reading_device), null, null)
+    }
+
+    private fun converted(outcome: RoutineConvertViewModel.Outcome) {
+        conversion.shown()
+        reload()
+        val text = when (outcome) {
+            is RoutineConvertViewModel.Outcome.Created -> getString(R.string.routine_created, outcome.name)
+            is RoutineConvertViewModel.Outcome.Refused -> RoutineTexts.refusal(requireContext(), outcome.reason)
+            RoutineConvertViewModel.Outcome.NotSaved -> getString(R.string.routine_not_saved)
+            RoutineConvertViewModel.Outcome.Gone -> getString(R.string.trigger_gone)
+        }
+        message(text, null, null)
+    }
+
+    override fun onRoutineSwitch(card: HubItem.RoutineCard, on: Boolean) {
+        val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
+        if (routines.save(routine.copy(enabled = on)) != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+        reload()
+        adapter.rebind(card.key)
+    }
+
+    override fun onRoutineDelete(card: HubItem.RoutineCard) {
+        val message = when {
+            routines.heldAfterDelete(card.entry) -> R.string.routine_delete_held
+            RoutineNote.MISSING_TRIGGER in card.notes -> R.string.routine_delete_no_trigger
+            else -> R.string.routine_delete_message
+        }
+        RoutineConfirmDialog.show(
+            childFragmentManager, ACTION_DELETE_ROUTINE, identity(card.entry),
+            getString(R.string.routine_delete_title, RoutineTexts.name(requireContext(), card.entry)),
+            getString(message), getString(R.string.delete),
+        )
+    }
+
+    private fun identity(entry: RoutineEntry) = when (entry) {
+        is RoutineEntry.Ready -> "id:${entry.routine.id}"
+        is RoutineEntry.Blocked -> "raw:${entry.raw}"
+    }
+
+    private fun confirmed(action: String, payload: String) {
+        when (action) {
+            ACTION_DELETE_TRIGGER -> TriggerLinkTarget.decode(payload)?.let { (kind, key) -> deleteTrigger(kind, key) }
+            ACTION_DELETE_ROUTINE -> deleteRoutine(payload)
+            // after the list has closed, so the confirmation can use the same dialog tag
+            ACTION_PICK_CLAIM -> payload.toIntOrNull()?.let { index -> view?.post { if (isAdded) confirmRelease(index) } }
+            ACTION_RESOLVE -> repaired(routines.resolveUnknown())
+            ACTION_DISCARD -> repaired(routines.discardUnreadable())
+            ACTION_RELEASE -> {
+                val kind = TriggerKind.values().firstOrNull { it.name == payload.substringBefore('\n') } ?: return
+                repaired(routines.release(kind, payload.substringAfter('\n')))
+            }
+        }
+    }
+
+    private fun deleteRoutine(identity: String) {
+        val entry = (routines.list() as? RoutineList.Ok)?.entries?.firstOrNull { identity(it) == identity }
+        val (result, removed) = entry?.let { routines.deleteForUndo(it) } ?: (RoutineWrite.INVALID to null)
+        reload()
+        if (entry == null || removed == null || result != RoutineWrite.OK) {
+            message(getString(R.string.routine_not_saved), null, null)
+            return
+        }
+        val pending = TriggerHubViewModel.PendingRoutine(removed, RoutineTexts.name(requireContext(), entry))
+        model.pendingRoutineUndo = pending
+        showRoutineUndo(pending)
+    }
+
+    private fun showRoutineUndo(pending: TriggerHubViewModel.PendingRoutine) {
+        val view = view ?: return
+        Snackbar.make(view, getString(R.string.trigger_deleted, pending.name), Snackbar.LENGTH_LONG)
+            .setAction(R.string.undo) {
+                if (routines.restore(pending.removed) != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+                if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
+                reload()
+            }
+            .addCallback(object : BaseTransientBottomBar.BaseCallback<Snackbar>() {
+                override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+                    // a rotation drops the view without one of these events; then the undo is offered again
+                    if (event == DISMISS_EVENT_TIMEOUT || event == DISMISS_EVENT_SWIPE || event == DISMISS_EVENT_CONSECUTIVE) {
+                        if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
+                    }
+                }
+            })
+            .show()
+    }
+
+    private fun addRepairBanner(area: LinearLayout, repair: RoutineRepair) {
+        val item = LayoutInflater.from(area.context).inflate(R.layout.item_trigger_banner, area, false)
+        item.findViewById<TextView>(R.id.banner_text).text = when (repair) {
+            RoutineRepair.Newer -> getString(R.string.routine_repair_newer)
+            RoutineRepair.Damaged -> getString(R.string.routine_repair_damaged)
+            RoutineRepair.Unknown -> getString(R.string.routine_repair_unknown)
+            is RoutineRepair.Kept -> getString(R.string.routine_repair_kept)
+        }
+        item.findViewById<MaterialButton>(R.id.banner_fix).apply {
+            when (repair) {
+                RoutineRepair.Newer -> visibility = View.GONE
+                RoutineRepair.Damaged -> {
+                    setText(R.string.routine_repair_remove)
+                    setOnClickListener {
+                        ask(ACTION_DISCARD, "", R.string.routine_repair_remove, getString(R.string.routine_repair_remove_message))
+                    }
+                }
+                RoutineRepair.Unknown -> {
+                    setText(R.string.routine_repair_resolve)
+                    setOnClickListener {
+                        ask(ACTION_RESOLVE, "", R.string.routine_repair_resolve, getString(R.string.routine_repair_resolve_message))
+                    }
+                }
+                is RoutineRepair.Kept -> {
+                    setText(R.string.routine_repair_review)
+                    setOnClickListener {
+                        RoutineConfirmDialog.showList(
+                            childFragmentManager, ACTION_PICK_CLAIM, getString(R.string.routine_repair_review_title),
+                            repair.claims.map { claimLine(it) },
+                        )
+                    }
+                }
+            }
+        }
+        area.addView(item)
+    }
+
+    private fun ask(action: String, payload: String, title: Int, message: String) =
+        RoutineConfirmDialog.show(childFragmentManager, action, payload, getString(title), message, getString(title))
+
+    private fun claimLine(claim: RoutineSource): String {
+        val kind = TriggerKind.valueOf(claim.kind)
+        val name = repo.rows(kind).firstOrNull { it.draft.runId == claim.source }?.draft?.name
+        return RoutineTexts.claim(requireContext(), kind, name?.takeIf { it.isNotBlank() } ?: TriggerDisplayText.of(claim.source, 40))
+    }
+
+    private fun confirmRelease(index: Int) {
+        val claim = routines.keptClaims().filter { c -> TriggerKind.values().any { it.name == c.kind } }.getOrNull(index) ?: return
+        ask(
+            ACTION_RELEASE, "${claim.kind}\n${claim.source}", R.string.routine_repair_release,
+            getString(R.string.routine_repair_release_message, claimLine(claim)),
+        )
+    }
+
+    private fun repaired(result: RoutineWrite) {
+        if (result != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+        reload()
     }
 
     // ---- TriggerAddHost ------------------------------------------------------------------------------------------
@@ -457,6 +653,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         private const val STATE_PASSWORD = "password_target"
         private const val KEY_RENAME = "hub:rename_result"
         private const val KEY_PASSWORD = "hub:password_result"
+        private const val ACTION_PICK_CLAIM = "pick_claim"
+        private const val ACTION_DELETE_TRIGGER = "delete_trigger"
+        private const val ACTION_DELETE_ROUTINE = "delete_routine"
+        private const val ACTION_RESOLVE = "resolve"
+        private const val ACTION_DISCARD = "discard"
+        private const val ACTION_RELEASE = "release"
 
         fun newInstance(filter: String?) = TriggerHubFragment().apply { arguments = bundleOf(ARG_FILTER to filter) }
 

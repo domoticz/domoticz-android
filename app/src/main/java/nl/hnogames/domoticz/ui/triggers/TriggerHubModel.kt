@@ -5,6 +5,7 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerLastRun
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 
 /** One filter chip of the hub; [kind] null is "All". */
 data class HubChip(val kind: TriggerKind?)
@@ -81,8 +82,30 @@ sealed class HubItem {
         /** The server name; only set when more than one server is configured. */
         val serverLabel: String?,
         val status: TriggerRowUi.Status?,
+        /** Set when a routine holds the trigger, so its own action does not run. */
+        val usedBy: UsedBy? = null,
     ) : HubItem() {
         override val key: String get() = "c:${kind.name}:${row.draft.key.id}:${row.draft.key.occurrence}"
+    }
+
+    data class RoutineHeader(val count: Int) : HubItem() {
+        override val key: String get() = "rh"
+    }
+
+    object NoRoutines : HubItem() {
+        override val key: String get() = "rn"
+    }
+
+    /** [index] is the place of [entry] in the stored list. */
+    data class RoutineCard(
+        val index: Int,
+        val entry: RoutineEntry,
+        val triggers: List<RoutineTriggerLine>,
+        val notes: List<RoutineNote>,
+        val run: RoutineRun?,
+        val serverLabel: String?,
+    ) : HubItem() {
+        override val key: String get() = "r:$index"
     }
 }
 
@@ -113,8 +136,10 @@ object TriggerHubSections {
         now: Long,
         wired: Set<TriggerKind> = TriggerHubKinds.WIRED,
         settingChecked: (HubSetting) -> Boolean? = { null },
+        routines: RoutineHubInput? = null,
     ): List<HubItem> {
         val out = ArrayList<HubItem>()
+        if (routines != null) out.addAll(RoutineHubSection.build(filter, routines, rows, masterOn, serverCount, now))
         for (kind in TriggerHubKinds.kinds(wired)) {
             if (filter != null && filter != kind) continue
             val list = rows[kind].orEmpty()
@@ -123,11 +148,14 @@ object TriggerHubSections {
             out.add(HubItem.Header(kind, list.size, on))
             for (setting in HubSetting.values()) if (setting.kind == kind) out.add(HubItem.Setting(setting, settingChecked(setting)))
             for (row in list) {
+                val usedBy = routines?.let { RoutineHubSection.usedBy(it, kind, row.draft.runId) }
                 out.add(
                     HubItem.Card(
                         kind, row, deviceLine(row.draft), !on,
                         TriggerRowUi.serverLabel(row.draft.serverName, serverCount),
-                        TriggerRowUi.status(lastRun(kind, row.draft.runId), now),
+                        // the last run of its own action says nothing while a routine holds the trigger
+                        if (usedBy == null) TriggerRowUi.status(lastRun(kind, row.draft.runId), now) else null,
+                        usedBy,
                     )
                 )
             }
@@ -136,7 +164,7 @@ object TriggerHubSections {
     }
 
     fun emptyState(items: List<HubItem>, filter: TriggerKind?): HubEmpty = when {
-        items.any { it is HubItem.Card || it is HubItem.Header } -> HubEmpty.None
+        items.any { it is HubItem.Card || it is HubItem.Header || it is HubItem.RoutineCard } -> HubEmpty.None
         filter != null -> HubEmpty.Filtered(filter)
         else -> HubEmpty.All
     }

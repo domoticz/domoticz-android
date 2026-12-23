@@ -1,0 +1,154 @@
+package nl.hnogames.domoticz.ui.triggers
+
+import com.google.gson.JsonObject
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerLastRun
+import nl.hnogames.domoticz.triggers.TriggerOutcome
+import nl.hnogames.domoticz.triggers.routine.ActionRecord
+import nl.hnogames.domoticz.triggers.routine.ActionStatus
+import nl.hnogames.domoticz.triggers.routine.ClaimState
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineAction
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.triggers.routine.RoutineProblem
+import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
+import nl.hnogames.domoticz.triggers.routine.RoutineSource
+import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
+import nl.hnogames.domoticz.triggers.routine.RunState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RoutineHubModelTest {
+    private fun row(id: String, enabled: Boolean = true) = TriggerRow(
+        TriggerDraft(TriggerKey(id, 0), name = id, deviceIdx = 1, deviceName = "Lamp", value = null, serverName = "S", enabled = enabled),
+        TriggerServerState.Active,
+    )
+
+    private fun routine(source: String, enabled: Boolean = true, kind: TriggerKind = TriggerKind.NFC) = Routine(
+        name = "Evening", serverId = null, serverName = "S",
+        triggers = listOf(RoutineTrigger(kind, source, TriggerEvent.FIRE)),
+        checks = emptyList(),
+        actions = listOf(RoutineAction(1, "Lamp", false, RoutineCommand.FOLLOW_TRIGGER)),
+        enabled = enabled, id = "r1",
+    )
+
+    private fun ready(r: Routine) = RoutineEntry.Ready(r)
+
+    private fun input(
+        vararg entries: RoutineEntry,
+        claim: ClaimState = ClaimState.FREE,
+        record: RoutineRunRecord? = null,
+        serverMissing: Boolean = false,
+        list: RoutineList = RoutineList.Ok(entries.toList(), false, JsonObject()),
+    ) = RoutineHubInput(list, { _, _ -> claim }, { record }, { serverMissing })
+
+    private fun build(
+        input: RoutineHubInput,
+        rows: List<TriggerRow> = listOf(row("tag")),
+        filter: TriggerKind? = null,
+        masterOn: Boolean = true,
+    ) = TriggerHubSections.build(filter, mapOf(TriggerKind.NFC to rows), { masterOn }, 1, { _, _ -> null }, 0L, routines = input)
+
+    private fun routineCard(items: List<HubItem>) = items.filterIsInstance<HubItem.RoutineCard>().single()
+
+    @Test fun noneYetIsShownOnTopWithoutAFilterOnly() {
+        val items = build(input())
+        assertEquals(listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines), items.take(2))
+        assertTrue(build(input(), filter = TriggerKind.NFC).none { it is HubItem.NoRoutines || it is HubItem.RoutineHeader })
+        // the empty routine section does not count as content
+        val bare = listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines)
+        assertEquals(HubEmpty.All, TriggerHubSections.emptyState(bare, null))
+    }
+
+    @Test fun aRoutineCardIsOnTopAndCountsAsContent() {
+        val items = build(input(ready(routine("tag"))))
+        assertEquals(HubItem.RoutineHeader(1), items[0])
+        val card = items[1] as HubItem.RoutineCard
+        assertEquals(listOf(RoutineTriggerLine(TriggerKind.NFC, "tag", listOf(TriggerEvent.FIRE))), card.triggers)
+        assertEquals(emptyList<RoutineNote>(), card.notes)
+        assertNull(card.run)
+        assertEquals(HubEmpty.None, TriggerHubSections.emptyState(build(input(ready(routine("tag"))), rows = emptyList()), null))
+    }
+
+    @Test fun aFilterShowsOnlyRoutinesOfThatKind() {
+        val input = input(ready(routine("tag")))
+        assertEquals(1, build(input, filter = TriggerKind.NFC).count { it is HubItem.RoutineCard })
+        assertEquals(0, build(input, filter = TriggerKind.QR).count { it is HubItem.RoutineCard })
+    }
+
+    @Test fun damagedAndNewerRoutinesAreShownAsSuch() {
+        for ((problem, note) in listOf(
+            RoutineProblem.DAMAGED to RoutineNote.DAMAGED, RoutineProblem.NEEDS_NEWER_VERSION to RoutineNote.NEEDS_NEWER,
+        )) {
+            val entry = RoutineEntry.Blocked("{}", problem, "r2", "Old", emptyList(), false)
+            val card = routineCard(build(input(entry)))
+            assertEquals(listOf(note), card.notes)
+            assertEquals(entry, card.entry)
+        }
+    }
+
+    @Test fun aListThatCannotBeReadIsNotShownAsNoneYet() {
+        val items = build(input(list = RoutineList.Unreadable(false)))
+        assertTrue(items.none { it is HubItem.NoRoutines || it is HubItem.RoutineHeader })
+    }
+
+    @Test fun eachStateOfARoutineHasItsNote() {
+        fun notes(
+            r: Routine = routine("tag"), rows: List<TriggerRow> = listOf(row("tag")), master: Boolean = true, serverMissing: Boolean = false,
+        ) = routineCard(build(input(ready(r), serverMissing = serverMissing), rows, masterOn = master)).notes
+
+        assertEquals(listOf(RoutineNote.MISSING_TRIGGER), notes(rows = emptyList()))
+        assertEquals(listOf(RoutineNote.MISSING_SERVER), notes(serverMissing = true))
+        assertEquals(listOf(RoutineNote.MASTER_OFF), notes(master = false))
+        assertEquals(listOf(RoutineNote.TRIGGER_OFF), notes(rows = listOf(row("tag", enabled = false))))
+        assertEquals(listOf(RoutineNote.OFF), notes(r = routine("tag", enabled = false)))
+    }
+
+    @Test fun aClaimedTriggerCardNamesTheRoutineAndHidesItsOwnLastRun() {
+        val items = TriggerHubSections.build(
+            TriggerKind.NFC, mapOf(TriggerKind.NFC to listOf(row("tag"))), { true }, 1,
+            { _, _ -> TriggerLastRun(0L, TriggerEvent.FIRE, TriggerOutcome.SENT) }, 0L,
+            routines = input(ready(routine("tag", enabled = false)), claim = ClaimState.CLAIMED),
+        )
+        val card = items.filterIsInstance<HubItem.Card>().single()
+        // also when the routine is off
+        assertEquals(UsedBy.Routines(listOf("Evening")), card.usedBy)
+        assertNull(card.status)
+    }
+
+    @Test fun usedByFollowsTheClaim() {
+        assertNull(RoutineHubSection.usedBy(input(claim = ClaimState.FREE), TriggerKind.NFC, "tag"))
+        assertEquals(UsedBy.Held, RoutineHubSection.usedBy(input(claim = ClaimState.CLAIMED), TriggerKind.NFC, "tag"))
+        assertEquals(UsedBy.Unknown, RoutineHubSection.usedBy(input(claim = ClaimState.UNKNOWN), TriggerKind.NFC, "tag"))
+    }
+
+    @Test fun lastRunTexts() {
+        fun run(state: RunState, vararg statuses: ActionStatus) = RoutineHubSection.run(
+            RoutineRunRecord("w", 0L, TriggerEvent.FIRE, state, statuses.map { ActionRecord(it) }), 2 * 60_000L,
+        )!!.text
+
+        assertEquals(RoutineRunText.RUNNING, run(RunState.RUNNING))
+        assertEquals(RoutineRunText.DONE, run(RunState.DONE, ActionStatus.SENT, ActionStatus.ALREADY))
+        assertEquals(RoutineRunText.FAILED, run(RunState.DONE, ActionStatus.SENT, ActionStatus.REFUSED))
+        assertEquals(RoutineRunText.NO_MATCH, run(RunState.CHECKS_NOT_MATCHED))
+        assertEquals(RoutineRunText.UNREADABLE, run(RunState.CHECKS_UNREADABLE))
+        assertEquals(RoutineRunText.INTERRUPTED, run(RunState.INTERRUPTED))
+    }
+
+    @Test fun repairBannerByPriority() {
+        val ok = RoutineList.Ok(emptyList(), false, JsonObject())
+        val damaged = RoutineList.Unreadable(false)
+        val kept = listOf(RoutineSource("NFC", "tag"))
+        assertNull(RoutineRepair.of(ok, false, false, emptyList()))
+        assertEquals(RoutineRepair.Newer, RoutineRepair.of(damaged, true, true, kept))
+        assertEquals(RoutineRepair.Damaged, RoutineRepair.of(damaged, false, true, kept))
+        assertEquals(RoutineRepair.Unknown, RoutineRepair.of(ok, false, true, kept))
+        assertEquals(RoutineRepair.Kept(kept), RoutineRepair.of(ok, false, false, kept))
+        assertNull(RoutineRepair.of(ok, false, false, listOf(RoutineSource("LATER", "x"))))
+    }
+}
