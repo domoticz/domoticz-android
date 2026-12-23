@@ -169,7 +169,7 @@ class RoutineExecutionTest {
         run()
         assertEquals(listOf(5, 6, 7), sent)
         assertEquals(
-            listOf("MISSING", "UNSUPPORTED", null), log.last("r1")!!.actions.map { it.reason }
+            listOf("MISSING", "MISSING", null), log.last("r1")!!.actions.map { it.reason }
         )
         assertEquals(listOf(RoutineNotice.Failed(routines.getValue("r1"), 2)), notices)
     }

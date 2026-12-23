@@ -191,10 +191,7 @@ class RoutineExecution(
     }
 
     private fun resultOf(action: RoutineAction, answer: ActionAnswer): MemberResult = when {
-        // the single-device lookup never returns a scene or group, so "not found" says nothing about one
-        answer.deviceMissing -> MemberResult.Refused(
-            (if (action.isSceneOrGroup) RoutineRefusal.UNSUPPORTED else RoutineRefusal.MISSING).name
-        )
+        answer.deviceMissing -> MemberResult.Refused(RoutineRefusal.MISSING.name)
         answer.refusal != null -> MemberResult.Refused(answer.refusal.name)
         else -> RoutineActionPlanner.memberResult(answer.outcome, answer.reason)
     }

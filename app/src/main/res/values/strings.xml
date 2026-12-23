@@ -963,6 +963,8 @@
     <string name="speech_send_failed">The command failed</string>
     <string name="speech_refused_lock">Voice commands do not operate locks or security panels</string>
     <string name="speech_refused_protected">Voice commands do not operate protected devices</string>
+    <string name="speech_refused_scene">Voice commands do not operate a scene or group with a lock, security device or protected device</string>
+    <string name="speech_scene_unchecked">Not switched: the devices in this scene or group could not be checked</string>
     <string name="speech_tpl_choose">Which one did you mean?</string>
     <string name="speech_tpl_changed">This device changed on the server. Please try again.</string>
     <string name="speech_tpl_hint">Say for example “turn on kitchen light”</string>

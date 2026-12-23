@@ -44,6 +44,7 @@ import nl.hnogames.domoticzapi.Interfaces.MobileDeviceReceiver;
 import nl.hnogames.domoticzapi.Interfaces.NotificationReceiver;
 import nl.hnogames.domoticzapi.Interfaces.NotificationTypesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
+import nl.hnogames.domoticzapi.Interfaces.SceneDevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.SendNotificationReceiver;
 import nl.hnogames.domoticzapi.Interfaces.SettingsReceiver;
@@ -78,6 +79,7 @@ import nl.hnogames.domoticzapi.Parsers.MobileDeviceParser;
 import nl.hnogames.domoticzapi.Parsers.NotificationTypesParser;
 import nl.hnogames.domoticzapi.Parsers.NotificationsParser;
 import nl.hnogames.domoticzapi.Parsers.PlanParser;
+import nl.hnogames.domoticzapi.Parsers.SceneDevicesParser;
 import nl.hnogames.domoticzapi.Parsers.ScenesParser;
 import nl.hnogames.domoticzapi.Parsers.SendNotificationParser;
 import nl.hnogames.domoticzapi.Parsers.SettingsParser;
@@ -913,9 +915,19 @@ public class Domoticz {
 
     public void getDevice(DevicesReceiver receiver, int idx, boolean scene_or_group) {
         DevicesParser parser = new DevicesParser(receiver, idx, scene_or_group);
-        // Use rid= to fetch only the single device — much faster than fetching all devices
-        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + idx;
+        // Use rid= to fetch only the single device — much faster than fetching all devices.
+        // rid= never returns a scene or group, so those come from the scene list, which the parser filters on idx.
+        String url = scene_or_group
+                ? mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SCENES)
+                : mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + idx;
         Log.i("DEVICE", "url: " + LogRedactor.redactUrl(url));
+        GetResultRequest(parser, url, true);
+    }
+
+    /** The device idx of every member of a scene or group. */
+    public void getSceneDevices(SceneDevicesReceiver receiver, int sceneIdx) {
+        SceneDevicesParser parser = new SceneDevicesParser(receiver);
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SCENE_DEVICES) + sceneIdx;
         GetResultRequest(parser, url, true);
     }
 

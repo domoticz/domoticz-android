@@ -293,6 +293,7 @@ public class DomoticzValues {
                 int DISABLE_SCENE_TIMER = 58;
                 int ENERGY_BALANCE = 59;
                 int SET_COLOR_RANGES = 60;
+                int SCENE_DEVICES = 61;
             }
 
             @SuppressWarnings("SpellCheckingInspection")
@@ -402,6 +403,8 @@ public class DomoticzValues {
             String VERSION = "/json.htm?type=command&param=getversion";
             String DASHBOARD = ALLDEVICES + "&filter=all";
             String SCENES = "/json.htm?type=command&param=getscenes";
+            // isscene has to be given, but the member list is the same for a scene and a group
+            String SCENE_DEVICES = "/json.htm?type=command&param=getscenedevices&isscene=true&idx=";
             String SWITCHES = "/json.htm?type=command&param=getlightswitches";
             String WEATHER = ALLDEVICES + "&filter=weather&used=true";
             String CAMERAS = "/json.htm?type=command&param=getcameras";

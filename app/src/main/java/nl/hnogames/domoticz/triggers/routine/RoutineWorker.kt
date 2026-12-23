@@ -9,6 +9,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import nl.hnogames.domoticz.speech.VoiceSetpointBounds
+import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -139,6 +140,12 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
                 }
             },
             onNoDevice = { missing = true },
+            onBlockedMember = { block ->
+                refusal = when (block) {
+                    SceneBlock.GUARDED -> RoutineRefusal.MEMBER_GUARDED
+                    SceneBlock.UNREADABLE -> RoutineRefusal.MEMBERS_UNREADABLE
+                }
+            },
         ) { outcome, reason -> done(ActionAnswer(outcome, reason, refusal, missing, planned)) }
     }
 

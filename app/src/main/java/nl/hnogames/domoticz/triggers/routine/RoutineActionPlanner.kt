@@ -35,6 +35,12 @@ import java.util.Locale
 
 /** Why an action sends nothing. */
 enum class RoutineRefusal {
+    /** The scene or group has a lock, security device or protected device in it. */
+    MEMBER_GUARDED,
+
+    /** The members of the scene or group could not be read. */
+    MEMBERS_UNREADABLE,
+
     /** The device or scene is no longer there. */
     MISSING,
 
@@ -69,7 +75,7 @@ sealed class RoutinePlan {
 /**
  * Pure decision of what one routine action sends, judged on the freshly fetched device. No passcode is ever used: locks,
  * security panels and protected devices, scenes and groups are always refused. The members of a scene or group are
- * not looked at.
+ * checked before the send by [nl.hnogames.domoticz.triggers.SceneMemberGuard].
  */
 object RoutineActionPlanner {
     /**

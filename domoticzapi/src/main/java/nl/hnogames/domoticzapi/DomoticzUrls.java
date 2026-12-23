@@ -359,6 +359,10 @@ public class DomoticzUrls {
                 url = DomoticzValues.Url.Category.SCENES;
                 break;
 
+            case DomoticzValues.Json.Url.Request.SCENE_DEVICES:
+                url = DomoticzValues.Url.Category.SCENE_DEVICES;
+                break;
+
             case DomoticzValues.Json.Url.Request.SWITCHES:
                 url = DomoticzValues.Url.Category.SWITCHES;
                 break;

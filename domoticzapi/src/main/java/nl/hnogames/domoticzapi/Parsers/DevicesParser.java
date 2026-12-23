@@ -34,15 +34,10 @@ public class DevicesParser implements JSONParserInterface {
     private DevicesInfo getDevice(int idx, ArrayList<DevicesInfo> mDevicesInfo, boolean scene_or_group) {
         for (DevicesInfo s : mDevicesInfo) {
             if (s.getIdx() == idx) {
-                if (scene_or_group &&
-                        (s.getType().equals(DomoticzValues.Scene.Type.GROUP) || s.getType().equals(DomoticzValues.Scene.Type.SCENE))) {
-                    //looking for a scene or group
+                // devices and scenes number their idx apart, so one never stands in for the other
+                boolean isScene = s.getType().equals(DomoticzValues.Scene.Type.GROUP) || s.getType().equals(DomoticzValues.Scene.Type.SCENE);
+                if (isScene == scene_or_group)
                     return s;
-                } else { //not looking for a scene or group
-                    if (!s.getType().equals(DomoticzValues.Scene.Type.GROUP) && !s.getType().equals(DomoticzValues.Scene.Type.SCENE)) {
-                        return s;
-                    }
-                }
             }
         }
         return null;

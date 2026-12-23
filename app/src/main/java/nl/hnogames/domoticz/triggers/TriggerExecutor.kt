@@ -13,6 +13,7 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
+import nl.hnogames.domoticzapi.Interfaces.SceneDevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.util.ArrayList
@@ -136,6 +137,8 @@ object TriggerExecutor {
      * Like [run], but the caller's [planner] decides what to send from the fetched device. [onDone] gets the outcome and,
      * for a server refusal, the reason the server gave (null otherwise). Called exactly once, on the main thread.
      * [onNoDevice] is called just before [onDone] when the lookup found no such device.
+     * With [onBlockedMember] (voice and routines) a scene or group is only switched after [SceneMemberGuard] has read its
+     * members; a block is reported to it just before [onDone] gets [TriggerOutcome.REFUSED].
      */
     @JvmStatic
     fun runPlanned(
@@ -146,6 +149,7 @@ object TriggerExecutor {
         timeoutMs: Long,
         planner: (DevicesInfo) -> PlannedStep,
         onNoDevice: () -> Unit = {},
+        onBlockedMember: ((SceneBlock) -> Unit)? = null,
         onDone: (TriggerOutcome, String?) -> Unit,
     ) {
         val app = context.applicationContext
@@ -162,7 +166,7 @@ object TriggerExecutor {
         timeout = Runnable { done(TriggerOutcome.FAILED) }
         main.post {
             try {
-                start(app, main, kind, target, timeoutMs, planner, onNoDevice, ::done, once, timeout)
+                start(app, main, kind, target, timeoutMs, planner, onNoDevice, onBlockedMember, ::done, once, timeout)
             } catch (e: Exception) {
                 Log.e(TAG, "$kind trigger for idx ${target.idx} failed to start", e)
                 done(TriggerOutcome.FAILED)
@@ -183,6 +187,7 @@ object TriggerExecutor {
     private fun start(
         app: Context, main: Handler, kind: TriggerKind, target: TriggerTarget,
         timeoutMs: Long, planner: (DevicesInfo) -> PlannedStep, onNoDevice: () -> Unit,
+        onBlockedMember: ((SceneBlock) -> Unit)?,
         done: (TriggerOutcome, String?) -> Unit,
         once: AtomicBoolean, timeout: Runnable,
     ) {
@@ -203,7 +208,20 @@ object TriggerExecutor {
                 Log.w(TAG, "$kind trigger for idx ${target.idx}: planning failed: ${e.javaClass.simpleName}")
                 throw e
             }
-        }, send = { step -> sendStep(domoticz, kind, target, step, done) }, done = done, onNoDevice = onNoDevice)
+        }, send = { step ->
+            if (onBlockedMember == null || !target.isSceneOrGroup) sendStep(domoticz, kind, target, step, done)
+            else SceneMemberGuard.sendChecked(
+                isDone = once::get,
+                readMembers = { result -> readMembers(domoticz, target.idx, result) },
+                readDevices = { ids, result -> readDevices(domoticz, ids, result) },
+                send = { sendStep(domoticz, kind, target, step, done) },
+                blocked = { block ->
+                    Log.w(TAG, "$kind trigger for idx ${target.idx}: scene not switched: $block")
+                    onBlockedMember(block)
+                    done(TriggerOutcome.REFUSED, null)
+                },
+            )
+        }, done = done, onNoDevice = onNoDevice)
         domoticz.getDevice(object : DevicesReceiver {
             override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) {}
 
@@ -216,6 +234,24 @@ object TriggerExecutor {
                 done(TriggerOutcome.FAILED, null)
             }
         }, target.idx, target.isSceneOrGroup)
+    }
+
+    private fun readMembers(domoticz: Domoticz, sceneIdx: Int, result: (List<Int>?) -> Unit) {
+        domoticz.getSceneDevices(object : SceneDevicesReceiver {
+            override fun onReceiveSceneDevices(deviceIds: List<Int>?) = result(deviceIds)
+
+            override fun onError(error: Exception?) = result(null)
+        }, sceneIdx)
+    }
+
+    private fun readDevices(domoticz: Domoticz, ids: List<Int>, result: (List<DevicesInfo>?) -> Unit) {
+        domoticz.getDevicesByIds(object : DevicesReceiver {
+            override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) = result(mDevicesInfo)
+
+            override fun onReceiveDevice(device: DevicesInfo?) {}
+
+            override fun onError(error: Exception?) = result(null)
+        }, ids)
     }
 
     private fun sendStep(

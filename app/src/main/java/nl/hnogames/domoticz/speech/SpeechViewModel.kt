@@ -20,6 +20,7 @@ import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
+import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -241,11 +242,13 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     private fun send(info: SpeechInfo, action: SpeechAction) {
         val ctx = localized()
         val texts = SpeechSendTexts(ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.trigger_server_missing))
+        var blocked: SceneBlock? = null
         TriggerExecutor.runPlanned(
             app, TriggerKind.SPEECH, TriggerEvent.FIRE, SpeechSend.target(info), WidgetDeadline.TOTAL_MS,
-            { device -> SpeechSend.plan(device, action, info.value, info.isSceneOrGroup) }
+            { device -> SpeechSend.plan(device, action, info.value, info.isSceneOrGroup) },
+            onBlockedMember = { blocked = it },
         ) { outcome, reason ->
-            val event = SpeechSend.event(outcome, reason, texts)
+            val event = blocked?.let(::blockedEvent) ?: SpeechSend.event(outcome, reason, texts)
             post(event)
             if (event == SpeechEvent.SendOk) _sent.value = true
         }
@@ -261,14 +264,16 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val locale = UsefulBits.getDisplayLocale(app)
         val bounds = setpointBounds(serverId, serverName)
         var decision: VoiceSendDecision? = null
+        var blocked: SceneBlock? = null
         TriggerExecutor.runPlanned(
             app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), WidgetDeadline.TOTAL_MS,
             { device ->
                 VoiceSend.decide(device, step.key, step.name, step.action, VoiceDeviceFacts.of(mapper.fromDevice(device)), bounds, locale)
                     .also { decision = it }.let(VoiceSend::stepOf)
-            }
+            },
+            onBlockedMember = { blocked = it },
         ) { outcome, reason ->
-            val event = VoiceSend.event(outcome, reason, decision, texts) { invalidText(ctx, it) }
+            val event = blocked?.let(::blockedEvent) ?: VoiceSend.event(outcome, reason, decision, texts) { invalidText(ctx, it) }
             val undo = (decision as? VoiceSendDecision.Send)?.undo
             if (event == SpeechEvent.SendOk && undo != null && !cleared) {
                 // the window runs from the answer of the server
@@ -304,14 +309,16 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         )
         val locale = UsefulBits.getDisplayLocale(app)
         var decision: VoiceSendDecision? = null
+        var blocked: SceneBlock? = null
         TriggerExecutor.runPlanned(
             app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(undo.key, undoServerId, undoServerName), WidgetDeadline.TOTAL_MS,
             { device ->
                 VoiceUndoPlan.decide(device, undo, VoiceDeviceFacts.of(mapper.fromDevice(device)), locale)
                     .also { decision = it }.let(VoiceSend::stepOf)
-            }
+            },
+            onBlockedMember = { blocked = it },
         ) { outcome, reason ->
-            val event = VoiceSend.event(outcome, reason, decision, texts) { "" }
+            val event = blocked?.let(::blockedEvent) ?: VoiceSend.event(outcome, reason, decision, texts) { "" }
             post(event)
             if (event == SpeechEvent.SendOk) _sent.value = true
         }
@@ -330,6 +337,15 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val prefs = SharedPrefUtil(app)
         return VoiceSetpointBounds(prefs.getTemperatureSetMin(sign).toDouble(), prefs.getTemperatureSetMax(sign).toDouble())
     }
+
+    private fun blockedEvent(block: SceneBlock): SpeechEvent = SpeechEvent.SendFailed(
+        localized().getString(
+            when (block) {
+                SceneBlock.GUARDED -> R.string.speech_refused_scene
+                SceneBlock.UNREADABLE -> R.string.speech_scene_unchecked
+            }
+        )
+    )
 
     private fun invalidText(ctx: Context, invalid: VoiceSendDecision.Invalid): String =
         SpeechValueTexts.of(ctx, invalid.problem, invalid.spec)
