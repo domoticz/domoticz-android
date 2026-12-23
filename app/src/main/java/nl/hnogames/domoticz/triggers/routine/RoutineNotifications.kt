@@ -87,9 +87,9 @@ object RoutineNotifications {
             .build()
     }
 
-    /** The app's own notification switch and suppressed texts, as NotificationUtil.sendSimpleNotification applies them. */
+    /** The app's own notification switch and suppressed texts. A null list means nothing was ever suppressed. */
     internal fun wanted(enabled: Boolean, suppressed: List<String>?, text: String): Boolean =
-        enabled && suppressed != null && text !in suppressed
+        enabled && suppressed?.contains(text) != true
 
     @SuppressLint("MissingPermission")
     private fun post(context: Context, id: Int, title: String, text: String, target: Intent? = null): Boolean {

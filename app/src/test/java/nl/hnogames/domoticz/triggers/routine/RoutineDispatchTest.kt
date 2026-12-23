@@ -89,8 +89,14 @@ class RoutineDispatchTest {
         val again = QueuePlan.next(first.queued, RunDirection.ARRIVE, later)
         assertEquals(ExistingWorkPolicy.KEEP, again.policy)
         assertEquals(later, QueuePlan.eventTime(1_000, first.queued.generation, again.queued))
-        // a caller that was slower to get here does not turn the time back
-        assertEquals(later, QueuePlan.next(again.queued, RunDirection.ARRIVE, 2_000).queued.eventTime)
+    }
+
+    @Test
+    fun afterTheClockIsSetBack_theLatestEventsOwnTimeIsUsed() {
+        val before = QueuePlan.next(null, RunDirection.ARRIVE, 10_000_000)
+        val after = QueuePlan.next(before.queued, RunDirection.ARRIVE, 2_000)
+        assertEquals(2_000, after.queued.eventTime)
+        assertEquals(2_000, QueuePlan.eventTime(10_000_000, before.queued.generation, after.queued))
     }
 
     @Test
@@ -134,7 +140,8 @@ class RoutineDispatchTest {
         assertTrue(RoutineNotifications.wanted(true, emptyList(), "text"))
         assertFalse(RoutineNotifications.wanted(false, emptyList(), "text"))
         assertFalse(RoutineNotifications.wanted(true, listOf("text"), "text"))
-        assertFalse(RoutineNotifications.wanted(true, null, "text"))
+        assertTrue(RoutineNotifications.wanted(true, null, "text"))
+        assertFalse(RoutineNotifications.wanted(false, null, "text"))
     }
 
     @Test

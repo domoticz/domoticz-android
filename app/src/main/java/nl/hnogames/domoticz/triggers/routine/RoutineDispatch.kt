@@ -49,13 +49,13 @@ data class QueuePlan(val policy: ExistingWorkPolicy, val queued: QueuedRun) {
         fun next(last: QueuedRun?, direction: RunDirection, eventTime: Long): QueuePlan = when {
             last == null -> QueuePlan(ExistingWorkPolicy.KEEP, QueuedRun(direction, 0, eventTime))
             last.direction == direction ->
-                QueuePlan(ExistingWorkPolicy.KEEP, last.copy(eventTime = maxOf(last.eventTime, eventTime)))
+                QueuePlan(ExistingWorkPolicy.KEEP, last.copy(eventTime = eventTime))
             else -> QueuePlan(ExistingWorkPolicy.APPEND_OR_REPLACE, QueuedRun(direction, last.generation + 1, eventTime))
         }
 
-        /** The event time a run that starts now goes by: the newest one of its own [generation]. */
+        /** The event time a run that starts now goes by: that of the latest event of its own [generation]. */
         fun eventTime(own: Long, generation: Long, queued: QueuedRun?): Long =
-            if (queued != null && queued.generation == generation) maxOf(own, queued.eventTime) else own
+            if (queued != null && queued.generation == generation) queued.eventTime else own
     }
 }
 

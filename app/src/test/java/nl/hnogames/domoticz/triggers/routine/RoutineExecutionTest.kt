@@ -115,6 +115,16 @@ class RoutineExecutionTest {
     }
 
     @Test
+    fun aStoredTimeInTheFuture_isNotARepeat() {
+        add()
+        run()
+        // the clock is set back
+        time -= 3_600_000
+        run()
+        assertEquals(2, sent.size)
+    }
+
+    @Test
     fun arriveThenLeave_isNotARepeat_butASecondLeaveIs() {
         add()
         run(TriggerEvent.ENTER)
