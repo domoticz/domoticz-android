@@ -28,15 +28,25 @@ object VoiceNumbers {
     private val MAX = BigDecimal(1000)
     private val DIGITS = Regex("-?\\d{1,4}([.,]\\d{1,2})?")
 
-    /** The number of [tokens] (one digit token, or words), at most 1000 in size and 2 decimals; null when it is not exactly one number. */
+    /**
+     * The number of [tokens] (one digit token, a minus word and one unsigned digit token, or words), at most 1000 in size and
+     * 2 decimals; null when it is not exactly one number.
+     */
     @JvmStatic
     fun parse(tokens: List<String>, words: VoiceNumberWords): BigDecimal? {
         if (tokens.isEmpty() || tokens.size > MAX_TOKENS) return null
-        val v = if (tokens.size == 1 && DIGITS.matches(tokens[0])) BigDecimal(tokens[0].replace(',', '.')) else spoken(tokens, words)
+        val v = when {
+            tokens.size == 1 && DIGITS.matches(tokens[0]) -> digits(tokens[0])
+            tokens.size == 2 && tokens[0] in words.minus && DIGITS.matches(tokens[1]) && !tokens[1].startsWith("-") ->
+                digits(tokens[1]).negate()
+            else -> spoken(tokens, words)
+        }
         if (v == null || v.abs() > MAX) return null
         val n = v.stripTrailingZeros()
         return if (n.scale() < 0) n.setScale(0) else n
     }
+
+    private fun digits(token: String) = BigDecimal(token.replace(',', '.'))
 
     private fun lookup(list: List<String>): Map<String, Int> {
         val m = HashMap<String, Int>()

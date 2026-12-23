@@ -236,6 +236,13 @@ class VoiceInterpreterTest {
         }
     }
 
+    @Test fun aMinusWordBeforeDigitsRunsTheNegativeValue() {
+        for (said in listOf("set freezer to minus 18", "set freezer to minus 18 degrees")) {
+            val unit = if (said.endsWith("degrees")) VoiceUnit.DEGREES else VoiceUnit.NONE
+            assertEquals(said, VoiceAction.Value(VoiceIntent.SETPOINT, num("-18", unit)), step(vplan(said, candidates = listOf(freezer))).action)
+        }
+    }
+
     @Test fun positiveOnlyAlternativesStillRun() {
         assertEquals(VoiceAction.Value(VoiceIntent.SETPOINT, num("18")), step(vplan("set freezer to 18", "set freezer to eighteen", candidates = listOf(freezer))).action)
     }

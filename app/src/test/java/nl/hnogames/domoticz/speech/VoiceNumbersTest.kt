@@ -56,6 +56,16 @@ class VoiceNumbersTest {
         assertEquals(n("-21"), p("minus twenty one"))
     }
 
+    @Test fun aMinusWordBeforeDigits() {
+        assertEquals(n("-18"), p("minus 18"))
+        assertEquals(n("-20.5"), p("minus 20,5"))
+        assertNull(p("minus -18"))
+        assertNull(p("minus 1001"))
+        assertNull(p("minus 18 5"))
+        assertNull(p("18 minus"))
+        assertNull(VoiceNumbers.parse(listOf("minus", "18"), VoiceNumberWords.NONE))
+    }
+
     @Test fun wordDecimals() {
         assertEquals(n("21.5"), p("twenty one point five"))
         assertEquals(n("20.25"), p("twenty point two five"))
