@@ -9,7 +9,7 @@
     android:layout_marginBottom="4dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="?attr/colorSurfaceVariant">
+    app:cardBackgroundColor="?attr/listviewRowBackground">
 
     <LinearLayout
         android:baselineAligned="false"

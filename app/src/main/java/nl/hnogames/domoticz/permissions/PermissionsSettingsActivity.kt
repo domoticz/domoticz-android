@@ -198,7 +198,7 @@ class PermissionsSettingsActivity : AppCompatAssistActivity() {
                     view.findViewById<TextView>(R.id.row_status).text = row.status
                     val card = view as MaterialCardView
                     card.setCardBackgroundColor(
-                        MaterialColors.getColor(card, if (row.warning) com.google.android.material.R.attr.colorErrorContainer else com.google.android.material.R.attr.colorSurfaceVariant)
+                        MaterialColors.getColor(card, if (row.warning) com.google.android.material.R.attr.colorErrorContainer else R.attr.listviewRowBackground)
                     )
                     view.findViewById<MaterialButton>(R.id.row_action).apply {
                         if (row.actionLabel == null) {
