@@ -475,7 +475,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     override fun onRoutineSwitch(card: HubItem.RoutineCard, on: Boolean) {
         val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
-        if (routines.save(routine.copy(enabled = on)) != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+        if (routines.setEnabled(routine.id, on) != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
         reload()
         adapter.rebind(card.key)
     }

@@ -3,25 +3,12 @@ package nl.hnogames.domoticz.triggers.routine
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import androidx.work.ForegroundInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import nl.hnogames.domoticz.speech.VoiceSetpointBounds
-import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerEvent
-import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.triggers.TriggerServer
-import nl.hnogames.domoticz.triggers.TriggerTarget
-import nl.hnogames.domoticz.triggers.run.RunScheduler
-import nl.hnogames.domoticz.ui.device.DeviceUiMapper
-import nl.hnogames.domoticz.ui.device.MapperConfig
-import nl.hnogames.domoticz.utils.SharedPrefUtil
-import nl.hnogames.domoticzapi.Utils.ServerUtil
-import java.time.ZoneId
-import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -43,7 +30,7 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
         val finished = CountDownLatch(1)
         main.post {
             try {
-                val run = execution(applicationContext)
+                val run = RoutineRuns.execution(applicationContext, main)
                 execution = run
                 if (stopRequested) run.stop()
                 run.start(request) { finished.countDown() }
@@ -81,90 +68,6 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
             )
         }
         return RunRequest(routine, kind, event, time, id.toString())
-    }
-
-    private fun execution(app: Context): RoutineExecution {
-        val prefs = SharedPrefUtil(app)
-        return RoutineExecution(
-            log = RoutineRunLog.of(app),
-            find = { id ->
-                (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
-                    .filterIsInstance<RoutineEntry.Ready>()
-                    .firstOrNull { it.routine.id == id }?.routine
-            },
-            kindEnabled = { kind ->
-                when (kind) {
-                    TriggerKind.NFC -> prefs.isNFCEnabled
-                    TriggerKind.QR -> prefs.isQRCodeEnabled
-                    TriggerKind.WIFI -> prefs.isWifiEnabled
-                    TriggerKind.BLUETOOTH -> prefs.isBluetoothEnabled
-                    TriggerKind.BEACON -> prefs.isBeaconEnabled
-                    TriggerKind.GEOFENCE -> prefs.isGeofenceEnabled
-                    TriggerKind.SPEECH -> false
-                }
-            },
-            // no sun or sensor reader yet: checks that need one block the run
-            facts = { CheckFacts() },
-            port = { routine, request, action, timeoutMs, done -> send(app, routine, request, action, timeoutMs, done) },
-            notify = { RoutineNotifications.show(app, it) },
-            scheduler = RunScheduler { delayMs, task ->
-                val runnable = Runnable { task() }
-                main.postDelayed(runnable, delayMs)
-                return@RunScheduler { main.removeCallbacks(runnable) }
-            },
-            now = System::currentTimeMillis,
-            clock = SystemClock::elapsedRealtime,
-            zone = ZoneId.systemDefault(),
-            locale = Locale.getDefault(),
-            trace = { Log.i(TAG, it) },
-        )
-    }
-
-    /** On the routine's own server, through its pinned instance; no passcode, so protected devices stay refused. */
-    private fun send(
-        app: Context, routine: Routine, request: RunRequest, action: RoutineAction, timeoutMs: Long,
-        done: (ActionAnswer) -> Unit,
-    ) {
-        var refusal: RoutineRefusal? = null
-        var missing = false
-        var planned = false
-        TriggerExecutor.runPlanned(
-            app, request.kind, request.event,
-            TriggerTarget(action.idx, null, null, action.isSceneOrGroup, routine.serverId, routine.serverName),
-            timeoutMs,
-            planner = { device ->
-                planned = true
-                val plan = RoutineActionPlanner.plan(
-                    action, request.kind, request.event, device, DeviceUiMapper(MapperConfig()),
-                    bounds(app, routine), Locale.getDefault(),
-                )
-                when (plan) {
-                    is RoutinePlan.Step -> plan.step
-                    is RoutinePlan.Refused -> {
-                        refusal = plan.reason
-                        TriggerExecutor.PlannedStep.Refuse
-                    }
-                }
-            },
-            onNoDevice = { missing = true },
-            onBlockedMember = { block ->
-                refusal = when (block) {
-                    SceneBlock.GUARDED -> RoutineRefusal.MEMBER_GUARDED
-                    SceneBlock.UNREADABLE -> RoutineRefusal.MEMBERS_UNREADABLE
-                }
-            },
-        ) { outcome, reason -> done(ActionAnswer(outcome, reason, refusal, missing, planned)) }
-    }
-
-    /** The temperature set preferences of the unit of the routine's server. */
-    private fun bounds(app: Context, routine: Routine): VoiceSetpointBounds {
-        val sign = runCatching {
-            val util = ServerUtil(app)
-            val found = TriggerExecutor.resolveServer(util.serverList, routine.serverId, routine.serverName, util.activeServer)
-            (found as? TriggerServer.Found)?.server?.getConfigInfo(app)?.tempSign
-        }.getOrNull().orEmpty().ifEmpty { "C" }
-        val prefs = SharedPrefUtil(app)
-        return VoiceSetpointBounds(prefs.getTemperatureSetMin(sign).toDouble(), prefs.getTemperatureSetMax(sign).toDouble())
     }
 
     companion object {

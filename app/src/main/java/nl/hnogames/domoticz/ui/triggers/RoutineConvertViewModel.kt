@@ -5,19 +5,18 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import nl.hnogames.domoticz.triggers.SceneBlock
-import nl.hnogames.domoticz.triggers.SceneMemberGuard
+
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerServer
 import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.triggers.routine.SceneMembersReader
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
-import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
-import nl.hnogames.domoticzapi.Interfaces.SceneDevicesReceiver
 import java.util.ArrayList
 
 /** Makes a routine of a trigger: reads the device fresh, over a rotation, and stores what [RoutineConversion] allows. */
@@ -64,7 +63,7 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
                 override fun onReceiveDevice(mDevicesInfo: DevicesInfo?) {
                     if (mDevicesInfo == null) unreadable()
                     else if (!d.isSceneOrGroup) finish(kind, key, d, server, mDevicesInfo, null)
-                    else members(domoticz, d.deviceIdx) { block -> finish(kind, key, d, server, mDevicesInfo, block) }
+                    else SceneMembersReader.read(domoticz, d.deviceIdx) { block -> finish(kind, key, d, server, mDevicesInfo, block) }
                 }
 
                 override fun onError(error: Exception?) = unreadable()
@@ -93,27 +92,6 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
         return if (refusal == null) row else null
     }
 
-    private fun members(domoticz: Domoticz, idx: Int, done: (SceneBlock?) -> Unit) {
-        try {
-            domoticz.getSceneDevices(object : SceneDevicesReceiver {
-                override fun onReceiveSceneDevices(ids: List<Int>?) {
-                    if (ids == null) {
-                        done(SceneBlock.UNREADABLE)
-                        return
-                    }
-                    domoticz.getDevicesByIds(object : DevicesReceiver {
-                        override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) = done(SceneMemberGuard.refusal(ids, mDevicesInfo))
-                        override fun onReceiveDevice(mDevicesInfo: DevicesInfo?) {}
-                        override fun onError(error: Exception?) = done(SceneBlock.UNREADABLE)
-                    }, ids)
-                }
-
-                override fun onError(error: Exception?) = done(SceneBlock.UNREADABLE)
-            }, idx)
-        } catch (e: Exception) {
-            done(SceneBlock.UNREADABLE)
-        }
-    }
 
     private fun unreadable() {
         if (cleared) return

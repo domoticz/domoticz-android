@@ -15,6 +15,28 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
+/**
+ * EVENT is a trigger that fired. The test modes are started by the user: they skip whether the routine and its kind of
+ * trigger are on, the age of the event and the debounce, write no run log or debounce entry and notify nobody. What may
+ * be sent to a device is the same in every mode.
+ */
+enum class RunMode { EVENT, TEST, TEST_WITHOUT_CHECKS }
+
+/** What a test run tells its listener. */
+sealed class RunUpdate {
+    /** The routine to test does not exist. */
+    object NoRoutine : RunUpdate()
+
+    /** The checks do not let it run; [unreadable] when one of them could not be read. Nothing more is sent. */
+    data class ChecksBlocked(val unreadable: Boolean) : RunUpdate()
+
+    /** The action at [index] is done. */
+    data class Action(val index: Int, val record: ActionRecord, val total: Int) : RunUpdate()
+
+    /** The run is over; [actions] has one record per action. */
+    data class Finished(val actions: List<ActionRecord>) : RunUpdate()
+}
+
 /** One queued run. [workId] stays the same when the system starts the same work again. */
 data class RunRequest(
     val routineId: String,
@@ -22,6 +44,7 @@ data class RunRequest(
     val event: TriggerEvent,
     val eventTime: Long,
     val workId: String,
+    val mode: RunMode = RunMode.EVENT,
 )
 
 /** What came of the lookup and send of one action. */
@@ -74,6 +97,7 @@ class RoutineExecution(
     private val zone: ZoneId,
     private val locale: Locale,
     private val trace: (String) -> Unit = {},
+    private val progress: (RunUpdate) -> Unit = {},
 ) {
     private var runner: SequentialRunner<IndexedValue<RoutineAction>>? = null
     private var stopped = false
@@ -86,7 +110,7 @@ class RoutineExecution(
 
     /** [done] is called once, when nothing more happens. */
     fun start(request: RunRequest, done: () -> Unit) {
-        val routine = admit(request)
+        val routine = if (request.mode == RunMode.EVENT) admit(request) else admitTest(request)
         if (routine == null) done() else act(routine, request, done)
     }
 
@@ -118,13 +142,7 @@ class RoutineExecution(
         }
         log.accept(request.routineId, direction, request.eventTime)
 
-        val result = try {
-            val at = Instant.ofEpochMilli(request.eventTime)
-            val needed = RoutineChecks.needed(routine.checks, at, zone)
-            RoutineChecks.evaluate(routine.checks, at, zone, facts(needed), locale)
-        } catch (e: Exception) {
-            null
-        }
+        val result = evaluate(routine, request.eventTime)
         if (result == null || (!result.passed && result.unreadable)) {
             log.record(request.routineId, record(request, RunState.CHECKS_UNREADABLE))
             notify(RoutineNotice.ChecksUnreadable(routine))
@@ -137,13 +155,45 @@ class RoutineExecution(
         return routine
     }
 
+    private fun admitTest(request: RunRequest): Routine? {
+        val routine = find(request.routineId)
+        if (routine == null) {
+            progress(RunUpdate.NoRoutine)
+            return null
+        }
+        if (request.mode == RunMode.TEST && !checksPass(routine, request.eventTime)) return null
+        return routine
+    }
+
+    /** Null when the checks could not be evaluated at all. */
+    private fun evaluate(routine: Routine, at: Long) = try {
+        val instant = Instant.ofEpochMilli(at)
+        val needed = RoutineChecks.needed(routine.checks, instant, zone)
+        RoutineChecks.evaluate(routine.checks, instant, zone, facts(needed), locale)
+    } catch (e: Exception) {
+        null
+    }
+
+    /** For a test: tells the listener when the checks block at [at]. */
+    private fun checksPass(routine: Routine, at: Long): Boolean {
+        val result = evaluate(routine, at)
+        if (result?.passed == true) return true
+        progress(RunUpdate.ChecksBlocked(result == null || result.unreadable))
+        return false
+    }
+
     private fun act(routine: Routine, request: RunRequest, done: () -> Unit) {
+        val live = request.mode == RunMode.EVENT
         val results = ArrayList<ActionRecord>()
         val reasons = HashMap<Int, String>()
         val runner = SequentialRunner(
             routine.actions.withIndex().toList(), clock, scheduler,
             execute = { member, timeoutMs, callback ->
-                send(routine, request, member, timeoutMs) { answer ->
+                // a test may be looked at for a while, so the checks are asked again right before sending
+                if (request.mode == RunMode.TEST && !checksPass(routine, now())) {
+                    stop()
+                    callback(MemberResult.NotStarted)
+                } else send(routine, request, member, timeoutMs) { answer ->
                     val result = resultOf(member.value, answer)
                     if (result is MemberResult.Refused) result.reason?.let { reasons[member.index] = it }
                     callback(result)
@@ -157,12 +207,19 @@ class RoutineExecution(
         runner.start(object : RunListener<IndexedValue<RoutineAction>> {
             override fun onProgress(report: MemberReport<IndexedValue<RoutineAction>>, done: Int, total: Int) {
                 results.add(actionRecord(report.result, reasons[report.member.index]))
-                log.record(request.routineId, record(request, RunState.RUNNING, results.toList()))
+                if (live) log.record(request.routineId, record(request, RunState.RUNNING, results.toList()))
+                progress(RunUpdate.Action(report.member.index, results.last(), total))
             }
 
             override fun onFinished(report: RunReport<IndexedValue<RoutineAction>>) {
                 val all = report.members.map { actionRecord(it.result, reasons[it.member.index]) }
+                if (!live) {
+                    progress(RunUpdate.Finished(all))
+                    done()
+                    return
+                }
                 log.record(request.routineId, record(request, RunState.DONE, all))
+                progress(RunUpdate.Finished(all))
                 val failed = all.count { it.status != ActionStatus.SENT && it.status != ActionStatus.ALREADY }
                 // an event that sent nothing at all, such as leaving on a scene, is no success to report
                 if (failed != 0 || report.end != RunEnd.COMPLETED) notify(RoutineNotice.Failed(routine, failed))
@@ -185,7 +242,7 @@ class RoutineExecution(
                 answer.outcome == TriggerOutcome.FAILED && left >= MIN_RETRY_MS
             if (!retry) done(answer)
             else scheduler.schedule(RETRY_WAIT_MS) {
-                if (stopped) done(answer)
+                if (stopped || (request.mode == RunMode.TEST && !checksPass(routine, now()))) done(answer)
                 else port.run(routine, request, member.value, left, done)
             }
         }

@@ -4,6 +4,13 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.run.RunScheduler
+import nl.hnogames.domoticz.speech.VoiceSetpointBounds
+import nl.hnogames.domoticz.triggers.SceneBlock
+import nl.hnogames.domoticz.triggers.SceneMemberGuard
+import nl.hnogames.domoticz.ui.device.DeviceFixtures
+import nl.hnogames.domoticz.ui.device.DeviceUiMapper
+import nl.hnogames.domoticz.ui.device.MapperConfig
+import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.ZoneOffset
@@ -31,8 +38,12 @@ class RoutineExecutionTest {
     private val timers = mutableListOf<Pair<Long, () -> Unit>>()
     private var answer: (RoutineAction) -> ActionAnswer? = { ActionAnswer(TriggerOutcome.SENT) }
     private var finished = 0
+    private val updates = mutableListOf<RunUpdate>()
 
-    private val execution = RoutineExecution(
+    private var execution = newExecution()
+
+    /** An execution that was stopped stays stopped, like the one a worker makes for its single run. */
+    private fun newExecution() = RoutineExecution(
         log = log,
         find = { routines[it] },
         kindEnabled = { kindOn },
@@ -51,6 +62,7 @@ class RoutineExecutionTest {
         clock = { time },
         zone = ZoneOffset.UTC,
         locale = Locale.US,
+        progress = { updates += it },
     )
 
     private fun action(idx: Int, scene: Boolean = false) = RoutineAction(idx, "Lamp", scene, RoutineCommand.ON)
@@ -63,7 +75,76 @@ class RoutineExecutionTest {
 
     private fun run(
         event: TriggerEvent = TriggerEvent.FIRE, eventTime: Long = time, workId: String = "w${works++}",
-    ) = execution.start(RunRequest("r1", TriggerKind.NFC, event, eventTime, workId)) { finished++ }
+        mode: RunMode = RunMode.EVENT,
+    ) = execution.start(RunRequest("r1", TriggerKind.NFC, event, eventTime, workId, mode)) { finished++ }
+
+    private fun tested() = updates.filterIsInstance<RunUpdate.Finished>().single().actions.map { it.status }
+
+    /** 00:00 to 00:17, which holds the start [time] of 00:16:40 and not half a minute later. */
+    private val window = RoutineCheck.TimeWindow(0, 17)
+
+    @Test
+    fun testModes_skipTheSwitchesAndAge_andLeaveLogDebounceAndNotificationsAlone() {
+        add { it.copy(enabled = false) }
+        kindOn = false
+        for (mode in listOf(RunMode.TEST, RunMode.TEST_WITHOUT_CHECKS)) {
+            run(eventTime = time - RoutineExecution.MAX_AGE_MS - 1, mode = mode)
+        }
+        assertEquals(listOf(5, 5), sent)
+        assertEquals(2, updates.filterIsInstance<RunUpdate.Finished>().size)
+        assertEquals(emptyMap<String, String>(), store.map)
+        assertEquals(emptyList<RoutineNotice>(), notices)
+        assertEquals(2, finished)
+        // no debounce was noted, so a real event right after runs
+        add()
+        kindOn = true
+        run()
+        assertEquals(listOf(5, 5, 5), sent)
+    }
+
+    @Test
+    fun aTest_stopsWhenACheckBlocks_alsoBetweenActions() {
+        add(action(5), action(6)) { it.copy(checks = listOf(window)) }
+        answer = { time += 30_000L; ActionAnswer(TriggerOutcome.SENT) }
+        run(mode = RunMode.TEST)
+        assertEquals(listOf(5), sent)
+        assertEquals(listOf(ActionStatus.SENT, ActionStatus.NOT_STARTED), tested())
+        assertEquals(listOf(RunUpdate.ChecksBlocked(false)), updates.filterIsInstance<RunUpdate.ChecksBlocked>())
+        assertEquals(1, finished)
+
+        updates.clear()
+        run(mode = RunMode.TEST)
+        assertEquals(listOf(5), sent)
+        assertEquals(listOf(RunUpdate.ChecksBlocked(false)), updates)
+
+        execution = newExecution()
+        run(mode = RunMode.TEST_WITHOUT_CHECKS)
+        assertEquals(listOf(5, 5, 6), sent)
+    }
+
+    @Test
+    fun aTestWithoutChecks_stillRefusesWhatMayNotBeSent() {
+        val lock = DeviceFixtures.device(switchTypeVal = 19)
+        val protected = DeviceFixtures.device { put("Protected", true) }
+        val mapper = DeviceUiMapper(MapperConfig(tempSign = "C"), DeviceFixtures.FakeLabels)
+        fun planned(action: RoutineAction, device: DevicesInfo) = RoutineActionPlanner.plan(
+            action, TriggerKind.NFC, TriggerEvent.FIRE, device, mapper, VoiceSetpointBounds(10.0, 30.0), Locale.ENGLISH,
+            DeviceFixtures.FakeLabels,
+        ).let { ActionAnswer(TriggerOutcome.FAILED, refusal = (it as RoutinePlan.Refused).reason) }
+        answer = { a ->
+            when (a.idx) {
+                1 -> planned(a, lock)
+                2 -> planned(a, protected)
+                else -> {
+                    assertEquals(SceneBlock.GUARDED, SceneMemberGuard.refusal(listOf(lock.idx), listOf(lock)))
+                    ActionAnswer(TriggerOutcome.FAILED, refusal = RoutineRefusal.MEMBER_GUARDED)
+                }
+            }
+        }
+        add(action(1), action(2), action(3, scene = true))
+        run(mode = RunMode.TEST_WITHOUT_CHECKS)
+        assertEquals(listOf(ActionStatus.REFUSED, ActionStatus.REFUSED, ActionStatus.REFUSED), tested())
+    }
 
     private fun statuses() = log.last("r1")!!.actions.map { it.status }
 
