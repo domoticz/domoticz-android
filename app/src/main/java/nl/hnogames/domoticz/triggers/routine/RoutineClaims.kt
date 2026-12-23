@@ -72,13 +72,21 @@ object RoutineClaims {
         return !(value.isJsonPrimitive && value.asJsonPrimitive.isBoolean && !value.asBoolean)
     }
 
-    /** True when a source that nothing names may be claimed all the same. */
+    /**
+     * True when a source that nothing names may be claimed all the same. Kept claims cannot be rebuilt from the
+     * routines, so claims that cannot be read, or are gone while routines are stored, always count.
+     */
     fun cannotTell(routines: RoutineList, claims: StoredClaims): Boolean = when (claims) {
         is StoredClaims.Ok -> claims.incomplete
         StoredClaims.Newer -> true
-        StoredClaims.Missing -> routines != RoutineList.Missing && !allReadable(routines)
-        StoredClaims.Unreadable -> !allReadable(routines)
+        StoredClaims.Missing -> routines != RoutineList.Missing
+        StoredClaims.Unreadable -> true
     }
+
+    /** An imported file without claims is complete when its routines name all their sources. */
+    private fun cannotTellImported(routines: RoutineList, claims: StoredClaims) =
+        if (claims == StoredClaims.Missing) routines != RoutineList.Missing && !allReadable(routines)
+        else cannotTell(routines, claims)
 
     private fun allReadable(routines: RoutineList) =
         routines is RoutineList.Ok && !routines.newer && routines.entries.all { it.sourcesComplete }
@@ -99,8 +107,9 @@ object RoutineClaims {
 
     /**
      * The claims to store next to [entries]. Every source they name is claimed. A claim nobody names is released only
-     * when it is not a kept one and all entries are known to name all their sources ([allKnown] false: something stored
-     * could not be read). [incomplete], or the marker of [old], records that unnamed sources stay unknown.
+     * when it is not a kept one and all entries are known to name all their sources. [allKnown] false: the stored
+     * routines are missing or could not be read, so every unnamed claim becomes a kept one. [incomplete], or the marker
+     * of [old], records that unnamed sources stay unknown.
      */
     fun next(old: StoredClaims, entries: List<RoutineEntry>, allKnown: Boolean, incomplete: Boolean = false): String {
         val before = old as? StoredClaims.Ok
@@ -111,6 +120,7 @@ object RoutineClaims {
         for (source in keep + named) {
             val claim = before?.claims?.get(source)?.deepCopy() ?: claim(source)
             if (source in named) claim.remove(KEPT)
+            else if (!allKnown) claim.addProperty(KEPT, true)
             claims[source] = claim
         }
         return write(claims, before?.extra, incomplete || before?.incomplete == true)
@@ -147,7 +157,7 @@ object RoutineClaims {
         }
 
         val extra = (imported as? StoredClaims.Ok)?.extra ?: (stored as? StoredClaims.Ok)?.extra
-        return write(claims, extra, cannotTell(current, stored) || cannotTell(incoming, imported))
+        return write(claims, extra, cannotTell(current, stored) || cannotTellImported(incoming, imported))
     }
 
     /** The claims that stay although no routine names them. */

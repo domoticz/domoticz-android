@@ -59,7 +59,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         if (claims == StoredClaims.Unreadable) backUp(values, CLAIMS_KEY, rawClaims, prefs.getString(backupKey(CLAIMS_KEY)))
         val old = if (claims is StoredClaims.Ok) claims.copy(incomplete = false) else claims
         val entries = (list as? RoutineList.Ok)?.entries.orEmpty()
-        values[CLAIMS_KEY] = RoutineClaims.next(old, entries, list !is RoutineList.Unreadable)
+        values[CLAIMS_KEY] = RoutineClaims.next(old, entries, list is RoutineList.Ok)
         return commit(values)
     }
 
@@ -119,7 +119,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         if (claims == StoredClaims.Unreadable) backUp(values, CLAIMS_KEY, rawClaims, prefs.getString(backupKey(CLAIMS_KEY)))
         values[KEY] = RoutineJson.write(entries, ok?.extra ?: JsonObject())
         // judged on what was stored: rewriting must not turn "cannot tell" into "free"
-        values[CLAIMS_KEY] = RoutineClaims.next(claims, entries, !unreadable, RoutineClaims.cannotTell(list, claims))
+        values[CLAIMS_KEY] = RoutineClaims.next(claims, entries, ok != null, RoutineClaims.cannotTell(list, claims))
         return commit(values)
     }
 

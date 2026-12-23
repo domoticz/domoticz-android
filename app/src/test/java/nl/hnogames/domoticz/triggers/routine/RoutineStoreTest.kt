@@ -110,10 +110,11 @@ class RoutineStoreTest {
         store.save(routine("r1", "tag-a"))
         prefs.map[claimsKey] = "{broken"
         assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
-        assertEquals(ClaimState.FREE, claimed("tag-b"))
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-b"))
         store.save(routine("r2", "tag-b"))
         assertEquals("{broken", prefs.map[RoutineStore.backupKey(claimsKey)])
         assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-c"))
     }
 
     @Test
@@ -126,6 +127,9 @@ class RoutineStoreTest {
         assertEquals("{broken", prefs.map[RoutineStore.backupKey(key)])
         assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
         assertEquals(ClaimState.CLAIMED, claimed("tag-b"))
+        store.save(routine("r2", "tag-b"))
+        assertEquals("also after a second write", ClaimState.CLAIMED, claimed("tag-a"))
+        assertEquals(listOf(RoutineSource("NFC", "tag-a")), store.keptClaims())
     }
 
     @Test
@@ -349,6 +353,72 @@ class RoutineStoreTest {
         assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
         store.save(routine("r1", "tag-b"))
         assertEquals(ClaimState.CLAIMED, claimed("tag-z"))
+    }
+
+    @Test
+    fun import_ofUnreadableClaimsWithoutRoutines_setsTheMarker() {
+        store.save(routine("r1", "tag-a"))
+        val values = import(mapOf(claimsKey to "{broken"))
+        assertFalse(values.containsKey(key))
+        prefs.map.putAll(values)
+        assertEquals(ClaimState.CLAIMED, claimed("tag-a"))
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-b"))
+    }
+
+    /** Every order of four steps that neither deletes, releases, resolves nor replaces a routine's sources. */
+    @Test
+    fun aClaimedSource_neverBecomesFree_withoutAnExplicitRelease() {
+        val broken = "{broken"
+        val sources = listOf(
+            TriggerKind.NFC to "tag-a", TriggerKind.NFC to "tag-b", TriggerKind.NFC to "tag-c",
+            TriggerKind.NFC to "tag-z", TriggerKind.WIFI to "home",
+        )
+        fun FakeRoutinePrefs.load(imported: Map<String, *>) {
+            map.putAll(RoutineStore.importValues(imported, map[key], map[claimsKey]))
+        }
+        // one key is only removed while the other is there: with no keys at all everything is free by design
+        fun FakeRoutinePrefs.lose(lost: String, other: String) {
+            if (other in map) map.remove(lost)
+        }
+        val steps: List<Pair<String, FakeRoutinePrefs.() -> Unit>> = listOf(
+            "save r2" to { RoutineStore(this).save(routine("r2", "tag-b")); Unit },
+            "save r3" to { RoutineStore(this).save(routine("r3", "tag-c")); Unit },
+            "import no routines" to { load(mapOf(key to file())) },
+            "import broken routines" to { load(mapOf(key to broken)) },
+            "import claims only" to {
+                load(mapOf(claimsKey to """{"version":1,"claims":[{"kind":"NFC","source":"tag-z"}]}"""))
+            },
+            "import broken claims" to { load(mapOf(claimsKey to broken)) },
+            "damage routines" to { map[key] = broken },
+            "damage claims" to { map[claimsKey] = broken },
+            "lose routines" to { lose(key, claimsKey) },
+            "lose claims" to { lose(claimsKey, key) },
+        )
+        // r1 names tag-a, and the WIFI claim is a kept one
+        store.save(convertedWifi())
+        prefs.map.putAll(import(mapOf(key to file())))
+        store.save(routine("r1", "tag-a"))
+
+        var runs: List<List<Pair<String, FakeRoutinePrefs.() -> Unit>>> = listOf(emptyList())
+        repeat(4) { runs = runs.flatMap { run -> steps.map { run + it } } }
+        for (start in listOf(prefs.map, emptyMap<String, String>())) {
+            for (run in runs) {
+                val device = FakeRoutinePrefs().apply { map.putAll(start) }
+                val held = HashSet<Pair<TriggerKind, String>>()
+                fun check(done: Int) {
+                    for (source in sources) {
+                        val state = RoutineStore(device).isClaimed(source.first, source.second)
+                        if (state != ClaimState.FREE) held += source
+                        else assertFalse("$source free after ${run.take(done).map { it.first }}", source in held)
+                    }
+                }
+                check(0)
+                run.forEachIndexed { i, step ->
+                    step.second(device)
+                    check(i + 1)
+                }
+            }
+        }
     }
 
     @Test
