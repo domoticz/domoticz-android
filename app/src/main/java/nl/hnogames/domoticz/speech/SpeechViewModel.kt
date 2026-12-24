@@ -37,6 +37,7 @@ import nl.hnogames.domoticz.triggers.run.MemberResult
 import nl.hnogames.domoticz.triggers.run.SequentialRunner
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher
+import nl.hnogames.domoticz.triggers.routine.LonePhrase
 import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
 import nl.hnogames.domoticz.triggers.routine.RoutineSave
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts
@@ -119,9 +120,19 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     val current: SpeechUiState get() = _state.value ?: SpeechUiState.Idle
 
     /** The enabled commands, in the order of the settings. */
-    fun commands(): List<SpeechInfo> = phrases().orEmpty().filter { it.isEnabled }
+    fun commands(): List<SpeechInfo> = starts().shownPhrases().orEmpty().filter { it.isEnabled }
 
-    private fun phrases(): List<SpeechInfo>? = TodaysStarts.index(app, SharedPrefUtil(app)).phrases()
+    /** Whether phrases of routines are missing because the routines cannot be read. */
+    fun routinesUnreadable(): Boolean = starts().routinesUnreadable()
+
+    private fun starts() = TodaysStarts.index(app, SharedPrefUtil(app))
+
+    private fun phrases(): List<SpeechInfo>? = starts().phrases()
+
+    /** The routines whose phrase may be a part of a sentence with several commands. */
+    private fun lonePhrases(): List<LonePhrase> = runCatching {
+        RoutinePhrases.lone(routines(), RoutineStore.of(app)::hasCode, UsefulBits.getDisplayLocale(app))
+    }.getOrDefault(emptyList())
 
     private fun setState(s: SpeechUiState) {
         _state.value = s
@@ -537,6 +548,12 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val several = current as? SpeechUiState.Several ?: return
         bump()
         destroy()
+        // the sheet may have been open for long: a routine can have changed since its parts were read
+        if (!RoutinePhrases.stillLone(several.steps, lonePhrases())) {
+            val part = several.steps.first { it.routine != null }.step.name
+            post(SpeechEvent.SeveralRefused(part, VoiceSplitProblem.CHANGED))
+            return
+        }
         post(SpeechEvent.RunSeveral)
         startSteps(several.steps, several.skipped, several.serverId, several.serverName)
     }
@@ -831,9 +848,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val saved = phrases().orEmpty()
         // null when it cannot be told which phrases routines use
         val claimed = routinePhrases()
-        // the routines whose phrase may be a part of a sentence with several commands
-        val store = RoutineStore.of(app)
-        val lone = RoutinePhrases.lone(routines(), store::hasCode, matcher::normalize)
+        val lone = lonePhrases()
         val questions = questions(ctx, locale)
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared) return@get

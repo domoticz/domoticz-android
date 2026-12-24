@@ -3,11 +3,27 @@ package nl.hnogames.domoticz.triggers.routine
 import com.google.gson.JsonObject
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.speech.SpeechMatch
+import nl.hnogames.domoticz.speech.SpeechEvent
 import nl.hnogames.domoticz.speech.SpeechMatcher
+import nl.hnogames.domoticz.speech.SpeechReducer
+import nl.hnogames.domoticz.speech.SpeechUiState
+import nl.hnogames.domoticz.speech.VoiceCandidate
+import nl.hnogames.domoticz.speech.VoiceCatalog
+import nl.hnogames.domoticz.speech.VoiceGrammar
+import nl.hnogames.domoticz.speech.VoiceIndex
+import nl.hnogames.domoticz.speech.VoiceIntent
+import nl.hnogames.domoticz.speech.VoiceKey
+import nl.hnogames.domoticz.speech.VoiceNumberWords
+import nl.hnogames.domoticz.speech.VoicePlan
+import nl.hnogames.domoticz.speech.VoiceSplit
+import nl.hnogames.domoticz.speech.VoiceSplitProblem
+import nl.hnogames.domoticz.speech.VoiceTargetKind
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
+import nl.hnogames.domoticz.ui.device.DeviceFamily
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -95,7 +111,7 @@ class RoutinePhrasesTest {
     }
 
     private fun lone(vararg routines: Routine, coded: Boolean = false) =
-        RoutinePhrases.lone(routines.toList(), { _, _ -> coded }, normalize)
+        RoutinePhrases.lone(routines.toList(), { _, _ -> coded }, Locale.ENGLISH)
 
     @Test
     fun aPlainSwitchingRoutineMayBeAPart() {
@@ -144,6 +160,101 @@ class RoutinePhrasesTest {
         assertTrue(routine.activeServer)
         assertEquals(listOf("r1"), DispatchDecision.of(store, TriggerKind.SPEECH, "movie time", TriggerEvent.FIRE).routineIds)
         assertEquals("movie time", lone(routine).single().source)
+        assertFalse(routine.actions.single().exact)
+    }
+
+    /** What the sheet reads a sentence with several commands from, built as the view model does. */
+    private fun read(
+        heard: String, routines: List<Routine>, listed: List<SpeechInfo>? = null, serverId: String? = "home",
+        serverName: String? = "Home", names: Map<Int, String> = mapOf(1 to "Lamp", 2 to "Kitchen"),
+    ): VoicePlan {
+        val en = Locale.ENGLISH
+        val index = index(listed, *routines.toTypedArray())
+        val catalog = VoiceCatalog(
+            serverId, names.map { (idx, name) ->
+                VoiceCandidate(VoiceKey(VoiceTargetKind.DEVICE, idx), name, DeviceFamily.TOGGLE, null, null)
+            }, 0L, serverName,
+        )
+        val grammar = VoiceGrammar(
+            mapOf(VoiceIntent.ON to listOf("turn on {name}")), setOf("the"), "on", "off", en, VoiceNumberWords(
+                emptyList(), emptyList(), emptySet(), emptySet(), emptySet(), emptySet(), emptySet(),
+            ),
+        )
+        val claimed = routines.flatMap { r -> r.triggers.map { it.source } }.toSet() + RoutinePhrases.all(routines)
+        return VoiceSplit(
+            grammar, VoiceIndex(catalog, en), "and", matcher, index.phrases().orEmpty(), claimed, { false },
+            RoutinePhrases.lone(routines, { _, _ -> false }, en),
+        ).plan(listOf(heard), VoicePlan.None(heard))
+    }
+
+    private fun lamp(id: String, phrase: String, name: String = "Lamp", idx: Int = 1) =
+        spoken(id, voice(phrase), action().copy(idx = idx, name = name))
+            .copy(activeServer = true, serverId = null, serverName = null)
+
+    private fun switched(plan: VoicePlan) = (plan as VoicePlan.Several).steps.map { it.step.key.idx }
+
+    private fun problem(plan: VoicePlan) = (plan as VoicePlan.NotAll).problem
+
+    @Test
+    fun aRenamedOrReusedTargetIsNotSwitchedInASentence() {
+        val sentence = "movie on and kitchen off"
+        assertEquals(listOf(1, 2), switched(read(sentence, listOf(lamp("r1", "movie")))))
+        val renamed = mapOf(1 to "Garage relay", 2 to "Kitchen")
+        assertEquals(VoiceSplitProblem.PHRASE, problem(read(sentence, listOf(lamp("r1", "movie")), names = renamed)))
+        // an old trigger's own action switches whatever its number names, as on its own
+        val exact = lamp("r1", "movie").copy(actions = listOf(action().copy(name = "Lamp", exact = true)))
+        assertEquals(listOf(1, 2), switched(read(sentence, listOf(exact), names = renamed)))
+    }
+
+    @Test
+    fun aRoutineOfAnotherServerIsNotAPart() {
+        val sentence = "movie on and kitchen off"
+        fun pinned(id: String?, name: String?) =
+            listOf(lamp("r1", "movie").copy(activeServer = false, serverId = id, serverName = name))
+        assertEquals(listOf(1, 2), switched(read(sentence, pinned("home", "Home"))))
+        assertEquals(listOf(1, 2), switched(read(sentence, pinned("home", null))))
+        // known by name only
+        assertEquals(VoiceSplitProblem.PHRASE, problem(read(sentence, pinned(null, "Cabin"))))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(read(sentence, pinned(null, "Home"))))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(read(sentence, pinned("home", "Cabin"))))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(read(sentence, pinned("cabin", "Home"))))
+    }
+
+    @Test
+    fun phrasesThatDifferInAccentsOnlyRunNothing() {
+        val checked = lamp("r2", "cafe", "Kitchen", 2).copy(checks = listOf(RoutineCheck.Weekdays(setOf(1))))
+        val routines = listOf(lamp("r1", "caf\u00e9"), checked)
+        assertEquals(VoiceSplitProblem.PHRASE, problem(read("cafe on and kitchen off", routines)))
+        assertTrue(lone(*routines.toTypedArray()).isEmpty())
+    }
+
+    @Test
+    fun aRoutineChangedAfterTheCommandsWereShownIsNotRun() {
+        val routine = lamp("r1", "movie")
+        val steps = (read("movie on and kitchen off", listOf(routine)) as VoicePlan.Several).steps
+        assertTrue(RoutinePhrases.stillLone(steps, lone(routine)))
+        assertFalse(RoutinePhrases.stillLone(steps, lone(routine.copy(enabled = false))))
+        assertFalse(RoutinePhrases.stillLone(steps, lone(routine.copy(checks = listOf(RoutineCheck.Weekdays(setOf(1)))))))
+        assertFalse(RoutinePhrases.stillLone(steps, lone(routine, lamp("r2", "movie", "Kitchen", 2))))
+        assertFalse(RoutinePhrases.stillLone(steps, emptyList()))
+        val several = SpeechUiState.Several("movie on and kitchen off", emptyList(), steps, 0, "home", "Home")
+        val refused = SpeechReducer.reduce(several, SpeechEvent.SeveralRefused("Lamp", VoiceSplitProblem.CHANGED))
+        assertEquals(SpeechUiState.NotAll("Lamp", VoiceSplitProblem.CHANGED), refused)
+    }
+
+    @Test
+    fun unreadableRoutinesAreToldAndVoiceStillOpens() {
+        val unreadable = object : StartSources by Sources(null, emptyList()) {
+            override fun routinesReadable() = false
+        }
+        val own = StartIndex(unreadable, true, normalize)
+        assertTrue(own.routinesUnreadable())
+        assertEquals(0, own.phraseCount())
+        assertEquals(1, own.readyCount())
+        val off = StartIndex(unreadable, false, normalize)
+        assertFalse(off.routinesUnreadable())
+        assertEquals(0, off.readyCount())
+        assertFalse(index(null).routinesUnreadable())
     }
 
     @Test

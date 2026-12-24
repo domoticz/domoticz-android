@@ -1534,6 +1534,8 @@
     <string name="speech_multi_phrase">say this phrase on its own, or add “on” or “off”</string>
     <string name="speech_multi_conflict">the same device is asked to do two things</string>
     <string name="speech_multi_number">the number is in doubt</string>
+    <string name="speech_multi_changed">this routine has changed, say it again</string>
+    <string name="speech_routines_unreadable">The routines cannot be read, so their phrases do not work</string>
     <string name="speech_multi_scene_group">a scene or group may hold the other devices, say it on its own</string>
     <string name="speech_multi_too_many_parts">Nothing was switched. Say at most %1$d commands at once</string>
     <string name="speech_multi_too_many">Nothing was switched. At most %1$d devices can be switched at once</string>

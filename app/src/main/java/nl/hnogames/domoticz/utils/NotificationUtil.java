@@ -45,6 +45,7 @@ public class NotificationUtil {
     public static String CHANNEL_ID_WEATHER = "Domoticz_Weather";
     public static String CHANNEL_ID_UTILITY = "Domoticz_Utility";
     private static final int LATEST_ONLY_ID = 12345;
+    private static final NotificationTickets TICKETS = new NotificationTickets();
     private static int NOTIFICATION_ID = LATEST_ONLY_ID;
 
     /** @return whether an alarm sound follows the notification */
@@ -79,10 +80,11 @@ public class NotificationUtil {
                 // The alarm does not wait for the device: the caller counts its hold from the return of this method.
                 // With a device idx the plain notification is replaced by an actionable one once its info is fetched.
                 final int notificationId = NOTIFICATION_ID;
+                final long ticket = TICKETS.take(notificationId);
                 String soundFailure = NotificationPolicy.present(notification.getIdx() > 0,
                         () -> HandleAlarmSounds(context, loggedNotification, alarmNot),
-                        () -> showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId),
-                        () -> buildActionableNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId));
+                        () -> showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId, ticket),
+                        () -> buildActionableNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId, ticket));
                 if (soundFailure != null) Log.w("NOTIFY", "Alarm sound failed: " + soundFailure);
                 return soundsAlarm(prefUtil, loggedNotification, alarmNot);
             }
@@ -102,12 +104,13 @@ public class NotificationUtil {
     private static void showStandardNotification(Context context, NotificationInfo notification,
                                                 SharedPrefUtil prefUtil, String loggedNotification,
                                                 List<String> alarmNot, NotificationManager mNotificationManager,
-                                                int notificationId) {
+                                                int notificationId, long ticket) {
         NotificationCompat.Builder builder = createBaseNotificationBuilder(context, notification, prefUtil,
                                                                           loggedNotification, alarmNot, notificationId);
 
         if (mNotificationManager != null)
-            mNotificationManager.notify(notificationId, builder.build());
+            TICKETS.post(notificationId, ticket,
+                    () -> mNotificationManager.notify(notificationId, builder.build()));
     }
 
     /**
@@ -116,7 +119,7 @@ public class NotificationUtil {
     private static void buildActionableNotification(Context context, NotificationInfo notification,
                                                    SharedPrefUtil prefUtil, String loggedNotification,
                                                    List<String> alarmNot, NotificationManager mNotificationManager,
-                                                   int notificationId) {
+                                                   int notificationId, long ticket) {
         Log.d("NotificationUtil", "Building actionable notification for device idx: " + notification.getIdx());
 
         // Fetch device info first, then build notification with action buttons
@@ -150,9 +153,9 @@ public class NotificationUtil {
                 // Replace the plain notification, which already made itself heard
                 builder.setOnlyAlertOnce(true);
                 builder.setSilent(true);
-                if (mNotificationManager != null
-                        && NotificationPolicy.mayReplace(shownIds(mNotificationManager), notificationId))
-                    mNotificationManager.notify(notificationId, builder.build());
+                if (mNotificationManager != null)
+                    TICKETS.replace(notificationId, ticket, shownIds(mNotificationManager),
+                            () -> mNotificationManager.notify(notificationId, builder.build()));
             }
 
             @Override

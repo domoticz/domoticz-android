@@ -219,7 +219,10 @@ class VoiceSplitTest {
 
     private fun lonePhrase(
         name: String, idx: Int, command: RoutineCommand = RoutineCommand.FOLLOW_TRIGGER, serverId: String? = null,
-    ) = LonePhrase(setOf(name), name, idx, false, command, serverId)
+    ) = LonePhrase(
+        setOf(name), name, idx, false, command, candidates.firstOrNull { it.key.idx == idx }?.name.orEmpty(), false,
+        serverId == null, serverId, null,
+    )
 
     private fun withRoutine(
         heard: String, phrase: LonePhrase, commands: List<SpeechInfo> = emptyList(), name: String = phrase.source,

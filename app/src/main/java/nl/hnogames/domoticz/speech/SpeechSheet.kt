@@ -153,6 +153,11 @@ class SpeechSheet : BottomSheetDialogFragment() {
             commandsLabel.visibility = View.GONE
         }
         if (capture) commandsLabel.visibility = View.GONE
+        val routinesUnreadable = !capture && model.routinesUnreadable()
+        if (routinesUnreadable) {
+            commandsEmpty.setText(R.string.speech_routines_unreadable)
+            commandsEmpty.visibility = View.VISIBLE
+        }
 
         fun actionLabel(action: SpeechAction) = getString(
             when (action) {
@@ -256,7 +261,11 @@ class SpeechSheet : BottomSheetDialogFragment() {
             status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
 
             val partialText = when (state) {
-                is SpeechUiState.NotUnderstood -> getString(R.string.speech_heard, state.heard)
+                is SpeechUiState.NotUnderstood -> listOfNotNull(
+                    getString(R.string.speech_heard, state.heard),
+                    // the phrase that was said may be one of the routines'
+                    if (routinesUnreadable) getString(R.string.speech_routines_unreadable) else null,
+                ).joinToString("\n")
                 is SpeechUiState.Failed -> state.reason // only the server's own message, empty otherwise
                 is SpeechUiState.UndoFailed -> state.reason
                 is SpeechUiState.Disabled -> state.name
@@ -497,6 +506,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
             VoiceSplitProblem.CONFLICT -> R.string.speech_multi_conflict
             VoiceSplitProblem.SCENE_OR_GROUP -> R.string.speech_multi_scene_group
             VoiceSplitProblem.NUMBER -> R.string.speech_multi_number
+            VoiceSplitProblem.CHANGED -> R.string.speech_multi_changed
             VoiceSplitProblem.TOO_MANY_PARTS -> return getString(R.string.speech_multi_too_many_parts, VoiceSplit.MAX_PARTS)
             VoiceSplitProblem.TOO_MANY -> return getString(R.string.speech_multi_too_many, VoiceRooms.MAX_STEPS)
         }

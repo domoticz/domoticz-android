@@ -85,10 +85,26 @@ class NotificationPolicyTest {
     }
 
     @Test fun aDeviceAnswerReplacesOnlyANotificationThatIsStillShown() {
-        assertTrue(NotificationPolicy.mayReplace(intArrayOf(3, 7), 7))
-        assertFalse(NotificationPolicy.mayReplace(intArrayOf(3), 7))
-        assertFalse(NotificationPolicy.mayReplace(IntArray(0), 7))
-        assertFalse(NotificationPolicy.mayReplace(null, 7))
+        assertTrue(NotificationPolicy.mayReplace(intArrayOf(3, 7), 7, true))
+        assertFalse(NotificationPolicy.mayReplace(intArrayOf(3), 7, true))
+        assertFalse(NotificationPolicy.mayReplace(IntArray(0), 7, true))
+        assertFalse(NotificationPolicy.mayReplace(null, 7, true))
+        assertFalse(NotificationPolicy.mayReplace(intArrayOf(7), 7, false))
+    }
+
+    @Test fun anOldDeviceAnswerDoesNotReplaceANewerNotification() {
+        val tickets = NotificationTickets()
+        val posted = ArrayList<String>()
+        val first = tickets.take(7)
+        tickets.post(7, first) { posted.add("first") }
+        val other = tickets.take(8)
+        val second = tickets.take(7)
+        tickets.post(7, second) { posted.add("second") }
+        tickets.post(7, first) { posted.add("first late") }
+        tickets.replace(7, first, intArrayOf(7)) { posted.add("first answer") }
+        tickets.replace(7, second, intArrayOf(7)) { posted.add("second answer") }
+        tickets.replace(8, other, intArrayOf(8)) { posted.add("other answer") }
+        assertEquals(listOf("first", "second", "second answer", "other answer"), posted)
     }
 
     private companion object {

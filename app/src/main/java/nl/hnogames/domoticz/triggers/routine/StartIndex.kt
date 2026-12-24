@@ -27,6 +27,9 @@ interface StartSources {
     fun places(): List<LocationInfo>?
     fun speech(): List<SpeechInfo>?
     fun routines(): List<Routine>
+
+    /** False when [routines] leaves something out because it cannot be read. */
+    fun routinesReadable(): Boolean = true
 }
 
 /**
@@ -113,6 +116,12 @@ class StartIndex(
 
     /** How many voice phrases are stored, switched on or not. */
     fun phraseCount(): Int = shownPhrases()?.size ?: 0
+
+    /** Whether phrases of routines are missing because the routines cannot be read. */
+    fun routinesUnreadable(): Boolean = ownPhrases && !sources.routinesReadable()
+
+    /** [phraseCount] for whether voice can be opened: with unreadable routines it has that to say. */
+    fun readyCount(): Int = if (routinesUnreadable()) maxOf(1, phraseCount()) else phraseCount()
 
     /** The starters of [kind] that routines have switched on, one per source. Nothing registers or fires from these yet. */
     fun starters(kind: TriggerKind): List<RoutineTrigger> = sources.routines()

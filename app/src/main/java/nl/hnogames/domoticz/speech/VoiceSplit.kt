@@ -2,17 +2,27 @@ package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.triggers.routine.LonePhrase
+import nl.hnogames.domoticz.triggers.routine.RoutineChecks
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 
 /** One send of a sentence with several commands; a member of a room part keeps the room, to be checked against it. */
-data class VoiceMultiStep(val step: VoiceStep, val roomIdx: Int? = null, val scope: VoiceRoomScope? = null)
+data class VoiceMultiStep(
+    val step: VoiceStep,
+    val roomIdx: Int? = null,
+    val scope: VoiceRoomScope? = null,
+    /** The routine phrase this step stands for, checked again when it is run. */
+    val routine: LonePhrase? = null,
+)
 
 /** What the sheet shows of one part before it is run; [count] is the devices of a room part. */
 data class VoicePartLine(val name: String, val action: VoiceAction, val room: Boolean = false, val count: Int = 0)
 
 /** Why a sentence with several commands is not run at all. */
 enum class VoiceSplitProblem {
-    UNCLEAR, QUESTION, EVERYTHING, PHRASE, LOCK, PROTECTED, CONFLICT, SCENE_OR_GROUP, TOO_MANY_PARTS, TOO_MANY, NUMBER
+    UNCLEAR, QUESTION, EVERYTHING, PHRASE, LOCK, PROTECTED, CONFLICT, SCENE_OR_GROUP, TOO_MANY_PARTS, TOO_MANY, NUMBER,
+
+    /** A routine changed after the commands were shown. */
+    CHANGED
 }
 
 /**
@@ -233,7 +243,7 @@ class VoiceSplit(
         return null
     }
 
-    private fun lone(text: String) = lone.firstOrNull { phrase -> phrase.names.any { fold(it) == text } }
+    private fun lone(text: String) = lone.singleOrNull { phrase -> phrase.names.any { fold(it) == text } }
 
     private fun target(info: SpeechInfo) = target(info.switchIdx, info.isSceneOrGroup)
 
@@ -273,11 +283,18 @@ class VoiceSplit(
         }
         val command = if (phrase.command == RoutineCommand.FOLLOW_TRIGGER) said ?: return no else phrase.command
         if (said != null && said != command) return no
-        if (phrase.serverId != null && phrase.serverId != index.catalog.serverId) return no
+        if (!phrase.activeServer && !onItsServer(phrase)) return no
         val target = target(phrase.idx, phrase.isSceneOrGroup) ?: return no
         target.refused?.let { return Part.No(refusal(it)) }
-        return switching(target, command == RoutineCommand.ON)
+        // an idx can be reused, as for the routine's own run
+        if (!phrase.exact && !RoutineChecks.sameName(target.name, phrase.name, index.locale)) return no
+        val part = switching(target, command == RoutineCommand.ON)
+        return if (part is Part.Yes) Part.Yes(part.steps.map { it.copy(routine = phrase) }, part.line, part.verb) else part
     }
+
+    /** A server known by name only may be any server of that name: such a routine is not a part. */
+    private fun onItsServer(phrase: LonePhrase) = phrase.serverId != null && phrase.serverId == index.catalog.serverId &&
+        (phrase.serverName == null || phrase.serverName == index.catalog.serverName)
 
     private fun switching(target: VoiceCandidate, on: Boolean): Part {
         val no = Part.No(VoiceSplitProblem.PHRASE)

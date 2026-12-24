@@ -166,6 +166,9 @@ sealed interface SpeechEvent {
     /** The commands shown are confirmed. */
     object RunSeveral : SpeechEvent
 
+    /** The commands shown can no longer be run as shown: none of them is. */
+    data class SeveralRefused(val part: String, val problem: VoiceSplitProblem) : SpeechEvent
+
     /** A room was chosen from what was asked and is being read again. */
     object RoomChecking : SpeechEvent
 
@@ -263,6 +266,8 @@ object SpeechReducer {
                 else -> offeredAgain(state, event.plan) ?: room(event.plan, event.on)
             }
             is SpeechEvent.RoomProgress, SpeechEvent.RoomStop, is SpeechEvent.RoomDone -> state
+            is SpeechEvent.SeveralRefused ->
+                if (state is SpeechUiState.Several) SpeechUiState.NotAll(event.part, event.problem) else state
             SpeechEvent.RunSeveral ->
                 if (state is SpeechUiState.Several)
                     SpeechUiState.SendingMany("", null, SpeechAction.TOGGLE, 0, state.steps.size, state.skipped)

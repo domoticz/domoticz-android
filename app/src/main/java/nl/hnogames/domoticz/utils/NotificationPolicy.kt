@@ -35,10 +35,11 @@ object NotificationPolicy {
 
     /**
      * Whether the answer of the server may still replace the plain notification [id]: only while it is shown, or a
-     * notification the user stopped or swiped away would come back. [shown] is null when that cannot be told.
+     * notification the user stopped or swiped away would come back. [shown] is null when that cannot be told. Not
+     * when a newer notification took the id meanwhile ([latest] is false), as with "latest only".
      */
     @JvmStatic
-    fun mayReplace(shown: IntArray?, id: Int): Boolean = shown != null && id in shown
+    fun mayReplace(shown: IntArray?, id: Int, latest: Boolean): Boolean = latest && shown != null && id in shown
 
     /**
      * [sound] comes first and on the calling thread. [showPlain] follows at once, so an alarm can be stopped while the
@@ -51,5 +52,27 @@ object NotificationPolicy {
         showPlain.run()
         if (withDevice) showWithDevice.run()
         return failed
+    }
+}
+
+/** Which notification took an id last. Posting goes through here, so an older one never lands on a newer one. */
+class NotificationTickets {
+    private val latest = HashMap<Int, Long>()
+    private var next = 0L
+
+    /** A new notification takes [id]. */
+    @Synchronized
+    fun take(id: Int): Long = (++next).also { latest[id] = it }
+
+    /** Runs [post] unless a newer notification took [id]. */
+    @Synchronized
+    fun post(id: Int, ticket: Long, post: Runnable) {
+        if (latest[id] == ticket) post.run()
+    }
+
+    /** Runs [post] when the answer for [ticket] may still replace what is shown, see [NotificationPolicy.mayReplace]. */
+    @Synchronized
+    fun replace(id: Int, ticket: Long, shown: IntArray?, post: Runnable) {
+        if (NotificationPolicy.mayReplace(shown, id, latest[id] == ticket)) post.run()
     }
 }

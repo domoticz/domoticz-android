@@ -2,8 +2,11 @@ package nl.hnogames.domoticz.triggers.routine
 
 import com.google.gson.JsonObject
 import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.speech.VoiceMultiStep
+import nl.hnogames.domoticz.speech.VoiceText
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
+import java.util.Locale
 
 /**
  * A routine that only switches one thing on or off, so that its phrase can be a part of a spoken multi-command. [names]
@@ -15,8 +18,14 @@ data class LonePhrase(
     val idx: Int,
     val isSceneOrGroup: Boolean,
     val command: RoutineCommand,
-    /** Null for a routine of the active server. */
+    /** The stored name of the target; it has to still be the target's name unless [exact]. */
+    val name: String,
+    /** An old trigger's own action, which switches whatever its number names now. */
+    val exact: Boolean,
+    /** Runs on whichever server is active; else only on the server [serverId] / [serverName]. */
+    val activeServer: Boolean,
     val serverId: String?,
+    val serverName: String?,
 ) {
     override fun toString() = "LonePhrase($command)"
 }
@@ -67,14 +76,16 @@ object RoutinePhrases {
 
     /**
      * The routines that are on, have one voice starter, no checks, and one action that switches on or off without a
-     * value or a passcode, and was confirmed. A name two routines answer to is left out.
+     * value or a passcode, and was confirmed. A name that two routines answer to is left out, compared as a sentence with
+     * several commands is read ([VoiceText.fold]).
      */
     fun lone(
-        routines: List<Routine>, hasCode: (Routine, RoutineAction) -> Boolean, normalize: (String?) -> String,
+        routines: List<Routine>, hasCode: (Routine, RoutineAction) -> Boolean, locale: Locale,
     ): List<LonePhrase> {
+        fun fold(name: String) = VoiceText.fold(name, locale)
         val holders = HashMap<String, Int>()
         for (r in routines) {
-            for (name in starters(r).flatMap(::names).map(normalize).toSet()) holders[name] = (holders[name] ?: 0) + 1
+            for (name in starters(r).flatMap(::names).map(::fold).toSet()) holders[name] = (holders[name] ?: 0) + 1
         }
         return routines.mapNotNull { r ->
             val t = r.triggers.singleOrNull() ?: return@mapNotNull null
@@ -82,11 +93,19 @@ object RoutinePhrases {
             if (!r.enabled || !t.enabled || t.kind != TriggerKind.SPEECH || t.event != TriggerEvent.FIRE) return@mapNotNull null
             if (r.checks.isNotEmpty() || a.command !in ON_OFF) return@mapNotNull null
             if (a.value != null || a.color != null || a.levelName != null || a.unconfirmed || hasCode(r, a)) return@mapNotNull null
-            val names = names(t).filter { holders[normalize(it)] == 1 }.toSet()
+            val names = names(t).filter { holders[fold(it)] == 1 }.toSet()
             if (names.isEmpty()) return@mapNotNull null
-            LonePhrase(names, t.source, a.idx, a.isSceneOrGroup, a.command, r.serverId?.ifEmpty { null })
+            LonePhrase(
+                names, t.source, a.idx, a.isSceneOrGroup, a.command, a.name,
+                a.exact && a.command == RoutineCommand.FOLLOW_TRIGGER, r.activeServer,
+                r.serverId?.ifEmpty { null }, r.serverName?.ifEmpty { null },
+            )
         }
     }
+
+    /** Whether every part of [steps] that a routine's phrase stands for is still the same in [now]. */
+    fun stillLone(steps: List<VoiceMultiStep>, now: List<LonePhrase>): Boolean =
+        steps.all { it.routine == null || it.routine in now }
 
     /** "Save as phrase" as a routine: what the saved phrase [entry] would do, under the key [source]. */
     fun routine(entry: SpeechInfo, source: String, id: String): Routine {
@@ -103,7 +122,8 @@ object RoutinePhrases {
             listOf(
                 RoutineAction(
                     entry.switchIdx, entry.switchName.orEmpty(), entry.isSceneOrGroup, RoutineCommand.FOLLOW_TRIGGER,
-                    exact = true, id = "$id-a",
+                    // not exact: a renamed target is refused, and one protected since is not switched
+                    exact = false, id = "$id-a",
                 )
             ),
             id = id, activeServer = serverId == null && serverName == null,

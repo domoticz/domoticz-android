@@ -20,5 +20,10 @@ object TodaysStarts {
         override fun routines() = (RoutineStore.of(context).list() as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>()
             .map { it.routine }
+
+        override fun routinesReadable() = RoutineStore.of(context).list().let { list ->
+            list == RoutineList.Missing ||
+                (list is RoutineList.Ok && !list.newer && list.entries.all { it is RoutineEntry.Ready })
+        }
     }, RoutineStarters.OWN_STARTERS, SpeechMatcher("", "", UsefulBits.getDisplayLocale(context))::normalize)
 }
