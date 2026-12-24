@@ -80,11 +80,10 @@ public class NotificationUtil {
                 // The alarm does not wait for the device: the caller counts its hold from the return of this method.
                 // With a device idx the plain notification is replaced by an actionable one once its info is fetched.
                 final int notificationId = NOTIFICATION_ID;
-                final long ticket = TICKETS.take(notificationId);
-                String soundFailure = NotificationPolicy.present(notification.getIdx() > 0,
+                String soundFailure = TICKETS.present(notificationId, notification.getIdx() > 0,
                         () -> HandleAlarmSounds(context, loggedNotification, alarmNot),
-                        () -> showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId, ticket),
-                        () -> buildActionableNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId, ticket));
+                        poster -> showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId, poster),
+                        replacer -> buildActionableNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId, replacer));
                 if (soundFailure != null) Log.w("NOTIFY", "Alarm sound failed: " + soundFailure);
                 return soundsAlarm(prefUtil, loggedNotification, alarmNot);
             }
@@ -104,13 +103,12 @@ public class NotificationUtil {
     private static void showStandardNotification(Context context, NotificationInfo notification,
                                                 SharedPrefUtil prefUtil, String loggedNotification,
                                                 List<String> alarmNot, NotificationManager mNotificationManager,
-                                                int notificationId, long ticket) {
+                                                int notificationId, NotificationTickets.Poster poster) {
         NotificationCompat.Builder builder = createBaseNotificationBuilder(context, notification, prefUtil,
                                                                           loggedNotification, alarmNot, notificationId);
 
         if (mNotificationManager != null)
-            TICKETS.post(notificationId, ticket,
-                    () -> mNotificationManager.notify(notificationId, builder.build()));
+            poster.post(() -> mNotificationManager.notify(notificationId, builder.build()));
     }
 
     /**
@@ -119,7 +117,7 @@ public class NotificationUtil {
     private static void buildActionableNotification(Context context, NotificationInfo notification,
                                                    SharedPrefUtil prefUtil, String loggedNotification,
                                                    List<String> alarmNot, NotificationManager mNotificationManager,
-                                                   int notificationId, long ticket) {
+                                                   int notificationId, NotificationTickets.Replacer replacer) {
         Log.d("NotificationUtil", "Building actionable notification for device idx: " + notification.getIdx());
 
         // Fetch device info first, then build notification with action buttons
@@ -154,7 +152,7 @@ public class NotificationUtil {
                 builder.setOnlyAlertOnce(true);
                 builder.setSilent(true);
                 if (mNotificationManager != null)
-                    TICKETS.replace(notificationId, ticket, shownIds(mNotificationManager),
+                    replacer.replace(shownIds(mNotificationManager),
                             () -> mNotificationManager.notify(notificationId, builder.build()));
             }
 

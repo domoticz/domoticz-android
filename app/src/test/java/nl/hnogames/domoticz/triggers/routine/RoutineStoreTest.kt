@@ -603,6 +603,22 @@ class RoutineStoreTest {
         assertFalse(imported(confirmed.copy(serverId = "other"), confirmed))
     }
 
+    @Test fun aClaimFreeImportNeverWritesClaims() {
+        val mine = RoutineFixtures.file(RoutineFixtures.json(RoutineFixtures.routine("r1", "tag-a")))
+        val file = mapOf(
+            "routines" to RoutineFixtures.file(RoutineFixtures.json(RoutineFixtures.routine("r2", "tag-b"))),
+            "routine_claims" to "broken{",
+        )
+        val claims = """{"version":99}"""
+        val values = RoutineStore.importValues(file, mine, claims, claimFree = true)
+        assertTrue("routines" in values)
+        assertFalse(values.keys.any { it.startsWith(RoutineStore.CLAIMS_KEY) })
+        // claims only: nothing to write at all
+        assertTrue(
+            RoutineStore.importValues(mapOf("routine_claims" to "broken{"), mine, claims, claimFree = true).isEmpty(),
+        )
+    }
+
     @Test fun aNewVoiceStarterMayNotTakeTheAliasOfAnotherRoutine() {
         fun voice(id: String, phrase: String, alias: String) = RoutineFixtures.routine(id).copy(
             triggers = listOf(

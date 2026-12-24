@@ -64,6 +64,34 @@ class NotificationTickets {
     @Synchronized
     fun take(id: Int): Long = (++next).also { latest[id] = it }
 
+    /** Posts the plain notification of one [present]. */
+    fun interface Poster {
+        fun post(notify: Runnable)
+    }
+
+    /** Replaces it once the server has answered, see [replace]. */
+    fun interface Replacer {
+        fun replace(shown: IntArray?, notify: Runnable)
+    }
+
+    fun interface Plain {
+        fun show(poster: Poster)
+    }
+
+    fun interface WithDevice {
+        fun show(replacer: Replacer)
+    }
+
+    /** [NotificationPolicy.present] for a new notification under [id]; both ways of showing it share one ticket. */
+    fun present(id: Int, withDevice: Boolean, sound: Runnable, plain: Plain, device: WithDevice): String? {
+        val ticket = take(id)
+        return NotificationPolicy.present(
+            withDevice, sound,
+            { plain.show { notify -> post(id, ticket, notify) } },
+            { device.show { shown, notify -> replace(id, ticket, shown, notify) } },
+        )
+    }
+
     /** Runs [post] unless a newer notification took [id]. */
     @Synchronized
     fun post(id: Int, ticket: Long, post: Runnable) {

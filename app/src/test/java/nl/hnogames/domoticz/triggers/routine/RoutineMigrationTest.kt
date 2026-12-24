@@ -327,10 +327,12 @@ class RoutineMigrationTest {
         val free = done(input(lists, claims = claimsOf("else")))
         assertTrue(routines(free).single().enabled)
 
-        for (claims in listOf("broken{", null)) {
-            val unknown = done(input(lists, claims = claims, routines = RoutineFixtures.file(RoutineFixtures.json(
-                RoutineFixtures.routine("r9", "else")))))
-            val r = of(unknown, TriggerKind.NFC, 0)
+        val whole = RoutineFixtures.json(RoutineFixtures.routine("r9", "else"))
+        // claims that cannot be read; none at all next to an entry that may name more than can be read
+        for ((claims, stored) in listOf("broken{" to whole.toString(), null to """{"id":"r9"}""")) {
+            val unknown = done(input(lists, claims = claims, routines = RoutineFixtures.file(stored)))
+            val r = (RoutineJson.read(unknown.values[RoutineStore.KEY]) as RoutineList.Ok).entries
+                .filterIsInstance<RoutineEntry.Ready>().map { it.routine }.single { it.id != "r9" }
             assertEquals(RoutineMigration.NOTE_UNKNOWN, r.note)
             assertFalse(r.enabled)
         }
@@ -372,6 +374,15 @@ class RoutineMigrationTest {
         val without = routines(missing).first { it.id == "r-1" }.triggers.single { it.kind == TriggerKind.WIFI }
         assertFalse(without.enabled)
         assertTrue(without.data!!.get("missing").asBoolean)
+    }
+
+    @Test
+    fun withNoListStored_startersOfStoredRoutinesStayAsTheyAre() {
+        val mine = RoutineFixtures.routine("r1", "tag")
+        val result = done(
+            input(emptyMap(), claims = """{"version":1,"claims":[{"kind":"NFC","source":"tag"}]}""", routines = RoutineFixtures.file(RoutineFixtures.json(mine))),
+        )
+        assertTrue(routines(result).single().triggers.single().enabled)
     }
 
     @Test

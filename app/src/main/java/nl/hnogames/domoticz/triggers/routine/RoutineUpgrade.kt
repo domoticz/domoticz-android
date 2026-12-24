@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.triggers.routine
 
 import android.content.Context
+import android.util.Log
 import androidx.preference.PreferenceManager
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerJson
@@ -48,6 +49,8 @@ internal class RoutineUpgrade(
     /** The stored last runs of the list entries. */
     private val oldRuns: () -> Map<String, String>,
     private val runLog: RoutineRunLog,
+    /** Takes no more than what kind of failure it was: the values hold codes, tag ids and network names. */
+    private val log: (String) -> Unit = {},
     /** How voice phrases are compared; only asked when there is something to convert. */
     private val normalize: () -> (String?) -> String,
 ) {
@@ -67,6 +70,7 @@ internal class RoutineUpgrade(
                 if (result is UpgradeResult.Nothing || result is UpgradeResult.Migrated) registerPlaces(register)
                 result
             } catch (e: Exception) {
+                log(e.javaClass.simpleName)
                 UpgradeResult.Failed
             } finally {
                 running = false
@@ -116,7 +120,10 @@ internal class RoutineUpgrade(
         values.putAll(RoutineRepairs.add(text(RoutineRepairs.KEY), result.repairs, RepairOrigin.MIGRATION))
         return if (commit(values, setOf(TriggerMigration.FLAG, MARKER), result.remove)) {
             UpgradeResult.Migrated(result.repairs.size)
-        } else UpgradeResult.Failed
+        } else {
+            log("commit")
+            UpgradeResult.Failed
+        }
     }
 
     private fun registerPlaces(register: () -> Boolean) {
@@ -159,21 +166,13 @@ internal class RoutineUpgrade(
         private fun create(app: Context): RoutineUpgrade {
             val prefs = PreferenceManager.getDefaultSharedPreferences(app)
             return RoutineUpgrade(
-                object : UpgradePrefs {
-                    override fun all(): Map<String, Any?> = prefs.all
-                    override fun commit(strings: Map<String, String>, flags: Set<String>, removals: Set<String>): Boolean {
-                        val editor = prefs.edit()
-                        for ((key, value) in strings) editor.putString(key, value)
-                        for (key in flags) editor.putBoolean(key, true)
-                        for (key in removals) editor.remove(key)
-                        return editor.commit()
-                    }
-                },
+                SharedRoutinePrefs(prefs),
                 oldRuns = {
                     app.getSharedPreferences(TriggerRunLog.FILE, Context.MODE_PRIVATE).all
                         .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
                 },
                 runLog = RoutineRunLog.of(app),
+                log = { Log.w("RoutineUpgrade", "Upgrade failed: $it") },
                 normalize = {
                     val language = prefs.getString("displayLanguage", null).orEmpty()
                     SpeechMatcher("", "", UsefulBits.getDisplayLocale(app, language))::normalize

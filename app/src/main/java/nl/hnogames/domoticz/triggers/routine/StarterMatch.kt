@@ -72,6 +72,14 @@ internal object StarterMatch {
         }?.name
     }
 
+    /** Whether a starter that is on of [routine] and one of [others] answer to the same phrase or alias. */
+    fun sharesPhrase(routine: Routine, others: List<Routine>, normalize: (String?) -> String): Boolean {
+        fun heard(r: Routine) = r.triggers.filter { it.kind == TriggerKind.SPEECH && it.enabled }
+            .flatMap { phrases(it, normalize) }
+        val mine = heard(routine).toSet()
+        return mine.isNotEmpty() && others.any { other -> heard(other).any { it in mine } }
+    }
+
     /** Whether one event of the phone can be meant by both. */
     fun collides(a: RoutineTrigger, b: RoutineTrigger, normalize: (String?) -> String): Boolean {
         if (a.kind != b.kind) return false

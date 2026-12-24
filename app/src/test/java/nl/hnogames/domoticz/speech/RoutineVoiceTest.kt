@@ -6,6 +6,13 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.AcceptedRun
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.FakeRoutinePrefs
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
+import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
+import java.util.Locale
 import nl.hnogames.domoticz.triggers.routine.QueuedRun
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RunDirection
@@ -69,6 +76,25 @@ class RoutineVoiceTest {
         // the same word waiting, or one already admitted: as before
         assertEquals(Status.REPEATED, RoutineVoice.atStart(100_000L, on, null, SpeechAction.ON, off.copy(spoken = SpeechAction.ON)))
         assertEquals(Status.REPEATED, RoutineVoice.atStart(100_000L, on, null, SpeechAction.ON, off.copy(eventTime = 97_000L)))
+    }
+
+    @Test fun severalRunOnlyWhileTheStoredRoutinesStillSayTheSame() {
+        val store = RoutineStore(FakeRoutinePrefs())
+        val routine = RoutineFixtures.routine("r1").copy(
+            triggers = listOf(RoutineTrigger(TriggerKind.SPEECH, "movie time", TriggerEvent.FIRE)),
+        )
+        store.save(routine)
+        val lone = RoutinePhrases.lone(store, Locale.ROOT).single()
+        val step = VoiceStep(VoiceKey(VoiceTargetKind.DEVICE, 5), "Lamp", VoiceAction.On)
+        val several = SpeechUiState.Several(
+            "movie time and", emptyList(), listOf(VoiceMultiStep(step, routine = lone)), 0, "s1", "Home",
+        )
+        assertEquals(SpeechEvent.RunSeveral, severalTapped(several, RoutinePhrases.lone(store, Locale.ROOT)))
+        store.setEnabled("r1", false)
+        assertEquals(
+            SpeechEvent.SeveralRefused("Lamp", VoiceSplitProblem.CHANGED),
+            severalTapped(several, RoutinePhrases.lone(store, Locale.ROOT)),
+        )
     }
 
     @Test

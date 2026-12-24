@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.triggers.routine.LonePhrase
 import nl.hnogames.domoticz.triggers.routine.RoutineChecks
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
 
 /** One send of a sentence with several commands; a member of a room part keeps the room, to be checked against it. */
 data class VoiceMultiStep(
@@ -18,6 +19,14 @@ data class VoiceMultiStep(
 data class VoicePartLine(val name: String, val action: VoiceAction, val room: Boolean = false, val count: Int = 0)
 
 /** Why a sentence with several commands is not run at all. */
+/**
+ * What a tap on [several] does: the sheet may have been open for long, and a routine can have changed since its parts
+ * were read. [now] are the routine phrases as they are now.
+ */
+internal fun severalTapped(several: SpeechUiState.Several, now: List<LonePhrase>): SpeechEvent =
+    if (RoutinePhrases.stillLone(several.steps, now)) SpeechEvent.RunSeveral
+    else SpeechEvent.SeveralRefused(several.steps.first { it.routine != null }.step.name, VoiceSplitProblem.CHANGED)
+
 enum class VoiceSplitProblem {
     UNCLEAR, QUESTION, EVERYTHING, PHRASE, LOCK, PROTECTED, CONFLICT, SCENE_OR_GROUP, TOO_MANY_PARTS, TOO_MANY, NUMBER,
 

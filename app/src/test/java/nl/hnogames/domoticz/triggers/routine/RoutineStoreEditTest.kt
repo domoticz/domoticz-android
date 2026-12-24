@@ -1,11 +1,14 @@
 package nl.hnogames.domoticz.triggers.routine
 
 import com.google.gson.JsonParser
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import com.google.gson.JsonObject
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.file
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.json
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -210,6 +213,60 @@ class RoutineStoreEditTest {
         store.save(routine.copy(actions = routine.actions.map { it.copy(allowGuarded = true) }))
         assertEquals(listOf(RoutineWrite.OK), store.confirmAndEnableAll(listOf(yes(stored(store).single()))))
         assertEquals(false, stored(store).single().actions.single().allowGuarded)
+    }
+
+    private fun voice(id: String, alias: String, enabled: Boolean = false, unconfirmed: Boolean = false) =
+        RoutineFixtures.routine(id).let { r ->
+            r.copy(
+                enabled = enabled,
+                triggers = listOf(
+                    RoutineTrigger(
+                        TriggerKind.SPEECH, "phrase $id", TriggerEvent.FIRE,
+                        data = JsonObject().apply { addProperty("alias", alias) },
+                    ),
+                ),
+                actions = r.actions.map { it.copy(id = "a-$id", unconfirmed = unconfirmed) },
+            )
+        }
+
+    @Test fun twoRoutinesThatAreOnDoNotShareAPhrase() {
+        val store = RoutineStore(FakeRoutinePrefs())
+        store.save(voice("1", "movie", enabled = true))
+        store.save(voice("2", "Movie"))
+        assertEquals(RoutineWrite.PHRASE_TAKEN, store.setEnabled("2", true))
+        assertEquals(listOf(true, false), stored(store).map { it.enabled })
+        // switching off, and on again while the other one is off
+        assertEquals(RoutineWrite.OK, store.setEnabled("1", false))
+        assertEquals(RoutineWrite.OK, store.setEnabled("2", true))
+        assertEquals(RoutineWrite.PHRASE_TAKEN, store.setEnabled("1", true))
+        // one that is on already is left alone
+        assertEquals(RoutineWrite.OK, store.setEnabled("2", true))
+    }
+
+    @Test fun confirmingDoesNotShareAPhrase() {
+        val store = RoutineStore(FakeRoutinePrefs())
+        store.save(voice("1", "movie", enabled = true))
+        store.save(voice("2", "movie", unconfirmed = true))
+        val two = stored(store).last()
+        assertEquals(RoutineWrite.PHRASE_TAKEN, store.confirmAndEnable("2", RoutineStore.baselineOf(two)))
+        assertEquals(listOf(RoutineWrite.PHRASE_TAKEN), store.confirmAndEnableAll(listOf(yes(two))))
+        assertFalse(stored(store).last().enabled)
+    }
+
+    @Test fun ofTwoConfirmedTogetherWithOnePhraseOnlyTheFirstGoesOn() {
+        val store = RoutineStore(FakeRoutinePrefs())
+        store.save(voice("1", "movie", unconfirmed = true))
+        store.save(voice("2", "movie", unconfirmed = true))
+        store.save(voice("3", "night", unconfirmed = true))
+        assertEquals(
+            listOf(RoutineWrite.OK, RoutineWrite.PHRASE_TAKEN, RoutineWrite.OK),
+            store.confirmAndEnableAll(stored(store).map { yes(it) }),
+        )
+        assertEquals(listOf(true, false, true), stored(store).map { it.enabled })
+    }
+
+    @Test fun aYesPrintsNothingOfTheRoutine() {
+        assertEquals("RoutineYes(guarded=1)", RoutineYes("1", "tag-secret", setOf("a-1")).toString())
     }
 
     @Test fun confirmAllReportsAFailedCommit() {

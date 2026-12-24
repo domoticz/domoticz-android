@@ -57,6 +57,7 @@ import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticz.triggers.routine.LostCodes;
 import nl.hnogames.domoticz.triggers.routine.RoutineRepairs;
 import nl.hnogames.domoticz.triggers.routine.RoutineStore;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
@@ -1381,7 +1382,7 @@ public class SharedPrefUtil {
             for (Map.Entry<String, String> entry : RoutineStore.importValues(entries,
                     prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null),
                     prefs.getString(RoutineStore.CODES_KEY, null), prefs.getString("remote_servers", null),
-                    prefs.getString("active_server", null), lost::add).entrySet())
+                    prefs.getString("active_server", null), RoutineStarters.OWN_STARTERS, lost::add).entrySet())
                 editor.putString(entry.getKey(), entry.getValue());
             res = editor.commit();
             if (res)

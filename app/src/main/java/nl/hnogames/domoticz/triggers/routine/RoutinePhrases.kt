@@ -103,6 +103,12 @@ object RoutinePhrases {
         }
     }
 
+    /** [lone] of the routines that [store] holds. */
+    fun lone(store: RoutineStore, locale: Locale): List<LonePhrase> = lone(
+        (store.list() as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Ready>().map { it.routine },
+        store::hasCode, locale,
+    )
+
     /** Whether every part of [steps] that a routine's phrase stands for is still the same in [now]. */
     fun stillLone(steps: List<VoiceMultiStep>, now: List<LonePhrase>): Boolean =
         steps.all { it.routine == null || it.routine in now }

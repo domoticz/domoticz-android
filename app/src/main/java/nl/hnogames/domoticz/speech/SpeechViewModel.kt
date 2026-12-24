@@ -131,7 +131,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** The routines whose phrase may be a part of a sentence with several commands. */
     private fun lonePhrases(): List<LonePhrase> = runCatching {
-        RoutinePhrases.lone(routines(), RoutineStore.of(app)::hasCode, UsefulBits.getDisplayLocale(app))
+        RoutinePhrases.lone(RoutineStore.of(app), UsefulBits.getDisplayLocale(app))
     }.getOrDefault(emptyList())
 
     private fun setState(s: SpeechUiState) {
@@ -548,14 +548,9 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val several = current as? SpeechUiState.Several ?: return
         bump()
         destroy()
-        // the sheet may have been open for long: a routine can have changed since its parts were read
-        if (!RoutinePhrases.stillLone(several.steps, lonePhrases())) {
-            val part = several.steps.first { it.routine != null }.step.name
-            post(SpeechEvent.SeveralRefused(part, VoiceSplitProblem.CHANGED))
-            return
-        }
-        post(SpeechEvent.RunSeveral)
-        startSteps(several.steps, several.skipped, several.serverId, several.serverName)
+        val event = severalTapped(several, lonePhrases())
+        post(event)
+        if (event == SpeechEvent.RunSeveral) startSteps(several.steps, several.skipped, several.serverId, several.serverName)
     }
 
     private fun roomSteps(plan: VoiceRoomPlan.Ready) = plan.steps.map { VoiceMultiStep(it, plan.room.idx, plan.scope) }

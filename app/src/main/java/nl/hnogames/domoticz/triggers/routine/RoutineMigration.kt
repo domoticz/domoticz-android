@@ -162,7 +162,9 @@ internal object RoutineMigration {
     fun migrate(input: MigrationInput): MigrationResult {
         if (input.lists.isEmpty() && input.claims == null) return MigrationResult.Wait(MigrationWait.NOTHING_TO_MIGRATE)
         val stored = RoutineJson.read(input.routines)
-        val claims = RoutineClaims.read(input.claims)
+        // a claim-free store never writes the claims: nothing is unknown when the routines name all their sources
+        val namesAll = input.claims == null && (stored as? RoutineList.Ok)?.entries?.all { it.sourcesComplete } == true
+        val claims = if (namesAll) StoredClaims.Ok(emptyMap(), JsonObject()) else RoutineClaims.read(input.claims)
         if (stored is RoutineList.Unreadable) {
             return MigrationResult.Wait(if (stored.newer) MigrationWait.NEWER else MigrationWait.ROUTINES_UNREADABLE)
         }
@@ -254,7 +256,7 @@ internal object RoutineMigration {
         input.codes?.let { backUp(values, input, RoutineStore.CODES_KEY, it) }
 
         val kept = existing.map { entry ->
-            if (entry is RoutineEntry.Ready) RoutineEntry.Ready(describe(entry.routine, entries)) else entry
+            if (entry is RoutineEntry.Ready) RoutineEntry.Ready(describe(entry.routine, entries, input.lists.isNotEmpty())) else entry
         }
         val all = kept + added.map { RoutineEntry.Ready(it) }
         if (all.isNotEmpty()) {
@@ -641,9 +643,9 @@ internal object RoutineMigration {
 
     /**
      * The starters of a stored routine with what only the lists know: name, data and whether the entry is on. A starter
-     * without an entry is switched off.
+     * without an entry is switched off, unless no list is stored at all: then the lists say nothing about it.
      */
-    private fun describe(routine: Routine, entries: Map<TriggerKind, List<Entry>>): Routine = routine.copy(
+    private fun describe(routine: Routine, entries: Map<TriggerKind, List<Entry>>, anyList: Boolean): Routine = routine.copy(
         triggers = routine.triggers.map { t ->
             if (t.data != null || t.name != null) return@map t
             val list = entries.getValue(t.kind).filter { it.source == t.source }
@@ -651,6 +653,7 @@ internal object RoutineMigration {
                 ?: list.firstOrNull { it.lost != NOTE_DUPLICATE }
                 ?: list.lastOrNull()
             if (winner == null) {
+                if (!anyList) return@map t
                 return@map t.copy(enabled = false, data = JsonObject().apply { addProperty("missing", true) })
             }
             // the system keeps the last place registered under an id

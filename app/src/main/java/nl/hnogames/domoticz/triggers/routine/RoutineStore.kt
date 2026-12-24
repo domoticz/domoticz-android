@@ -37,6 +37,9 @@ enum class RoutineWrite {
     /** Switching the routine on needs a confirmation that was not given; nothing was written. */
     UNCONFIRMED,
 
+    /** A routine that is on already answers to one of its voice phrases; nothing was written. */
+    PHRASE_TAKEN,
+
     COMMIT_FAILED,
 }
 
@@ -72,7 +75,10 @@ data class RoutineYes(
     val shown: String,
     /** The ids of the actions that the question showed as guarded. */
     val guarded: Set<String> = emptySet(),
-)
+) {
+    // [shown] holds tag ids, network names and addresses
+    override fun toString() = "RoutineYes(guarded=${guarded.size})"
+}
 
 /** The routines and claims as read at one moment, to answer many questions without reading again. */
 class RoutineSnapshot internal constructor(val list: RoutineList, private val claims: StoredClaims) {
@@ -283,16 +289,20 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             RoutineWrite.BLOCKED -> RoutineSave.Unreadable
             RoutineWrite.NEWER_VERSION -> RoutineSave.Newer
             RoutineWrite.UNCONFIRMED -> RoutineSave.Invalid
+            RoutineWrite.PHRASE_TAKEN -> RoutineSave.SourceUsed
             RoutineWrite.COMMIT_FAILED -> RoutineSave.CommitFailed
         }
     }
 
     /** Turns the stored routine [id] on or off and leaves the rest of it as stored. */
-    fun setEnabled(id: String, enabled: Boolean): RoutineWrite = change { entries ->
+    fun setEnabled(
+        id: String, enabled: Boolean, normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
+    ): RoutineWrite = change { entries ->
         val at = entries.indexOfFirst { idOf(it) == id }
         if (at < 0) return@change RoutineWrite.INVALID
         val entry = entries[at] as? RoutineEntry.Ready ?: return@change RoutineWrite.BLOCKED
         if (enabled && entry.routine.actions.any { it.unconfirmed }) return@change RoutineWrite.UNCONFIRMED
+        if (enabled && phraseTaken(entry.routine, entries, normalize)) return@change RoutineWrite.PHRASE_TAKEN
         val note = entry.routine.note.takeUnless { enabled && RoutineNotes.lookOnly(it) }
         entries[at] = RoutineEntry.Ready(entry.routine.copy(enabled = enabled, note = note))
         RoutineWrite.OK
@@ -302,11 +312,14 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
      * The yes to the confirmation for an unconfirmed routine: its actions are allowed as shown, and it is switched on.
      * [shown] is the [baselineOf] the question was about; a routine that differs by now is not touched.
      */
-    fun confirmAndEnable(id: String, shown: String): RoutineWrite = change { entries ->
+    fun confirmAndEnable(
+        id: String, shown: String, normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
+    ): RoutineWrite = change { entries ->
         val at = entries.indexOfFirst { idOf(it) == id }
         if (at < 0) return@change RoutineWrite.INVALID
         val routine = (entries[at] as? RoutineEntry.Ready)?.routine ?: return@change RoutineWrite.BLOCKED
         if (baselineOf(routine) != shown) return@change RoutineWrite.INVALID
+        if (phraseTaken(routine, entries, normalize)) return@change RoutineWrite.PHRASE_TAKEN
         entries[at] = RoutineEntry.Ready(confirmed(routine) { true })
         RoutineWrite.OK
     }
@@ -316,7 +329,9 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
      * routine differs from what was shown is refused and the others go on. Only an action listed as guarded is allowed
      * to do more than the guard lets through.
      */
-    fun confirmAndEnableAll(items: List<RoutineYes>): List<RoutineWrite> = synchronized(lock) {
+    fun confirmAndEnableAll(
+        items: List<RoutineYes>, normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
+    ): List<RoutineWrite> = synchronized(lock) {
         val outcomes = MutableList(items.size) { RoutineWrite.OK }
         var edited = false
         val written = change { entries ->
@@ -328,6 +343,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                     at < 0 -> outcomes[i] = RoutineWrite.INVALID
                     routine == null -> outcomes[i] = RoutineWrite.BLOCKED
                     baselineOf(routine) != item.shown -> outcomes[i] = RoutineWrite.INVALID
+                    // [entries] holds the ones already switched on by this call
+                    phraseTaken(routine, entries, normalize) -> outcomes[i] = RoutineWrite.PHRASE_TAKEN
                     else -> entries[at] = RoutineEntry.Ready(confirmed(routine) { it.id != null && it.id in item.guarded })
                 }
             }
@@ -338,6 +355,14 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             outcomes.replaceAll { if (it == RoutineWrite.OK) written else it }
         }
         outcomes
+    }
+
+    /** Whether switching [routine] on would give two routines that are on the same phrase or alias. */
+    private fun phraseTaken(routine: Routine, entries: List<RoutineEntry>, normalize: (String?) -> String): Boolean {
+        if (routine.enabled) return false
+        val others = entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+            .filter { it.id != routine.id && it.enabled }
+        return StarterMatch.sharesPhrase(routine, others, normalize)
     }
 
     /** [routine] switched on with its unconfirmed actions confirmed; [guarded] says which of them may be allowed. */
@@ -604,6 +629,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
          *
          * [currentServers] and [currentActive] are the stored server settings. A code of this device is only kept when
          * its server has the same address after the import, and a routine with a guarded action only stays on then.
+         * With [claimFree] the claims of neither side are read, and none are written.
+         *
          * [loss] is told why codes were removed or routines switched off; such a routine is off with its guarded actions
          * unconfirmed. Codes of a newer version cannot be checked, so a changed server list moves them to a backup.
          */
@@ -611,8 +638,10 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         @JvmOverloads
         fun importValues(
             imported: Map<String, *>, current: String?, currentClaims: String?, currentCodes: String? = null,
-            currentServers: String? = null, currentActive: String? = null, loss: CodeLoss = CodeLoss {},
+            currentServers: String? = null, currentActive: String? = null, claimFree: Boolean = false,
+            loss: CodeLoss = CodeLoss {},
         ): Map<String, String> {
+            val claimsNow = currentClaims.takeUnless { claimFree }
             val before = RoutineServerAddresses.read(currentServers, currentActive)
             val after = RoutineServerAddresses.read(
                 imported[SERVERS_KEY] as? String ?: currentServers, imported[ACTIVE_KEY] as? String ?: currentActive,
@@ -627,14 +656,14 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             // ids of the routines that lost a code, which tells the user about them already
             val lostCode = HashSet<String>()
             val values = LinkedHashMap(
-                routineValues(imported, current, currentClaims, codes, stays) { ids, fits ->
+                routineValues(imported, current, claimsNow, claimFree, codes, stays) { ids, fits ->
                     lostCode.addAll(ids)
                     tell(if (fits) why else LostCodes.NOT_FITTING)
                 },
             )
             // the current routines stay, but the server settings may not
             if (KEY !in values) {
-                dropMovedCodes(values, current, currentClaims, codes, stays) { ids ->
+                dropMovedCodes(values, current, claimsNow, codes, stays) { ids ->
                     lostCode.addAll(ids)
                     tell(why)
                 }
@@ -647,7 +676,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             val settingsSame = !listChanges && (imported[ACTIVE_KEY] as? String)?.let { it != currentActive } != true
             if (!settingsSame) {
                 val list = RoutineJson.read(values[KEY] ?: current) as? RoutineList.Ok
-                if (list != null && !isNewer(list, RoutineClaims.read(currentClaims))) {
+                if (list != null && !isNewer(list, RoutineClaims.read(claimsNow))) {
                     val left = offMovedGuarded(list.entries) { id, name ->
                         before != null && after != null && before.same(id, name, after)
                     }
@@ -687,11 +716,11 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             } == true
 
         private fun routineValues(
-            imported: Map<String, *>, current: String?, currentClaims: String?, currentCodes: String?,
+            imported: Map<String, *>, current: String?, currentClaims: String?, claimFree: Boolean, currentCodes: String?,
             stays: (RoutineCode) -> Boolean, lost: (Set<String>, Boolean) -> Unit,
         ): Map<String, String> {
             val routines = imported[KEY] as? String
-            val theirs = RoutineClaims.read(imported[CLAIMS_KEY] as? String)
+            val theirs = RoutineClaims.read((imported[CLAIMS_KEY] as? String).takeUnless { claimFree })
             val saysNothing = theirs == StoredClaims.Missing ||
                 (theirs is StoredClaims.Ok && theirs.claims.isEmpty() && !theirs.incomplete)
             if (routines == null && saysNothing) return emptyMap()
@@ -725,7 +754,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                 values[KEY] = if (kept == file.entries) routines else RoutineJson.write(kept, file.extra)
                 result = file.copy(entries = kept)
             }
-            values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, result, theirs, replaces, replacedKinds)
+            if (!claimFree) values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, result, theirs, replaces, replacedKinds)
             return values
         }
 
@@ -937,15 +966,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         @JvmStatic
         fun of(context: Context): RoutineStore {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
-            return RoutineStore(object : RoutinePrefs {
-                override fun getString(key: String): String? = prefs.getString(key, null)
-                override fun commit(values: Map<String, String>, removals: Set<String>): Boolean {
-                    val editor = prefs.edit()
-                    for (key in removals) editor.remove(key)
-                    for ((key, value) in values) editor.putString(key, value)
-                    return editor.commit()
-                }
-            })
+            return RoutineStore(SharedRoutinePrefs(prefs))
         }
     }
 }

@@ -107,6 +107,17 @@ class NotificationPolicyTest {
         assertEquals(listOf("first", "second", "second answer", "other answer"), posted)
     }
 
+    @Test fun bothWaysOfShowingOneNotificationShareItsTicket() {
+        val tickets = NotificationTickets()
+        val posted = ArrayList<String>()
+        var late: NotificationTickets.Replacer? = null
+        tickets.present(7, true, {}, { it.post { posted.add("plain") } }) { late = it }
+        late!!.replace(intArrayOf(7)) { posted.add("device") }
+        tickets.present(7, false, {}, { it.post { posted.add("newer") } }) { error("no device asked for") }
+        late!!.replace(intArrayOf(7)) { posted.add("old answer") }
+        assertEquals(listOf("plain", "device", "newer"), posted)
+    }
+
     private companion object {
         const val APP = "Domoticz"
     }

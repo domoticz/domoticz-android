@@ -484,6 +484,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         when (routines.setEnabled(routine.id, on)) {
             RoutineWrite.OK -> Unit
             RoutineWrite.UNCONFIRMED -> confirmRoutine(routine)
+            RoutineWrite.PHRASE_TAKEN -> message(getString(R.string.routine_phrase_taken), null, null)
             else -> message(getString(R.string.routine_not_saved), null, null)
         }
         reload()
@@ -534,7 +535,11 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             ACTION_DELETE_ROUTINE -> deleteRoutine(payload)
             ACTION_ENABLE_ROUTINE -> {
                 val result = routines.confirmAndEnable(payload.substringBefore('\n'), payload.substringAfter('\n'))
-                if (result != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+                if (result != RoutineWrite.OK) {
+                    val why = if (result == RoutineWrite.PHRASE_TAKEN) R.string.routine_phrase_taken
+                    else R.string.routine_not_saved
+                    message(getString(why), null, null)
+                }
                 reload()
             }
             // after the list has closed, so the confirmation can use the same dialog tag

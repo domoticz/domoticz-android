@@ -9,27 +9,36 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class RoutineUpgradeTest {
     private class Prefs : UpgradePrefs {
+        /** What the process reads. As with SharedPreferences, a failed commit changes it too. */
         val map = HashMap<String, Any>()
+
+        /** What a later process reads; only a commit that worked gets there. */
+        var disk: Map<String, Any>? = null
         val commits = AtomicInteger()
         var fail = false
 
-        @Synchronized
-        override fun all(): Map<String, Any?> = HashMap(map)
+        /** Runs inside a commit, before it changes anything. */
+        var during: () -> Unit = {}
 
-        @Synchronized
+        override fun all(): Map<String, Any?> = synchronized(this) { HashMap(map) }
+
         override fun commit(strings: Map<String, String>, flags: Set<String>, removals: Set<String>): Boolean {
             commits.incrementAndGet()
-            // the file on disk, which a failed commit leaves alone
-            if (fail) return false
-            map.keys.removeAll(removals)
-            map.putAll(strings)
-            flags.forEach { map[it] = true }
-            return true
+            during()
+            synchronized(this) {
+                map.keys.removeAll(removals)
+                map.putAll(strings)
+                flags.forEach { map[it] = true }
+                if (!fail) disk = HashMap(map)
+                return !fail
+            }
         }
     }
 
@@ -108,15 +117,81 @@ class RoutineUpgradeTest {
         val before = HashMap(prefs.map)
         prefs.fail = true
         assertEquals(UpgradeResult.Failed, run())
-        assertEquals(before, prefs.map)
+        assertNull(prefs.disk)
         assertEquals(2, prefs.commits.get())
-        prefs.fail = false
-        run()
         val ids = routines().map { it.id }
+        // the next process reads the file, which is as it was
+        prefs.fail = false
         prefs.map.clear()
         prefs.map.putAll(before)
         run()
         assertEquals(ids, routines().map { it.id })
+    }
+
+    @Test fun afterAFailedCommitTheSameProcessRegistersAndWrites() {
+        everyList()
+        val upgrade = upgrade()
+        prefs.fail = true
+        assertEquals(UpgradeResult.Failed, upgrade.ensure { error("nothing is stored yet") })
+        prefs.fail = false
+        var registered = 0
+        assertEquals(UpgradeResult.Nothing, upgrade.ensure { registered++; true })
+        assertEquals(1, registered)
+        assertFalse(RoutineUpgrade.MARKER in prefs.disk!!)
+        assertTrue(RoutineStore.KEY in prefs.disk!!)
+        assertFalse(TriggerKind.values().any { it.prefKey in prefs.disk!! })
+    }
+
+    @Test fun anExceptionIsFailed_andOnlyItsClassIsLogged() {
+        nfc(entry(password = "1234"))
+        val logged = ArrayList<String>()
+        val upgrade = RoutineUpgrade(prefs, { error("tag 1234") }, RoutineRunLog(runs), logged::add) { { it.orEmpty() } }
+        assertEquals(UpgradeResult.Failed, upgrade.ensure { true })
+        assertEquals(listOf("IllegalStateException"), logged)
+    }
+
+    private fun stored(vararg routines: Routine) {
+        prefs.map[RoutineStore.KEY] = RoutineFixtures.file(*routines.map { RoutineFixtures.json(it) }.toTypedArray())
+    }
+
+    private fun lock() = nfc(entry(password = "1234"))
+
+    @Test fun withoutClaimsKeyATriggerBesideStoredRoutinesStaysOn() {
+        lock()
+        stored(RoutineFixtures.routine("r1", "elsewhere"))
+        assertTrue(run() is UpgradeResult.Migrated)
+        val converted = routines().single { it.id != "r1" }
+        assertTrue(converted.enabled)
+        assertNull(converted.note)
+        assertTrue(routines().single { it.id == "r1" }.enabled)
+    }
+
+    @Test fun withoutClaimsKeyAndAnEmptyRoutineListTheTriggerStaysOn() {
+        lock()
+        stored()
+        run()
+        assertTrue(routines().single().enabled)
+    }
+
+    /** The claims got lost; the routine that names the source still keeps the old action from running next to it. */
+    @Test fun withoutClaimsKeyNothingRunsNextToTheRoutineThatNamesTheSource() {
+        lock()
+        stored(RoutineFixtures.routine("r1", "tag"))
+        run()
+        val (mine, old) = routines().partition { it.id == "r1" }
+        assertTrue(mine.single().enabled)
+        assertFalse(old.single().enabled)
+        assertEquals("replaced_by:r1", old.single().note)
+    }
+
+    @Test fun withoutClaimsKeyAnActionTheRoutineHasIsNotConvertedTwice() {
+        nfc(entry())
+        stored(
+            RoutineFixtures.routine("r1", "tag")
+                .copy(actions = listOf(RoutineAction(4, "Door", false, RoutineCommand.FOLLOW_TRIGGER))),
+        )
+        run()
+        assertEquals("r1", routines().single().id)
     }
 
     @Test fun crashAfterCommitOnlyRegisters() {
@@ -141,7 +216,21 @@ class RoutineUpgradeTest {
     @Test fun twoThreadsOneCommit() {
         everyList()
         val upgrade = upgrade()
-        List(2) { thread { upgrade.ensure { false } } }.forEach { it.join() }
+        val inCommit = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        prefs.during = {
+            inCommit.countDown()
+            release.await(10, TimeUnit.SECONDS)
+        }
+        val first = thread { upgrade.ensure { false } }
+        assertTrue(inCommit.await(10, TimeUnit.SECONDS))
+        val second = thread { upgrade.ensure { false } }
+        second.join(500)
+        // it waits for the lock, and does not go past a conversion that is not stored yet
+        assertTrue(second.isAlive)
+        release.countDown()
+        first.join()
+        second.join()
         assertEquals(1, prefs.commits.get())
     }
 
