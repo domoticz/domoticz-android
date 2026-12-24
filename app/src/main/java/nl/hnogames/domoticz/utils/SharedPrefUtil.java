@@ -61,6 +61,7 @@ import nl.hnogames.domoticz.triggers.TriggerStamp;
 import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticz.triggers.routine.ImportOutcome;
 import nl.hnogames.domoticz.triggers.routine.ImportRefusal;
+import nl.hnogames.domoticz.triggers.routine.ImportWayOut;
 import nl.hnogames.domoticz.triggers.routine.LostCodes;
 import nl.hnogames.domoticz.triggers.routine.RoutineImport;
 import nl.hnogames.domoticz.triggers.routine.RoutineRepairs;
@@ -78,6 +79,8 @@ public class SharedPrefUtil {
     private final EnumSet<LostCodes> lostCodes = EnumSet.noneOf(LostCodes.class);
     private int importWaiting;
     private ImportRefusal importRefusal;
+    private int importRefusalText;
+    private ImportWayOut importWayOut = ImportWayOut.NONE;
     private static final String PREF_ADS_COUNTER = "adsCounter";
 
     private static final int NR_OF_HISTORY = 100;
@@ -1314,16 +1317,12 @@ public class SharedPrefUtil {
 
     /** Why the last import wrote nothing; null when there is no more to say than that it failed. */
     public String getImportRefusal() {
-        if (importRefusal == null)
-            return null;
-        switch (importRefusal) {
-            case NOT_CONVERTED:
-                return mContext.getString(R.string.routine_import_refused_waiting);
-            case NEWER:
-                return mContext.getString(R.string.routine_import_refused_newer);
-            default:
-                return mContext.getString(R.string.routine_import_refused_unreadable);
-        }
+        return importRefusal == null ? null : mContext.getString(importRefusalText);
+    }
+
+    /** Where the refusal of the last import can be solved. */
+    public ImportWayOut getImportWayOut() {
+        return importWayOut;
     }
 
     private Function1<String, String> voiceNormalizer() {
@@ -1378,6 +1377,7 @@ public class SharedPrefUtil {
         lostCodes.clear();
         importWaiting = 0;
         importRefusal = null;
+        importWayOut = ImportWayOut.NONE;
         ImportOutcome outcome = new ImportOutcome();
         //noinspection TryWithIdenticalCatches
         try (InputStream inputStream = mContext.getContentResolver().openInputStream(src)) {
@@ -1392,6 +1392,8 @@ public class SharedPrefUtil {
                 importWaiting = outcome.getWaiting();
             } else {
                 importRefusal = outcome.getRefusal();
+                importRefusalText = outcome.getRefusalText();
+                importWayOut = outcome.getWayOut();
             }
         } catch (FileNotFoundException e) {
             e.printStackTrace();

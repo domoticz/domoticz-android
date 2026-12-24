@@ -171,11 +171,11 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         return true
     }
 
-    /** [tell]s the user that the conversion waits for [reason], once per reason. */
-    fun takeWaitingNotice(reason: String, tell: () -> Unit) {
+    /** [tell]s the user that the conversion waits for [reason], once per reason; false: it could not be shown. */
+    fun takeWaitingNotice(reason: String, tell: () -> Boolean) {
         try {
             if (store.get(WAITING_NOTICE) == reason) return
-            tell()
+            if (!tell()) return
         } catch (e: Exception) {
             return
         }

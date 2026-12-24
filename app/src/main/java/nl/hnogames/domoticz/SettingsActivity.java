@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.preference.PreferenceFragment;
 import nl.hnogames.domoticz.ui.ScoopSettingsActivity;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import kotlin.Unit;
+import nl.hnogames.domoticz.triggers.routine.ImportWayOut;
 import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewActivity;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -22,6 +23,7 @@ import nl.hnogames.domoticz.utils.UsefulBits;
 
 public class SettingsActivity extends AppCompatAssistActivity {
     private static final String ACTION_REVIEW = "review_imported";
+    private static final String ACTION_WAY_OUT = "import_way_out";
     private final int THEME_CHANGED = 555;
     private final int EXPORT_SETTINGS = 666;
     private final int IMPORT_SETTINGS = 777;
@@ -73,6 +75,8 @@ public class SettingsActivity extends AppCompatAssistActivity {
         RoutineConfirmDialog.listen(getSupportFragmentManager(), this, (action, payload) -> {
             if (ACTION_REVIEW.equals(action))
                 startActivity(RoutineReviewActivity.intent(this));
+            else if (ACTION_WAY_OUT.equals(action))
+                startActivity(ImportWayOut.valueOf(payload).intent(this));
             return Unit.INSTANCE;
         });
     }
@@ -149,6 +153,10 @@ public class SettingsActivity extends AppCompatAssistActivity {
                         if (!imported.loadSharedPreferencesFromFile(data.getData())) {
                             if (imported.getImportRefusal() == null)
                                 fragment.showSnackbar(getString(R.string.settings_import_failed));
+                            else if (imported.getImportWayOut() != ImportWayOut.NONE)
+                                RoutineConfirmDialog.show(getSupportFragmentManager(), ACTION_WAY_OUT,
+                                        imported.getImportWayOut().name(), getString(R.string.settings_import_failed),
+                                        imported.getImportRefusal(), getString(imported.getImportWayOut().getLabel()));
                             else
                                 RoutineConfirmDialog.notice(getSupportFragmentManager(),
                                         getString(R.string.settings_import_failed), imported.getImportRefusal());

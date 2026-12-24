@@ -1,6 +1,11 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ServerListSettingsActivity
+import nl.hnogames.domoticz.ui.triggers.TriggersActivity
 import nl.hnogames.domoticz.triggers.TriggerJson
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerMigration
@@ -15,8 +20,58 @@ enum class ImportRefusal {
     /** The device or the file has routines or codes of a newer version. */
     NEWER,
 
-    /** The routines of the device or the file cannot be read. */
+    /** The routines or codes of the file cannot be read. */
     UNREADABLE,
+
+    /** The routines of this device cannot be read; the hub can remove them. */
+    DEVICE_UNREADABLE,
+}
+
+/** Where a refused import can be solved. */
+enum class ImportWayOut {
+    NONE,
+
+    /** A server has to be added or repaired. */
+    SERVERS,
+
+    /** The trigger hub tells what is wrong. */
+    TRIGGERS;
+
+    /** What the button that leads there says; 0 without one. */
+    val label: Int
+        get() = when (this) {
+            NONE -> 0
+            SERVERS -> R.string.routine_import_add_server
+            TRIGGERS -> R.string.routine_import_open_triggers
+        }
+
+    fun intent(context: Context): Intent? = when (this) {
+        NONE -> null
+        SERVERS -> Intent(context, ServerListSettingsActivity::class.java)
+        TRIGGERS -> Intent(context, TriggersActivity::class.java)
+    }
+}
+
+/** What is told about a refused import. */
+internal data class RefusalHelp(val text: Int, val way: ImportWayOut = ImportWayOut.NONE) {
+    companion object {
+        /** [upgrade] is what the conversion of the trigger lists came to. */
+        fun of(reason: ImportRefusal, upgrade: UpgradeResult?): RefusalHelp = when (reason) {
+            ImportRefusal.NOT_CONVERTED -> when ((upgrade as? UpgradeResult.Waiting)?.reason) {
+                UpgradeWait.NO_SERVER -> RefusalHelp(R.string.routine_import_refused_no_server, ImportWayOut.SERVERS)
+                UpgradeWait.SERVERS_UNREADABLE ->
+                    RefusalHelp(R.string.routine_import_refused_servers, ImportWayOut.SERVERS)
+                UpgradeWait.ROUTINES_UNREADABLE ->
+                    RefusalHelp(R.string.routine_import_refused_damaged, ImportWayOut.TRIGGERS)
+                UpgradeWait.NEWER -> RefusalHelp(R.string.routine_import_refused_newer)
+                null -> RefusalHelp(R.string.routine_import_refused_waiting, ImportWayOut.TRIGGERS)
+            }
+            ImportRefusal.NEWER -> RefusalHelp(R.string.routine_import_refused_newer)
+            ImportRefusal.UNREADABLE -> RefusalHelp(R.string.routine_import_refused_unreadable)
+            ImportRefusal.DEVICE_UNREADABLE ->
+                RefusalHelp(R.string.routine_import_refused_damaged, ImportWayOut.TRIGGERS)
+        }
+    }
 }
 
 internal sealed class ImportPlan {
@@ -38,6 +93,12 @@ class ImportOutcome {
     var waiting = 0
         internal set
     var refusal: ImportRefusal? = null
+        internal set
+
+    /** The text that tells a [refusal]; 0 without one. */
+    var refusalText = 0
+        internal set
+    var wayOut = ImportWayOut.NONE
         internal set
 }
 
@@ -80,6 +141,9 @@ object RoutineImport {
         when (val plan = plan(file, prefs.all, ownStarters, normalize)) {
             is ImportPlan.Refused -> {
                 outcome.refusal = plan.reason
+                val help = RefusalHelp.of(plan.reason, RoutineUpgrade.last)
+                outcome.refusalText = help.text
+                outcome.wayOut = help.way
                 false
             }
             is ImportPlan.Write -> {
@@ -125,6 +189,8 @@ object RoutineImport {
         val lists = LinkedHashMap<TriggerKind, String>()
         if (ownStarters) TriggerKind.values().forEach { kind -> (file[kind.prefKey] as? String)?.let { lists[kind] = it } }
 
+        if (ownStarters) stored(file, device, lists.isEmpty())?.let { return ImportPlan.Refused(it) }
+
         val lost = LinkedHashSet<LostCodes>()
         val (refused, routineValues) = if (lists.isEmpty()) null to replaced(file, device, ownStarters, lost)
         else merged(file, lists, device, normalize(), lost)
@@ -132,6 +198,28 @@ object RoutineImport {
         values.putAll(routineValues)
         return ImportPlan.Write(values, lost, if (ownStarters) waiting(device, routineValues) else 0)
     }
+
+    /**
+     * Why the routines or codes of the device, or of a file without trigger lists, do not allow an import: nothing of
+     * it is written then, so that no file is half taken over. A file with lists is judged while it is merged.
+     */
+    private fun stored(file: Map<String, Any?>, device: Map<String, Any?>, withoutLists: Boolean): ImportRefusal? {
+        val mine = RoutineJson.read(device[RoutineStore.KEY] as? String)
+        if (newer(mine) || RoutineCodes.isNewer(device[RoutineStore.CODES_KEY] as? String)) return ImportRefusal.NEWER
+        if (mine is RoutineList.Unreadable) return ImportRefusal.DEVICE_UNREADABLE
+        if (!withoutLists) return null
+
+        val routines = file[RoutineStore.KEY]
+        val codes = file[RoutineStore.CODES_KEY]
+        val theirs = RoutineJson.read(routines as? String)
+        if (newer(theirs) || RoutineCodes.isNewer(codes as? String)) return ImportRefusal.NEWER
+        val unreadable = theirs is RoutineList.Unreadable || routines != null && routines !is String ||
+            codes != null && (codes !is String || RoutineCodes.read(codes) == null)
+        return ImportRefusal.UNREADABLE.takeIf { unreadable }
+    }
+
+    private fun newer(list: RoutineList) =
+        (list as? RoutineList.Ok)?.newer == true || (list as? RoutineList.Unreadable)?.newer == true
 
     private fun replaced(
         file: Map<String, Any?>, device: Map<String, Any?>, ownStarters: Boolean, lost: MutableSet<LostCodes>,

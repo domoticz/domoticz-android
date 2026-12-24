@@ -56,6 +56,18 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
 
     internal fun selected(): List<ReviewItem> = RoutineReviewModel.selected(_items.value.orEmpty(), chosen)
 
+    /** What the question about several routines showed, id to baseline. */
+    private var asked: Map<String, String>
+        get() = handle.get<ArrayList<String>>(ASKED).orEmpty()
+            .associate { it.substringBefore('\n') to it.substringAfter('\n') }
+        set(value) {
+            handle[ASKED] = ArrayList(value.map { it.key + "\n" + it.value })
+        }
+
+    /** The chosen routines, which the question now shows. */
+    internal fun ask(): List<ReviewItem> =
+        selected().also { items -> asked = items.associate { it.routine.id to it.baseline } }
+
     /** Reads the routines again, and the devices that were not read yet; with [retry] the ones that failed, too. */
     fun load(retry: Boolean = false) {
         if (retry) reads.entries.removeAll { it.value == ReviewRead.UNREADABLE }
@@ -63,17 +75,29 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
         publish()
     }
 
-    /** One outcome per routine that was switched on or refused. */
-    internal fun confirmSelected(): List<RoutineWrite> {
-        val yes = RoutineReviewModel.yes(selected())
-        val result = effects.around { store.confirmAndEnableAll(yes) { repo.speechNormalize(it) } }
+    /**
+     * The yes to [ask]. One outcome per routine that was asked about; one that changed since is refused as
+     * [RoutineWrite.INVALID] and shown again.
+     */
+    internal fun confirmAsked(): List<RoutineWrite> {
+        publish()
+        val shown = asked
+        val still = RoutineReviewModel.selected(_items.value.orEmpty(), shown)
+        val result = effects.around {
+            store.confirmAndEnableAll(RoutineReviewModel.yes(still)) { repo.speechNormalize(it) }
+        }
+        asked = emptyMap()
         chosen = emptyMap()
         publish()
-        return result
+        return result + List(shown.size - still.size) { RoutineWrite.INVALID }
     }
 
     internal fun confirm(id: String, shown: String): RoutineWrite {
-        val result = effects.around { store.confirmAndEnable(id, shown) { repo.speechNormalize(it) } }
+        publish()
+        val item = RoutineReviewModel.single(_items.value.orEmpty(), id, shown) ?: return RoutineWrite.INVALID
+        val result = effects.around {
+            store.confirmAndEnable(id, shown, { it in item.guardedActions }) { repo.speechNormalize(it) }
+        }
         publish()
         return result
     }
@@ -112,5 +136,6 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
 
     private companion object {
         const val CHOSEN = "review_chosen"
+        const val ASKED = "review_asked"
     }
 }

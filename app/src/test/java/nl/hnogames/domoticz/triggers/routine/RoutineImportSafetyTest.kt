@@ -493,7 +493,7 @@ class RoutineImportSafetyTest {
         // what cannot be compared may be anything
         for (device in listOf(unreadable(null), unreadable("""{"kind":"SOLAR","source":"x"}"""))) {
             assertFalse(added(device).enabled)
-            assertEquals(RoutineMigration.NOTE_IMPORTED, added(device).note)
+            assertEquals(RoutineMigration.NOTE_UNKNOWN, added(device).note)
         }
     }
 

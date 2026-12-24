@@ -966,6 +966,17 @@ public class Domoticz {
     }
 
     public void getDevice(DevicesReceiver receiver, int idx, boolean scene_or_group) {
+        getDevice(receiver, idx, scene_or_group, false);
+    }
+
+    /**
+     * Like {@link #getDevice}, never answered from the cache: for a decision on what a device is now.
+     */
+    public void getDeviceFresh(DevicesReceiver receiver, int idx, boolean scene_or_group) {
+        getDevice(receiver, idx, scene_or_group, true);
+    }
+
+    private void getDevice(DevicesReceiver receiver, int idx, boolean scene_or_group, boolean noCache) {
         DevicesParser parser = new DevicesParser(receiver, idx, scene_or_group);
         // Use rid= to fetch only the single device — much faster than fetching all devices.
         // rid= never returns a scene or group, so those come from the scene list, which the parser filters on idx.
@@ -973,14 +984,25 @@ public class Domoticz {
                 ? mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SCENES)
                 : mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + idx;
         Log.i("DEVICE", "url: " + LogRedactor.redactUrl(url));
-        GetResultRequest(parser, url, true);
+        GetResultRequest(parser, url, true, noCache);
     }
 
     /** The device idx of every member of a scene or group. */
     public void getSceneDevices(SceneDevicesReceiver receiver, int sceneIdx) {
+        getSceneDevices(receiver, sceneIdx, false);
+    }
+
+    /**
+     * Like {@link #getSceneDevices}, never answered from the cache.
+     */
+    public void getSceneDevicesFresh(SceneDevicesReceiver receiver, int sceneIdx) {
+        getSceneDevices(receiver, sceneIdx, true);
+    }
+
+    private void getSceneDevices(SceneDevicesReceiver receiver, int sceneIdx, boolean noCache) {
         SceneDevicesParser parser = new SceneDevicesParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SCENE_DEVICES) + sceneIdx;
-        GetResultRequest(parser, url, true);
+        GetResultRequest(parser, url, true, noCache);
     }
 
     /**

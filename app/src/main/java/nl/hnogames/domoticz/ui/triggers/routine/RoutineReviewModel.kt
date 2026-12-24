@@ -18,8 +18,14 @@ internal enum class ReviewGroup {
     /** May be selected and switched on with others. */
     ORDINARY,
 
-    /** Confirmed on its own: a lock or protected device, a code, or a starter another routine has. */
+    /**
+     * Confirmed on its own: a lock or protected device, a code, or a note that asks for more than a look, such as a
+     * starter another routine has or a note this version does not know.
+     */
     SINGLE,
+
+    /** The user had switched it off: confirmed on its own. */
+    WAS_OFF,
     READING,
 
     /** A device or its server cannot be read. */
@@ -37,6 +43,8 @@ internal data class ReviewItem(
     val baseline: String,
     /** A protected device of it has no stored passcode, so nothing is sent to it. */
     val codeMissing: Boolean = false,
+    /** The actions that were read as a lock or protected device. */
+    val guardedActions: List<RoutineAction> = emptyList(),
 )
 
 /** The decisions of the review of routines that are not switched on yet. */
@@ -62,12 +70,16 @@ internal object RoutineReviewModel {
             !routine.enabled && StarterMatch.sharesPhrase(routine, others, normalize) -> ReviewGroup.PHRASE
             ReviewRead.UNREADABLE in reads -> ReviewGroup.UNREADABLE
             null in reads -> ReviewGroup.READING
+            routine.note == RoutineMigration.NOTE_WAS_OFF -> ReviewGroup.WAS_OFF
             guarded || routine.actions.any { it.allowGuarded } || hasCode(routine) ||
-                routine.note?.substringBefore(':') == RoutineMigration.NOTE_STARTER_IN_USE -> ReviewGroup.SINGLE
+                routine.note != null && routine.note != RoutineMigration.NOTE_IMPORTED -> ReviewGroup.SINGLE
             else -> ReviewGroup.ORDINARY
         }
         val codeMissing = routine.actions.any { lacksCode(routine, it) }
-        ReviewItem(routine, group, guarded, RoutineStore.baselineOf(routine), codeMissing)
+        ReviewItem(
+            routine, group, guarded, RoutineStore.baselineOf(routine), codeMissing,
+            routine.actions.filterIndexed { i, _ -> reads[i] == ReviewRead.GUARDED },
+        )
     }
 
     /** The starters that are on, one line each with all the events it starts on, as (kind, source) to events. */
@@ -82,6 +94,11 @@ internal object RoutineReviewModel {
     /** The chosen items that may still be switched on together: unchanged since they were chosen, and ordinary. */
     fun selected(items: List<ReviewItem>, chosen: Map<String, String>): List<ReviewItem> =
         items.filter { it.group == ReviewGroup.ORDINARY && chosen[it.routine.id] == it.baseline }
+
+    /** The item that may still be switched on by itself: unchanged since it was asked about. */
+    fun single(items: List<ReviewItem>, id: String, shown: String): ReviewItem? = items.firstOrNull {
+        it.routine.id == id && it.baseline == shown && (it.group == ReviewGroup.SINGLE || it.group == ReviewGroup.WAS_OFF)
+    }
 
     /** Nothing that is listed here is allowed to do more than the guard lets through. */
     fun yes(selected: List<ReviewItem>): List<RoutineYes> = selected.map { RoutineYes(it.routine.id, it.baseline) }

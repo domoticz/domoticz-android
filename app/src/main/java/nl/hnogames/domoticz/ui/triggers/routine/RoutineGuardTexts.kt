@@ -22,25 +22,12 @@ object RoutineGuardTexts {
         val parts = ArrayList<String>()
         val locale = c.resources.configuration.locales[0]
         val texts = RoutineEditorStrings.texts(c, locale)
-        parts.add(
-            summary.actions.joinToString("\n") {
-                // the line of the editor names the colour
-                if (it.command == RoutineCommand.COLOR) texts.action(it)
-                else c.getString(R.string.routine_guard_command, it.name, command(c, it))
-            }
-        )
+        parts.add(summary.actions.joinToString("\n") { action(c, it, texts) })
         if (summary.unread.isNotEmpty()) {
             parts.add(c.getString(R.string.routine_guard_unread, summary.unread.joinToString(", ")))
         }
-        parts.add(
-            if (summary.activeServer) c.getString(R.string.routine_guard_server_active)
-            else c.getString(R.string.routine_guard_server, summary.serverName.orEmpty())
-        )
-        parts.add(
-            if (summary.checks.isEmpty()) c.getString(R.string.routine_guard_no_conditions)
-            else c.getString(R.string.routine_guard_conditions) + "\n" +
-                summary.checks.joinToString("\n") { check(c, it, texts, locale) }
-        )
+        parts.add(server(c, summary.activeServer, summary.serverName))
+        parts.add(conditions(c, summary.checks))
         summary.starters.groupBy { it.kind to it.name }.forEach { (key, starters) ->
             val (kind, name) = key
             parts.add(
@@ -54,6 +41,30 @@ object RoutineGuardTexts {
         parts.add(c.getString(R.string.routine_guard_again))
         return parts.joinToString("\n\n")
     }
+
+    /** The commands of [actions], one line each, with their values. */
+    fun actions(c: Context, actions: List<RoutineAction>): List<String> {
+        val texts = RoutineEditorStrings.texts(c, c.resources.configuration.locales[0])
+        return actions.map { action(c, it, texts) }
+    }
+
+    fun server(c: Context, activeServer: Boolean, serverName: String?): String =
+        if (activeServer) c.getString(R.string.routine_guard_server_active)
+        else c.getString(R.string.routine_guard_server, serverName.orEmpty())
+
+    /** All of [checks] with their values, or that there is none. */
+    fun conditions(c: Context, checks: List<RoutineCheck>): String {
+        if (checks.isEmpty()) return c.getString(R.string.routine_guard_no_conditions)
+        val locale = c.resources.configuration.locales[0]
+        val texts = RoutineEditorStrings.texts(c, locale)
+        return c.getString(R.string.routine_guard_conditions) + "\n" +
+            checks.joinToString("\n") { check(c, it, texts, locale) }
+    }
+
+    // the line of the editor names the colour
+    private fun action(c: Context, a: RoutineAction, texts: RoutineEditorTexts): String =
+        if (a.command == RoutineCommand.COLOR) texts.action(a)
+        else c.getString(R.string.routine_guard_command, a.name, command(c, a))
 
     private fun check(c: Context, check: RoutineCheck, texts: RoutineEditorTexts, locale: Locale): String {
         val title = RoutineEditorStrings.check(c, check, texts, locale)

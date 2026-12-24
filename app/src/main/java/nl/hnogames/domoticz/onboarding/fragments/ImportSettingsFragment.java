@@ -23,6 +23,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import kotlin.Unit;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
+import nl.hnogames.domoticz.triggers.routine.ImportWayOut;
 import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 
@@ -45,11 +46,18 @@ public class ImportSettingsFragment extends Fragment {
                             }
                         } else if (sharedPrefs.getImportRefusal() != null) {
                             // not a RoutineConfirmDialog notice: its button ends onboarding
-                            new MaterialAlertDialogBuilder(requireContext())
+                            MaterialAlertDialogBuilder refused = new MaterialAlertDialogBuilder(requireContext())
                                     .setTitle(R.string.settings_import_failed)
-                                    .setMessage(sharedPrefs.getImportRefusal())
-                                    .setPositiveButton(android.R.string.ok, null)
-                                    .show();
+                                    .setMessage(sharedPrefs.getImportRefusal());
+                            ImportWayOut wayOut = sharedPrefs.getImportWayOut();
+                            if (wayOut == ImportWayOut.NONE) {
+                                refused.setPositiveButton(android.R.string.ok, null);
+                            } else {
+                                refused.setNegativeButton(android.R.string.cancel, null)
+                                        .setPositiveButton(wayOut.getLabel(), (dialog, which) ->
+                                                startActivity(wayOut.intent(requireContext())));
+                            }
+                            refused.show();
                         } else {
                             Toast.makeText(requireActivity(), R.string.settings_import_failed,
                                     Toast.LENGTH_SHORT).show();

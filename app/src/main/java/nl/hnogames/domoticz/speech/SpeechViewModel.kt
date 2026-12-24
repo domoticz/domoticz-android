@@ -205,8 +205,11 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 }.getOrNull()
             }
             if (result !is RoutineSave.Saved) {
-                val note = if (result == RoutineSave.SourceUsed) ctx.getString(R.string.speech_save_as_exists, entry.id)
-                else ctx.getString(R.string.speech_save_as_failed)
+                val note = when (result) {
+                    RoutineSave.SourceUsed -> ctx.getString(R.string.speech_save_as_exists, entry.id)
+                    RoutineSave.OldTrigger -> ctx.getString(R.string.routine_old_trigger)
+                    else -> ctx.getString(R.string.speech_save_as_failed)
+                }
                 saveDone(g, offer, note, saved = false)
                 return
             }

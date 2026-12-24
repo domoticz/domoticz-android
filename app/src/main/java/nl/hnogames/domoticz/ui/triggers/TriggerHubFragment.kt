@@ -513,6 +513,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             is RoutineConvertViewModel.Outcome.Created -> getString(R.string.routine_created, outcome.name)
             is RoutineConvertViewModel.Outcome.Refused -> RoutineTexts.refusal(requireContext(), outcome.reason)
             RoutineConvertViewModel.Outcome.NotSaved -> getString(R.string.routine_not_saved)
+            RoutineConvertViewModel.Outcome.OldTrigger -> getString(R.string.routine_old_trigger)
             RoutineConvertViewModel.Outcome.Gone -> getString(R.string.trigger_gone)
         }
         message(text, null, null)
@@ -616,7 +617,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val view = view ?: return
         Snackbar.make(view, getString(R.string.trigger_deleted, pending.name), Snackbar.LENGTH_LONG)
             .setAction(R.string.undo) {
-                if (effects.around { routines.restore(pending.removed, repo.speechNormalize) } != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+                val written = effects.around { routines.restore(pending.removed, repo.speechNormalize) }
+                if (written != RoutineWrite.OK) {
+                    val why = if (written == RoutineWrite.OLD_TRIGGER) R.string.routine_old_trigger
+                    else R.string.routine_not_saved
+                    message(getString(why), null, null)
+                }
                 if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
                 reload()
             }

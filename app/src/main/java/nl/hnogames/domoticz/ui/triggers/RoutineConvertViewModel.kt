@@ -27,6 +27,9 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
         data class Refused(val reason: RoutineConversion.Refusal) : Outcome()
         /** The routine store did not take it. */
         object NotSaved : Outcome()
+
+        /** Another trigger with this starter is still to be converted. */
+        object OldTrigger : Outcome()
         object Gone : Outcome()
     }
 
@@ -124,8 +127,13 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
             is RoutineConversion.Result.Refused -> Outcome.Refused(result.reason)
             is RoutineConversion.Result.Done -> {
                 val store = RoutineStore.of(getApplication())
-                val written = RoutineSideEffects.of(getApplication()).around { store.save(result.routine) }
-                if (written == RoutineWrite.OK) Outcome.Created(name) else Outcome.NotSaved
+                val written = RoutineSideEffects.of(getApplication())
+                    .around { store.save(result.routine) { repo.speechNormalize(it) } }
+                when (written) {
+                    RoutineWrite.OK -> Outcome.Created(name)
+                    RoutineWrite.OLD_TRIGGER -> Outcome.OldTrigger
+                    else -> Outcome.NotSaved
+                }
             }
         }
     }

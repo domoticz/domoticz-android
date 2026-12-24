@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.triggers.routine
 
 import android.content.Context
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
 import androidx.preference.PreferenceManager
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
@@ -10,7 +11,9 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerMigration
 import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
+import nl.hnogames.domoticz.utils.NotificationPolicy
 import nl.hnogames.domoticz.utils.NotificationUtil
+import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.containers.NotificationInfo
 import java.util.Date
@@ -285,14 +288,25 @@ internal class RoutineUpgrade(
             val app = context.applicationContext
             val waiting = ensure(app) as? UpgradeResult.Waiting ?: return
             RoutineRunLog.of(app).takeWaitingNotice(waiting.reason.name) {
-                NotificationUtil.sendSimpleNotification(
-                    NotificationInfo(
-                        -1, app.getString(R.string.routine_upgrade_notice_title), app.getString(waiting.reason.text), 0,
-                        Date(),
-                    ),
-                    app,
-                )
+                val title = app.getString(R.string.routine_upgrade_notice_title)
+                val text = app.getString(waiting.reason.text)
+                val shows = canShow(app, title, text)
+                if (shows) NotificationUtil.sendSimpleNotification(NotificationInfo(-1, title, text, 0, Date()), app)
+                shows
             }
+        }
+
+        /** Whether a notification of [NotificationUtil] would be seen now. */
+        private fun canShow(app: Context, title: String, text: String): Boolean {
+            val manager = NotificationManagerCompat.from(app)
+            val prefs = SharedPrefUtil(app)
+            return manager.areNotificationsEnabled() &&
+                manager.getNotificationChannel(NotificationUtil.CHANNEL_ID)?.importance !=
+                NotificationManagerCompat.IMPORTANCE_NONE &&
+                NotificationPolicy.shouldShow(
+                    prefs.isNotificationsEnabled, prefs.suppressedNotifications, title, text,
+                    app.getString(R.string.app_name_domoticz),
+                )
         }
 
         /** See [reset]. */

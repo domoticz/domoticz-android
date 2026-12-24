@@ -18,7 +18,7 @@ internal object RoutineDeviceReader {
         }
         try {
             val domoticz = WidgetDomoticz.forServer(context, server)
-            domoticz.getDevice(object : DevicesReceiver {
+            domoticz.getDeviceFresh(object : DevicesReceiver {
                 override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) {}
 
                 override fun onReceiveDevice(mDevicesInfo: DevicesInfo?) {

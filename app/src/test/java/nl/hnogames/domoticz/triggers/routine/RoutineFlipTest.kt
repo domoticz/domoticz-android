@@ -210,12 +210,22 @@ class RoutineFlipTest {
     }
 
     @Test
+    fun aWaitingNoticeThatCouldNotBeShownIsNotToldYet() {
+        val log = RoutineRunLog(runs)
+        var tried = 0
+        repeat(2) { log.takeWaitingNotice("NO_SERVER") { tried++; false } }
+        log.takeWaitingNotice("NO_SERVER") { tried++; true }
+        log.takeWaitingNotice("NO_SERVER") { tried++; true }
+        assertEquals(3, tried)
+    }
+
+    @Test
     fun aWaitingConversionIsToldOncePerReason() {
         val log = RoutineRunLog(runs)
         var told = 0
-        repeat(2) { log.takeWaitingNotice("NO_SERVER") { told++ } }
+        repeat(2) { log.takeWaitingNotice("NO_SERVER") { told++; true } }
         assertEquals(1, told)
-        log.takeWaitingNotice("NEWER") { told++ }
+        log.takeWaitingNotice("NEWER") { told++; true }
         assertEquals(2, told)
     }
 }

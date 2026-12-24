@@ -131,6 +131,9 @@ sealed class EditorNotice {
     object ServerWaitsForDevice : EditorNotice()
     object SourceUsed : EditorNotice()
 
+    /** A trigger that is not converted yet uses a starter; the draft stays. */
+    object OldTrigger : EditorNotice()
+
     /** The routine [routine] already answers to this phrase. */
     data class PhraseTaken(val routine: String) : EditorNotice()
 
@@ -1699,6 +1702,7 @@ class RoutineEditorController(
             }
             RoutineSave.Gone -> step = EditorStep.GONE
             RoutineSave.SourceUsed -> notice = EditorNotice.SourceUsed
+            RoutineSave.OldTrigger -> notice = EditorNotice.OldTrigger
             RoutineSave.Unreadable -> notice = EditorNotice.StoreUnreadable
             RoutineSave.Newer -> notice = EditorNotice.StoreNewer
             RoutineSave.Invalid, RoutineSave.CommitFailed -> notice = EditorNotice.NotSaved

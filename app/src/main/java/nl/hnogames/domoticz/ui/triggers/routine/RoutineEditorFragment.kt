@@ -825,6 +825,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             EditorNotice.NoTest -> getString(R.string.routine_no_test_guarded)
             EditorNotice.ServerWaitsForDevice -> getString(R.string.routine_server_still_reading)
             EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
+            EditorNotice.OldTrigger -> getString(R.string.routine_old_trigger)
             is EditorNotice.PhraseTaken -> getString(R.string.routine_phrase_used_by, notice.routine)
             is EditorNotice.SourceRefused -> RoutineEditorStrings.source(requireContext(), notice.reason)
             EditorNotice.StoreUnreadable -> getString(R.string.routine_no_list)

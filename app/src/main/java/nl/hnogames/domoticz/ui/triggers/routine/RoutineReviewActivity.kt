@@ -36,6 +36,10 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
     private var checking = false
     private var model: RoutineReviewViewModel? = null
 
+    /** The headers and rows, kept so that a change updates them in place and focus stays where it is. */
+    private val headers = HashMap<Int, View>()
+    private val rows = HashMap<String, View>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val prefs = SharedPrefUtil(this)
         if (!UsefulBits.isEmpty(prefs.displayLanguage)) UsefulBits.setDisplayLanguage(this, prefs.displayLanguage)
@@ -45,8 +49,11 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         setTitle(R.string.routine_review_title)
         RoutineConfirmDialog.listen(supportFragmentManager, this) { action, payload ->
+            val review = model ?: return@listen
             if (action == ACTION_CONFIRM) {
-                model?.let { told(listOf(it.confirm(payload.substringBefore('\n'), payload.substringAfter('\n')))) }
+                told(listOf(review.confirm(payload.substringBefore('\n'), payload.substringAfter('\n'))))
+            } else if (action == ACTION_BULK) {
+                told(review.confirmAsked())
             }
         }
         val loading = findViewById<View>(R.id.routine_review_loading)
@@ -97,48 +104,57 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
     }
 
     private fun render(review: RoutineReviewViewModel, items: List<ReviewItem>) {
-        val list = findViewById<LinearLayout>(R.id.routine_review_list)
-        list.removeAllViews()
         findViewById<View>(R.id.routine_review_empty).visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
 
-        val ordinary = items.filter { it.group == ReviewGroup.ORDINARY }
-        if (ordinary.isNotEmpty()) {
-            header(list, R.string.routine_review_ordinary)
-            val chosen = review.selected().map { it.routine.id }.toSet()
-            ordinary.forEach { item -> row(list, review, item, item.routine.id in chosen) }
+        val chosen = review.selected().map { it.routine.id }.toSet()
+        val wanted = ArrayList<View>()
+        GROUPS.forEach { (group, title) ->
+            val mine = items.filter { it.group == group }
+            if (mine.isEmpty()) return@forEach
+            wanted.add(headers.getOrPut(title) { header(title) })
+            mine.forEach { item ->
+                val view = rows.getOrPut(item.routine.id) { inflate(R.layout.item_routine_review) }
+                bind(view, review, item, item.routine.id in chosen)
+                wanted.add(view)
+            }
         }
-        section(list, review, items, R.string.routine_review_single, ReviewGroup.SINGLE)
-        section(list, review, items, R.string.routine_review_reading, ReviewGroup.READING)
-        section(list, review, items, R.string.routine_review_unreadable, ReviewGroup.UNREADABLE)
-        section(list, review, items, R.string.routine_review_phrase, ReviewGroup.PHRASE)
+        show(findViewById(R.id.routine_review_list), wanted)
 
-        val bar = findViewById<View>(R.id.routine_review_bar)
-        bar.visibility = if (ordinary.isEmpty()) View.GONE else View.VISIBLE
+        val ordinary = items.any { it.group == ReviewGroup.ORDINARY }
+        findViewById<View>(R.id.routine_review_bar).visibility = if (ordinary) View.VISIBLE else View.GONE
         findViewById<View>(R.id.routine_review_all).setOnClickListener { review.selectAll() }
         findViewById<View>(R.id.routine_review_confirm).apply {
-            isEnabled = review.selected().isNotEmpty()
-            setOnClickListener { told(review.confirmSelected()) }
+            isEnabled = chosen.isNotEmpty()
+            setOnClickListener { askSelected(review) }
         }
     }
 
-    private fun section(
-        list: LinearLayout, review: RoutineReviewViewModel, items: List<ReviewItem>, title: Int, group: ReviewGroup,
-    ) {
-        val mine = items.filter { it.group == group }
-        if (mine.isEmpty()) return
-        header(list, title)
-        mine.forEach { row(list, review, it, false) }
+    /** Makes [wanted] the children of [list]; one that stays where it is is not taken out. */
+    private fun show(list: LinearLayout, wanted: List<View>) {
+        for (i in list.childCount - 1 downTo 0) {
+            if (list.getChildAt(i) !in wanted) list.removeViewAt(i)
+        }
+        val focused = list.findFocus()
+        wanted.forEachIndexed { i, view ->
+            if (list.getChildAt(i) !== view) {
+                list.removeView(view)
+                list.addView(view, i)
+            }
+        }
+        if (focused != null && !focused.hasFocus()) focused.requestFocus()
     }
 
-    private fun header(list: LinearLayout, title: Int) {
-        val view = layoutInflater.inflate(R.layout.item_routine_review_header, list, false) as TextView
+    private fun inflate(layout: Int): View =
+        layoutInflater.inflate(layout, findViewById<LinearLayout>(R.id.routine_review_list), false)
+
+    private fun header(title: Int): View {
+        val view = inflate(R.layout.item_routine_review_header) as TextView
         view.setText(title)
         ViewCompat.setAccessibilityHeading(view, true)
-        list.addView(view)
+        return view
     }
 
-    private fun row(list: LinearLayout, review: RoutineReviewViewModel, item: ReviewItem, chosen: Boolean) {
-        val view = layoutInflater.inflate(R.layout.item_routine_review, list, false)
+    private fun bind(view: View, review: RoutineReviewViewModel, item: ReviewItem, chosen: Boolean) {
         val routine = item.routine
         val name = RoutineTexts.name(this, routine.name)
         val check = view.findViewById<MaterialCheckBox>(R.id.review_check)
@@ -147,34 +163,41 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         val selectable = item.group == ReviewGroup.ORDINARY
         check.visibility = if (selectable) View.VISIBLE else View.GONE
         title.visibility = if (selectable) View.GONE else View.VISIBLE
-        check.text = name
-        title.text = name
+        set(check, name)
+        set(title, name)
         // the state is the model's, also after a new process
         check.isSaveEnabled = false
+        check.setOnCheckedChangeListener(null)
         check.isChecked = chosen
         check.setOnCheckedChangeListener { _, on -> review.choose(item, on) }
-        view.findViewById<TextView>(R.id.review_body).text = body(review, item)
+        set(view.findViewById(R.id.review_body), body(review, item))
 
         fun action(label: Int, run: () -> Unit) {
             button.visibility = View.VISIBLE
-            button.setText(label)
+            set(button, getString(label))
             button.contentDescription = getString(label) + ": " + name
             button.setOnClickListener { run() }
         }
-        button.visibility = View.GONE
         val open = { startActivity(RoutineEditorActivity.intent(this, routine.id)) }
+        view.setOnClickListener(null)
+        view.isClickable = false
         when (item.group) {
-            ReviewGroup.SINGLE -> action(R.string.routine_review_turn_on) { ask(review, item) }
+            ReviewGroup.SINGLE, ReviewGroup.WAS_OFF -> action(R.string.routine_review_turn_on) { ask(review, item) }
             ReviewGroup.UNREADABLE -> {
                 action(R.string.retry) { review.load(retry = true) }
                 view.setOnClickListener { open() }
             }
             ReviewGroup.PHRASE -> action(R.string.routine_review_open, open)
-            else -> Unit
+            else -> button.visibility = View.GONE
         }
-        list.addView(view)
     }
 
+    /** Text that stays the same is not set again, which a screen reader would announce. */
+    private fun set(view: TextView, text: String) {
+        if (view.text.toString() != text) view.text = text
+    }
+
+    /** All that a yes switches on. */
     private fun body(review: RoutineReviewViewModel, item: ReviewItem): String {
         val routine = item.routine
         val lines = ArrayList<String>()
@@ -182,13 +205,26 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
             val name = review.triggerName(trigger.kind, trigger.source) ?: trigger.name.orEmpty()
             lines.add(RoutineTexts.whenLine(this, RoutineTriggerLine(trigger.kind, name, events)))
         }
-        routine.actions.forEach { lines.add(RoutineTexts.action(this, it)) }
-        lines.add(RoutineTexts.onlyIf(this, routine.checks))
+        lines.addAll(RoutineGuardTexts.actions(this, routine.actions))
+        lines.add(RoutineGuardTexts.conditions(this, routine.checks))
+        lines.add(RoutineGuardTexts.server(this, routine.activeServer, routine.serverName))
         if (item.codeMissing) lines.add(getString(R.string.routine_review_code_missing))
         // why it is off, such as a tag another routine already starts on
         RoutineReason.of(routine, emptyList())?.let { lines.add(RoutineTexts.reason(this, it)) }
         if (item.group == ReviewGroup.PHRASE) lines.add(getString(R.string.routine_phrase_taken))
         return lines.joinToString("\n")
+    }
+
+    private fun askSelected(review: RoutineReviewViewModel) {
+        val items = review.ask()
+        if (items.isEmpty()) return
+        val message = items.joinToString("\n\n") {
+            RoutineTexts.name(this, it.routine.name) + "\n" + body(review, it)
+        }
+        RoutineConfirmDialog.show(
+            supportFragmentManager, ACTION_BULK, "", getString(R.string.routine_review_bulk_title), message,
+            getString(R.string.routine_review_confirm), freshOnly = true,
+        )
     }
 
     /** The same question as the switch of the hub. */
@@ -206,14 +242,27 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
 
     private fun told(results: List<RoutineWrite>) {
         val failed = results.firstOrNull { it != RoutineWrite.OK } ?: return
-        val why = if (failed == RoutineWrite.PHRASE_TAKEN) R.string.routine_phrase_taken
-        else R.string.routine_not_saved
+        val why = when (failed) {
+            RoutineWrite.PHRASE_TAKEN -> R.string.routine_phrase_taken
+            RoutineWrite.INVALID -> R.string.routine_review_changed
+            else -> R.string.routine_not_saved
+        }
         Snackbar.make(findViewById(R.id.coordinatorLayout), why, Snackbar.LENGTH_LONG).show()
     }
 
     companion object {
         private const val STATE_CHECKING = "checking_premium"
         private const val ACTION_CONFIRM = "review_confirm"
+        private const val ACTION_BULK = "review_confirm_bulk"
+
+        private val GROUPS = listOf(
+            ReviewGroup.ORDINARY to R.string.routine_review_ordinary,
+            ReviewGroup.SINGLE to R.string.routine_review_single,
+            ReviewGroup.WAS_OFF to R.string.routine_review_was_off,
+            ReviewGroup.READING to R.string.routine_review_reading,
+            ReviewGroup.UNREADABLE to R.string.routine_review_unreadable,
+            ReviewGroup.PHRASE to R.string.routine_review_phrase,
+        )
 
         @JvmStatic
         fun intent(context: Context): Intent = Intent(context, RoutineReviewActivity::class.java)

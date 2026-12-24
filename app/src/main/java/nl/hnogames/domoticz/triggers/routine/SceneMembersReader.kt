@@ -13,13 +13,13 @@ object SceneMembersReader {
     /** [done] gets null when nothing stands in the way. */
     fun read(domoticz: Domoticz, idx: Int, done: (SceneBlock?) -> Unit) {
         try {
-            domoticz.getSceneDevices(object : SceneDevicesReceiver {
+            domoticz.getSceneDevicesFresh(object : SceneDevicesReceiver {
                 override fun onReceiveSceneDevices(ids: List<Int>?) {
                     if (ids == null) {
                         done(SceneBlock.UNREADABLE)
                         return
                     }
-                    domoticz.getDevicesByIds(object : DevicesReceiver {
+                    domoticz.getDevicesByIdsFresh(object : DevicesReceiver {
                         override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) = done(SceneMemberGuard.refusal(ids, mDevicesInfo))
                         override fun onReceiveDevice(mDevicesInfo: DevicesInfo?) {}
                         override fun onError(error: Exception?) = done(SceneBlock.UNREADABLE)

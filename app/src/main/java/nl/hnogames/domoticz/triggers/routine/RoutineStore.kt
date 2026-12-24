@@ -6,6 +6,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import nl.hnogames.domoticz.speech.SpeechMatcher
+import nl.hnogames.domoticz.triggers.TriggerJson
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import java.util.Locale
@@ -41,6 +42,9 @@ enum class RoutineWrite {
     /** A routine that is on already answers to one of its voice phrases; nothing was written. */
     PHRASE_TAKEN,
 
+    /** A trigger that is not converted yet uses one of the starters: both would run. Nothing was written. */
+    OLD_TRIGGER,
+
     COMMIT_FAILED,
 }
 
@@ -57,6 +61,9 @@ sealed class RoutineSave {
 
     /** An added source is used by another routine, or it cannot be told whether it is. */
     object SourceUsed : RoutineSave()
+
+    /** An old trigger that is not converted yet uses a starter of it; nothing was written. */
+    object OldTrigger : RoutineSave()
 
     /** The stored list or this routine in it cannot be read; nothing was written. */
     object Unreadable : RoutineSave()
@@ -147,7 +154,9 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         val codes = RoutineCodes.read(prefs.getString(CODES_KEY)).orEmpty()
         var change = WifiMemories.change(ready(), codes, ssid, last, activeId, activeName)
         var repair = emptyMap<String, String>()
-        if ((list as? RoutineList.Ok)?.entries?.any { it is RoutineEntry.Blocked } == true) {
+        // codes of a newer version are left as they are, and it cannot be told which action needs one of them
+        val newerCodes = RoutineCodes.isNewer(prefs.getString(WifiMemories.CODES_KEY))
+        if (newerCodes || (list as? RoutineList.Ok)?.entries?.any { it is RoutineEntry.Blocked } == true) {
             if (change.off.isNotEmpty()) {
                 val skipped = MigrationRepair(TriggerKind.WIFI, -1, RepairProblem.LEAVING_NOT_SENT)
                 repair = RoutineRepairs.add(prefs.getString(RoutineRepairs.KEY), listOf(skipped), RepairOrigin.RUN)
@@ -157,7 +166,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         if (change.stores || repair.isNotEmpty()) {
             val (values, removals) =
                 if (change.stores) WifiMemories.write(change.next) else emptyMap<String, String>() to emptySet()
-            if (!prefs.commit(values + repair, removals)) return@synchronized WifiUpdate.NotStored
+            val kept = if (newerCodes) setOf(WifiMemories.CODES_KEY) else emptySet()
+            if (!prefs.commit(values - kept + repair, removals - kept)) return@synchronized WifiUpdate.NotStored
         }
         WifiUpdate.Changed(change)
     }
@@ -319,13 +329,14 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             enabled = before.enabled,
             note = draft.note.takeUnless { before.enabled && RoutineNotes.lookOnly(it) },
         )
-        when (put(next, codes)) {
+        when (put(next, codes, normalize)) {
             RoutineWrite.OK -> RoutineSave.Saved(baselineOf(next))
             RoutineWrite.INVALID -> RoutineSave.Invalid
             RoutineWrite.BLOCKED -> RoutineSave.Unreadable
             RoutineWrite.NEWER_VERSION -> RoutineSave.Newer
             RoutineWrite.UNCONFIRMED -> RoutineSave.Invalid
             RoutineWrite.PHRASE_TAKEN -> RoutineSave.SourceUsed
+            RoutineWrite.OLD_TRIGGER -> RoutineSave.OldTrigger
             RoutineWrite.COMMIT_FAILED -> RoutineSave.CommitFailed
         }
     }
@@ -346,17 +357,20 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
 
     /**
      * The yes to the confirmation for an unconfirmed routine: its actions are allowed as shown, and it is switched on.
-     * [shown] is the [baselineOf] the question was about; a routine that differs by now is not touched.
+     * [shown] is the [baselineOf] the question was about; a routine that differs by now is not touched. [guarded] says
+     * which actions the question was about as locks or protected devices; only those are allowed to do more than the
+     * guard lets through.
      */
     fun confirmAndEnable(
-        id: String, shown: String, normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
+        id: String, shown: String, guarded: (RoutineAction) -> Boolean = { true },
+        normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
     ): RoutineWrite = change { entries ->
         val at = entries.indexOfFirst { idOf(it) == id }
         if (at < 0) return@change RoutineWrite.INVALID
         val routine = (entries[at] as? RoutineEntry.Ready)?.routine ?: return@change RoutineWrite.BLOCKED
         if (baselineOf(routine) != shown) return@change RoutineWrite.INVALID
         if (phraseTaken(routine, entries, normalize)) return@change RoutineWrite.PHRASE_TAKEN
-        entries[at] = RoutineEntry.Ready(confirmed(routine) { true })
+        entries[at] = RoutineEntry.Ready(confirmed(routine, guarded))
         RoutineWrite.OK
     }
 
@@ -463,12 +477,40 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
     }
 
     /** Adds [routine], or replaces the one with its id. */
-    fun save(routine: Routine): RoutineWrite = put(routine, emptyMap())
+    fun save(
+        routine: Routine, normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
+    ): RoutineWrite = put(routine, emptyMap(), normalize)
 
-    private fun put(routine: Routine, codes: Map<String, RoutineCode?>): RoutineWrite {
+    /**
+     * Whether a starter of [routine] is one of a trigger list entry that is still to be converted. Such an entry runs its
+     * own action after the conversion, without the checks of this routine. One whose source a stored claim holds is not:
+     * the conversion gives it to the routine that has it, or leaves it off. Only with routines owning their starters.
+     */
+    private fun usesOldTrigger(routine: Routine, normalize: (String?) -> String): Boolean {
+        if (!claimFree) return false
+        val claimed = (RoutineClaims.read(prefs.getString(CLAIMS_KEY)) as? StoredClaims.Ok)?.claims?.keys.orEmpty()
+        return routine.triggers.filter { it.source.isNotEmpty() }.groupBy { it.kind }.any { (kind, mine) ->
+            val list = prefs.getString(kind.prefKey)?.let { TriggerJson.parseArray(it) } ?: return@any false
+            list.any { element ->
+                // one that cannot be read is not converted either
+                val old = runCatching {
+                    RoutineMigration.starters(kind, element.asJsonObject, emptySet(), normalize)
+                }.getOrDefault(emptyList())
+                old.any { entry ->
+                    RoutineSource(kind.name, entry.source) !in claimed &&
+                        mine.any { StarterMatch.collides(it, entry, normalize) }
+                }
+            }
+        }
+    }
+
+    private fun put(
+        routine: Routine, codes: Map<String, RoutineCode?>, normalize: (String?) -> String,
+    ): RoutineWrite {
         val entry = RoutineJson.readEntry(RoutineJson.toJson(routine))
         if (entry !is RoutineEntry.Ready) return RoutineWrite.INVALID
         return change(codeEdits = routine.id to codes) { entries ->
+            if (usesOldTrigger(entry.routine, normalize)) return@change RoutineWrite.OLD_TRIGGER
             val at = entries.indexOfFirst { idOf(it) == routine.id }
             when {
                 at < 0 -> entries.add(entry)
@@ -507,6 +549,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
     fun restore(
         removed: RoutineRemoved, normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
     ): RoutineWrite = synchronized(lock) {
+        val returning = (removed.entry as? RoutineEntry.Ready)?.routine
+        if (returning != null && usesOldTrigger(returning, normalize)) return@synchronized RoutineWrite.OLD_TRIGGER
         val claims = removed.claimsBefore
         val codes = idOf(removed.entry)?.takeIf { removed.codes.isNotEmpty() }?.let { mapOf(it to removed.codes) }.orEmpty()
         val sameClaims = claimFree || claims != null && prefs.getString(CLAIMS_KEY) == removed.claimsAfter
@@ -852,18 +896,23 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
 
         /**
          * Two entries of a file with one id would be switched, confirmed and given codes as one. A later one gets an id
-         * of its own and arrives switched off, so it has no code either.
+         * of its own, the same at every import, and arrives switched off as a duplicate, so it has no code either.
          */
-        private fun distinctIds(entries: List<RoutineEntry>): List<RoutineEntry> {
+        internal fun distinctIds(entries: List<RoutineEntry>): List<RoutineEntry> {
             val seen = HashSet<String>()
             return entries.map { entry ->
                 val id = idOf(entry) ?: return@map entry
                 if (seen.add(id)) return@map entry
-                val new = UUID.randomUUID().toString()
+                var n = 1
+                var new: String
+                do {
+                    new = UUID.nameUUIDFromBytes("$id|duplicate|${n++}".toByteArray(Charsets.UTF_8)).toString()
+                } while (!seen.add(new))
                 when (entry) {
                     is RoutineEntry.Ready -> {
+                        val note = entry.routine.note?.takeUnless { it == RoutineMigration.NOTE_IMPORTED }
                         val routine = entry.routine.copy(
-                            id = new, enabled = false, note = entry.routine.note ?: RoutineMigration.NOTE_IMPORTED,
+                            id = new, enabled = false, note = note ?: RoutineMigration.NOTE_DUPLICATE,
                         )
                         RoutineEntry.Ready(
                             if (RoutineMigration.needsConfirmation(routine)) RoutineMigration.unconfirmed(routine) else routine,
@@ -971,6 +1020,19 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                         sameRun(old, result)
                     result = if (confirmedHere) result.copy(actions = result.actions.map { it.copy(unconfirmed = false) })
                     else RoutineMigration.unconfirmed(result)
+                }
+                // switched off by the user, on the exporting phone or on this one: never switched on in bulk
+                val userOff = after.id in offHere || !after.enabled && after.note != RoutineMigration.NOTE_IMPORTED ||
+                    old != null && !old.enabled && old.note != RoutineMigration.NOTE_IMPORTED
+                val note = result.note
+                if (!result.enabled && (note == null || note == RoutineMigration.NOTE_IMPORTED ||
+                        note == RoutineMigration.NOTE_WAS_OFF)
+                ) {
+                    if (userOff && (note != null || RoutineMigration.needsConfirmation(result))) {
+                        result = result.copy(note = RoutineMigration.NOTE_WAS_OFF)
+                    } else if (!userOff && note == RoutineMigration.NOTE_WAS_OFF && after.note != note) {
+                        result = result.copy(note = RoutineMigration.NOTE_IMPORTED)
+                    }
                 }
                 if (result == after) entry else RoutineEntry.Ready(result)
             }

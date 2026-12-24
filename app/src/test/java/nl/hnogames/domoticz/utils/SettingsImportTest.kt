@@ -151,7 +151,7 @@ class SettingsImportTest {
     fun aFileOfANewerVersionIsRefusedWhole() {
         val newer = oldFile + ("routines" to "{\"version\":99,\"routines\":[]}")
         assertEquals(ImportPlan.Refused(ImportRefusal.NEWER), plan(newer))
-        assertEquals(ImportPlan.Refused(ImportRefusal.UNREADABLE), plan(oldFile, mapOf("routines" to "broken{")))
+        assertEquals(ImportPlan.Refused(ImportRefusal.DEVICE_UNREADABLE), plan(oldFile, mapOf("routines" to "broken{")))
     }
 
     @Test

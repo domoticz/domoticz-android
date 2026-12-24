@@ -131,6 +131,9 @@ internal object RoutineMigration {
     /** Came from an import and is off until confirmed, see [RoutineAction.unconfirmed]. */
     const val NOTE_IMPORTED = "imported"
 
+    /** An import brought or left it switched off because the user had switched it off. */
+    const val NOTE_WAS_OFF = "was_off"
+
     private const val BACKUP = "_before_routines"
     private const val MIGRATED_RUN = "migrated"
     private val SECRET = Regex("pass|pwd|pin|secret", RegexOption.IGNORE_CASE)
@@ -309,7 +312,9 @@ internal object RoutineMigration {
         if (converted !is MigrationResult.Done) return converted
 
         val mine = (current as? RoutineList.Ok)?.entries.orEmpty()
-        val theirs = (RoutineJson.read(converted.values[RoutineStore.KEY]) as? RoutineList.Ok)?.entries.orEmpty()
+        val theirs = RoutineStore.distinctIds(
+            (RoutineJson.read(converted.values[RoutineStore.KEY]) as? RoutineList.Ok)?.entries.orEmpty(),
+        )
         val there = mine.mapNotNull { idOf(it) }.toSet()
         // what the device has stays as it is, only what it does not know is added
         val unknown = theirs.filter { entry -> idOf(entry)?.let { it !in there } ?: (entry !in mine) }
@@ -328,7 +333,7 @@ internal object RoutineMigration {
             }
             val off = when {
                 inUse -> r.copy(enabled = false, note = NOTE_STARTER_IN_USE)
-                r.enabled && unknownStarters -> r.copy(enabled = false, note = NOTE_IMPORTED)
+                r.enabled && unknownStarters -> r.copy(enabled = false, note = NOTE_UNKNOWN)
                 else -> r
             }
             RoutineEntry.Ready(if (needsConfirmation(off)) unconfirmed(off) else off)
@@ -409,7 +414,7 @@ internal object RoutineMigration {
     fun unconfirmed(routine: Routine): Routine = routine.copy(
         enabled = false,
         actions = routine.actions.map { if (it.exact || it.allowGuarded) it.copy(unconfirmed = true) else it },
-        note = routine.note ?: NOTE_IMPORTED,
+        note = routine.note ?: if (routine.enabled) NOTE_IMPORTED else NOTE_WAS_OFF,
     )
 
     /** What a stored routine that cannot be read starts on, as far as it can be compared; null when it cannot. */
