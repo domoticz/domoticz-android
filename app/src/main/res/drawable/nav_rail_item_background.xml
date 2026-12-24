@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A pill behind the selected destination, an outline for keyboard focus, a ripple on press -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+
+    <item android:id="@android:id/mask">
+        <inset android:insetTop="12dp" android:insetBottom="12dp">
+            <shape android:shape="rectangle">
+                <corners android:radius="16dp" />
+                <solid android:color="@android:color/white" />
+            </shape>
+        </inset>
+    </item>
+
+    <item>
+        <inset android:insetTop="12dp" android:insetBottom="12dp">
+            <selector>
+                <item android:state_focused="true" android:state_selected="true">
+                    <shape android:shape="rectangle">
+                        <corners android:radius="16dp" />
+                        <solid android:color="?attr/colorSecondaryContainer" />
+                        <stroke android:width="2dp" android:color="?attr/colorOnSurface" />
+                    </shape>
+                </item>
+                <item android:state_focused="true">
+                    <shape android:shape="rectangle">
+                        <corners android:radius="16dp" />
+                        <stroke android:width="2dp" android:color="?attr/colorOnSurface" />
+                    </shape>
+                </item>
+                <item android:state_selected="true">
+                    <shape android:shape="rectangle">
+                        <corners android:radius="16dp" />
+                        <solid android:color="?attr/colorSecondaryContainer" />
+                    </shape>
+                </item>
+            </selector>
+        </inset>
+    </item>
+</ripple>

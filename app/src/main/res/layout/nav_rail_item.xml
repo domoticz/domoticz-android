@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One destination of the icon rail -->
+<ImageButton xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_marginTop="2dp"
+    android:layout_marginBottom="2dp"
+    android:layout_width="56dp"
+    android:layout_height="56dp"
+    android:layout_gravity="center_horizontal"
+    android:background="@drawable/nav_rail_item_background"
+    android:scaleType="center"
+    app:tint="@color/nav_rail_icon" />

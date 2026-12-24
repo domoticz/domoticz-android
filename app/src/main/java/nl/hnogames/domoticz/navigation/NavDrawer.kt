@@ -5,6 +5,7 @@ import android.view.MenuItem
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -73,6 +74,18 @@ class NavDrawer(
         if (showingAccounts) {
             showingAccounts = false
             renderMenu()
+        }
+    }
+
+    /** Opens the server / user list, for the account button next to a closed sidebar. */
+    fun showAccounts() {
+        if (!canSwitch()) return
+        showingAccounts = true
+        renderMenu()
+        // the button that was pressed is gone, so focus moves to what it opened
+        header.post {
+            header.requestFocus()
+            header.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
         }
     }
 

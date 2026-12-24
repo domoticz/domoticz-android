@@ -43,4 +43,7 @@
     <dimen name="widget_icon_bitmap">48dp</dimen>
     <dimen name="compare_picker_padding">24dp</dimen>
     <dimen name="compare_picker_list_max_height">300dp</dimen>
+    <!-- The pane next to the content on wide windows -->
+    <dimen name="nav_rail_width">80dp</dimen>
+    <dimen name="nav_sidebar_width">240dp</dimen>
 </resources>

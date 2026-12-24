@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon rail of MainActivity, filled by NavRail: the destinations scroll, account and Settings stay at the bottom -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_rail"
+    android:layout_width="@dimen/nav_rail_width"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:id="@+id/nav_rail_items"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
+
+    <ImageButton
+        android:id="@+id/nav_rail_account"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/nav_rail_item_background"
+        android:scaleType="center"
+        app:tint="@color/nav_rail_icon"
+        android:contentDescription="@string/drawer_switch_account"
+        android:src="@drawable/account_24px"
+        android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/nav_rail_settings"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/nav_rail_item_background"
+        android:scaleType="center"
+        app:tint="@color/nav_rail_icon"
+        android:contentDescription="@string/action_settings"
+        android:src="@drawable/settings_24px" />
+</LinearLayout>

@@ -38,6 +38,8 @@
     <string name="drawer_switch_account">Switch server or user</string>
     <string name="drawer_servers">Servers</string>
     <string name="drawer_users">Users</string>
+    <string name="nav_expand">Expand navigation</string>
+    <string name="nav_collapse">Collapse navigation</string>
     <string name="msg_please_wait">Please wait…</string>
     <string name="changelog">Changelog</string>
     <string name="button_state_on">On</string>

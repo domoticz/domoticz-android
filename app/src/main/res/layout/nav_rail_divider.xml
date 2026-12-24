@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<View xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="1dp"
+    android:layout_marginStart="@dimen/dz_space_l"
+    android:layout_marginTop="@dimen/dz_space_s"
+    android:layout_marginEnd="@dimen/dz_space_l"
+    android:layout_marginBottom="@dimen/dz_space_s"
+    android:background="?attr/colorOutlineVariant"
+    android:importantForAccessibility="no" />
