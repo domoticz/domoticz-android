@@ -62,6 +62,9 @@ interface TriggerAddHost {
 
     /** The captured code is already a trigger: the host opens it, or in a routine uses it. */
     fun onOpenExisting(kind: TriggerKind, key: TriggerKey)
+
+    /** The flow was asked to return what it captured ([AddTriggerState.returnEntry]); nothing was stored. */
+    fun onStarterCaptured(kind: TriggerKind, entry: Any) {}
 }
 
 /**
@@ -1086,8 +1089,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val active = repo.activeServer()
         val turnOn = model.turnOn && s.enabledOnSave
         if (!finishOnce.take(s.forRoutine)) return
-        val source = repo.add(
-            kind,
+        val entry: Any =
             when (kind) {
                 TriggerKind.NFC -> TriggerAddNfc.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
                 TriggerKind.SPEECH -> TriggerAddVoice.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
@@ -1099,8 +1101,14 @@ class AddTriggerFlowFragment : DialogFragment() {
                     active?.serverUniqueId, active?.serverName, model.password, turnOn,
                 )
                 else -> TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
-            },
-        )
+            }
+        if (s.returnEntry) {
+            model.password = null
+            (parentFragment as? TriggerAddHost)?.onStarterCaptured(kind, entry)
+            dismissAllowingStateLoss()
+            return
+        }
+        val source = repo.add(kind, entry)
         model.password = null
         val masterOff = !TriggerMasterPrefs.isOn(requireContext(), kind)
         (parentFragment as? TriggerAddHost)?.onTriggerAdded(kind, source, s.name.trim(), turnOn && masterOff)

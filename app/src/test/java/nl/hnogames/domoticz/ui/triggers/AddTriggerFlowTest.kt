@@ -360,4 +360,11 @@ class AddTriggerFlowTest {
         assertTrue(plain.take(forRoutine = false))
         assertTrue(plain.take(forRoutine = false))
     }
+
+    @Test fun theReturnModeSurvivesTheSavedState() {
+        val s = AddTriggerState(forRoutine = true, returnEntry = true)
+        assertEquals(s, AddTriggerState.fromMap(s.toMap()))
+        val captured = s.copy(step = AddStep.NAME_REVIEW, kind = TriggerKind.NFC, captured = "tag", name = "Door")
+        assertEquals(captured, AddTriggerState.fromMap(captured.toMap()))
+    }
 }

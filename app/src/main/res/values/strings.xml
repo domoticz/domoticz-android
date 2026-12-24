@@ -1735,6 +1735,11 @@
     <string name="routine_only_if_hint">Without conditions the routine always runs.</string>
     <string name="routine_do_hint">Add what the routine switches.</string>
     <string name="routine_add_trigger">Add trigger</string>
+    <string name="routine_add_starter">Add a starter</string>
+    <string name="routine_starter_turn_off">Turn off</string>
+    <string name="routine_starter_turn_on">Turn on</string>
+    <string name="routine_also_used_by">Also used by %1$s</string>
+    <string name="routine_phrase_used_by">The routine \"%1$s\" already uses this phrase.</string>
     <string name="routine_add_time">Add time window</string>
     <string name="routine_add_days">Add weekdays</string>
     <string name="routine_add_night">Add night condition</string>

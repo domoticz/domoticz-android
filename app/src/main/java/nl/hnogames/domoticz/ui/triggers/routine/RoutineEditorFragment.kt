@@ -121,7 +121,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
 
     /** The add flow of the trigger screen, without the device step. */
     fun newTrigger() {
-        AddTriggerFlowFragment.show(childFragmentManager, AddTriggerState(forRoutine = true))
+        AddTriggerFlowFragment.show(
+            childFragmentManager, AddTriggerState(forRoutine = true, returnEntry = editor.ownStarters),
+        )
     }
 
     override fun onTriggerAdded(kind: TriggerKind, source: String?, name: String, turnMasterOn: Boolean) {
@@ -130,6 +132,8 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         editor.triggerAdded(kind, source)
         if (turnMasterOn && !master.isOn(kind)) master.toggle(kind, true)
     }
+
+    override fun onStarterCaptured(kind: TriggerKind, entry: Any) = editor.starterCaptured(kind, entry)
 
     override fun onOpenExisting(kind: TriggerKind, key: TriggerKey) {
         val row = TriggerRepository.create(requireContext()).rows(kind).firstOrNull { it.draft.key == key } ?: return
@@ -152,6 +156,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             editor.picked(it.idx, it.name, it.isSceneOrGroup)
         }
         DevicePickerSingleFragment.listen(fm, viewLifecycleOwner, SENSOR_KEY) { editor.sensorPicked(it.idx, it.name) }
+        TextInputDialogFragment.listenTagged(fm, viewLifecycleOwner, STARTER_NAME_KEY) { tag, text ->
+            tag.substringAfter('|').toIntOrNull()?.let { editor.renameStarter(it, text) }
+        }
         TextInputDialogFragment.listenTagged(fm, viewLifecycleOwner, VALUE_KEY) { tag, text ->
             tag.substringAfter('|').toIntOrNull()?.let { editor.valueEntered(it, text) }
         }
@@ -313,6 +320,13 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             childFragmentManager, "$CHOOSE_DAYS|$key", getString(R.string.routine_change_days),
             order.map { it.getDisplayName(TextStyle.FULL, locale) },
             order.indices.filter { order[it].value in days }.toIntArray(), true, 1,
+        )
+    }
+
+    private fun askStarterName(key: Int, name: String) {
+        TextInputDialogFragment.show(
+            childFragmentManager, "$STARTER_NAME_KEY|$key", STARTER_NAME_KEY, getString(R.string.trigger_action_rename), null,
+            getString(R.string.routine_name), name, requireNonBlank = true,
         )
     }
 
@@ -512,6 +526,11 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             if (s.name != null && RoutineConversion.events(s.kind).size > 1) {
                 menu.add(EditorMenu(getString(R.string.routine_events)) { chooseEvents(s.key) })
             }
+            if (s.own) {
+                menu.add(EditorMenu(getString(R.string.trigger_action_rename)) { askStarterName(s.key, s.name.orEmpty()) })
+                val toggle = if (s.enabled) R.string.routine_starter_turn_off else R.string.routine_starter_turn_on
+                menu.add(EditorMenu(getString(toggle)) { editor.setStarterEnabled(s.key, !s.enabled) })
+            }
             if (s.note == SourceNote.Missing) {
                 menu.add(EditorMenu(getString(R.string.routine_replace_trigger)) { chooseSource(s.key) })
             }
@@ -531,7 +550,11 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             EditorRow(
                 s.key, RoutineTexts.claim(c, s.kind, name),
                 s.events.joinToString(", ") { RoutineEditorStrings.event(c, s.kind, it) },
-                note = listOfNotNull(note.takeUnless { s.blocked }, off).joinToString("\n").ifEmpty { null },
+                note = listOfNotNull(
+                    note.takeUnless { s.blocked }, off,
+                    s.alsoUsedBy.takeIf { it.isNotEmpty() }
+                        ?.let { getString(R.string.routine_also_used_by, it.joinToString(", ")) },
+                ).joinToString("\n").ifEmpty { null },
                 error = listOfNotNull(note.takeIf { s.blocked }, issues(s.issues)).joinToString("\n").ifEmpty { null },
                 menu = menu,
             )
@@ -541,7 +564,11 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             view.reason?.let { RoutineTexts.reason(c, it) }
                 ?: if (rows.isEmpty()) getString(R.string.routine_when_hint) else null,
             issues(view.sourceIssues), rows,
-            listOf(EditorButton(getString(R.string.routine_add_trigger)) { chooseSource(null) }),
+            listOf(
+                EditorButton(
+                    getString(if (editor.ownStarters) R.string.routine_add_starter else R.string.routine_add_trigger),
+                ) { chooseSource(null) },
+            ),
         )
     }
 
@@ -696,6 +723,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             EditorNotice.StillReading -> getString(R.string.routine_still_reading)
             EditorNotice.ServerWaitsForDevice -> getString(R.string.routine_server_still_reading)
             EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
+            is EditorNotice.PhraseTaken -> getString(R.string.routine_phrase_used_by, notice.routine)
             is EditorNotice.SourceRefused -> RoutineEditorStrings.source(requireContext(), notice.reason)
             EditorNotice.StoreUnreadable -> getString(R.string.routine_no_list)
             EditorNotice.StoreNewer -> getString(R.string.routine_repair_newer)
@@ -720,6 +748,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         private const val TIME_TAG = "routine_time"
         private const val SENSOR_KEY = "routine_sensor"
         private const val VALUE_KEY = "routine_check_value"
+        private const val STARTER_NAME_KEY = "routine_starter_name"
         private const val VALUE_TAG = "routine_check_value_dialog"
         private const val CHOOSE_FIELD = "field"
         private const val CHOOSE_SERVER = "server"

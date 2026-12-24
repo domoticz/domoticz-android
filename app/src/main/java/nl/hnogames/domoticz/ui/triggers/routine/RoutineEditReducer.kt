@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import com.google.gson.JsonObject
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
@@ -13,6 +14,11 @@ sealed class RoutineEdit {
     data class SetServer(val id: String?, val name: String?) : RoutineEdit()
     data class AddSource(val kind: TriggerKind, val source: String) : RoutineEdit()
     data class SetEvents(val key: Int, val events: Set<TriggerEvent>) : RoutineEdit()
+
+    /** Adds a starter the routine owns; [row] gets its key here. [replaces] is the row it takes the place of. */
+    data class AddStarter(val row: SourceRow, val replaces: Int? = null) : RoutineEdit()
+    data class SetStarterEnabled(val key: Int, val enabled: Boolean) : RoutineEdit()
+    data class RenameStarter(val key: Int, val name: String) : RoutineEdit()
     data class RemoveSource(val key: Int) : RoutineEdit()
 
     /** Puts another trigger in the place of the one with [key], which no longer exists. */
@@ -55,6 +61,9 @@ object RoutineEditReducer {
                     it is RemovedRow.Source && it.row.kind == edit.kind && it.row.source == edit.source
                 },
             )
+        is RoutineEdit.AddStarter -> addStarter(d, edit)
+        is RoutineEdit.SetStarterEnabled -> own(d, edit.key) { it.copy(enabled = edit.enabled) }
+        is RoutineEdit.RenameStarter -> own(d, edit.key) { rename(it, edit.name.trim()) }
         is RoutineEdit.SetEvents -> d.copy(sources = d.sources.map { row ->
             if (row.key != edit.key) row
             else row.copy(events = RoutineConversion.events(row.kind).filter { it in edit.events }
@@ -106,6 +115,36 @@ object RoutineEditReducer {
         }
         is RoutineEdit.MoveAction -> move(d, edit.key, edit.by)
         RoutineEdit.UndoRemove -> undo(d)
+    }
+
+    private fun addStarter(d: RoutineDraft, edit: RoutineEdit.AddStarter): RoutineDraft {
+        val at = d.sources.indexOfFirst { it.key == edit.replaces }
+        val rest = d.sources.filterIndexed { index, _ -> index != at }
+        if (rest.any { it.routineSource == edit.row.routineSource }) return d
+        val row = edit.row.copy(key = d.nextKey)
+        return d.copy(
+            sources = rest.toMutableList().apply { add(if (at < 0) size else at, row) },
+            nextKey = d.nextKey + 1,
+            removed = d.removed.takeUnless { it is RemovedRow.Source && it.row.routineSource == row.routineSource },
+        )
+    }
+
+    /** Only a starter of the routine's own: on another row a name or switch would turn it into one without its data. */
+    private fun own(d: RoutineDraft, key: Int, change: (SourceRow) -> SourceRow) =
+        d.copy(sources = d.sources.map { if (it.key == key && it.isOwn) change(it) else it })
+
+    /** A Bluetooth device without an address and a beacon without a region are matched by the name, which stays in the data. */
+    private fun rename(row: SourceRow, name: String): SourceRow {
+        if (name.isEmpty() || name == row.name) return row
+        val pinned = when (row.kind) {
+            TriggerKind.BLUETOOTH -> "name".takeIf { row.data?.has("address") != true }
+            TriggerKind.BEACON -> "region"
+            else -> null
+        }
+        val old = row.name?.ifEmpty { null }
+        val data = if (pinned == null || old == null || row.data?.has(pinned) == true) row.data
+        else (row.data?.deepCopy() ?: JsonObject()).apply { addProperty(pinned, old) }
+        return row.copy(name = name, data = data)
     }
 
     private fun action(d: RoutineDraft, key: Int, change: (RoutineAction) -> RoutineAction) =

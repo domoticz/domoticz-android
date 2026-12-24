@@ -37,6 +37,8 @@ data class AddTriggerState(
     val nameEdited: Boolean = false,
     /** Started from the routine editor: the routine does the work, so no device is linked and the trigger is saved enabled. */
     val forRoutine: Boolean = false,
+    /** With [forRoutine]: the routine owns what is captured, so the entry is handed back and not stored in the trigger lists. */
+    val returnEntry: Boolean = false,
 ) {
     val hasDevice: Boolean get() = deviceIdx > 0
 
@@ -50,7 +52,7 @@ data class AddTriggerState(
     fun toMap(): Map<String, Any?> = mapOf(
         K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_LAT to latitude, K_LNG to longitude, K_RADIUS to radius, K_IDX to deviceIdx, K_DEVICE to deviceName,
         K_SCENE to isSceneOrGroup, K_VALUE to value, K_SKIPPED to deviceSkipped, K_NEEDS_PW to needsPassword, K_NAME to name, K_EDITED to nameEdited,
-        K_ROUTINE to forRoutine,
+        K_ROUTINE to forRoutine, K_RETURN to returnEntry,
     )
 
     companion object {
@@ -73,6 +75,7 @@ data class AddTriggerState(
         private const val K_NAME = "name"
         private const val K_EDITED = "nameEdited"
         private const val K_ROUTINE = "forRoutine"
+        private const val K_RETURN = "returnEntry"
 
         /** Reads a map written by [toMap]; anything missing or of the wrong type falls back to the start value. */
         fun fromMap(m: Map<String, Any?>?): AddTriggerState {
@@ -81,7 +84,8 @@ data class AddTriggerState(
             val step = (m[K_STEP] as? String)?.let { n -> AddStep.values().firstOrNull { it.name == n } } ?: AddStep.SOURCE
             // a step past the source without a kind cannot be resumed
             val forRoutine = m[K_ROUTINE] as? Boolean ?: false
-            if (kind == null) return AddTriggerState(forRoutine = forRoutine)
+            val returnEntry = m[K_RETURN] as? Boolean ?: false
+            if (kind == null) return AddTriggerState(forRoutine = forRoutine, returnEntry = returnEntry)
             val lat = (m[K_LAT] as? Number)?.toDouble()
             val lng = (m[K_LNG] as? Number)?.toDouble()
             // a place is both coordinates or none
@@ -105,6 +109,7 @@ data class AddTriggerState(
                 name = m[K_NAME] as? String ?: "",
                 nameEdited = m[K_EDITED] as? Boolean ?: false,
                 forRoutine = forRoutine,
+                returnEntry = returnEntry,
             )
         }
     }

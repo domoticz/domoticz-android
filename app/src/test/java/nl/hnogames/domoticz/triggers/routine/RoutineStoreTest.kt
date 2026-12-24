@@ -598,4 +598,19 @@ class RoutineStoreTest {
         assertFalse(imported(wider, confirmed))
         assertFalse(imported(confirmed.copy(serverId = "other"), confirmed))
     }
+
+    @Test fun aNewVoiceStarterMayNotTakeTheAliasOfAnotherRoutine() {
+        fun voice(id: String, phrase: String, alias: String) = RoutineFixtures.routine(id).copy(
+            triggers = listOf(
+                RoutineTrigger(
+                    TriggerKind.SPEECH, phrase, TriggerEvent.FIRE, name = alias,
+                    data = JsonObject().apply { addProperty("alias", alias) },
+                ),
+            ),
+        )
+        assertEquals(RoutineWrite.OK, store.save(voice("a", "movie time", "cinema")))
+        val second = voice("b", "lights out", "Cinema")
+        assertEquals(RoutineSave.SourceUsed, store.saveEdited(second, null, true, true))
+        assertTrue(store.saveEdited(voice("b", "lights out", "night"), null, true, true) is RoutineSave.Saved)
+    }
 }

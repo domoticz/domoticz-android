@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.preference.PreferenceManager
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerKind
+import java.util.Locale
 
 /** The slice of SharedPreferences the store needs; lets tests run without Android. */
 interface RoutinePrefs {
@@ -197,6 +199,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
      */
     fun saveEdited(
         routine: Routine, baseline: String?, schema2: Boolean = false, shareStarters: Boolean = false,
+        normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
     ): RoutineSave = synchronized(lock) {
         val draft = (RoutineJson.readEntry(RoutineJson.toJson(routine)) as? RoutineEntry.Ready)?.routine
             ?.takeUnless { it.usesSchema2 && !schema2 }
@@ -225,6 +228,14 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             state != ClaimState.FREE && !shared
         }
         if (taken) return@synchronized RoutineSave.SourceUsed
+        // a phrase or alias belongs to one routine; the claim above only sees the phrase a starter is stored under
+        val others = (stored.list as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Ready>()
+            .map { it.routine }.filter { it.id != draft.id }
+        val phraseUsed = shareStarters && draft.triggers.any { t ->
+            t.kind == TriggerKind.SPEECH && RoutineSource(t.kind.name, t.source) !in owned &&
+                others.any { r -> r.triggers.any { StarterMatch.collides(it, t, normalize) } }
+        }
+        if (phraseUsed) return@synchronized RoutineSave.SourceUsed
         val next = if (before == null) draft else draft.copy(
             enabled = before.enabled,
             note = draft.note.takeUnless { before.enabled && RoutineNotes.lookOnly(it) },

@@ -42,15 +42,16 @@ object RoutineSourceRules {
      * @param members what SceneMemberGuard said when that device is a scene or group
      * @param followsActive true when [trigger] has no server of its own and there are several
      *   (refused only with a linked device: without one there is no action that follows the active server)
+     * @param shared true when another routine may start on the same source, so a held one is not refused
      */
     fun refusal(
         kind: TriggerKind, trigger: TriggerDraft, sameSource: Int, claim: ClaimState, owned: Boolean, device: DevicesInfo?,
-        members: SceneBlock?, followsActive: Boolean = false,
+        members: SceneBlock?, followsActive: Boolean = false, shared: Boolean = false,
     ): Refusal? {
         if (owned) return null
         return when {
             trigger.runId.isNullOrEmpty() -> Refusal.NO_ID
-            claim == ClaimState.CLAIMED -> Refusal.USED
+            claim == ClaimState.CLAIMED && !shared -> Refusal.USED
             claim == ClaimState.UNKNOWN -> Refusal.CLAIMS_UNREADABLE
             trigger.password.isNotEmpty() -> Refusal.PASSWORD
             sameSource > 1 -> Refusal.SHARED

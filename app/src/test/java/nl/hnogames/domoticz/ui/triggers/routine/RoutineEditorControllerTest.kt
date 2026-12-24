@@ -1,5 +1,12 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import nl.hnogames.domoticz.containers.BeaconInfo
+import nl.hnogames.domoticz.containers.BluetoothInfo
+import nl.hnogames.domoticz.containers.LocationInfo
+import nl.hnogames.domoticz.containers.NFCInfo
+import nl.hnogames.domoticz.containers.QRCodeInfo
+import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.containers.WifiInfo
 import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
@@ -18,6 +25,7 @@ import nl.hnogames.domoticz.ui.triggers.TriggerDraft
 import nl.hnogames.domoticz.ui.triggers.TriggerKey
 import nl.hnogames.domoticz.ui.triggers.TriggerRow
 import nl.hnogames.domoticz.ui.triggers.TriggerServerState
+import com.google.android.gms.maps.model.LatLng
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -65,6 +73,12 @@ class RoutineEditorControllerTest {
                 state,
             )
         }
+
+        override fun entry(kind: TriggerKind, key: TriggerKey): Any? =
+            if (kind != TriggerKind.NFC || key.id !in tags) null else NFCInfo().also {
+                it.id = key.id
+                it.name = key.id
+            }
 
         override fun kindName(kind: TriggerKind) = kind.name
         override fun servers() = servers
@@ -1130,5 +1144,141 @@ class RoutineEditorControllerTest {
         c.save()
         assertTrue(c.finished)
         assertFalse(stored().single().actions.single().allowGuarded)
+    }
+
+    // ---- starters of the routine's own -----------------------------------------------------------------------------
+
+    private fun tag(id: String, name: String = "Door") = NFCInfo().also {
+        it.id = id
+        it.name = name
+    }
+
+    private fun voice(phrase: String, name: String) = SpeechInfo().also {
+        it.id = phrase
+        it.name = name
+    }
+
+    private fun starterEditor(s: MapState = state) = editor(null, s, true)
+
+    private fun sources(s: MapState = state) = RoutineDraftJson.read(s["draft"])!!.sources
+
+    private fun otherRoutine(vararg triggers: RoutineTrigger) {
+        val other = RoutineFixtures.routine("other").copy(name = "Other", triggers = triggers.toList())
+        assertEquals(RoutineWrite.OK, env.store.save(other))
+    }
+
+    @Test fun aCapturedEntryOfEveryKindBecomesAStarterInTheDraft() {
+        val entries = listOf<Pair<TriggerKind, Any>>(
+            TriggerKind.NFC to tag("t1"),
+            TriggerKind.QR to QRCodeInfo().also { it.id = "ab12"; it.name = "Code" },
+            TriggerKind.WIFI to WifiInfo().also { it.ssid = "Attic"; it.name = "Wifi" },
+            TriggerKind.BLUETOOTH to BluetoothInfo().also { it.id = "AA:BB:CC:DD:EE:FF"; it.name = "Car" },
+            TriggerKind.BEACON to BeaconInfo().also { it.id = "uuid"; it.name = "Desk"; it.major = 1; it.minor = 2 },
+            TriggerKind.GEOFENCE to LocationInfo(7, "Home", LatLng(52.0, 5.0), 100),
+            TriggerKind.SPEECH to voice("movie time", "Movie"),
+        )
+        val c = starterEditor()
+        entries.forEach { (kind, entry) -> c.starterCaptured(kind, entry) }
+        assertEquals(entries.map { it.first }, sources().map { it.kind })
+        assertTrue(sources().all { it.isOwn && it.enabled && it.events.size == 1 })
+        assertTrue(c.view()!!.sources.all { it.own && it.name != null && it.note == null })
+    }
+
+    @Test fun nothingIsCapturedWhenTheStartersAreNotTheRoutinesOwn() {
+        val c = editor()
+        c.starterCaptured(TriggerKind.NFC, tag("t1"))
+        assertTrue(c.view()!!.sources.isEmpty())
+        assertFalse(c.unsaved)
+    }
+
+    @Test fun aCancelledCaptureLeavesTheDraftAsItWas() {
+        val c = starterEditor()
+        c.chooseSource(null)
+        c.refresh()
+        assertTrue(c.view()!!.sources.isEmpty())
+        assertFalse(c.unsaved)
+    }
+
+    @Test fun aCapturedStarterSurvivesTheEditorBeingMadeAgain_andIsSaved() {
+        starterEditor().starterCaptured(TriggerKind.WIFI, WifiInfo().also { it.ssid = "Attic"; it.name = "Wifi" })
+        val c = starterEditor()
+        c.setEvents(sources().single().key, setOf(TriggerEvent.CONNECT, TriggerEvent.DISCONNECT))
+        assertTrue(c.beginPick(null))
+        c.picked(5, "Lamp", false)
+        c.save()
+        if (c.step == EditorStep.CLAIM) c.confirmClaim()
+        assertTrue(c.finished)
+        val triggers = stored().single().triggers
+        assertEquals(listOf(TriggerEvent.CONNECT, TriggerEvent.DISCONNECT), triggers.map { it.event })
+        assertEquals("Attic", triggers.first().data!!.get("ssid").asString)
+    }
+
+    @Test fun theLastEventOfAStarterStays() {
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.WIFI, WifiInfo().also { it.ssid = "Attic"; it.name = "Wifi" })
+        c.setEvents(sources().single().key, emptySet())
+        assertEquals(listOf(TriggerEvent.CONNECT), sources().single().events.map { it.event })
+    }
+
+    @Test fun aStarterCanBeSwitchedOffRenamedAndRemoved() {
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.BEACON, BeaconInfo().also { it.id = "uuid"; it.name = "Desk" })
+        val key = sources().single().key
+        c.setStarterEnabled(key, false)
+        c.renameStarter(key, "Office")
+        val row = sources().single()
+        assertFalse(row.enabled)
+        assertEquals("Office", row.name)
+        // the beacon is still known by the region it was added with
+        assertEquals("Desk", row.data!!.get("region").asString)
+        c.removeSource(key)
+        assertTrue(sources().isEmpty())
+    }
+
+    @Test fun pickingAStoredTriggerCopiesItsIdAndName() {
+        val c = starterEditor()
+        c.addSource(TriggerKind.NFC, "tag-a")
+        val row = sources().single()
+        assertEquals("tag-a", row.source)
+        assertEquals("tag-a", row.name)
+        assertTrue(row.isOwn)
+    }
+
+    @Test fun aStarterOfAnotherRoutineIsCopiedAndSaysWhoElseUsesIt() {
+        otherRoutine(RoutineTrigger(TriggerKind.NFC, "tag-a", TriggerEvent.FIRE, name = "Front door"))
+        val c = starterEditor()
+        val choice = c.sourceChoices().first { it.source == "tag-a" }
+        assertNull(choice.refusal)
+        assertEquals(listOf("Other"), choice.alsoUsedBy)
+        c.addSource(TriggerKind.NFC, "tag-a")
+        assertEquals("Front door", sources().single().name)
+        assertEquals(listOf("Other"), c.view()!!.sources.single().alsoUsedBy)
+    }
+
+    @Test fun aHeldTriggerStaysRefusedWithoutOwnStarters() {
+        otherRoutine(RoutineTrigger(TriggerKind.NFC, "tag-a", TriggerEvent.FIRE))
+        assertEquals(
+            RoutineSourceRules.Refusal.USED, editor().sourceChoices().first { it.source == "tag-a" }.refusal,
+        )
+    }
+
+    @Test fun aPhraseOfAnotherRoutineIsRefusedByName() {
+        val data = JsonObject().apply {
+            addProperty("phrase", "movie time")
+            addProperty("alias", "Cinema")
+        }
+        otherRoutine(RoutineTrigger(TriggerKind.SPEECH, "movie time", TriggerEvent.FIRE, name = "Cinema", data = data))
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.SPEECH, voice("Movie Time", "Film"))
+        assertEquals(EditorNotice.PhraseTaken("Other"), c.notice)
+        c.starterCaptured(TriggerKind.SPEECH, voice("lights out", "cinema"))
+        assertEquals(EditorNotice.PhraseTaken("Other"), c.notice)
+        assertTrue(sources().isEmpty())
+    }
+
+    @Test fun aPlaceGetsAnIdNoOtherRoutineHas() {
+        otherRoutine(RoutineTrigger(TriggerKind.GEOFENCE, "7", TriggerEvent.ENTER, name = "Work"))
+        starterEditor().starterCaptured(TriggerKind.GEOFENCE, LocationInfo(1, "Home", LatLng(52.0, 5.0), 100))
+        assertEquals("8", sources().single().source)
     }
 }

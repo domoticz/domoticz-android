@@ -101,6 +101,14 @@ class TriggerRepository(
         return if (i < 0) null else access(kind).toDraft(list[i], key.occurrence)
     }
 
+    /** The stored entry with [key], to read only; null when it is gone. */
+    fun entry(kind: TriggerKind, key: TriggerKey): Any? {
+        val acc = access(kind)
+        val list = load(kind)
+        val i = acc.indexOf(list, key)
+        return if (i < 0) null else list[i]
+    }
+
     /** Writes the fields of [draft] into the stored entry with [key]. False when that entry is gone. */
     fun update(kind: TriggerKind, key: TriggerKey, draft: TriggerDraft): Boolean {
         val acc = access(kind)

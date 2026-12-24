@@ -38,10 +38,15 @@ class RoutineSourceSheet : BottomSheetDialogFragment() {
         for (choice in choices) {
             val row = inflater.inflate(R.layout.item_routine_editor_row, rows, false)
             row.findViewById<TextView>(R.id.row_title).text = choice.name
-            row.findViewById<TextView>(R.id.row_sub).text = TriggerTexts.kindName(view.context, choice.kind)
+            row.findViewById<TextView>(R.id.row_sub).text = listOfNotNull(
+                TriggerTexts.kindName(view.context, choice.kind),
+                choice.alsoUsedBy.takeIf { it.isNotEmpty() }
+                    ?.let { getString(R.string.routine_also_used_by, it.joinToString(", ")) },
+            ).joinToString("\n")
             val note = row.findViewById<TextView>(R.id.row_note)
             val why = when {
                 choice.checking -> getString(R.string.routine_reading_device)
+                choice.phraseUsedBy != null -> getString(R.string.routine_phrase_used_by, choice.phraseUsedBy)
                 else -> choice.refusal?.let { RoutineEditorStrings.source(view.context, it) }
             }
             note.text = why

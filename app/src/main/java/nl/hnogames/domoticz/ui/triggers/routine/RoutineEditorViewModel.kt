@@ -24,6 +24,7 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import java.util.ArrayList
+import nl.hnogames.domoticz.ui.triggers.TriggerKey
 
 /** Keeps a [RoutineEditorController] over a rotation and connects it to the app. */
 class RoutineEditorViewModel(app: Application, handle: SavedStateHandle) : AndroidViewModel(app) {
@@ -53,6 +54,8 @@ private class AndroidEditorEnv(private val app: Application) : RoutineEditorEnv 
     override val mapper = DeviceUiMapper(MapperConfig(), AndroidLabelSource)
 
     override fun triggers(kind: TriggerKind): List<TriggerRow> = repo.rows(kind)
+    override fun entry(kind: TriggerKind, key: TriggerKey): Any? = repo.entry(kind, key)
+    override fun normalize(phrase: String?): String = repo.speechNormalize(phrase)
 
     override fun kindName(kind: TriggerKind): String = TriggerTexts.kindName(app, kind)
 
