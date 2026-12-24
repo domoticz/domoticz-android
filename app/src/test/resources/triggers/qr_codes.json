@@ -1,0 +1,32 @@
+[
+  {
+    "enabled": true,
+    "id": "qr-1",
+    "name": "Old",
+    "switchIdx": 1,
+    "switchName": "Device 1",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "serverId": "server-1",
+    "serverName": "Home"
+  },
+  {
+    "enabled": true,
+    "id": "qr-1",
+    "name": "New",
+    "switchIdx": 2,
+    "switchName": "Device 2",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "value": "20"
+  },
+  {
+    "enabled": true,
+    "id": "qr-2",
+    "name": "Scene",
+    "switchIdx": 5,
+    "switchName": "Device 5",
+    "switchPassword": "",
+    "isSceneOrGroup": true
+  }
+]

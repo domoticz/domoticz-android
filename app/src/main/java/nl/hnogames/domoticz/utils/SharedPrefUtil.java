@@ -47,6 +47,7 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticz.triggers.TriggerJson;
 import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.triggers.TriggerMatch;
 import nl.hnogames.domoticz.triggers.ServerScoped;
 import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
@@ -1184,22 +1185,11 @@ public class SharedPrefUtil {
 
     public LocationInfo getLocation(int id) {
         List<LocationInfo> locations = getLocations();
-        if (locations == null)
-            return null;
-        for (LocationInfo l : locations) {
-            if (l.getID() == id)
-                return l;
-        }
-        return null;
+        return locations == null ? null : TriggerMatch.place(locations, id);
     }
 
     public BeaconInfo getBeacon(String name) {
-        List<BeaconInfo> beacons = getBeaconList();
-        for (BeaconInfo l : beacons) {
-            if (l.getName().equals(name))
-                return l;
-        }
-        return null;
+        return TriggerMatch.beacon(getBeaconList(), name);
     }
 
     public void addLocation(LocationInfo location) {

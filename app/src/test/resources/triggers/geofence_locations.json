@@ -1,0 +1,34 @@
+[
+  {
+    "name": "First",
+    "latLng": {
+      "latitude": 52.0,
+      "longitude": 5.0
+    },
+    "id": 7,
+    "switchIdx": 1,
+    "switchPassword": "",
+    "radius": 400,
+    "enabled": false,
+    "switchName": "Device 1",
+    "isSceneOrGroup": false,
+    "serverId": "server-1",
+    "serverName": "Home"
+  },
+  {
+    "name": "Second",
+    "latLng": {
+      "latitude": 52.0,
+      "longitude": 5.0
+    },
+    "id": 7,
+    "switchIdx": 2,
+    "switchPassword": "",
+    "radius": 400,
+    "enabled": true,
+    "switchName": "Device 2",
+    "isSceneOrGroup": false,
+    "serverId": "server-1",
+    "serverName": "Home"
+  }
+]

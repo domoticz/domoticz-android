@@ -1,0 +1,31 @@
+[
+  {
+    "enabled": true,
+    "name": "Old",
+    "switchIdx": 1,
+    "switchName": "Device 1",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "serverId": "server-1",
+    "serverName": "Home",
+    "ssid": "HomeNet"
+  },
+  {
+    "enabled": false,
+    "name": "New",
+    "switchIdx": 2,
+    "switchName": "Device 2",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "ssid": "HomeNet"
+  },
+  {
+    "enabled": true,
+    "name": "No device",
+    "switchIdx": 0,
+    "switchName": "Device 0",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "ssid": "Office"
+  }
+]

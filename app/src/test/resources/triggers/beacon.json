@@ -1,0 +1,26 @@
+[
+  {
+    "enabled": false,
+    "id": "uuid-a",
+    "name": "Hall",
+    "switchIdx": 1,
+    "switchName": "Device 1",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "major": 1,
+    "minor": 2,
+    "serverId": "server-1",
+    "serverName": "Home"
+  },
+  {
+    "enabled": true,
+    "id": "uuid-b",
+    "name": "Hall",
+    "switchIdx": 2,
+    "switchName": "Device 2",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "major": 3,
+    "minor": 4
+  }
+]

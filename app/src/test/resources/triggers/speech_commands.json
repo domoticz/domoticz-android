@@ -1,0 +1,30 @@
+[
+  {
+    "enabled": false,
+    "id": "lights",
+    "name": "Lamp",
+    "switchIdx": 1,
+    "switchName": "Device 1",
+    "switchPassword": "",
+    "isSceneOrGroup": false
+  },
+  {
+    "enabled": true,
+    "id": "lights",
+    "name": "Lamp",
+    "switchIdx": 2,
+    "switchName": "Device 2",
+    "switchPassword": "0000",
+    "isSceneOrGroup": false
+  },
+  {
+    "enabled": true,
+    "id": "garden",
+    "name": "Yard",
+    "switchIdx": 3,
+    "switchName": "Device 3",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "value": "10"
+  }
+]

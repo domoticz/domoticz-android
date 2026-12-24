@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "routines": [
+    {
+      "schema": 1,
+      "id": "r-1",
+      "name": "Evening",
+      "enabled": true,
+      "server": {
+        "id": "server-1",
+        "name": "Home"
+      },
+      "when": [
+        {
+          "kind": "NFC",
+          "source": "04A1",
+          "event": "FIRE"
+        },
+        {
+          "kind": "GEOFENCE",
+          "source": "7",
+          "event": "ENTER"
+        },
+        {
+          "kind": "WIFI",
+          "source": "HomeNet",
+          "event": "DISCONNECT"
+        }
+      ],
+      "checks": [
+        {
+          "type": "time",
+          "start": 1200,
+          "end": 360
+        },
+        {
+          "type": "weekdays",
+          "days": [
+            1,
+            2
+          ]
+        },
+        {
+          "type": "night",
+          "sunsetOffset": -15,
+          "sunriseOffset": 0
+        },
+        {
+          "type": "sensor",
+          "idx": 9,
+          "name": "Lux",
+          "field": "Data",
+          "max": 50.0,
+          "maxAge": 600
+        }
+      ],
+      "actions": [
+        {
+          "idx": 2,
+          "name": "Device 2",
+          "scene": false,
+          "command": "FOLLOW_TRIGGER"
+        },
+        {
+          "idx": 3,
+          "name": "Selector",
+          "scene": false,
+          "command": "SELECTOR_LEVEL",
+          "value": 10.0,
+          "levelName": "Low"
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "id": "r-2",
+      "name": "Off",
+      "enabled": false,
+      "server": {
+        "name": "Home"
+      },
+      "when": [
+        {
+          "kind": "SPEECH",
+          "source": "lights",
+          "event": "FIRE"
+        }
+      ],
+      "checks": [],
+      "actions": [
+        {
+          "idx": 5,
+          "name": "Scene",
+          "scene": true,
+          "command": "ON"
+        }
+      ]
+    }
+  ]
+}

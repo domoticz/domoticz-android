@@ -1,0 +1,54 @@
+[
+  {
+    "enabled": true,
+    "id": "04A1",
+    "name": "Old",
+    "switchIdx": 1,
+    "switchName": "Device 1",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "serverId": "server-1",
+    "serverName": "Home"
+  },
+  {
+    "enabled": true,
+    "id": "04A1",
+    "name": "New",
+    "switchIdx": 2,
+    "switchName": "Device 2",
+    "switchPassword": "0000",
+    "isSceneOrGroup": false,
+    "serverId": "server-1",
+    "serverName": "Home"
+  },
+  {
+    "enabled": true,
+    "id": "04B2",
+    "name": "On first",
+    "switchIdx": 3,
+    "switchName": "Device 3",
+    "switchPassword": "",
+    "isSceneOrGroup": false
+  },
+  {
+    "enabled": false,
+    "id": "04B2",
+    "name": "Off last",
+    "switchIdx": 4,
+    "switchName": "Device 4",
+    "switchPassword": "",
+    "isSceneOrGroup": false
+  },
+  {
+    "enabled": true,
+    "id": "04C3",
+    "name": "Newer field",
+    "switchIdx": 1,
+    "switchName": "Device 1",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "serverId": "server-1",
+    "serverName": "Home",
+    "futureField": "kept"
+  }
+]

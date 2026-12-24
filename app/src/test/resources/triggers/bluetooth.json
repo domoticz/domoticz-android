@@ -1,0 +1,31 @@
+[
+  {
+    "enabled": true,
+    "id": "Car",
+    "name": "By name",
+    "switchIdx": 1,
+    "switchName": "Device 1",
+    "switchPassword": "",
+    "isSceneOrGroup": false
+  },
+  {
+    "enabled": true,
+    "id": "00:11:22:33:44:55",
+    "name": "Bound old",
+    "switchIdx": 2,
+    "switchName": "Device 2",
+    "switchPassword": "",
+    "isSceneOrGroup": false,
+    "serverId": "server-1",
+    "serverName": "Home"
+  },
+  {
+    "enabled": true,
+    "id": "00:11:22:33:44:55",
+    "name": "Bound new",
+    "switchIdx": 3,
+    "switchName": "Device 3",
+    "switchPassword": "",
+    "isSceneOrGroup": false
+  }
+]

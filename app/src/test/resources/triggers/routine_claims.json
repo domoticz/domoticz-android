@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "claims": [
+    {
+      "kind": "NFC",
+      "source": "04A1"
+    },
+    {
+      "kind": "GEOFENCE",
+      "source": "7"
+    },
+    {
+      "kind": "WIFI",
+      "source": "HomeNet"
+    },
+    {
+      "kind": "SPEECH",
+      "source": "lights"
+    },
+    {
+      "kind": "QR",
+      "source": "qr-1",
+      "kept": true
+    }
+  ]
+}

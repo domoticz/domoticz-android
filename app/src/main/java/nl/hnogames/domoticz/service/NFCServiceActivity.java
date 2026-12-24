@@ -19,6 +19,7 @@ import nl.hnogames.domoticz.triggers.NfcTagIntent;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.triggers.TriggerMatch;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.widgets.WidgetDeadline;
 
@@ -57,15 +58,9 @@ public class NFCServiceActivity extends AppCompatActivity {
         }
         Log.i(TAG, "NFC tag found.");
 
-        NFCInfo foundNFC = null;
         ArrayList<NFCInfo> nfcList = mSharedPrefs.getNFCList();
-        if (nfcList != null) {
-            for (NFCInfo n : nfcList) {
-                if (tagID.equals(n.getId()))
-                    foundNFC = n;
-            }
-        }
-        if (foundNFC == null || !foundNFC.isEnabled()) {
+        final NFCInfo foundNFC = nfcList == null ? null : TriggerMatch.nfc(nfcList, tagID);
+        if (foundNFC == null) {
             finish();
             return;
         }
