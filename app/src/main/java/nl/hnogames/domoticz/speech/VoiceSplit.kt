@@ -107,13 +107,21 @@ class VoiceSplit(
             steps.any { it !== s && (it.action != s.action || it.action is VoiceAction.Value) }
     }
 
-    /** The first part of any alternative that names a lock or a protected thing. */
+    /**
+     * The first part of any alternative that names a lock or a protected thing. When the sentence is heard as several
+     * commands, an alternative without an "and" that names one refuses it too: that may be what was said.
+     */
     private fun forbidden(alternatives: List<String>): VoicePlan.NotAll? {
+        val first = split(fold(alternatives.firstOrNull { it.isNotBlank() }.orEmpty().trim()))
+        val several = first.size > 1 && (grammar.parse(first[0]).isNotEmpty() || saved(first[0]) != null)
         for (raw in alternatives) {
             val text = raw.trim()
             if (text.isEmpty() || text.length > MAX_CHARS || exactWithAnd(text)) continue
             val parts = split(fold(text))
-            if (parts.size < 2) continue
+            if (parts.size < 2) {
+                if (several) refusedName(fold(text))?.let { return VoicePlan.NotAll(fold(text), it) }
+                continue
+            }
             var verb: VoiceParse? = null
             for (part in parts) {
                 val read = read(part, verb)

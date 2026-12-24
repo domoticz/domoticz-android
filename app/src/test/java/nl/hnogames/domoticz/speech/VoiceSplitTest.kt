@@ -196,5 +196,34 @@ class VoiceSplitTest {
 
     @Test fun aPartWithItsOwnOnOrOffWordDoesNotBorrowTheVerb() {
         assertEquals(VoiceSplitProblem.UNCLEAR, problem(plan("turn on kitchen and off hall")))
+        // with a long name, "turn on off ..." would still match it and switch it on
+        val long = candidates + cand(9, "Kitchen ceiling spotlights")
+        assertEquals(VoiceSplitProblem.UNCLEAR, problem(plan("turn on hall and off kitchen ceiling spotlights", catalog = long)))
+    }
+
+    @Test fun aRoutinePhraseClaimedUnderAnotherLanguageIsNotAPart() {
+        val tr = Locale("tr")
+        val commands = listOf(saved("ISI", 2))
+        val index = VoiceIndex(VoiceCatalog(null, candidates, 0L), tr)
+        // "\u0131" is the dotless i, what Turkish lower case makes of "I"
+        val heard = "\u0131s\u0131 on and kitchen off"
+        fun read(claimed: Set<String>) = VoiceSplit(
+            grammar, index, "and", SpeechMatcher("on", "off", tr), commands, claimed, { false },
+        ).plan(listOf(heard), VoicePlan.None(heard))
+
+        assertEquals(VoiceSplitProblem.PHRASE, problem(read(setOf("isi"))))
+        assertEquals(listOf(2 to VoiceAction.On, 1 to VoiceAction.Off), sends(read(emptySet())))
+    }
+
+    @Test fun aLaterAlternativeWithoutAndNamingALockRefusesAll() {
+        val sentence = "turn on kitchen and hall"
+        assertEquals(VoiceSplitProblem.LOCK, problem(plan(sentence, "turn on front door")))
+        assertEquals(VoiceSplitProblem.LOCK, problem(plan(sentence, "front door")))
+        assertEquals(VoiceSplitProblem.PROTECTED, problem(plan(sentence, "turn on garage")))
+        // also when another alternative would run on its own
+        assertEquals(VoiceSplitProblem.LOCK, problem(plan(sentence, "turn on porch", "turn on front door")))
+        assertEquals(2, sends(plan(sentence, "turn on the moon")).size)
+        // a single command stays as it was
+        assertTrue(plan("turn on porch", "turn on front door") is VoicePlan.Run)
     }
 }

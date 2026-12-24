@@ -33,8 +33,12 @@ class VoiceSaveAs(
     private val normalize: (String?) -> String,
     /** The catalog of the server the command went to. */
     private val index: VoiceIndex,
+    /** The "and" words that join commands in one sentence, separated by `|`. */
+    andWords: String,
     private val isQuestion: (String) -> Boolean,
 ) {
+    private val ands = andWords.split('|').map { VoiceText.fold(it, locale) }.filter { it.isNotEmpty() }.toSet()
+
     /** Null unless [step] switches one device, scene or group on or off: a saved phrase can say nothing else exactly. */
     fun offer(heard: String, step: VoiceStep, serverId: String?, serverName: String?): VoiceSaveOffer? {
         if (step.key.kind == VoiceTargetKind.ROOM) return null
@@ -56,12 +60,21 @@ class VoiceSaveAs(
     /**
      * A saved phrase wins over the built-in commands and toggles when said alone, so it must not be one of those, nor end in
      * an on or off word (which would then be read as part of the phrase), nor take the place of another thing or a room,
-     * nor read as a question with its word behind it.
+     * nor read as a question with its word behind it, nor hold a command next to an "and" word.
      */
     private fun usable(phrase: String, key: VoiceKey): Boolean =
         phrase.isNotEmpty() && phrase.substringAfterLast(' ') !in setOf(normalize(onWord), normalize(offWord)) &&
-            grammar.parse(VoiceText.fold(phrase, locale)).isEmpty() &&
+            grammar.parse(VoiceText.fold(phrase, locale)).isEmpty() && !joinsCommands(phrase) &&
             listOf(onWord, offWord).none { isQuestion("$phrase ${normalize(it)}") } && !takesOver(phrase, key)
+
+    /** True when an "and" word cuts [phrase] into parts of which one reads as a command ("kitchen off and bedroom"). */
+    private fun joinsCommands(phrase: String): Boolean {
+        val parts = mutableListOf(mutableListOf<String>())
+        for (token in VoiceText.tokens(VoiceText.fold(phrase, locale))) {
+            if (token in ands) parts.add(mutableListOf()) else parts.last().add(token)
+        }
+        return parts.size > 1 && parts.any { grammar.parse(it.joinToString(" ")).isNotEmpty() }
+    }
 
     /** True when "[phrase]", alone or with its word, names something else than [key] today. */
     private fun takesOver(phrase: String, key: VoiceKey): Boolean {
@@ -82,9 +95,7 @@ class VoiceSaveAs(
     fun check(raw: String, offer: VoiceSaveOffer, rows: List<TriggerRow>, claimed: Set<String>): VoiceSaveCheck {
         val phrase = TriggerAddVoice.phrase(raw, normalize) ?: return VoiceSaveCheck.Unusable(raw)
         if (TriggerAddVoice.tooLong(raw) || !usable(phrase, offer.key)) return VoiceSaveCheck.Unusable(phrase)
-        val routine = claimed.map(normalize).toSet()
-        for (said in listOf(phrase, "$phrase ${normalize(onWord)}", "$phrase ${normalize(offWord)}"))
-            if (said in routine || TriggerAddVoice.nameTaken(rows, said, null, normalize)) return VoiceSaveCheck.Exists(said)
+        taken(phrase, rows, claimed)?.let { return VoiceSaveCheck.Exists(it) }
         return VoiceSaveCheck.Ok(
             SpeechInfo().apply {
                 id = phrase
@@ -99,6 +110,13 @@ class VoiceSaveAs(
                 serverName = offer.serverName
             }
         )
+    }
+
+    /** What of [phrase], alone or with its on or off word, is a saved phrase or a routine's already; null when free. */
+    fun taken(phrase: String, rows: List<TriggerRow>, claimed: Set<String>): String? {
+        val routine = claimed.map(normalize).toSet()
+        return listOf(phrase, "$phrase ${normalize(onWord)}", "$phrase ${normalize(offWord)}")
+            .firstOrNull { it in routine || TriggerAddVoice.nameTaken(rows, it, null, normalize) }
     }
 
     companion object {

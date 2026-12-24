@@ -1496,6 +1496,14 @@
     <string name="speech_room_skipped">Skipped: %1$d</string>
     <string name="speech_room_failed">Failed or no answer: %1$d (%2$s)</string>
     <string name="speech_room_not_sent">Not sent: %1$d</string>
+    <string name="speech_skip_line">%1$s: %2$s</string>
+    <string name="speech_skip_lock">lock or security panel</string>
+    <string name="speech_skip_protected">protected</string>
+    <string name="speech_skip_scene">holds a locked or protected device</string>
+    <string name="speech_skip_value">cannot take that value</string>
+    <string name="speech_skip_other">not allowed</string>
+    <string name="speech_skip_more">And %1$d more</string>
+    <string name="speech_skip_planned">Locked or protected in a room: %1$d</string>
     <string name="speech_room_empty">There is nothing in %1$s to switch</string>
     <string name="speech_room_no_lights">There are no lights in %1$s</string>
     <string name="speech_room_too_many">%1$s has %2$d devices to switch, the limit is %3$d</string>
@@ -1577,7 +1585,9 @@
     <string name="speech_save_as_off">Voice command triggers are off: turn them on under Triggers.</string>
     <string name="speech_save_as_unchecked">Nothing was saved. The device list could not be read.</string>
     <string name="speech_save_as_exists">“%1$s” is already a voice command. Nothing was saved.</string>
-    <string name="speech_save_as_unusable">Nothing was saved. “%1$s” cannot be used: choose other words, without on or off.</string>
+    <string name="speech_save_as_unusable">Nothing was saved. “%1$s” cannot be used. Choose other words that are not a command or a question, do not name a device or room, and do not end in on or off.</string>
+    <string name="speech_save_as_no_routines">Nothing was saved. The routines could not be checked.</string>
+    <string name="speech_save_as_failed">Nothing was saved. Try again.</string>
     <string name="speech_undone">Undone</string>
     <string name="speech_undo_failed">Could not undo</string>
     <string name="speech_undo_changed">The device changed since; nothing was undone</string>

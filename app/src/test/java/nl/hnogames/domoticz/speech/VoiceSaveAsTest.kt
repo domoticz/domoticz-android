@@ -15,18 +15,21 @@ class VoiceSaveAsTest {
     private val en = Locale.ENGLISH
     private val matcher = SpeechMatcher("On", "Off", en)
     private val grammar = VoiceTemplates.grammar(
-        "turn on {name}|turn {name} on", "turn off {name}|turn {name} off", "the", "On", "Off", en,
+        "turn on {name}|turn {name} on", "turn off {name}|turn {name} off", "", "", "the", "On", "Off", en,
+        VoiceNumberWords.NONE, VoiceUnits.NONE, "{name} lights",
     )
     private val lamp = VoiceKey(VoiceTargetKind.DEVICE, 5)
     private fun cand(idx: Int, name: String) =
         VoiceCandidate(VoiceKey(VoiceTargetKind.DEVICE, idx), name, DeviceFamily.TOGGLE, null, null)
     private val index = VoiceIndex(
         VoiceCatalog(
-            null, listOf(cand(1, "Kitchen"), cand(3, "Bedroom"), cand(5, "Lamp")), 0L, rooms = listOf(VoiceRoom(1, "Attic")),
+            null,
+            listOf(cand(1, "Kitchen"), cand(3, "Bedroom"), cand(5, "Lamp"), cand(6, "Beam").copy(rooms = listOf(1), light = true)),
+            0L, rooms = listOf(VoiceRoom(1, "Attic")),
         ),
         en,
     )
-    private val saver = VoiceSaveAs("On", "Off", grammar, en, matcher::normalize, index) { it.startsWith("is ") }
+    private val saver = VoiceSaveAs("On", "Off", grammar, en, matcher::normalize, index, "and") { it.startsWith("is ") }
 
     private fun step(action: VoiceAction, key: VoiceKey = lamp) = VoiceStep(key, "Lamp", action)
 
@@ -84,6 +87,16 @@ class VoiceSaveAsTest {
         for (typed in listOf("bedroom", "the kitchen", "attic")) assertTrue(typed, check(typed) is VoiceSaveCheck.Unusable)
         assertTrue(check("lamp") is VoiceSaveCheck.Ok)
         assertEquals("lamp", offer("bedroom on")!!.phrase)
+    }
+
+    @Test fun aRoomSaidThroughAPatternIsNotTaken() {
+        assertTrue(check("attic lights") is VoiceSaveCheck.Unusable)
+    }
+
+    @Test fun aPhraseThatReadsAsSeveralCommandsIsRefused() {
+        for (typed in listOf("kitchen off and bedroom", "movie and turn on lamp"))
+            assertTrue(typed, check(typed) is VoiceSaveCheck.Unusable)
+        assertTrue(check("salt and pepper") is VoiceSaveCheck.Ok)
     }
 
     @Test fun aQuestionWordInFrontIsRefused() {

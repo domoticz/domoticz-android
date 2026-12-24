@@ -7,6 +7,11 @@ import nl.hnogames.domoticz.triggers.run.RunEnd
 import nl.hnogames.domoticz.triggers.run.RunLimits
 import nl.hnogames.domoticz.triggers.run.RunReport
 
+/** Why a member was left alone when it was its turn. */
+enum class VoiceSkip { LOCK, PROTECTED, SCENE_MEMBER, VALUE, OTHER }
+
+data class VoiceSkipped(val name: String, val why: VoiceSkip)
+
 /** What came of switching a room. [skipped] were left alone, [failed] may or may not have run, [notSent] were not tried. */
 data class VoiceRoomResult(
     val switched: Int,
@@ -16,6 +21,8 @@ data class VoiceRoomResult(
     val notSent: Int,
     val failedNames: List<String>,
     val stopped: Boolean,
+    /** Those of [skipped] that were left alone during the run; the others were left out when it was planned. */
+    val skippedNames: List<VoiceSkipped> = emptyList(),
 ) {
     /** Everything that was meant is done. */
     val complete: Boolean get() = skipped == 0 && failed == 0 && notSent == 0
@@ -26,8 +33,6 @@ data class VoiceRoomResult(
 
 /** Pure: how one member of a room run is counted, and what the run adds up to. */
 object VoiceRoomRun {
-    private const val SKIPPED = "skipped"
-
     /** Long enough for every member of a room to answer slowly. */
     val LIMITS = RunLimits(maxMembers = VoiceRooms.MAX_STEPS, totalTimeoutMs = 180_000)
 
@@ -43,30 +48,45 @@ object VoiceRoomRun {
         when (outcome) {
             TriggerOutcome.SENT -> if (alreadySo) MemberResult.AlreadyInState else MemberResult.Sent
             TriggerOutcome.REFUSED -> MemberResult.Refused(
-                if (decision === VoiceSendDecision.Changed || blocked == SceneBlock.UNREADABLE) null else SKIPPED
+                // the reason names a skip; without one the member counts as failed
+                if (decision === VoiceSendDecision.Changed || blocked == SceneBlock.UNREADABLE) null
+                else skip(decision, blocked).name
             )
             TriggerOutcome.REJECTED, TriggerOutcome.WRONG_CODE, TriggerOutcome.NOTHING_TO_SEND -> MemberResult.Refused(null)
             TriggerOutcome.FAILED -> if (found) MemberResult.NoAnswer else MemberResult.Refused(null)
             TriggerOutcome.SERVER_MISSING -> MemberResult.MissingServer
         }
 
+    private fun skip(decision: VoiceSendDecision?, blocked: SceneBlock?): VoiceSkip = when {
+        blocked == SceneBlock.GUARDED -> VoiceSkip.SCENE_MEMBER
+        decision is VoiceSendDecision.Refused ->
+            if (decision.reason == VoiceRefusal.PROTECTED) VoiceSkip.PROTECTED else VoiceSkip.LOCK
+        decision is VoiceSendDecision.Invalid -> VoiceSkip.VALUE
+        else -> VoiceSkip.OTHER
+    }
+
     /** [skippedBefore] are the members the plan already left out. */
     @JvmStatic
     fun result(report: RunReport<VoiceStep>, skippedBefore: Int): VoiceRoomResult {
         var switched = 0
         var already = 0
-        var skipped = skippedBefore
+        val skipped = ArrayList<VoiceSkipped>()
         var notSent = 0
         val failed = ArrayList<String>()
         for ((step, result) in report.members) {
             when (result) {
                 MemberResult.Sent -> switched++
                 MemberResult.AlreadyInState -> already++
-                is MemberResult.Refused -> if (result.reason == SKIPPED) skipped++ else failed.add(step.name)
+                is MemberResult.Refused -> {
+                    val why = result.reason
+                    if (why != null) skipped.add(VoiceSkipped(step.name, VoiceSkip.valueOf(why))) else failed.add(step.name)
+                }
                 MemberResult.NoAnswer, MemberResult.MissingServer -> failed.add(step.name)
                 MemberResult.NotStarted -> notSent++
             }
         }
-        return VoiceRoomResult(switched, already, skipped, failed.size, notSent, failed, report.end == RunEnd.STOPPED)
+        return VoiceRoomResult(
+            switched, already, skippedBefore + skipped.size, failed.size, notSent, failed, report.end == RunEnd.STOPPED, skipped,
+        )
     }
 }

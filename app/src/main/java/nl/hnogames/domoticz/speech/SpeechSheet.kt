@@ -522,9 +522,29 @@ class SpeechSheet : BottomSheetDialogFragment() {
         getString(R.string.speech_room_switched, result.switched),
         if (result.already > 0) getString(R.string.speech_room_already, result.already) else null,
         if (result.skipped > 0) getString(R.string.speech_room_skipped, result.skipped) else null,
+        *skippedLines(result).toTypedArray(),
         if (result.failed > 0) getString(R.string.speech_room_failed, result.failed, result.failedNames.joinToString(", ")) else null,
         if (result.notSent > 0) getString(R.string.speech_room_not_sent, result.notSent) else null,
     ).joinToString("\n")
+
+    /** The first few of what was skipped during the run, each with why, and how many the rooms left out. */
+    private fun skippedLines(result: VoiceRoomResult): List<String> {
+        val named = result.skippedNames
+        val lines = named.take(MAX_SKIPPED_NAMES).map {
+            val why = when (it.why) {
+                VoiceSkip.LOCK -> R.string.speech_skip_lock
+                VoiceSkip.PROTECTED -> R.string.speech_skip_protected
+                VoiceSkip.SCENE_MEMBER -> R.string.speech_skip_scene
+                VoiceSkip.VALUE -> R.string.speech_skip_value
+                VoiceSkip.OTHER -> R.string.speech_skip_other
+            }
+            getString(R.string.speech_skip_line, it.name, getString(why))
+        }.toMutableList()
+        if (named.size > MAX_SKIPPED_NAMES) lines.add(getString(R.string.speech_skip_more, named.size - MAX_SKIPPED_NAMES))
+        val before = result.skipped - named.size
+        if (before > 0) lines.add(getString(R.string.speech_skip_planned, before))
+        return lines
+    }
 
     private fun pulseOn() {
         val h = halo ?: return
@@ -616,6 +636,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
         const val EXTRA_TEXT = "text"
         private const val ARG_CAPTURE = "capture"
         private const val TAG_SAVE = "speech_save_dialog"
+        private const val MAX_SKIPPED_NAMES = 3
         private const val KEY_SAVE = "speech:saveas"
         private const val MAX_COMMANDS = 8
         private const val NO_LEVEL_MS = 600L
