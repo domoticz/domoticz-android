@@ -66,15 +66,4 @@ class TriggerLinkChainTest {
     @Test fun resultNeverPrintsThePassword() {
         assertFalse(LinkResult("t", 1, "n", false, null, "secret").toString().contains("secret"))
     }
-
-    @Test fun targetRoundTripsIncludingSeparatorAndNullId() {
-        val k = TriggerKey("a|b|c", 2)
-        assertEquals(nl.hnogames.domoticz.triggers.TriggerKind.QR to k, TriggerLinkTarget.decode(TriggerLinkTarget.encode(nl.hnogames.domoticz.triggers.TriggerKind.QR, k)))
-        val n = TriggerKey(null, 0)
-        assertEquals(nl.hnogames.domoticz.triggers.TriggerKind.QR to n, TriggerLinkTarget.decode(TriggerLinkTarget.encode(nl.hnogames.domoticz.triggers.TriggerKind.QR, n)))
-        assertNull(TriggerLinkTarget.decode("QR|x"))
-        assertNull(TriggerLinkTarget.decode("NOPE|0|a"))
-        assertNull(TriggerLinkTarget.decode("QR|-1|a"))
-        assertNull(TriggerLinkTarget.decode(null))
-    }
 }

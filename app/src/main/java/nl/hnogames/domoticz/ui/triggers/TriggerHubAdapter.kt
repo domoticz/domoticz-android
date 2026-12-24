@@ -10,9 +10,6 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.chip.Chip
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -20,9 +17,6 @@ import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 
 /** What the hub does with a tap in its list. */
 interface TriggerHubActions {
-    fun onCard(card: HubItem.Card)
-    fun onCardSwitch(card: HubItem.Card, checked: Boolean)
-    fun onCardMenu(card: HubItem.Card, anchor: View)
     fun onMasterSwitch(kind: TriggerKind, on: Boolean)
     fun onKindSettings(kind: TriggerKind)
     fun onSetting(setting: HubSetting)
@@ -33,7 +27,7 @@ interface TriggerHubActions {
     fun onRoutineCreate()
 }
 
-/** The hub list: a header per kind, then its cards. Items are identified by [HubItem.key] (kind and entry key). */
+/** The hub list: the routines, then a section per kind. Items are identified by [HubItem.key]. */
 class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<HubItem, RecyclerView.ViewHolder>(Diff) {
     /** Binds the item with [key] again, for a switch the user flipped that the data did not follow. */
     fun rebind(key: String) {
@@ -44,7 +38,6 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
     override fun getItemViewType(position: Int) = when (getItem(position)) {
         is HubItem.Header -> TYPE_HEADER
         is HubItem.Setting -> TYPE_SETTING
-        is HubItem.Card -> TYPE_CARD
         is HubItem.RoutineHeader -> TYPE_ROUTINE_HEADER
         is HubItem.NoRoutines -> TYPE_NO_ROUTINES
         is HubItem.RoutineCard -> TYPE_ROUTINE
@@ -57,8 +50,7 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             TYPE_SETTING -> SettingHolder(inflater.inflate(R.layout.item_trigger_setting, parent, false))
             TYPE_ROUTINE_HEADER -> CreateHolder(inflater.inflate(R.layout.item_routine_header, parent, false))
             TYPE_NO_ROUTINES -> CreateHolder(inflater.inflate(R.layout.item_routine_none, parent, false))
-            TYPE_ROUTINE -> RoutineHolder(inflater.inflate(R.layout.item_routine_card, parent, false))
-            else -> CardHolder(inflater.inflate(R.layout.item_trigger_card, parent, false))
+            else -> RoutineHolder(inflater.inflate(R.layout.item_routine_card, parent, false))
         }
     }
 
@@ -66,19 +58,16 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         when (val item = getItem(position)) {
             is HubItem.Header -> (holder as HeaderHolder).bind(item)
             is HubItem.Setting -> (holder as SettingHolder).bind(item)
-            is HubItem.Card -> (holder as CardHolder).bind(item)
             is HubItem.RoutineCard -> (holder as RoutineHolder).bind(item)
             is HubItem.RoutineHeader -> (holder as CreateHolder).bind(item.canCreate)
-            is HubItem.NoRoutines -> (holder as CreateHolder).bind(item.canCreate, item.onlyRoutines)
+            is HubItem.NoRoutines -> (holder as CreateHolder).bind(item.canCreate)
         }
     }
 
     private inner class CreateHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val create = view.findViewById<View>(R.id.routine_create)
-        private val none = view.findViewById<TextView>(R.id.routine_none_text)
 
-        fun bind(canCreate: Boolean, onlyRoutines: Boolean = false) {
-            none?.setText(if (onlyRoutines) R.string.routine_none_only else R.string.routine_none)
+        fun bind(canCreate: Boolean) {
             create?.visibility = if (canCreate) View.VISIBLE else View.GONE
             create?.setOnClickListener { actions.onRoutineCreate() }
         }
@@ -199,66 +188,6 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         }
     }
 
-    private inner class CardHolder(view: View) : RecyclerView.ViewHolder(view) {
-        private val card = view as MaterialCardView
-        private val icon = view.findViewById<ImageView>(R.id.card_icon)
-        private val title = view.findViewById<TextView>(R.id.card_title)
-        private val device = view.findViewById<TextView>(R.id.card_device)
-        private val detail = view.findViewById<TextView>(R.id.card_detail)
-        private val chipServer = view.findViewById<Chip>(R.id.chip_server)
-        private val chipError = view.findViewById<Chip>(R.id.chip_error)
-        private val chipLast = view.findViewById<Chip>(R.id.chip_last)
-        private val switch = view.findViewById<MaterialSwitch>(R.id.card_switch)
-        private val more = view.findViewById<ImageButton>(R.id.card_more)
-
-        fun bind(item: HubItem.Card) {
-            val c = itemView.context
-            val d = item.row.draft
-            icon.setImageResource(TriggerKindUi.icon(item.kind))
-            title.text = TriggerKindUi.shownName(item.kind, d.name).ifBlank { TriggerTexts.kindName(c, item.kind) }
-            val usedBy = item.usedBy
-            device.text = usedBy?.let { RoutineTexts.usedBy(c, it) } ?: TriggerTexts.deviceLine(c, item.device)
-            val primary = MaterialColors.getColor(device, androidx.appcompat.R.attr.colorPrimary)
-            val subtle = MaterialColors.getColor(device, com.google.android.material.R.attr.colorOnSurfaceVariant)
-            device.setTextColor(if (usedBy == null && item.device == DeviceLine.ChooseDevice) primary else subtle)
-            val source = if (item.kind == TriggerKind.QR) TriggerDisplayText.of(TriggerQr.text(d.detail), 40) else d.detail
-            detail.text = source
-            detail.visibility = if (source.isBlank()) View.GONE else View.VISIBLE
-
-            chipServer.text = item.serverLabel
-            chipServer.visibility = if (item.serverLabel != null) View.VISIBLE else View.GONE
-            chipError.visibility = if (item.row.serverMissing) View.VISIBLE else View.GONE
-            val status = item.status
-            if (status == null) {
-                chipLast.visibility = View.GONE
-            } else {
-                chipLast.visibility = View.VISIBLE
-                chipLast.text = TriggerTexts.lastRun(c, status)
-                val (bg, fg) = when (status.tone) {
-                    TriggerRowUi.Tone.ERROR -> com.google.android.material.R.attr.colorErrorContainer to com.google.android.material.R.attr.colorOnErrorContainer
-                    TriggerRowUi.Tone.OK -> com.google.android.material.R.attr.colorSecondaryContainer to com.google.android.material.R.attr.colorOnSecondaryContainer
-                    TriggerRowUi.Tone.NEUTRAL -> com.google.android.material.R.attr.colorSurfaceContainerHighest to com.google.android.material.R.attr.colorOnSurface
-                }
-                chipLast.chipBackgroundColor = android.content.res.ColorStateList.valueOf(MaterialColors.getColor(chipLast, bg))
-                chipLast.setTextColor(MaterialColors.getColor(chipLast, fg))
-            }
-            itemView.findViewById<View>(R.id.card_chips).visibility =
-                if (item.serverLabel != null || item.row.serverMissing || status != null) View.VISIBLE else View.GONE
-
-            // the kind's master is off: dimmed, but still tappable and editable
-            card.alpha = if (item.dimmed) DIMMED else 1f
-
-            switch.contentDescription = title.text
-            // clear the listener, set the state, then listen again, so binding never counts as a tap
-            switch.setOnCheckedChangeListener(null)
-            switch.isChecked = d.enabled
-            switch.setOnCheckedChangeListener { _, checked -> actions.onCardSwitch(item, checked) }
-            more.contentDescription = c.getString(R.string.trigger_more_desc, title.text)
-            more.setOnClickListener { actions.onCardMenu(item, more) }
-            card.setOnClickListener { actions.onCard(item) }
-        }
-    }
-
     private object Diff : DiffUtil.ItemCallback<HubItem>() {
         override fun areItemsTheSame(a: HubItem, b: HubItem) = a.key == b.key
         override fun areContentsTheSame(a: HubItem, b: HubItem) = a == b
@@ -266,11 +195,9 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
 
     private companion object {
         const val TYPE_HEADER = 0
-        const val TYPE_CARD = 1
         const val TYPE_SETTING = 2
         const val TYPE_ROUTINE_HEADER = 3
         const val TYPE_NO_ROUTINES = 4
         const val TYPE_ROUTINE = 5
-        const val DIMMED = 0.6f
     }
 }

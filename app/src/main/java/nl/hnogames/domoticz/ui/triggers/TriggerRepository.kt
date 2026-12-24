@@ -51,17 +51,8 @@ class SharedPrefTriggerListPrefs(private val util: SharedPrefUtil) : TriggerList
     override fun rawEntries(kind: TriggerKind): List<JsonObject> = util.getTriggerRawEntries(kind)
 }
 
-/** An entry taken out of its list, with what [TriggerRepository.restore] needs to put it back. */
-class TriggerRemoved internal constructor(
-    val kind: TriggerKind, internal val dto: Any, val index: Int, internal val raw: JsonObject?, internal val copies: Int = 1,
-) {
-    /** The entry as it was put back when it had to get another id (see [TriggerRepository.restore]), so a second undo finds it. */
-    internal var restoredAs: Any? = null
-}
-
 /**
- * Reads and changes the trigger lists. Every change loads the list fresh, finds the entry by [TriggerKey], changes it
- * and saves through [TriggerListPrefs], so a screen that holds an old copy never overwrites newer data and fields
+ * Reads the trigger lists and appends to them. A save loads the list fresh and goes through [TriggerListPrefs], so fields
  * this version does not know survive. [effects] run around each save.
  * [servers] and [active] come from the app's server util (never construct ServerUtil here: its constructor writes).
  */
@@ -114,20 +105,9 @@ class TriggerRepository(
         return if (i < 0) null else list[i]
     }
 
-    /** Writes the fields of [draft] into the stored entry with [key]. False when that entry is gone. */
-    fun update(kind: TriggerKind, key: TriggerKey, draft: TriggerDraft): Boolean {
-        val acc = access(kind)
-        val list = load(kind).toMutableList()
-        val i = acc.indexOf(list, key)
-        if (i < 0) return false
-        list[i] = acc.apply(list[i], draft)
-        save(kind, list)
-        return true
-    }
-
     /**
      * Appends [dto] (an entry of the class of [kind]) and saves. The last run stored under its id is dropped first: it
-     * belongs to an earlier, deleted entry. (Not done in [remove], so undo keeps the history.) Returns that id.
+     * belongs to an earlier, deleted entry. Returns that id.
      */
     fun add(kind: TriggerKind, dto: Any): String? {
         if (listsClosed) return null
@@ -137,56 +117,17 @@ class TriggerRepository(
         return id
     }
 
-    /** Takes the entry out and saves. Null when it is already gone. */
-    fun remove(kind: TriggerKind, key: TriggerKey): TriggerRemoved? {
-        val acc = access(kind)
-        val list = load(kind)
-        val r = TriggerListEdit.remove(list, key, acc)
-        val dto = r.dto ?: return null
-        val raw = prefs.rawEntries(kind).getOrNull(r.index)
-        save(kind, r.list)
-        return TriggerRemoved(kind, dto, r.index, raw, r.copies)
-    }
-
-    /** Puts a removed entry back where it was, with the fields this version does not know. Doing it twice changes nothing. */
-    fun restore(removed: TriggerRemoved) {
-        if (listsClosed) return
-        val list = load(removed.kind)
-        val dto = removed.restoredAs ?: removed.dto
-        val back = TriggerListEdit.restore(list, dto, removed.index, removed.copies)
-        if (back === list) return
-        val taken = removed.kind == TriggerKind.GEOFENCE && dto is LocationInfo && list.any { it is LocationInfo && it.id == dto.id }
-        if (!taken) {
-            save(removed.kind, back, listOfNotNull(removed.raw))
-            return
-        }
-        // A new place took the id after the removal (ids are the highest + 1): two places with one id would share a geofence.
-        // The restored one gets a fresh id, also in its raw JSON (carried fields are matched by id). Its run history stays with the old id.
-        val old = dto as LocationInfo
-        val fresh = TriggerAddPlace.nextId(list.mapNotNull { (it as? LocationInfo)?.id }, reservedPlaceIds())
-        val moved = LocationInfo(fresh, old.name, old.location, old.radius).also {
-            it.switchIdx = old.switchIdx; it.switchPassword = old.switchPassword; it.enabled = old.enabled; it.address = old.address
-            it.switchName = old.switchName; it.value = old.value; it.isSceneOrGroup = old.isSceneOrGroup
-            it.serverId = old.serverId; it.serverName = old.serverName
-        }
-        val raw = removed.raw?.deepCopy()?.also { it.addProperty(removed.kind.idField, fresh) }
-        runLog?.forget(removed.kind, access(removed.kind).runId(moved))
-        save(removed.kind, TriggerListEdit.restore(list, moved, removed.index), listOfNotNull(raw))
-        removed.restoredAs = moved
-    }
-
     /**
      * After the master switch of [kind] was stored. No permission checks are done here: callers must run
      * [nl.hnogames.domoticz.triggers.TriggerSwitchRules.verdict] first.
      */
     fun masterChanged(kind: TriggerKind, on: Boolean) = effects.masterChanged(kind, on)
 
-    // empty when closed, so update and remove find no entry to write
     private fun load(kind: TriggerKind): List<Any> = if (listsClosed) emptyList() else prefs.load<Any>(kind).orEmpty()
 
-    private fun save(kind: TriggerKind, list: List<Any>, carried: List<JsonObject> = emptyList()) {
+    private fun save(kind: TriggerKind, list: List<Any>) {
         effects.beforeSave(kind)
-        prefs.save(kind, list, carried)
+        prefs.save(kind, list)
         effects.afterSave(kind)
     }
 

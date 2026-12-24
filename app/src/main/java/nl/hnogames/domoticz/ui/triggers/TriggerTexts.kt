@@ -5,7 +5,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.triggers.TriggerOutcome
 
 /** Icon and name of each kind. */
 object TriggerKindUi {
@@ -64,46 +63,12 @@ object TriggerKindUi {
 object TriggerTexts {
     fun kindName(c: Context, kind: TriggerKind): String = c.getString(TriggerKindUi.name(kind))
 
-    fun outcome(c: Context, o: TriggerOutcome): String = c.getString(
-        when (o) {
-            TriggerOutcome.SENT -> R.string.trigger_outcome_sent
-            TriggerOutcome.WRONG_CODE -> R.string.trigger_outcome_wrong_code
-            TriggerOutcome.REJECTED -> R.string.trigger_outcome_rejected
-            TriggerOutcome.FAILED -> R.string.trigger_outcome_failed
-            TriggerOutcome.SERVER_MISSING -> R.string.trigger_server_missing
-            TriggerOutcome.NOTHING_TO_SEND -> R.string.trigger_outcome_nothing
-            TriggerOutcome.REFUSED -> R.string.trigger_outcome_refused
-        }
-    )
-
-    fun age(c: Context, s: TriggerRowUi.Status): String = when (s.age) {
+    fun age(c: Context, age: TriggerRowUi.Age, amount: Int): String = when (age) {
         TriggerRowUi.Age.JUST_NOW -> c.getString(R.string.trigger_age_just_now)
-        TriggerRowUi.Age.MINUTES -> c.resources.getQuantityString(R.plurals.trigger_age_minutes, s.amount, s.amount)
-        TriggerRowUi.Age.HOURS -> c.resources.getQuantityString(R.plurals.trigger_age_hours, s.amount, s.amount)
-        TriggerRowUi.Age.DAYS -> c.resources.getQuantityString(R.plurals.trigger_age_days, s.amount, s.amount)
+        TriggerRowUi.Age.MINUTES -> c.resources.getQuantityString(R.plurals.trigger_age_minutes, amount, amount)
+        TriggerRowUi.Age.HOURS -> c.resources.getQuantityString(R.plurals.trigger_age_hours, amount, amount)
+        TriggerRowUi.Age.DAYS -> c.resources.getQuantityString(R.plurals.trigger_age_days, amount, amount)
     }
-
-    /** "Sent · 5 min ago". */
-    fun lastRun(c: Context, s: TriggerRowUi.Status): String = c.getString(R.string.trigger_last_run, outcome(c, s.outcome), age(c, s))
-
-    fun deviceLine(c: Context, d: DeviceLine): String = when (d) {
-        DeviceLine.ChooseDevice -> c.getString(R.string.trigger_choose_device)
-        is DeviceLine.Device -> {
-            val name = d.name.ifBlank { c.getString(R.string.trigger_device_unnamed, d.idx) }
-            if (d.level == null) name else c.getString(R.string.trigger_device_level, name, d.level)
-        }
-    }
-
-    fun refusal(c: Context, r: TriggerRefusal): String = c.getString(
-        when (r) {
-            TriggerRefusal.BLANK_NAME -> R.string.trigger_refused_blank_name
-            TriggerRefusal.SERVER_MISSING -> R.string.trigger_refused_server_missing
-            TriggerRefusal.NO_SERVER -> R.string.trigger_refused_no_server
-            TriggerRefusal.DUPLICATE_NAME -> R.string.trigger_refused_duplicate_name
-            TriggerRefusal.LISTS_CLOSED -> R.string.trigger_refused_lists_closed
-            TriggerRefusal.NO_DEVICE, TriggerRefusal.BAD_RADIUS -> R.string.trigger_refused_other
-        }
-    )
 
     /** The sentence of "What happens" for a device named [device]. */
     fun summary(c: Context, s: TriggerActionSummary, device: String): String = when (s) {

@@ -12,7 +12,7 @@
         android:paddingTop="4dp"
         android:paddingEnd="4dp"
         android:paddingBottom="8dp"
-        android:text="@string/routine_none"
+        android:text="@string/routine_none_only"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant" />
 

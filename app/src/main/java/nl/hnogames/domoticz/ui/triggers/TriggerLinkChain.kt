@@ -101,21 +101,3 @@ object TriggerLinkChain {
     private fun result(s: LinkChainState, password: String?) =
         LinkResult(s.target, s.deviceIdx, s.deviceName, s.isSceneOrGroup, s.level, password)
 }
-
-/** What a chain links: one stored entry, named by kind and key. Plain text, so it fits the chain state. */
-object TriggerLinkTarget {
-    private const val SEP = "|"
-
-    /** "KIND|occurrence|id"; the id comes last because it may contain the separator. A null id is written empty. */
-    fun encode(kind: nl.hnogames.domoticz.triggers.TriggerKind, key: TriggerKey): String =
-        kind.name + SEP + key.occurrence + SEP + key.id.orEmpty()
-
-    fun decode(text: String?): Pair<nl.hnogames.domoticz.triggers.TriggerKind, TriggerKey>? {
-        if (text == null) return null
-        val parts = text.split(SEP, limit = 3)
-        if (parts.size != 3) return null
-        val kind = nl.hnogames.domoticz.triggers.TriggerKind.values().firstOrNull { it.name == parts[0] } ?: return null
-        val occurrence = parts[1].toIntOrNull()?.takeIf { it >= 0 } ?: return null
-        return kind to TriggerKey(parts[2].ifEmpty { null }, occurrence)
-    }
-}

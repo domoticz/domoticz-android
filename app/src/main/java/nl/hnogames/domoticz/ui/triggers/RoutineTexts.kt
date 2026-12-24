@@ -114,30 +114,9 @@ object RoutineTexts {
                 RoutineRunText.INTERRUPTED -> R.string.routine_run_interrupted
             }
         )
-        val age = TriggerTexts.age(c, TriggerRowUi.Status(run.age, run.amount, TriggerEvent.FIRE, nl.hnogames.domoticz.triggers.TriggerOutcome.SENT))
+        val age = TriggerTexts.age(c, run.age, run.amount)
         return c.getString(R.string.trigger_last_run, text, age)
     }
-
-    fun refusal(c: Context, r: RoutineConversion.Refusal): String = c.getString(
-        when (r) {
-            RoutineConversion.Refusal.LIST_UNREADABLE -> R.string.routine_no_list
-            RoutineConversion.Refusal.NO_DEVICE -> R.string.routine_no_device
-            RoutineConversion.Refusal.NO_ID, RoutineConversion.Refusal.CHANGED -> R.string.routine_no_changed
-            RoutineConversion.Refusal.PASSWORD -> R.string.routine_no_password
-            RoutineConversion.Refusal.USED -> R.string.routine_no_used
-            RoutineConversion.Refusal.UNKNOWN_CLAIM -> R.string.routine_maybe_used
-            RoutineConversion.Refusal.SHARED -> R.string.routine_no_shared
-            RoutineConversion.Refusal.SERVER_MISSING -> R.string.trigger_refused_server_missing
-            RoutineConversion.Refusal.FOLLOWS_ACTIVE -> R.string.routine_no_follows_active
-            RoutineConversion.Refusal.DEVICE_UNREADABLE -> R.string.routine_no_device_read
-            RoutineConversion.Refusal.LOCK -> R.string.routine_no_lock
-            RoutineConversion.Refusal.PROTECTED -> R.string.routine_no_protected
-            RoutineConversion.Refusal.MEMBER_GUARDED -> R.string.routine_no_member
-            RoutineConversion.Refusal.MEMBERS_UNREADABLE -> R.string.routine_no_members_read
-            RoutineConversion.Refusal.LEVEL_GONE -> R.string.routine_no_level
-            RoutineConversion.Refusal.OLD_VALUE -> R.string.routine_no_old_value
-        }
-    )
 
     /** The kind of a claim as its name; [kind] is a [TriggerKind] name. */
     fun claim(c: Context, kind: TriggerKind, name: String): String = c.getString(R.string.routine_claim_line, TriggerTexts.kindName(c, kind), name)

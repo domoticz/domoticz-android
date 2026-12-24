@@ -72,10 +72,10 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
             )
         else null
         val store = RoutineStore.of(ctx)
-        val input = RoutineHubInput(store.list(), store::isClaimed, { null }, { false })
+        val routines = store.list()
         for (line in VoiceHelp.lines(
             rows, on, off, matcher::normalize, builtin = builtin, valueExample = valueExample,
-            usedBy = { RoutineHubSection.usedBy(input, TriggerKind.SPEECH, it.draft.runId) },
+            usedBy = { RoutineHubSection.usedBy(routines, store::isClaimed, TriggerKind.SPEECH, it.draft.runId) },
         )) {
             val tv = LayoutInflater.from(ctx).inflate(R.layout.item_voice_help_line, box, false) as TextView
             when (line) {

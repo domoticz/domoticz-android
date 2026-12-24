@@ -17,12 +17,11 @@ import nl.hnogames.domoticz.triggers.routine.RunState
 /** What the hub knows about the stored routines. */
 class RoutineHubInput(
     val list: RoutineList,
-    val claim: (TriggerKind, String) -> ClaimState,
     val lastRun: (String) -> RoutineRunRecord?,
     val serverMissing: (Routine) -> Boolean,
 )
 
-/** Why the own action of a trigger does not run. */
+/** What a phrase that routines took over does. */
 sealed class UsedBy {
     /** [names] of the routines that name the trigger; a name may be empty. */
     data class Routines(val names: List<String>) : UsedBy()
@@ -34,7 +33,7 @@ sealed class UsedBy {
     object Unknown : UsedBy()
 }
 
-/** One trigger of a routine; [name] is null when no stored trigger has its source. */
+/** One trigger of a routine; [name] is null when the routine has no starter for its source. */
 data class RoutineTriggerLine(val kind: TriggerKind, val name: String?, val events: List<TriggerEvent>)
 
 /** A state of a routine card, each shown as a sentence. */
@@ -48,29 +47,14 @@ data class RoutineRun(val text: RoutineRunText, val age: TriggerRowUi.Age, val a
 sealed class RoutineRepair {
     object Newer : RoutineRepair()
     object Damaged : RoutineRepair()
-    object Unknown : RoutineRepair()
-    data class Kept(val claims: List<RoutineSource>) : RoutineRepair()
 
     companion object {
-        fun of(list: RoutineList, newer: Boolean, cannotTell: Boolean, kept: List<RoutineSource>): RoutineRepair? {
-            // a claim of a kind this version does not know cannot be released here
-            val known = kept.filter { claim -> TriggerKind.values().any { it.name == claim.kind } }
-            return when {
-                newer -> Newer
-                list is RoutineList.Unreadable -> Damaged
-                cannotTell -> Unknown
-                known.isNotEmpty() -> Kept(known)
-                else -> null
-            }
+        fun of(list: RoutineList, newer: Boolean): RoutineRepair? = when {
+            newer -> Newer
+            list is RoutineList.Unreadable -> Damaged
+            else -> null
         }
     }
-}
-
-/** A kept claim as the payload of the repair list, so a pick means that claim whatever is stored by then. */
-object ClaimPayload {
-    fun of(claim: RoutineSource): String = "${claim.kind}\n${claim.source}"
-
-    fun find(payload: String, kept: List<RoutineSource>): RoutineSource? = kept.firstOrNull { of(it) == payload }
 }
 
 /** Pure building of the routine section of the hub. */
@@ -88,18 +72,18 @@ object RoutineHubSection {
         return entries(list).filter { wanted in it.sources }.map { name(it) }
     }
 
+    fun usedBy(list: RoutineList, claim: (TriggerKind, String) -> ClaimState, kind: TriggerKind, source: String?): UsedBy? {
+        if (source.isNullOrEmpty()) return null
+        return when (claim(kind, source)) {
+            ClaimState.FREE -> null
+            ClaimState.UNKNOWN -> UsedBy.Unknown
+            ClaimState.CLAIMED -> using(list, kind, source).let { if (it.isEmpty()) UsedBy.Held else UsedBy.Routines(it) }
+        }
+    }
+
     /** How many sources of [kind] the routines name. */
     fun sources(list: RoutineList, kind: TriggerKind): Int =
         entries(list).flatMap { it.sources }.filter { it.kind == kind.name }.distinct().size
-
-    fun usedBy(input: RoutineHubInput, kind: TriggerKind, source: String?): UsedBy? {
-        if (source.isNullOrEmpty()) return null
-        return when (input.claim(kind, source)) {
-            ClaimState.FREE -> null
-            ClaimState.UNKNOWN -> UsedBy.Unknown
-            ClaimState.CLAIMED -> using(input.list, kind, source).let { if (it.isEmpty()) UsedBy.Held else UsedBy.Routines(it) }
-        }
-    }
 
     fun run(record: RoutineRunRecord?, now: Long): RoutineRun? {
         if (record == null) return null
@@ -123,7 +107,6 @@ object RoutineHubSection {
     fun build(
         filter: TriggerKind?,
         input: RoutineHubInput,
-        rows: Map<TriggerKind, List<TriggerRow>>,
         masterOn: (TriggerKind) -> Boolean,
         serverCount: Int,
         now: Long,
@@ -131,7 +114,7 @@ object RoutineHubSection {
         val ready = entries(input.list).filterIsInstance<RoutineEntry.Ready>().map { it.routine }
         val cards = entries(input.list).mapIndexedNotNull { index, entry ->
             if (filter != null && entry.sources.none { it.kind == filter.name }) null
-            else card(index, entry, ready, input, rows, masterOn, serverCount, now)
+            else card(index, entry, ready, input, masterOn, serverCount, now)
         }
         // a list that cannot be read is told by the repair banner, not as "none yet"
         val none = filter == null && cards.isEmpty() && input.list !is RoutineList.Unreadable
@@ -145,7 +128,7 @@ object RoutineHubSection {
     }
 
     private fun card(
-        index: Int, entry: RoutineEntry, ready: List<Routine>, input: RoutineHubInput, rows: Map<TriggerKind, List<TriggerRow>>,
+        index: Int, entry: RoutineEntry, ready: List<Routine>, input: RoutineHubInput,
         masterOn: (TriggerKind) -> Boolean, serverCount: Int, now: Long,
     ): HubItem.RoutineCard {
         if (entry !is RoutineEntry.Ready) {
@@ -154,7 +137,6 @@ object RoutineHubSection {
             return HubItem.RoutineCard(index, entry, emptyList(), listOf(note), null, null)
         }
         val routine = entry.routine
-        val matched = ArrayList<TriggerRow>()
         var missing = false
         var starterOff = false
         val triggers = routine.triggers.groupBy { it.kind to it.source }.map { (key, list) ->
@@ -168,10 +150,9 @@ object RoutineHubSection {
                 if (list.any { !it.enabled }) starterOff = true
                 return@map RoutineTriggerLine(kind, own.name.orEmpty().takeUnless { lost }, events)
             }
-            val found = rows[kind].orEmpty().filter { it.draft.runId == source }
-            matched.addAll(found)
-            if (found.isEmpty()) missing = true
-            RoutineTriggerLine(kind, found.firstOrNull()?.draft?.name, events)
+            // only a starter of the routine's own can fire it
+            missing = true
+            RoutineTriggerLine(kind, null, events)
         }
         val notes = ArrayList<RoutineNote>()
         if (missing) notes.add(RoutineNote.MISSING_TRIGGER)
@@ -180,7 +161,7 @@ object RoutineHubSection {
         val offKinds = kinds.filterNot(masterOn)
         // with several kinds the others still start it, so name the ones that are off
         if (offKinds.isNotEmpty()) notes.add(if (kinds.size > 1) RoutineNote.MASTER_KINDS_OFF else RoutineNote.MASTER_OFF)
-        if (starterOff || matched.any { !it.draft.enabled }) notes.add(RoutineNote.TRIGGER_OFF)
+        if (starterOff) notes.add(RoutineNote.TRIGGER_OFF)
         if (!routine.enabled) notes.add(RoutineNote.OFF)
         return HubItem.RoutineCard(
             index, entry, triggers, notes, run(input.lastRun(routine.id), now),

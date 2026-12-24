@@ -74,12 +74,7 @@ class TriggerRepositoryTest {
         val before = raw[TriggerKind.NFC.prefKey]
         val closed = TriggerRepository(fakePrefs, effects, { emptyList() }, { null }, runLog, listsClosed = true)
         assertTrue(closed.rows(TriggerKind.NFC).isEmpty())
-        val key = repo.rows(TriggerKind.NFC).single().draft.key
         assertNull(closed.add(TriggerKind.NFC, NFCInfo().also { it.id = "b" }))
-        assertNull(closed.remove(TriggerKind.NFC, key))
-        closed.restore(repo.remove(TriggerKind.NFC, key)!!.also { raw[TriggerKind.NFC.prefKey] = before!! ; events.clear() })
-        assertEquals(TriggerEntryEditor.Outcome.Refused(TriggerRefusal.LISTS_CLOSED),
-            TriggerEntryEditor(closed).apply(TriggerKind.NFC, key, TriggerEdit.Rename("B")))
         assertEquals(before, raw[TriggerKind.NFC.prefKey])
         assertTrue(events.isEmpty())
     }
@@ -94,72 +89,18 @@ class TriggerRepositoryTest {
     private val nfcB = """{"id":"b","name":"B","switchIdx":2,"futureField":{"x":1}}"""
     private val nfcC = """{"id":"c","name":"C","switchIdx":3}"""
 
-    @Test fun editKeepsUnknownFields() {
+    @Test fun addKeepsUnknownFields() {
         seed(TriggerKind.NFC, nfcA, nfcB)
-        val key = TriggerKey("b")
-        val draft = repo.draft(TriggerKind.NFC, key)!!
-        assertTrue(repo.update(TriggerKind.NFC, key, draft.copy(name = "Renamed")))
-        val arr = stored(TriggerKind.NFC)
-        assertEquals(2, arr.size())
-        assertEquals("keep-a", arr[0].asJsonObject["futureField"].asString)
-        assertEquals("Renamed", arr[1].asJsonObject["name"].asString)
-        assertEquals(1, arr[1].asJsonObject["futureField"].asJsonObject["x"].asInt)
-    }
-
-    @Test fun deleteThenUndoKeepsUnknownFieldsAndPosition() {
-        seed(TriggerKind.NFC, nfcA, nfcB, nfcC)
-        val removed = repo.remove(TriggerKind.NFC, TriggerKey("b"))!!
-        var arr = stored(TriggerKind.NFC)
-        assertEquals(listOf("a", "c"), arr.map { it.asJsonObject["id"].asString })
-        assertFalse(raw[TriggerKind.NFC.prefKey]!!.contains("futureField\":{"))
-        repo.restore(removed)
-        arr = stored(TriggerKind.NFC)
-        assertEquals(listOf("a", "b", "c"), arr.map { it.asJsonObject["id"].asString })
-        assertEquals(1, arr[1].asJsonObject["futureField"].asJsonObject["x"].asInt)
-        assertEquals("keep-a", arr[0].asJsonObject["futureField"].asString)
-    }
-
-    @Test fun undoTwiceDoesNotDuplicate() {
-        seed(TriggerKind.NFC, nfcA, nfcB)
-        val removed = repo.remove(TriggerKind.NFC, TriggerKey("a"))!!
-        repo.restore(removed)
-        val saves = events.count { it.startsWith("save") }
-        repo.restore(removed)
-        assertEquals(2, stored(TriggerKind.NFC).size())
-        assertEquals(saves, events.count { it.startsWith("save") })
-    }
-
-    @Test fun undoKeepsEntriesAddedMeanwhile() {
-        seed(TriggerKind.NFC, nfcA, nfcB)
-        val removed = repo.remove(TriggerKind.NFC, TriggerKey("a"))!!
         repo.add(TriggerKind.NFC, NFCInfo().apply { id = "z"; name = "Z" })
-        repo.restore(removed)
-        assertEquals(listOf("a", "b", "z"), stored(TriggerKind.NFC).map { it.asJsonObject["id"].asString })
-    }
-
-    @Test fun removeOfMissingEntryDoesNothing() {
-        seed(TriggerKind.NFC, nfcA)
-        assertNull(repo.remove(TriggerKind.NFC, TriggerKey("zzz")))
-        assertFalse(repo.update(TriggerKind.NFC, TriggerKey("zzz"), TriggerDraft(TriggerKey("zzz"))))
-        assertTrue(events.isEmpty())
-    }
-
-    @Test fun updateLoadsFreshSoNewerDataIsKept() {
-        seed(TriggerKind.NFC, nfcA)
-        val draft = repo.draft(TriggerKind.NFC, TriggerKey("a"))!!
-        // another writer adds an entry after the screen read its copy
-        seed(TriggerKind.NFC, nfcA, nfcC)
-        repo.update(TriggerKind.NFC, TriggerKey("a"), draft.copy(name = "New"))
-        assertEquals(listOf("a", "c"), stored(TriggerKind.NFC).map { it.asJsonObject["id"].asString })
+        val arr = stored(TriggerKind.NFC)
+        assertEquals(listOf("a", "b", "z"), arr.map { it.asJsonObject["id"].asString })
+        assertEquals("keep-a", arr[0].asJsonObject["futureField"].asString)
+        assertEquals(1, arr[1].asJsonObject["futureField"].asJsonObject["x"].asInt)
     }
 
     @Test fun everyWriteRunsEffectsAroundTheSave() {
-        seed(TriggerKind.BEACON, """{"id":"u","name":"Door","major":1,"minor":2}""")
-        val draft = repo.draft(TriggerKind.BEACON, TriggerKey("u"))!!
-        repo.update(TriggerKind.BEACON, TriggerKey("u"), draft.copy(name = "Gate"))
+        repo.add(TriggerKind.BEACON, BeaconInfo().apply { id = "u"; name = "Door" })
         assertEquals(listOf("before BEACON", "save BEACON", "after BEACON"), events)
-        assertEquals("Gate", stored(TriggerKind.BEACON)[0].asJsonObject["name"].asString)
-        assertEquals(1, stored(TriggerKind.BEACON)[0].asJsonObject["major"].asInt)
     }
 
     @Test fun rowsMapStoredEntries() {
@@ -171,14 +112,10 @@ class TriggerRepositoryTest {
         assertTrue(repo.rows(TriggerKind.WIFI).isEmpty())
     }
 
-    @Test fun addForgetsTheLastRunOfAnOlderEntryWithTheSameIdButUndoKeepsIt() {
+    @Test fun addForgetsTheLastRunOfAnOlderEntryWithTheSameId() {
         seed(TriggerKind.NFC, nfcA, nfcB)
         val run = TriggerLastRun(5, TriggerEvent.FIRE, TriggerOutcome.SENT)
         runLog.record(TriggerKind.NFC, "b", run)
-        val removed = repo.remove(TriggerKind.NFC, TriggerKey("b"))!!
-        repo.restore(removed)
-        assertEquals(run, runLog.last(TriggerKind.NFC, "b"))
-        repo.remove(TriggerKind.NFC, TriggerKey("b"))
         repo.add(TriggerKind.NFC, NFCInfo().apply { id = "b"; name = "New" })
         assertNull(runLog.last(TriggerKind.NFC, "b"))
     }
@@ -221,50 +158,6 @@ class TriggerRepositoryTest {
         assertEquals(10, r.nextPlaceId())
     }
 
-    private fun geoIds() = stored(TriggerKind.GEOFENCE).map { it.asJsonObject["id"].asInt }
-
-    @Test fun undoOfAPlaceWhoseIdWasTakenGetsAFreshIdAndKeepsItsRawFields() {
-        seed(TriggerKind.GEOFENCE,
-            """{"id":4,"name":"Four","radius":400,"enabled":true,"future":"four"}""",
-            """{"id":5,"name":"Five","radius":300,"enabled":true,"future":{"x":9}}""")
-        val removed = repo.remove(TriggerKind.GEOFENCE, TriggerKey("5"))!!
-        // the new place gets the id of the removed one: highest + 1
-        val id = TriggerAddPlace.nextId(geoIds())
-        assertEquals(5, id)
-        repo.add(TriggerKind.GEOFENCE, place(id, "New", radius = 600))
-        repo.restore(removed)
-        val arr = stored(TriggerKind.GEOFENCE).map { it.asJsonObject }
-        assertEquals(3, arr.size)
-        assertEquals(3, geoIds().toSet().size)
-        val fresh = arr.single { it["name"].asString == "Five" }
-        val new = arr.single { it["name"].asString == "New" }
-        // the new entry is unchanged
-        assertEquals(5, new["id"].asInt)
-        assertEquals(600, new["radius"].asInt)
-        assertFalse(new.has("future"))
-        // the restored one has another id, its own data, and its carried unknown field
-        assertEquals(6, fresh["id"].asInt)
-        assertEquals(300, fresh["radius"].asInt)
-        assertEquals(9, fresh["future"].asJsonObject["x"].asInt)
-        assertEquals("four", arr.single { it["id"].asInt == 4 }["future"].asString)
-        // undo twice does not add it again
-        val saves = events.count { it.startsWith("save") }
-        repo.restore(removed)
-        assertEquals(saves, events.count { it.startsWith("save") })
-        assertEquals(3, stored(TriggerKind.GEOFENCE).size())
-    }
-
-    @Test fun undoOfAPlaceWhoseIdIsFreeKeepsTheId() {
-        seed(TriggerKind.GEOFENCE,
-            """{"id":4,"name":"Four","radius":400,"enabled":true}""",
-            """{"id":5,"name":"Five","radius":300,"enabled":true,"future":1}""")
-        val removed = repo.remove(TriggerKind.GEOFENCE, TriggerKey("5"))!!
-        repo.add(TriggerKind.GEOFENCE, place(9, "Other"))
-        repo.restore(removed)
-        assertEquals(listOf(4, 5, 9), geoIds().sorted())
-        assertEquals(1, stored(TriggerKind.GEOFENCE).map { it.asJsonObject }.single { it["id"].asInt == 5 }["future"].asInt)
-    }
-
     /** The real side effect of a geofence save, with the registrations counted. */
     private class ResyncEffects(private val read: () -> List<LocationInfo>?) : TriggerSideEffects {
         var registered = 0
@@ -274,17 +167,10 @@ class TriggerRepositoryTest {
         override fun masterChanged(kind: TriggerKind, on: Boolean) = Unit
     }
 
-    @Test fun renameDoesNotRegisterButARadiusChangeDoes() {
-        seed(TriggerKind.GEOFENCE, """{"id":1,"name":"One","radius":400,"enabled":true,"latLng":{"latitude":52.0,"longitude":5.0}}""")
+    @Test fun addingAPlaceRegisters() {
         val fx = ResyncEffects { fakePrefs.load<LocationInfo>(TriggerKind.GEOFENCE) }
-        val r = TriggerRepository(fakePrefs, fx, { emptyList() }, { null }, runLog)
-        val key = TriggerKey("1")
-        r.update(TriggerKind.GEOFENCE, key, r.draft(TriggerKind.GEOFENCE, key)!!.copy(name = "Renamed", password = "pw"))
-        assertEquals(0, fx.registered)
-        assertEquals("Renamed", stored(TriggerKind.GEOFENCE)[0].asJsonObject["name"].asString)
-        r.update(TriggerKind.GEOFENCE, key, r.draft(TriggerKind.GEOFENCE, key)!!.copy(radius = 800))
+        TriggerRepository(fakePrefs, fx, { emptyList() }, { null }, runLog).add(TriggerKind.GEOFENCE, place(1, "One"))
         assertEquals(1, fx.registered)
-        assertEquals(800, stored(TriggerKind.GEOFENCE)[0].asJsonObject["radius"].asInt)
     }
 
     @Test fun addingVoiceKeepsEveryOldEntryAndItsCarriedFieldsUnnormalized() {
@@ -318,10 +204,6 @@ class TriggerRepositoryTest {
             assertEquals("ılık", turkish.rows(TriggerKind.SPEECH)[0].draft.key.id)
             assertEquals("ilik", repo.rows(TriggerKind.SPEECH)[0].draft.key.id)
             assertNotNull(turkish.draft(TriggerKind.SPEECH, TriggerKey("ılık")))
-            // the stored id itself is never rewritten
-            turkish.update(TriggerKind.SPEECH, TriggerKey("ılık"), turkish.draft(TriggerKind.SPEECH, TriggerKey("ılık"))!!.copy(name = "Warm 2"))
-            assertEquals("ILIK", stored(TriggerKind.SPEECH)[0].asJsonObject["id"].asString)
-            assertEquals("Warm 2", stored(TriggerKind.SPEECH)[0].asJsonObject["name"].asString)
         } finally {
             Locale.setDefault(saved)
         }

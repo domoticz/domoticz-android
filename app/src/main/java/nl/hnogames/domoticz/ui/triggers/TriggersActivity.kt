@@ -73,7 +73,6 @@ object TriggerHubEntry {
 
 /**
  * Hosts [TriggerHubFragment]. The optional extra [EXTRA_FILTER] (a [TriggerKind] name) opens the hub filtered to that kind.
- * The extra [EXTRA_ADD_QR] (a scanned QR code as hex) opens the hub on the QR kind with the add flow at the action step.
  * Premium only: a fresh start without premium shows a message and closes. While the trigger lists cannot be moved to
  * routines it shows only why, and the way out, instead.
  */
@@ -215,8 +214,7 @@ class TriggersActivity : AppCompatAssistActivity() {
         supportFragmentManager.beginTransaction()
             .replace(
                 R.id.trigger_container,
-                intent.getStringExtra(EXTRA_ADD_QR)?.let { TriggerHubFragment.newInstance(TriggerKind.QR.name, it) }
-                    ?: TriggerHubFragment.newInstance(intent.getStringExtra(EXTRA_FILTER)),
+                TriggerHubFragment.newInstance(intent.getStringExtra(EXTRA_FILTER)),
             )
             // the answer may come while stopped; a recreated activity then asks again
             .commitAllowingStateLoss()
@@ -245,12 +243,6 @@ class TriggersActivity : AppCompatAssistActivity() {
         /** Set when a notification about the conversion opened the screen. */
         const val EXTRA_FROM_NOTICE = "from_conversion_notice"
         const val EXTRA_FILTER = "filter"
-        const val EXTRA_ADD_QR = "add_qr"
-
-        /** An intent that opens the hub on the QR kind and starts adding the scanned code [hex]. */
-        @JvmStatic
-        fun intentAddQr(context: Context, hex: String): Intent =
-            Intent(context, TriggersActivity::class.java).putExtra(EXTRA_ADD_QR, hex)
 
         /** An intent that opens the hub, filtered to [filter] when given. */
         @JvmStatic

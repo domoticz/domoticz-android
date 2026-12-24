@@ -128,14 +128,6 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="24dp"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/empty_create"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minHeight="48dp"
                         android:text="@string/routine_create" />
                 </LinearLayout>
             </ScrollView>
@@ -147,6 +139,6 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="16dp"
-        android:text="@string/trigger_add"
+        android:text="@string/routine_create"
         app:icon="@drawable/add_24px" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

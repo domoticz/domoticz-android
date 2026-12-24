@@ -62,7 +62,7 @@ object RoutineSourceRules {
         }
     }
 
-    /** As RoutineConversion judges the device of a trigger. */
+    /** Whether the device of a trigger can be the target of a routine. */
     private fun target(device: DevicesInfo, members: SceneBlock?, linkedAsScene: Boolean): Refusal? {
         when (VoiceSendGuard.refusal(device)) {
             VoiceRefusal.LOCK -> return Refusal.LOCK

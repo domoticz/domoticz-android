@@ -3,8 +3,6 @@ package nl.hnogames.domoticz.ui.triggers
 import com.google.gson.JsonObject
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.triggers.TriggerLastRun
-import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
 import nl.hnogames.domoticz.triggers.routine.ClaimState
@@ -20,7 +18,6 @@ import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineProblem
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
-import nl.hnogames.domoticz.triggers.routine.RoutineSource
 import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
 import nl.hnogames.domoticz.triggers.routine.RunState
 import org.junit.Assert.assertEquals
@@ -30,14 +27,11 @@ import nl.hnogames.domoticz.triggers.routine.RoutineReason
 import org.junit.Test
 
 class RoutineHubModelTest {
-    private fun row(id: String, enabled: Boolean = true) = TriggerRow(
-        TriggerDraft(TriggerKey(id, 0), name = id, deviceIdx = 1, deviceName = "Lamp", value = null, serverName = "S", enabled = enabled),
-        TriggerServerState.Active,
-    )
-
-    private fun routine(source: String, enabled: Boolean = true, kind: TriggerKind = TriggerKind.NFC) = Routine(
+    private fun routine(
+        source: String, enabled: Boolean = true, kind: TriggerKind = TriggerKind.NFC, name: String? = source, starter: Boolean = true,
+    ) = Routine(
         name = "Evening", serverId = null, serverName = "S",
-        triggers = listOf(RoutineTrigger(kind, source, TriggerEvent.FIRE)),
+        triggers = listOf(RoutineTrigger(kind, source, TriggerEvent.FIRE, name = name, enabled = starter)),
         checks = emptyList(),
         actions = listOf(RoutineAction(1, "Lamp", false, RoutineCommand.FOLLOW_TRIGGER)),
         enabled = enabled, id = "r1",
@@ -47,35 +41,18 @@ class RoutineHubModelTest {
 
     private fun input(
         vararg entries: RoutineEntry,
-        claim: ClaimState = ClaimState.FREE,
         record: RoutineRunRecord? = null,
         serverMissing: Boolean = false,
         list: RoutineList = RoutineList.Ok(entries.toList(), false, JsonObject()),
-    ) = RoutineHubInput(list, { _, _ -> claim }, { record }, { serverMissing })
+    ) = RoutineHubInput(list, { record }, { serverMissing })
 
-    private fun build(
-        input: RoutineHubInput,
-        rows: List<TriggerRow> = listOf(row("tag")),
-        filter: TriggerKind? = null,
-        masterOn: Boolean = true,
-    ) = TriggerHubSections.build(filter, mapOf(TriggerKind.NFC to rows), { masterOn }, 1, { _, _ -> null }, 0L, routines = input)
+    private fun build(input: RoutineHubInput, filter: TriggerKind? = null, masterOn: Boolean = true) =
+        TriggerHubSections.build(filter, { masterOn }, 1, 0L, routines = input)
 
     private fun routineCard(items: List<HubItem>) = items.filterIsInstance<HubItem.RoutineCard>().single()
 
-    private fun closed(input: RoutineHubInput, masterOn: (TriggerKind) -> Boolean, rows: List<TriggerRow>) =
-        TriggerHubSections.build(
-            null, mapOf(TriggerKind.NFC to rows), masterOn, 1, { _, _ -> null }, 0L, routines = input, onlyRoutines = true,
-        )
-
-    @Test fun onlyRoutines() {
-        val items = closed(input(ready(routine("tag"))), { false }, listOf(row("tag")))
-        assertTrue(items.none { it is HubItem.Card })
-        assertEquals(1, items.count { it is HubItem.RoutineCard })
-        assertTrue(HubItem.NoRoutines(true, true) in closed(input(), { false }, emptyList()))
-    }
-
-    @Test fun masterRowsWithoutLists() {
-        val items = closed(input(ready(routine("tag"))), { it == TriggerKind.SPEECH }, emptyList())
+    @Test fun masterRows() {
+        val items = TriggerHubSections.build(null, { it == TriggerKind.SPEECH }, 1, 0L, routines = input(ready(routine("tag"))))
         assertEquals(
             listOf(HubItem.Header(TriggerKind.NFC, 1, false), HubItem.Header(TriggerKind.SPEECH, 0, true)),
             items.filterIsInstance<HubItem.Header>(),
@@ -106,12 +83,11 @@ class RoutineHubModelTest {
         assertEquals(HubEmpty.All, TriggerHubSections.emptyState(bare, null))
     }
 
-    @Test fun createIsOfferedOnceAlsoWithoutAStoredTrigger() {
-        val rows = mapOf(TriggerKind.NFC to listOf(row("tag")))
-        val items = RoutineHubSection.build(null, input(), rows, { true }, 1, 0L)
+    @Test fun createIsOfferedOnce() {
+        val items = RoutineHubSection.build(null, input(), { true }, 1, 0L)
         // one Create button, not one in the header as well
         assertEquals(listOf(HubItem.RoutineHeader(0, false), HubItem.NoRoutines(true)), items)
-        assertEquals(listOf(HubItem.RoutineHeader(0, false), HubItem.NoRoutines(true)), build(input(), rows = emptyList()).take(2))
+        assertEquals(items, build(input()).take(2))
     }
 
     @Test fun aRoutineCardIsOnTopAndCountsAsContent() {
@@ -121,7 +97,7 @@ class RoutineHubModelTest {
         assertEquals(listOf(RoutineTriggerLine(TriggerKind.NFC, "tag", listOf(TriggerEvent.FIRE))), card.triggers)
         assertEquals(emptyList<RoutineNote>(), card.notes)
         assertNull(card.run)
-        assertEquals(HubEmpty.None, TriggerHubSections.emptyState(build(input(ready(routine("tag"))), rows = emptyList()), null))
+        assertEquals(HubEmpty.None, TriggerHubSections.emptyState(build(input(ready(routine("tag"))), masterOn = false), null))
     }
 
     @Test fun aFilterShowsOnlyRoutinesOfThatKind() {
@@ -142,13 +118,9 @@ class RoutineHubModelTest {
     }
 
     @Test fun withSeveralKinds_onlyTheKindsThatAreOffAreNamed() {
-        val two = routine("tag").let { it.copy(triggers = it.triggers + RoutineTrigger(TriggerKind.WIFI, "home", TriggerEvent.CONNECT)) }
-        fun card(on: Set<TriggerKind>) = routineCard(
-            TriggerHubSections.build(
-                null, mapOf(TriggerKind.NFC to listOf(row("tag")), TriggerKind.WIFI to listOf(row("home"))),
-                { it in on }, 1, { _, _ -> null }, 0L, routines = input(ready(two)),
-            )
-        )
+        val two = routine("tag").let { it.copy(triggers = it.triggers + RoutineTrigger(TriggerKind.WIFI, "home", TriggerEvent.CONNECT, name = "home")) }
+        fun card(on: Set<TriggerKind>) =
+            routineCard(TriggerHubSections.build(null, { it in on }, 1, 0L, routines = input(ready(two))))
         card(setOf(TriggerKind.NFC)).let {
             assertEquals(listOf(RoutineNote.MASTER_KINDS_OFF), it.notes)
             assertEquals(listOf(TriggerKind.WIFI), it.offKinds)
@@ -157,46 +129,31 @@ class RoutineHubModelTest {
         assertEquals(emptyList<RoutineNote>(), card(setOf(TriggerKind.NFC, TriggerKind.WIFI)).notes)
     }
 
-    @Test fun aPickInTheRepairListMeansThatClaim_alsoWhenTheListChanged() {
-        val first = RoutineSource("NFC", "a")
-        val second = RoutineSource("NFC", "b")
-        assertEquals(second, ClaimPayload.find(ClaimPayload.of(second), listOf(second)))
-        assertEquals(null, ClaimPayload.find(ClaimPayload.of(first), listOf(second)))
-    }
-
     @Test fun aListThatCannotBeReadIsNotShownAsNoneYet() {
         val items = build(input(list = RoutineList.Unreadable(false)))
         assertTrue(items.none { it is HubItem.NoRoutines || it is HubItem.RoutineHeader })
     }
 
     @Test fun eachStateOfARoutineHasItsNote() {
-        fun notes(
-            r: Routine = routine("tag"), rows: List<TriggerRow> = listOf(row("tag")), master: Boolean = true, serverMissing: Boolean = false,
-        ) = routineCard(build(input(ready(r), serverMissing = serverMissing), rows, masterOn = master)).notes
+        fun notes(r: Routine = routine("tag"), master: Boolean = true, serverMissing: Boolean = false) =
+            routineCard(build(input(ready(r), serverMissing = serverMissing), masterOn = master)).notes
 
-        assertEquals(listOf(RoutineNote.MISSING_TRIGGER), notes(rows = emptyList()))
+        assertEquals(listOf(RoutineNote.MISSING_TRIGGER), notes(r = routine("tag", name = null)))
         assertEquals(listOf(RoutineNote.MISSING_SERVER), notes(serverMissing = true))
         assertEquals(listOf(RoutineNote.MASTER_OFF), notes(master = false))
-        assertEquals(listOf(RoutineNote.TRIGGER_OFF), notes(rows = listOf(row("tag", enabled = false))))
+        assertEquals(listOf(RoutineNote.TRIGGER_OFF), notes(r = routine("tag", starter = false)))
         assertEquals(listOf(RoutineNote.OFF), notes(r = routine("tag", enabled = false)))
     }
 
-    @Test fun aClaimedTriggerCardNamesTheRoutineAndHidesItsOwnLastRun() {
-        val items = TriggerHubSections.build(
-            TriggerKind.NFC, mapOf(TriggerKind.NFC to listOf(row("tag"))), { true }, 1,
-            { _, _ -> TriggerLastRun(0L, TriggerEvent.FIRE, TriggerOutcome.SENT) }, 0L,
-            routines = input(ready(routine("tag", enabled = false)), claim = ClaimState.CLAIMED),
-        )
-        val card = items.filterIsInstance<HubItem.Card>().single()
-        // also when the routine is off
-        assertEquals(UsedBy.Routines(listOf("Evening")), card.usedBy)
-        assertNull(card.status)
-    }
-
     @Test fun usedByFollowsTheClaim() {
-        assertNull(RoutineHubSection.usedBy(input(claim = ClaimState.FREE), TriggerKind.NFC, "tag"))
-        assertEquals(UsedBy.Held, RoutineHubSection.usedBy(input(claim = ClaimState.CLAIMED), TriggerKind.NFC, "tag"))
-        assertEquals(UsedBy.Unknown, RoutineHubSection.usedBy(input(claim = ClaimState.UNKNOWN), TriggerKind.NFC, "tag"))
+        fun used(claim: ClaimState, list: RoutineList = RoutineList.Ok(emptyList(), false, JsonObject())) =
+            RoutineHubSection.usedBy(list, { _, _ -> claim }, TriggerKind.NFC, "tag")
+        assertNull(used(ClaimState.FREE))
+        assertEquals(UsedBy.Held, used(ClaimState.CLAIMED))
+        assertEquals(UsedBy.Unknown, used(ClaimState.UNKNOWN))
+        // also when the routine is off
+        val off = RoutineList.Ok(listOf(ready(routine("tag", enabled = false))), false, JsonObject())
+        assertEquals(UsedBy.Routines(listOf("Evening")), used(ClaimState.CLAIMED, off))
     }
 
     @Test fun lastRunTexts() {
@@ -215,13 +172,9 @@ class RoutineHubModelTest {
     @Test fun repairBannerByPriority() {
         val ok = RoutineList.Ok(emptyList(), false, JsonObject())
         val damaged = RoutineList.Unreadable(false)
-        val kept = listOf(RoutineSource("NFC", "tag"))
-        assertNull(RoutineRepair.of(ok, false, false, emptyList()))
-        assertEquals(RoutineRepair.Newer, RoutineRepair.of(damaged, true, true, kept))
-        assertEquals(RoutineRepair.Damaged, RoutineRepair.of(damaged, false, true, kept))
-        assertEquals(RoutineRepair.Unknown, RoutineRepair.of(ok, false, true, kept))
-        assertEquals(RoutineRepair.Kept(kept), RoutineRepair.of(ok, false, false, kept))
-        assertNull(RoutineRepair.of(ok, false, false, listOf(RoutineSource("LATER", "x"))))
+        assertNull(RoutineRepair.of(ok, false))
+        assertEquals(RoutineRepair.Newer, RoutineRepair.of(damaged, true))
+        assertEquals(RoutineRepair.Damaged, RoutineRepair.of(damaged, false))
     }
 
     @Test fun aStarterOfItsOwnIsNamedByTheRoutine_andItsNoteIsTold() {

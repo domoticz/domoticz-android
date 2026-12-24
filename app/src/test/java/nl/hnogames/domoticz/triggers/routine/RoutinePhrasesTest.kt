@@ -235,8 +235,8 @@ class RoutinePhrasesTest {
     @Test
     fun aSavedRoutineAppearsInTheHub() {
         assertTrue(save("movie time", "r1") is RoutineSave.Saved)
-        val input = RoutineHubInput(store.list(), store::isClaimed, { null }, { false })
-        val items = RoutineHubSection.build(null, input, emptyMap(), { true }, 1, 0L)
+        val input = RoutineHubInput(store.list(), { null }, { false })
+        val items = RoutineHubSection.build(null, input, { true }, 1, 0L)
         assertEquals(1, items.count { it is HubItem.RoutineCard })
     }
 
