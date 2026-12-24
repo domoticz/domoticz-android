@@ -18,6 +18,9 @@ data class VoiceParse(val intent: VoiceIntent, val nameTokens: List<String>, val
  * is the words that make a number (with a unit word last), and a literal that occurs more than once between the slots is tried at each
  * place. Fillers are dropped from the heard phrase and the patterns. The patterns `{name} <onWord>` and `{name} <offWord>` are
  * always there, so "keuken aan" works with on = "aan".
+ *
+ * [roomPatterns] say how a room is named within the words for the name ("{name} lights", "everything in {name}");
+ * without them no room is ever heard.
  */
 class VoiceGrammar(
     patterns: Map<VoiceIntent, List<String>>,
@@ -27,6 +30,7 @@ class VoiceGrammar(
     private val locale: Locale = Locale.ROOT,
     words: VoiceNumberWords = VoiceNumberWords.NONE,
     units: VoiceUnits = VoiceUnits.NONE,
+    roomPatterns: Map<VoiceRoomScope, List<String>> = emptyMap(),
 ) {
     private class Template(
         val intent: VoiceIntent,
@@ -45,6 +49,15 @@ class VoiceGrammar(
     )
     private val units = VoiceUnits(fold(units.percent), fold(units.degrees))
     private val templates: List<Template>
+
+    /** Scope, the words before the room and the words after it. */
+    private val roomTemplates: List<Triple<VoiceRoomScope, List<String>, List<String>>> = roomPatterns.flatMap { (scope, list) ->
+        list.mapNotNull { p ->
+            val at = p.indexOf(NAME)
+            if (at < 0 || p.indexOf(NAME, at + NAME.length) >= 0) null
+            else Triple(scope, literal(p.substring(0, at)), literal(p.substring(at + NAME.length)))
+        }
+    }
 
     init {
         val all = ArrayList<Template>()
@@ -104,6 +117,23 @@ class VoiceGrammar(
             val before = VoiceText.fold(m.groupValues[1], locale)
             !(glued && before in tensWords)
         }
+    }
+
+    /**
+     * The readings of the name words as a room: what each room pattern leaves for the room's name, and then the words as
+     * they are, which mean its lights. Empty without room patterns.
+     */
+    fun rooms(nameTokens: List<String>): List<Pair<VoiceRoomScope, List<String>>> {
+        if (roomTemplates.isEmpty() || nameTokens.isEmpty()) return emptyList()
+        val out = ArrayList<Pair<VoiceRoomScope, List<String>>>()
+        for ((scope, prefix, suffix) in roomTemplates) {
+            if (nameTokens.size <= prefix.size + suffix.size) continue
+            if (nameTokens.subList(0, prefix.size) != prefix) continue
+            if (nameTokens.subList(nameTokens.size - suffix.size, nameTokens.size) != suffix) continue
+            out.add(scope to nameTokens.subList(prefix.size, nameTokens.size - suffix.size))
+        }
+        out.add(VoiceRoomScope.LIGHTS to nameTokens)
+        return out
     }
 
     /** True when the folded phrase holds a spoken minus word ([VoiceNumberWords.minus]), whether or not a number follows it that parses. */

@@ -17,7 +17,13 @@ data class VoiceStep(val key: VoiceKey, val name: String, val action: VoiceActio
 /** What a heard phrase comes to. */
 sealed class VoicePlan {
     data class Run(val steps: List<VoiceStep>) : VoicePlan()
-    data class Ask(val intent: VoiceIntent, val choices: List<VoiceCandidate>, val value: VoiceValue? = null) : VoicePlan()
+    data class Ask(
+        val intent: VoiceIntent, val choices: List<VoiceCandidate>, val value: VoiceValue? = null,
+        val rooms: List<VoiceRoomChoice> = emptyList(),
+    ) : VoicePlan()
+
+    /** A room was named: what switching it [on] or off comes to. */
+    data class Room(val result: VoiceRoomPlan, val on: Boolean) : VoicePlan()
 
     /** The best thing is named, but it cannot take the [value] heard; nothing is sent, and no other candidate is tried. */
     data class Rejected(val name: String, val value: VoiceValue, val problem: VoiceValueProblem) : VoicePlan()
@@ -42,7 +48,10 @@ object VoiceInterpreter {
      */
     const val MAX_DOUBT_CHARS = 4000
 
-    private class Option(val plan: VoicePlan, val score: Double)
+    private class Option(val plan: VoicePlan, val score: Double, val room: Boolean = false) {
+        /** A better score wins; on a tie a device is preferred to a room. */
+        fun beats(other: Option): Boolean = score > other.score || (score == other.score && other.room && !room)
+    }
 
     @JvmStatic
     fun interpret(alternatives: List<String>, grammar: VoiceGrammar, catalog: VoiceCatalog, locale: Locale): VoicePlan =
@@ -68,6 +77,7 @@ object VoiceInterpreter {
     @JvmStatic
     fun interpret(alternatives: List<String>, grammar: VoiceGrammar, index: VoiceIndex): VoicePlan {
         var best: Option? = null
+        val rooms = VoiceRoomIndex(index.catalog, index)
         var size = 0L
         val tooMuch = alternatives.any {
             size += it.length + 1
@@ -91,12 +101,53 @@ object VoiceInterpreter {
             (signInDoubt && numbers.any { it.signum() > 0 })
         for (folded in folds) {
             for (parse in grammar.parse(folded, signLost)) {
-                val option = option(parse, grammar, index) ?: continue
-                if (best == null || option.score > best.score) best = option
+                val option = withRooms(option(parse, grammar, index), parse, grammar, index, rooms) ?: continue
+                if (best == null || option.beats(best)) best = option
             }
         }
         val heard = alternatives.firstOrNull { it.isNotBlank() }.orEmpty().take(MAX_CHARS).trim()
         return best?.plan ?: VoicePlan.None(heard)
+    }
+
+    /** [device] as it is, or what the rooms that the same words may mean make of it (see [VoiceRoomMatch]). */
+    private fun withRooms(device: Option?, parse: VoiceParse, grammar: VoiceGrammar, index: VoiceIndex, rooms: VoiceRoomIndex): Option? {
+        val matches = rooms.match(parse.nameTokens, grammar)
+        val on = parse.intent == VoiceIntent.ON
+        val switching = parse.value == null && (on || parse.intent == VoiceIntent.OFF)
+        // a room without anything to switch does not take the place of a device
+        val usable = if (device == null || !switching) matches else matches.filter {
+            VoiceRooms.plan(index.catalog, it.choice.room, it.choice.scope, on) !is VoiceRoomPlan.Empty
+        }
+        val decision = VoiceRoomMatch.decide(usable, device?.score)
+        if (decision == VoiceRoomDecision.Device) return device
+        val score = maxOf(usable.first().score, device?.score ?: 0.0)
+        // a device that is refused or cannot take the value says so, rather than be passed over
+        val devicePlan = device?.plan
+        if (decision is VoiceRoomDecision.Ask && decision.withDevices &&
+            (devicePlan is VoicePlan.Refused || devicePlan is VoicePlan.Rejected)
+        ) return device
+        val devices = if (decision !is VoiceRoomDecision.Ask || !decision.withDevices) emptyList() else when (devicePlan) {
+            is VoicePlan.Ask -> devicePlan.choices
+            is VoicePlan.Run -> devicePlan.steps.mapNotNull { step -> index.catalog.candidates.firstOrNull { it.key == step.key } }
+            else -> emptyList()
+        }.take(VoiceRoomMatch.MAX_CHOICES - 1)
+        if (!switching) {
+            // a value fits no room: a device heard just as well is asked about, else the room is told why not
+            if (devices.isNotEmpty()) return Option(VoicePlan.Ask(parse.intent, devices, parse.value), score)
+            val name = usable.first().choice.room.name
+            return Option(VoicePlan.Room(VoiceRoomPlan.NoValue(name), on), score, room = true)
+        }
+        return when (decision) {
+            is VoiceRoomDecision.Run -> {
+                val result = VoiceRooms.plan(index.catalog, decision.choice.room, decision.choice.scope, on)
+                Option(VoicePlan.Room(result, on), score, room = true)
+            }
+            is VoiceRoomDecision.Ask -> {
+                val offered = decision.rooms.take(VoiceRoomMatch.MAX_CHOICES - devices.size)
+                Option(VoicePlan.Ask(parse.intent, devices, rooms = offered), score, room = devices.isEmpty())
+            }
+            VoiceRoomDecision.Device -> device
+        }
     }
 
     private fun option(parse: VoiceParse, grammar: VoiceGrammar, index: VoiceIndex): Option? {

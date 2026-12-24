@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 
 import com.google.gson.GsonBuilder;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -14,6 +15,8 @@ import java.io.Serializable;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import nl.hnogames.domoticzapi.DomoticzValues;
@@ -418,6 +421,26 @@ public class DevicesInfo implements Comparable, Serializable {
 
     public String getPlanID() {
         return PlanID;
+    }
+
+    /**
+     * The rooms (plans) this device sits in, from the "PlanIDs" array of its row: ids above 0, each once. Empty when
+     * the row has none.
+     */
+    public List<Integer> getPlanIds() {
+        LinkedHashSet<Integer> ids = new LinkedHashSet<>();
+        if (jsonObject != null) {
+            try {
+                JSONArray array = new JSONObject(jsonObject).optJSONArray("PlanIDs");
+                for (int i = 0; array != null && i < array.length(); i++) {
+                    int id = array.optInt(i);
+                    if (id > 0) ids.add(id);
+                }
+            } catch (JSONException e) {
+                return new ArrayList<>();
+            }
+        }
+        return new ArrayList<>(ids);
     }
 
     public String getStatus() {

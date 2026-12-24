@@ -1,13 +1,16 @@
 package nl.hnogames.domoticz.speech
 
 import android.content.Context
+import nl.hnogames.domoticz.ui.device.DeviceCategory
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.utils.SerializableManager
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import nl.hnogames.domoticzapi.Containers.PlanInfo
 import nl.hnogames.domoticzapi.Containers.SceneInfo
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
+import nl.hnogames.domoticzapi.Interfaces.PlansReceiver
 import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 
@@ -128,19 +131,26 @@ object VoiceCatalogLoader {
         }
         var devices: List<DevicesInfo>? = null
         var scenes: List<SceneInfo>? = null
+        var plans: List<PlanInfo>? = null
         var devicesDone = false
         var scenesDone = false
+        var plansDone = false
         var failed = false
 
         fun joined() {
-            if (failed || !devicesDone || !scenesDone) return
+            if (failed || !devicesDone || !scenesDone || !plansDone) return
             val devs = devices ?: return
             val scs = scenes
             val name = server.serverName
+            // on the main thread, as [memory] is; plans that could not be read do not fail the catalog
+            val rooms = VoiceCatalogBuilder.rooms(plans, memory, id)
             VoiceWork.executor.execute {
                 val built = try {
                     val mapper = DeviceUiMapper(MapperConfig())
-                    VoiceCatalogBuilder.build(id, name, devs, scs, { mapper.fromDevice(it).family }, System.currentTimeMillis())
+                    VoiceCatalogBuilder.build(id, name, devs, scs, rooms, {
+                        val model = mapper.fromDevice(it)
+                        VoiceCatalogFacts(model.family, model.category == DeviceCategory.LIGHT)
+                    }, System.currentTimeMillis())
                 } catch (e: Exception) {
                     null
                 }
@@ -191,6 +201,20 @@ object VoiceCatalogLoader {
                     if (scenesDone) return
                     scenesDone = true
                     scenes = null
+                    joined()
+                }
+            })
+            domoticz.getPlans(object : PlansReceiver {
+                override fun OnReceivePlans(received: ArrayList<PlanInfo>?) {
+                    if (plansDone) return
+                    plansDone = true
+                    plans = received
+                    joined()
+                }
+
+                override fun onError(error: Exception?) {
+                    if (plansDone) return
+                    plansDone = true
                     joined()
                 }
             })

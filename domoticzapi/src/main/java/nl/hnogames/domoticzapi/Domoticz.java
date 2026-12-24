@@ -600,10 +600,28 @@ public class Domoticz {
     }
 
     public void getPlans(PlansReceiver receiver) {
-        PlanParser parser = new PlanParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.PLANS);
-        GetResultRequest(parser,
+        GetResultRequest(plansParser(receiver),
                 url, true);
+    }
+
+    /** A {@link PlanParser} for which a server without any plan (no "result" member) is an empty list, not an error. */
+    static JSONParserInterface plansParser(PlansReceiver receiver) {
+        final PlanParser planParser = new PlanParser(receiver);
+        return new JSONParserInterface() {
+            @Override
+            public void parseResult(String result) {
+                planParser.parseResult(result);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                if (isMissingResult(error))
+                    receiver.OnReceivePlans(new ArrayList<>());
+                else
+                    planParser.onError(error);
+            }
+        };
     }
 
     public void getCameras(CameraReceiver receiver) {

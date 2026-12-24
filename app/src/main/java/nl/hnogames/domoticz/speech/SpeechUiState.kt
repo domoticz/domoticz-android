@@ -155,6 +155,8 @@ object SpeechReducer {
                 )
             is VoicePlan.Refused -> SpeechUiState.Refused(plan.name, plan.reason)
             is VoicePlan.Rejected -> SpeechUiState.Rejected(plan.name, plan.value, plan.problem)
+            // rooms cannot be switched from the sheet yet: no room patterns are in use, and one would change nothing here
+            is VoicePlan.Room -> fallback
             is VoicePlan.None -> fallback
         }
     }

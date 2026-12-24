@@ -1,10 +1,13 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.ui.device.DeviceCategory
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceFixtures
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import nl.hnogames.domoticzapi.Containers.PlanInfo
 import nl.hnogames.domoticzapi.Containers.SceneInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,7 +16,48 @@ class VoiceCatalogBuilderTest {
     private val mapper = DeviceFixtures.mapper()
 
     private fun build(devices: List<DevicesInfo>, scenes: List<SceneInfo>? = null) =
-        VoiceCatalogBuilder.build("srv", "Home", devices, scenes, { mapper.fromDevice(it).family }, 42L)
+        VoiceCatalogBuilder.build("srv", "Home", devices, scenes, rooms, ::facts, 42L)
+
+    private val rooms = listOf(VoiceRoom(2, "Kitchen"), VoiceRoom(3, "Hall"))
+
+    private fun facts(d: DevicesInfo): VoiceCatalogFacts {
+        val model = mapper.fromDevice(d)
+        return VoiceCatalogFacts(model.family, model.category == DeviceCategory.LIGHT)
+    }
+
+    private fun plan(idx: Int, name: String) =
+        PlanInfo(org.json.JSONObject().put("idx", "$idx").put("Name", name).put("Devices", 1).put("Order", "1"))
+
+    @Test fun hiddenAndUnnamedPlansAreNoRooms() {
+        val plans = listOf(plan(2, "Kitchen"), plan(3, "\$Hidden"), plan(4, " "), plan(0, "Zero"), plan(2, "Again"))
+        assertEquals(listOf(VoiceRoom(2, "Kitchen")), VoiceCatalogBuilder.rooms(plans))
+        assertEquals(
+            VoiceCatalogBuilder.MAX_ROOMS,
+            VoiceCatalogBuilder.rooms((1..VoiceCatalogBuilder.MAX_ROOMS + 5).map { plan(it, "Room $it") }).size,
+        )
+    }
+
+    @Test fun plansThatCouldNotBeReadKeepTheRoomsOfTheSameServer() {
+        val previous = VoiceCatalog("srv", emptyList(), 1L, rooms = rooms)
+        assertEquals(rooms, VoiceCatalogBuilder.rooms(null, previous, "srv"))
+        assertEquals(emptyList<VoiceRoom>(), VoiceCatalogBuilder.rooms(null, previous, "other"))
+        assertEquals(emptyList<VoiceRoom>(), VoiceCatalogBuilder.rooms(null, null, "srv"))
+        assertEquals(emptyList<VoiceRoom>(), VoiceCatalogBuilder.rooms(emptyList(), previous, "srv"))
+    }
+
+    @Test fun aDeviceKeepsItsKnownRoomsAndWhetherItIsALight() {
+        val c = build(
+            listOf(
+                dev(1, "Ceiling", extra = { put("PlanIDs", org.json.JSONArray("[2,3,9,0]")); put("TypeImg", "lightbulb") }),
+                dev(2, "Kettle", extra = { put("CustomImage", 1); put("Image", "water"); put("TypeImg", "lightbulb") }),
+            ),
+        )
+        assertEquals(rooms, c.rooms)
+        assertEquals(listOf(2, 3), c.candidates[0].rooms)
+        assertTrue(c.candidates[0].light)
+        assertEquals(emptyList<Int>(), c.candidates[1].rooms)
+        assertFalse(c.candidates[1].light)
+    }
 
     private fun dev(idx: Int, name: String, extra: org.json.JSONObject.() -> Unit = {}, switchTypeVal: Int = 0, type: String = "Light/Switch") =
         DeviceFixtures.device(idx = idx, name = name, switchTypeVal = switchTypeVal, type = type, extra = extra)
