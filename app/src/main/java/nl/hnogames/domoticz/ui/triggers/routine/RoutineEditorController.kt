@@ -263,6 +263,8 @@ class RoutineEditorController(
         reads.entries.removeAll { it.value == DeviceRead.Offline || it.value == DeviceRead.NoServer }
         reads.filterValues { it is DeviceRead.Found }.keys.toList().forEach(::reread)
         readAll()
+        // the row of a choice made before the process died may be gone, so no answer would ever clear it
+        applyChoice()
         changed()
     }
 
@@ -345,7 +347,9 @@ class RoutineEditorController(
         env.readDevice(ref.serverId, ref.serverName, ref.idx, ref.scene) { answer ->
             if (!cleared) {
                 rereading.remove(ref)
-                answered(ref, answer)
+                // a server that does not answer says nothing new: a device known to be refused stays refused
+                val known = reads[ref]
+                answered(ref, if (answer == DeviceRead.Offline && known is DeviceRead.Found) known else answer)
             }
         }
     }

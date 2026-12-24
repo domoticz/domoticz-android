@@ -501,6 +501,27 @@ class RoutineEditorControllerTest {
         assertTrue(stored().isEmpty())
     }
 
+    @Test fun aProtectedDeviceStaysRefusedWhenTheServerStopsAnswering() {
+        val c = filled()
+        env.answer = { DeviceRead.Found(protected(it), null) }
+        c.refresh()
+        env.answer = { DeviceRead.Offline }
+        c.refresh()
+        assertEquals(ActionNote.Refused(RoutineRefusal.PROTECTED), c.view()!!.actions.single().note)
+        c.save()
+        assertEquals(EditorStep.NONE, c.step)
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test fun aChoiceForARemovedRowDoesNotStayPendingAfterTheProcessDied() {
+        val c = recreatedWhileReading()
+        c.commandPicked(c.action().key, RoutineCommand.OFF)
+        c.removeAction(c.action().key)
+        val again = editor()
+        assertNull(again.testRoutine())
+        assertTrue(again.notice != EditorNotice.StillReading)
+    }
+
     @Test fun savingWhileADeviceIsReadAgainSaysWhy() {
         val c = filled()
         env.answer = null
