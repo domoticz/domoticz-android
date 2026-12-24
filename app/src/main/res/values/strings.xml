@@ -1901,6 +1901,7 @@
     <string name="routine_import_codes_other">Saved codes of routines were removed, because the imported file has codes that do not fit those routines. Check those routines, enter the codes again and turn them on.</string>
     <string name="routine_import_codes_newer">Saved codes of routines were removed, because they are from a newer version of the app and the imported settings change the servers. Check those routines, enter the codes again and turn them on.</string>
     <string name="routine_import_guarded_moved">Routines for a lock, security panel or protected device were turned off, because the imported settings change the address of their server. Check those routines and turn them on again.</string>
+    <string name="routine_import_not_changed">The imported settings change the servers of your routines. The routines are from a newer version of the app and could not be turned off. Saved codes for servers that changed were removed. Update the app, then check the routines for locks, security panels and protected devices.</string>
     <string name="routine_confirm_on_save_unread">The device could not be read, so it cannot be told whether it is a lock or protected device. You are asked to confirm when you save.</string>
     <string name="routine_needs_confirmation_unread">The device could not be read. It was only allowed for the command and starters it had.</string>
     <string name="routine_confirm_on_save">This may be a lock or protected device. You are asked to confirm when you save.</string>

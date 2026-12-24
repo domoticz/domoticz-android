@@ -20,6 +20,9 @@ enum class LostCodes {
 
     /** A routine for a lock or protected device was switched off, as its server has another address. */
     GUARDED_MOVED,
+
+    /** Servers moved, but the routines are of a newer version and could not be switched off. */
+    ROUTINES_NOT_CHANGED,
 }
 
 /** Told when an import removed codes or switched off guarded routines; once per reason. */
@@ -56,7 +59,13 @@ internal class RoutineServerAddresses private constructor(
             serverName = stored.active.serverName
         }
         if (!unchanged && stored.isAmbiguous(serverId, serverName)) return null
-        return ServerMatch.find(stored.servers, serverId, serverName)?.let(::fields)
+        val found = ServerMatch.find(stored.servers, serverId, serverName) ?: return null
+        val address = fields(found)
+        // a save writes the active server over the entry with its id and name (ServerUtil.save), so the next one can
+        // move that entry
+        val active = stored.active
+        val overwritten = found.serverUniqueId == active.serverUniqueId && found.serverName == active.serverName
+        return address.takeUnless { !unchanged && overwritten && fields(active) != address }
     }
 
     private fun fields(server: ServerInfo): List<Any> {

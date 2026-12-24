@@ -1321,6 +1321,9 @@ public class SharedPrefUtil {
                 case GUARDED_MOVED:
                     text = R.string.routine_import_guarded_moved;
                     break;
+                case ROUTINES_NOT_CHANGED:
+                    text = R.string.routine_import_not_changed;
+                    break;
                 default:
                     text = R.string.routine_import_codes_address;
                     break;

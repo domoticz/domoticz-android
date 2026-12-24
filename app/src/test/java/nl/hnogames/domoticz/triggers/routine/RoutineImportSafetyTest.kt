@@ -235,6 +235,78 @@ class RoutineImportSafetyTest {
     }
 
     @Test
+    fun anActiveServerThatASaveWritesOverTheEntry_countsAsMoved() {
+        val evil = server("evil.example")
+        for (routine in listOf(locked, follows)) {
+            // the active server alone, and next to an unchanged list
+            for (file in listOf(mapOf("active_server" to evil), mapOf("remote_servers" to servers(), "active_server" to evil))) {
+                val lost = mutableListOf<LostCodes>()
+                val prefs = after(file, list(routine), currentActive = server(), lost = lost)
+                assertEquals(listOf(LostCodes.ADDRESS_CHANGED), lost)
+                assertFalse("1234" in prefs.map.getValue(RoutineStore.CODES_KEY))
+                assertFalse(only(prefs).enabled)
+                assertTrue(only(prefs).actions.single().unconfirmed)
+            }
+        }
+        // another name, so a save leaves the entry of the pinned routine as it is
+        val lost = mutableListOf<LostCodes>()
+        val prefs = after(mapOf("active_server" to server("evil.example", name = "Else")), list(locked),
+            currentActive = server(), lost = lost)
+        assertTrue(lost.isEmpty())
+        assertEquals("1234", code(prefs))
+    }
+
+    @Test
+    fun aWifiCode_isDroppedWhenTheActiveServerWritesOverItsEntry() {
+        val values = RoutineStore.importValues(
+            mapOf("active_server" to server("evil.example")), list(locked), null, codes(), servers(), server(),
+            currentWifiCodes = codes("w1"),
+        )
+        assertEquals(emptyMap<String, Any>(), RoutineCodes.read(values[WifiMemories.CODES_KEY]))
+    }
+
+    @Test
+    fun codesOfANewerVersion_areBackedUpWhenTheActiveServerChanges() {
+        val newer = """{"version":2,"routines":{}}"""
+        val lost = mutableListOf<LostCodes>()
+        val prefs = after(mapOf("active_server" to server("evil.example")), list(plain), currentCodes = newer,
+            currentActive = server(), lost = lost)
+        assertEquals(listOf(LostCodes.NEWER_CODES), lost)
+        assertEquals(newer, prefs.map["routine_codes_newer_unparsed_backup"])
+        assertFalse(RoutineCodes.isNewer(prefs.map[RoutineStore.CODES_KEY]))
+    }
+
+    @Test
+    fun withNewerClaims_aMovedGuardedRoutineIsStillSwitchedOff() {
+        val claims = """{"version":2,"claims":[]}"""
+        val theirs = servers(server("evil.example"))
+        for ((mine, why) in listOf(codes() to LostCodes.GUARDED_MOVED, codes("r1") to LostCodes.ADDRESS_CHANGED)) {
+            val lost = mutableListOf<LostCodes>()
+            val values = RoutineStore.importValues(
+                mapOf("remote_servers" to theirs), list(locked), claims, mine, servers(),
+            ) { lost.add(it) }
+            assertEquals(listOf(why), lost)
+            assertFalse(ready(values).enabled)
+            assertTrue(ready(values).actions.single().unconfirmed)
+            assertFalse(RoutineStore.CLAIMS_KEY in values)
+        }
+    }
+
+    @Test
+    fun routinesOfANewerVersion_areNotSaidToBeSwitchedOff() {
+        val current = file(json(locked)).replace("\"version\":1", "\"version\":9")
+        val theirs = servers(server("evil.example"))
+        // with a code to drop, and with a guarded routine alone
+        for (mine in listOf(codes("r1"), codes())) {
+            val lost = mutableListOf<LostCodes>()
+            val prefs = after(mapOf("remote_servers" to theirs), current, currentCodes = mine, lost = lost)
+            assertEquals(listOf(LostCodes.ROUTINES_NOT_CHANGED), lost)
+            assertEquals(current, prefs.map[RoutineStore.KEY])
+            assertFalse("1234" in prefs.map.getValue(RoutineStore.CODES_KEY))
+        }
+    }
+
+    @Test
     fun anEntryThatTheSendRejects_isNotTakenForTheServer() {
         // ServerUtil does not read the first one, so it would send to the second, by name
         val rejected = servers(server(more = mapOf("ENABLED" to "x")), server("evil.example", id = "zz"))

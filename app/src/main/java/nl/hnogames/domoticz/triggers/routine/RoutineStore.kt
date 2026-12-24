@@ -624,7 +624,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
          * see [importCodes]. An export without routines leaves the current ones
          * and their claims in place; claims or the incomplete marker in it are still added. The current routines are also kept when the imported ones cannot be read or either
          * side is of a newer version; the claims are then only added to. Claims of a kind whose trigger list is not
-         * imported are never dropped. Current claims of a newer version are not touched, nor are the routines then.
+         * imported are never dropped. Current claims of a newer version are not touched; the routines are then only
+         * switched off, when their server moves.
          * Unreadable current values are backed up before they are replaced.
          *
          * [currentServers] and [currentActive] are the stored server settings. A code of this device is only kept when
@@ -634,7 +635,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
          * [currentWifiCodes] are those of the Wi-Fi memory, which no file brings; one whose server moves is removed.
          *
          * [loss] is told why codes were removed or routines switched off; such a routine is off with its guarded actions
-         * unconfirmed. Codes of a newer version cannot be checked, so a changed server list moves them to a backup.
+         * unconfirmed. Codes of a newer version cannot be checked, so changed server settings move them to a backup.
+         * Routines of a newer version are not rewritten; [loss] is then told that they could not be switched off.
          */
         @JvmStatic
         @JvmOverloads
@@ -650,10 +652,12 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             )
             val why = if (before == null || after == null) LostCodes.SERVERS_UNREADABLE else LostCodes.ADDRESS_CHANGED
             val stays = { code: RoutineCode -> before != null && after != null && before.sameFor(code, after) }
-            val told = HashSet<LostCodes>()
-            val tell = { reason: LostCodes -> if (told.add(reason)) loss.lost(reason) }
-            val listChanges = (imported[SERVERS_KEY] as? String)?.let { it != currentServers } == true
-            val newer = listChanges && RoutineCodes.isNewer(currentCodes)
+            // told at the end: what to say depends on whether the routines could be switched off
+            val told = LinkedHashSet<LostCodes>()
+            val tell = { reason: LostCodes -> told.add(reason) }
+            val settingsSame = (imported[SERVERS_KEY] as? String)?.let { it != currentServers } != true &&
+                (imported[ACTIVE_KEY] as? String)?.let { it != currentActive } != true
+            val newer = !settingsSame && RoutineCodes.isNewer(currentCodes)
             val codes = currentCodes.takeUnless { newer }
             // ids of the routines that lost a code, which tells the user about them already
             val lostCode = HashSet<String>()
@@ -665,7 +669,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             )
             // the current routines stay, but the server settings may not
             if (KEY !in values) {
-                dropMovedCodes(values, current, claimsNow, codes, stays) { ids ->
+                dropMovedCodes(values, current, codes, stays) { ids ->
                     lostCode.addAll(ids)
                     tell(why)
                 }
@@ -681,20 +685,27 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                 if (CODES_KEY !in values) values[CODES_KEY] = RoutineCodes.write(emptyMap())
                 tell(LostCodes.NEWER_CODES)
             }
-            val settingsSame = !listChanges && (imported[ACTIVE_KEY] as? String)?.let { it != currentActive } != true
-            if (!settingsSame) {
-                val list = RoutineJson.read(values[KEY] ?: current) as? RoutineList.Ok
-                if (list != null && !isNewer(list, RoutineClaims.read(claimsNow))) {
-                    val left = offMovedGuarded(list.entries) { id, name ->
-                        before != null && after != null && before.same(id, name, after)
-                    }
-                    if (left != list.entries) {
+            val result = RoutineJson.read(values[KEY] ?: current)
+            // a list of a newer version is never rewritten
+            val fixed = isNewer(result)
+            var notSwitched = fixed && told.isNotEmpty()
+            val list = result as? RoutineList.Ok
+            if (!settingsSame && list != null) {
+                val left = offMovedGuarded(list.entries) { id, name ->
+                    before != null && after != null && before.same(id, name, after)
+                }
+                if (left != list.entries) {
+                    if (fixed) {
+                        notSwitched = true
+                    } else {
                         values[KEY] = RoutineJson.write(left, list.extra)
                         val switched = left.indices.filter { left[it] != list.entries[it] }
                         if (switched.any { idOf(left[it]) !in lostCode }) tell(LostCodes.GUARDED_MOVED)
                     }
                 }
             }
+            // the other reasons ask to turn routines on again, which were never off here
+            if (notSwitched) loss.lost(LostCodes.ROUTINES_NOT_CHANGED) else told.forEach { loss.lost(it) }
             return values
         }
 
@@ -813,7 +824,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
          * a newer version are not rewritten.
          */
         private fun dropMovedCodes(
-            values: MutableMap<String, String>, current: String?, currentClaims: String?, currentCodes: String?,
+            values: MutableMap<String, String>, current: String?, currentCodes: String?,
             stays: (RoutineCode) -> Boolean, lost: (Set<String>) -> Unit,
         ) {
             if (RoutineCodes.isNewer(currentCodes)) return
@@ -824,7 +835,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             values[CODES_KEY] = RoutineCodes.write(kept)
             lost(moved)
             val now = RoutineJson.read(current) as? RoutineList.Ok ?: return
-            if (isNewer(now, RoutineClaims.read(currentClaims))) return
+            if (isNewer(now)) return
             values[KEY] = RoutineJson.write(withoutCodes(now.entries, moved), now.extra)
         }
 

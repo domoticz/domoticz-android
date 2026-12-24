@@ -278,7 +278,8 @@ internal object RoutineMigration {
      * of the device stays as it is, with its code, also when the file has one with the same id. One that is added arrives
      * off when the device has a routine, on or off, with the same starter. One with an exact or allowed action always
      * arrives off and unconfirmed. A routine of the file that cannot be read is only reported. No list is ever written
-     * back.
+     * back. With routines or codes of a newer version it waits: the caller must then not store the server settings of
+     * the file either, as the codes were not checked against them.
      */
     fun importOld(file: MigrationInput, device: MigrationInput): MigrationResult {
         if (file.lists.isEmpty()) return MigrationResult.Wait(MigrationWait.NOTHING_TO_MIGRATE)
