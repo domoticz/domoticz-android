@@ -15,6 +15,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
+import android.widget.TextView;
 
 import androidx.appcompat.widget.AppCompatEditText;
 import androidx.fragment.app.Fragment;
@@ -38,12 +39,12 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 
 public class SetupServerSettings extends Fragment {
 
     private static final String INSTANCE = "INSTANCE";
-    boolean activeServerChanged = false;
     private SharedPrefUtil mSharedPrefs;
     private String updateServerName;
     private AppCompatEditText remote_server_input, remote_port_input,
@@ -57,7 +58,8 @@ public class SetupServerSettings extends Fragment {
     private View v;
     private boolean hasBeenVisibleToUser = false;
     private MultiSelectionSpinner local_wifi_spinner;
-    private ServerInfo newServer;
+    private ServerInfo newServer = new ServerInfo();
+    private String originalId;
     private boolean isUpdateRequest = false;
 
     private PermissionManager permissionManager;
@@ -82,11 +84,13 @@ public class SetupServerSettings extends Fragment {
         Bundle extras = getArguments();
         if (extras != null) {
             updateServerName = extras.getString("SERVERNAME");
-            if (!UsefulBits.isEmpty(updateServerName))
-                newServer = StaticHelper.getServerUtil(context).getServerInfo(updateServerName);
-            else
-                newServer = new ServerInfo();
-            activeServerChanged = extras.getBoolean("SERVERACTIVE", false);
+            ServerInfo stored = StaticHelper.getServerUtil(context).getServerInfo(updateServerName);
+            if (stored != null) {
+                // edit a copy: nothing changes until it is saved
+                isUpdateRequest = true;
+                originalId = stored.getServerUniqueId();
+                newServer = ServerUtil.copyOf(stored);
+            }
         }
     }
 
@@ -199,8 +203,6 @@ public class SetupServerSettings extends Fragment {
         } else if (!StaticHelper.getDomoticz(getContext()).isUrlValid(newServer)) {
             showErrorPopup(getString(R.string.welcome_msg_connectionDataInvalid) + "\n\n"
                     + getString(R.string.welcome_msg_correctOnPreviousPage));
-        } else if (!isUpdateRequest && !StaticHelper.getServerUtil(getContext()).checkUniqueServerName(newServer)) {
-            showErrorPopup("Server name must be unique!");
         } else {
             writePreferenceValues();
         }
@@ -212,7 +214,6 @@ public class SetupServerSettings extends Fragment {
 
     private void setPreferenceValues() {
         if (newServer != null) {
-            isUpdateRequest = true;
             server_name_input.setText(newServer.getServerName());
             remote_username_input.setText(newServer.getRemoteServerUsername());
             remote_password_input.setText(newServer.getRemoteServerPassword());
@@ -255,6 +256,7 @@ public class SetupServerSettings extends Fragment {
 
                         //quickly set the values
                         local_wifi_spinner.setTitle(R.string.welcome_ssid_spinner_prompt);
+                        local_wifi_spinner.setEnabled(true);
                         local_wifi_spinner.setItems(ssids);
                         local_wifi_spinner.setSelection(ssidListFromPrefs);
                     }
@@ -266,12 +268,13 @@ public class SetupServerSettings extends Fragment {
                 List<ScanResult> nearbyAccessPoints = wisefy.getNearbyAccessPoints(true);
                 if (nearbyAccessPoints == null || nearbyAccessPoints.size() < 1) {
                     if (nearbyAccessPoints.size() <= 0) {
-                        // No wifi ssid nearby found!
-                        local_wifi_spinner.setEnabled(false);                       // Disable spinner
-                        ssids.add(getString(R.string.welcome_msg_no_ssid_found));
-                        // Set selection to the 'no ssids found' message to inform user
-                        local_wifi_spinner.setItems(ssids);
-                        local_wifi_spinner.setSelection(0);
+                        // No wifi ssid nearby found! Stored ones stay as they are; the message is
+                        // shown unselected, so it can't be saved as a network
+                        if (ssids.isEmpty()) {
+                            local_wifi_spinner.setEnabled(false);
+                            ssids.add(getString(R.string.welcome_msg_no_ssid_found));
+                            local_wifi_spinner.setItems(ssids);
+                        }
                     }
                 } else {
                     for (ScanResult ssid : nearbyAccessPoints) {
@@ -321,60 +324,63 @@ public class SetupServerSettings extends Fragment {
     }
 
     private void buildServerInfo() {
-        newServer = new ServerInfo();
-        newServer.setRemoteServerUsername(
-                remote_username_input.getText().toString().trim());
-        newServer.setRemoteServerPassword(
-                remote_password_input.getText().toString().trim());
-        newServer.setRemoteServerUrl(
-                remote_server_input.getText().toString().trim());
-        newServer.setRemoteServerPort(
-                remote_port_input.getText().toString().trim());
-        newServer.setRemoteServerDirectory(
-                remote_directory_input.getText().toString().trim());
-        newServer.setRemoteServerSecure(
+        ServerInfo server = ServerUtil.copyOf(newServer);
+        server.setRemoteServerUsername(
+                typed(remote_username_input, server.getRemoteServerUsername()));
+        server.setRemoteServerPassword(
+                typed(remote_password_input, server.getRemoteServerPassword()));
+        server.setRemoteServerUrl(
+                typed(remote_server_input, server.getRemoteServerUrl()));
+        server.setRemoteServerPort(
+                typed(remote_port_input, server.getRemoteServerPort()));
+        server.setRemoteServerDirectory(
+                typed(remote_directory_input, server.getRemoteServerDirectory()));
+        server.setRemoteServerSecure(
                 getSpinnerDomoticzRemoteSecureBoolean());
-        newServer.setEnabled(false);
 
         if (!localServer_switch.isChecked()) {
-            newServer.setLocalSameAddressAsRemote();
-            newServer.setIsLocalServerAddressDifferent(false);
+            server.setLocalSameAddressAsRemote();
+            server.setIsLocalServerAddressDifferent(false);
         } else {
-            newServer.setLocalServerUsername(
-                    local_username_input.getText().toString().trim());
-            newServer.setLocalServerPassword(
-                    local_password_input.getText().toString().trim());
-            newServer.setLocalServerUrl(
-                    local_server_input.getText().toString().trim());
-            newServer.setLocalServerPort(
-                    local_port_input.getText().toString().trim());
-            newServer.setLocalServerDirectory(
-                    local_directory_input.getText().toString().trim());
-            newServer.setLocalServerSecure(
+            server.setLocalServerUsername(
+                    typed(local_username_input, server.getLocalServerUsername()));
+            server.setLocalServerPassword(
+                    typed(local_password_input, server.getLocalServerPassword()));
+            server.setLocalServerUrl(
+                    typed(local_server_input, server.getLocalServerUrl()));
+            server.setLocalServerPort(
+                    typed(local_port_input, server.getLocalServerPort()));
+            server.setLocalServerDirectory(
+                    typed(local_directory_input, server.getLocalServerDirectory()));
+            server.setLocalServerSecure(
                     getSpinnerDomoticzLocalSecureBoolean());
-            newServer.setIsLocalServerAddressDifferent(true);
+            server.setIsLocalServerAddressDifferent(true);
         }
 
-        newServer.setEnabled(activeServerChanged);
-        newServer.setServerName(server_name_input.getText().toString());
-        newServer.setLocalServerSsid(local_wifi_spinner.getSelectedStrings());
+        server.setServerName(typed(server_name_input, server.getServerName()));
+        // no items in the spinner (no permission) gives null, which keeps the stored networks
+        server.setLocalServerSsid(local_wifi_spinner.getSelectedStrings());
+        newServer = server;
+    }
+
+    private static String typed(TextView field, String stored) {
+        return ServerUtil.typedValue(field.getText().toString(), stored);
     }
 
     private void writePreferenceValues() {
         buildServerInfo();
-        if (!isUpdateRequest) {
-            if (StaticHelper.getServerUtil(getContext()).addDomoticzServer(newServer)) {
-                finishSave();
-            } else {
-                showErrorPopup("Server name must be unique!");
-            }
-        } else {
-            StaticHelper.getServerUtil(getContext()).putServerInList(updateServerName, newServer);
-            StaticHelper.getServerUtil(getContext()).saveDomoticzServers(false);
-            if (activeServerChanged)
-                StaticHelper.getServerUtil(getContext()).setActiveServer(newServer);
-            finishSave();
+        ServerUtil serverUtil = StaticHelper.getServerUtil(getContext());
+        ServerUtil.Result result = isUpdateRequest
+                ? serverUtil.updateServer(originalId, updateServerName, newServer)
+                : serverUtil.addServer(newServer);
+        if (result != ServerUtil.Result.OK) {
+            showErrorPopup(getString(ServerSettingsActivity.errorMessage(result)));
+            return;
         }
+        isUpdateRequest = true;
+        originalId = newServer.getServerUniqueId();
+        updateServerName = newServer.getServerName();
+        finishSave();
     }
 
     /**

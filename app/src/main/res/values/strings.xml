@@ -539,6 +539,9 @@
     <string name="choose_server">Choose server</string>
     <string name="dont_save_new_server">Don\'t save new server?</string>
     <string name="server_must_be_unique">Server name must be unique</string>
+    <string name="server_active_cannot_disable">The active server can\'t be disabled</string>
+    <string name="server_no_longer_exists">This server no longer exists, nothing was saved</string>
+    <string name="server_list_damaged">The stored server list is damaged, nothing was saved</string>
     <string name="switch_to_server">"Switching server to %1$s"</string>
     <string name="cant_disable_default_server">Can\'t disable the default server</string>
     <string name="fetched_server_config_success">Successfully fetched server config</string>

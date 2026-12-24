@@ -22,6 +22,7 @@ import nl.hnogames.domoticz.interfaces.ServerClickListener;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 
 public class ServerListSettingsActivity extends AppCompatAssistActivity {
@@ -62,8 +63,13 @@ public class ServerListSettingsActivity extends AppCompatAssistActivity {
         adapter = new ServerAdapter(this, mServerList, new ServerClickListener() {
             @Override
             public boolean onEnableClick(ServerInfo server, boolean checked) {
-                server.setEnabled(checked);
-                StaticHelper.getServerUtil(getApplicationContext()).updateServerInfo(server);
+                ServerUtil.Result result = StaticHelper.getServerUtil(getApplicationContext())
+                        .setServerEnabled(server.getServerUniqueId(), server.getServerName(), checked);
+                if (result != ServerUtil.Result.OK)
+                    UsefulBits.showSnackbar(ServerListSettingsActivity.this, coordinatorLayout,
+                            getString(ServerSettingsActivity.errorMessage(result)), Snackbar.LENGTH_SHORT);
+                // the stored list was read again, so show that one
+                coordinatorLayout.post(ServerListSettingsActivity.this::createListView);
                 return false;
             }
 
@@ -100,26 +106,13 @@ public class ServerListSettingsActivity extends AppCompatAssistActivity {
     }
 
     private void showRemoveSnackbar(final ServerInfo serverInfo) {
-        if (mServerList.size() > 1) {
-            removeServerFromListView(serverInfo);
-            removeServerFromSettings(serverInfo);
-            UsefulBits.showSnackbar(this, coordinatorLayout, String.format(getString(R.string.something_deleted), getString(R.string.server)), Snackbar.LENGTH_SHORT);
-        } else
-            UsefulBits.showSnackbar(this, coordinatorLayout, getString(R.string.remove_last_server), Snackbar.LENGTH_SHORT);
-    }
-
-    private void removeServerFromListView(ServerInfo serverInfo) {
-        adapter.data.remove(serverInfo);
-        adapter.notifyDataSetChanged();
-    }
-
-    private void removeServerFromSettings(ServerInfo serverInfo) {
-        StaticHelper.getServerUtil(getApplicationContext()).removeServer(serverInfo);
-    }
-
-    private void addServerToListView(ServerInfo serverInfo) {
-        adapter.data.add(serverInfo);
-        adapter.notifyDataSetChanged();
+        ServerUtil.Result result = StaticHelper.getServerUtil(getApplicationContext())
+                .deleteServer(serverInfo.getServerUniqueId(), serverInfo.getServerName());
+        String message = result == ServerUtil.Result.OK
+                ? String.format(getString(R.string.something_deleted), getString(R.string.server))
+                : getString(ServerSettingsActivity.errorMessage(result));
+        createListView();
+        UsefulBits.showSnackbar(this, coordinatorLayout, message, Snackbar.LENGTH_SHORT);
     }
 
     public void showAddServerActivity() {

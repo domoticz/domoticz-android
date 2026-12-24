@@ -31,7 +31,7 @@ class DevicePickerSingleViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value != null) return
         this.voice = voice
         this.sensors = sensors
-        val util = ServerUtil(getApplication())
+        val util = ServerUtil(getApplication<Application>())
         val resolved = TriggerExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer)
         server = (resolved as? TriggerServer.Found)?.server
         if (server == null) {

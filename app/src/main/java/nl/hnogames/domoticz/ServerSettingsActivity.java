@@ -7,6 +7,7 @@ import android.view.MenuItem;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.StringRes;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.NavUtils;
 import androidx.fragment.app.Fragment;
@@ -18,6 +19,7 @@ import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.welcome.SetupServerSettings;
 import nl.hnogames.domoticz.welcome.WelcomePage3;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 public class ServerSettingsActivity extends AppCompatAssistActivity {
 
@@ -118,6 +120,25 @@ public class ServerSettingsActivity extends AppCompatAssistActivity {
         } else {
             setResult(RESULT_OK);
             super.finish();
+        }
+    }
+
+    /**
+     * Message for a refused server list operation.
+     */
+    @StringRes
+    public static int errorMessage(ServerUtil.Result result) {
+        switch (result) {
+            case DUPLICATE_NAME:
+                return R.string.server_must_be_unique;
+            case LAST_SERVER:
+                return R.string.remove_last_server;
+            case ACTIVE_SERVER:
+                return R.string.server_active_cannot_disable;
+            case NOT_FOUND:
+                return R.string.server_no_longer_exists;
+            default:
+                return R.string.server_list_damaged;
         }
     }
 }

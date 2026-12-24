@@ -29,13 +29,16 @@ import java.util.List;
 import java.util.Set;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.ServerSettingsActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.ui.MultiSelectionSpinner;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
+import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 public class WelcomePage3 extends Fragment {
 
@@ -56,6 +59,7 @@ public class WelcomePage3 extends Fragment {
     private boolean hasBeenVisibleToUser = false;
     private MultiSelectionSpinner local_wifi_spinner;
     private int callingInstance;
+    private String originalId, originalName;
     private final ActivityResultLauncher<String[]> locationLauncher = registerForActivityResult(
             new ActivityResultContracts.RequestMultiplePermissions(), result -> {
                 if (getActivity() == null) return;
@@ -170,6 +174,9 @@ public class WelcomePage3 extends Fragment {
     }
 
     private void setPreferenceValues() {
+        ServerInfo stored = StaticHelper.getServerUtil(getContext()).getActiveServer();
+        originalId = stored.getServerUniqueId();
+        originalName = stored.getServerName();
         server_name_input.setText(StaticHelper.getServerUtil(getContext()).getActiveServer().getServerName());
         remote_username_input.setText(StaticHelper.getServerUtil(getContext()).getActiveServer().getRemoteServerUsername());
         remote_password_input.setText(StaticHelper.getServerUtil(getContext()).getActiveServer().getRemoteServerPassword());
@@ -206,6 +213,7 @@ public class WelcomePage3 extends Fragment {
 
                     //quickly set the values
                     local_wifi_spinner.setTitle(R.string.welcome_ssid_spinner_prompt);
+                    local_wifi_spinner.setEnabled(true);
                     local_wifi_spinner.setItems(ssids);
                     local_wifi_spinner.setSelection(ssidListFromPrefs);
                 }
@@ -218,12 +226,13 @@ public class WelcomePage3 extends Fragment {
                 List<ScanResult> nearbyAccessPoints = wisefy.getNearbyAccessPoints(true);
                 if (nearbyAccessPoints == null || nearbyAccessPoints.size() < 1) {
                     if (nearbyAccessPoints.size() <= 0) {
-                        // No wifi ssid nearby found!
-                        local_wifi_spinner.setEnabled(false);                       // Disable spinner
-                        ssids.add(getString(R.string.welcome_msg_no_ssid_found));
-                        // Set selection to the 'no ssids found' message to inform user
-                        local_wifi_spinner.setItems(ssids);
-                        local_wifi_spinner.setSelection(0);
+                        // No wifi ssid nearby found! Stored ones stay as they are; the message is
+                        // shown unselected, so it can't be saved as a network
+                        if (ssids.isEmpty()) {
+                            local_wifi_spinner.setEnabled(false);
+                            ssids.add(getString(R.string.welcome_msg_no_ssid_found));
+                            local_wifi_spinner.setItems(ssids);
+                        }
                     }
                 } else {
                     for (ScanResult ssid : nearbyAccessPoints) {
@@ -231,6 +240,7 @@ public class WelcomePage3 extends Fragment {
                             ssids.add(ssid.SSID);
                     }
                     local_wifi_spinner.setTitle(R.string.welcome_ssid_spinner_prompt);
+                    local_wifi_spinner.setEnabled(true);
                     local_wifi_spinner.setItems(ssids);
                     local_wifi_spinner.setSelection(ssidListFromPrefs);
                 }
@@ -244,7 +254,9 @@ public class WelcomePage3 extends Fragment {
         ArrayAdapter<String> protocolAdapter
                 = new ArrayAdapter<>(getActivity(), R.layout.spinner_list_item, protocols);
         remote_protocol_spinner.setAdapter(protocolAdapter);
-        remote_protocol_spinner.setSelection(getPrefsDomoticzRemoteSecureIndex());
+        // also set here: a save can come before the spinner reports its selection
+        remoteProtocolSelectedPosition = getPrefsDomoticzRemoteSecureIndex();
+        remote_protocol_spinner.setSelection(remoteProtocolSelectedPosition);
         remote_protocol_spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> adapterView,
@@ -258,7 +270,8 @@ public class WelcomePage3 extends Fragment {
         });
 
         local_protocol_spinner.setAdapter(protocolAdapter);
-        local_protocol_spinner.setSelection(getPrefsDomoticzLocalSecureIndex());
+        localProtocolSelectedPosition = getPrefsDomoticzLocalSecureIndex();
+        local_protocol_spinner.setSelection(localProtocolSelectedPosition);
         local_protocol_spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> adapterView,
@@ -273,41 +286,49 @@ public class WelcomePage3 extends Fragment {
     }
 
     private void writePreferenceValues() {
-        StaticHelper.getServerUtil(getContext()).getActiveServer().setRemoteServerUsername(
-                remote_username_input.getText().toString().trim());
-        StaticHelper.getServerUtil(getContext()).getActiveServer().setRemoteServerPassword(
-                remote_password_input.getText().toString().trim());
-        StaticHelper.getServerUtil(getContext()).getActiveServer().setRemoteServerUrl(
-                remote_server_input.getText().toString().trim());
-        StaticHelper.getServerUtil(getContext()).getActiveServer().setRemoteServerPort(
-                remote_port_input.getText().toString().trim());
-        StaticHelper.getServerUtil(getContext()).getActiveServer().setRemoteServerDirectory(
-                remote_directory_input.getText().toString().trim());
-        StaticHelper.getServerUtil(getContext()).getActiveServer().setRemoteServerSecure(
+        ServerUtil serverUtil = StaticHelper.getServerUtil(getContext());
+        // edit a copy, so a refused save changes nothing
+        ServerInfo server = ServerUtil.copyOf(serverUtil.getActiveServer());
+        server.setRemoteServerUsername(
+                ServerUtil.typedValue(remote_username_input.getText().toString(), server.getRemoteServerUsername()));
+        server.setRemoteServerPassword(
+                ServerUtil.typedValue(remote_password_input.getText().toString(), server.getRemoteServerPassword()));
+        server.setRemoteServerUrl(
+                ServerUtil.typedValue(remote_server_input.getText().toString(), server.getRemoteServerUrl()));
+        server.setRemoteServerPort(
+                ServerUtil.typedValue(remote_port_input.getText().toString(), server.getRemoteServerPort()));
+        server.setRemoteServerDirectory(
+                ServerUtil.typedValue(remote_directory_input.getText().toString(), server.getRemoteServerDirectory()));
+        server.setRemoteServerSecure(
                 getSpinnerDomoticzRemoteSecureBoolean());
         SwitchMaterial useSameAddress = v.findViewById(R.id.localServer_switch);
         if (!useSameAddress.isChecked()) {
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalSameAddressAsRemote();
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setIsLocalServerAddressDifferent(false);
+            server.setLocalSameAddressAsRemote();
+            server.setIsLocalServerAddressDifferent(false);
         } else {
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalServerUsername(
-                    local_username_input.getText().toString().trim());
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalServerPassword(
-                    local_password_input.getText().toString().trim());
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalServerUrl(
-                    local_server_input.getText().toString().trim());
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalServerPort(
-                    local_port_input.getText().toString().trim());
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalServerDirectory(
-                    local_directory_input.getText().toString().trim());
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalServerSecure(
+            server.setLocalServerUsername(
+                    ServerUtil.typedValue(local_username_input.getText().toString(), server.getLocalServerUsername()));
+            server.setLocalServerPassword(
+                    ServerUtil.typedValue(local_password_input.getText().toString(), server.getLocalServerPassword()));
+            server.setLocalServerUrl(
+                    ServerUtil.typedValue(local_server_input.getText().toString(), server.getLocalServerUrl()));
+            server.setLocalServerPort(
+                    ServerUtil.typedValue(local_port_input.getText().toString(), server.getLocalServerPort()));
+            server.setLocalServerDirectory(
+                    ServerUtil.typedValue(local_directory_input.getText().toString(), server.getLocalServerDirectory()));
+            server.setLocalServerSecure(
                     getSpinnerDomoticzLocalSecureBoolean());
-            StaticHelper.getServerUtil(getContext()).getActiveServer().setIsLocalServerAddressDifferent(true);
+            server.setIsLocalServerAddressDifferent(true);
         }
 
-        StaticHelper.getServerUtil(getContext()).getActiveServer().setServerName(server_name_input.getText().toString());
-        StaticHelper.getServerUtil(getContext()).getActiveServer().setLocalServerSsid(local_wifi_spinner.getSelectedStrings());
-        StaticHelper.getServerUtil(getContext()).saveDomoticzServers(true);
+        server.setServerName(ServerUtil.typedValue(server_name_input.getText().toString(), server.getServerName()));
+        server.setLocalServerSsid(local_wifi_spinner.getSelectedStrings());
+        ServerUtil.Result result = serverUtil.updateServer(originalId, originalName, server);
+        if (result == ServerUtil.Result.OK)
+            originalName = server.getServerName();
+        else
+            android.widget.Toast.makeText(getContext(), ServerSettingsActivity.errorMessage(result),
+                    android.widget.Toast.LENGTH_LONG).show();
     }
 
     private boolean getSpinnerDomoticzRemoteSecureBoolean() {

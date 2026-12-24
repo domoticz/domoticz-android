@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Set;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.ServerSettingsActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
 import nl.hnogames.domoticz.permissions.Feature;
@@ -27,9 +28,11 @@ import nl.hnogames.domoticz.permissions.PermissionManager;
 import nl.hnogames.domoticz.onboarding.OnboardingViewModel;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
+import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Containers.VersionInfo;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.VersionReceiver;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 public class ConnectionTestFragment extends Fragment {
 
@@ -121,7 +124,13 @@ public class ConnectionTestFragment extends Fragment {
         viewModel.setValidationState(OnboardingViewModel.ValidationState.VALIDATING);
 
         // Save configuration to server
-        saveConfiguration();
+        ServerUtil.Result saved = saveConfiguration();
+        if (saved != ServerUtil.Result.OK) {
+            viewModel.setValidationMessage(getString(ServerSettingsActivity.errorMessage(saved)));
+            viewModel.setValidationState(OnboardingViewModel.ValidationState.ERROR);
+            sharedPrefs.setWelcomeWizardSuccess(false);
+            return;
+        }
 
         // Test connection
         StaticHelper.getDomoticz(requireContext()).getServerVersion(new VersionReceiver() {
@@ -169,7 +178,11 @@ public class ConnectionTestFragment extends Fragment {
         });
     }
 
-    private void saveConfiguration() {
+    private ServerUtil.Result saveConfiguration() {
+        ServerUtil serverUtil = StaticHelper.getServerUtil(requireContext());
+        // edit a copy of the active server: it keeps its id, place and other settings
+        ServerInfo original = serverUtil.getActiveServer();
+        ServerInfo server = ServerUtil.copyOf(original);
         // Save to server config
         String serverName = viewModel.getServerName().getValue();
         String serverAddress = viewModel.getServerAddress().getValue();
@@ -180,13 +193,13 @@ public class ConnectionTestFragment extends Fragment {
         String password = viewModel.getPassword().getValue();
         Boolean useDifferentLocal = viewModel.getUseDifferentLocalAddress().getValue();
 
-        StaticHelper.getServerUtil(requireContext()).getActiveServer().setServerName(serverName);
-        StaticHelper.getServerUtil(requireContext()).getActiveServer().setRemoteServerUrl(serverAddress);
-        StaticHelper.getServerUtil(requireContext()).getActiveServer().setRemoteServerPort(serverPort);
-        StaticHelper.getServerUtil(requireContext()).getActiveServer().setRemoteServerSecure(useHttps != null && useHttps);
-        StaticHelper.getServerUtil(requireContext()).getActiveServer().setRemoteServerDirectory(serverDirectory != null ? serverDirectory : "");
-        StaticHelper.getServerUtil(requireContext()).getActiveServer().setRemoteServerUsername(username != null ? username : "");
-        StaticHelper.getServerUtil(requireContext()).getActiveServer().setRemoteServerPassword(password != null ? password : "");
+        server.setServerName(serverName);
+        server.setRemoteServerUrl(serverAddress);
+        server.setRemoteServerPort(serverPort);
+        server.setRemoteServerSecure(useHttps != null && useHttps);
+        server.setRemoteServerDirectory(serverDirectory != null ? serverDirectory : "");
+        server.setRemoteServerUsername(username != null ? username : "");
+        server.setRemoteServerPassword(password != null ? password : "");
 
         if (useDifferentLocal != null && useDifferentLocal) {
             // Save local server settings
@@ -198,23 +211,23 @@ public class ConnectionTestFragment extends Fragment {
             String localPassword = viewModel.getLocalPassword().getValue();
             Set<String> localSsids = viewModel.getLocalWifiSsids().getValue();
 
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setIsLocalServerAddressDifferent(true);
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setLocalServerUrl(localAddress != null ? localAddress : serverAddress);
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setLocalServerPort(localPort != null ? localPort : serverPort);
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setLocalServerSecure(localUseHttps != null && localUseHttps);
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setLocalServerDirectory(localDirectory != null ? localDirectory : "");
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setLocalServerUsername(localUsername != null ? localUsername : "");
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setLocalServerPassword(localPassword != null ? localPassword : "");
+            server.setIsLocalServerAddressDifferent(true);
+            server.setLocalServerUrl(localAddress != null ? localAddress : serverAddress);
+            server.setLocalServerPort(localPort != null ? localPort : serverPort);
+            server.setLocalServerSecure(localUseHttps != null && localUseHttps);
+            server.setLocalServerDirectory(localDirectory != null ? localDirectory : "");
+            server.setLocalServerUsername(localUsername != null ? localUsername : "");
+            server.setLocalServerPassword(localPassword != null ? localPassword : "");
 
             if (localSsids != null && !localSsids.isEmpty()) {
-                StaticHelper.getServerUtil(requireContext()).getActiveServer().setLocalServerSsid(new ArrayList<>(localSsids));
+                server.setLocalServerSsid(new ArrayList<>(localSsids));
             }
         } else {
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setLocalSameAddressAsRemote();
-            StaticHelper.getServerUtil(requireContext()).getActiveServer().setIsLocalServerAddressDifferent(false);
+            server.setLocalSameAddressAsRemote();
+            server.setIsLocalServerAddressDifferent(false);
         }
 
-        StaticHelper.getServerUtil(requireContext()).saveDomoticzServers(true);
+        return serverUtil.updateServer(original.getServerUniqueId(), original.getServerName(), server);
     }
 
     private void showProgress() {

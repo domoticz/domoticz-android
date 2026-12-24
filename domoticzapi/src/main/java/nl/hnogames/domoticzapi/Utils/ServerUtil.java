@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
@@ -28,6 +29,11 @@ import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 
 public class ServerUtil {
+
+    /**
+     * Outcome of an operation on the server list. Only OK changes anything.
+     */
+    public enum Result {OK, DUPLICATE_NAME, NOT_FOUND, LAST_SERVER, ACTIVE_SERVER, NOT_SAVED}
 
     private final String SERVER_PREFS = "remote_servers";
     private final String SERVER_PREFS_ACTIVE = "active_server";
@@ -63,6 +69,13 @@ public class ServerUtil {
      * Stored entries that could not be read, as raw JSON. Every save writes them back.
      */
     private final List<String> unreadableEntries = new ArrayList<>();
+
+    /**
+     * The stored list and the active server as this instance last read or wrote them, to notice
+     * that another instance saved in between or that nothing was changed here.
+     */
+    private String seenList = "";
+    private String seenActive = "";
 
     /**
      * Constructor ServerUtils
@@ -166,6 +179,7 @@ public class ServerUtil {
         mServerList = new ArrayList<>();
 
         String serverSettings = prefs.getString(SERVER_PREFS, "");
+        seenList = serverSettings;
         if (!UsefulBits.isEmpty(serverSettings)) {
             List<ServerInfo> readable = new ArrayList<>();
             try {
@@ -202,6 +216,13 @@ public class ServerUtil {
             mActiveServer = standIn;
             mServerList.add(standIn);
         }
+        seenActive = activeAsJson();
+    }
+
+    private String activeAsJson() {
+        if (mActiveServer != null)
+            mActiveServer.getServerUniqueId(); // made on first use, which is not a change
+        return gson.toJson(mActiveServer);
     }
 
     private ServerInfo readStoredActiveServer() {
@@ -380,18 +401,39 @@ public class ServerUtil {
             savePinned(saveActiveServer);
             return;
         }
-        if (saveActiveServer)
-            putServerInList(mActiveServer.getServerName(), mActiveServer);
-
         if (serverListDamaged)
             return;
 
+        ServerInfo active = mActiveServer;
+        if (!prefs.getString(SERVER_PREFS, "").equals(seenList)) {
+            // another instance saved since we read the list: only apply our own change to theirs
+            boolean changed = !activeAsJson().equals(seenActive);
+            loadDomoticzServers();
+            if (serverListDamaged || (saveActiveServer && !changed))
+                return;
+            int i = active == null ? -1 : indexOf(active.getServerUniqueId(), active.getServerName());
+            if (i < 0)
+                return; // deleted in between, it stays gone
+            mActiveServer = saveActiveServer ? active : mServerList.get(i);
+        }
+        if (saveActiveServer && mActiveServer != null) {
+            // never adds: a server which is not in the list was deleted
+            int i = indexOf(mActiveServer.getServerUniqueId(), mActiveServer.getServerName());
+            if (i >= 0)
+                putServerInList(mServerList.get(i).getServerName(), mActiveServer);
+        }
+        write();
+    }
+
+    private void write() {
         if (editor == null)
             editor = prefs.edit();
-
-        editor.putString(SERVER_PREFS_ACTIVE, gson.toJson(mActiveServer))
-                .putString(SERVER_PREFS, serializedList())
+        String list = serializedList();
+        seenActive = activeAsJson();
+        editor.putString(SERVER_PREFS_ACTIVE, seenActive)
+                .putString(SERVER_PREFS, list)
                 .apply();
+        seenList = list;
     }
 
     private String serializedList() {
@@ -427,31 +469,182 @@ public class ServerUtil {
     }
 
     /**
-     * Add a ServerInfo to the list, or update if Server with name already exists
-     *
-     * @param server ServerInfo object to be saved
+     * Replaces the server with the given name where it is, or adds it at the end.
      */
     public void putServerInList(String serverNameToUpdate, ServerInfo server) {
-        if (server != null) {
-            if (mServerList == null) {
-                mServerList = new ArrayList<>();
-                mServerList.add(server);
-            } else {
-                boolean found = false;
-                int i = 0;
-                for (ServerInfo s : mServerList) {
-                    if (s.getServerName().equals(serverNameToUpdate)) {
-                        found = true;
-                        break;
-                    }
-                    i++;
-                }
-                if (found) {
-                    mServerList.remove(i);
-                }
-                mServerList.add(server);
+        if (server == null)
+            return;
+        if (mServerList == null)
+            mServerList = new ArrayList<>();
+        for (int i = 0; i < mServerList.size(); i++) {
+            if (mServerList.get(i).getServerName().equals(serverNameToUpdate)) {
+                mServerList.set(i, server);
+                return;
             }
         }
+        mServerList.add(server);
+    }
+
+    /**
+     * Adds a new server. A name already in use is refused. A server at the same address as another
+     * one gets an id of its own.
+     */
+    public Result addServer(ServerInfo server) {
+        if (!startOperation())
+            return Result.NOT_SAVED;
+        if (isNameTaken(server.getServerName(), -1))
+            return Result.DUPLICATE_NAME;
+        for (ServerInfo s : mServerList) {
+            if (s.getServerUniqueId().equals(server.getServerUniqueId())) {
+                server.setServerUniqueId(UUID.randomUUID().toString());
+                break;
+            }
+        }
+        mServerList.add(copyOf(server));
+        write();
+        return Result.OK;
+    }
+
+    /**
+     * Stores an edited server over the original one. It keeps its place, id and enabled state.
+     *
+     * @param originalId   id of the server when editing started
+     * @param originalName name of the server when editing started
+     * @param edited       a changed copy of that server, see {@link #copyOf(ServerInfo)}
+     */
+    public Result updateServer(String originalId, String originalName, ServerInfo edited) {
+        if (!startOperation())
+            return Result.NOT_SAVED;
+        int i = indexOf(originalId, originalName);
+        ServerInfo current;
+        boolean active;
+        if (i >= 0) {
+            current = mServerList.get(i);
+            active = i == activeIndex();
+        } else {
+            // the server in use can be missing from the list; editing it puts it back
+            current = mActiveServer;
+            if (current == null || !current.getServerName().equals(originalName)
+                    || !current.getServerUniqueId().equals(originalId))
+                return Result.NOT_FOUND;
+            active = true;
+        }
+        // an unchanged name stays valid, also when another one looks much like it
+        if (!current.getServerName().equals(edited.getServerName())
+                && isNameTaken(edited.getServerName(), i))
+            return Result.DUPLICATE_NAME;
+
+        edited.setServerUniqueId(current.getServerUniqueId());
+        edited.setEnabled(current.isEnabled());
+        if (i >= 0)
+            mServerList.set(i, copyOf(edited));
+        else
+            mServerList.add(copyOf(edited));
+        if (active) {
+            mActiveServer = copyOf(edited);
+            Domoticz.BasicAuthDetected = false;
+        }
+        write();
+        return Result.OK;
+    }
+
+    /**
+     * Removes a server. The last one stays. When the active one goes, the next enabled server takes
+     * over, or else the next one, which is then enabled.
+     */
+    public Result deleteServer(String serverId, String serverName) {
+        if (!startOperation())
+            return Result.NOT_SAVED;
+        int i = indexOf(serverId, serverName);
+        if (i < 0)
+            return Result.NOT_FOUND;
+        if (mServerList.size() <= 1)
+            return Result.LAST_SERVER;
+        boolean active = i == activeIndex();
+        mServerList.remove(i);
+        if (active) {
+            int size = mServerList.size();
+            ServerInfo next = mServerList.get(i % size);
+            for (int n = 0; n < size; n++) {
+                ServerInfo candidate = mServerList.get((i + n) % size);
+                if (candidate.isEnabled()) {
+                    next = candidate;
+                    break;
+                }
+            }
+            next.setEnabled(true);
+            mActiveServer = next;
+            Domoticz.BasicAuthDetected = false;
+        }
+        write();
+        return Result.OK;
+    }
+
+    /**
+     * Enables or disables a server. The active one can't be disabled.
+     */
+    public Result setServerEnabled(String serverId, String serverName, boolean enabled) {
+        if (!startOperation())
+            return Result.NOT_SAVED;
+        int i = indexOf(serverId, serverName);
+        if (i < 0)
+            return Result.NOT_FOUND;
+        boolean active = i == activeIndex();
+        if (active && !enabled)
+            return Result.ACTIVE_SERVER;
+        mServerList.get(i).setEnabled(enabled);
+        if (active)
+            mActiveServer.setEnabled(enabled);
+        write();
+        return Result.OK;
+    }
+
+    /**
+     * A copy to edit, so the stored server only changes when the edit is saved.
+     */
+    public static ServerInfo copyOf(ServerInfo server) {
+        Gson gson = new GsonBuilder().excludeFieldsWithoutExposeAnnotation().create();
+        return gson.fromJson(gson.toJson(server), ServerInfo.class);
+    }
+
+    /**
+     * The value to store for a form field: the stored one when the field was not touched, else the
+     * typed text without surrounding spaces.
+     */
+    public static String typedValue(String field, String stored) {
+        return field.equals(stored) ? stored : field.trim();
+    }
+
+    /**
+     * Operations work on a fresh read, so they never write an old copy over a newer list.
+     */
+    private boolean startOperation() {
+        if (pinned || prefs == null)
+            return false;
+        loadDomoticzServers();
+        return !serverListDamaged;
+    }
+
+    private int indexOf(String serverId, String serverName) {
+        for (int i = 0; i < mServerList.size(); i++) {
+            ServerInfo s = mServerList.get(i);
+            if (s.getServerName().equals(serverName) && s.getServerUniqueId().equals(serverId))
+                return i;
+        }
+        return ServerMatch.indexOf(mServerList, serverId, serverName);
+    }
+
+    private int activeIndex() {
+        return mActiveServer == null ? -1
+                : indexOf(mActiveServer.getServerUniqueId(), mActiveServer.getServerName());
+    }
+
+    private boolean isNameTaken(String name, int except) {
+        for (int i = 0; i < mServerList.size(); i++) {
+            if (i != except && mServerList.get(i).getServerName().trim().equalsIgnoreCase(name.trim()))
+                return true;
+        }
+        return false;
     }
 
     /**
@@ -475,30 +668,6 @@ public class ServerUtil {
     }
 
     /**
-     * Remove a ServerInfo from the list of servers
-     *
-     * @param server ServerInfo object to be removed
-     */
-    public void removeServer(ServerInfo server) {
-        if (server == null || mServerList == null || mServerList.size() <= 0)
-            return;
-
-        boolean found = false;
-        int i = 0;
-        for (ServerInfo s : mServerList) {
-            if (s.getServerName().equals(server.getServerName())) {
-                found = true;
-                break;
-            }
-            i++;
-        }
-        if (found) {
-            mServerList.remove(i);
-        }
-        saveDomoticzServers(false);
-    }
-
-    /**
      * Get all servers (enabled and disabled)
      */
     public ArrayList<ServerInfo> getServerList() {
@@ -515,53 +684,6 @@ public class ServerUtil {
                 activeServers.add(s);
         }
         return activeServers;
-    }
-
-    /**
-     * add new Domoticz server to the list
-     *
-     * @param server ServerInfo add new server to the list
-     */
-    public boolean addDomoticzServer(ServerInfo server) {
-        if (mServerList == null)
-            mServerList = new ArrayList<>();
-
-        boolean alreadyContains = false;
-        for (ServerInfo s : mServerList) {
-            if (s.getServerName().equals(server.getServerName()))
-                alreadyContains = true;
-        }
-
-        if (!alreadyContains) {
-            mServerList.add(server);
-            saveDomoticzServers(false);
-            return true;
-        } else
-            return false;
-    }
-
-    /**
-     * Check if server name is unique
-     *
-     * @param server ServerInfo to check the name from
-     */
-    public boolean checkUniqueServerName(ServerInfo server) {
-        boolean alreadyContains = false;
-        for (ServerInfo s : mServerList) {
-            if (s.getServerName().equals(server.getServerName()))
-                alreadyContains = true;
-        }
-        return !alreadyContains;
-    }
-
-    /**
-     * Update / Save specific ServerInfo object (so not the active!!)
-     *
-     * @param server ServerInfo to be saved
-     */
-    public void updateServerInfo(ServerInfo server) {
-        putServerInList(server.getServerName(), server);
-        saveDomoticzServers(false);
     }
 
     /**
