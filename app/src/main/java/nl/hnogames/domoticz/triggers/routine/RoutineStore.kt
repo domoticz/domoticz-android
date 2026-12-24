@@ -132,23 +132,29 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
 
     /**
      * [WifiMemories.change] against what is stored, with the new memory written before it is returned, so before anything
-     * is sent. Null when the routines cannot be read or the memory cannot be written: then nothing may be sent and the
-     * memory stays. Next to a routine that cannot be read nothing remembered is sent, as it may be that one's to decide.
+     * is sent. Next to a routine that cannot be read nothing remembered is sent, then or later, as it may be that one's
+     * to decide; a repair item says so.
      */
-    internal fun changeWifi(ssid: String, activeId: String?, activeName: String?): WifiChange? = synchronized(lock) {
+    internal fun changeWifi(ssid: String, activeId: String?, activeName: String?): WifiUpdate = synchronized(lock) {
         val list = list()
-        if (list is RoutineList.Unreadable || list is RoutineList.Ok && list.newer) return@synchronized null
+        if (list is RoutineList.Unreadable || list is RoutineList.Ok && list.newer) return@synchronized WifiUpdate.Unreadable
         val last = WifiMemories.read(prefs.getString(WifiMemories.KEY), prefs.getString(WifiMemories.CODES_KEY))
         val codes = RoutineCodes.read(prefs.getString(CODES_KEY)).orEmpty()
         var change = WifiMemories.change(ready(), codes, ssid, last, activeId, activeName)
+        var repair = emptyMap<String, String>()
         if ((list as? RoutineList.Ok)?.entries?.any { it is RoutineEntry.Blocked } == true) {
+            if (change.off.isNotEmpty()) {
+                val skipped = MigrationRepair(TriggerKind.WIFI, -1, RepairProblem.LEAVING_NOT_SENT)
+                repair = RoutineRepairs.add(prefs.getString(RoutineRepairs.KEY), listOf(skipped), RepairOrigin.RUN)
+            }
             change = change.copy(off = emptyList())
         }
-        if (change.stores) {
-            val (values, removals) = WifiMemories.write(change.next)
-            if (!prefs.commit(values, removals)) return@synchronized null
+        if (change.stores || repair.isNotEmpty()) {
+            val (values, removals) =
+                if (change.stores) WifiMemories.write(change.next) else emptyMap<String, String>() to emptySet()
+            if (!prefs.commit(values + repair, removals)) return@synchronized WifiUpdate.NotStored
         }
-        change
+        WifiUpdate.Changed(change)
     }
 
     fun isClaimed(kind: TriggerKind, sourceId: String): ClaimState = snapshot().isClaimed(kind, sourceId)

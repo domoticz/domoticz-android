@@ -9,16 +9,17 @@ import nl.hnogames.domoticz.ui.triggers.GeofenceResync
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.GeofenceStateForget
 import nl.hnogames.domoticz.utils.GeofenceStateStore
-import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /**
  * What a change of the stored routines sets in motion when they own their starters ([on]); else it only makes the
- * change, as the trigger lists then have the registrations. [places] is null when they cannot be read.
+ * change, as the trigger lists then have the registrations. [beacons] and [places] are null when they cannot be read.
+ * Beacon scanning is only touched when what has to be monitored differs: a region registered again counts as outside,
+ * so the next detection would start its routines once more.
  */
 class RoutineSideEffects(
     private val on: Boolean,
-    private val stopBeacons: () -> Unit,
-    private val startBeacons: () -> Unit,
+    private val beacons: () -> List<BeaconRegistration>?,
+    private val updateBeacons: () -> Unit,
     private val places: () -> List<LocationInfo>?,
     private val register: () -> Unit,
     private val forget: (Set<Int>) -> Unit,
@@ -28,16 +29,20 @@ class RoutineSideEffects(
     fun <T> around(change: () -> T): T {
         if (!on) return change()
         var before: List<LocationInfo>? = null
+        var monitored: Set<BeaconRegistration>? = null
+        quietly { monitored = beacons()?.toSet() }
         val resync = GeofenceResync({ places() }, register)
         quietly {
             before = places()
             resync.before()
         }
-        quietly(stopBeacons)
         try {
             return change()
         } finally {
-            quietly(startBeacons)
+            quietly {
+                val wanted = beacons()?.toSet()
+                if (wanted != null && wanted != monitored) updateBeacons()
+            }
             quietly {
                 val after = places()
                 if (after != null) {
@@ -70,14 +75,12 @@ class RoutineSideEffects(
             val app = context.applicationContext
             return RoutineSideEffects(
                 RoutineStarters.OWN_STARTERS,
-                stopBeacons = { AppController.getInstance().StopBeaconScanning() },
-                startBeacons = {
-                    if (SharedPrefUtil(app).isBeaconEnabled) {
-                        try {
-                            AppController.getInstance().StartBeaconScanning()
-                        } catch (e: RemoteException) {
-                            Log.w("RoutineSideEffects", "Could not start the beacons: ${e.javaClass.simpleName}")
-                        }
+                beacons = { RoutineStarts.beacons(app) },
+                updateBeacons = {
+                    try {
+                        AppController.getInstance().updateRoutineBeacons()
+                    } catch (e: RemoteException) {
+                        Log.w("RoutineSideEffects", "Could not start the beacons: ${e.javaClass.simpleName}")
                     }
                 },
                 places = { RoutineRegistrations.placeEntries(RoutineStore.of(app).list()) },

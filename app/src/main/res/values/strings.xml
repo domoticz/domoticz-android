@@ -1718,6 +1718,7 @@
     <string name="routine_item_code_server">The passcode of %1$s was not moved, because its server is unknown. Open the routine and enter it again.</string>
     <string name="routine_item_routine_unreadable">The stored routine %1$s could not be read. Create it again.</string>
     <string name="routine_item_codes_unreadable">The stored passcodes could not be read. Enter them again in the routines that need one.</string>
+    <string name="routine_item_leaving_not_sent">A switch-off on leaving a Wi-Fi network was not sent, because a stored routine could not be read. Check your devices.</string>
     <string name="routine_repair_newer">The routines were saved by a newer version of the app. Update the app to use them.</string>
     <string name="routine_repair_damaged">The stored routines are damaged and do not run.</string>
     <string name="routine_repair_remove">Remove damaged data</string>

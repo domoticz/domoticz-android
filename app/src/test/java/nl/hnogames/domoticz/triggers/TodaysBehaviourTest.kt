@@ -19,6 +19,8 @@ import nl.hnogames.domoticz.triggers.routine.MigrationResult
 import nl.hnogames.domoticz.triggers.routine.Observed
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCodes
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.triggers.routine.WifiMemories
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
 import nl.hnogames.domoticz.triggers.routine.RoutineMigration
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
@@ -243,6 +245,104 @@ class TodaysBehaviourTest {
                     ?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
             }
         }
+    }
+
+    /*
+     * The fixtures above have no command for a network, a place or the beacon "Attic". These lists have one for every
+     * event of them, also for leaving, so the two ways are compared on something that is sent.
+     */
+
+    private val networks = listOf(
+        """{"enabled":true,"name":"Home net","ssid":"home","switchIdx":11,"switchName":"Lamp","switchPassword":"12",
+           "isSceneOrGroup":false,"serverId":"server-1","serverName":"Home"}""",
+    )
+    private val beacons = listOf(
+        """{"enabled":true,"id":"2f234454-cf6d-4a0f-adf2-f4911ba9ffa6","name":"Door","major":1,"minor":2,"switchIdx":12,
+           "switchName":"Lamp","switchPassword":"","isSceneOrGroup":false,"serverId":"server-1","serverName":"Home"}""",
+    )
+    private val places = listOf(
+        """{"name":"House","latLng":{"latitude":52.0,"longitude":5.0},"id":9,"radius":400,"enabled":true,"switchIdx":13,
+           "switchName":"Lamp","switchPassword":"","isSceneOrGroup":false,"serverId":"server-1","serverName":"Home"}""",
+    )
+
+    private val sent by lazy {
+        val raw = mapOf(TriggerKind.WIFI to networks, TriggerKind.BEACON to beacons, TriggerKind.GEOFENCE to places)
+        val input = MigrationInput(
+            raw.mapValues { it.value.toString() }, null, null, null, emptyMap(), emptyMap(),
+            TriggerMigration.Server("server-1", "Home"), normalize, RoutineFixtures.servers(),
+        )
+        val values = (RoutineMigration.migrate(input) as MigrationResult.Done).values
+        val routines = (RoutineJson.read(values[RoutineStore.KEY]) as RoutineList.Ok).entries
+            .map { (it as RoutineEntry.Ready).routine }
+        routines to RoutineCodes.read(values[RoutineStore.CODES_KEY]).orEmpty()
+    }
+
+    private inline fun <reified T> parse(raw: List<String>) = ArrayList(raw.map { Gson().fromJson(it, T::class.java) })
+
+    private val commanding by lazy {
+        StartIndex(object : StartSources {
+            override fun nfc() = null
+            override fun qr() = null
+            override fun wifi() = parse<WifiInfo>(networks)
+            override fun bluetooth() = null
+            override fun beacons() = parse<BeaconInfo>(this@TodaysBehaviourTest.beacons)
+            override fun places() = parse<LocationInfo>(this@TodaysBehaviourTest.places)
+            override fun speech() = null
+            override fun routines() = emptyList<Routine>()
+        })
+    }
+
+    /** What the run of [observed] sends: each action follows the event, as the entry did. */
+    private fun started(observed: Observed, event: TriggerEvent): List<Command> {
+        val (routines, codes) = sent
+        return StarterMatch.hits(routines, observed, event, normalize).flatMap { hit ->
+            routines.first { it.id == hit.routineId }.actions.map {
+                assertTrue(it.exact && !it.unconfirmed && it.command == RoutineCommand.FOLLOW_TRIGGER)
+                Command(it.idx, it.isSceneOrGroup, it.levelName?.ifEmpty { null }, codes[hit.routineId]?.get(it.id)?.code.orEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun beacon_enterAndExitSendTheSameCommand() {
+        for (event in listOf(TriggerEvent.ENTER, TriggerEvent.EXIT)) {
+            val listed = commanding.beacon("Door")!!
+            val expected = Command(12, false, null, "")
+            assertEquals(expected, command(listed.switchIdx, listed.isSceneOrGroup, listed.value, listed.switchPassword))
+            assertEquals(event.name, listOf(expected), started(Observed.Beacon("Door"), event))
+        }
+    }
+
+    @Test
+    fun place_enterAndExitSendTheSameCommand() {
+        for (event in listOf(TriggerEvent.ENTER, TriggerEvent.EXIT)) {
+            val listed = commanding.place(9)!!
+            val expected = Command(13, false, null, "")
+            assertEquals(expected, command(listed.switchIdx, listed.isSceneOrGroup, listed.value, listed.switchPassword))
+            assertEquals(event.name, listOf(expected), started(Observed.Source(TriggerKind.GEOFENCE, "9"), event))
+        }
+    }
+
+    @Test
+    fun wifi_joiningAndLeavingSendTheSameCommandOnce() {
+        val lamp = Command(11, false, null, "12")
+        val (routines, codes) = sent
+
+        val joined = commanding.wifi("home", null)!!
+        assertEquals(WifiPrimary.CURRENT_ON, joined.plan.primary)
+        assertEquals(lamp, joined.current!!.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) })
+        val join = WifiMemories.change(routines, codes, "home", null, "server-1", "Home")
+        assertEquals("home", join.join)
+        assertEquals(listOf(lamp), started(Observed.Source(TriggerKind.WIFI, join.join!!), TriggerEvent.CONNECT))
+
+        val left = commanding.wifi("elsewhere", joined.newLast)!!
+        assertEquals(WifiPrimary.PREVIOUS_OFF, left.plan.primary)
+        assertEquals(lamp, left.previous!!.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) })
+        val leave = WifiMemories.change(routines, codes, "elsewhere", join.next, "server-1", "Home")
+        assertEquals("home", leave.leave)
+        // the routine sends it, the memory does not send it again
+        assertEquals(listOf(lamp), started(Observed.Source(TriggerKind.WIFI, leave.leave!!), TriggerEvent.DISCONNECT))
+        assertEquals(emptyList<Any>(), leave.off)
     }
 
     @Test

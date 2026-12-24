@@ -708,6 +708,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             RepairProblem.CODE_SERVER_UNKNOWN -> getString(R.string.routine_item_code_server, name)
             RepairProblem.ROUTINE_UNREADABLE -> getString(R.string.routine_item_routine_unreadable, name)
             RepairProblem.CODES_UNREADABLE -> getString(R.string.routine_item_codes_unreadable)
+            RepairProblem.LEAVING_NOT_SENT -> getString(R.string.routine_item_leaving_not_sent)
         }
     }
 

@@ -36,7 +36,6 @@ import com.revenuecat.purchases.interfaces.ReceiveOfferingsCallback;
 import org.altbeacon.beacon.BeaconConsumer;
 import org.altbeacon.beacon.BeaconManager;
 import org.altbeacon.beacon.BeaconParser;
-import org.altbeacon.beacon.Identifier;
 import org.altbeacon.beacon.Region;
 import org.altbeacon.beacon.powersave.BackgroundPowerSaver;
 import org.altbeacon.beacon.service.RunningAverageRssiFilter;
@@ -49,11 +48,15 @@ import java.util.Date;
 import java.util.ArrayList;
 import java.util.List;
 
+import kotlin.Pair;
+import kotlin.Unit;
+
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
 
 import de.duenndns.ssl.MemorizingTrustManager;
+import nl.hnogames.domoticz.triggers.routine.BeaconRegions;
 import nl.hnogames.domoticz.triggers.routine.BeaconRegistration;
 import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
@@ -198,9 +201,11 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     /** The regions registered in this process. */
     private final List<Region> monitoredRegions = new ArrayList<>();
+    private boolean beaconServiceConnected = false;
 
     public void StopBeaconScanning() {
         beaconScanningStarted = false;
+        beaconServiceConnected = false;
         if (beaconManager == null)
             return;
         try {
@@ -214,6 +219,47 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         } catch (Exception e) {
             if (e.getMessage() != null)
                 Log.e("BeaconManager", e.getMessage());
+        }
+    }
+
+    /**
+     * After a change of routines: stops and starts only the regions that differ from the monitored ones. One that is
+     * registered again counts as outside, so the others are left alone.
+     */
+    public void updateRoutineBeacons() throws RemoteException {
+        final List<Region> wanted = routineRegions();
+        if (wanted == null)
+            return;
+        if (wanted.isEmpty() || !new SharedPrefUtil(this).isBeaconEnabled()) {
+            StopBeaconScanning();
+            return;
+        }
+        if (beaconManager == null || !beaconManager.isBound(this)) {
+            StartBeaconScanning();
+            return;
+        }
+        // not connected yet: onBeaconServiceConnect reads what is stored by then
+        if (!beaconServiceConnected)
+            return;
+        final Pair<List<Region>, List<Region>> changes = BeaconRegions.INSTANCE.changes(monitoredRegions, wanted);
+        for (Region region : changes.getFirst()) {
+            try {
+                beaconManager.stopMonitoringBeaconsInRegion(region);
+            } catch (Exception e) {
+                Log.e("BeaconManager", "Could not stop a region: " + e.getClass().getSimpleName());
+            }
+            monitoredRegions.remove(region);
+        }
+        for (Region region : changes.getSecond())
+            monitor(region);
+    }
+
+    private void monitor(Region region) {
+        try {
+            beaconManager.startMonitoringBeaconsInRegion(region);
+            monitoredRegions.add(region);
+        } catch (Exception e) {
+            Log.e("BeaconManager", "Could not monitor a region: " + e.getClass().getSimpleName());
         }
     }
 
@@ -350,15 +396,15 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     public void onBeaconServiceConnect() {
         try {
             beaconManager.addMonitorNotifier(this);
+            beaconServiceConnected = true;
             final List<Region> regions = FiringPath.pick(RoutineStarters.OWN_STARTERS,
                     this::routineRegions, this::listRegions);
             // null: the routines cannot be read, what is monitored stays
             if (regions == null)
                 return;
-            for (Region region : regions) {
-                monitoredRegions.add(region);
-                beaconManager.startMonitoringBeaconsInRegion(region);
-            }
+            monitoredRegions.clear();
+            for (Region region : regions)
+                monitor(region);
             if (regions.isEmpty())
                 StopBeaconScanning();
         } catch (Exception e) {
@@ -367,25 +413,26 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         }
     }
 
-    private static Region region(String name, String uuid, int major, int minor) {
-        return new Region(name, Identifier.parse(uuid), Identifier.parse(String.valueOf(major)), Identifier.parse(String.valueOf(minor)));
+    private static void invalidBeacon(Exception e) {
+        // without the message: it holds the UUID
+        Log.e("BeaconManager", "A stored beacon cannot be monitored: " + e.getClass().getSimpleName());
     }
 
     private List<Region> routineRegions() {
         final List<BeaconRegistration> beacons = RoutineStarts.beacons(this);
         if (beacons == null)
             return null;
-        final List<Region> regions = new ArrayList<>();
-        for (BeaconRegistration b : beacons)
-            regions.add(region(b.getRegion(), b.getUuid(), b.getMajor(), b.getMinor()));
-        return regions;
+        return BeaconRegions.INSTANCE.build(beacons, e -> {
+            invalidBeacon(e);
+            return Unit.INSTANCE;
+        }, b -> BeaconRegions.region(b.getRegion(), b.getUuid(), b.getMajor(), b.getMinor()));
     }
 
     private List<Region> listRegions() {
-        final List<Region> regions = new ArrayList<>();
-        for (BeaconInfo b : TodaysStarts.index(this, mSharedPrefs).beaconRegistrations())
-            regions.add(region(b.getName(), b.getId(), b.getMajor(), b.getMinor()));
-        return regions;
+        return BeaconRegions.INSTANCE.build(TodaysStarts.index(this, mSharedPrefs).beaconRegistrations(), e -> {
+            invalidBeacon(e);
+            return Unit.INSTANCE;
+        }, b -> BeaconRegions.region(b.getName(), b.getId(), b.getMajor(), b.getMinor()));
     }
 
     private void startBeacon(Region region, TriggerEvent event) {

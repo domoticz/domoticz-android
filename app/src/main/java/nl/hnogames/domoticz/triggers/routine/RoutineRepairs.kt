@@ -7,7 +7,7 @@ import com.google.gson.JsonParser
 import nl.hnogames.domoticz.triggers.TriggerKind
 
 /** Where a repair item comes from. */
-internal enum class RepairOrigin { MIGRATION, IMPORT }
+internal enum class RepairOrigin { MIGRATION, IMPORT, RUN }
 
 /** A [MigrationRepair] as it is kept until the user dismisses it. It never holds a code, an id or an address. */
 internal data class StoredRepair(

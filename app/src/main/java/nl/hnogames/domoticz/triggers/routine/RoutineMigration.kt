@@ -57,6 +57,9 @@ internal enum class RepairProblem {
 
     /** An import only: the codes of the device cannot be read, so none of the file's are stored. */
     CODES_UNREADABLE,
+
+    /** A run only: a switch-off on leaving a network was dropped, as a stored routine cannot be read. */
+    LEAVING_NOT_SENT,
 }
 
 /** [position] is the place in the stored list, -1 for the list itself; [kind] is null when it is about no list. */

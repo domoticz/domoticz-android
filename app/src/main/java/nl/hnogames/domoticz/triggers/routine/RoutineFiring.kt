@@ -56,6 +56,27 @@ class WifiRun internal constructor(
     val noticeName: String?,
 )
 
+/** A network to start routines for. */
+internal data class WifiStep(val ssid: String, val event: TriggerEvent, val announced: Boolean) {
+    override fun toString() = "WifiStep($event)"
+
+    companion object {
+        /**
+         * The leaving and the joining to start for [update] of a change to [ssid]. With routines that cannot be read the
+         * joining is started, which runs nothing and tells the user. When the memory was not stored there is neither.
+         */
+        fun of(update: WifiUpdate, ssid: String, announced: Boolean): Pair<WifiStep?, WifiStep?> = when (update) {
+            WifiUpdate.NotStored -> null to null
+            WifiUpdate.Unreadable -> null to WifiStep(ssid, TriggerEvent.CONNECT, announced)
+            is WifiUpdate.Changed -> {
+                val change = update.change
+                change.leave?.let { WifiStep(it, TriggerEvent.DISCONNECT, announced && change.join == null) } to
+                    change.join?.let { WifiStep(it, TriggerEvent.CONNECT, announced) }
+            }
+        }
+    }
+}
+
 /** The firing points of routines that own their starters. No premium check: a run has its own rules. */
 object RoutineStarts {
     private fun start(context: Context, observed: Observed, event: TriggerEvent, announced: Boolean) =
@@ -117,18 +138,16 @@ object RoutineStarts {
         val app = context.applicationContext
         val active = ServerUtil(app).activeServer
         val store = RoutineStore.of(app)
-        val change = store.changeWifi(ssid, active?.serverUniqueId, active?.serverName)
-        if (change == null) {
-            // nothing is sent; with routines that cannot be read this tells the user
-            val told = start(app, Observed.Source(TriggerKind.WIFI, ssid), TriggerEvent.CONNECT, announced)
-            return WifiRun(emptyList(), told, null, true, told.names.firstOrNull())
-        }
-        val joins = change.join
-        val leave = change.leave?.let {
-            start(app, Observed.Source(TriggerKind.WIFI, it), TriggerEvent.DISCONNECT, announced && joins == null)
-        }
-        val join = joins?.let { start(app, Observed.Source(TriggerKind.WIFI, it), TriggerEvent.CONNECT, announced) }
-        val notice = change.noticeName(join?.names.orEmpty(), leave?.names.orEmpty())
-        return WifiRun(change.off, join, leave, join != null, notice)
+        val update = store.changeWifi(ssid, active?.serverUniqueId, active?.serverName)
+        val (leaving, joining) = WifiStep.of(update, ssid, announced)
+        fun run(step: WifiStep) =
+            start(app, Observed.Source(TriggerKind.WIFI, step.ssid), step.event, step.announced)
+
+        val leave = leaving?.let { run(it) }
+        val join = joining?.let { run(it) }
+        val change = (update as? WifiUpdate.Changed)?.change
+        val notice = if (update == WifiUpdate.Unreadable) join?.names?.firstOrNull()
+        else change?.noticeName(join?.names.orEmpty(), leave?.names.orEmpty())
+        return WifiRun(change?.off.orEmpty(), join, leave, join != null, notice)
     }
 }

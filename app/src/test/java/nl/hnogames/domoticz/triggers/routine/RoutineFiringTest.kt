@@ -22,6 +22,46 @@ class RoutineFiringTest {
         prefs.map[RoutineStore.KEY] = RoutineJson.write(routines.map { RoutineEntry.Ready(it) })
     }
 
+    private fun change(ssid: String) = (store.changeWifi(ssid, "s1", "Home") as WifiUpdate.Changed).change
+
+    @Test fun aMemoryThatCannotBeStoredStartsNothing() {
+        stored(home)
+        prefs.fail = true
+        val update = store.changeWifi("home", "s1", "Home")
+        assertEquals(null to null, WifiStep.of(update, "home", true))
+    }
+
+    @Test fun routinesThatCannotBeReadOnlyTellOfTheJoin() {
+        assertEquals(
+            null to WifiStep("home", TriggerEvent.CONNECT, true),
+            WifiStep.of(WifiUpdate.Unreadable, "home", true),
+        )
+    }
+
+    @Test fun aStoredChangeStartsLeavingAndJoiningWithOneAnnouncement() {
+        val change = WifiChange("a", "b", emptyList(), true, null)
+        assertEquals(
+            WifiStep("a", TriggerEvent.DISCONNECT, false) to WifiStep("b", TriggerEvent.CONNECT, true),
+            WifiStep.of(WifiUpdate.Changed(change), "b", true),
+        )
+    }
+
+    @Test fun aSwitchOffDroppedForAnUnreadableRoutineIsToldOnce() {
+        stored(home)
+        change("home")
+        prefs.map[RoutineStore.KEY] = RoutineJson.write(
+            listOf(RoutineEntry.Ready(home.copy(enabled = false)))
+        ).replace("\"routines\":[", "\"routines\":[{\"id\":\"x\",\"future\":true},")
+        assertEquals(0, change("elsewhere").off.size)
+        val repair = store.repairs().single()
+        assertEquals(RepairProblem.LEAVING_NOT_SENT, repair.problem)
+        assertEquals(RepairOrigin.RUN, repair.origin)
+        assertNull(repair.name)
+        // forgotten: it is not sent once the routine can be read again
+        stored(home.copy(enabled = false))
+        assertEquals(0, change("third").off.size)
+    }
+
     @Test fun exactlyOneWayRuns() {
         for (own in listOf(false, true)) {
             val ran = mutableListOf<String>()
@@ -39,11 +79,11 @@ class RoutineFiringTest {
 
     @Test fun theWifiMemoryIsStoredBeforeAnythingIsSent() {
         stored(home)
-        val joined = store.changeWifi("home", "s1", "Home")!!
+        val joined = change("home")
         assertEquals("home", joined.join)
         assertTrue(WifiMemories.KEY in prefs.map)
         stored(home.copy(enabled = false))
-        val left = store.changeWifi("elsewhere", "s1", "Home")!!
+        val left = change("elsewhere")
         assertEquals(1, left.off.size)
         // forgotten already, so it cannot be sent twice
         assertNull(prefs.map[WifiMemories.KEY])
@@ -55,7 +95,7 @@ class RoutineFiringTest {
         store.changeWifi("home", "s1", "Home")
         stored(home.copy(enabled = false))
         prefs.fail = true
-        assertNull(store.changeWifi("elsewhere", "s1", "Home"))
+        assertEquals(WifiUpdate.NotStored, store.changeWifi("elsewhere", "s1", "Home"))
         assertTrue(WifiMemories.KEY in prefs.map)
     }
 
@@ -63,7 +103,7 @@ class RoutineFiringTest {
         stored(home)
         store.changeWifi("home", "s1", "Home")
         prefs.map[RoutineStore.KEY] = "broken{"
-        assertNull(store.changeWifi("elsewhere", "s1", "Home"))
+        assertEquals(WifiUpdate.Unreadable, store.changeWifi("elsewhere", "s1", "Home"))
         assertTrue(WifiMemories.KEY in prefs.map)
     }
 }

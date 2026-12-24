@@ -75,6 +75,17 @@ internal data class WifiChange(
     }
 }
 
+/** What [RoutineStore.changeWifi] made of a change of network. */
+internal sealed class WifiUpdate {
+    data class Changed(val change: WifiChange) : WifiUpdate()
+
+    /** The routines cannot be read; the memory stays. */
+    object Unreadable : WifiUpdate()
+
+    /** The memory could not be written: nothing may run or be sent. */
+    object NotStored : WifiUpdate()
+}
+
 /** What becomes of the "lastWifiConnection" of the old triggers. */
 internal sealed class OldWifi {
     /** It holds nothing to remember. */
