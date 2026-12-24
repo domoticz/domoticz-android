@@ -13,6 +13,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineRunStore
 import nl.hnogames.domoticz.triggers.routine.StoredRepair
 import nl.hnogames.domoticz.triggers.routine.UpgradeResult
 import nl.hnogames.domoticz.triggers.routine.UpgradeWait
+import nl.hnogames.domoticz.ui.triggers.routine.ReviewRead
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineMasterAsk
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineMasterPlan
 import nl.hnogames.domoticz.widgets.WidgetPremium
@@ -58,10 +59,21 @@ class RoutineQuestionTest {
 
     @Test fun theEnableQuestionIsAboutTheRoutineAsItIsNow() {
         val read = routine(on = false)
-        assertEquals(RoutineQuestionStep.ASK, RoutineQuestionStep.of(read, read))
-        assertEquals(RoutineQuestionStep.READ_AGAIN, RoutineQuestionStep.of(read, read.copy(name = "Other")))
-        assertEquals(RoutineQuestionStep.DROP, RoutineQuestionStep.of(read, null))
-        assertEquals(RoutineQuestionStep.DROP, RoutineQuestionStep.of(read, read.copy(enabled = true)))
+        assertEquals(RoutineQuestionStep.ASK, RoutineQuestionStep.of(read, read, listOf(ReviewRead.GUARDED)))
+        assertEquals(RoutineQuestionStep.READ_AGAIN, RoutineQuestionStep.of(read, read.copy(name = "Other"), listOf(ReviewRead.GUARDED)))
+        assertEquals(RoutineQuestionStep.DROP, RoutineQuestionStep.of(read, null, listOf(ReviewRead.GUARDED)))
+        assertEquals(RoutineQuestionStep.DROP, RoutineQuestionStep.of(read, read.copy(enabled = true), listOf(ReviewRead.GUARDED)))
+    }
+
+    @Test fun aDeviceThatCouldNotBeReadIsNotAllowedFromTheHub() {
+        val read = routine(on = false)
+        fun step(vararg reads: ReviewRead?) = RoutineQuestionStep.of(read, read, reads.toList())
+        assertEquals(RoutineQuestionStep.REFUSE, step(ReviewRead.UNREADABLE))
+        assertEquals(RoutineQuestionStep.REFUSE, step(ReviewRead.ORDINARY, ReviewRead.UNREADABLE))
+        assertEquals(RoutineQuestionStep.REFUSE, step(null))
+        assertEquals(RoutineQuestionStep.ASK, step(ReviewRead.ORDINARY, ReviewRead.GUARDED))
+        assertEquals(RoutineQuestionStep.ASK, step())
+        assertEquals(RoutineQuestionStep.DROP, RoutineQuestionStep.of(read, null, listOf(ReviewRead.UNREADABLE)))
     }
 
     @Test fun theNotificationOpensTheTriggersOnlyPastTheLock() {

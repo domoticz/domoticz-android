@@ -1680,6 +1680,7 @@
     <string name="routine_delete_trigger_title">Delete trigger?</string>
     <string name="routine_delete_trigger_message">These routines use this trigger and will no longer start: %1$s</string>
     <string name="routine_reading_device">Reading the device…</string>
+    <string name="routine_switch_unread">Not switched on: %1$s could not be read, so it cannot be told whether it is a lock or protected device. Try again when the server is reachable.</string>
     <string name="routine_created">Routine created: %1$s</string>
     <string name="routine_not_saved">The change could not be saved.</string>
     <string name="routine_no_list">The stored routines cannot be read. See the message at the top of the triggers screen first.</string>

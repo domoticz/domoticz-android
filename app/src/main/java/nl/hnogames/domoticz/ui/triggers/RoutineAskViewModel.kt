@@ -30,12 +30,16 @@ internal enum class RoutineQuestionStep {
     READ_AGAIN,
 
     /** It is deleted or on already, so there is nothing to ask. */
-    DROP;
+    DROP,
+
+    /** A device could not be read: it may be a lock or protected, so it cannot be allowed here. */
+    REFUSE;
 
     companion object {
-        fun of(read: Routine, now: Routine?): RoutineQuestionStep = when {
+        fun of(read: Routine, now: Routine?, reads: List<ReviewRead?>): RoutineQuestionStep = when {
             now == null || now.enabled -> DROP
             RoutineStore.baselineOf(now) != RoutineStore.baselineOf(read) -> READ_AGAIN
+            reads.any { it == null || it == ReviewRead.UNREADABLE } -> REFUSE
             else -> ASK
         }
     }
@@ -54,6 +58,11 @@ class RoutineAskViewModel(app: Application, private val handle: SavedStateHandle
 
     /** Set when the devices are read; [asked] takes it away. */
     internal val question: LiveData<RoutineQuestion?> get() = _question
+
+    private val _reading = MutableLiveData(false)
+
+    /** True while the devices of a routine are read. */
+    val reading: LiveData<Boolean> get() = _reading
 
     /** Routines that were switched on and whose master switches are still to be asked about. */
     var masterPending: Set<String>
@@ -96,9 +105,11 @@ class RoutineAskViewModel(app: Application, private val handle: SavedStateHandle
         val routine = store.ready().firstOrNull { it.id == id }
         if (routine == null) {
             asking = null
+            _reading.value = false
             return
         }
         asking = id
+        _reading.value = true
         val actions = routine.actions.filter { it.unconfirmed }
         val server = (TriggerExecutor.resolveServer(
             repo.serverList(), routine.serverId.takeUnless { routine.activeServer },
@@ -107,6 +118,7 @@ class RoutineAskViewModel(app: Application, private val handle: SavedStateHandle
         val reads = arrayOfNulls<ReviewRead>(actions.size)
         var waiting = actions.size
         fun done() {
+            _reading.value = false
             _question.value = RoutineQuestion(routine, actions, reads.toList())
         }
         if (actions.isEmpty()) return done()

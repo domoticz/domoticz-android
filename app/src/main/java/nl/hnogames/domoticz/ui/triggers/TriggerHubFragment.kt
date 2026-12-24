@@ -162,6 +162,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         model.pendingRoutineUndo?.let { showRoutineUndo(it) }
         conversion.outcome.observe(viewLifecycleOwner) { converted(it ?: return@observe) }
         asks.question.observe(viewLifecycleOwner) { askPending() }
+        val readingRow = view.findViewById<View>(R.id.reading_row)
+        asks.reading.observe(viewLifecycleOwner) { readingRow.visibility = if (it) View.VISIBLE else View.GONE }
         // a scanned code that is not known yet: only on a fresh start, so a rotation or process death never opens it again
         if (savedInstanceState == null) requireArguments().getString(ARG_ADD_QR)?.let { addScanned(it) }
     }
@@ -566,20 +568,24 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         }
         val question = asks.question.value ?: return
         val now = routines.ready().firstOrNull { it.id == question.routine.id }
-        when (RoutineQuestionStep.of(question.routine, now)) {
+        when (RoutineQuestionStep.of(question.routine, now, question.reads)) {
             RoutineQuestionStep.ASK -> if (ask(question.routine, question.actions, question.reads)) asks.asked()
             RoutineQuestionStep.READ_AGAIN -> asks.readAgain()
             RoutineQuestionStep.DROP -> asks.asked()
+            RoutineQuestionStep.REFUSE -> {
+                val unread = question.actions.filterIndexed { i, _ -> (question.reads[i] ?: ReviewRead.UNREADABLE) == ReviewRead.UNREADABLE }
+                asks.asked()
+                message(getString(R.string.routine_switch_unread, unread.joinToString(", ") { it.name }), null, null)
+            }
         }
     }
 
     private fun ask(routine: Routine, actions: List<RoutineAction>, reads: List<ReviewRead?>): Boolean {
         val guarded = actions.filterIndexed { i, _ -> reads[i] == ReviewRead.GUARDED }.mapNotNull { it.id }.toSet()
-        val unread = actions.filterIndexed { i, _ -> reads[i] == ReviewRead.UNREADABLE }.map { it.name }
         val summary = GuardSummary.of(routine, actions) { kind, source ->
             repo.rows(kind).firstOrNull { it.draft.runId == source }
                 ?.let { TriggerKindUi.shownName(kind, it.draft.name) }?.ifBlank { null }
-        }.copy(unread = unread, unchecked = guarded.isEmpty() && unread.size < actions.size)
+        }.copy(unchecked = guarded.isEmpty() && actions.isNotEmpty())
         return RoutineConfirmDialog.show(
             childFragmentManager, ACTION_ENABLE_ROUTINE,
             GuardedYes(routine.id, guarded, RoutineStore.baselineOf(routine)).encode(),
