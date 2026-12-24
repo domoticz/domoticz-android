@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.speech
 
+/** An answer as it is heard, from the app's speech or a screen reader: an old value's [age] belongs to it. */
+fun answerSpoken(text: String, age: String?): String = listOfNotNull(text, age).joinToString(". ")
+
 /**
  * Reads each message out once. A message counts as [said] only when it was handed to a ready speaker, so one that was
  * still waiting when the screen was rebuilt is read by the next one.

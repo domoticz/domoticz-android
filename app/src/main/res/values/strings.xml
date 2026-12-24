@@ -1529,6 +1529,7 @@
     <string name="speech_ask_leads">is|are|how|what|whats|which|does|did</string>
     <string name="speech_ask_reading">Reading…</string>
     <string name="speech_ask_again">Ask again</string>
+    <string name="speech_ask_more">Not all of them are shown. Ask about another one by its name.</string>
     <string name="speech_ask_answer">%1$s: %2$s</string>
     <string name="speech_ask_on">on</string>
     <string name="speech_ask_off">off</string>

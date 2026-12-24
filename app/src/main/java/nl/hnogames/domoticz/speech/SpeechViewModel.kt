@@ -373,7 +373,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                             SpeechEvent.Question(
                                 SpeechUiState.Which(
                                     asked.heard, target.subject, target.candidates.map { VoiceChoice(it.key, it.name) },
-                                    catalog.serverId, catalog.serverName,
+                                    catalog.serverId, catalog.serverName, target.more,
                                 )
                             )
                         )
@@ -777,25 +777,20 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             return
         }
         val match = matcher.match(matches, SharedPrefUtil(app).speechList)
-        // a question is recognised before anything can be sent
         val locale = UsefulBits.getDisplayLocale(app)
-        val questions = questions(ctx, locale)
-        val asked = matches?.let { questions.read(it) }
-        if (matches != null && asked != null && !questions.savedPhraseWins(match, matches, matcher::normalize)) {
-            if (SharedPrefUtil(app).isSpeechTemplatesEnabled && asked.parses.isNotEmpty())
-                answer(asked, locale, ctx.getString(R.string.speech_tpl_fillers))
-            else post(SpeechEvent.Heard(SpeechMatch.NotFound(asked.heard, emptyList())))
-            return
-        }
-        // a saved phrase always wins; the built-in commands only read what no saved phrase took
-        if (match is SpeechMatch.NotFound && !matches.isNullOrEmpty() && SharedPrefUtil(app).isSpeechTemplatesEnabled) {
-            interpret(matches, match, ctx, UsefulBits.getDisplayLocale(app))
-            return
-        }
-        post(SpeechEvent.Heard(match))
-        (current as? SpeechUiState.Sending)?.let {
-            val m = match as SpeechMatch.Matched
-            send(m.info, m.action)
+        val route = SpeechRouting.route(
+            matches, match, questions(ctx, locale), SharedPrefUtil(app).isSpeechTemplatesEnabled, matcher::normalize,
+        )
+        when (route) {
+            is SpeechRoute.Ask -> answer(route.asked, locale, ctx.getString(R.string.speech_tpl_fillers))
+            is SpeechRoute.Interpret -> interpret(route.matches, route.match, ctx, locale)
+            is SpeechRoute.Heard -> {
+                post(SpeechEvent.Heard(route.match))
+                (current as? SpeechUiState.Sending)?.let {
+                    val m = route.match as SpeechMatch.Matched
+                    send(m.info, m.action)
+                }
+            }
         }
     }
 

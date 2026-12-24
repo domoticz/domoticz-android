@@ -93,4 +93,40 @@ class VoiceAnswerTest {
             read("""{"Status":"Set Level","LevelInt":10}""", VoiceSubject.STATE, DeviceFamily.SELECTOR, listOf("Off", "Away")),
         )
     }
+
+    @Test fun aLockNamedAsItsRoomGivesTheRoomsSensors() {
+        val garage = VoiceCatalog(
+            "srv",
+            listOf(
+                device(1, "Garage", DeviceFamily.TOGGLE, VoiceQuantity.TEMPERATURE, refused = VoiceRefusal.LOCK, rooms = listOf(3)),
+            ),
+            0L, rooms = listOf(VoiceRoom(3, "Garage")),
+            sensors = listOf(
+                device(2, "Sensor B", DeviceFamily.SENSOR, VoiceQuantity.TEMPERATURE, rooms = listOf(3)),
+                device(3, "Sensor C", DeviceFamily.SENSOR, VoiceQuantity.TEMPERATURE, refused = VoiceRefusal.PROTECTED, rooms = listOf(3)),
+            ),
+        )
+        fun ask(said: String, catalog: VoiceCatalog = garage) =
+            VoiceAnswer.find(questions.read(listOf(said))!!.parses, catalog, setOf("the"), Locale.ENGLISH)
+
+        assertEquals(2, (ask("what is the temperature in the garage") as VoiceTarget.Read).candidate.key.idx)
+        val refused = VoiceTarget.Refused("Garage", VoiceRefusal.LOCK)
+        assertEquals(refused, ask("is the garage open"))
+        // nothing in the room may be read for it: refused as before
+        assertEquals(refused, ask("what is the humidity in the garage"))
+        assertEquals(refused, ask("what is the temperature in the garage", garage.copy(sensors = garage.sensors.drop(1))))
+    }
+
+    @Test fun saysWhenNotEveryDeviceIsOffered() {
+        fun meters(n: Int) = VoiceCatalog(
+            "srv", emptyList(), 0L,
+            sensors = (1..n).map { device(it, "Meter $it", DeviceFamily.SENSOR, VoiceQuantity.POWER) },
+        )
+        fun ask(n: Int) = VoiceAnswer.find(
+            questions.read(listOf("how much power are we using"))!!.parses, meters(n), setOf("the"), Locale.ENGLISH,
+        ) as VoiceTarget.Choose
+        assertEquals(false, ask(VoiceAnswer.MAX_CHOICES).more)
+        assertEquals(true, ask(VoiceAnswer.MAX_CHOICES + 1).more)
+        assertEquals(VoiceAnswer.MAX_CHOICES, ask(VoiceAnswer.MAX_CHOICES + 1).candidates.size)
+    }
 }

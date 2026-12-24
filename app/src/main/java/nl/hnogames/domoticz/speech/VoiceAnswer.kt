@@ -15,7 +15,8 @@ enum class VoiceQuantity { TEMPERATURE, HUMIDITY, SETPOINT, POWER, ENERGY }
 /** Which device a question means. Nothing here can be sent. */
 sealed class VoiceTarget {
     data class Read(val candidate: VoiceCandidate, val subject: VoiceSubject) : VoiceTarget()
-    data class Choose(val candidates: List<VoiceCandidate>, val subject: VoiceSubject) : VoiceTarget()
+    /** [more]: further devices fit than the [candidates] offered. */
+    data class Choose(val candidates: List<VoiceCandidate>, val subject: VoiceSubject, val more: Boolean = false) : VoiceTarget()
     data class Refused(val name: String, val reason: VoiceRefusal) : VoiceTarget()
     object None : VoiceTarget()
 }
@@ -91,7 +92,7 @@ object VoiceAnswer {
             return when (open.size) {
                 0 -> list.firstOrNull()?.let { VoiceTarget.Refused(it.name, it.refused!!) } ?: VoiceTarget.None
                 1 -> VoiceTarget.Read(open.first(), q.subject)
-                else -> VoiceTarget.Choose(open.take(MAX_CHOICES), q.subject)
+                else -> VoiceTarget.Choose(open.take(MAX_CHOICES), q.subject, open.size > MAX_CHOICES)
             }
         }
         if (q.names.all { it.isEmpty() }) return of(index.catalog.candidates.filter { it.refused == null && can(it, q.subject) })
@@ -101,18 +102,23 @@ object VoiceAnswer {
         val ranked = q.names.flatMap { VoiceScore.rank(it, entries, fillers) }
             .sortedWith(compareByDescending<VoiceRanked> { it.score }.thenBy { if (it.candidate.refused != null) 0 else 1 })
             .distinctBy { it.candidate.key }
-        val exact = ranked.filter { it.score >= 1.0 }.map { it.candidate }
-        if (exact.isNotEmpty()) {
-            val refused = exact.firstOrNull { it.refused != null }
-            return if (refused != null) VoiceTarget.Refused(refused.name, refused.refused!!) else of(exact)
-        }
-        if (q.subject != VoiceSubject.STATE && q.subject != VoiceSubject.LEVEL && q.subject != VoiceSubject.VALUE) {
+        // the devices that can be asked about this, of the rooms called this; only a quantity is asked of a room
+        fun inRooms(): List<VoiceCandidate> {
+            if (q.subject == VoiceSubject.STATE || q.subject == VoiceSubject.LEVEL || q.subject == VoiceSubject.VALUE) return emptyList()
             val rooms = index.catalog.rooms.filter { room ->
                 VoiceText.aliases(room.name, index.locale).any { VoiceScore.score(q.names.first(), VoiceText.tokens(it), fillers) >= 1.0 }
             }.map { it.idx }.toSet()
-            val members = index.catalog.candidates.filter { c -> c.rooms.any { it in rooms } && can(c, q.subject) }
-            if (members.isNotEmpty()) return of(members)
+            return index.catalog.candidates.filter { c -> c.rooms.any { it in rooms } && can(c, q.subject) }
         }
+        val exact = ranked.filter { it.score >= 1.0 }.map { it.candidate }
+        if (exact.isNotEmpty()) {
+            val refused = exact.firstOrNull { it.refused != null } ?: return of(exact)
+            // a lock named as its room: the room's other devices answer, the lock is never read
+            val others = inRooms().filter { it.refused == null }
+            return if (others.isNotEmpty()) of(others) else VoiceTarget.Refused(refused.name, refused.refused!!)
+        }
+        val members = inRooms()
+        if (members.isNotEmpty()) return of(members)
         return when (val d = VoiceScore.decide(ranked)) {
             is VoiceDecision.Run -> VoiceTarget.Read(d.c.candidate, q.subject)
             is VoiceDecision.Ask -> of(d.choices.map { it.candidate }.filter { it.refused == null })

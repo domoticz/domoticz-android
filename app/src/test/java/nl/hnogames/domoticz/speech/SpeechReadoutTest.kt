@@ -31,4 +31,9 @@ class SpeechReadoutTest {
         readout().apply { ready { spoken.add(it) } }.offer("done")
         assertEquals(listOf("done"), spoken)
     }
+
+    @Test fun anOldAnswerIsHeardWithItsAge() {
+        assertEquals("Kitchen: 21 °C. 3 days ago", answerSpoken("Kitchen: 21 °C", "3 days ago"))
+        assertEquals("Kitchen: 21 °C", answerSpoken("Kitchen: 21 °C", null))
+    }
 }

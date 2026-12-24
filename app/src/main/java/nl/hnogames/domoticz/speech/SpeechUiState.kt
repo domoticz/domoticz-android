@@ -91,6 +91,8 @@ sealed interface SpeechUiState {
     /** A question named more than one device. */
     data class Which(
         val heard: String, val subject: VoiceSubject, val choices: List<VoiceChoice>, val serverId: String?, val serverName: String?,
+        /** Further devices fit than the [choices]. */
+        val more: Boolean = false,
     ) : SpeechUiState
 
     /** What a question came to, or why it has no answer. [again] is what to read to ask once more. */

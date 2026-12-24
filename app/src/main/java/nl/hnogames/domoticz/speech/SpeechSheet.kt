@@ -238,14 +238,18 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 SpeechUiState.Unavailable -> getString(R.string.speech_not_available)
                 SpeechUiState.NoPermission -> getString(R.string.speech_permission_needed)
                 is SpeechUiState.Reading -> getString(R.string.speech_ask_reading)
-                is SpeechUiState.Which -> getString(R.string.speech_tpl_choose)
+                is SpeechUiState.Which -> whichText(state)
                 is SpeechUiState.Answer -> state.text
             }
             // set only when it changes, so a room run is not announced again at every step
             if (status.text.toString() != statusText.toString()) status.text = statusText
             // a polite live region: the phrase is read out with the status
-            status.contentDescription = if (state is SpeechUiState.Captured)
-                getString(R.string.speech_heard, state.text).trimEnd('.', ' ') + ". " + status.text.toString().trim() else null
+            status.contentDescription = when {
+                state is SpeechUiState.Captured ->
+                    getString(R.string.speech_heard, state.text).trimEnd('.', ' ') + ". " + status.text.toString().trim()
+                state is SpeechUiState.Answer && state.age != null -> answerSpoken(state.text, state.age)
+                else -> null
+            }
             status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
 
             val partialText = when (state) {
@@ -267,6 +271,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
             }
             if (partial.text.toString() != partialText) partial.text = partialText
             partial.visibility = if (partialText.isEmpty()) View.GONE else View.VISIBLE
+            // the status already says an answer's age, so a screen reader does not read it here again
+            partial.contentDescription = if (state is SpeechUiState.Answer && state.age != null)
+                getString(R.string.speech_heard, state.heard) else null
 
             val name: String?
             val action: SpeechAction?
@@ -379,9 +386,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
             askAgain.visibility = if ((state as? SpeechUiState.Answer)?.again != null) View.VISIBLE else View.GONE
             when (state) {
                 is SpeechUiState.Listening -> stopSpeaking()
-                is SpeechUiState.Answer -> speak(listOfNotNull(state.text, state.age).joinToString(". "))
+                is SpeechUiState.Answer -> speak(answerSpoken(state.text, state.age))
                 is SpeechUiState.Which -> speak(
-                    (listOf(getString(R.string.speech_tpl_choose)) + state.choices.map { it.name }).joinToString(", ")
+                    (listOf(whichText(state)) + state.choices.map { it.name }).joinToString(", ")
                 )
                 else -> {}
             }
@@ -443,6 +450,11 @@ class SpeechSheet : BottomSheetDialogFragment() {
         // a rotation keeps the recognizer that runs; a sheet that is restored without it starts idle
         if (savedInstanceState == null) model.start()
     }
+
+    private fun whichText(state: SpeechUiState.Which): String = listOfNotNull(
+        getString(R.string.speech_tpl_choose),
+        if (state.more) getString(R.string.speech_ask_more) else null,
+    ).joinToString("\n")
 
     private fun showSaveAs() {
         val offer = model.saving() ?: return
