@@ -22,7 +22,6 @@ import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.interfaces.UserVariablesClickListener;
 import nl.hnogames.domoticz.utils.AdminAccess;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
-import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.UserVariableInfo;
 import nl.hnogames.domoticzapi.Interfaces.UserVariablesReceiver;
@@ -213,7 +212,6 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
 
             public void onReceiveUserVariables(ArrayList<UserVariableInfo> mVarInfos) {
                 UserVariables.this.mUserVariableInfos = mVarInfos;
-                SerializableManager.saveSerializable(mContext, mVarInfos, "UserVariables");
                 createListView();
             }
 

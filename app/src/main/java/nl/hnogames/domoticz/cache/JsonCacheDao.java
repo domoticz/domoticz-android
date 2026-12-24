@@ -6,6 +6,8 @@ import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
 
+import java.util.List;
+
 @Dao
 public interface JsonCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -19,6 +21,10 @@ public interface JsonCacheDao {
 
     @Query("DELETE FROM json_cache WHERE key LIKE :prefix || '%' AND timestamp < :ts")
     int pruneOlder(String prefix, long ts);
+
+    /** Deletes without reading the rows, so an entry too large to load can go as well. */
+    @Query("DELETE FROM json_cache WHERE `key` IN (:keys)")
+    void deleteKeys(List<String> keys);
 
     @Query("DELETE FROM json_cache")
     void deleteAll();

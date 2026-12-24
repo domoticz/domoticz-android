@@ -4,6 +4,8 @@ import android.content.Context;
 
 import androidx.room.Room;
 
+import java.util.List;
+
 public class JsonCacheManager {
     private static final String DATABASE_NAME = "json_cache_database";
     private AppDatabase db;
@@ -56,6 +58,10 @@ public class JsonCacheManager {
     /** Deletes the entries whose key starts with {@code prefix} and that are older than {@code maxAgeMs}. */
     public void prune(String prefix, long maxAgeMs) {
         db.jsonCacheDao().pruneOlder(prefix, System.currentTimeMillis() - maxAgeMs);
+    }
+
+    public void removeCaches(List<String> keys) {
+        db.jsonCacheDao().deleteKeys(keys);
     }
 
     public void clearAllCache() {

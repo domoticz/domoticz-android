@@ -18,7 +18,6 @@ import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.utils.AdminAccess;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
-import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.EventInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
@@ -184,7 +183,6 @@ public class Events extends DomoticzRecyclerFragment implements DomoticzFragment
             @Override
 
             public void onReceiveEvents(final ArrayList<EventInfo> mEventInfos) {
-                SerializableManager.saveSerializable(mContext, mEventInfos, "Events");
                 createListView(mEventInfos);
             }
 

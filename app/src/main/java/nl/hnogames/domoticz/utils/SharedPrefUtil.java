@@ -1241,7 +1241,7 @@ public class SharedPrefUtil {
                     //Log.d("map values", entry.getKey() + ": " + entry.getValue().toString());
                     if (entry.getKey().startsWith("WIDGET") || entry.getKey().startsWith("SMALLWIDGET") || entry.getKey().startsWith("SMALLTEMPWIDGET") || entry.getKey().startsWith("WIDGETSECURITY"))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (entry.getKey().equals("receivedNotifications") || entry.getKey().equals("receivedNotificationsLog"))
+                    else if (SettingsExport.isMessageHistory(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (TriggerStore.isBackupKey(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
@@ -1316,7 +1316,7 @@ public class SharedPrefUtil {
                 if (v != null && !UsefulBits.isEmpty(key)) {
                     if (entry.getKey().startsWith("WIDGET") || entry.getKey().startsWith("SMALLWIDGET") || entry.getKey().startsWith("SMALLTEMPWIDGET") || entry.getKey().startsWith("WIDGETSECURITY"))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (entry.getKey().equals("receivedNotifications") || entry.getKey().equals("receivedNotificationsLog"))
+                    else if (SettingsExport.isMessageHistory(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (TriggerStore.isBackupKey(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());

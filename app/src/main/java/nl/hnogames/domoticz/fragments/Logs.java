@@ -16,7 +16,6 @@ import nl.hnogames.domoticz.helpers.MarginItemDecoration;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.ui.filterbar.FilterSet;
-import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticzapi.Containers.LogInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.LogsReceiver;
@@ -148,7 +147,6 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
             StaticHelper.getDomoticz(mContext).getLogs(new LogsReceiver() {
                 @Override
                 public void onReceiveLogs(ArrayList<LogInfo> mLogInfos) {
-                    SerializableManager.saveSerializable(mContext, mLogInfos, "Logs");
                     createListView(mLogInfos);
                 }
 

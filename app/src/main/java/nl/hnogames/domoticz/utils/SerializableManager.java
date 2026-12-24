@@ -4,11 +4,13 @@ package nl.hnogames.domoticz.utils;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import java.lang.reflect.Type;
+import java.util.Arrays;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -102,6 +104,18 @@ public class SerializableManager {
                         removeSerializable(context, fileName);
                     }
                 });
+            }
+        });
+    }
+
+    /** Deletes what earlier versions cached of the logs, events and user variables; nothing ever read it. */
+    public static void removeUnreadCaches(Context context) {
+        Context app = context.getApplicationContext();
+        executor.execute(() -> {
+            try {
+                getJsonCacheManager(app).removeCaches(Arrays.asList("Logs", "Events", "UserVariables"));
+            } catch (Exception e) {
+                Log.w("SerializableManager", "Removing old caches failed: " + e.getClass().getSimpleName());
             }
         });
     }

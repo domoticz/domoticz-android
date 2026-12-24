@@ -68,6 +68,7 @@ import nl.hnogames.domoticz.triggers.TriggerRunLog;
 import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
+import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -135,6 +136,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         mInstance = this;
         mSharedPrefs = new SharedPrefUtil(this);
         ThemeManager.applyNightMode(this);
+        SerializableManager.removeUnreadCaches(this);
         initializeUserFirebase();
 
         registerActivityLifecycleCallbacks(new AppLifecycleTracker());

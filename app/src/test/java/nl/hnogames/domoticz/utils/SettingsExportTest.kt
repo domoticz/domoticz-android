@@ -73,6 +73,13 @@ class SettingsExportTest {
     }
 
     @Test
+    fun theReceivedMessagesStayOnThePhone() {
+        assertTrue(SettingsExport.isMessageHistory("receivedNotificationsLogv3"))
+        assertTrue(SettingsExport.isMessageHistory("receivedNotifications"))
+        assertFalse(SettingsExport.isMessageHistory("suppressNotifications"))
+    }
+
+    @Test
     fun onlyAnEmptyFileIsRemovedBeforeWriting() {
         SettingsExport.removeIfEmpty({ 1L }, { removed++ })
         SettingsExport.removeIfEmpty({ null }, { removed++ })

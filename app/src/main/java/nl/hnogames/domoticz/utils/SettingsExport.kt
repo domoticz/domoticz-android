@@ -11,6 +11,17 @@ import java.util.concurrent.Callable
  */
 object SettingsExport {
     /**
+     * The received messages of this phone, under any of the key names they had. They are neither exported nor imported:
+     * an older export that holds them must not replace the ones here.
+     */
+    @JvmStatic
+    fun isMessageHistory(key: String): Boolean = key in MESSAGE_HISTORY_KEYS
+
+    private val MESSAGE_HISTORY_KEYS = setOf(
+        "receivedNotifications", "receivedNotificationsLog", "receivedNotificationsLogv2", "receivedNotificationsLogv3",
+    )
+
+    /**
      * Writes [content] to the stream of [open], which is only asked once [content] is serialized. [size] tells how
      * large the file is, or null when that is unknown; [remove] takes it away.
      */
