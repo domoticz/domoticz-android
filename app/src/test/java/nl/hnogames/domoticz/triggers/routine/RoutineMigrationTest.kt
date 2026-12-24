@@ -41,8 +41,8 @@ class RoutineMigrationTest {
     private fun input(
         lists: Map<TriggerKind, String> = this.lists, claims: String? = null, routines: String? = null, codes: String? = null,
         backups: Map<String, String> = emptyMap(), runs: Map<String, String> = emptyMap(),
-        server: TriggerMigration.Server? = home,
-    ) = MigrationInput(lists, claims, routines, codes, backups, runs, server, normalize)
+        server: TriggerMigration.Server? = home, serverList: String? = RoutineFixtures.servers(),
+    ) = MigrationInput(lists, claims, routines, codes, backups, runs, server, normalize, serverList)
 
     private fun done(input: MigrationInput = input()) = RoutineMigration.migrate(input) as MigrationResult.Done
 
@@ -547,6 +547,40 @@ class RoutineMigrationTest {
             assertFalse(RoutineStore.CODES_KEY in result.values)
             assertTrue("r1" in result.skipped)
         }
+    }
+
+    private fun list(url: String) = RoutineFixtures.servers(RoutineFixtures.server(url))
+
+    @Test
+    fun anOldImport_dropsADeviceCodeThatTheNewSettingsWouldSendElsewhere() {
+        val lock = RoutineFixtures.routine("r1", "other").let { r -> r.copy(actions = listOf(r.actions[0].copy(id = "a1"))) }
+        val codes = RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(5, false, "s1", "Home", "1234"))))
+        val device = input(emptyMap(), routines = RoutineJson.write(listOf(RoutineEntry.Ready(lock))), codes = codes)
+
+        val moved = imported(input(nfc(entry("")), serverList = list("elsewhere.example")), device)
+        assertFalse("1234" in moved.values.getValue(RoutineStore.CODES_KEY))
+        assertFalse(routines(moved).first().enabled)
+        assertEquals(LostCodes.ADDRESS_CHANGED, moved.lostCodes)
+
+        val unread = imported(input(nfc(entry("")), serverList = "broken"), device)
+        assertFalse("1234" in unread.values.getValue(RoutineStore.CODES_KEY))
+        assertEquals(LostCodes.SERVERS_UNREADABLE, unread.lostCodes)
+
+        // the same address, and a file that brings no settings at all, keep it
+        for (serverList in listOf(RoutineFixtures.servers(), null)) {
+            val kept = imported(input(nfc(entry("")), serverList = serverList), device)
+            assertEquals(null, kept.lostCodes)
+            assertFalse(RoutineStore.CODES_KEY in kept.values)
+        }
+    }
+
+    @Test
+    fun anOldImport_takesACodeOfTheFileOnlyForTheAddressOfTheFile() {
+        val export = input(nfc(entry("", password = "s3cr3t-9")), serverList = null)
+        val result = imported(export)
+        assertFalse(RoutineStore.CODES_KEY in result.values)
+        assertEquals(LostCodes.SERVERS_UNREADABLE, result.lostCodes)
+        assertFalse(routines(result).single().enabled)
     }
 
     @Test

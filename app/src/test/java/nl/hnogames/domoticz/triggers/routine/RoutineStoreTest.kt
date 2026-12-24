@@ -650,4 +650,67 @@ class RoutineStoreTest {
         assertEquals(listOf(false, true, true), now.actions.map { it.allowGuarded })
         assertTrue(now.actions.none { it.unconfirmed })
     }
+
+    @Test fun valuesAndRemovalsGoInOneCommit() {
+        val prefs = FakeRoutinePrefs().apply { map["nfc_tags"] = "[]" }
+        assertTrue(prefs.commit(mapOf(RoutineStore.KEY to "x"), setOf("nfc_tags")))
+        assertEquals(mapOf(RoutineStore.KEY to "x"), prefs.map)
+        assertEquals(1, prefs.commits.size)
+    }
+
+    @Test fun aFailedCommitIsTriedOnceMore() {
+        val prefs = FakeRoutinePrefs().apply { fail = true }
+        assertEquals(RoutineWrite.COMMIT_FAILED, RoutineStore(prefs).save(RoutineFixtures.routine()))
+        assertEquals(2, prefs.commits.size)
+    }
+
+    @Test fun claimFreeNeverWritesClaims() {
+        val prefs = FakeRoutinePrefs().apply { map[RoutineStore.CLAIMS_KEY] = "broken{" }
+        val store = RoutineStore(prefs, claimFree = true)
+        assertEquals(RoutineWrite.OK, store.save(RoutineFixtures.routine()))
+        val entry = (store.list() as RoutineList.Ok).entries.single()
+        assertFalse(store.cannotTell())
+        assertFalse(store.heldAfterDelete(entry))
+        assertTrue(store.keptClaims().isEmpty())
+        assertEquals(RoutineWrite.OK, store.resolveUnknown())
+        assertEquals(RoutineWrite.INVALID, store.release(TriggerKind.NFC, "tag-a"))
+        assertEquals(RoutineWrite.OK, store.delete(entry))
+        assertEquals("broken{", prefs.map[RoutineStore.CLAIMS_KEY])
+        assertEquals(setOf(RoutineStore.KEY), prefs.commits.flatten().toSet())
+    }
+
+    @Test fun claimFreeAllowsSharedStarter() {
+        val store = RoutineStore(FakeRoutinePrefs(), claimFree = true)
+        assertEquals(RoutineWrite.OK, store.save(RoutineFixtures.routine("a")))
+        assertTrue(store.saveEdited(RoutineFixtures.routine("b"), null) is RoutineSave.Saved)
+        val b = (store.list() as RoutineList.Ok).entries[1]
+        assertFalse(store.heldAfterDelete(b))
+        assertTrue(store.heldAfterSave(RoutineFixtures.routine("b", "other")).isEmpty())
+    }
+
+    private fun spoken(id: String) = RoutineFixtures.routine(id)
+        .copy(triggers = listOf(RoutineTrigger(TriggerKind.SPEECH, "movie time", TriggerEvent.FIRE)))
+
+    @Test fun claimFreeStillRefusesTakenPhrase() {
+        val store = RoutineStore(FakeRoutinePrefs(), claimFree = true)
+        assertEquals(RoutineWrite.OK, store.save(spoken("a")))
+        assertEquals(RoutineSave.SourceUsed, store.saveEdited(spoken("b"), null))
+    }
+
+    @Test fun restoreWithSharedStarter() {
+        val store = RoutineStore(FakeRoutinePrefs(), claimFree = true)
+        store.save(RoutineFixtures.routine("a"))
+        val removed = store.deleteForUndo((store.list() as RoutineList.Ok).entries.single()).second!!
+        store.save(RoutineFixtures.routine("b"))
+        assertEquals(RoutineWrite.OK, store.restore(removed))
+        assertEquals(2, (store.list() as RoutineList.Ok).entries.size)
+    }
+
+    @Test fun claimFreeRestoreRefusesAPhraseTakenSince() {
+        val store = RoutineStore(FakeRoutinePrefs(), claimFree = true)
+        store.save(spoken("a"))
+        val removed = store.deleteForUndo((store.list() as RoutineList.Ok).entries.single()).second!!
+        store.save(spoken("b"))
+        assertEquals(RoutineWrite.BLOCKED, store.restore(removed))
+    }
 }

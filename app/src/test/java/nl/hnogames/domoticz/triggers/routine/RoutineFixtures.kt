@@ -13,9 +13,10 @@ class FakeRoutinePrefs : RoutinePrefs {
 
     override fun getString(key: String): String? = map[key]
 
-    override fun commit(values: Map<String, String>): Boolean {
-        commits += values.keys.toSet()
+    override fun commit(values: Map<String, String>, removals: Set<String>): Boolean {
+        commits += values.keys + removals
         if (fail) return false
+        map.keys.removeAll(removals)
         map.putAll(values)
         return true
     }

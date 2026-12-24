@@ -166,4 +166,60 @@ class RoutineStoreEditTest {
         assertEquals(RoutineWrite.OK, store.restore(removed))
         assertEquals("tag-a", stored("r1").triggers.single().source)
     }
+
+    private fun waiting(id: String) = RoutineFixtures.routine(id, "tag-$id").copy(
+        enabled = false,
+        actions = listOf(RoutineAction(1, "Lamp", false, RoutineCommand.ON, unconfirmed = true, id = "a-$id")),
+    )
+
+    private fun stored(store: RoutineStore) =
+        (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+
+    private fun yes(routine: Routine, vararg guarded: String) =
+        RoutineYes(routine.id, RoutineStore.baselineOf(routine), guarded.toSet())
+
+    @Test fun confirmAllOneCommit() {
+        val prefs = FakeRoutinePrefs()
+        val store = RoutineStore(prefs)
+        store.save(waiting("1"))
+        store.save(waiting("2"))
+        val (one, two) = stored(store)
+        prefs.commits.clear()
+        assertEquals(listOf(RoutineWrite.OK, RoutineWrite.OK), store.confirmAndEnableAll(listOf(yes(one), yes(two, "a-2"))))
+        assertEquals(1, prefs.commits.size)
+        assertTrue(stored(store).all { it.enabled && it.actions.none { a -> a.unconfirmed } })
+        assertEquals(listOf(false, true), stored(store).map { it.actions.single().allowGuarded })
+    }
+
+    @Test fun confirmAllSkipsChangedItem() {
+        val store = RoutineStore(FakeRoutinePrefs())
+        store.save(waiting("1"))
+        store.save(waiting("2"))
+        val (one, two) = stored(store)
+        store.save(one.copy(name = "Changed"))
+        assertEquals(
+            listOf(RoutineWrite.INVALID, RoutineWrite.OK, RoutineWrite.INVALID),
+            store.confirmAndEnableAll(listOf(yes(one), yes(two), yes(waiting("3")))),
+        )
+        assertEquals(listOf(false, true), stored(store).map { it.enabled })
+    }
+
+    @Test fun lampGetsNoAllowGuarded_evenWhenItBringsOne() {
+        val store = RoutineStore(FakeRoutinePrefs())
+        val routine = waiting("1")
+        store.save(routine.copy(actions = routine.actions.map { it.copy(allowGuarded = true) }))
+        assertEquals(listOf(RoutineWrite.OK), store.confirmAndEnableAll(listOf(yes(stored(store).single()))))
+        assertEquals(false, stored(store).single().actions.single().allowGuarded)
+    }
+
+    @Test fun confirmAllReportsAFailedCommit() {
+        val prefs = FakeRoutinePrefs()
+        val store = RoutineStore(prefs)
+        store.save(waiting("1"))
+        prefs.fail = true
+        assertEquals(
+            listOf(RoutineWrite.COMMIT_FAILED, RoutineWrite.INVALID),
+            store.confirmAndEnableAll(listOf(yes(stored(store).single()), yes(waiting("2")))),
+        )
+    }
 }

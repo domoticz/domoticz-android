@@ -69,7 +69,7 @@ class RoutineDispatchTest {
     fun aStoreThatThrows_isUnknown() {
         val throwing = RoutineStore(object : RoutinePrefs {
             override fun getString(key: String): String = throw ClassCastException()
-            override fun commit(values: Map<String, String>) = false
+            override fun commit(values: Map<String, String>, removals: Set<String>) = false
         })
         assertEquals(DispatchDecision.UNREADABLE, DispatchDecision.of(throwing, TriggerKind.NFC, "tag-a", TriggerEvent.FIRE))
     }

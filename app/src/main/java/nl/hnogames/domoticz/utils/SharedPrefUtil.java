@@ -54,6 +54,7 @@ import nl.hnogames.domoticz.triggers.TriggerPrefs;
 import nl.hnogames.domoticz.triggers.TriggerStamp;
 import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticz.triggers.routine.LostCodes;
+import nl.hnogames.domoticz.triggers.routine.RoutineRepairs;
 import nl.hnogames.domoticz.triggers.routine.RoutineStore;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
@@ -1239,6 +1240,8 @@ public class SharedPrefUtil {
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (TriggerStore.isBackupKey(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
+                    else if (RoutineRepairs.isPrivateKey(entry.getKey()))
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
                     else {
                         Log.i("PREFS", "Exported: " + entry.getKey());
                         oSavePrefs.put(entry.getKey(), entry.getValue());
@@ -1324,6 +1327,8 @@ public class SharedPrefUtil {
                     else if (SettingsExport.isMessageHistory(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (TriggerStore.isBackupKey(entry.getKey()))
+                        Log.i("PREFS", "Skipped: " + entry.getKey());
+                    else if (RoutineRepairs.isPrivateKey(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else if (RoutineStore.isWrongTypeTriggerList(key, v))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
