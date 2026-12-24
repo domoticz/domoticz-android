@@ -58,16 +58,23 @@ class RoutineHubModelTest {
 
     @Test fun noneYetIsShownOnTopWithoutAFilterOnly() {
         val items = build(input())
-        assertEquals(listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines), items.take(2))
+        assertEquals(listOf(HubItem.RoutineHeader(0, true), HubItem.NoRoutines(true)), items.take(2))
         assertTrue(build(input(), filter = TriggerKind.NFC).none { it is HubItem.NoRoutines || it is HubItem.RoutineHeader })
         // the empty routine section does not count as content
-        val bare = listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines)
+        val bare = listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines(false))
         assertEquals(HubEmpty.All, TriggerHubSections.emptyState(bare, null))
+    }
+
+    @Test fun createIsOfferedOnlyWithAStoredTrigger() {
+        val rows = mapOf(TriggerKind.NFC to listOf(row("tag")))
+        val items = RoutineHubSection.build(null, input(), rows, { true }, 1, 0L)
+        assertEquals(listOf(HubItem.RoutineHeader(0, true), HubItem.NoRoutines(true)), items)
+        assertEquals(HubItem.RoutineHeader(0, false), build(input(), rows = emptyList()).first())
     }
 
     @Test fun aRoutineCardIsOnTopAndCountsAsContent() {
         val items = build(input(ready(routine("tag"))))
-        assertEquals(HubItem.RoutineHeader(1), items[0])
+        assertEquals(HubItem.RoutineHeader(1, true), items[0])
         val card = items[1] as HubItem.RoutineCard
         assertEquals(listOf(RoutineTriggerLine(TriggerKind.NFC, "tag", listOf(TriggerEvent.FIRE))), card.triggers)
         assertEquals(emptyList<RoutineNote>(), card.notes)

@@ -1,0 +1,503 @@
+package nl.hnogames.domoticz.ui.triggers.routine
+
+import android.os.Bundle
+import android.text.format.DateFormat
+import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
+import androidx.core.os.bundleOf
+import androidx.core.view.MenuProvider
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.timepicker.MaterialTimePicker
+import com.google.android.material.timepicker.TimeFormat
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.ui.dialog.ChoiceDialogFragment
+import nl.hnogames.domoticz.ui.dialog.DevicePickerSingleFragment
+import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
+import nl.hnogames.domoticz.ui.triggers.RoutineConversion
+import nl.hnogames.domoticz.ui.triggers.RoutineTexts
+import nl.hnogames.domoticz.ui.triggers.TriggerTexts
+import nl.hnogames.domoticz.utils.UsefulBits
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
+
+/** The routine editor: draws [RoutineEditorController] and asks the dialogs it needs. */
+class RoutineEditorFragment : Fragment() {
+    private val model: RoutineEditorViewModel by viewModels()
+    private val editor get() = model.editor
+    private val adapter = RoutineEditorAdapter()
+    private var list: RecyclerView? = null
+    private var dialog: AlertDialog? = null
+    private var dialogStep = EditorStep.NONE
+    private var scrollToError = false
+
+    private val locale: Locale get() = UsefulBits.getDisplayLocale(requireContext())
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(R.layout.fragment_routine_editor, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        list = view.findViewById<RecyclerView>(R.id.routine_editor_list).also {
+            it.layoutManager = LinearLayoutManager(requireContext())
+            it.itemAnimator = null
+            it.adapter = adapter
+        }
+        editor.start(requireArguments().getString(ARG_ID))
+        listen()
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = editor.back()
+        })
+        requireActivity().addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                if (editor.closed != null) return
+                menu.add(Menu.NONE, MENU_SAVE, Menu.NONE, R.string.routine_save).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                if (menuItem.itemId != MENU_SAVE) return false
+                scrollToError = true
+                editor.save()
+                return true
+            }
+        }, viewLifecycleOwner, Lifecycle.State.STARTED)
+        model.changes.observe(viewLifecycleOwner) { render() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // the first resume follows the load; later ones may find other triggers or a server that answers again
+        editor.refresh()
+    }
+
+    override fun onDestroyView() {
+        dialog?.setOnDismissListener(null)
+        dialog?.dismiss()
+        dialog = null
+        dialogStep = EditorStep.NONE
+        list?.adapter = null
+        list = null
+        super.onDestroyView()
+    }
+
+    // ---- results -------------------------------------------------------------------------------------------------
+
+    private fun listen() {
+        val fm = childFragmentManager
+        TextInputDialogFragment.listen(fm, viewLifecycleOwner, NAME_KEY) { editor.rename(it) }
+        DevicePickerSingleFragment.listen(fm, viewLifecycleOwner, DEVICE_KEY) {
+            editor.picked(it.idx, it.name, it.isSceneOrGroup)
+        }
+        ChoiceDialogFragment.listen(fm, viewLifecycleOwner) { tag, indices -> chosen(tag, indices) }
+        fm.setFragmentResultListener(RoutineValueSheet.REQUEST_KEY, viewLifecycleOwner) { _, b ->
+            val command = RoutineCommand.values().firstOrNull { it.name == b.getString(RoutineValueSheet.RESULT_COMMAND) }
+                ?: return@setFragmentResultListener
+            editor.setValue(b.getInt(RoutineValueSheet.RESULT_KEY), command, b.getDouble(RoutineValueSheet.RESULT_VALUE))
+        }
+        // a picker shown before a rotation lost its listeners
+        fm.fragments.filterIsInstance<MaterialTimePicker>().forEach { attach(it) }
+    }
+
+    private fun chosen(tag: String, indices: IntArray) {
+        val what = tag.substringBefore('|')
+        val key = tag.substringAfter('|', "").toIntOrNull()
+        val first = indices.firstOrNull()
+        when (what) {
+            CHOOSE_SERVER -> first?.let { editor.setServer(it) }
+            CHOOSE_EVENTS -> {
+                val row = editor.draft?.sources?.firstOrNull { it.key == key } ?: return
+                val events = RoutineConversion.events(row.kind)
+                editor.setEvents(row.key, indices.toList().mapNotNull { events.getOrNull(it) }.toSet())
+            }
+            CHOOSE_DAYS -> {
+                val days = weekOrder()
+                editor.setWeekdays(key ?: return, indices.toList().mapNotNull { days.getOrNull(it)?.value }.toSet())
+            }
+            CHOOSE_COMMAND -> {
+                val choice = editor.commandChoice(key ?: return) ?: return
+                choice.commands.getOrNull(first ?: return)?.let { command(key, it, choice) }
+            }
+            CHOOSE_LEVEL -> {
+                val choice = editor.commandChoice(key ?: return) ?: return
+                choice.levels.getOrNull(first ?: return)?.let { editor.setSelectorLevel(key, it.level) }
+            }
+        }
+    }
+
+    // ---- dialogs -------------------------------------------------------------------------------------------------
+
+    private fun chooseCommand(key: Int) {
+        val choice = editor.commandChoice(key) ?: return
+        val only = choice.commands.singleOrNull()
+        if (only != null) {
+            command(key, only, choice)
+            return
+        }
+        val current = editor.draft?.actions?.firstOrNull { it.key == key }?.action?.command
+        ChoiceDialogFragment.show(
+            childFragmentManager, "$CHOOSE_COMMAND|$key", getString(R.string.routine_change_command),
+            choice.commands.map { RoutineEditorStrings.command(requireContext(), it) },
+            intArrayOf(choice.commands.indexOf(current)), false,
+        )
+    }
+
+    private fun command(key: Int, command: RoutineCommand, choice: CommandChoice) {
+        val action = editor.draft?.actions?.firstOrNull { it.key == key }?.action ?: return
+        val title = action.name
+        when (command) {
+            RoutineCommand.LEVEL -> RoutineValueSheet.show(
+                childFragmentManager, key, command, title, 0.0, 100.0, 1.0, editor.startValue(key, command),
+            )
+            RoutineCommand.SETPOINT -> {
+                val spec = editor.setpointSpec(key) ?: return
+                RoutineValueSheet.show(
+                    childFragmentManager, key, command, title, spec.min, spec.maxValue, spec.step,
+                    editor.startValue(key, command),
+                )
+            }
+            RoutineCommand.SELECTOR_LEVEL -> ChoiceDialogFragment.show(
+                childFragmentManager, "$CHOOSE_LEVEL|$key", title, choice.levels.map { it.label },
+                intArrayOf(choice.levels.indexOfFirst { it.level.toDouble() == action.value }), false,
+            )
+            else -> editor.setCommand(key, command)
+        }
+    }
+
+    private fun pickDevice(key: Int?) {
+        val d = editor.draft ?: return
+        if (!editor.beginPick(key)) return
+        DevicePickerSingleFragment.show(childFragmentManager, DEVICE_TAG, DEVICE_KEY, d.serverId, d.serverName, true)
+    }
+
+    private fun chooseServer() {
+        val d = editor.draft ?: return
+        if (!editor.chooseServer()) return
+        val servers = editor.servers()
+        ChoiceDialogFragment.show(
+            childFragmentManager, CHOOSE_SERVER, getString(R.string.routine_server), servers.map { it.name.orEmpty() },
+            intArrayOf(servers.indexOfFirst { it.id == d.serverId && it.name == d.serverName }), false,
+        )
+    }
+
+    private fun weekOrder(): List<DayOfWeek> = WeekFields.of(locale).firstDayOfWeek.let { first ->
+        (0L..6L).map { first.plus(it) }
+    }
+
+    private fun chooseDays(key: Int, days: Set<Int>) {
+        val order = weekOrder()
+        ChoiceDialogFragment.show(
+            childFragmentManager, "$CHOOSE_DAYS|$key", getString(R.string.routine_change_days),
+            order.map { it.getDisplayName(TextStyle.FULL, locale) },
+            order.indices.filter { order[it].value in days }.toIntArray(), true, 1,
+        )
+    }
+
+    private fun chooseEvents(key: Int) {
+        val row = editor.draft?.sources?.firstOrNull { it.key == key } ?: return
+        val events = RoutineConversion.events(row.kind)
+        ChoiceDialogFragment.show(
+            childFragmentManager, "$CHOOSE_EVENTS|$key", getString(R.string.routine_events),
+            events.map { RoutineEditorStrings.event(requireContext(), it) },
+            events.indices.filter { i -> row.events.any { it.event == events[i] } }.toIntArray(), true, 1,
+        )
+    }
+
+    private fun chooseTime(key: Int, start: Boolean, minute: Int) {
+        if (childFragmentManager.isStateSaved) return
+        if (childFragmentManager.fragments.any { it is MaterialTimePicker }) return
+        val picker = MaterialTimePicker.Builder()
+            .setTimeFormat(if (DateFormat.is24HourFormat(requireContext())) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
+            .setHour(minute / 60)
+            .setMinute(minute % 60)
+            .setTitleText(if (start) R.string.routine_time_start else R.string.routine_time_end)
+            .build()
+        attach(picker, "$TIME_TAG|$key|$start")
+        picker.show(childFragmentManager, "$TIME_TAG|$key|$start")
+    }
+
+    private fun attach(picker: MaterialTimePicker, tag: String? = picker.tag) {
+        val parts = tag?.split('|') ?: return
+        val key = parts.getOrNull(1)?.toIntOrNull() ?: return
+        val start = parts.getOrNull(2).toBoolean()
+        picker.clearOnPositiveButtonClickListeners()
+        picker.addOnPositiveButtonClickListener { editor.setTime(key, start, picker.hour * 60 + picker.minute) }
+    }
+
+    private fun showStep() {
+        val step = editor.step
+        if (step == dialogStep && (step == EditorStep.NONE || dialog?.isShowing == true)) return
+        dialog?.setOnDismissListener(null)
+        dialog?.dismiss()
+        dialog = null
+        dialogStep = step
+        val builder = MaterialAlertDialogBuilder(requireContext())
+            .setOnCancelListener { editor.keepEditing() }
+        when (step) {
+            EditorStep.NONE -> return
+            EditorStep.CLAIM -> {
+                val summary = editor.claimSummary() ?: return
+                builder.setTitle(R.string.routine_claim_title).setMessage(claimText(summary))
+                    .setPositiveButton(R.string.routine_save) { _, _ -> editor.confirmClaim() }
+                    .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
+            }
+            EditorStep.CHANGED -> builder.setTitle(R.string.routine_changed_title).setMessage(R.string.routine_changed_message)
+                .setPositiveButton(R.string.routine_overwrite) { _, _ -> editor.overwrite() }
+                .setNeutralButton(R.string.routine_reload) { _, _ -> editor.reload() }
+                .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
+            EditorStep.GONE -> builder.setTitle(R.string.routine_gone_title).setMessage(R.string.routine_gone_message)
+                .setPositiveButton(R.string.routine_save_new) { _, _ -> editor.saveAsNew() }
+                .setNeutralButton(R.string.routine_discard) { _, _ -> editor.discard() }
+                .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
+            EditorStep.DISCARD -> builder.setTitle(R.string.routine_discard_title)
+                .setPositiveButton(R.string.routine_discard) { _, _ -> editor.discard() }
+                .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
+        }
+        dialog = builder.show()
+    }
+
+    private fun claimText(summary: ClaimSummary): String {
+        fun names(lines: List<ClaimLine>) = lines.joinToString(", ") {
+            RoutineTexts.claim(requireContext(), it.kind, it.name ?: getString(R.string.routine_trigger_missing))
+        }
+        val parts = ArrayList<String>()
+        if (summary.stops.isNotEmpty()) parts.add(getString(R.string.routine_claim_stops, names(summary.stops)))
+        if (summary.returns.isNotEmpty()) parts.add(getString(R.string.routine_claim_returns, names(summary.returns)))
+        if (summary.held.isNotEmpty()) parts.add(getString(R.string.routine_claim_held, names(summary.held)))
+        if (summary.disabled && summary.stops.isNotEmpty()) parts.add(getString(R.string.routine_claim_disabled))
+        return parts.joinToString("\n\n")
+    }
+
+    // ---- drawing -------------------------------------------------------------------------------------------------
+
+    private fun render() {
+        if (editor.finished) {
+            requireActivity().finish()
+            return
+        }
+        val closed = editor.closed
+        if (closed != null) {
+            requireActivity().setTitle(R.string.routine_edit_title)
+            requireActivity().invalidateOptionsMenu()
+            val why = when (closed) {
+                EditorClosed.GONE -> R.string.routine_closed_gone
+                EditorClosed.DAMAGED -> R.string.routine_note_damaged
+                EditorClosed.NEWER -> R.string.routine_note_newer
+            }
+            adapter.submit(
+                listOf(
+                    EditorCard(
+                        0, hint = getString(why),
+                        buttons = listOf(EditorButton(getString(R.string.routine_close)) { requireActivity().finish() }),
+                    )
+                )
+            )
+            return
+        }
+        val view = editor.view() ?: return
+        requireActivity().setTitle(if (view.isNew) R.string.routine_new else R.string.routine_edit_title)
+        val cards = listOf(head(view), whenCard(view), onlyIfCard(view), doCard(view))
+        adapter.submit(cards)
+        if (scrollToError) {
+            scrollToError = false
+            cards.indexOfFirst { it.hasError }.takeIf { it >= 0 }?.let { list?.scrollToPosition(it) }
+        }
+        showStep()
+        notice()
+        editor.open?.takeIf { !childFragmentManager.isStateSaved }?.let {
+            editor.openShown()
+            chooseCommand(it.key)
+        }
+    }
+
+    private fun issues(problems: List<RoutineIssue.Problem>): String? = problems.distinct()
+        .joinToString("\n") { RoutineEditorStrings.issue(requireContext(), it) }.ifEmpty { null }
+
+    private fun head(view: EditorView): EditorCard {
+        val rows = ArrayList<EditorRow>()
+        rows.add(
+            EditorRow(
+                getString(R.string.routine_name), view.name.ifEmpty { getString(R.string.routine_name_empty) },
+                onClick = {
+                    TextInputDialogFragment.show(
+                        childFragmentManager, NAME_TAG, NAME_KEY, getString(R.string.routine_name), null,
+                        getString(R.string.routine_name), view.name,
+                    )
+                },
+            )
+        )
+        view.server?.let { server ->
+            rows.add(
+                EditorRow(
+                    getString(R.string.routine_server), server.name,
+                    note = if (server.missing) getString(R.string.routine_server_missing) else null,
+                    error = if (server.error) getString(R.string.routine_server_needed) else null,
+                    onClick = ::chooseServer,
+                )
+            )
+        }
+        return EditorCard(1, rows = rows)
+    }
+
+    private fun whenCard(view: EditorView): EditorCard {
+        val c = requireContext()
+        val rows = view.sources.map { s ->
+            val name = s.name ?: getString(R.string.routine_trigger_missing)
+            val menu = ArrayList<EditorMenu>()
+            if (s.name != null && RoutineConversion.events(s.kind).size > 1) {
+                menu.add(EditorMenu(getString(R.string.routine_events)) { chooseEvents(s.key) })
+            }
+            menu.add(EditorMenu(getString(R.string.routine_remove)) { editor.removeSource(s.key) })
+            EditorRow(
+                RoutineTexts.claim(c, s.kind, name),
+                s.events.joinToString(", ") { RoutineEditorStrings.event(c, it) },
+                note = when (val n = s.note) {
+                    null -> null
+                    SourceNote.Missing -> getString(R.string.routine_note_missing_trigger)
+                    SourceNote.Checking -> getString(R.string.routine_reading_device)
+                    is SourceNote.Refused -> RoutineEditorStrings.source(c, n.reason)
+                },
+                error = issues(s.issues),
+                menu = menu,
+            )
+        }
+        return EditorCard(
+            2, getString(R.string.routine_card_when), if (rows.isEmpty()) getString(R.string.routine_when_hint) else null,
+            issues(view.sourceIssues), rows,
+            listOf(EditorButton(getString(R.string.routine_add_trigger)) {
+                if (!childFragmentManager.isStateSaved && childFragmentManager.findFragmentByTag(RoutineSourceSheet.TAG) == null) {
+                    RoutineSourceSheet().show(childFragmentManager, RoutineSourceSheet.TAG)
+                }
+            }),
+        )
+    }
+
+    private fun onlyIfCard(view: EditorView): EditorCard {
+        val c = requireContext()
+        val texts = RoutineEditorStrings.texts(c, locale)
+        val rows = view.checks.map { item ->
+            val remove = EditorMenu(getString(R.string.routine_remove)) { editor.removeCheck(item.key) }
+            when (val check = item.check) {
+                is RoutineCheck.TimeWindow -> EditorRow(
+                    getString(R.string.routine_time_title, texts.window(check)), error = issues(item.issues),
+                    menu = listOf(
+                        EditorMenu(getString(R.string.routine_time_start)) { chooseTime(item.key, true, check.startMinute) },
+                        EditorMenu(getString(R.string.routine_time_end)) { chooseTime(item.key, false, check.endMinute) },
+                        remove,
+                    ),
+                )
+                is RoutineCheck.Weekdays -> EditorRow(
+                    getString(
+                        R.string.routine_days_title,
+                        weekOrder().filter { it.value in check.days }.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale) },
+                    ),
+                    error = issues(item.issues),
+                    onClick = { chooseDays(item.key, check.days) },
+                    menu = listOf(EditorMenu(getString(R.string.routine_change_days)) { chooseDays(item.key, check.days) }, remove),
+                )
+                is RoutineCheck.Night -> EditorRow(getString(R.string.routine_night_title), menu = listOf(remove))
+                is RoutineCheck.SensorRange ->
+                    EditorRow(getString(R.string.routine_check_sensor, check.name), menu = listOf(remove))
+            }
+        }
+        val buttons = ArrayList<EditorButton>()
+        if (view.canAddWindow) buttons.add(EditorButton(getString(R.string.routine_add_time)) { editor.addWindow() })
+        if (view.canAddWeekdays) buttons.add(EditorButton(getString(R.string.routine_add_days)) { editor.addWeekdays() })
+        return EditorCard(
+            3, getString(R.string.routine_card_only_if), if (rows.isEmpty()) getString(R.string.routine_only_if_hint) else null,
+            rows = rows, buttons = buttons,
+        )
+    }
+
+    private fun doCard(view: EditorView): EditorCard {
+        val c = requireContext()
+        val texts = RoutineEditorStrings.texts(c, locale)
+        val rows = view.actions.map { item ->
+            val menu = ArrayList<EditorMenu>()
+            if (!item.readOnly) {
+                menu.add(EditorMenu(getString(R.string.routine_change_command)) { chooseCommand(item.key) })
+                menu.add(EditorMenu(getString(R.string.routine_replace_device)) { pickDevice(item.key) })
+            }
+            if (item.canUp) menu.add(EditorMenu(getString(R.string.routine_move_up), true) { editor.move(item.key, -1) })
+            if (item.canDown) menu.add(EditorMenu(getString(R.string.routine_move_down), true) { editor.move(item.key, 1) })
+            if (!item.readOnly) menu.add(EditorMenu(getString(R.string.routine_remove)) { editor.removeAction(item.key) })
+            EditorRow(
+                texts.action(item.action),
+                note = when (val n = item.note) {
+                    null -> null
+                    ActionNote.Checking -> getString(R.string.routine_reading_device)
+                    ActionNote.NotChecked -> getString(R.string.routine_note_not_checked)
+                    ActionNote.Missing -> getString(R.string.routine_note_device_missing)
+                    ActionNote.ServerMissing -> getString(R.string.routine_server_missing)
+                    is ActionNote.Renamed -> getString(R.string.routine_note_device_renamed, n.now)
+                    is ActionNote.Refused -> RoutineEditorStrings.refusal(c, n.reason)
+                },
+                error = issues(item.issues),
+                onClick = if (item.readOnly) null else ({ chooseCommand(item.key) }),
+                menu = menu,
+            )
+        }
+        val hint = when {
+            view.reading -> getString(R.string.routine_reading_device)
+            rows.isEmpty() -> getString(R.string.routine_do_hint)
+            else -> null
+        }
+        return EditorCard(
+            4, getString(R.string.routine_card_do), hint, issues(view.actionIssues), rows,
+            if (view.canAddAction) listOf(EditorButton(getString(R.string.routine_add_action)) { pickDevice(null) })
+            else emptyList(),
+        )
+    }
+
+    private fun notice() {
+        val notice = editor.notice ?: return
+        val view = view ?: return
+        editor.noticeShown()
+        val text = when (notice) {
+            is EditorNotice.Refused -> RoutineEditorStrings.refusal(requireContext(), notice.reason)
+            EditorNotice.Unreadable -> getString(R.string.routine_device_unread)
+            EditorNotice.ServerMissing -> getString(R.string.routine_server_missing)
+            EditorNotice.ServerLocked -> getString(R.string.routine_server_locked)
+            EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
+            EditorNotice.StoreUnreadable -> getString(R.string.routine_no_list)
+            EditorNotice.StoreNewer -> getString(R.string.routine_repair_newer)
+            EditorNotice.NotSaved -> getString(R.string.routine_not_saved)
+            EditorNotice.Removed -> getString(R.string.routine_removed)
+            EditorNotice.CheckFirst -> getString(R.string.routine_check_first)
+        }
+        val bar = Snackbar.make(view, text, Snackbar.LENGTH_LONG)
+        if (notice == EditorNotice.Removed) bar.setAction(R.string.undo) { editor.undo() }
+        bar.show()
+    }
+
+    companion object {
+        private const val ARG_ID = "id"
+        private const val MENU_SAVE = 1
+        private const val NAME_KEY = "routine_name"
+        private const val NAME_TAG = "routine_name_dialog"
+        private const val DEVICE_KEY = "routine_device"
+        private const val DEVICE_TAG = "routine_device_picker"
+        private const val TIME_TAG = "routine_time"
+        private const val CHOOSE_SERVER = "server"
+        private const val CHOOSE_EVENTS = "events"
+        private const val CHOOSE_DAYS = "days"
+        private const val CHOOSE_COMMAND = "command"
+        private const val CHOOSE_LEVEL = "level"
+
+        fun newInstance(routineId: String?) = RoutineEditorFragment().apply { arguments = bundleOf(ARG_ID to routineId) }
+    }
+}

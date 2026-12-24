@@ -71,6 +71,15 @@
                 android:minHeight="48dp" />
 
             <ImageButton
+                android:id="@+id/routine_more"
+                tools:ignore="ContentDescription"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/more_vert_24px"
+                app:tint="?attr/colorOnSurfaceVariant" />
+
+            <ImageButton
                 android:id="@+id/routine_delete"
                 tools:ignore="ContentDescription"
                 android:layout_width="48dp"

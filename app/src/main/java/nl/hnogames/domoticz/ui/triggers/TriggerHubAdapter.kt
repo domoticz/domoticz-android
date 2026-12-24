@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -28,6 +29,8 @@ interface TriggerHubActions {
     fun onSettingSwitch(setting: HubSetting, on: Boolean)
     fun onRoutineSwitch(card: HubItem.RoutineCard, on: Boolean)
     fun onRoutineDelete(card: HubItem.RoutineCard)
+    fun onRoutineOpen(card: HubItem.RoutineCard)
+    fun onRoutineCreate()
 }
 
 /** The hub list: a header per kind, then its cards. Items are identified by [HubItem.key] (kind and entry key). */
@@ -43,7 +46,7 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         is HubItem.Setting -> TYPE_SETTING
         is HubItem.Card -> TYPE_CARD
         is HubItem.RoutineHeader -> TYPE_ROUTINE_HEADER
-        HubItem.NoRoutines -> TYPE_NO_ROUTINES
+        is HubItem.NoRoutines -> TYPE_NO_ROUTINES
         is HubItem.RoutineCard -> TYPE_ROUTINE
     }
 
@@ -52,8 +55,8 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         return when (viewType) {
             TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_trigger_header, parent, false))
             TYPE_SETTING -> SettingHolder(inflater.inflate(R.layout.item_trigger_setting, parent, false))
-            TYPE_ROUTINE_HEADER -> PlainHolder(inflater.inflate(R.layout.item_routine_header, parent, false))
-            TYPE_NO_ROUTINES -> PlainHolder(inflater.inflate(R.layout.item_routine_none, parent, false))
+            TYPE_ROUTINE_HEADER -> CreateHolder(inflater.inflate(R.layout.item_routine_header, parent, false))
+            TYPE_NO_ROUTINES -> CreateHolder(inflater.inflate(R.layout.item_routine_none, parent, false))
             TYPE_ROUTINE -> RoutineHolder(inflater.inflate(R.layout.item_routine_card, parent, false))
             else -> CardHolder(inflater.inflate(R.layout.item_trigger_card, parent, false))
         }
@@ -65,11 +68,19 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             is HubItem.Setting -> (holder as SettingHolder).bind(item)
             is HubItem.Card -> (holder as CardHolder).bind(item)
             is HubItem.RoutineCard -> (holder as RoutineHolder).bind(item)
-            is HubItem.RoutineHeader, HubItem.NoRoutines -> Unit
+            is HubItem.RoutineHeader -> (holder as CreateHolder).bind(item.canCreate)
+            is HubItem.NoRoutines -> (holder as CreateHolder).bind(item.canCreate)
         }
     }
 
-    private class PlainHolder(view: View) : RecyclerView.ViewHolder(view)
+    private inner class CreateHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val create = view.findViewById<View>(R.id.routine_create)
+
+        fun bind(canCreate: Boolean) {
+            create?.visibility = if (canCreate) View.VISIBLE else View.GONE
+            create?.setOnClickListener { actions.onRoutineCreate() }
+        }
+    }
 
     private inner class RoutineHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val title = view.findViewById<TextView>(R.id.routine_title)
@@ -78,6 +89,7 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
         private val last = view.findViewById<TextView>(R.id.routine_last)
         private val switch = view.findViewById<MaterialSwitch>(R.id.routine_switch)
         private val delete = view.findViewById<ImageButton>(R.id.routine_delete)
+        private val more = view.findViewById<ImageButton>(R.id.routine_more)
 
         fun bind(item: HubItem.RoutineCard) {
             val c = itemView.context
@@ -104,6 +116,19 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             switch.setOnCheckedChangeListener { _, on -> actions.onRoutineSwitch(item, on) }
             delete.contentDescription = c.getString(R.string.routine_delete_desc, title.text)
             delete.setOnClickListener { actions.onRoutineDelete(item) }
+            // only a routine that can be read can be edited
+            more.visibility = if (routine == null) View.GONE else View.VISIBLE
+            more.contentDescription = c.getString(R.string.routine_more_desc, title.text)
+            more.setOnClickListener {
+                val popup = PopupMenu(c, more)
+                popup.menu.add(R.string.routine_edit)
+                popup.setOnMenuItemClickListener { actions.onRoutineOpen(item); true }
+                popup.show()
+            }
+            if (routine == null) {
+                itemView.setOnClickListener(null)
+                itemView.isClickable = false
+            } else itemView.setOnClickListener { actions.onRoutineOpen(item) }
         }
     }
 

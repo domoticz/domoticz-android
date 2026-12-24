@@ -48,6 +48,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineSource
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** What outlives a rotation of the hub: the entry that was just deleted and can still be brought back. */
@@ -479,6 +480,13 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         reload()
         adapter.rebind(card.key)
     }
+
+    override fun onRoutineOpen(card: HubItem.RoutineCard) {
+        val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
+        startActivity(RoutineEditorActivity.intent(requireContext(), routine.id))
+    }
+
+    override fun onRoutineCreate() = startActivity(RoutineEditorActivity.intent(requireContext()))
 
     override fun onRoutineDelete(card: HubItem.RoutineCard) {
         val message = when {

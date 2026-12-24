@@ -118,6 +118,16 @@
         </activity>
 
         <activity
+            android:name="nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity"
+            android:exported="false"
+            android:label="@string/routine_edit_title"
+            android:parentActivityName="nl.hnogames.domoticz.ui.triggers.TriggersActivity">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="nl.hnogames.domoticz.ui.triggers.TriggersActivity" />
+        </activity>
+
+        <activity
             android:name="nl.hnogames.domoticz.permissions.PermissionsSettingsActivity"
             android:exported="false"
             android:label="@string/perm_overview_title"

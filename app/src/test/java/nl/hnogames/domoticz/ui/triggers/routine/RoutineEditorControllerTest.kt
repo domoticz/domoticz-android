@@ -1,0 +1,222 @@
+package nl.hnogames.domoticz.ui.triggers.routine
+
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.FakeRoutinePrefs
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.ui.device.DeviceFixtures
+import nl.hnogames.domoticz.ui.triggers.TriggerDraft
+import nl.hnogames.domoticz.ui.triggers.TriggerKey
+import nl.hnogames.domoticz.ui.triggers.TriggerRow
+import nl.hnogames.domoticz.ui.triggers.TriggerServerState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RoutineEditorControllerTest {
+    private class MapState : EditorState {
+        val map = HashMap<String, String?>()
+        override fun get(key: String) = map[key]
+        override fun set(key: String, value: String?) {
+            map[key] = value
+        }
+    }
+
+    private class FakeEnv(val prefs: FakeRoutinePrefs = FakeRoutinePrefs()) : RoutineEditorEnv {
+        override val store = RoutineStore(prefs)
+        override val mapper = DeviceFixtures.mapper()
+        val tags = mutableListOf("tag-a", "tag-b")
+        var serverThere = true
+        val asked = mutableListOf<Pair<Int, (DeviceRead) -> Unit>>()
+
+        /** Answers at once when set; otherwise the test answers through [asked]. */
+        var answer: ((Int) -> DeviceRead)? = { idx -> DeviceRead.Found(DeviceFixtures.device(idx = idx, name = "Lamp"), null) }
+
+        override fun triggers(kind: TriggerKind) = if (kind != TriggerKind.NFC) emptyList() else tags.map {
+            TriggerRow(TriggerDraft(TriggerKey(it, 0), name = it, serverId = "s1", serverName = "Home"), TriggerServerState.Active)
+        }
+
+        override fun kindName(kind: TriggerKind) = kind.name
+        override fun servers() = listOf(EditorServer("s1", "Home"))
+        override fun activeServer() = EditorServer("s1", "Home")
+        override fun hasServer(id: String?, name: String?) = serverThere
+        override fun setpointBounds(serverId: String?, serverName: String?) = 5.0 to 30.0
+        override fun readDevice(serverId: String?, serverName: String?, idx: Int, isSceneOrGroup: Boolean, done: (DeviceRead) -> Unit) {
+            val now = answer
+            if (now != null) done(now(idx)) else asked.add(idx to done)
+        }
+    }
+
+    private val env = FakeEnv()
+    private val state = MapState()
+    private fun editor(id: String? = null, s: MapState = state) =
+        RoutineEditorController(s, env) {}.also { it.start(id) }
+
+    /** A new routine with one trigger and one action. */
+    private fun filled(): RoutineEditorController = editor().also {
+        it.addSource(TriggerKind.NFC, "tag-a")
+        assertTrue(it.beginPick(null))
+        it.picked(5, "Lamp", false)
+    }
+
+    private fun stored() = (env.store.list() as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+
+    /** A stored routine "r" on tag-a, and an editor on it with a changed name. */
+    private fun editing(): RoutineEditorController {
+        val c = filled()
+        c.save()
+        c.confirmClaim()
+        val e = editor(stored().single().id, MapState())
+        e.rename("Mine")
+        return e
+    }
+
+    @Test fun aNewRoutineNamesItsTriggersBeforeItIsSaved() {
+        val c = filled()
+        c.save()
+        assertEquals(EditorStep.CLAIM, c.step)
+        assertEquals(listOf(ClaimLine(TriggerKind.NFC, "tag-a")), c.claimSummary()!!.stops)
+        assertTrue(stored().isEmpty())
+        c.confirmClaim()
+        assertTrue(c.finished)
+        assertEquals("tag-a", stored().single().name)
+    }
+
+    @Test fun aSecondSaveWhileTheDialogIsOpenDoesNothing() {
+        val c = filled()
+        c.save()
+        c.save()
+        assertEquals(EditorStep.CLAIM, c.step)
+        c.confirmClaim()
+        c.confirmClaim()
+        c.save()
+        assertEquals(1, stored().size)
+    }
+
+    @Test fun anEmptyRoutineShowsItsErrorsAndIsNotSaved() {
+        val c = editor()
+        assertTrue(c.view()!!.sourceIssues.isEmpty())
+        c.save()
+        assertEquals(listOf(RoutineIssue.Problem.NO_SOURCE), c.view()!!.sourceIssues)
+        assertEquals(listOf(RoutineIssue.Problem.NO_ACTION), c.view()!!.actionIssues)
+        assertFalse(c.finished)
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test fun aFailedWriteKeepsTheDraft() {
+        val c = filled()
+        c.save()
+        env.prefs.fail = true
+        c.confirmClaim()
+        assertEquals(EditorNotice.NotSaved, c.notice)
+        assertFalse(c.finished)
+        assertEquals(1, c.view()!!.actions.size)
+    }
+
+    @Test fun aRoutineChangedElsewhereAsksFirstAndCanBeOverwritten() {
+        val e = editing()
+        env.store.save(stored().single().copy(name = "Elsewhere"))
+        e.save()
+        assertEquals(EditorStep.CHANGED, e.step)
+        e.overwrite()
+        assertTrue(e.finished)
+        assertEquals("Mine", stored().single().name)
+    }
+
+    @Test fun reloadTakesTheStoredRoutine() {
+        val e = editing()
+        env.store.save(stored().single().copy(name = "Elsewhere"))
+        e.save()
+        e.reload()
+        assertEquals("Elsewhere", e.draft!!.name)
+        assertFalse(e.finished)
+    }
+
+    @Test fun aDeletedRoutineCanBeSavedAsNew() {
+        val e = editing()
+        val list = env.store.list() as RoutineList.Ok
+        env.store.delete(list.entries.single())
+        e.save()
+        assertEquals(EditorStep.GONE, e.step)
+        e.saveAsNew()
+        // its trigger is claimed anew, so that is asked like for any new routine
+        assertEquals(EditorStep.CLAIM, e.step)
+        e.confirmClaim()
+        assertEquals("Mine", stored().single().name)
+    }
+
+    @Test fun theDraftAndTheOpenDialogSurviveARecreatedEditor() {
+        val c = filled()
+        c.save()
+        val again = editor()
+        assertEquals(c.draft, again.draft)
+        assertEquals(EditorStep.CLAIM, again.step)
+        again.confirmClaim()
+        assertEquals(1, stored().size)
+    }
+
+    @Test fun aPickThatWasNotAnsweredIsReadAgainAfterRecreation() {
+        val c = editor()
+        env.answer = null
+        c.beginPick(null)
+        c.picked(5, "Lamp", false)
+        assertTrue(c.view()!!.reading)
+        c.clear()
+        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, name = "Lamp"), null) }
+        env.asked.single().second(DeviceRead.Offline)
+        assertNull(c.notice)
+        assertEquals(listOf(5), editor().draft!!.actions.map { it.action.idx })
+    }
+
+    @Test fun aLockIsNotAdded() {
+        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, switchTypeVal = 19), null) }
+        val c = editor()
+        c.beginPick(null)
+        c.picked(5, "Door", false)
+        assertEquals(EditorNotice.Refused(RoutineRefusal.LOCK), c.notice)
+        assertTrue(c.draft!!.actions.isEmpty())
+    }
+
+    @Test fun aDeviceThatCannotBeReadIsNotAdded() {
+        env.answer = { DeviceRead.Offline }
+        val c = editor()
+        c.beginPick(null)
+        c.picked(5, "Lamp", false)
+        assertEquals(EditorNotice.Unreadable, c.notice)
+        assertTrue(c.draft!!.actions.isEmpty())
+    }
+
+    @Test fun backAsksOnlyWithUnsavedChanges() {
+        val clean = editor()
+        clean.back()
+        assertTrue(clean.finished)
+        val dirty = editor(s = MapState())
+        dirty.addSource(TriggerKind.NFC, "tag-a")
+        dirty.back()
+        assertEquals(EditorStep.DISCARD, dirty.step)
+        assertFalse(dirty.finished)
+        dirty.discard()
+        assertTrue(dirty.finished)
+    }
+
+    @Test fun aRemovedRowCanBeUndone() {
+        val c = filled()
+        val key = c.draft!!.actions.single().key
+        c.removeAction(key)
+        assertEquals(EditorNotice.Removed, c.notice)
+        c.undo()
+        assertNotNull(c.draft!!.actions.singleOrNull())
+        c.setCommand(key, RoutineCommand.OFF)
+        assertEquals(RoutineCommand.OFF, c.draft!!.actions.single().action.command)
+    }
+
+    @Test fun anUnknownRoutineIsClosed() {
+        assertEquals(EditorClosed.GONE, editor("nothing").closed)
+    }
+}
