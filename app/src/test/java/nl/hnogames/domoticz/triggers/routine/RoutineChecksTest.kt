@@ -25,10 +25,14 @@ class RoutineChecksTest {
     /** Sunrise 07:00, sunset 19:00. */
     private val sun = SunTimes(sunrise = 7 * 60, sunset = 19 * 60)
 
-    private fun reasons(checks: List<RoutineCheck>, time: String, facts: CheckFacts = CheckFacts(sun)) =
+    private fun reasons(checks: List<RoutineCheck>, time: String, facts: CheckFacts = sunAt(time)) =
         RoutineChecks.evaluate(checks, at(time), zone, facts, Locale.ENGLISH).blocks.map { it.reason }
 
-    private fun passes(check: RoutineCheck, time: String, facts: CheckFacts = CheckFacts(sun)) =
+    /** The server's clock agrees with the phone's. */
+    private fun sunAt(time: String, times: SunTimes = sun) =
+        CheckFacts(SunReading(times, LocalDateTime.ofInstant(at(time), zone), at(time)))
+
+    private fun passes(check: RoutineCheck, time: String, facts: CheckFacts = sunAt(time)) =
         reasons(listOf(check), time, facts).isEmpty()
 
     private fun reading(value: Double?, time: String? = "2027-01-01T11:00", name: String? = "Room") =
@@ -150,14 +154,34 @@ class RoutineChecksTest {
         assertEquals(listOf(CheckReason.NOT_NIGHT), reasons(listOf(night), "2027-01-02T07:15"))
     }
 
+    /** The server is nine hours ahead of the phone's zone; [time] is on the phone's clock. */
+    private fun farServer(time: String) = CheckFacts(SunReading(sun, LocalDateTime.parse(time).plusHours(9), at(time)))
+
+    @Test fun nightIsJudgedOnTheServersClockAndDate() {
+        // 10:30 on the phone is 19:30 at the server
+        assertTrue(passes(RoutineCheck.Night(), "2027-01-01T10:30", farServer("2027-01-01T10:30")))
+        assertFalse(passes(RoutineCheck.Night(), "2027-01-01T23:00", farServer("2027-01-01T23:00")))
+        // Saturday 02:00 at the server is still the night that began on Friday
+        val checks = listOf(RoutineCheck.Night(), days(5))
+        assertTrue(reasons(checks, "2027-01-01T17:00", farServer("2027-01-01T17:00")).isEmpty())
+    }
+
+    @Test fun nightIsJudgedAtTheTimeAskedNotWhenTheSunWasRead() {
+        val readLater = sunAt("2027-01-01T19:05")
+        assertTrue(passes(RoutineCheck.Night(), "2027-01-01T19:00", readLater))
+        assertFalse(passes(RoutineCheck.Night(), "2027-01-01T18:59", readLater))
+    }
+
     @Test fun nightWithSunsetPastMidnight() {
-        val summer = CheckFacts(SunTimes(sunrise = 2 * 60, sunset = 30))
-        assertTrue(passes(RoutineCheck.Night(), "2027-01-01T01:00", summer))
-        assertFalse(passes(RoutineCheck.Night(), "2027-01-01T23:00", summer))
+        val summer = SunTimes(sunrise = 2 * 60, sunset = 30)
+        fun night(time: String) = passes(RoutineCheck.Night(), time, sunAt(time, summer))
+        assertTrue(night("2027-01-01T01:00"))
+        assertFalse(night("2027-01-01T23:00"))
     }
 
     @Test fun nightWithoutSunTimesIsUnreadable() {
-        for (facts in listOf(CheckFacts(), CheckFacts(SunTimes(sunrise = 420)), CheckFacts(SunTimes(sunset = 1140)))) {
+        val time = "2027-01-01T23:00"
+        for (facts in listOf(CheckFacts(), sunAt(time, SunTimes(sunrise = 420)), sunAt(time, SunTimes(sunset = 1140)))) {
             val result = RoutineChecks.evaluate(listOf(RoutineCheck.Night()), at("2027-01-01T23:00"), zone, facts, Locale.ENGLISH)
             assertEquals(listOf(CheckReason.NO_SUN_TIMES), result.blocks.map { it.reason })
             assertTrue(result.unreadable)
@@ -165,7 +189,7 @@ class RoutineChecksTest {
     }
 
     @Test fun offsetsThatRemoveTheNightNeverMatch() {
-        val short = CheckFacts(SunTimes(sunrise = 3 * 60, sunset = 23 * 60))
+        val short = sunAt("2027-01-01T12:00", SunTimes(sunrise = 3 * 60, sunset = 23 * 60))
         val check = RoutineCheck.Night(sunsetOffsetMin = 300)
         assertEquals(listOf(CheckReason.NOT_NIGHT), reasons(listOf(check), "2027-01-01T12:00", short))
     }
@@ -216,7 +240,7 @@ class RoutineChecksTest {
 
     @Test fun everyBlockingCheckIsReportedWithItsPlace() {
         val checks = listOf(RoutineCheck.Night(), sensor())
-        val result = RoutineChecks.evaluate(checks, at("2027-01-01T12:00"), zone, CheckFacts(sun), Locale.ENGLISH)
+        val result = RoutineChecks.evaluate(checks, at("2027-01-01T12:00"), zone, sunAt("2027-01-01T12:00"), Locale.ENGLISH)
         assertEquals(listOf(0 to CheckReason.NOT_NIGHT, 1 to CheckReason.NO_READING), result.blocks.map { it.index to it.reason })
         // one check already said no
         assertFalse(result.unreadable)

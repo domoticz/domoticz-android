@@ -15,14 +15,17 @@ import nl.hnogames.domoticz.triggers.routine.RunMode
 import nl.hnogames.domoticz.triggers.routine.RunRequest
 import nl.hnogames.domoticz.triggers.routine.RunState
 import nl.hnogames.domoticz.triggers.routine.RunUpdate
+import nl.hnogames.domoticz.triggers.routine.SensorKey
+import nl.hnogames.domoticz.triggers.routine.SensorReading
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 
-enum class CheckStatus { PASSES, BLOCKS, UNREADABLE, NOT_CHECKED }
+enum class CheckStatus { PASSES, BLOCKS, UNREADABLE, NOT_CHECKED, READING }
 
-data class CheckLine(val check: RoutineCheck, val status: CheckStatus)
+/** [reading] is the value a sensor check was judged on, when that sensor was read. */
+data class CheckLine(val check: RoutineCheck, val status: CheckStatus, val reading: SensorReading? = null)
 
 /** A trigger event a test can pretend happened. */
 data class EventChoice(val kind: TriggerKind, val event: TriggerEvent)
@@ -45,15 +48,18 @@ data class TestView(
     /** Stopped, but the action being sent has not answered yet. */
     val stopping: Boolean = false,
     val block: TestBlock? = null,
+    /** The server is being asked for what the checks need. */
+    val reading: Boolean = false,
 ) {
     /** The checks do not all pass, so running means running without them. */
     val anyway: Boolean get() = checks.any { it.status == CheckStatus.BLOCKS || it.status == CheckStatus.UNREADABLE }
-    val canRun: Boolean get() = phase == TestPhase.READY && !busy
+    val canRun: Boolean get() = phase == TestPhase.READY && !busy && !reading
 }
 
 interface RoutineTestEnv {
     fun now(): Long
-    fun checks(routine: Routine, at: Long): List<CheckLine>
+    /** [done] is called once, on the caller's thread. */
+    fun checks(routine: Routine, at: Long, done: (List<CheckLine>) -> Unit)
     fun lastRun(routineId: String): RoutineRunRecord?
 
     /** Runs [routine] as [request] says; [update] and [done] are called on the caller's thread. Returns how to stop it. */
@@ -71,6 +77,9 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
     private var routine: Routine? = null
     private var stop: (() -> Unit)? = null
 
+    /** Which question for the checks is the newest one; answers to older ones are dropped. */
+    private var asked = 0
+
     init {
         if (state[RUNNING] != null) {
             state[RUNNING] = null
@@ -86,10 +95,24 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
         val choices = draft.triggers.distinctBy { it.event }.map { EventChoice(it.kind, it.event) }
         val chosen = choices.indexOfFirst { it.event.name == state[CHOSEN] }.coerceAtLeast(0)
         view = TestView(
-            TestPhase.READY, choices, chosen = chosen, checks = env.checks(draft, env.now()), actions = draft.actions.map { ActionLine(it) },
-            busy = busy(draft),
+            TestPhase.READY, choices, chosen = chosen, actions = draft.actions.map { ActionLine(it) }, busy = busy(draft),
+        )
+        readChecks(draft)
+    }
+
+    private fun readChecks(routine: Routine) {
+        val question = ++asked
+        view = view?.copy(
+            checks = routine.checks.map { CheckLine(it, CheckStatus.READING) }, reading = routine.checks.isNotEmpty(),
         )
         changed()
+        env.checks(routine, env.now()) { lines ->
+            val v = view
+            if (v != null && question == asked && v.phase == TestPhase.READY) {
+                view = v.copy(checks = lines, reading = false)
+                changed()
+            }
+        }
     }
 
     fun choose(index: Int) {
@@ -146,14 +169,11 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
         state[RUNNING] = null
         val v = view ?: return
         view = when {
-            blocked && !acted -> v.copy(
-                phase = TestPhase.READY, stopping = false, block = TestBlock.AT_START,
-                checks = env.checks(routine, env.now()),
-            )
+            blocked && !acted -> v.copy(phase = TestPhase.READY, stopping = false, block = TestBlock.AT_START)
             finished -> v.copy(phase = TestPhase.FINISHED, stopping = false, block = TestBlock.DURING.takeIf { blocked })
             else -> v.copy(phase = TestPhase.INTERRUPTED, stopping = false)
         }
-        changed()
+        if (blocked && !acted) readChecks(routine) else changed()
     }
 
     /** The user closed the test: an action being sent finishes, no other one is started. */
@@ -194,14 +214,19 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
         ): List<CheckLine> = try {
             val instant = Instant.ofEpochMilli(at)
             val needed = RoutineChecks.needed(checks, instant, zone)
-            val result = RoutineChecks.evaluate(checks, instant, zone, facts(needed), locale)
+            val read = facts(needed)
+            val result = RoutineChecks.evaluate(checks, instant, zone, read, locale)
             checks.mapIndexed { i, check ->
                 val reason: CheckReason? = result.blocks.firstOrNull { it.index == i }?.reason
                 val skipped = needed == FactsNeeded.NOTHING &&
                     (check is RoutineCheck.Night || check is RoutineCheck.SensorRange)
                 CheckLine(
                     check,
-                    when {
+                    reading = (check as? RoutineCheck.SensorRange)?.let { sensor ->
+                        read.sensors[SensorKey(sensor.idx, sensor.field)]
+                            ?.takeIf { it.value != null && reason != CheckReason.CHANGED }
+                    },
+                    status = when {
                         reason?.unreadable == true -> CheckStatus.UNREADABLE
                         reason != null -> CheckStatus.BLOCKS
                         skipped -> CheckStatus.NOT_CHECKED

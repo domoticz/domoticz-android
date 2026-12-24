@@ -25,7 +25,12 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
+import nl.hnogames.domoticz.triggers.routine.FactsNeeded
 import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineChecks
+import nl.hnogames.domoticz.triggers.routine.factsWithin
+import nl.hnogames.domoticz.triggers.run.RunScheduler
 import nl.hnogames.domoticz.triggers.routine.RoutineExecution
 import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
 import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
@@ -34,6 +39,7 @@ import nl.hnogames.domoticz.triggers.routine.RunRequest
 import nl.hnogames.domoticz.triggers.routine.RunUpdate
 import nl.hnogames.domoticz.ui.device.color.ColorValue
 import nl.hnogames.domoticz.utils.UsefulBits
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
@@ -60,8 +66,20 @@ class RoutineTestViewModel(app: Application, handle: SavedStateHandle) : Android
 private class AndroidTestEnv(private val app: Application) : RoutineTestEnv {
     override fun now(): Long = System.currentTimeMillis()
 
-    override fun checks(routine: Routine, at: Long): List<CheckLine> =
-        RoutineTest.checkLines(routine.checks, at, ZoneId.systemDefault(), RoutineRuns::facts, Locale.getDefault())
+    override fun checks(routine: Routine, at: Long, done: (List<CheckLine>) -> Unit) {
+        val zone = ZoneId.systemDefault()
+        val needed = runCatching { RoutineChecks.needed(routine.checks, Instant.ofEpochMilli(at), zone) }
+            .getOrDefault(FactsNeeded.NOTHING)
+        val main = Handler(Looper.getMainLooper())
+        val scheduler = RunScheduler { delayMs, task ->
+            val runnable = Runnable { task() }
+            main.postDelayed(runnable, delayMs)
+            return@RunScheduler { main.removeCallbacks(runnable) }
+        }
+        factsWithin(scheduler, needed, { n, answer -> RoutineRuns.readFacts(app, main, routine, n, answer) }) { facts ->
+            done(RoutineTest.checkLines(routine.checks, at, zone, { facts }, Locale.getDefault()))
+        }
+    }
 
     override fun lastRun(routineId: String) = RoutineRunLog.of(app).last(routineId)
 
@@ -131,6 +149,7 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
             v.phase == TestPhase.RUNNING -> getString(R.string.routine_test_running)
             v.block == TestBlock.DURING -> getString(R.string.routine_test_blocked_during)
             v.phase == TestPhase.FINISHED -> getString(R.string.routine_test_done)
+            v.reading && v.block == null -> getString(R.string.routine_test_reading)
             v.busy -> getString(R.string.routine_test_busy)
             v.block == TestBlock.AT_START -> getString(R.string.routine_test_blocked_start)
             else -> null
@@ -165,14 +184,23 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
         show(root, R.id.test_checks_title, v.phase != TestPhase.INTERRUPTED)
         show(root, R.id.test_no_checks, v.phase != TestPhase.INTERRUPTED && v.checks.isEmpty())
         rows(root.findViewById(R.id.test_checks), v.checks.map { line ->
-            RoutineEditorStrings.check(c, line.check, texts, locale) to getString(
+            val status = getString(
                 when (line.status) {
                     CheckStatus.PASSES -> R.string.routine_test_pass
                     CheckStatus.BLOCKS -> R.string.routine_test_block
                     CheckStatus.UNREADABLE -> R.string.routine_test_unreadable
                     CheckStatus.NOT_CHECKED -> R.string.routine_test_not_checked
+                    CheckStatus.READING -> R.string.routine_test_reading
                 }
             )
+            val value = line.reading?.value
+            val sensor = line.check as? RoutineCheck.SensorRange
+            RoutineEditorStrings.check(c, line.check, texts, locale) to
+                if (value == null || sensor == null) status
+                else getString(
+                    R.string.routine_test_value, status, texts.amount(value, line.reading.unit),
+                    needs(sensor, texts, line.reading.unit),
+                )
         })
         show(root, R.id.test_actions_title, v.actions.isNotEmpty())
         rows(root.findViewById(R.id.test_actions), v.actions.map { line ->
@@ -188,6 +216,16 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
         run.isEnabled = v.canRun
         run.setText(if (v.anyway) R.string.routine_test_run_anyway else R.string.routine_test_run)
         show(root, R.id.test_close_note, v.phase == TestPhase.RUNNING && !v.stopping)
+    }
+
+    private fun needs(check: RoutineCheck.SensorRange, texts: RoutineEditorTexts, unit: String?): String {
+        val min = check.min?.let { texts.amount(it, unit) }
+        val max = check.max?.let { texts.amount(it, unit) }
+        return when {
+            min != null && max != null -> getString(R.string.routine_range_between, min, max)
+            min != null -> getString(R.string.routine_range_min, min)
+            else -> getString(R.string.routine_range_max, max.orEmpty())
+        }
     }
 
     private fun show(root: View, id: Int, shown: Boolean) {

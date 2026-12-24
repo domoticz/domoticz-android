@@ -5,6 +5,8 @@ import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineColor
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.ui.device.color.ColorValue
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
@@ -61,6 +63,12 @@ class RoutineEditorTexts(
         return String.format(
             locale, strings.colorValue, colorName(colour), String.format(locale, strings.percent, number(brightness.toDouble())),
         )
+    }
+
+    /** A sensor value with its unit, with no more decimals than it has, up to three. */
+    fun amount(value: Double, unit: String?): String {
+        val number = DecimalFormat("0.###", DecimalFormatSymbols.getInstance(locale)).format(value)
+        return if (unit.isNullOrEmpty()) number else "$number $unit"
     }
 
     private fun time(minute: Int) = LocalTime.ofSecondOfDay(minute.mod(24 * 60) * 60L).format(timeFormat)

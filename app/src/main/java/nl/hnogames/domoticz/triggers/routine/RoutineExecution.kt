@@ -74,7 +74,7 @@ sealed class RoutineNotice {
     /** [failed] actions did not end well. */
     data class Failed(override val routine: Routine, val failed: Int) : RoutineNotice()
     data class Interrupted(override val routine: Routine) : RoutineNotice()
-    data class ChecksUnreadable(override val routine: Routine) : RoutineNotice()
+    data class ChecksUnreadable(override val routine: Routine, val checks: List<RoutineCheck> = emptyList()) : RoutineNotice()
 
     /** The run could not be recorded as started, so it did not start. */
     data class NotStarted(override val routine: Routine) : RoutineNotice()
@@ -88,7 +88,8 @@ class RoutineExecution(
     private val log: RoutineRunLog,
     private val find: (String) -> Routine?,
     private val kindEnabled: (TriggerKind) -> Boolean,
-    private val facts: (FactsNeeded) -> CheckFacts,
+    /** Reads what the checks need from the routine's server; answers later, on the thread of this run. */
+    private val facts: (Routine, FactsNeeded, (CheckFacts) -> Unit) -> Unit,
     private val port: ActionPort,
     private val notify: (RoutineNotice) -> Unit,
     private val scheduler: RunScheduler,
@@ -102,6 +103,9 @@ class RoutineExecution(
     private var runner: SequentialRunner<IndexedValue<RoutineAction>>? = null
     private var stopped = false
 
+    /** Read once per run; asking the checks again judges the same answers at a later time. */
+    private var read = CheckFacts()
+
     /** The action in flight finishes; no new one is started. */
     fun stop() {
         stopped = true
@@ -110,42 +114,46 @@ class RoutineExecution(
 
     /** [done] is called once, when nothing more happens. */
     fun start(request: RunRequest, done: () -> Unit) {
-        val routine = if (request.mode == RunMode.EVENT) admit(request) else admitTest(request)
-        if (routine == null) done() else act(routine, request, done)
+        val admitted = { routine: Routine? -> if (routine == null) done() else act(routine, request, done) }
+        if (request.mode == RunMode.EVENT) admit(request, admitted) else admitTest(request, admitted)
     }
 
-    /** The routine to run; null when it must not run (recorded and told as needed). */
-    private fun admit(request: RunRequest): Routine? {
+    /** [done] gets the routine to run; null when it must not run (recorded and told as needed). */
+    private fun admit(request: RunRequest, done: (Routine?) -> Unit) {
         val previous = log.last(request.routineId)
         if (previous != null && previous.workId == request.workId) {
             if (previous.state == RunState.RUNNING) {
                 log.record(request.routineId, previous.copy(state = RunState.INTERRUPTED))
                 find(request.routineId)?.let { notify(RoutineNotice.Interrupted(it)) }
             }
-            return null
+            return done(null)
         }
         val routine = find(request.routineId)
-        if (routine == null || !routine.enabled) return skip("routine is gone or off")
-        if (!kindEnabled(request.kind)) return skip("${request.kind} triggers are off")
-        if (now() - request.eventTime > MAX_AGE_MS) return skip("event is too old")
+        if (routine == null || !routine.enabled) return done(skip("routine is gone or off"))
+        if (!kindEnabled(request.kind)) return done(skip("${request.kind} triggers are off"))
+        if (now() - request.eventTime > MAX_AGE_MS) return done(skip("event is too old"))
 
         val direction = RunDirection.of(request.event)
         val last = log.accepted(request.routineId)
         val window = if (direction == RunDirection.SCAN) SCAN_DEBOUNCE_MS else PRESENCE_DEBOUNCE_MS
         if (last != null && last.first == direction && request.eventTime - last.second in 0 until window) {
-            return skip("repeated event")
+            return done(skip("repeated event"))
         }
         // the marker must be on disk before anything is sent, or a restart would send again
         if (!log.record(request.routineId, record(request, RunState.RUNNING))) {
             notify(RoutineNotice.NotStarted(routine))
-            return null
+            return done(null)
         }
         log.accept(request.routineId, direction, request.eventTime)
 
+        readFacts(routine, request.eventTime) { done(judge(routine, request)) }
+    }
+
+    private fun judge(routine: Routine, request: RunRequest): Routine? {
         val result = evaluate(routine, request.eventTime)
         if (result == null || (!result.passed && result.unreadable)) {
             log.record(request.routineId, record(request, RunState.CHECKS_UNREADABLE))
-            notify(RoutineNotice.ChecksUnreadable(routine))
+            notify(RoutineNotice.ChecksUnreadable(routine, result?.blocks.orEmpty().map { it.check }))
             return null
         }
         if (!result.passed) {
@@ -155,21 +163,32 @@ class RoutineExecution(
         return routine
     }
 
-    private fun admitTest(request: RunRequest): Routine? {
+    private fun admitTest(request: RunRequest, done: (Routine?) -> Unit) {
         val routine = find(request.routineId)
         if (routine == null) {
             progress(RunUpdate.NoRoutine)
-            return null
+            return done(null)
         }
-        if (request.mode == RunMode.TEST && !checksPass(routine, request.eventTime)) return null
-        return routine
+        if (request.mode != RunMode.TEST) return done(routine)
+        readFacts(routine, request.eventTime) { done(routine.takeIf { checksPass(it, request.eventTime) }) }
+    }
+
+    private fun readFacts(routine: Routine, at: Long, done: () -> Unit) {
+        val needed = try {
+            RoutineChecks.needed(routine.checks, Instant.ofEpochMilli(at), zone)
+        } catch (e: Exception) {
+            // evaluate fails the same way, and then nothing runs
+            FactsNeeded.NOTHING
+        }
+        factsWithin(scheduler, needed, { n, answer -> facts(routine, n, answer) }) {
+            read = it
+            done()
+        }
     }
 
     /** Null when the checks could not be evaluated at all. */
     private fun evaluate(routine: Routine, at: Long) = try {
-        val instant = Instant.ofEpochMilli(at)
-        val needed = RoutineChecks.needed(routine.checks, instant, zone)
-        RoutineChecks.evaluate(routine.checks, instant, zone, facts(needed), locale)
+        RoutineChecks.evaluate(routine.checks, Instant.ofEpochMilli(at), zone, read, locale)
     } catch (e: Exception) {
         null
     }

@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.speech.VoiceText
 import nl.hnogames.domoticz.ui.sun.SunTimes
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
 
@@ -35,13 +36,16 @@ data class SensorKey(val idx: Int, val field: String) {
     override fun toString() = "SensorKey"
 }
 
-/** [value] of one sensor field, [at], when the sensor last reported, and the [name] it has now. */
-data class SensorReading(val value: Double?, val at: Instant?, val name: String?) {
+/** [value] of one sensor field in [unit], [at], when the sensor last reported, and the [name] it has now. */
+data class SensorReading(val value: Double?, val at: Instant?, val name: String?, val unit: String? = null) {
     override fun toString() = "SensorReading"
 }
 
+/** The sun [times] of the server, and its wall clock, which showed [serverTime] at [readAt]. */
+data class SunReading(val times: SunTimes, val serverTime: LocalDateTime, val readAt: Instant)
+
 /** What was read for the checks. Null or absent means it could not be read. */
-data class CheckFacts(val sun: SunTimes? = null, val sensors: Map<SensorKey, SensorReading> = emptyMap()) {
+data class CheckFacts(val sun: SunReading? = null, val sensors: Map<SensorKey, SensorReading> = emptyMap()) {
     override fun toString() = "CheckFacts"
 }
 
@@ -72,9 +76,10 @@ data class ChecksResult(val blocks: List<CheckBlock>) {
  *   one that it repeats matches both times. Sensor ages are real elapsed time.
  * - A time window is start inclusive, end exclusive, and runs past midnight when the start is after the end.
  * - Night runs from sunset to sunrise (the ones of the day of the run, also after midnight), each moved by its offset.
- *   Offsets that leave no night never match; offsets that make it a whole day or more are invalid.
+ *   It is judged on the server's wall clock at the time of the run, which is where the sun times come from. Offsets that leave no night never match; offsets that make it a whole day or more are invalid.
  * - Weekdays count the day the run belongs to: yesterday when any time window or night that runs past midnight is in
- *   its part after midnight, else today. With several such checks one is enough. Every weekday check uses that same day.
+ *   its part after midnight, else today. A night that matches counts the server's date it began on. With several such
+ *   checks one is enough. Every weekday check uses that same day.
  *   When night cannot be read, a weekday check only blocks if neither today nor yesterday would do.
  *
  * What needs nothing to be read (windows, weekdays, invalid checks) is judged first: if any of those blocks, nothing
@@ -88,7 +93,8 @@ object RoutineChecks {
 
     private class Moment(val minute: Int, val today: Int, val yesterday: Int)
 
-    private class Night(val reason: CheckReason?, val afterMidnight: Boolean = false)
+    /** [day] is the weekday a matching night began on. */
+    private class Night(val reason: CheckReason?, val day: Int? = null, val afterMidnight: Boolean = false)
 
     fun needed(checks: List<RoutineCheck>, at: Instant, zone: ZoneId): FactsNeeded {
         if (cheapBlocks(checks, moment(at, zone)).isNotEmpty()) return FactsNeeded.NOTHING
@@ -104,12 +110,13 @@ object RoutineChecks {
         if (cheap.isNotEmpty()) return ChecksResult(cheap)
 
         val blocks = ArrayList<CheckBlock>()
-        var afterMidnight = windowAfterMidnight(checks, now)
+        val window = windowAfterMidnight(checks, now)
+        var nightDay: Int? = null
         var nightUnknown = false
         checks.forEachIndexed { i, check ->
             val reason = when (check) {
-                is RoutineCheck.Night -> night(check, now, facts.sun).let {
-                    if (it.afterMidnight) afterMidnight = true
+                is RoutineCheck.Night -> night(check, at, facts.sun).let {
+                    if (it.day != null && (nightDay == null || it.afterMidnight)) nightDay = it.day
                     if (it.reason?.unreadable == true) nightUnknown = true
                     it.reason
                 }
@@ -119,7 +126,8 @@ object RoutineChecks {
             if (reason != null) blocks += CheckBlock(i, check, reason)
         }
         val days = when {
-            afterMidnight -> listOf(now.yesterday)
+            window -> listOf(now.yesterday)
+            nightDay != null -> listOfNotNull(nightDay)
             nightUnknown -> listOf(now.today, now.yesterday)
             else -> listOf(now.today)
         }
@@ -179,18 +187,23 @@ object RoutineChecks {
         it is RoutineCheck.TimeWindow && valid(it) && it.startMinute > it.endMinute && now.minute < it.endMinute
     }
 
-    private fun night(check: RoutineCheck.Night, now: Moment, sun: SunTimes?): Night {
+    private fun night(check: RoutineCheck.Night, at: Instant, sun: SunReading?): Night {
         // the sunrise and sunset the app shows: inconsistent ones count as missing
-        val rise = sun?.keptSunrise()
-        val set = sun?.keptSunset()
-        if (rise == null || set == null || rise == set) return Night(CheckReason.NO_SUN_TIMES)
+        val rise = sun?.times?.keptSunrise()
+        val set = sun?.times?.keptSunset()
+        if (sun == null || rise == null || set == null || rise == set) return Night(CheckReason.NO_SUN_TIMES)
         val length = Math.floorMod(rise - set, DAY) - check.sunsetOffsetMin + check.sunriseOffsetMin
         if (length <= 0) return Night(CheckReason.NOT_NIGHT)
         if (length >= DAY) return Night(CheckReason.INVALID)
         val start = Math.floorMod(set + check.sunsetOffsetMin, DAY)
         val end = Math.floorMod(rise + check.sunriseOffsetMin, DAY)
-        if (!inside(now.minute, start, end)) return Night(CheckReason.NOT_NIGHT)
-        return Night(null, afterMidnight = start > end && now.minute < end)
+        // the server's clock at [at], which may be before the answer was read
+        val local = sun.serverTime.minus(Duration.between(at, sun.readAt))
+        val minute = local.hour * 60 + local.minute
+        if (!inside(minute, start, end)) return Night(CheckReason.NOT_NIGHT)
+        val afterMidnight = start > end && minute < end
+        val began = if (afterMidnight) local.toLocalDate().minusDays(1) else local.toLocalDate()
+        return Night(null, began.dayOfWeek.value, afterMidnight)
     }
 
     /**

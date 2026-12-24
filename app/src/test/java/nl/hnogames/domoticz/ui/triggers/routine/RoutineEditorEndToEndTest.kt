@@ -51,7 +51,7 @@ class RoutineEditorEndToEndTest {
                     .firstOrNull { it.routine.id == id }?.routine
             },
             kindEnabled = { true },
-            facts = { CheckFacts() },
+            facts = { _, _, done -> done(CheckFacts()) },
             port = { _, _, action, _, done ->
                 sent += "${action.name} ${action.command} ${action.value}"
                 done(ActionAnswer(TriggerOutcome.SENT))

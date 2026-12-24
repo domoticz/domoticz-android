@@ -13,6 +13,7 @@ import androidx.work.ForegroundInfo
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.ui.triggers.RoutineTexts
 import nl.hnogames.domoticz.ui.triggers.TriggersActivity
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
@@ -34,7 +35,11 @@ object RoutineNotifications {
             }
             is RoutineNotice.Failed -> context.getString(R.string.routine_failed)
             is RoutineNotice.Interrupted -> context.getString(R.string.routine_interrupted)
-            is RoutineNotice.ChecksUnreadable -> context.getString(R.string.routine_checks_unreadable)
+            is RoutineNotice.ChecksUnreadable ->
+                if (notice.checks.isEmpty()) context.getString(R.string.routine_checks_unreadable)
+                else context.getString(
+                    R.string.routine_checks_unreadable_named, RoutineTexts.onlyIf(context, notice.checks),
+                )
             is RoutineNotice.NotStarted -> context.getString(R.string.routine_not_started)
         }
         post(context, notice.routine.id.hashCode(), name, text)

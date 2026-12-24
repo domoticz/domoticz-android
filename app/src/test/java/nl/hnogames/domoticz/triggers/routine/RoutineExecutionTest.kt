@@ -13,6 +13,7 @@ import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Locale
 
@@ -38,6 +39,8 @@ class RoutineExecutionTest {
     private val timers = mutableListOf<Pair<Long, () -> Unit>>()
     private var answer: (RoutineAction) -> ActionAnswer? = { ActionAnswer(TriggerOutcome.SENT) }
     private var finished = 0
+    private val reads = mutableListOf<Pair<String?, FactsNeeded>>()
+    private var factsAnswer: ((CheckFacts) -> Unit) -> Unit = { it(CheckFacts()) }
     private val updates = mutableListOf<RunUpdate>()
 
     private var execution = newExecution()
@@ -47,7 +50,10 @@ class RoutineExecutionTest {
         log = log,
         find = { routines[it] },
         kindEnabled = { kindOn },
-        facts = { CheckFacts() },
+        facts = { routine, needed, done ->
+            reads += routine.serverId to needed
+            factsAnswer(done)
+        },
         port = { _, _, action, _, done ->
             sent += action.idx
             answer(action)?.let(done)
@@ -257,7 +263,71 @@ class RoutineExecutionTest {
         run()
         assertEquals(emptyList<Int>(), sent)
         assertEquals(RunState.CHECKS_UNREADABLE, log.last("r1")!!.state)
-        assertEquals(listOf(RoutineNotice.ChecksUnreadable(routines.getValue("r1"))), notices)
+        val routine = routines.getValue("r1")
+        assertEquals(listOf(RoutineNotice.ChecksUnreadable(routine, routine.checks)), notices)
+    }
+
+    private val warm = RoutineCheck.SensorRange(7, "Room", "Temp", min = 10.0, max = null)
+
+    private fun room(value: Double) =
+        CheckFacts(sensors = mapOf(SensorKey(7, "Temp") to SensorReading(value, Instant.ofEpochMilli(time), "Room")))
+
+    @Test
+    fun theActionsWaitForTheAnswerForTheChecks() {
+        var answer: (CheckFacts) -> Unit = {}
+        factsAnswer = { answer = it }
+        add(action(5), action(6)) { it.copy(serverId = "s1", checks = listOf(warm, warm.copy(max = 30.0))) }
+        run()
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals(0, finished)
+        answer(room(20.0))
+        assertEquals(listOf(5, 6), sent)
+        assertEquals(1, finished)
+        assertEquals(listOf("s1" to FactsNeeded(false, listOf(SensorKey(7, "Temp")))), reads)
+    }
+
+    @Test
+    fun noAnswerForTheChecksInTime_blocks_andALateAnswerDoesNothing() {
+        var answer: (CheckFacts) -> Unit = {}
+        factsAnswer = { answer = it }
+        add { it.copy(checks = listOf(warm)) }
+        run()
+        timers.single { it.first == FACTS_TIMEOUT_MS }.second()
+        answer(room(20.0))
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals(RunState.CHECKS_UNREADABLE, log.last("r1")!!.state)
+        assertEquals(listOf(RoutineNotice.ChecksUnreadable(routines.getValue("r1"), listOf(warm))), notices)
+        assertEquals(1, finished)
+    }
+
+    @Test
+    fun aReaderThatFails_blocks() {
+        factsAnswer = { error("no server") }
+        add { it.copy(checks = listOf(warm)) }
+        run()
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals(RunState.CHECKS_UNREADABLE, log.last("r1")!!.state)
+    }
+
+    @Test
+    fun nothingIsRead_whenALocalCheckAlreadyBlocks() {
+        // the event is at 00:16 UTC
+        add { it.copy(checks = listOf(RoutineCheck.TimeWindow(600, 660), warm)) }
+        run()
+        assertEquals(emptyList<Pair<String?, FactsNeeded>>(), reads)
+        assertEquals(RunState.CHECKS_NOT_MATCHED, log.last("r1")!!.state)
+    }
+
+    @Test
+    fun theRetry_usesTheReadingOfTheRun_andItsAgeGrows() {
+        factsAnswer = { it(room(20.0)) }
+        add { it.copy(checks = listOf(warm.copy(maxAgeSeconds = 60))) }
+        answer = { ActionAnswer(TriggerOutcome.FAILED, planned = false) }
+        run(mode = RunMode.TEST)
+        time += 61_000
+        timers.single { it.first == RoutineExecution.RETRY_WAIT_MS }.second()
+        assertEquals(listOf(5), sent)
+        assertEquals(1, reads.size)
     }
 
     @Test

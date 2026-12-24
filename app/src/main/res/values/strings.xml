@@ -1573,6 +1573,7 @@
     <string name="routine_failed">Not all actions of this routine succeeded</string>
     <string name="routine_interrupted">The routine was interrupted and was not run again. Check your devices.</string>
     <string name="routine_checks_unreadable">The routine did not run: a condition could not be checked</string>
+    <string name="routine_checks_unreadable_named">The routine did not run: this condition could not be checked: %1$s</string>
     <string name="routine_not_started">The routine could not be started</string>
     <string name="routine_unknown_title">A trigger did not run</string>
     <string name="routine_unknown_text">The stored routines cannot be read, so the trigger’s own action was not run</string>
@@ -1673,6 +1674,11 @@
     <string name="routine_test_block">Blocks</string>
     <string name="routine_test_unreadable">Cannot be read</string>
     <string name="routine_test_not_checked">Not checked</string>
+    <string name="routine_test_reading">Reading</string>
+    <string name="routine_test_value">%1$s: %2$s, needs %3$s</string>
+    <string name="routine_range_between">%1$s to %2$s</string>
+    <string name="routine_range_min">at least %1$s</string>
+    <string name="routine_range_max">at most %1$s</string>
     <string name="routine_test_run">Run</string>
     <string name="routine_test_run_anyway">Run anyway</string>
     <string name="routine_test_busy">This routine is running now. Try again later.</string>

@@ -14,11 +14,14 @@ import nl.hnogames.domoticz.triggers.routine.RunMode
 import nl.hnogames.domoticz.triggers.routine.RunRequest
 import nl.hnogames.domoticz.triggers.routine.RunState
 import nl.hnogames.domoticz.triggers.routine.RunUpdate
+import nl.hnogames.domoticz.triggers.routine.SensorKey
+import nl.hnogames.domoticz.triggers.routine.SensorReading
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
@@ -40,7 +43,11 @@ class RoutineTestTest {
         var stopped = 0
 
         override fun now() = 1_000_000L
-        override fun checks(routine: Routine, at: Long) = lines
+        /** Answers the checks at once unless the test holds them back. */
+        var held: MutableList<(List<CheckLine>) -> Unit>? = null
+        override fun checks(routine: Routine, at: Long, done: (List<CheckLine>) -> Unit) {
+            held?.add(done) ?: done(lines)
+        }
         override fun lastRun(routineId: String) = last
         override fun start(routine: Routine, request: RunRequest, update: (RunUpdate) -> Unit, done: () -> Unit): () -> Unit {
             started += request
@@ -189,6 +196,36 @@ class RoutineTestTest {
         again.close()
         again.open(two)
         assertEquals(0, again.view!!.chosen)
+    }
+
+    @Test
+    fun nothingCanRunWhileTheChecksAreRead_andAnOlderAnswerIsDropped() {
+        val held = mutableListOf<(List<CheckLine>) -> Unit>().also { env.held = it }
+        val checked = routine.copy(checks = listOf(window))
+        test.open(checked)
+        assertEquals(listOf(CheckStatus.READING), test.view!!.checks.map { it.status })
+        test.run()
+        assertTrue(env.started.isEmpty())
+        test.close()
+        test.open(checked)
+        held[0](listOf(CheckLine(window, CheckStatus.PASSES)))
+        assertFalse(test.view!!.canRun)
+        held[1](listOf(CheckLine(window, CheckStatus.BLOCKS)))
+        assertTrue(test.view!!.canRun)
+        assertTrue(test.view!!.anyway)
+    }
+
+    @Test
+    fun checkLines_giveTheValueASensorWasJudgedOn() {
+        val sensor = RoutineCheck.SensorRange(3, "Hall", "Temp", 5.0, 15.0)
+        val reading = SensorReading(19.5, Instant.ofEpochMilli(0), "Hall", "°C")
+        fun line(name: String) = RoutineTest.checkLines(
+            listOf(sensor), 1_000L, ZoneId.of("UTC"),
+            { CheckFacts(sensors = mapOf(SensorKey(3, "Temp") to reading.copy(name = name))) }, Locale.US,
+        ).single()
+        assertEquals(CheckLine(sensor, CheckStatus.BLOCKS, reading), line("Hall"))
+        // another device's value is not shown under this name
+        assertEquals(CheckLine(sensor, CheckStatus.UNREADABLE), line("Shed"))
     }
 
     @Test

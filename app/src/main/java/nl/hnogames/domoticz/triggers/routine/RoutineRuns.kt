@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.triggers.run.RunScheduler
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.utils.SharedPrefUtil
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.time.ZoneId
 import java.util.Locale
@@ -45,7 +46,7 @@ object RoutineRuns {
                     TriggerKind.SPEECH -> false
                 }
             },
-            facts = ::facts,
+            facts = { routine, needed, done -> readFacts(app, thread, routine, needed, done) },
             port = { routine, request, action, timeoutMs, done ->
                 // the answer comes on the main thread
                 send(app, routine, request, action, timeoutMs) { answer ->
@@ -67,8 +68,30 @@ object RoutineRuns {
         )
     }
 
-    /** What the checks of a run are judged on. No sun or sensor reader yet: checks that need one block the run. */
-    fun facts(needed: FactsNeeded): CheckFacts = CheckFacts()
+    /**
+     * Reads what the checks need from the routine's own server, through its pinned instance. Nothing is kept for another
+     * run. [done] is called on [thread]; a caller sets its own time limit.
+     */
+    fun readFacts(app: Context, thread: Handler, routine: Routine, needed: FactsNeeded, done: (CheckFacts) -> Unit) {
+        val answer: (CheckFacts) -> Unit = { facts -> thread.post { done(facts) } }
+        // Domoticz instances are made on the main thread
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val server = server(app, routine)
+                if (server == null) answer(CheckFacts())
+                else RoutineFactsRead.read(needed, DomoticzFactsSource(app, server), System::currentTimeMillis, answer)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not read for the checks: ${e.javaClass.simpleName}")
+                answer(CheckFacts())
+            }
+        }
+    }
+
+    private fun server(app: Context, routine: Routine): ServerInfo? {
+        val util = ServerUtil(app)
+        val found = TriggerExecutor.resolveServer(util.serverList, routine.serverId, routine.serverName, util.activeServer)
+        return (found as? TriggerServer.Found)?.server
+    }
 
     private fun stored(app: Context, id: String): Routine? =
         (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
@@ -113,11 +136,8 @@ object RoutineRuns {
 
     /** The temperature set preferences of the unit of the routine's server. */
     private fun bounds(app: Context, routine: Routine): VoiceSetpointBounds {
-        val sign = runCatching {
-            val util = ServerUtil(app)
-            val found = TriggerExecutor.resolveServer(util.serverList, routine.serverId, routine.serverName, util.activeServer)
-            (found as? TriggerServer.Found)?.server?.getConfigInfo(app)?.tempSign
-        }.getOrNull().orEmpty().ifEmpty { "C" }
+        val sign = runCatching { server(app, routine)?.getConfigInfo(app)?.tempSign }.getOrNull()
+            .orEmpty().ifEmpty { "C" }
         val prefs = SharedPrefUtil(app)
         return VoiceSetpointBounds(prefs.getTemperatureSetMin(sign).toDouble(), prefs.getTemperatureSetMax(sign).toDouble())
     }
