@@ -203,6 +203,17 @@ class RoutineJsonTest {
     }
 
     @Test
+    fun aStarterWithoutASourceIsBlocked() {
+        // an empty QR scan or SSID would match it
+        for (source in listOf("\"\"", "null")) {
+            val o = json(v2).apply { first("when").add("source", JsonParser.parseString(source)) }
+            val blocked = RoutineJson.readEntry(o) as RoutineEntry.Blocked
+            assertEquals(RoutineProblem.DAMAGED, blocked.problem)
+            assertFalse(blocked.runnable)
+        }
+    }
+
+    @Test
     fun schema2_thatCannotBeReadCompletely_needsANewerVersion() {
         val o = json(v2).apply { first("actions").addProperty("command", "DANCE") }
         val blocked = RoutineJson.readEntry(o) as RoutineEntry.Blocked

@@ -401,9 +401,17 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubAc
             RoutineQuestionStep.READ_AGAIN -> asks.readAgain()
             RoutineQuestionStep.DROP -> asks.asked()
             RoutineQuestionStep.REFUSE -> {
-                val unread = question.actions.filterIndexed { i, _ -> (question.reads[i] ?: ReviewRead.UNREADABLE) == ReviewRead.UNREADABLE }
+                val (cause, unread) = UnreadCause.told(question.reads, question.causes)
+                val names = unread.joinToString(", ") { question.actions[it].name }
                 asks.asked()
-                message(getString(R.string.routine_switch_unread, unread.joinToString(", ") { it.name }), null, null)
+                message(
+                    when (cause) {
+                        UnreadCause.NO_SERVER -> getString(R.string.routine_switch_no_server)
+                        UnreadCause.DEVICE_GONE -> getString(R.string.routine_switch_gone, names)
+                        UnreadCause.NOT_READ -> getString(R.string.routine_switch_unread, names)
+                    },
+                    null, null,
+                )
             }
         }
     }

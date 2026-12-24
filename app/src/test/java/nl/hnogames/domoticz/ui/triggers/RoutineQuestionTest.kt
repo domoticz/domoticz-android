@@ -13,6 +13,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineRunStore
 import nl.hnogames.domoticz.triggers.routine.StoredRepair
 import nl.hnogames.domoticz.triggers.routine.UpgradeResult
 import nl.hnogames.domoticz.triggers.routine.UpgradeWait
+import nl.hnogames.domoticz.ui.triggers.routine.DeviceRead
 import nl.hnogames.domoticz.ui.triggers.routine.ReviewRead
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineMasterAsk
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineMasterPlan
@@ -74,6 +75,20 @@ class RoutineQuestionTest {
         assertEquals(RoutineQuestionStep.ASK, step(ReviewRead.ORDINARY, ReviewRead.GUARDED))
         assertEquals(RoutineQuestionStep.ASK, step())
         assertEquals(RoutineQuestionStep.DROP, RoutineQuestionStep.of(read, null, listOf(ReviewRead.UNREADABLE)))
+    }
+
+    @Test fun whyADeviceCouldNotBeReadIsToldApart() {
+        assertEquals(UnreadCause.NO_SERVER, UnreadCause.of(DeviceRead.NoServer))
+        assertEquals(UnreadCause.DEVICE_GONE, UnreadCause.of(DeviceRead.Missing))
+        assertEquals(UnreadCause.NOT_READ, UnreadCause.of(DeviceRead.Offline))
+        fun told(vararg reads: Pair<ReviewRead?, UnreadCause?>) =
+            UnreadCause.told(reads.map { it.first }, reads.map { it.second })
+        val gone = ReviewRead.UNREADABLE to UnreadCause.DEVICE_GONE
+        val offline = ReviewRead.UNREADABLE to UnreadCause.NOT_READ
+        val fine = ReviewRead.ORDINARY to null
+        assertEquals(UnreadCause.DEVICE_GONE to listOf(2), told(fine, offline, gone))
+        assertEquals(UnreadCause.NOT_READ to listOf(0, 2), told(offline, fine, ReviewRead.UNREADABLE to null))
+        assertEquals(UnreadCause.NO_SERVER to listOf(1), told(gone, ReviewRead.UNREADABLE to UnreadCause.NO_SERVER))
     }
 
     @Test fun theNotificationOpensTheTriggersOnlyPastTheLock() {

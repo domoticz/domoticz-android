@@ -21,6 +21,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade
+import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.triggers.routine.UpgradeDiscard
 import nl.hnogames.domoticz.triggers.routine.text
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
@@ -204,8 +205,11 @@ class TriggersActivity : AppCompatAssistActivity() {
     }
 
     private fun discard() {
-        RoutineSideEffects.of(this).around { RoutineStore.of(this).discardUnreadable() }
+        val result = RoutineSideEffects.of(this).around { RoutineStore.of(this).discardUnreadable() }
         showStatus()
+        if (result != RoutineWrite.OK) {
+            Snackbar.make(findViewById(R.id.coordinatorLayout), R.string.routine_not_saved, Snackbar.LENGTH_LONG).show()
+        }
     }
 
     /** Adds the hub unless the fragment manager already restored it. */

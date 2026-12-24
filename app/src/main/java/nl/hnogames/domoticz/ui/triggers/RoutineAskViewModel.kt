@@ -20,7 +20,31 @@ import nl.hnogames.domoticz.ui.triggers.routine.RoutineDeviceReader
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewModel
 
 /** A routine whose devices were read, so that the question about switching it on can be asked. */
-internal class RoutineQuestion(val routine: Routine, val actions: List<RoutineAction>, val reads: List<ReviewRead?>)
+internal class RoutineQuestion(
+    val routine: Routine, val actions: List<RoutineAction>, val reads: List<ReviewRead?>,
+    val causes: List<UnreadCause?>,
+)
+
+/** Why a device could not be read. When several apply the first is told, as the others may follow from it. */
+internal enum class UnreadCause {
+    NO_SERVER, DEVICE_GONE, NOT_READ;
+
+    companion object {
+        fun of(read: DeviceRead): UnreadCause? = when (read) {
+            DeviceRead.NoServer -> NO_SERVER
+            DeviceRead.Missing -> DEVICE_GONE
+            DeviceRead.Offline -> NOT_READ
+            is DeviceRead.Found -> null
+        }
+
+        /** The cause to tell and the positions it is about; a device found but not judged counts as not read. */
+        fun told(reads: List<ReviewRead?>, causes: List<UnreadCause?>): Pair<UnreadCause, List<Int>> {
+            val unread = reads.indices.filter { reads[it] == null || reads[it] == ReviewRead.UNREADABLE }
+            val cause = unread.minOfOrNull { causes.getOrNull(it) ?: NOT_READ } ?: NOT_READ
+            return cause to unread.filter { (causes.getOrNull(it) ?: NOT_READ) == cause }
+        }
+    }
+}
 
 /** Pure: what to do with a [RoutineQuestion] when it can be asked. */
 internal enum class RoutineQuestionStep {
@@ -117,9 +141,10 @@ class RoutineAskViewModel(app: Application, private val handle: SavedStateHandle
         ) as? TriggerServer.Found)?.server
         val reads = arrayOfNulls<ReviewRead>(actions.size)
         var waiting = actions.size
+        val causes = arrayOfNulls<UnreadCause>(actions.size)
         fun done() {
             _reading.value = false
-            _question.value = RoutineQuestion(routine, actions, reads.toList())
+            _question.value = RoutineQuestion(routine, actions, reads.toList(), causes.toList())
         }
         if (actions.isEmpty()) return done()
         actions.forEachIndexed { i, action ->
@@ -127,6 +152,7 @@ class RoutineAskViewModel(app: Application, private val handle: SavedStateHandle
                 reads[i] = (read as? DeviceRead.Found)?.let {
                     RoutineReviewModel.read(RoutineActionRules.commands(it.device, it.members, mapper))
                 } ?: ReviewRead.UNREADABLE
+                causes[i] = UnreadCause.of(read)
                 if (--waiting == 0) done()
             }
         }

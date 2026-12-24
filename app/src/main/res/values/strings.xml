@@ -1645,6 +1645,8 @@
     <string name="routine_delete_no_trigger">The trigger of this routine no longer exists.</string>
     <string name="routine_reading_device">Reading the device…</string>
     <string name="routine_switch_unread">Not switched on: %1$s could not be read, so it cannot be told whether it is a lock or protected device. Try again when the server is reachable.</string>
+    <string name="routine_switch_no_server">Not switched on: the server of this routine is no longer set up. Open the routine to check.</string>
+    <string name="routine_switch_gone">Not switched on: %1$s no longer exists on the server. Open the routine to check.</string>
     <string name="routine_not_saved">The change could not be saved.</string>
     <string name="routine_no_list">The stored routines cannot be read. See the message at the top of the triggers screen first.</string>
     <string name="routine_no_password">Not possible: a routine cannot use a device password.</string>

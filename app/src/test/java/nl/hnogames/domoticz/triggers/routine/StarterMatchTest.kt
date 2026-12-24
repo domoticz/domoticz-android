@@ -54,6 +54,20 @@ class StarterMatchTest {
         assertEquals(listOf(StarterHit("r1", "Car", "My car")), hits(Observed.Bluetooth(null, "Car"), r))
     }
 
+    @Test fun anEmptyOrNullEventNeverMatches() {
+        // starters that hold nothing, which the reader refuses: matching must not rely on that alone
+        val blank = TriggerKind.values().mapIndexed { i, kind ->
+            routine("r$i", starter(kind, "", name = "", data = mapOf("region" to "", "name" to "", "phrase" to "")))
+        }
+        val events = TriggerKind.values().map { Observed.Source(it, "") } + listOf(
+            Observed.Bluetooth(null, null), Observed.Bluetooth("", ""), Observed.Beacon(null), Observed.Beacon(""),
+            Observed.Speech(""),
+        )
+        events.forEach {
+            assertEquals("$it", emptyList<StarterHit>(), StarterMatch.hits(blank, it, TriggerEvent.CONNECT, normalize))
+        }
+    }
+
     @Test fun aQrCodeThatIsKnownButOff() {
         val on = routine("on", starter(TriggerKind.QR, "a", event = TriggerEvent.FIRE))
         val starterOff = routine("off", starter(TriggerKind.QR, "b", enabled = false, event = TriggerEvent.FIRE))

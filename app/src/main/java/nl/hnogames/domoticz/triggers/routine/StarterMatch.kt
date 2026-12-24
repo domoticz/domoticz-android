@@ -135,13 +135,17 @@ internal object StarterMatch {
         }
 
         return when (observed) {
-            is Observed.Source -> starting { it.kind == observed.kind && it.source == observed.source }
+            is Observed.Source -> if (observed.source.isEmpty()) emptyList()
+                else starting { it.kind == observed.kind && it.source == observed.source }
             is Observed.Beacon -> starting { it.kind == TriggerKind.BEACON && region(it) != null && region(it) == observed.region }
             is Observed.Bluetooth -> {
                 // the address beats the name, also when the starter with the address is switched off
                 val all = routines.flatMap { it.triggers }.filter { it.kind == TriggerKind.BLUETOOTH }
                 val entries = all.map { bluetoothEntry(it) }
-                val hit = BluetoothMatch.find(entries, observed.address, observed.name) ?: return emptyList()
+                // an empty name is no name: it must not match a starter stored without one
+                val hit = BluetoothMatch.find(
+                    entries, observed.address?.ifEmpty { null }, observed.name?.ifEmpty { null },
+                ) ?: return emptyList()
                 val winner = all[entries.indexOfFirst { it === hit }]
                 starting { it.kind == TriggerKind.BLUETOOTH && sameDevice(it, winner) }
             }
