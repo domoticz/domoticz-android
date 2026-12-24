@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.run.MemberResult
 import nl.hnogames.domoticz.triggers.run.RunEnd
@@ -32,13 +33,18 @@ object VoiceRoomRun {
 
     /**
      * [alreadySo] is whether the fetched device reported the wanted state before the command (which is sent anyway);
-     * [found] is false when the server no longer has the device.
+     * [found] is false when the server no longer has the device. [blocked] is why a scene or group was not switched: one
+     * with a guarded member is left out, one whose members could not be read has failed.
      */
     @JvmStatic
-    fun memberResult(outcome: TriggerOutcome, decision: VoiceSendDecision?, alreadySo: Boolean, found: Boolean): MemberResult =
+    fun memberResult(
+        outcome: TriggerOutcome, decision: VoiceSendDecision?, alreadySo: Boolean, found: Boolean, blocked: SceneBlock? = null,
+    ): MemberResult =
         when (outcome) {
             TriggerOutcome.SENT -> if (alreadySo) MemberResult.AlreadyInState else MemberResult.Sent
-            TriggerOutcome.REFUSED -> MemberResult.Refused(if (decision === VoiceSendDecision.Changed) null else SKIPPED)
+            TriggerOutcome.REFUSED -> MemberResult.Refused(
+                if (decision === VoiceSendDecision.Changed || blocked == SceneBlock.UNREADABLE) null else SKIPPED
+            )
             TriggerOutcome.REJECTED, TriggerOutcome.WRONG_CODE, TriggerOutcome.NOTHING_TO_SEND -> MemberResult.Refused(null)
             TriggerOutcome.FAILED -> if (found) MemberResult.NoAnswer else MemberResult.Refused(null)
             TriggerOutcome.SERVER_MISSING -> MemberResult.MissingServer

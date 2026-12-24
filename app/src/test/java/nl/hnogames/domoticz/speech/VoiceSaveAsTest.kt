@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.triggers.TriggerDraft
 import nl.hnogames.domoticz.ui.triggers.TriggerKey
 import nl.hnogames.domoticz.ui.triggers.TriggerRow
@@ -16,8 +17,16 @@ class VoiceSaveAsTest {
     private val grammar = VoiceTemplates.grammar(
         "turn on {name}|turn {name} on", "turn off {name}|turn {name} off", "the", "On", "Off", en,
     )
-    private val saver = VoiceSaveAs("On", "Off", grammar, en, matcher::normalize)
     private val lamp = VoiceKey(VoiceTargetKind.DEVICE, 5)
+    private fun cand(idx: Int, name: String) =
+        VoiceCandidate(VoiceKey(VoiceTargetKind.DEVICE, idx), name, DeviceFamily.TOGGLE, null, null)
+    private val index = VoiceIndex(
+        VoiceCatalog(
+            null, listOf(cand(1, "Kitchen"), cand(3, "Bedroom"), cand(5, "Lamp")), 0L, rooms = listOf(VoiceRoom(1, "Attic")),
+        ),
+        en,
+    )
+    private val saver = VoiceSaveAs("On", "Off", grammar, en, matcher::normalize, index) { it.startsWith("is ") }
 
     private fun step(action: VoiceAction, key: VoiceKey = lamp) = VoiceStep(key, "Lamp", action)
 
@@ -69,6 +78,16 @@ class VoiceSaveAsTest {
         assertTrue(check("lamp off") is VoiceSaveCheck.Unusable)
         assertTrue(check("...") is VoiceSaveCheck.Unusable)
         assertTrue(check("a".repeat(201)) is VoiceSaveCheck.Unusable)
+    }
+
+    @Test fun aPhraseNeverTakesTheNameOfSomethingElse() {
+        for (typed in listOf("bedroom", "the kitchen", "attic")) assertTrue(typed, check(typed) is VoiceSaveCheck.Unusable)
+        assertTrue(check("lamp") is VoiceSaveCheck.Ok)
+        assertEquals("lamp", offer("bedroom on")!!.phrase)
+    }
+
+    @Test fun aQuestionWordInFrontIsRefused() {
+        assertTrue(check("is movie time") is VoiceSaveCheck.Unusable)
     }
 
     @Test fun theOfferSurvivesTheSavedState() {

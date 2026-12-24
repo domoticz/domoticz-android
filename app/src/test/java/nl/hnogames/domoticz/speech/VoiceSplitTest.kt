@@ -155,4 +155,46 @@ class VoiceSplitTest {
     @Test fun aRoutinePhraseWithAndIsNotTakenApart() {
         assertTrue(plan("kitchen off and hall off", claimed = setOf("kitchen off and hall off")) !is VoicePlan.Several)
     }
+
+    private val sets = candidates + listOf(
+        cand(20, "Downstairs group").copy(key = VoiceKey(VoiceTargetKind.GROUP, 20)),
+        cand(21, "Upstairs group").copy(key = VoiceKey(VoiceTargetKind.GROUP, 21)),
+        cand(22, "Movie scene").copy(key = VoiceKey(VoiceTargetKind.SCENE, 22)),
+    )
+
+    @Test fun aSetThatMayHoldAnotherPartIsRefused() {
+        for (heard in listOf(
+            "turn on downstairs group and turn off hall",
+            "turn off downstairs group and turn on upstairs group",
+            "turn on downstairs group and set study to 20",
+            "turn on movie scene and hall",
+        )) assertEquals(heard, VoiceSplitProblem.SCENE_OR_GROUP, problem(plan(heard, catalog = sets)))
+        assertEquals(2, sends(plan("turn on downstairs group and hall", catalog = sets)).size)
+    }
+
+    @Test fun savedPhrasesAreFoldedLikeTheParts() {
+        for (phrase in listOf("mom's lamp", "caf\u00e9 light")) {
+            val commands = listOf(saved(phrase, 2))
+            val got = plan("$phrase on and kitchen off", commands = commands)
+            assertTrue("$phrase $got", got is VoicePlan.Several)
+            assertEquals(listOf(2 to VoiceAction.On, 1 to VoiceAction.Off), sends(got))
+        }
+        // a routine's phrase that is also a device name never falls through to the built-in match
+        val named = candidates + cand(9, "Cafe light")
+        assertEquals(
+            VoiceSplitProblem.PHRASE,
+            problem(plan("turn on hall and caf\u00e9 light", claimed = setOf("caf\u00e9 light"), catalog = named)),
+        )
+    }
+
+    @Test fun aLockInAnyAlternativeRefusesAll() {
+        assertEquals(VoiceSplitProblem.LOCK, problem(plan("turn on kitchen and hall", "turn on kitchen and front door")))
+        assertEquals(VoiceSplitProblem.LOCK, problem(plan("turn on kitchen and front door", "turn on porch")))
+        assertEquals(VoiceSplitProblem.PROTECTED, problem(plan("turn on porch", "turn on kitchen and garage")))
+        assertTrue(plan("turn on black and white lamp", "turn on kitchen and front door") is VoicePlan.Run)
+    }
+
+    @Test fun aPartWithItsOwnOnOrOffWordDoesNotBorrowTheVerb() {
+        assertEquals(VoiceSplitProblem.UNCLEAR, problem(plan("turn on kitchen and off hall")))
+    }
 }

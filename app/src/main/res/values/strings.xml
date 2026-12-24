@@ -1514,6 +1514,7 @@
     <string name="speech_multi_phrase">say this phrase on its own, or add “on” or “off”</string>
     <string name="speech_multi_conflict">the same device is asked to do two things</string>
     <string name="speech_multi_number">the number is in doubt</string>
+    <string name="speech_multi_scene_group">a scene or group may hold the other devices, say it on its own</string>
     <string name="speech_multi_too_many_parts">Nothing was switched. Say at most %1$d commands at once</string>
     <string name="speech_multi_too_many">Nothing was switched. At most %1$d devices can be switched at once</string>
     <!-- Spoken questions. Translator: patterns separated by |, {name} is the device or room. A question only reads. -->
@@ -1571,6 +1572,8 @@
     <string name="speech_save_as_hint">Phrase</string>
     <string name="speech_save_as_explain">Saves a voice command for %1$s. Say your phrase followed by “%2$s” to do this again. The phrase alone toggles it.</string>
     <string name="speech_save_as_done">Saved. Say “%1$s %2$s”.</string>
+    <string name="speech_save_as_off">Voice command triggers are off: turn them on under Triggers.</string>
+    <string name="speech_save_as_unchecked">Nothing was saved. The device list could not be read.</string>
     <string name="speech_save_as_exists">“%1$s” is already a voice command. Nothing was saved.</string>
     <string name="speech_save_as_unusable">Nothing was saved. “%1$s” cannot be used: choose other words, without on or off.</string>
     <string name="speech_undone">Undone</string>

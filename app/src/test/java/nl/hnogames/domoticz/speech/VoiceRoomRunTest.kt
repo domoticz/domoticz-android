@@ -5,10 +5,12 @@ import nl.hnogames.domoticz.triggers.run.MemberReport
 import nl.hnogames.domoticz.triggers.run.MemberResult
 import nl.hnogames.domoticz.triggers.run.RunEnd
 import nl.hnogames.domoticz.triggers.run.RunReport
+import nl.hnogames.domoticz.triggers.SceneBlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class VoiceRoomRunTest {
     private fun member(outcome: TriggerOutcome, decision: VoiceSendDecision? = null, alreadySo: Boolean = false, found: Boolean = true) =
@@ -44,6 +46,23 @@ class VoiceRoomRunTest {
         assertEquals(MemberResult.Refused(null), member(TriggerOutcome.FAILED, found = false))
         assertEquals(MemberResult.NoAnswer, member(TriggerOutcome.FAILED))
         assertEquals(MemberResult.MissingServer, member(TriggerOutcome.SERVER_MISSING))
+    }
+
+    @Test
+    fun aMemberTheSceneGuardStopsIsNotSent() {
+        fun blocked(block: SceneBlock) = VoiceRoomRun.memberResult(TriggerOutcome.REFUSED, null, false, true, block)
+        assertEquals(MemberResult.Refused(null), blocked(SceneBlock.UNREADABLE))
+        for (block in SceneBlock.values().filter { it != SceneBlock.UNREADABLE })
+            assertEquals(member(TriggerOutcome.REFUSED), blocked(block))
+    }
+
+    /** Without the callback the executor does not check what a scene or group holds. */
+    @Test
+    fun everyPlannedRunAsksForTheMemberGuard() {
+        val source = File("src/main/java/nl/hnogames/domoticz/speech/SpeechViewModel.kt").readText()
+        val calls = source.split("TriggerExecutor.runPlanned(").drop(1)
+        assertTrue(calls.isNotEmpty())
+        calls.forEach { assertTrue(it.substringBefore("memberResult(").contains("onBlockedMember")) }
     }
 
     @Test

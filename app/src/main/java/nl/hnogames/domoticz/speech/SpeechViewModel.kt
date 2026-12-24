@@ -27,6 +27,8 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerServer
+import nl.hnogames.domoticz.triggers.TriggerSwitchRules
+import nl.hnogames.domoticz.ui.triggers.TriggerMasterPrefs
 import nl.hnogames.domoticz.triggers.run.RunListener
 import nl.hnogames.domoticz.triggers.run.RunReport
 import nl.hnogames.domoticz.triggers.run.MemberReport
@@ -141,12 +143,31 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     fun saveAs(raw: String) {
         val offer = VoiceSaveAs.decode(handle.remove<String>(SAVE_KEY)) ?: return
         val ctx = localized()
+        // the phrase is checked against the catalog; the entry is also stored when the sheet was closed meanwhile
+        withSaveRules(ctx, offer.serverId) { rules ->
+            if (rules == null) post(SpeechEvent.Saved(offer, ctx.getString(R.string.speech_save_as_unchecked), saved = false))
+            else save(raw, offer, rules, ctx)
+        }
+    }
+
+    private fun save(raw: String, offer: VoiceSaveOffer, rules: VoiceSaveAs, ctx: Context) {
         val repo = TriggerRepository.create(app)
         val claimed = runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrNull() ?: return
-        when (val result = saveAsRules(ctx).check(raw, offer, repo.rows(TriggerKind.SPEECH), claimed)) {
+        when (val result = rules.check(raw, offer, repo.rows(TriggerKind.SPEECH), claimed)) {
             is VoiceSaveCheck.Ok -> {
                 repo.add(TriggerKind.SPEECH, result.entry)
-                val note = ctx.getString(R.string.speech_save_as_done, result.entry.id, offer.word)
+                var note = ctx.getString(R.string.speech_save_as_done, result.entry.id, offer.word)
+                // the master switch, as the add flow of the hub turns it on
+                if (!TriggerMasterPrefs.isOn(app, TriggerKind.SPEECH)) {
+                    val verdict = TriggerSwitchRules.verdict(
+                        TriggerKind.SPEECH, EntitlementRepository.isPremium(), true,
+                        PermissionGate.isUsable(app, Feature.SPEECH), true,
+                    )
+                    if (verdict == TriggerSwitchRules.Verdict.ALLOW) {
+                        TriggerMasterPrefs.set(app, TriggerKind.SPEECH, true)
+                        repo.masterChanged(TriggerKind.SPEECH, true)
+                    } else note += " " + ctx.getString(R.string.speech_save_as_off)
+                }
                 post(SpeechEvent.Saved(offer, note, saved = true))
             }
             is VoiceSaveCheck.Exists ->
@@ -156,12 +177,26 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         }
     }
 
-    private fun saveAsRules(ctx: Context): VoiceSaveAs {
+    /** Gives [use] the rules with the catalog of [serverId] on the main thread, null when that catalog cannot be read. */
+    private fun withSaveRules(ctx: Context, serverId: String?, use: (VoiceSaveAs?) -> Unit) {
         val locale = UsefulBits.getDisplayLocale(app)
-        return VoiceSaveAs(
-            ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), grammar(ctx, locale), locale,
-            SpeechMatcher("", "", locale)::normalize,
-        )
+        val grammar = grammar(ctx, locale)
+        val questions = questions(ctx, locale)
+        VoiceCatalogLoader.get(app) { catalog ->
+            if (catalog == null || catalog.serverId != serverId) {
+                use(null)
+                return@get
+            }
+            VoiceWork.executor.execute {
+                val rules = runCatching {
+                    VoiceSaveAs(
+                        ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), grammar, locale,
+                        SpeechMatcher("", "", locale)::normalize, indexOf(catalog, locale),
+                    ) { questions.read(listOf(it)) != null }
+                }.getOrNull()
+                VoiceWork.main.post { use(rules) }
+            }
+        }
     }
 
     /** The context of the display locale, for texts the sheet shows that the model also puts in a state. */
@@ -461,6 +496,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 var decision: VoiceSendDecision? = null
                 var alreadySo = false
                 var found = true
+                var blocked: SceneBlock? = null
                 TriggerExecutor.runPlanned(
                     app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), timeoutMs,
                     { device ->
@@ -476,9 +512,11 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                         ).also { decision = it }.let(VoiceSend::stepOf)
                     },
                     onNoDevice = { found = false },
+                    // a step can be a scene or a group: its members are held to the same rules as for one command
+                    onBlockedMember = { blocked = it },
                 ) { outcome, _ ->
                     if (decision === VoiceSendDecision.Changed || !found) changed = true
-                    callback(VoiceRoomRun.memberResult(outcome, decision, alreadySo, found))
+                    callback(VoiceRoomRun.memberResult(outcome, decision, alreadySo, found, blocked))
                 }
             },
             VoiceRoomRun.LIMITS,
@@ -630,7 +668,11 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             } else post(event)
             // the hub's premium gate
             if (event == SpeechEvent.SendOk && !cleared && (!BuildConfig.NEW_VERSION || EntitlementRepository.isPremium())) {
-                saveAsRules(ctx).offer(heard, step, serverId, serverName)?.let { post(SpeechEvent.SaveOffer(it)) }
+                val g = gen
+                withSaveRules(ctx, serverId) { rules ->
+                    if (g == gen && !cleared)
+                        rules?.offer(heard, step, serverId, serverName)?.let { post(SpeechEvent.SaveOffer(it)) }
+                }
             }
             if (decision === VoiceSendDecision.Changed) VoiceCatalogLoader.invalidate()
             if (event == SpeechEvent.SendOk) _sent.value = true
@@ -718,7 +760,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val andWords = ctx.getString(R.string.speech_tpl_and)
         val matcher = SpeechMatcher(ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), locale)
         val saved = SharedPrefUtil(app).speechList.orEmpty()
-        val claimed = runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrNull()
+        // null when it cannot be told which phrases routines use
+        val claimed = runCatching {
+            RoutineStore.of(app).let { if (it.cannotTell()) null else it.usedSources(TriggerKind.SPEECH) }
+        }.getOrNull()
         val questions = questions(ctx, locale)
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared) return@get

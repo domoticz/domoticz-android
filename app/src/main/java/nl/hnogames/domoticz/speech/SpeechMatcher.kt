@@ -17,8 +17,9 @@ sealed class SpeechMatch {
 }
 
 class SpeechMatcher(onWord: String, offWord: String, private val locale: Locale) {
-    private val on = normalize(onWord)
-    private val off = normalize(offWord)
+    /** The on and off words as a phrase holds them. */
+    val on = normalize(onWord)
+    val off = normalize(offWord)
 
     fun normalize(text: String?): String =
         (text ?: "").lowercase(locale).trim()

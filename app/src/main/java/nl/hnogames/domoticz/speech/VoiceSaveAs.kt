@@ -31,6 +31,9 @@ class VoiceSaveAs(
     private val grammar: VoiceGrammar,
     private val locale: Locale,
     private val normalize: (String?) -> String,
+    /** The catalog of the server the command went to. */
+    private val index: VoiceIndex,
+    private val isQuestion: (String) -> Boolean,
 ) {
     /** Null unless [step] switches one device, scene or group on or off: a saved phrase can say nothing else exactly. */
     fun offer(heard: String, step: VoiceStep, serverId: String?, serverName: String?): VoiceSaveOffer? {
@@ -46,22 +49,39 @@ class VoiceSaveAs(
         if (word.isEmpty() || ' ' in word) return null
         val said = normalize(heard)
         val suggestion = listOf(if (said.endsWith(" $word")) said.removeSuffix(" $word") else said, normalize(step.name))
-            .firstOrNull { usable(it) }.orEmpty()
+            .firstOrNull { usable(it, step.key) }.orEmpty()
         return VoiceSaveOffer(suggestion, word, step.key, step.name, serverId, serverName)
     }
 
     /**
      * A saved phrase wins over the built-in commands and toggles when said alone, so it must not be one of those, nor end in
-     * an on or off word (which would then be read as part of the phrase).
+     * an on or off word (which would then be read as part of the phrase), nor take the place of another thing or a room,
+     * nor read as a question with its word behind it.
      */
-    private fun usable(phrase: String): Boolean =
+    private fun usable(phrase: String, key: VoiceKey): Boolean =
         phrase.isNotEmpty() && phrase.substringAfterLast(' ') !in setOf(normalize(onWord), normalize(offWord)) &&
-            grammar.parse(VoiceText.fold(phrase, locale)).isEmpty()
+            grammar.parse(VoiceText.fold(phrase, locale)).isEmpty() &&
+            listOf(onWord, offWord).none { isQuestion("$phrase ${normalize(it)}") } && !takesOver(phrase, key)
+
+    /** True when "[phrase]", alone or with its word, names something else than [key] today. */
+    private fun takesOver(phrase: String, key: VoiceKey): Boolean {
+        val words = VoiceText.fold(phrase, locale)
+        if (index.catalog.rooms.any { VoiceText.fold(it.name, locale) == words }) return true
+        if (index.catalog.candidates.any { it.key != key && words in VoiceText.aliases(it.name, locale) }) return true
+        return listOf(onWord, offWord).any { word ->
+            when (val plan = VoiceInterpreter.interpret(listOf("$phrase ${normalize(word)}"), grammar, index)) {
+                is VoicePlan.Run -> plan.steps.any { it.key != key }
+                is VoicePlan.Ask -> plan.rooms.isNotEmpty() || plan.choices.any { it.key != key }
+                is VoicePlan.None -> false
+                else -> true
+            }
+        }
+    }
 
     /** [raw] is what the user confirmed; [claimed] are the phrases routines use. */
     fun check(raw: String, offer: VoiceSaveOffer, rows: List<TriggerRow>, claimed: Set<String>): VoiceSaveCheck {
         val phrase = TriggerAddVoice.phrase(raw, normalize) ?: return VoiceSaveCheck.Unusable(raw)
-        if (TriggerAddVoice.tooLong(raw) || !usable(phrase)) return VoiceSaveCheck.Unusable(phrase)
+        if (TriggerAddVoice.tooLong(raw) || !usable(phrase, offer.key)) return VoiceSaveCheck.Unusable(phrase)
         val routine = claimed.map(normalize).toSet()
         for (said in listOf(phrase, "$phrase ${normalize(onWord)}", "$phrase ${normalize(offWord)}"))
             if (said in routine || TriggerAddVoice.nameTaken(rows, said, null, normalize)) return VoiceSaveCheck.Exists(said)

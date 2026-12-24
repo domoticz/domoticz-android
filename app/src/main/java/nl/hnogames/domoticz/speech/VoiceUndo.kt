@@ -40,6 +40,19 @@ object VoiceUndoPlan {
     fun window(recommendedMs: Long): Long = recommendedMs.coerceIn(WINDOW_MS, MAX_WINDOW_MS)
 
     /**
+     * How long the sheet stays after a command was sent. [undoLeft] is what is left of the undo window, null without one;
+     * [offering] is while the offer to save a phrase, or what became of it, is shown: that is never closed with the undo.
+     */
+    @JvmStatic
+    fun closeIn(undoLeft: Long?, undoWasOffered: Boolean, offering: Boolean, plain: Long): Long = when {
+        // time to take up the offer, or to read what became of it
+        offering -> maxOf(undoLeft ?: 0L, WINDOW_MS)
+        undoLeft != null -> maxOf(undoLeft, 0L)
+        undoWasOffered -> 0L
+        else -> plain
+    }
+
+    /**
      * The undo of [action] on [device] (as it is before the command), or null when there is nothing to put back: a scene, a push
      * button, a blind that is not a percent one, a selector, a mixed group, a thing that is already as it will be.
      */

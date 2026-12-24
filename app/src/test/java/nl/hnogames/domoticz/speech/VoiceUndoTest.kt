@@ -264,6 +264,14 @@ class VoiceUndoTest {
         assertEquals(10_000L, VoiceUndoPlan.window(-5))
     }
 
+    @Test fun theSaveOfferKeepsTheSheetOpenAfterUndo() {
+        assertEquals(VoiceUndoPlan.WINDOW_MS, VoiceUndoPlan.closeIn(0L, true, true, 100L))
+        assertEquals(VoiceUndoPlan.WINDOW_MS, VoiceUndoPlan.closeIn(null, true, true, 100L))
+        assertEquals(0L, VoiceUndoPlan.closeIn(null, true, false, 100L))
+        assertEquals(0L, VoiceUndoPlan.closeIn(-5L, true, false, 100L))
+        assertEquals(100L, VoiceUndoPlan.closeIn(null, false, false, 100L))
+    }
+
     @Test fun sameComparesLevelsByOnAndRawWhenOn() {
         assertTrue(VoiceUndoPlan.same(VoiceState.Level(false, 10), VoiceState.Level(false, 90)))
         assertTrue(!VoiceUndoPlan.same(VoiceState.Level(true, 10), VoiceState.Level(true, 90)))

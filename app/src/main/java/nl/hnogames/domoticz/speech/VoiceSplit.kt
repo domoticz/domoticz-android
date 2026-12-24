@@ -9,7 +9,9 @@ data class VoiceMultiStep(val step: VoiceStep, val roomIdx: Int? = null, val sco
 data class VoicePartLine(val name: String, val action: VoiceAction, val room: Boolean = false, val count: Int = 0)
 
 /** Why a sentence with several commands is not run at all. */
-enum class VoiceSplitProblem { UNCLEAR, QUESTION, EVERYTHING, PHRASE, LOCK, PROTECTED, CONFLICT, TOO_MANY_PARTS, TOO_MANY, NUMBER }
+enum class VoiceSplitProblem {
+    UNCLEAR, QUESTION, EVERYTHING, PHRASE, LOCK, PROTECTED, CONFLICT, SCENE_OR_GROUP, TOO_MANY_PARTS, TOO_MANY, NUMBER
+}
 
 /**
  * Pure: reads a sentence as several commands joined by an "and" word. Either every part is a clear, allowed command or
@@ -24,23 +26,32 @@ class VoiceSplit(
     andWords: String,
     private val matcher: SpeechMatcher,
     private val commands: List<SpeechInfo>,
-    /** The phrases routines use; null when they could not be read, and then no saved phrase can be a part. */
-    claimed: Set<String>?,
+    /** The phrases routines use; null when that cannot be told, and then no saved phrase can be a part. */
+    private val claimed: Set<String>?,
     private val isQuestion: (String) -> Boolean,
 ) {
     private val ands = andWords.split('|').map { VoiceText.fold(it, index.locale) }.filter { it.isNotEmpty() }.toSet()
-    private val claimed = claimed?.map(matcher::normalize)?.toSet()
+    private val claimedFolded = claimed.orEmpty().map(::fold).toSet()
+    private val onWord = fold(matcher.on)
+    private val offWord = fold(matcher.off)
+    private val targetNames by lazy {
+        (index.catalog.candidates.flatMap { VoiceText.aliases(it.name, index.locale) } + index.catalog.rooms.map { fold(it.name) })
+            .map(::bare).toSet()
+    }
 
     /**
-     * [whole] is what the sentence reads as in one piece. It stays when it switches something, or names something with an
-     * "and" in its name; else the parts are read, from the first alternative.
+     * [whole] is what the sentence reads as in one piece. A lock or a protected thing in a part of any alternative refuses
+     * everything. Else [whole] stays when it switches something, or names something with an "and" in its name; else the
+     * parts are read, from the first alternative. A first alternative that is exactly a name or a saved phrase with an
+     * "and" in it is never taken apart.
      */
     fun plan(alternatives: List<String>, whole: VoicePlan): VoicePlan {
-        if (whole is VoicePlan.Run || whole is VoicePlan.Room || names(whole).any(::hasAnd)) return whole
         val heard = alternatives.firstOrNull { it.isNotBlank() }?.trim() ?: return whole
-        // a routine's phrase with an "and" in it is not taken apart
-        if (heard.length > MAX_CHARS || matcher.normalize(heard) in claimed.orEmpty()) return whole
-        val parts = split(VoiceText.fold(heard, index.locale))
+        if (exactWithAnd(heard)) return whole
+        forbidden(alternatives)?.let { return it }
+        if (whole is VoicePlan.Run || whole is VoicePlan.Room || names(whole).any(::hasAnd)) return whole
+        if (heard.length > MAX_CHARS) return whole
+        val parts = split(fold(heard))
         if (parts.size < 2) return whole
         // only a sentence that starts as a command is taken apart
         val first = parts.first()
@@ -64,6 +75,7 @@ class VoiceSplit(
             lines.add(read.line)
             skipped += read.skipped
         }
+        if (mayOverlap(steps.values.map { it.step })) return VoicePlan.NotAll(heard, VoiceSplitProblem.SCENE_OR_GROUP)
         if (steps.size > VoiceRooms.MAX_STEPS) return VoicePlan.NotAll(heard, VoiceSplitProblem.TOO_MANY)
         if (steps.values.any { it.step.action is VoiceAction.Value } && numberInDoubt(alternatives))
             return VoicePlan.NotAll(heard, VoiceSplitProblem.NUMBER)
@@ -86,6 +98,58 @@ class VoiceSplit(
         return parts.filter { it.isNotEmpty() }.map { it.joinToString(" ") }
     }
 
+    /**
+     * The members of a scene or group are not read here, so it may hold any other thing said: a scene goes with nothing
+     * else, a group with nothing that asks for something else than it does.
+     */
+    private fun mayOverlap(steps: List<VoiceStep>): Boolean = steps.size > 1 && steps.any { s ->
+        s.key.kind == VoiceTargetKind.SCENE || s.key.kind == VoiceTargetKind.GROUP &&
+            steps.any { it !== s && (it.action != s.action || it.action is VoiceAction.Value) }
+    }
+
+    /** The first part of any alternative that names a lock or a protected thing. */
+    private fun forbidden(alternatives: List<String>): VoicePlan.NotAll? {
+        for (raw in alternatives) {
+            val text = raw.trim()
+            if (text.isEmpty() || text.length > MAX_CHARS || exactWithAnd(text)) continue
+            val parts = split(fold(text))
+            if (parts.size < 2) continue
+            var verb: VoiceParse? = null
+            for (part in parts) {
+                val read = read(part, verb)
+                if (read is Part.Yes) {
+                    verb = read.verb
+                    continue
+                }
+                val problem = (read as Part.No).problem.takeIf { it == VoiceSplitProblem.LOCK || it == VoiceSplitProblem.PROTECTED }
+                    ?: refusedName(part)
+                if (problem != null) return VoicePlan.NotAll(part, problem)
+            }
+        }
+        return null
+    }
+
+    /** For a part that cannot be run anyway: whether what it names is refused. */
+    private fun refusedName(part: String): VoiceSplitProblem? {
+        saved(part)?.infos?.forEach { info -> target(info)?.refused?.let { return refusal(it) } }
+        val text = if (grammar.parse(part).isEmpty()) "$part $onWord" else part
+        return (VoiceInterpreter.interpret(listOf(text), grammar, index) as? VoicePlan.Refused)?.let { refusal(it.reason) }
+    }
+
+    /** The whole of [text] is the name of a thing or a saved phrase, and that has an "and" word in it. */
+    private fun exactWithAnd(text: String): Boolean {
+        val folded = fold(text)
+        if (VoiceText.tokens(folded).none { it in ands }) return false
+        val saved = saved(folded)
+        if (saved != null && VoiceText.tokens(saved.text).any { it in ands }) return true
+        val said = grammar.parse(folded).map { it.nameTokens.joinToString(" ") } + bare(folded)
+        return said.any { name -> name in targetNames && VoiceText.tokens(name).any { it in ands } }
+    }
+
+    private fun fold(text: String?) = VoiceText.fold(text, index.locale)
+
+    private fun bare(folded: String) = VoiceText.tokens(folded).filter { it !in grammar.fillers }.joinToString(" ")
+
     private sealed class Part {
         class Yes(val steps: List<VoiceMultiStep>, val line: VoicePartLine, val verb: VoiceParse?, val skipped: Int = 0) : Part()
         class No(val problem: VoiceSplitProblem) : Part()
@@ -93,14 +157,16 @@ class VoiceSplit(
 
     private fun read(part: String, verb: VoiceParse?): Part {
         if (isQuestion(part)) return Part.No(VoiceSplitProblem.QUESTION)
-        saved(part)?.let { return phrase(it) }
+        saved(part)?.let { return phrase(it, part) }
         var text = part
         if (grammar.parse(part).isEmpty()) {
+            // a part with its own on or off word does not take the verb of another
+            if (VoiceText.tokens(part).any { it == onWord || it == offWord }) return Part.No(VoiceSplitProblem.UNCLEAR)
             // the verb of the part before, when it stands in front of the name
             val pattern = verb?.pattern?.takeIf { it.endsWith("{name}") } ?: return Part.No(VoiceSplitProblem.UNCLEAR)
             text = pattern.replace("{name}", part)
         }
-        val own = grammar.parse(VoiceText.fold(text, index.locale)).firstOrNull()?.takeIf { it.value == null }
+        val own = grammar.parse(fold(text)).firstOrNull()?.takeIf { it.value == null }
         return when (val plan = VoiceInterpreter.interpret(listOf(text), grammar, index)) {
             is VoicePlan.Run -> {
                 val step = plan.steps.singleOrNull() ?: return Part.No(VoiceSplitProblem.UNCLEAR)
@@ -130,30 +196,47 @@ class VoiceSplit(
         else -> Part.No(VoiceSplitProblem.UNCLEAR)
     }
 
-    /** What a part that is a saved phrase or a routine's comes to; null when it is neither. */
-    private fun saved(part: String): SpeechMatch? {
-        val match = matcher.match(listOf(part), commands)
-        if (match !is SpeechMatch.NotFound) return match
-        val said = matcher.normalize(part)
-        val held = claimed.orEmpty()
-        return if (said in held || said.substringBeforeLast(' ') in held) SpeechMatch.Disabled(SpeechInfo(), said) else null
+    /** A saved phrase or a routine's ([infos] empty) that was said as [text], with the [action] that followed it. */
+    private class Saved(val text: String, val action: SpeechAction, val infos: List<SpeechInfo>)
+
+    /**
+     * What a part that is a saved phrase or a routine's comes to; null when it is neither. Both sides are folded, so that
+     * accents and punctuation cannot hide a phrase.
+     */
+    private fun saved(part: String): Saved? {
+        val said = ArrayList<Pair<String, SpeechAction>>()
+        said.add(part to SpeechAction.TOGGLE)
+        val word = part.substringAfterLast(' ')
+        val action = if (word == onWord) SpeechAction.ON else if (word == offWord) SpeechAction.OFF else null
+        if (action != null && ' ' in part) said.add(part.substringBeforeLast(' ') to action)
+        for ((text, act) in said) {
+            val hits = commands.filter { text == fold(it.id) || text == fold(it.name) }
+            if (hits.isNotEmpty()) return Saved(text, act, hits)
+        }
+        return said.firstOrNull { it.first in claimedFolded }?.let { Saved(it.first, it.second, emptyList()) }
     }
 
-    private fun phrase(match: SpeechMatch): Part {
+    private fun target(info: SpeechInfo): VoiceCandidate? = index.catalog.candidates.firstOrNull {
+        it.key.idx == info.switchIdx &&
+            (it.key.kind == VoiceTargetKind.SCENE || it.key.kind == VoiceTargetKind.GROUP) == info.isSceneOrGroup &&
+            it.key.kind != VoiceTargetKind.ROOM
+    }
+
+    private fun phrase(saved: Saved, part: String): Part {
         val no = Part.No(VoiceSplitProblem.PHRASE)
-        if (match !is SpeechMatch.Matched || match.action == SpeechAction.TOGGLE) return no
-        val info = match.info
+        if (saved.action == SpeechAction.TOGGLE) return no
         val held = claimed ?: return no
-        if (matcher.normalize(info.id) in held || match.heard in held) return no
+        if (part in claimedFolded || saved.text in claimedFolded) return no
+        val enabled = saved.infos.filter { it.isEnabled }
+        // two phrases that fold to the same words for different things cannot be told apart
+        if (enabled.distinctBy { it.switchIdx to it.isSceneOrGroup }.size != 1) return no
+        if (saved.infos.any { SpeechClaimKey.of(it.id, matcher::normalize) { held } in held }) return no
+        val info = enabled.first()
         if (!info.value.isNullOrEmpty() || !info.switchPassword.isNullOrEmpty()) return no
         if (info.serverId != null && info.serverId != index.catalog.serverId) return no
-        val target = index.catalog.candidates.firstOrNull {
-            it.key.idx == info.switchIdx &&
-                (it.key.kind == VoiceTargetKind.SCENE || it.key.kind == VoiceTargetKind.GROUP) == info.isSceneOrGroup &&
-                it.key.kind != VoiceTargetKind.ROOM
-        } ?: return no
+        val target = target(info) ?: return no
         target.refused?.let { return Part.No(refusal(it)) }
-        val on = match.action == SpeechAction.ON
+        val on = saved.action == SpeechAction.ON
         if (!VoicePolicy.controllable(if (on) VoiceIntent.ON else VoiceIntent.OFF, target.family)) return no
         val action = if (on) VoiceAction.On else VoiceAction.Off
         return Part.Yes(listOf(VoiceMultiStep(VoiceStep(target.key, target.name, action))), VoicePartLine(target.name, action), null)
