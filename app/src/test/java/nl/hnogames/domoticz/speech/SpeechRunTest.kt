@@ -8,7 +8,6 @@ import nl.hnogames.domoticz.triggers.routine.FakeRoutinePrefs
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
-import nl.hnogames.domoticz.ui.triggers.TriggerAccess
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Locale
@@ -24,14 +23,12 @@ class SpeechRunTest {
     /** As the sheet sends a stored phrase, under [locale]: what happened. */
     private fun say(stored: String, locale: Locale = Locale.ENGLISH): List<String> {
         val info = SpeechInfo().apply { id = stored }
-        val key = TriggerAccess.speech(SpeechMatcher("", "", locale)::normalize) {
-            store.usedSources(TriggerKind.SPEECH)
-        }.runId(info)
         val did = ArrayList<String>()
         SpeechRun.send(
-            dispatch = { DispatchDecision.of(store, TriggerKind.SPEECH, key, TriggerEvent.FIRE) },
+            info, SpeechMatcher("", "", locale)::normalize, { store.usedSources(TriggerKind.SPEECH) },
+            dispatch = { key -> DispatchDecision.of(store, TriggerKind.SPEECH, key, TriggerEvent.FIRE) },
             ownMayFire = { it.ownMayFire },
-            follow = { did.add("follow " + it.routineIds) },
+            follow = { routines, _ -> did.add("follow " + routines.routineIds) },
             own = { did.add("own") },
         )
         return did

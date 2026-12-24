@@ -1479,7 +1479,9 @@
     <string name="speech_room_chip_lights">Lights in %1$s</string>
     <string name="speech_room_chip_all">Everything in %1$s</string>
     <string name="speech_room_chip_count">%1$s: %2$d</string>
-    <string name="speech_room_chip_skipped">%1$s, %2$d protected skipped</string>
+    <string name="speech_room_chip_skipped">%1$s, %2$d skipped</string>
+    <string name="speech_room_checking">Checking the room…</string>
+    <string name="speech_room_changed">The room changed. Check and choose again</string>
     <string name="speech_room_sending_lights">Switching the lights in %1$s</string>
     <string name="speech_room_sending_all">Switching everything in %1$s</string>
     <string name="speech_room_progress">%1$d of %2$d</string>

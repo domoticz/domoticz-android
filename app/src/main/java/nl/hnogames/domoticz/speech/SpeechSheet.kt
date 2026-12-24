@@ -194,7 +194,13 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Failed -> getString(R.string.speech_send_failed)
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
                 is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
-                is SpeechUiState.Asking -> getString(R.string.speech_tpl_choose)
+                is SpeechUiState.Asking -> getString(
+                    when {
+                        state.checking -> R.string.speech_room_checking
+                        state.changed -> R.string.speech_room_changed
+                        else -> R.string.speech_tpl_choose
+                    }
+                )
                 is SpeechUiState.SendingMany -> getString(
                     if (state.scope == VoiceRoomScope.LIGHTS) R.string.speech_room_sending_lights else R.string.speech_room_sending_all,
                     state.name,
@@ -258,20 +264,21 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.SentMany -> { name = state.name; action = state.action; value = null }
                 else -> { name = null; action = null; value = null }
             }
+            val checking = (state as? SpeechUiState.Asking)?.checking == true
             val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected || issue != null
-            resultRow.visibility = if (name != null || refused || routine != null) View.VISIBLE else View.GONE
+            resultRow.visibility = if (name != null || refused || routine != null || checking) View.VISIBLE else View.GONE
             // a screen reader says the result in one phrase ("Kitchen light set to 40 %")
             resultRow.contentDescription = if (state is SpeechUiState.Sent && name != null && value != null)
                 getString(R.string.speech_value_set_description, name, value) else null
             if (name != null) {
                 resultName.text = name
                 resultAction.text = value ?: action?.let { actionLabel(it) }.orEmpty()
-            } else if (refused || routine != null) {
+            } else if (refused || routine != null || checking) {
                 // the text is in the lines above; the row only carries the icon
                 resultName.text = ""
                 resultAction.text = ""
             }
-            progress.visibility = if (sending || routine?.tone == RoutineTone.BUSY) View.VISIBLE else View.GONE
+            progress.visibility = if (sending || checking || routine?.tone == RoutineTone.BUSY) View.VISIBLE else View.GONE
             when (state) {
                 is SpeechUiState.Sent, is SpeechUiState.Undone -> {
                     icon.setImageResource(R.drawable.check_24px)
@@ -365,7 +372,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 labels.forEachIndexed { i, label ->
                     suggestions.addView(Chip(requireContext()).apply {
                         text = state.choices[i].scope?.let { roomChipText(label, it, state.choices[i]) } ?: label
-                        isEnabled = !sending
+                        isEnabled = !sending && !state.checking
                         setOnClickListener { model.choose(i) }
                     })
                 }

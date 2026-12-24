@@ -26,13 +26,36 @@ class SpeechRoomStateTest {
 
     @Test
     fun aRoomThatIsAskedShowsItsCounts() {
-        val state = template(asked, listOf(ready)) as SpeechUiState.Asking
-        assertEquals(listOf(VoiceChoice(VoiceKey(VoiceTargetKind.ROOM, 2), "Kitchen", VoiceRoomScope.ALL, 1, 1)), state.choices)
-        assertEquals(running, reduce(state, SpeechEvent.RoomChosen("Kitchen", ready, false)))
+        val all = ready.copy(scope = VoiceRoomScope.ALL)
+        val state = template(asked, listOf(all)) as SpeechUiState.Asking
+        assertEquals(listOf(VoiceChoice(VoiceKey(VoiceTargetKind.ROOM, 2), "Kitchen", VoiceRoomScope.ALL, 1, 1, listOf(1))), state.choices)
+        assertEquals(running.copy(scope = VoiceRoomScope.ALL), reduce(state, SpeechEvent.RoomChosen("Kitchen", all, false)))
         assertEquals(
             SpeechUiState.RoomIssue("Kitchen", RoomProblem.UNCHECKED),
             reduce(state, SpeechEvent.RoomChosen("Kitchen", null, false)),
         )
+    }
+
+    @Test
+    fun aRoomWithOtherMembersThanOfferedIsAskedAgain() {
+        val all = ready.copy(scope = VoiceRoomScope.ALL)
+        val state = reduce(template(asked, listOf(all)), SpeechEvent.RoomChecking) as SpeechUiState.Asking
+        assertTrue(state.checking)
+        val other = all.copy(steps = listOf(step.copy(key = VoiceKey(VoiceTargetKind.DEVICE, 9))))
+        val more = all.copy(steps = listOf(step, step.copy(key = VoiceKey(VoiceTargetKind.DEVICE, 9))))
+        for (now in listOf(other, more)) {
+            val again = reduce(state, SpeechEvent.RoomChosen("Kitchen", now, false)) as SpeechUiState.Asking
+            assertEquals(false, again.checking)
+            assertTrue(again.changed)
+            assertEquals(now.steps.map { it.key.idx }, again.choices.single().members)
+            assertTrue(reduce(again, SpeechEvent.RoomChosen("Kitchen", now, false)) is SpeechUiState.SendingMany)
+        }
+    }
+
+    @Test
+    fun aDroppedWaitForTheRoomIsNoLongerBusy() {
+        val state = reduce(template(asked, listOf(ready)), SpeechEvent.RoomChecking)
+        assertEquals(false, (reduce(state, SpeechEvent.Cancel) as SpeechUiState.Asking).checking)
     }
 
     @Test

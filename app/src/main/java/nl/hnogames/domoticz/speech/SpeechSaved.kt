@@ -34,7 +34,10 @@ object SpeechSaved {
                 for (c in state.choices.take(MAX_CHOICES))
                     arr.put(
                         JSONObject().put("k", c.key.kind.name).put("i", c.key.idx).put("n", c.name.take(MAX_NAME)).apply {
-                            c.scope?.let { put("scope", it.name).put("count", c.count).put("skipped", c.skipped) }
+                            c.scope?.let {
+                                put("scope", it.name).put("count", c.count).put("skipped", c.skipped)
+                                put("members", JSONArray(c.members.take(VoiceRooms.MAX_STEPS)))
+                            }
                         }
                     )
                 put("choices", arr)
@@ -88,8 +91,12 @@ object SpeechSaved {
             val scope = if (kind != VoiceTargetKind.ROOM) null
             // a room without its scope could be switched wider than it was offered: dropped
             else enumValues<VoiceRoomScope>().firstOrNull { it.name == c.optString("scope") } ?: continue
+            val members = c.optJSONArray("members")
             choices.add(
-                VoiceChoice(VoiceKey(kind, c.getInt("i")), c.getString("n").take(MAX_NAME), scope, c.optInt("count"), c.optInt("skipped"))
+                VoiceChoice(
+                    VoiceKey(kind, c.getInt("i")), c.getString("n").take(MAX_NAME), scope, c.optInt("count"), c.optInt("skipped"),
+                    List(minOf(members?.length() ?: 0, VoiceRooms.MAX_STEPS)) { members!!.getInt(it) },
+                )
             )
         }
         if (choices.isEmpty()) return SpeechUiState.Idle

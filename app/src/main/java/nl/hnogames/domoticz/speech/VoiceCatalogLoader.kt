@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.speech
 
 import android.content.Context
+import android.os.SystemClock
 import nl.hnogames.domoticz.ui.device.DeviceCategory
 import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
@@ -21,7 +22,8 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil
  * keeps a view model or a screen alive: [Wait.cancel] drops the callback.
  */
 object VoiceCatalogLoader {
-    internal class Waiter(val serverId: String, val onReady: (VoiceCatalog?) -> Unit) {
+    /** [deadline] (elapsed realtime) is when [onReady] is called at the latest; null when nobody uses what it gets. */
+    internal class Waiter(val serverId: String, val deadline: Long?, val onReady: (VoiceCatalog?) -> Unit) {
         var timeout: Runnable? = null
     }
 
@@ -36,6 +38,9 @@ object VoiceCatalogLoader {
         }
     }
 
+    /** How long a [get] waits for a fresh catalog. */
+    const val MAX_WAIT_MS = 3_000L
+
     private var memory: VoiceCatalog? = null
     private val state = VoiceLoadState()
     private val waiters = mutableListOf<Waiter>()
@@ -44,7 +49,10 @@ object VoiceCatalogLoader {
      * Calls [onReady] once, on the main thread: with a fresh catalog at once, else with the fresh one when it arrives, else
      * after [maxWaitMs] with the stale one of this server or null.
      */
-    fun get(context: Context, maxWaitMs: Long = 3_000, onReady: (VoiceCatalog?) -> Unit): Wait {
+    fun get(context: Context, maxWaitMs: Long = MAX_WAIT_MS, onReady: (VoiceCatalog?) -> Unit): Wait =
+        get(context, maxWaitMs, true, onReady)
+
+    private fun get(context: Context, maxWaitMs: Long, used: Boolean, onReady: (VoiceCatalog?) -> Unit): Wait {
         val wait = Wait()
         val app = context.applicationContext
         val active = ServerUtil(app).activeServer
@@ -58,7 +66,7 @@ object VoiceCatalogLoader {
             onReady(memory)
             return wait
         }
-        val waiter = Waiter(id, onReady)
+        val waiter = Waiter(id, (SystemClock.elapsedRealtime() + maxWaitMs).takeIf { used }, onReady)
         val timeout = Runnable { deliver(waiter, staleFor(id)) }
         waiter.timeout = timeout
         wait.waiter = waiter
@@ -72,7 +80,7 @@ object VoiceCatalogLoader {
     }
 
     fun prefetch(context: Context) {
-        get(context) { }
+        get(context, MAX_WAIT_MS, false) { }
     }
 
     fun invalidate() {
@@ -169,7 +177,14 @@ object VoiceCatalogLoader {
             }
         }
 
-        val roomsWait = VoiceRoomsWait<List<PlanInfo>>({ delay, task -> VoiceWork.main.postDelayed(task, delay) }, ::build)
+        val roomsWait = VoiceRoomsWait<List<PlanInfo>>(
+            { delay, task -> VoiceWork.main.postDelayed(task, delay) },
+            {
+                val earliest = waiters.filter { it.serverId == id }.mapNotNull { it.deadline }.minOrNull()
+                VoiceRoomsWait.grace(earliest, SystemClock.elapsedRealtime())
+            },
+            ::build,
+        )
 
         fun joined() {
             if (!failed && devicesDone && scenesDone) roomsWait.othersReady()
@@ -215,15 +230,18 @@ object VoiceCatalogLoader {
                     joined()
                 }
             })
-            domoticz.getPlans(object : PlansReceiver {
-                override fun OnReceivePlans(received: ArrayList<PlanInfo>?) {
-                    roomsWait.answer(received)
-                }
+            // the rooms alone never fail the catalog
+            roomsWait.request {
+                domoticz.getPlans(object : PlansReceiver {
+                    override fun OnReceivePlans(received: ArrayList<PlanInfo>?) {
+                        roomsWait.answer(received)
+                    }
 
-                override fun onError(error: Exception?) {
-                    roomsWait.answer(null)
-                }
-            })
+                    override fun onError(error: Exception?) {
+                        roomsWait.answer(null)
+                    }
+                })
+            }
         } catch (e: Exception) {
             failed = true
             failed(gen, id)

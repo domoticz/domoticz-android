@@ -42,7 +42,6 @@ import nl.hnogames.domoticz.ui.device.DeviceCategory
 import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
-import nl.hnogames.domoticz.ui.triggers.TriggerAccess
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -251,6 +250,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             return
         }
         val asking = current as? SpeechUiState.Asking ?: return
+        if (asking.checking) return
         val choice = asking.choices.getOrNull(index) ?: return
         val value = asking.value
         val action: VoiceAction = when (asking.intent) {
@@ -373,11 +373,12 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /**
      * A chosen room is planned again from the catalog as it is now (also after a killed process), and only switched when
-     * it still is that room of that server. A second tap starts the wait again, so it cannot send twice.
+     * it still is that room of that server with the members that were offered. Nothing else is chosen while it is read.
      */
     private fun chooseRoom(asking: SpeechUiState.Asking, choice: VoiceChoice, scope: VoiceRoomScope, on: Boolean) {
         val g = gen
         val locale = UsefulBits.getDisplayLocale(app)
+        post(SpeechEvent.RoomChecking)
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared || current !is SpeechUiState.Asking) return@get
             val room = catalog?.takeIf { it.serverId == asking.serverId }?.rooms?.firstOrNull {
@@ -451,21 +452,19 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
         val time = System.currentTimeMillis()
-        // the key routines, claims and the run log know the phrase by, not the text as it was stored
         val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
-        val key = TriggerAccess.speech(normalize) {
-            // the dispatch reads the store again and fails closed when it cannot be read
-            runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrDefault(emptySet())
-        }.runId(info)
         // what waits in each queue, read before this phrase joins it
         val runLog = RoutineRunLog.of(app)
         val queued = (runCatching { RoutineStore.of(app).list() }.getOrNull() as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>().associate { it.routine.id to runLog.queued(it.routine.id) }
         SpeechRun.send(
-            dispatch = { RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, key, TriggerEvent.FIRE, time, action) },
+            info, normalize,
+            // the dispatch reads the store again and fails closed when it cannot be read
+            claimed = { runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrDefault(emptySet()) },
+            dispatch = { key -> RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, key, TriggerEvent.FIRE, time, action) },
             ownMayFire = { it.ownMayFire },
-            follow = { followRoutines(key.orEmpty(), it.routineIds, it.unknown, time, action, queued) },
-            own = { sendOwn(info, action, key) },
+            follow = { routines, key -> followRoutines(key.orEmpty(), routines.routineIds, routines.unknown, time, action, queued) },
+            own = { key -> sendOwn(info, action, key) },
         )
     }
 

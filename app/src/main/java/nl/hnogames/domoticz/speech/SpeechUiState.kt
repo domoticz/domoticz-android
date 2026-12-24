@@ -33,6 +33,10 @@ sealed interface SpeechUiState {
         val serverName: String?,
         /** The value that was heard for a level or setpoint command; null for on and off. */
         val value: VoiceValue? = null,
+        /** The chosen room is being read again. */
+        val checking: Boolean = false,
+        /** The chosen room has other members than were offered, so it is asked about once more. */
+        val changed: Boolean = false,
     ) : SpeechUiState
 
     /** A room is being switched, one device after another; [done] of [total] were tried. */
@@ -131,6 +135,9 @@ sealed interface SpeechEvent {
         val roomPlans: List<VoiceRoomPlan> = emptyList(),
     ) : SpeechEvent
 
+    /** A room was chosen from what was asked and is being read again. */
+    object RoomChecking : SpeechEvent
+
     /** The room chosen from what was asked, planned again from the catalog; [plan] is null when it could not be. */
     data class RoomChosen(val name: String, val plan: VoiceRoomPlan?, val on: Boolean) : SpeechEvent
 
@@ -176,7 +183,14 @@ object SpeechReducer {
         return when (event) {
             SpeechEvent.Start -> SpeechUiState.Listening
             SpeechEvent.EndOfSpeech -> if (state is SpeechUiState.Listening) SpeechUiState.Processing else state
-            SpeechEvent.Cancel -> if (state.recognizing() || state is SpeechUiState.Reading) SpeechUiState.Idle else state
+            SpeechEvent.Cancel -> when {
+                state.recognizing() || state is SpeechUiState.Reading -> SpeechUiState.Idle
+                // the wait for the room is dropped with it
+                state is SpeechUiState.Asking && state.checking -> state.copy(checking = false)
+                else -> state
+            }
+            SpeechEvent.RoomChecking ->
+                if (state is SpeechUiState.Asking) state.copy(checking = true, changed = false) else state
             is SpeechEvent.Question ->
                 if ((state.recognizing() || state.question) && event.next.question) event.next else state
             SpeechEvent.NoRecognizer -> SpeechUiState.Unavailable
@@ -204,11 +218,26 @@ object SpeechReducer {
             is SpeechEvent.RoomChosen -> when {
                 state !is SpeechUiState.Asking -> state
                 event.plan == null -> SpeechUiState.RoomIssue(event.name, RoomProblem.UNCHECKED)
-                else -> room(event.plan, event.on)
+                else -> offeredAgain(state, event.plan) ?: room(event.plan, event.on)
             }
             is SpeechEvent.RoomProgress, SpeechEvent.RoomStop, is SpeechEvent.RoomDone -> state
         }
     }
+
+    /** [asking] with the room as it is now, when switching it would reach other members than the choice showed; else null. */
+    private fun offeredAgain(asking: SpeechUiState.Asking, plan: VoiceRoomPlan): SpeechUiState? {
+        if (plan !is VoiceRoomPlan.Ready) return null
+        fun chosen(c: VoiceChoice) = c.key == VoiceKey(VoiceTargetKind.ROOM, plan.room.idx) && c.scope == plan.scope
+        val choice = asking.choices.firstOrNull(::chosen) ?: return null
+        val now = roomChoice(plan.room, plan.scope, plan)
+        if (choice.members.toSet() == now.members.toSet()) return null
+        return asking.copy(choices = asking.choices.map { if (chosen(it)) now else it }, checking = false, changed = true)
+    }
+
+    private fun roomChoice(room: VoiceRoom, scope: VoiceRoomScope, ready: VoiceRoomPlan.Ready?) = VoiceChoice(
+        VoiceKey(VoiceTargetKind.ROOM, room.idx), room.name, scope, ready?.steps?.size ?: 0, ready?.skipped ?: 0,
+        ready?.steps?.map { it.key.idx }.orEmpty(),
+    )
 
     private fun room(plan: VoiceRoomPlan, on: Boolean): SpeechUiState = when (plan) {
         is VoiceRoomPlan.Ready -> SpeechUiState.SendingMany(
@@ -233,8 +262,7 @@ object SpeechReducer {
             }
             is VoicePlan.Ask -> {
                 val rooms = plan.rooms.mapIndexed { i, r ->
-                    val ready = event.roomPlans.getOrNull(i) as? VoiceRoomPlan.Ready
-                    VoiceChoice(VoiceKey(VoiceTargetKind.ROOM, r.room.idx), r.room.name, r.scope, ready?.steps?.size ?: 0, ready?.skipped ?: 0)
+                    roomChoice(r.room, r.scope, event.roomPlans.getOrNull(i) as? VoiceRoomPlan.Ready)
                 }
                 val choices = rooms + plan.choices.map { VoiceChoice(it.key, it.name) }
                 if (choices.isEmpty()) fallback

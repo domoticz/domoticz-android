@@ -12,10 +12,13 @@ import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import java.util.Locale
 
-/** One thing offered to the user: the target and the name it had when it was offered. */
-/** One of the things asked about. A room has a [scope], and the [count] and [skipped] of what switching it would do. */
+/**
+ * One of the things asked about, with the name it had when it was offered. A room has a [scope], and the [count], [skipped]
+ * and [members] (idx) of what switching it would do.
+ */
 data class VoiceChoice(
     val key: VoiceKey, val name: String, val scope: VoiceRoomScope? = null, val count: Int = 0, val skipped: Int = 0,
+    val members: List<Int> = emptyList(),
 )
 
 /** What a fetched device comes to for a voice command. */
