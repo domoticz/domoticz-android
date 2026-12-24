@@ -67,7 +67,7 @@ public class GCMUtils {
             @Override
             public void onError(Exception error) {
                 if (error != null)
-                    Log.i("GCM", "Device not registered on Domoticz, " + error.getMessage());
+                    Log.i("GCM", "Device not registered on Domoticz, " + error.getClass().getSimpleName());
             }
         });
     }

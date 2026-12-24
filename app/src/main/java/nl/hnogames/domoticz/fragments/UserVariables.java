@@ -191,7 +191,6 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
             public void onReceiveUserVariables(ArrayList<UserVariableInfo> mVarInfos) {
                 UserVariables.this.mUserVariableInfos = mVarInfos;
                 SerializableManager.saveSerializable(mContext, mVarInfos, "UserVariables");
-                successHandling(mUserVariableInfos.toString(), false);
                 createListView();
             }
 

@@ -49,10 +49,8 @@ public class CameraInfo implements Comparable, Serializable {
                 "idx=" + idx +
                 ", Name='" + Name +
                 "', Address='" + Address +
-                "', ImageURL='" + ImageURL +
                 ", Port='" + Port +
                 ", Username='" + Username +
-                ", Password='" + Password +
                 ", Enabled=" + Enabled +
                 "'}";
     }

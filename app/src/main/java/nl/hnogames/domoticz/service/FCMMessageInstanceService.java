@@ -32,7 +32,6 @@ public class FCMMessageInstanceService extends FirebaseMessagingService {
             return;
 
         Map data = remoteMessage.getData();
-        Log.d(TAG, "Message Received: " + data);
 
         if (data.containsKey("message") || data.containsKey("subject") || data.containsKey("body")) {
             String subject = decode(data.containsKey("subject") ? data.get("subject").toString() : "");
@@ -65,8 +64,6 @@ public class FCMMessageInstanceService extends FirebaseMessagingService {
         if (deviceIdInt == -1 && data.containsKey("extradata")) {
             String extraData = decode(data.get("extradata").toString());
             if (!UsefulBits.isEmpty(extraData)) {
-                Log.d(TAG, "Checking extradata for device ID: " + extraData);
-
                 // Check for "|Device=<idx>" format
                 if (extraData.contains("|Device=")) {
                     String[] parts = extraData.split("\\|");
@@ -101,7 +98,7 @@ public class FCMMessageInstanceService extends FirebaseMessagingService {
             try {
                 return URLDecoder.decode(str, "UTF-8");
             } catch (Exception e) {
-                Log.i(TAG, "text not decoded: " + str);
+                Log.i(TAG, "A push text could not be decoded");
             }
         }
         return str;
@@ -110,7 +107,6 @@ public class FCMMessageInstanceService extends FirebaseMessagingService {
     @Override
     public void onNewToken(String token) {
         super.onNewToken(token);
-        Log.d(TAG, "Refreshed token: " + token);
         GCMUtils.sendRegistrationIdToBackend(this, token);
     }
 }

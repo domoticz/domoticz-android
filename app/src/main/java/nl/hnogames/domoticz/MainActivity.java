@@ -1262,7 +1262,6 @@ public class MainActivity extends AppCompatAssistActivity {
         FirebaseConfigHelper.getFirebaseToken(this, new FirebaseConfigHelper.TestCallback() {
             @Override
             public void onSuccess(String token) {
-                Log.d("Firebase id login", "Refreshed token: " + token);
                 GCMUtils.sendRegistrationIdToBackend(MainActivity.this, token);
             }
 

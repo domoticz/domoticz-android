@@ -192,7 +192,7 @@
     <string name="firebase_clear_config">Clear Configuration</string>
     <string name="firebase_clear_config_confirm">Are you sure you want to clear the Firebase configuration?</string>
     <string name="firebase_test_config">Test Configuration</string>
-    <string name="firebase_test_success">Firebase configuration is working! FCM Token: </string>
+    <string name="firebase_test_success">Firebase configuration is working!</string>
     <string name="firebase_test_failed">Firebase configuration test failed</string>
     <string name="firebase_restart_required">The app needs to be restarted for the changes to take effect.</string>
     <string name="firebase_json_parsed">Successfully parsed google-services.json file</string>

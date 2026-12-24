@@ -148,7 +148,6 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
             StaticHelper.getDomoticz(mContext).getLogs(new LogsReceiver() {
                 @Override
                 public void onReceiveLogs(ArrayList<LogInfo> mLogInfos) {
-                    successHandling(mLogInfos.toString(), false);
                     SerializableManager.saveSerializable(mContext, mLogInfos, "Logs");
                     createListView(mLogInfos);
                 }

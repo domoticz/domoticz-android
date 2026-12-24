@@ -45,7 +45,6 @@ public class UserInfo implements Serializable {
         return "UserInfo{" +
                 "idx=" + getIdx() +
                 ", Username='" + getUsername() +
-                ", Password='" + getPassword() +
                 ", Enabled=" + isEnabled() +
                 "'}";
     }

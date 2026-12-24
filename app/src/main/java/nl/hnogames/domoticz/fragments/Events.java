@@ -147,7 +147,6 @@ public class Events extends DomoticzRecyclerFragment implements DomoticzFragment
             @Override
 
             public void onReceiveEvents(final ArrayList<EventInfo> mEventInfos) {
-                successHandling(mEventInfos.toString(), false);
                 SerializableManager.saveSerializable(mContext, mEventInfos, "Events");
                 createListView(mEventInfos);
             }

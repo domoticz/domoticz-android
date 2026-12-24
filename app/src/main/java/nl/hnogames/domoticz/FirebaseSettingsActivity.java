@@ -148,7 +148,7 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
         FirebaseConfigHelper.testConfiguration(this, new FirebaseConfigHelper.TestCallback() {
             @Override
             public void onSuccess(String token) {
-                showSnackbar(getString(R.string.firebase_test_success) + "\n" + token);
+                showSnackbar(getString(R.string.firebase_test_success));
             }
 
             @Override
