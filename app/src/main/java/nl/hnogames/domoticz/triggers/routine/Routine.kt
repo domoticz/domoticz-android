@@ -23,7 +23,18 @@ data class Routine(
     val id: String = UUID.randomUUID().toString(),
     val extra: JsonObject = JsonObject(),
     val serverExtra: JsonObject = JsonObject(),
+    val note: String? = null,
+    /** Runs on whichever server is active; [serverId] and [serverName] are then null. */
+    val activeServer: Boolean = false,
 ) {
+    /**
+     * True when a field of schema 2 is used, which the runner does not support yet: such a routine is stored as
+     * schema 2 and read as needing a newer version, so it never runs.
+     */
+    val usesSchema2: Boolean
+        get() = note != null || activeServer || actions.isEmpty() || actions.any { it.exact } ||
+            triggers.any { it.name != null || !it.enabled || it.data != null }
+
     override fun toString() =
         "Routine(enabled=$enabled, triggers=${triggers.size}, checks=${checks.size}, actions=${actions.size})"
 
@@ -38,6 +49,10 @@ data class RoutineTrigger(
     val source: String,
     val event: TriggerEvent,
     val extra: JsonObject = JsonObject(),
+    val name: String? = null,
+    val enabled: Boolean = true,
+    /** What is needed to register the starter, such as a place's position. Never holds a passcode. */
+    val data: JsonObject? = null,
 ) {
     override fun toString() = "RoutineTrigger($kind, $event)"
 }
@@ -109,6 +124,8 @@ data class RoutineAction(
     /** The selector level by name, for [RoutineCommand.SELECTOR_LEVEL] and [RoutineCommand.FOLLOW_TRIGGER]. */
     val levelName: String? = null,
     val extra: JsonObject = JsonObject(),
+    /** Send exactly what the trigger this came from sent. */
+    val exact: Boolean = false,
 ) {
     override fun toString() = "RoutineAction($command)"
 }

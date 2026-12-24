@@ -124,9 +124,90 @@ class RoutineJsonTest {
         assertFalse(blocked.sourcesComplete)
     }
 
+    private fun place() = JsonObject().apply { addProperty("radius", 100) }
+
+    private val v2 = full.copy(
+        serverId = null,
+        serverName = null,
+        activeServer = true,
+        note = "Replaced by Evening",
+        triggers = listOf(
+            RoutineTrigger(TriggerKind.GEOFENCE, "7", TriggerEvent.ENTER, name = "Door", data = place()),
+            RoutineTrigger(TriggerKind.GEOFENCE, "7", TriggerEvent.EXIT, name = "Door", data = place()),
+            RoutineTrigger(TriggerKind.NFC, "tag", TriggerEvent.FIRE, enabled = false),
+        ),
+        actions = listOf(RoutineAction(1, "a", false, RoutineCommand.FOLLOW_TRIGGER, exact = true)),
+    )
+
+    private fun versionOf(raw: String) = JsonParser.parseString(raw).asJsonObject.get("version").asInt
+
+    @Test
+    fun schema1_isWrittenWhileNoNewFieldIsUsed() {
+        val written = RoutineJson.write(listOf(RoutineEntry.Ready(full)))
+        assertEquals(1, versionOf(written))
+        for (key in listOf("\"events\"", "\"exact\"", "\"note\"", "\"active\"", "\"data\"")) assertFalse(written.contains(key))
+    }
+
+    @Test
+    fun anySingleNewField_needsSchema2() {
+        val plain = routine()
+        val trigger = plain.triggers.single()
+        for (changed in listOf(
+            plain.copy(note = "n"),
+            plain.copy(serverId = null, serverName = null, activeServer = true),
+            plain.copy(actions = emptyList()),
+            plain.copy(actions = plain.actions.map { it.copy(exact = true) }),
+            plain.copy(triggers = listOf(trigger.copy(name = "n"))),
+            plain.copy(triggers = listOf(trigger.copy(enabled = false))),
+            plain.copy(triggers = listOf(trigger.copy(data = place()))),
+        )) {
+            val written = RoutineJson.write(listOf(RoutineEntry.Ready(changed)))
+            assertEquals(2, versionOf(written))
+            val stored = JsonParser.parseString(written).asJsonObject.getAsJsonArray("routines")[0].asJsonObject
+            assertEquals(changed, RoutineJson.parseSchema2(stored))
+        }
+    }
+
+    @Test
+    fun schema2_roundTripsWithUnknownFields_andIsOneStarterPerSource() {
+        val o = json(v2)
+        assertEquals(2, o.getAsJsonArray("when").size())
+        o.addProperty("new1", 1)
+        o.getAsJsonObject("server").addProperty("new2", 2)
+        o.first("when").addProperty("new3", 3)
+        o.first("actions").addProperty("new4", 4)
+        val read = RoutineJson.parseSchema2(o)!!
+        assertEquals(o, RoutineJson.toJson(read))
+        assertEquals(3, read.triggers.size)
+    }
+
+    @Test
+    fun schema2_isNotRunYet_butKeptWithItsSources() {
+        val written = RoutineJson.write(listOf(RoutineEntry.Ready(v2), RoutineEntry.Ready(routine("plain"))))
+        val read = RoutineJson.read(written) as RoutineList.Ok
+        assertFalse(read.newer)
+        assertEquals(listOf(false, true), read.entries.map { it.runnable })
+        val blocked = read.entries[0] as RoutineEntry.Blocked
+        assertEquals(RoutineProblem.NEEDS_NEWER_VERSION, blocked.problem)
+        assertTrue(blocked.sourcesComplete)
+        assertEquals(v2.triggers.map { RoutineSource(it.kind.name, it.source) }.distinct(), blocked.sources)
+        assertEquals(written, RoutineJson.write(read.entries, read.extra))
+    }
+
+    @Test
+    fun schema2_damage_isNotParsed() {
+        fun broken(change: (JsonObject) -> Unit) = RoutineJson.parseSchema2(json(v2).apply(change))
+        assertEquals(null, broken { it.getAsJsonObject("server").addProperty("id", "s1") })
+        assertEquals(null, broken { it.getAsJsonObject("server").addProperty("active", "yes") })
+        assertEquals(null, broken { it.first("when").remove("enabled") })
+        assertEquals(null, broken { it.first("when").add("events", com.google.gson.JsonArray()) })
+        assertEquals(null, broken { it.first("when").getAsJsonArray("events").add("FIRE") })
+        assertEquals(null, broken { it.first("actions").addProperty("exact", 1) })
+    }
+
     @Test
     fun newerFile_blocksEveryRoutine() {
-        val raw = file(json()).replaceFirst("\"version\":1", "\"version\":2")
+        val raw = file(json()).replaceFirst("\"version\":1", "\"version\":3")
         val read = RoutineJson.read(raw) as RoutineList.Ok
         assertTrue(read.newer)
         assertFalse(read.entries.single().runnable)
@@ -136,7 +217,7 @@ class RoutineJsonTest {
     fun unreadableValues() {
         for (raw in listOf("", "null", "[]", "{broken", "{}", """{"version":1,"routines":{}}""", """{"version":"1","routines":[]}"""))
             assertEquals(raw, RoutineList.Unreadable(false), RoutineJson.read(raw))
-        assertEquals(RoutineList.Unreadable(true), RoutineJson.read("""{"version":2,"items":[]}"""))
+        assertEquals(RoutineList.Unreadable(true), RoutineJson.read("""{"version":3,"items":[]}"""))
         assertEquals(RoutineList.Missing, RoutineJson.read(null))
     }
 

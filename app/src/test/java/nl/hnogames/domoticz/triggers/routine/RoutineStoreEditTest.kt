@@ -114,7 +114,7 @@ class RoutineStoreEditTest {
             "broken{" to RoutineSave.Unreadable,
             file(damagedEntry) to RoutineSave.Unreadable,
             file(newerEntry) to RoutineSave.Newer,
-            """{"version":2,"routines":[]}""" to RoutineSave.Newer,
+            """{"version":3,"routines":[]}""" to RoutineSave.Newer,
         )) {
             prefs.map[key] = raw
             untouched(result) { store.saveEdited(mine, old) }

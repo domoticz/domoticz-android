@@ -156,8 +156,19 @@ class RoutineStoreTest {
     }
 
     @Test
+    fun aSchema2Routine_survivesChangesToOthers_andKeepsItsSourceClaimed() {
+        val two = json(routine("new", "tag-a").copy(note = "kept"))
+        prefs.map[key] = file(two).replaceFirst("\"version\":1", "\"version\":2")
+        assertEquals(RoutineWrite.OK, store.save(routine("r2", "tag-b")))
+        val written = prefs.map.getValue(key)
+        assertTrue(written.contains(two.toString()))
+        assertEquals(2, com.google.gson.JsonParser.parseString(written).asJsonObject.get("version").asInt)
+        assertEquals(ClaimState.CLAIMED, store.isClaimed(TriggerKind.NFC, "tag-a"))
+    }
+
+    @Test
     fun newerFile_isNeverOverwritten() {
-        for (raw in listOf("""{"version":2,"routines":[]}""", """{"version":2,"other":1}""")) {
+        for (raw in listOf("""{"version":3,"routines":[]}""", """{"version":3,"other":1}""")) {
             prefs.map[key] = raw
             assertEquals(RoutineWrite.NEWER_VERSION, store.save(routine()))
         }
@@ -335,7 +346,7 @@ class RoutineStoreTest {
         store.save(routine("r1", "tag-a"))
         val routines = prefs.map[key]
         val theirs = """{"version":1,"claims":[{"kind":"NFC","source":"tag-z"}]}"""
-        for (broken in listOf("{broken", """{"version":2,"routines":[]}""")) {
+        for (broken in listOf("{broken", """{"version":3,"routines":[]}""")) {
             val values = import(mapOf(key to broken, claimsKey to theirs, "nfc_tags" to "[]"))
             assertFalse(values.containsKey(key))
             prefs.map.putAll(values)

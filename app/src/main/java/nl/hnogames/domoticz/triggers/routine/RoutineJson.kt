@@ -61,9 +61,15 @@ sealed class RoutineList {
  *
  * Unknown fields are kept and otherwise ignored, so any new field that narrows a check or an action must bump
  * [VERSION] as the routine's schema: an older version would else run the routine without it.
+ *
+ * Schema 1 is what is written while no field of schema 2 is used ([Routine.usesSchema2]). A list holding a schema 2
+ * routine is written as version 2, so a version that only knows schema 1 sees the whole list as newer. Schema 2
+ * routines can be parsed ([parseSchema2]) but not run yet, so [readEntry] blocks them.
  */
 object RoutineJson {
-    const val VERSION = 1
+    /** The highest list version and routine schema that is read. */
+    const val VERSION = 2
+    private const val BASE_VERSION = 1
 
     private const val VERSION_KEY = "version"
     private const val ROUTINES = "routines"
@@ -76,6 +82,11 @@ object RoutineJson {
     private val serverKeys = setOf("id", "name")
     private val triggerKeys = setOf("kind", "source", "event")
     private val actionKeys = setOf("idx", "name", "scene", "command", "value", "color", "levelName")
+
+    private val routineKeys2 = routineKeys + "note"
+    private val serverKeys2 = serverKeys + "active"
+    private val starterKeys = setOf("kind", "source", "events", "name", "enabled", "data")
+    private val actionKeys2 = actionKeys + "exact"
 
     private class Damaged : Exception()
     private class Newer : Exception()
@@ -92,7 +103,7 @@ object RoutineJson {
 
     fun write(entries: List<RoutineEntry>, extra: JsonObject = JsonObject()): String {
         val root = extra.deepCopy()
-        root.addProperty(VERSION_KEY, VERSION)
+        root.addProperty(VERSION_KEY, if (entries.any { isSchema2(it) }) VERSION else BASE_VERSION)
         val array = JsonArray()
         for (entry in entries) array.add(
             when (entry) {
@@ -107,15 +118,76 @@ object RoutineJson {
     fun readEntry(element: JsonElement): RoutineEntry {
         val obj = if (element.isJsonObject) element.asJsonObject else return blocked(element, RoutineProblem.DAMAGED, false)
         val schema = intOrNull(obj.get(SCHEMA))
+        if (schema == VERSION) {
+            // readable, so its sources are known; not runnable until the runner knows the schema 2 fields
+            return blocked(element, RoutineProblem.NEEDS_NEWER_VERSION, parseSchema2(obj) != null)
+        }
         if (schema != null && schema > VERSION) return blocked(element, RoutineProblem.NEEDS_NEWER_VERSION, false)
         return try {
-            if (schema != VERSION) throw Damaged()
+            if (schema != BASE_VERSION) throw Damaged()
             RoutineEntry.Ready(readRoutine(obj))
         } catch (e: Newer) {
             blocked(element, RoutineProblem.NEEDS_NEWER_VERSION, true)
         } catch (e: Exception) {
             blocked(element, RoutineProblem.DAMAGED, true)
         }
+    }
+
+    private fun isSchema2(entry: RoutineEntry): Boolean = when (entry) {
+        is RoutineEntry.Ready -> entry.routine.usesSchema2
+        is RoutineEntry.Blocked -> parseObject(entry.raw)?.let { intOrNull(it.get(SCHEMA)) } == VERSION
+    }
+
+    /** A schema 2 routine, or null when [o] is not one this version can read completely. */
+    internal fun parseSchema2(o: JsonObject): Routine? = try {
+        if (intOrNull(o.get(SCHEMA)) != VERSION) null else readRoutine2(o)
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun readRoutine2(o: JsonObject): Routine {
+        val server = obj(o.get("server"))
+        val active = server.has("active") && boolean(server, "active")
+        val serverId = optionalString(server, "id")
+        val serverName = optionalString(server, "name")
+        val named = !serverId.isNullOrEmpty() || !serverName.isNullOrEmpty()
+        if (active == named) throw Damaged()
+        val starters = array(o, "when").flatMap { readStarter(obj(it)) }
+        val checks = array(o, "checks").map { readCheck(obj(it)) }
+        val actions = array(o, "actions").map { element ->
+            val action = obj(element)
+            readAction(action).copy(
+                extra = without(action, actionKeys2), exact = action.has("exact") && boolean(action, "exact")
+            )
+        }
+        if (starters.isEmpty() || actions.size > Routine.MAX_ACTIONS) throw Damaged()
+        return Routine(
+            string(o, "name"), serverId, serverName, starters, checks, actions, boolean(o, "enabled"), nonEmpty(o, "id"),
+            without(o, routineKeys2), without(server, serverKeys2), optionalString(o, "note"), active
+        )
+    }
+
+    /** One stored starter lists its events; each becomes a trigger. */
+    private fun readStarter(o: JsonObject): List<RoutineTrigger> {
+        val kind = known(TriggerKind.values(), string(o, "kind"))
+        val source = nonEmpty(o, "source")
+        val name = optionalString(o, "name")
+        val enabled = boolean(o, "enabled")
+        val data = if (o.has("data")) obj(o.get("data")) else null
+        val extra = without(o, starterKeys)
+        val events = array(o, "events")
+        if (events.isEmpty()) throw Damaged()
+        return events.map {
+            val event = known(TriggerEvent.values(), stringOrNull(it) ?: throw Damaged())
+            if (!fits(kind, event)) throw Damaged()
+            RoutineTrigger(kind, source, event, extra, name, enabled, data)
+        }
+    }
+
+    private fun fits(kind: TriggerKind, event: TriggerEvent): Boolean = when (kind) {
+        TriggerKind.NFC, TriggerKind.QR, TriggerKind.SPEECH -> event == TriggerEvent.FIRE
+        TriggerKind.GEOFENCE, TriggerKind.BEACON -> event == TriggerEvent.ENTER || event == TriggerEvent.EXIT
+        TriggerKind.WIFI, TriggerKind.BLUETOOTH -> event == TriggerEvent.CONNECT || event == TriggerEvent.DISCONNECT
     }
 
     /** [readSources]: false when the entry's layout is not known to be ours, so its sources may be incomplete. */
@@ -156,12 +228,7 @@ object RoutineJson {
     private fun readTrigger(o: JsonObject): RoutineTrigger {
         val kind = known(TriggerKind.values(), string(o, "kind"))
         val event = known(TriggerEvent.values(), string(o, "event"))
-        val fits = when (kind) {
-            TriggerKind.NFC, TriggerKind.QR, TriggerKind.SPEECH -> event == TriggerEvent.FIRE
-            TriggerKind.GEOFENCE, TriggerKind.BEACON -> event == TriggerEvent.ENTER || event == TriggerEvent.EXIT
-            TriggerKind.WIFI, TriggerKind.BLUETOOTH -> event == TriggerEvent.CONNECT || event == TriggerEvent.DISCONNECT
-        }
-        if (!fits) throw Damaged()
+        if (!fits(kind, event)) throw Damaged()
         return RoutineTrigger(kind, nonEmpty(o, "source"), event, without(o, triggerKeys))
     }
 
@@ -215,8 +282,8 @@ object RoutineJson {
         )
     }
 
-    fun toJson(r: Routine): JsonObject = r.extra.deepCopy().apply {
-        addProperty(SCHEMA, VERSION)
+    fun toJson(r: Routine): JsonObject = if (r.usesSchema2) toJson2(r) else r.extra.deepCopy().apply {
+        addProperty(SCHEMA, BASE_VERSION)
         addProperty("id", r.id)
         addProperty("name", r.name)
         addProperty("enabled", r.enabled)
@@ -235,6 +302,38 @@ object RoutineJson {
         add("actions", arrayOf(r.actions, ::toJson))
     }
 
+    private fun toJson2(r: Routine): JsonObject = without(r.extra, routineKeys2).apply {
+        addProperty(SCHEMA, VERSION)
+        addProperty("id", r.id)
+        addProperty("name", r.name)
+        addProperty("enabled", r.enabled)
+        r.note?.let { addProperty("note", it) }
+        add("server", without(r.serverExtra, serverKeys2).apply {
+            if (r.activeServer) addProperty("active", true)
+            r.serverId?.let { addProperty("id", it) }
+            r.serverName?.let { addProperty("name", it) }
+        })
+        // neighbouring triggers that differ in the event only are one starter
+        val starters = ArrayList<MutableList<RoutineTrigger>>()
+        for (t in r.triggers) {
+            val last = starters.lastOrNull()
+            if (last != null && last[0].copy(event = t.event) == t) last.add(t) else starters.add(mutableListOf(t))
+        }
+        add("when", arrayOf(starters) { events ->
+            val t = events[0]
+            without(t.extra, starterKeys).apply {
+                addProperty("kind", t.kind.name)
+                addProperty("source", t.source)
+                add("events", arrayOf(events) { JsonPrimitive(it.event.name) })
+                t.name?.let { addProperty("name", it) }
+                addProperty("enabled", t.enabled)
+                t.data?.let { add("data", it.deepCopy()) }
+            }
+        })
+        add("checks", arrayOf(r.checks, ::toJson))
+        add("actions", arrayOf(r.actions) { toJson(it.copy(extra = without(it.extra, actionKeys2))) })
+    }
+
     internal fun toJson(a: RoutineAction): JsonObject = a.extra.deepCopy().apply {
         addProperty("idx", a.idx)
         addProperty("name", a.name)
@@ -243,6 +342,7 @@ object RoutineJson {
         a.value?.let { add("value", number(it)) }
         a.color?.let { addProperty("color", it) }
         a.levelName?.let { addProperty("levelName", it) }
+        if (a.exact) addProperty("exact", true)
     }
 
     internal fun toJson(c: RoutineCheck): JsonObject = c.extra.deepCopy().apply {
@@ -323,6 +423,9 @@ object RoutineJson {
 
     private fun array(o: JsonObject, key: String): List<JsonElement> =
         o.get(key)?.takeIf { it.isJsonArray }?.asJsonArray?.toList() ?: throw Damaged()
+
+    private fun boolean(o: JsonObject, key: String): Boolean =
+        o.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: throw Damaged()
 
     private fun string(o: JsonObject, key: String): String = stringOrNull(o.get(key)) ?: throw Damaged()
 
