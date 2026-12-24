@@ -1929,6 +1929,17 @@
     <string name="routine_import_refused_waiting">Nothing was imported. The triggers on this phone are not converted to routines yet. Open Triggers first, then import again.</string>
     <string name="routine_import_refused_newer">Nothing was imported. The file or this phone has routines from a newer version of the app. Update the app, then import again.</string>
     <string name="routine_import_refused_unreadable">Nothing was imported. The routines in the file or on this phone cannot be read.</string>
+    <string name="routine_review_title">Review routines</string>
+    <string name="routine_review_empty">No routines are waiting for review.</string>
+    <string name="routine_review_ordinary">Ordinary devices</string>
+    <string name="routine_review_single">Confirm one by one</string>
+    <string name="routine_review_reading">Reading devices</string>
+    <string name="routine_review_unreadable">Device or server could not be read</string>
+    <string name="routine_review_phrase">Voice phrase already in use</string>
+    <string name="routine_review_select_all">Select all ordinary devices</string>
+    <string name="routine_review_confirm">Confirm and switch on</string>
+    <string name="routine_review_turn_on">Switch on</string>
+    <string name="routine_review_open">Open routine</string>
     <plurals name="routine_import_waiting">
         <item quantity="one">%1$d imported routine is off until you review it. Open Triggers and choose Review. This needs Premium.</item>
         <item quantity="other">%1$d imported routines are off until you review them. Open Triggers and choose Review. This needs Premium.</item>

@@ -57,6 +57,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 import nl.hnogames.domoticz.ui.triggers.routine.GuardSummary
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewActivity
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineGuardTexts
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
@@ -681,7 +682,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             is RoutineNotice.Unconfirmed -> {
                 text.text = resources.getQuantityString(R.plurals.routine_waiting_confirm, notice.count, notice.count)
                 action(R.string.routine_repair_review) {
-                    startActivity(RoutineEditorActivity.intent(requireContext(), notice.first))
+                    startActivity(RoutineReviewActivity.intent(requireContext()))
                 }
             }
             is RoutineNotice.Repair -> {

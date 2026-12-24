@@ -14,11 +14,14 @@ import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.preference.PreferenceFragment;
 import nl.hnogames.domoticz.ui.ScoopSettingsActivity;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
+import kotlin.Unit;
 import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewActivity;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
 public class SettingsActivity extends AppCompatAssistActivity {
+    private static final String ACTION_REVIEW = "review_imported";
     private final int THEME_CHANGED = 555;
     private final int EXPORT_SETTINGS = 666;
     private final int IMPORT_SETTINGS = 777;
@@ -67,6 +70,11 @@ public class SettingsActivity extends AppCompatAssistActivity {
                     .replace(R.id.main, fragment)
                     .commit();
         }
+        RoutineConfirmDialog.listen(getSupportFragmentManager(), this, (action, payload) -> {
+            if (ACTION_REVIEW.equals(action))
+                startActivity(RoutineReviewActivity.intent(this));
+            return Unit.INSTANCE;
+        });
     }
 
     @Override
@@ -144,7 +152,11 @@ public class SettingsActivity extends AppCompatAssistActivity {
                             else
                                 RoutineConfirmDialog.notice(getSupportFragmentManager(),
                                         getString(R.string.settings_import_failed), imported.getImportRefusal());
-                        } else if (imported.getImportNotice() == null)
+                        } else if (imported.getImportWaiting() > 0)
+                            RoutineConfirmDialog.show(getSupportFragmentManager(), ACTION_REVIEW, "",
+                                    getString(R.string.settings_imported), imported.getImportNotice(),
+                                    getString(R.string.routine_repair_review));
+                        else if (imported.getImportNotice() == null)
                             fragment.showSnackbar(getString(R.string.settings_imported));
                         else
                             RoutineConfirmDialog.notice(getSupportFragmentManager(),

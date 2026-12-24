@@ -126,6 +126,10 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
 
     fun snapshot(): RoutineSnapshot = RoutineSnapshot(list(), claims())
 
+    /** The ids of the routines that have a code. */
+    internal fun routinesWithCode(): Set<String> =
+        RoutineCodes.read(prefs.getString(CODES_KEY)).orEmpty().filterValues { it.isNotEmpty() }.keys
+
     /** The routines that can be read, switched on or not. */
     internal fun ready(): List<Routine> = (list() as? RoutineList.Ok)?.entries.orEmpty()
         .filterIsInstance<RoutineEntry.Ready>().map { it.routine }

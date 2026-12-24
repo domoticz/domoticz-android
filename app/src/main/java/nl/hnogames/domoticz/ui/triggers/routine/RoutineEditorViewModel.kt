@@ -10,7 +10,6 @@ import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerServer
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
-import nl.hnogames.domoticz.triggers.routine.SceneMembersReader
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
@@ -20,11 +19,7 @@ import nl.hnogames.domoticz.ui.triggers.TriggerRow
 import nl.hnogames.domoticz.ui.triggers.TriggerTexts
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.triggers.routine.SensorValues
-import nl.hnogames.domoticz.widgets.WidgetDomoticz
-import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
-import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
-import java.util.ArrayList
 import nl.hnogames.domoticz.ui.triggers.TriggerKey
 
 /** Keeps a [RoutineEditorController] over a rotation and connects it to the app. */
@@ -90,32 +85,6 @@ private class AndroidEditorEnv(private val app: Application) : RoutineEditorEnv 
     override fun readDevice(
         serverId: String?, serverName: String?, idx: Int, isSceneOrGroup: Boolean, done: (DeviceRead) -> Unit,
     ) {
-        val server = server(serverId, serverName)
-        if (server == null) {
-            done(DeviceRead.NoServer)
-            return
-        }
-        try {
-            val domoticz = WidgetDomoticz.forServer(app, server)
-            domoticz.getDevice(object : DevicesReceiver {
-                override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) {}
-
-                override fun onReceiveDevice(mDevicesInfo: DevicesInfo?) {
-                    if (mDevicesInfo == null) done(DeviceRead.Missing)
-                    else if (!isSceneOrGroup) done(DeviceRead.Found(mDevicesInfo, null))
-                    else SceneMembersReader.read(domoticz, idx) { done(DeviceRead.Found(mDevicesInfo, it)) }
-                }
-
-                override fun onError(error: Exception?) =
-                    // the server answered, without a result for this idx
-                    done(if (error?.message?.contains(NO_RESULT) == true) DeviceRead.Missing else DeviceRead.Offline)
-            }, idx, isSceneOrGroup)
-        } catch (e: Exception) {
-            done(DeviceRead.Offline)
-        }
-    }
-
-    private companion object {
-        const val NO_RESULT = "No value for result"
+        RoutineDeviceReader.read(app, server(serverId, serverName), idx, isSceneOrGroup, done)
     }
 }

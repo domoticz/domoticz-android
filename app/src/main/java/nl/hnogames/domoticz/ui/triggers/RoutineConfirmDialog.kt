@@ -86,6 +86,7 @@ class RoutineConfirmDialog : AppCompatDialogFragment() {
             }.show(fm, TAG_DIALOG)
         }
 
+        @JvmStatic
         @JvmOverloads
         fun show(
             fm: FragmentManager, action: String, payload: String, title: String, message: String, positive: String,
