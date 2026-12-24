@@ -109,6 +109,16 @@ class VoiceSaveAsTest {
         assertNull(VoiceSaveAs.decode("garbage"))
     }
 
+    @Test fun aConfirmedPhraseIsNotOfferedAgainWhileItIsSaved() {
+        val offer = offer("lamp on")!!
+        val sent = SpeechUiState.Sent("Lamp", SpeechAction.ON, save = offer)
+        val saving = SpeechReducer.reduce(sent, SpeechEvent.SaveStarted)
+        assertEquals(sent.copy(save = null, saving = true), saving)
+        assertEquals(sent.copy(save = null, note = "n"), SpeechReducer.reduce(saving, SpeechEvent.Saved(offer, "n", saved = true)))
+        assertEquals(sent.copy(note = "n"), SpeechReducer.reduce(saving, SpeechEvent.Saved(offer, "n", saved = false)))
+        assertEquals(SpeechUiState.Idle, SpeechReducer.reduce(SpeechUiState.Idle, SpeechEvent.SaveStarted))
+    }
+
     @Test fun onlyASentCommandTakesAnOfferAndUndoDropsIt() {
         val offer = offer("lamp on")!!
         val sent = SpeechUiState.Sent("Lamp", SpeechAction.ON, undoUntil = 10L)

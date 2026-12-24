@@ -148,6 +148,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val offer = VoiceSaveAs.decode(handle.remove<String>(SAVE_KEY)) ?: return
         val ctx = localized()
         val g = gen
+        post(SpeechEvent.SaveStarted)
         fun refuse(text: Int, vararg args: Any) = saveDone(g, offer, ctx.getString(text, *args), saved = false)
         val repo = TriggerRepository.create(app)
         val rows = runCatching { repo.rows(TriggerKind.SPEECH) }.getOrNull() ?: return refuse(R.string.speech_save_as_failed)
@@ -156,7 +157,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             val (rules, result) = checked ?: return@withSaveRules refuse(R.string.speech_save_as_unchecked)
             when (result) {
                 is VoiceSaveCheck.Exists -> refuse(R.string.speech_save_as_exists, result.phrase)
-                is VoiceSaveCheck.Unusable -> refuse(R.string.speech_save_as_unusable, result.phrase)
+                is VoiceSaveCheck.Unusable -> saveDone(
+                    g, offer, ctx.getString(R.string.speech_save_as_unusable, result.phrase), saved = false,
+                    toast = ctx.getString(R.string.speech_save_as_unusable_toast),
+                )
                 is VoiceSaveCheck.Ok -> {
                     // another save or a routine may have taken the phrase while it was checked
                     val now = routinePhrases() ?: return@withSaveRules refuse(R.string.speech_save_as_no_routines)
@@ -175,6 +179,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             return
         }
         var note = ctx.getString(R.string.speech_save_as_done, entry.id, offer.word)
+        var toast = note
         // the master switch, as the add flow of the hub turns it on
         if (!TriggerMasterPrefs.isOn(app, TriggerKind.SPEECH)) {
             val verdict = TriggerSwitchRules.verdict(
@@ -184,19 +189,22 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             if (verdict == TriggerSwitchRules.Verdict.ALLOW) {
                 TriggerMasterPrefs.set(app, TriggerKind.SPEECH, true)
                 repo.masterChanged(TriggerKind.SPEECH, true)
-            } else note += " " + ctx.getString(R.string.speech_save_as_off)
+            } else {
+                note += " " + ctx.getString(R.string.speech_save_as_off)
+                toast = ctx.getString(R.string.speech_save_as_off_toast)
+            }
         }
-        saveDone(g, offer, note, saved = true)
+        saveDone(g, offer, note, saved = true, toast = toast)
     }
 
     /**
-     * Shows what became of a save in the sheet it came from. When that sheet is gone or shows something newer, only a
-     * failure is told, as a toast.
+     * Shows what became of a save in the sheet it came from. When that sheet is gone or shows something newer, it is
+     * told as a [toast], which Android 12 and up cuts off after two lines.
      */
-    private fun saveDone(g: Int, offer: VoiceSaveOffer, note: String, saved: Boolean) {
+    private fun saveDone(g: Int, offer: VoiceSaveOffer, note: String, saved: Boolean, toast: String = note) {
         if (!cleared && g == gen && (current is SpeechUiState.Sent || current == SpeechUiState.Idle))
             post(SpeechEvent.Saved(offer, note, saved))
-        else if (!saved) Toast.makeText(app, note, Toast.LENGTH_LONG).show()
+        else Toast.makeText(app, toast, Toast.LENGTH_LONG).show()
     }
 
     /** The phrases routines use; null when that cannot be told. */

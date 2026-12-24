@@ -20,6 +20,8 @@ sealed interface SpeechUiState {
         val save: VoiceSaveOffer? = null,
         /** What became of saving it. */
         val note: String? = null,
+        /** A phrase was confirmed and is being saved; the offer is gone meanwhile. */
+        val saving: Boolean = false,
     ) : SpeechUiState
 
     /** The command is being taken back. */
@@ -139,6 +141,8 @@ sealed interface SpeechEvent {
     /** The command that was just sent can be saved as a phrase. */
     data class SaveOffer(val offer: VoiceSaveOffer) : SpeechEvent
 
+    /** A phrase was confirmed: it cannot be offered a second time while it is saved. */
+    object SaveStarted : SpeechEvent
     /** Saving was tried: [note] says what became of it; [offer] is kept when nothing was saved. */
     data class Saved(val offer: VoiceSaveOffer, val note: String, val saved: Boolean) : SpeechEvent
 
@@ -219,10 +223,11 @@ object SpeechReducer {
             SpeechEvent.RoomChecking ->
                 if (state is SpeechUiState.Asking) state.copy(checking = true, changed = false) else state
             is SpeechEvent.SaveOffer -> if (state is SpeechUiState.Sent) state.copy(save = event.offer) else state
+            SpeechEvent.SaveStarted -> if (state is SpeechUiState.Sent) state.copy(save = null, saving = true) else state
             is SpeechEvent.Saved -> {
                 val keep = event.offer.takeUnless { event.saved }
                 when (state) {
-                    is SpeechUiState.Sent -> state.copy(save = keep, note = event.note)
+                    is SpeechUiState.Sent -> state.copy(save = keep, note = event.note, saving = false)
                     // the process died while the dialog was open
                     SpeechUiState.Idle -> SpeechUiState.Sent(event.offer.name, SpeechAction.TOGGLE, save = keep, note = event.note)
                     else -> state

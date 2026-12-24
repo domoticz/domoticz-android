@@ -317,7 +317,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                     val sent = state as? SpeechUiState.Sent
                     val closeIn = VoiceUndoPlan.closeIn(
                         sent?.undoUntil?.let { it - SystemClock.elapsedRealtime() }, undoWasOffered,
-                        sent?.save != null || sent?.note != null, CLOSE_AFTER_SENT_MS,
+                        sent?.save != null || sent?.saving == true || sent?.note != null, CLOSE_AFTER_SENT_MS,
                     )
                     handler.postDelayed(closeAfterSent, closeIn)
                 }

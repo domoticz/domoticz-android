@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.navigation
 
+import android.os.Build
 import android.view.View
 import android.widget.ImageButton
 import androidx.appcompat.widget.TooltipCompat
@@ -40,9 +41,12 @@ class NavSidePane(
         ViewCompat.setOnApplyWindowInsetsListener(pane) { _, _ -> WindowInsetsCompat.CONSUMED }
     }
 
-    /** The width of the pane, with the system bar inset it takes. */
+    /** The room the pane takes of the screen width. */
     val widthDp: Int
-        get() = ContentColumns.paneWidthDp(baseWidth, insetStart, pane.resources.displayMetrics.density)
+        get() = ContentColumns.paneWidthDp(
+            baseWidth, insetStart, pane.resources.displayMetrics.density,
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        )
 
     fun attach(drawer: NavDrawer, listener: NavDrawer.Listener) {
         this.drawer = drawer

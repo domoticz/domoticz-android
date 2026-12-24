@@ -12,8 +12,10 @@ class ContentColumnsTest {
     }
 
     @Test fun thePaneIncludesTheStartSideInset() {
-        assertEquals(80, ContentColumns.paneWidthDp(160, 0, 2f))
-        assertEquals(128, ContentColumns.paneWidthDp(160, 96, 2f))
+        assertEquals(80, ContentColumns.paneWidthDp(160, 0, 2f, true))
+        assertEquals(128, ContentColumns.paneWidthDp(160, 96, 2f, true))
+        // a screen width that already leaves the inset out must not lose it twice
+        assertEquals(80, ContentColumns.paneWidthDp(160, 96, 2f, false))
     }
 
     @Test fun withoutAPaneTheColumnsFollowTabletAndOrientation() {
