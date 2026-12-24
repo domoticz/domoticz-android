@@ -22,7 +22,7 @@ interface RoutinePrefs {
 enum class RoutineWrite {
     OK,
 
-    /** The routine is not valid, or the claim cannot be released; nothing was written. */
+    /** The routine is not valid; nothing was written. */
     INVALID,
 
     /**
@@ -31,7 +31,7 @@ enum class RoutineWrite {
      */
     BLOCKED,
 
-    /** The stored routines or claims are of a newer version; nothing was written. */
+    /** The stored routines or codes are of a newer version; nothing was written. */
     NEWER_VERSION,
 
     /** Switching the routine on needs a confirmation that was not given; nothing was written. */
@@ -60,7 +60,7 @@ sealed class RoutineSave {
     /** The edited routine is not stored any more. */
     object Gone : RoutineSave()
 
-    /** An added source is used by another routine, or it cannot be told whether it is. */
+    /** An added voice phrase or alias belongs to another routine. */
     object SourceUsed : RoutineSave()
 
     /** The trigger lists are not converted yet; nothing was written. */
@@ -89,51 +89,36 @@ data class RoutineYes(
     override fun toString() = "RoutineYes(guarded=${guarded.size})"
 }
 
-/** The routines and claims as read at one moment, to answer many questions without reading again. */
-class RoutineSnapshot internal constructor(val list: RoutineList, private val claims: StoredClaims) {
-    fun isClaimed(kind: TriggerKind, sourceId: String): ClaimState = RoutineClaims.state(list, claims, kind, sourceId)
-
-    /** The claims that no routine names, left by an import. [RoutineStore.release] frees one. */
-    fun keptClaims(): List<RoutineSource> = RoutineClaims.kept(claims, list)
-
-    /** True when sources that nothing names are [ClaimState.UNKNOWN]. */
-    fun cannotTell(): Boolean = RoutineClaims.cannotTell(list, claims)
-
-    /** True when the stored routines or claims are of a newer version, so nothing can be written. */
-    fun isNewer(): Boolean = claims == StoredClaims.Newer ||
+/** The routines as read at one moment, to answer many questions without reading again. */
+class RoutineSnapshot internal constructor(val list: RoutineList) {
+    /** True when the stored routines are of a newer version, so nothing can be written. */
+    fun isNewer(): Boolean =
         (list as? RoutineList.Ok)?.newer == true || (list as? RoutineList.Unreadable)?.newer == true
 }
 
-/** A deleted routine with what [RoutineStore.restore] needs: where it was and both stored values before and after. */
+/** A deleted routine with what [RoutineStore.restore] needs: where it was and the stored list before and after. */
 class RoutineRemoved internal constructor(
     internal val entry: RoutineEntry,
     internal val index: Int,
     internal val routinesBefore: String,
-    internal val claimsBefore: String?,
     internal val routinesAfter: String?,
-    internal val claimsAfter: String?,
     /** The passcodes of the deleted routine. */
     internal val codes: Map<String, RoutineCode>,
 )
 
 /**
- * The routines and their claims under their two keys, and the passcodes of actions under a third ([RoutineCodes]). A
- * change to the routines writes them in one commit;
- * [resolveUnknown] and [release] write only the claims. Reads never write. A value that cannot
- * be read is copied to "<key>_unparsed_backup" before it is overwritten; TriggerStore.isBackupKey keeps those out of
- * the settings export and import.
+ * The routines under one key, and the passcodes of actions under another ([RoutineCodes]). A change to the routines
+ * writes them in one commit. Reads never write. A value that cannot be read is copied to "<key>_unparsed_backup" before
+ * it is overwritten; TriggerStore.isBackupKey keeps those out of the settings export and import.
  *
- * [claimFree]: the old trigger actions are gone, so no claims are kept. The claims key is neither read nor written and
- * routines may share a tag, code, network, device, beacon or place.
+ * Routines may share a tag, code, network, device, beacon or place; a voice phrase or alias belongs to one of them. The
+ * claims of the old trigger lists ([RoutineClaims]) are neither read nor written here; only the conversion does that.
  */
-class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boolean = false) {
-
-    private fun claims(): StoredClaims =
-        if (claimFree) RoutineClaims.read(NO_CLAIMS) else RoutineClaims.read(prefs.getString(CLAIMS_KEY))
+class RoutineStore(private val prefs: RoutinePrefs) {
 
     fun list(): RoutineList = RoutineJson.read(prefs.getString(KEY))
 
-    fun snapshot(): RoutineSnapshot = RoutineSnapshot(list(), claims())
+    fun snapshot(): RoutineSnapshot = RoutineSnapshot(list())
 
     /** The ids of the routines that have a code. */
     internal fun routinesWithCode(): Set<String> =
@@ -174,14 +159,6 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         }
         WifiUpdate.Changed(change)
     }
-
-    fun isClaimed(kind: TriggerKind, sourceId: String): ClaimState = snapshot().isClaimed(kind, sourceId)
-
-    /** See [RoutineSnapshot.keptClaims]. */
-    fun keptClaims(): List<RoutineSource> = snapshot().keptClaims()
-
-    /** See [RoutineSnapshot.cannotTell]. */
-    fun cannotTell(): Boolean = snapshot().cannotTell()
 
     /** See [RoutineSnapshot.isNewer]. */
     fun isNewer(): Boolean = snapshot().isNewer()
@@ -236,63 +213,26 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         RoutineCodes.read(prefs.getString(CODES_KEY))?.get(routine.id)?.get(action.id)?.fits(routine, action) == true
     }
 
-    /** The source ids of [kind] that a stored routine names or a claim holds. */
-    fun usedSources(kind: TriggerKind): Set<String> {
-        val named = (list() as? RoutineList.Ok)?.entries.orEmpty().flatMap { it.sources }
-        val claimed = (claims() as? StoredClaims.Ok)?.claims?.keys.orEmpty()
-        return (named + claimed).filter { it.kind == kind.name }.map { it.source }.toSet()
-    }
-
-    /** True when a source of [entry] would still not be free after [delete]: the old action would stay suppressed. */
-    fun heldAfterDelete(entry: RoutineEntry): Boolean {
-        if (claimFree) return false
-        val ok = list() as? RoutineList.Ok ?: return true
-        val rest = ok.entries.toMutableList().also { remove(it, entry) }
-        return stillClaimed(ok, rest, entry.sources).isNotEmpty()
-    }
-
-    /**
-     * Ask before [saveEdited]: the sources that [routine] no longer names and that would not be free after the save,
-     * because another routine or a blocked entry keeps them claimed.
-     */
-    fun heldAfterSave(routine: Routine): List<RoutineSource> {
-        if (claimFree) return emptyList()
-        val ok = list() as? RoutineList.Ok ?: return emptyList()
-        val at = ok.entries.indexOfFirst { idOf(it) == routine.id }
-        val before = ok.entries.getOrNull(at) as? RoutineEntry.Ready ?: return emptyList()
-        val after = RoutineEntry.Ready(routine)
-        val rest = ok.entries.toMutableList().also { it[at] = after }
-        return stillClaimed(ok, rest, before.sources.distinct() - after.sources.toSet())
-    }
-
-    /** Which of [sources] are not free once [rest] is stored instead of [list]. */
-    private fun stillClaimed(list: RoutineList.Ok, rest: List<RoutineEntry>, sources: List<RoutineSource>): List<RoutineSource> {
-        val claims = claims()
-        val after = RoutineClaims.read(RoutineClaims.next(claims, rest, true, RoutineClaims.cannotTell(list, claims)))
-        val left = RoutineList.Ok(rest, list.newer, list.extra)
-        return sources.filter { source ->
-            val kind = TriggerKind.values().firstOrNull { it.name == source.kind } ?: return@filter false
-            RoutineClaims.state(left, after, kind, source.source) != ClaimState.FREE
-        }
-    }
+    /** The source ids of [kind] that a stored routine names. */
+    fun usedSources(kind: TriggerKind): Set<String> =
+        (list() as? RoutineList.Ok)?.entries.orEmpty().flatMap { it.sources }
+            .filter { it.kind == kind.name }.map { it.source }.toSet()
 
     /**
      * Saves an edit that started from [baseline], null for a new routine. Reading, comparing and writing happen under
      * one lock. Whether the routine is on is not part of the comparison, and the stored choice stays, so the switch of
-     * the hub is neither a conflict nor undone. Routine and claims are written in one commit.
+     * the hub is neither a conflict nor undone.
      *
      * [schema2]: the edit holds the schema 2 fields. One that does not would drop them, so it is refused.
-     * [shareStarters]: routines have starters of their own, so another routine may start on the same tag, code, network,
-     * device, beacon or place. A voice phrase stays with one routine.
      */
     fun saveEdited(
-        routine: Routine, baseline: String?, schema2: Boolean = false, shareStarters: Boolean = false,
+        routine: Routine, baseline: String?, schema2: Boolean = false,
         normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
-    ): RoutineSave = saveEditedWithCodes(routine, baseline, schema2, shareStarters, normalize, emptyMap())
+    ): RoutineSave = saveEditedWithCodes(routine, baseline, schema2, normalize, emptyMap())
 
     /** [saveEdited] that stores [codes], by action id, in the same commit as the routine; null removes a code. */
     internal fun saveEditedWithCodes(
-        routine: Routine, baseline: String?, schema2: Boolean, shareStarters: Boolean, normalize: (String?) -> String,
+        routine: Routine, baseline: String?, schema2: Boolean, normalize: (String?) -> String,
         codes: Map<String, RoutineCode?>,
     ): RoutineSave = synchronized(lock) {
         val draft = (RoutineJson.readEntry(RoutineJson.toJson(routine)) as? RoutineEntry.Ready)?.routine
@@ -313,19 +253,10 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             if (now == content(draft) && codes.isEmpty()) return@synchronized RoutineSave.Saved(baselineOf(before))
             if (baseline == null || content(baseline) != now) return@synchronized RoutineSave.Changed(baselineOf(before))
         }
-        val owned = before?.let { RoutineEntry.Ready(it).sources }.orEmpty().toSet()
-        val taken = !claimFree && draft.triggers.any {
-            if (it.source.isEmpty() || RoutineSource(it.kind.name, it.source) in owned) return@any false
-            val state = stored.isClaimed(it.kind, it.source)
-            // when it cannot be told who holds a source, it is not shared either
-            val shared = shareStarters && it.kind != TriggerKind.SPEECH && state == ClaimState.CLAIMED
-            state != ClaimState.FREE && !shared
-        }
-        if (taken) return@synchronized RoutineSave.SourceUsed
-        // a phrase or alias belongs to one routine; the claim above only sees the phrase a starter is stored under
+        // a phrase or alias belongs to one routine
         val others = (stored.list as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Ready>()
             .map { it.routine }.filter { it.id != draft.id }
-        if ((shareStarters || claimFree) && StarterMatch.newPhraseTaken(before, draft, others, normalize) != null) {
+        if (StarterMatch.newPhraseTaken(before, draft, others, normalize) != null) {
             return@synchronized RoutineSave.SourceUsed
         }
         val next = if (before == null) draft else draft.copy(
@@ -448,40 +379,9 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         return content(entry.routine)
     }
 
-    /**
-     * Only after the user confirms: drops stored routines that cannot be read. They are kept in the backup key, and
-     * every claim stays, as one [release] can free.
-     */
+    /** Only after the user confirms: drops stored routines that cannot be read. They are kept in the backup key. */
     fun discardUnreadable(): RoutineWrite =
         if (list() is RoutineList.Unreadable) change(discarding = true) { RoutineWrite.OK } else RoutineWrite.INVALID
-
-    /**
-     * Only after the user confirms that the old actions may run again: clears the marker that makes unnamed sources
-     * [ClaimState.UNKNOWN]. Sources that are named or claimed stay claimed. Nothing calls this automatically.
-     */
-    fun resolveUnknown(): RoutineWrite = synchronized(lock) {
-        val list = list()
-        val rawClaims = prefs.getString(CLAIMS_KEY)
-        val claims = claims()
-        if (isNewer(list, claims)) return@synchronized RoutineWrite.NEWER_VERSION
-        if (!RoutineClaims.cannotTell(list, claims)) return@synchronized RoutineWrite.OK
-        val values = LinkedHashMap<String, String>()
-        if (claims == StoredClaims.Unreadable) backUp(values, CLAIMS_KEY, rawClaims, prefs.getString(backupKey(CLAIMS_KEY)))
-        val old = if (claims is StoredClaims.Ok) claims.copy(incomplete = false) else claims
-        val entries = (list as? RoutineList.Ok)?.entries.orEmpty()
-        values[CLAIMS_KEY] = RoutineClaims.next(old, entries, list is RoutineList.Ok)
-        commit(values)
-    }
-
-    /** Only after the user confirms: frees one of [keptClaims]. */
-    fun release(kind: TriggerKind, sourceId: String): RoutineWrite = synchronized(lock) {
-        val list = list()
-        val claims = claims()
-        if (isNewer(list, claims)) return@synchronized RoutineWrite.NEWER_VERSION
-        val source = RoutineSource(kind.name, sourceId)
-        if (claims !is StoredClaims.Ok || source !in RoutineClaims.kept(claims, list)) return@synchronized RoutineWrite.INVALID
-        commit(mapOf(CLAIMS_KEY to RoutineClaims.without(claims, source)))
-    }
 
     /** Adds [routine], or replaces the one with its id. */
     fun save(routine: Routine): RoutineWrite = put(routine, emptyMap())
@@ -489,10 +389,10 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
     /**
      * Whether a trigger list still holds entries: they are converted first. Each would run its own action after that,
      * without the checks of a routine saved now, so nothing is saved or switched on until then. Deleting and switching
-     * off always work. Only with routines owning their starters.
+     * off always work.
      */
     private fun unconverted(): Boolean =
-        claimFree && TriggerKind.values().any { RoutineImport.holdsEntries(prefs.getString(it.prefKey)) }
+        TriggerKind.values().any { RoutineImport.holdsEntries(prefs.getString(it.prefKey)) }
 
     private fun put(routine: Routine, codes: Map<String, RoutineCode?>): RoutineWrite {
         val entry = RoutineJson.readEntry(RoutineJson.toJson(routine))
@@ -518,21 +418,18 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
     /** [delete], with what [restore] needs; null when nothing was deleted. */
     fun deleteForUndo(entry: RoutineEntry): Pair<RoutineWrite, RoutineRemoved?> = synchronized(lock) {
         val before = prefs.getString(KEY)
-        val claimsBefore = prefs.getString(CLAIMS_KEY).takeUnless { claimFree }
         val index = (RoutineJson.read(before) as? RoutineList.Ok)?.entries.orEmpty().indexOfFirst { same(it, entry) }
         if (before == null || index < 0) return@synchronized RoutineWrite.INVALID to null
         val codes = idOf(entry)?.let { RoutineCodes.read(prefs.getString(CODES_KEY))?.get(it) }.orEmpty()
         val result = delete(entry)
         if (result != RoutineWrite.OK) return@synchronized result to null
-        val claimsAfter = prefs.getString(CLAIMS_KEY).takeUnless { claimFree }
-        result to RoutineRemoved(entry, index, before, claimsBefore, prefs.getString(KEY), claimsAfter, codes)
+        result to RoutineRemoved(entry, index, before, prefs.getString(KEY), codes)
     }
 
     /**
-     * Brings a deleted routine back. When nothing changed since, both stored values are exactly as before; otherwise
+     * Brings a deleted routine back. When nothing changed since, the stored list is exactly as before; otherwise
      * the routine is put back at its place among what is stored now. Doing it twice changes nothing. BLOCKED when
-     * another version with its id is stored by now, or one of its sources went to another routine since; without claims
-     * only when another routine took one of its voice phrases. While a trigger list is not converted, a routine that
+     * another version with its id is stored by now, or another routine took one of its voice phrases since. While a trigger list is not converted, a routine that
      * was on comes back switched off: [RoutineWrite.RESTORED_OFF].
      */
     fun restore(
@@ -540,12 +437,9 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
     ): RoutineWrite = synchronized(lock) {
         val held = (removed.entry as? RoutineEntry.Ready)?.routine?.takeIf { it.enabled && unconverted() }
         val entry = held?.let { RoutineEntry.Ready(it.copy(enabled = false)) } ?: removed.entry
-        val claims = removed.claimsBefore
         val codes = idOf(removed.entry)?.takeIf { removed.codes.isNotEmpty() }?.let { mapOf(it to removed.codes) }.orEmpty()
-        val sameClaims = claimFree || claims != null && prefs.getString(CLAIMS_KEY) == removed.claimsAfter
-        if (held == null && sameClaims && prefs.getString(KEY) == removed.routinesAfter) {
+        if (held == null && prefs.getString(KEY) == removed.routinesAfter) {
             val values = mutableMapOf(KEY to removed.routinesBefore)
-            if (!claimFree && claims != null) values[CLAIMS_KEY] = claims
             val stored = RoutineCodes.read(prefs.getString(CODES_KEY))
             if (stored != null && codes.isNotEmpty()) values[CODES_KEY] = RoutineCodes.write(codes + stored)
             return@synchronized commit(values)
@@ -554,19 +448,11 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             if (removed.entry in entries || entry in entries) return@change RoutineWrite.OK
             val id = idOf(entry)
             if (id != null && entries.any { idOf(it) == id }) return@change RoutineWrite.BLOCKED
-            if (claimFree) {
-                val back = (entry as? RoutineEntry.Ready)?.routine
-                val others = entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }
-                if (back != null && StarterMatch.newPhraseTaken(null, back, others, normalize) != null) {
-                    return@change RoutineWrite.BLOCKED
-                }
-                entries.add(removed.index.coerceIn(0, entries.size), entry)
-                return@change RoutineWrite.OK
+            val back = (entry as? RoutineEntry.Ready)?.routine
+            val others = entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+            if (back != null && StarterMatch.newPhraseTaken(null, back, others, normalize) != null) {
+                return@change RoutineWrite.BLOCKED
             }
-            val shared = (RoutineJson.read(removed.routinesBefore) as? RoutineList.Ok)?.entries.orEmpty()
-                .filterNot { same(it, removed.entry) }.flatMap { it.sources }.toSet()
-            val taken = entry.sources.toSet() - shared
-            if (entries.any { other -> other.sources.any { it in taken } }) return@change RoutineWrite.BLOCKED
             entries.add(removed.index.coerceIn(0, entries.size), entry)
             RoutineWrite.OK
         }
@@ -590,9 +476,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
     ): RoutineWrite = synchronized(lock) {
         val raw = prefs.getString(KEY)
         val list = RoutineJson.read(raw)
-        val rawClaims = prefs.getString(CLAIMS_KEY)
-        val claims = claims()
-        if (isNewer(list, claims)) return@synchronized RoutineWrite.NEWER_VERSION
+        if (isNewer(list)) return@synchronized RoutineWrite.NEWER_VERSION
         if (list is RoutineList.Unreadable && !discarding) return@synchronized RoutineWrite.BLOCKED
         val ok = list as? RoutineList.Ok
         val entries = ok?.entries.orEmpty().toMutableList()
@@ -602,12 +486,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         val unreadable = list is RoutineList.Unreadable
         val values = LinkedHashMap<String, String>()
         if (unreadable) backUp(values, KEY, raw, prefs.getString(backupKey(KEY)))
-        if (claims == StoredClaims.Unreadable) backUp(values, CLAIMS_KEY, rawClaims, prefs.getString(backupKey(CLAIMS_KEY)))
         values[KEY] = RoutineJson.write(entries, ok?.extra ?: JsonObject())
-        // judged on what was stored: rewriting must not turn "cannot tell" into "free"
-        if (!claimFree) {
-            values[CLAIMS_KEY] = RoutineClaims.next(claims, entries, ok != null, RoutineClaims.cannotTell(list, claims))
-        }
         val rawCodes = prefs.getString(CODES_KEY)
         val entered = codeEdits?.second.orEmpty()
         if (entered.isNotEmpty() && RoutineCodes.isNewer(rawCodes)) return@synchronized RoutineWrite.NEWER_VERSION
@@ -661,8 +540,6 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         const val CLAIMS_KEY = "routine_claims"
         const val CODES_KEY = "routine_codes"
 
-        private const val NO_CLAIMS = """{"version":1,"claims":[]}"""
-
         /** For the backup of codes of a newer version, which must not replace the one of unreadable codes. */
         private const val NEWER_CODES = CODES_KEY + "_newer"
         private const val NEWER_WIFI_CODES = WifiMemories.CODES_KEY + "_newer"
@@ -680,8 +557,6 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             if (old != null && old != "null" && old.isNotBlank() && old != backup) values[backupKey(key)] = old
         }
 
-        private fun isNewer(list: RoutineList, claims: StoredClaims) = claims == StoredClaims.Newer || isNewer(list)
-
         private fun isNewer(list: RoutineList) =
             (list as? RoutineList.Ok)?.newer == true || (list as? RoutineList.Unreadable)?.newer == true
 
@@ -692,16 +567,12 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
 
         /**
          * What a settings import writes for the routine keys. Codes only come in with the routines of the same file,
-         * see [importCodes]. An export without routines leaves the current ones
-         * and their claims in place; claims or the incomplete marker in it are still added. The current routines are also kept when the imported ones cannot be read or either
-         * side is of a newer version; the claims are then only added to. Claims of a kind whose trigger list is not
-         * imported are never dropped. Current claims of a newer version are not touched; the routines are then only
-         * switched off, when their server moves.
-         * Unreadable current values are backed up before they are replaced.
+         * see [importCodes]. An export without routines leaves the current ones in place. They are also kept when the
+         * imported ones cannot be read or either side is of a newer version. Unreadable current values are backed up
+         * before they are replaced. Claims in the file are not read, and none are written.
          *
          * [currentServers] and [currentActive] are the stored server settings. A code of this device is only kept when
          * its server has the same address after the import, and a routine with a guarded action only stays on then.
-         * With [claimFree] the claims of neither side are read, and none are written.
          *
          * [currentWifi] and [currentWifiCodes] are the Wi-Fi memory, which no file brings. A leaving action of it whose
          * server moves is removed, and so is a code.
@@ -713,11 +584,10 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         @JvmStatic
         @JvmOverloads
         fun importValues(
-            imported: Map<String, *>, current: String?, currentClaims: String?, currentCodes: String? = null,
-            currentServers: String? = null, currentActive: String? = null, claimFree: Boolean = false,
+            imported: Map<String, *>, current: String?, currentCodes: String? = null,
+            currentServers: String? = null, currentActive: String? = null,
             currentWifiCodes: String? = null, currentWifi: String? = null, loss: CodeLoss = CodeLoss {},
         ): Map<String, String> {
-            val claimsNow = currentClaims.takeUnless { claimFree }
             val before = RoutineServerAddresses.read(currentServers, currentActive)
             val after = RoutineServerAddresses.read(
                 imported[SERVERS_KEY] as? String ?: currentServers, imported[ACTIVE_KEY] as? String ?: currentActive,
@@ -734,7 +604,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             // ids of the routines that lost a code, which tells the user about them already
             val lostCode = HashSet<String>()
             val values = LinkedHashMap(
-                routineValues(imported, current, claimsNow, claimFree, codes, stays) { ids, fits ->
+                routineValues(imported, current, codes, stays) { ids, fits ->
                     lostCode.addAll(ids)
                     tell(if (fits) why else LostCodes.NOT_FITTING)
                 },
@@ -837,27 +707,16 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             } == true
 
         private fun routineValues(
-            imported: Map<String, *>, current: String?, currentClaims: String?, claimFree: Boolean, currentCodes: String?,
+            imported: Map<String, *>, current: String?, currentCodes: String?,
             stays: (RoutineCode) -> Boolean, lost: (Set<String>, Boolean) -> Unit,
         ): Map<String, String> {
-            val routines = imported[KEY] as? String
-            val theirs = RoutineClaims.read((imported[CLAIMS_KEY] as? String).takeUnless { claimFree })
-            val saysNothing = theirs == StoredClaims.Missing ||
-                (theirs is StoredClaims.Ok && theirs.claims.isEmpty() && !theirs.incomplete)
-            if (routines == null && saysNothing) return emptyMap()
-            val stored = RoutineClaims.read(currentClaims)
-            if (stored == StoredClaims.Newer) return emptyMap()
+            val routines = imported[KEY] as? String ?: return emptyMap()
             val now = RoutineJson.read(current)
             val incoming = RoutineJson.read(routines)
             val replaces = incoming is RoutineList.Ok && !incoming.newer && !isNewer(now)
-            val replacedKinds =
-                if (replaces) TriggerKind.values().filter { imported[it.prefKey] is String }.map { it.name }.toSet()
-                else emptySet()
 
             val values = LinkedHashMap<String, String>()
-            if (stored == StoredClaims.Unreadable) backUp(values, CLAIMS_KEY, currentClaims, null)
-            var result = incoming
-            if (replaces && routines != null) {
+            if (replaces) {
                 if (now is RoutineList.Unreadable) backUp(values, KEY, current, null)
                 val file = incoming as RoutineList.Ok
                 val own = distinctIds(file.entries)
@@ -873,9 +732,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                     if (moved.second.isNotEmpty()) lost(moved.second, false)
                 }
                 values[KEY] = if (kept == file.entries) routines else RoutineJson.write(kept, file.extra)
-                result = file.copy(entries = kept)
             }
-            if (!claimFree) values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, result, theirs, replaces, replacedKinds)
             return values
         }
 
@@ -1097,19 +954,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             return listOf("server", "when", "checks", "actions").all { one.get(it) == other.get(it) }
         }
 
-        /** Whether a stored routine holds a source, read at each call. */
-        fun claimedBy(context: Context): (TriggerKind, String) -> Boolean {
-            val app = context.applicationContext
-            return claimedBy { of(app) }
-        }
-
-        /** False also when the claims cannot be told. */
-        fun claimedBy(store: () -> RoutineStore): (TriggerKind, String) -> Boolean =
-            { kind, source -> store().isClaimed(kind, source) == ClaimState.CLAIMED }
-
         /**
-         * The store on the default preferences. With routines owning their starters the trigger lists are converted
-         * first, should the caller come before [RoutineUpgrade.atStart].
+         * The store on the default preferences. The trigger lists are converted first, should the caller come before [RoutineUpgrade.atStart].
          */
         @JvmStatic
         fun of(context: Context): RoutineStore {
@@ -1120,7 +966,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         /** [of] without converting, for what the conversion itself calls. */
         internal fun unconverted(context: Context): RoutineStore {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
-            return RoutineStore(SharedRoutinePrefs(prefs), claimFree = true)
+            return RoutineStore(SharedRoutinePrefs(prefs))
         }
     }
 }

@@ -145,14 +145,13 @@ class RoutineStarterRulesTest {
     }
 
     @Test
-    fun savingASharedStarter_isAllowedOnlyWithOwnStarters_andNeverForAPhrase() {
+    fun savingASharedStarter_isAllowed_butNeverForAPhrase() {
         val store = RoutineStore(FakeRoutinePrefs())
-        fun add(r: Routine, share: Boolean) = store.saveEdited(r, null, true, shareStarters = share)
+        fun add(r: Routine) = store.saveEdited(r, null, true)
         val tag = starter(TriggerKind.NFC, "04A1")
         val phrase = starter(TriggerKind.SPEECH, "sleep")
-        assertTrue(add(routine("a", tag, phrase), false) is RoutineSave.Saved)
-        assertEquals(RoutineSave.SourceUsed, add(routine("b", tag), false))
-        assertTrue(add(routine("b", tag), true) is RoutineSave.Saved)
-        assertEquals(RoutineSave.SourceUsed, add(routine("c", phrase), true))
+        assertTrue(add(routine("a", tag, phrase)) is RoutineSave.Saved)
+        assertTrue(add(routine("b", tag)) is RoutineSave.Saved)
+        assertEquals(RoutineSave.SourceUsed, add(routine("c", phrase)))
     }
 }

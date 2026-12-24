@@ -79,7 +79,7 @@ class RoutineReviewSafetyTest {
     fun anImportOverARoutineThatIsOffHere_marksItAsOff() {
         for (mine in listOf(lamp.copy(enabled = false), lamp.copy(enabled = false, note = null))) {
             val after = ready(
-                RoutineStore.importValues(mapOf(RoutineStore.KEY to list(lamp)), list(mine), null, currentServers = servers())
+                RoutineStore.importValues(mapOf(RoutineStore.KEY to list(lamp)), list(mine), currentServers = servers())
                     [RoutineStore.KEY],
             )
             assertEquals(ReviewGroup.WAS_OFF, items(after).single().group)
@@ -87,7 +87,7 @@ class RoutineReviewSafetyTest {
         // off only because of the import: it stays as such at the next import
         val arrived = RoutineMigration.unconfirmed(lamp)
         val again = ready(
-            RoutineStore.importValues(mapOf(RoutineStore.KEY to list(lamp)), list(arrived), null, currentServers = servers())
+            RoutineStore.importValues(mapOf(RoutineStore.KEY to list(lamp)), list(arrived), currentServers = servers())
                 [RoutineStore.KEY],
         )
         assertEquals(RoutineMigration.NOTE_IMPORTED, again.single().note)
@@ -110,22 +110,21 @@ class RoutineReviewSafetyTest {
         val item = RoutineReviewModel.single(items, "r1", RoutineStore.baselineOf(two))!!
         assertNull(RoutineReviewModel.single(items, "r1", "something else"))
         val prefs = FakeRoutinePrefs().apply { map[RoutineStore.KEY] = list(two) }
-        val result = RoutineStore(prefs, claimFree = true)
+        val result = RoutineStore(prefs)
             .confirmAndEnable("r1", item.baseline, { it in item.guardedActions }, normalize)
         assertEquals(RoutineWrite.OK, result)
         assertEquals(listOf(false, true), ready(prefs.map[RoutineStore.KEY]).single().actions.map { it.allowGuarded })
     }
 
-    private fun waitingStore(claims: String? = null) = FakeRoutinePrefs().apply {
+    private fun waitingStore() = FakeRoutinePrefs().apply {
         map[TriggerKind.NFC.prefKey] = "[${entry("tag-a", "Old")}]"
-        claims?.let { map[RoutineStore.CLAIMS_KEY] = it }
     }
 
     @Test
     fun nothingIsSavedOrSwitchedOnWhileAListHoldsEntries() {
         for (kind in TriggerKind.values()) {
             val prefs = FakeRoutinePrefs().apply { map[kind.prefKey] = "[{}]" }
-            val store = RoutineStore(prefs, claimFree = true)
+            val store = RoutineStore(prefs)
             val before = HashMap(prefs.map)
             // whatever it starts on
             assertEquals(kind.name, RoutineWrite.OLD_TRIGGER, store.save(routine("r1", "unrelated")))
@@ -137,7 +136,7 @@ class RoutineReviewSafetyTest {
     @Test
     fun anEditIsRefusedToo_butSwitchingOffAndDeletingWork() {
         val prefs = FakeRoutinePrefs()
-        val store = RoutineStore(prefs, claimFree = true)
+        val store = RoutineStore(prefs)
         store.save(routine("r1"))
         val stored = ready(prefs.map[RoutineStore.KEY]).single()
         prefs.map.putAll(waitingStore().map)
@@ -155,7 +154,7 @@ class RoutineReviewSafetyTest {
     @Test
     fun undoBringsARoutineBackSwitchedOffWhileAListHoldsEntries() {
         val prefs = FakeRoutinePrefs()
-        val store = RoutineStore(prefs, claimFree = true)
+        val store = RoutineStore(prefs)
         store.save(routine("r1"))
         val removed = store.deleteForUndo((store.list() as RoutineList.Ok).entries.single()).second!!
         prefs.map.putAll(waitingStore().map)
@@ -166,10 +165,9 @@ class RoutineReviewSafetyTest {
     }
 
     @Test
-    fun emptyListsAndTheSwitchOffBlockNothing() {
+    fun emptyListsBlockNothing() {
         val empty = FakeRoutinePrefs().apply { map[TriggerKind.NFC.prefKey] = "[]" }
-        assertEquals(RoutineWrite.OK, RoutineStore(empty, claimFree = true).save(routine("r1")))
-        assertEquals(RoutineWrite.OK, RoutineStore(waitingStore()).save(routine("r1")))
+        assertEquals(RoutineWrite.OK, RoutineStore(empty).save(routine("r1")))
     }
 
     @Test
@@ -179,7 +177,7 @@ class RoutineReviewSafetyTest {
             map.putAll(WifiMemories.write(Remembered(WifiMemory("home", true, "Home", listOf(leaving)))).first)
             map[RoutineStore.CODES_KEY] = """{"version":99,"routines":{}}"""
         }
-        val update = RoutineStore(prefs, claimFree = true).changeWifi("work", "s1", "Home")
+        val update = RoutineStore(prefs).changeWifi("work", "s1", "Home")
         assertTrue((update as WifiUpdate.Changed).change.off.isEmpty())
         assertEquals(
             RepairProblem.LEAVING_NOT_SENT, RoutineRepairs.read(prefs.map[RoutineRepairs.KEY]).single().problem,
@@ -194,7 +192,7 @@ class RoutineReviewSafetyTest {
             map.putAll(WifiMemories.write(Remembered(WifiMemory("home", true, "Home", listOf(leaving)))).first)
             map[WifiMemories.CODES_KEY] = newer
         }
-        val update = RoutineStore(prefs, claimFree = true).changeWifi("work", "s1", "Home")
+        val update = RoutineStore(prefs).changeWifi("work", "s1", "Home")
         assertTrue((update as WifiUpdate.Changed).change.off.isEmpty())
         assertEquals(newer, prefs.map[WifiMemories.CODES_KEY])
         assertEquals(
@@ -281,7 +279,7 @@ class RoutineReviewSafetyTest {
         val on = RoutineMigration.unconfirmed(lamp)
         val yes = GuardedYes.decode(GuardedYes("r1", emptySet(), RoutineStore.baselineOf(on)).encode())!!
         val prefs = FakeRoutinePrefs().apply { map[RoutineStore.KEY] = list(on) }
-        val result = RoutineStore(prefs, claimFree = true)
+        val result = RoutineStore(prefs)
             .confirmAndEnable(yes.id, yes.shown, { it.id != null && it.id in yes.guarded }, normalize)
         assertEquals(RoutineWrite.OK, result)
         assertFalse(ready(prefs.map[RoutineStore.KEY]).single().actions.single().allowGuarded)

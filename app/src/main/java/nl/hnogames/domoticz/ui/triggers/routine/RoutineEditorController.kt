@@ -1513,7 +1513,7 @@ class RoutineEditorController(
         }
         val saved = env.around {
             env.store.saveEditedWithCodes(
-                routine, d.baseline, true, true, env::normalize, codesToSave(d),
+                routine, d.baseline, true, env::normalize, codesToSave(d),
             )
         }
         when (val result = saved) {

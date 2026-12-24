@@ -93,9 +93,9 @@ class RoutineFlipTest {
 
     private fun upgrade() = RoutineUpgrade(device, { emptyMap() }, RoutineRunLog(runs)) { normalize }
 
-    private fun store() = RoutineStore(device, claimFree = true)
+    private fun store() = RoutineStore(device)
 
-    /** A routine per kind, with a check, that took the trigger number 3 over; saved as today, which claims it. */
+    /** A routine per kind, with a check, that took the trigger number 3 over; saved as today. */
     private fun takeOver(): List<Routine> {
         val scratch = Device()
         scratch.map.putAll(lists(3))

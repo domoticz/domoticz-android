@@ -26,7 +26,6 @@ import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.containers.WifiInfo;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
-import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.triggers.TriggerOutcome;
 import nl.hnogames.domoticz.triggers.WifiTransition;
@@ -128,7 +127,7 @@ public class WifiReceiver extends Worker {
         final CountDownLatch done = new CountDownLatch(1);
         pending.add(done);
         TriggerFire.run(context, TriggerKind.WIFI, event, idx, password,
-                value, isSceneOrGroup, serverId, serverName, null,
+                value, isSceneOrGroup, serverId, serverName,
                 WidgetDeadline.TOTAL_MS, outcome -> {
                     Log.i("WiseFyReceiver", "Wifi trigger " + event + ": " + outcome);
                     if (outcome != TriggerOutcome.NOTHING_TO_SEND && outcome != TriggerOutcome.SERVER_MISSING) {

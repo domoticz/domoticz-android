@@ -437,11 +437,9 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubAc
     override fun onRoutineCreate() = startActivity(RoutineEditorActivity.intent(requireContext()))
 
     override fun onRoutineDelete(card: HubItem.RoutineCard) {
-        val message = when {
-            routines.heldAfterDelete(card.entry) -> R.string.routine_delete_held
-            RoutineNote.MISSING_TRIGGER in card.notes -> R.string.routine_delete_no_trigger
-            else -> R.string.routine_delete_message
-        }
+        val message =
+            if (RoutineNote.MISSING_TRIGGER in card.notes) R.string.routine_delete_no_trigger
+            else R.string.routine_delete_message
         RoutineConfirmDialog.show(
             childFragmentManager, ACTION_DELETE_ROUTINE, identity(card.entry),
             getString(R.string.routine_delete_title, RoutineTexts.name(requireContext(), card.entry)),

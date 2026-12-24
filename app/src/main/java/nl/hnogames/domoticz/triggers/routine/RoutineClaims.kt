@@ -1,6 +1,5 @@
 package nl.hnogames.domoticz.triggers.routine
 
-import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import nl.hnogames.domoticz.triggers.TriggerKind
 
@@ -9,15 +8,12 @@ data class RoutineSource(val kind: String, val source: String) {
     override fun toString() = "RoutineSource($kind)"
 }
 
-/** Whether the old action of a source is suppressed because a routine took the source over. */
+/** Whether a routine had taken a source over from its old trigger action, as the conversion finds it. */
 enum class ClaimState {
     CLAIMED,
     FREE,
 
-    /**
-     * The stored data cannot tell. Callers must treat this as: do not fire. This also holds for a new trigger that was
-     * never converted, until the user resolves the state (RoutineStore.resolveUnknown).
-     */
+    /** The stored data cannot tell, so the old action must not be taken to have run. */
     UNKNOWN,
 }
 
@@ -39,13 +35,10 @@ sealed class StoredClaims {
     }
 }
 
-/** Pure decisions about claims. */
+/** Reads the claims that older versions stored. Only the conversion and the import of old data use them. */
 object RoutineClaims {
     private const val VERSION = 1
     private const val INCOMPLETE = "incomplete"
-
-    /** On a claim that stays although no routine names it, until RoutineStore.release or an import of its kind. */
-    private const val KEPT = "kept"
 
     fun read(raw: String?): StoredClaims {
         if (raw == null) return StoredClaims.Missing
@@ -83,14 +76,6 @@ object RoutineClaims {
         StoredClaims.Unreadable -> true
     }
 
-    /** An imported file without claims is complete when its routines name all their sources. */
-    private fun cannotTellImported(routines: RoutineList, claims: StoredClaims) =
-        if (claims == StoredClaims.Missing) routines != RoutineList.Missing && !allReadable(routines)
-        else cannotTell(routines, claims)
-
-    private fun allReadable(routines: RoutineList) =
-        routines is RoutineList.Ok && !routines.newer && routines.entries.all { it.sourcesComplete }
-
     private fun sourcesOf(routines: RoutineList) =
         (routines as? RoutineList.Ok)?.entries.orEmpty().flatMap { it.sources }
 
@@ -103,86 +88,5 @@ object RoutineClaims {
             cannotTell(routines, claims) -> ClaimState.UNKNOWN
             else -> ClaimState.FREE
         }
-    }
-
-    /**
-     * The claims to store next to [entries]. Every source they name is claimed. A claim nobody names is released only
-     * when it is not a kept one and all entries are known to name all their sources. [allKnown] false: the stored
-     * routines are missing or could not be read, so every unnamed claim becomes a kept one. [incomplete], or the marker
-     * of [old], records that unnamed sources stay unknown.
-     */
-    fun next(old: StoredClaims, entries: List<RoutineEntry>, allKnown: Boolean, incomplete: Boolean = false): String {
-        val before = old as? StoredClaims.Ok
-        val named = entries.flatMap { it.sources }.toSet()
-        val releasable = allKnown && entries.all { it.sourcesComplete }
-        val keep = before?.claims.orEmpty().filter { !releasable || isSet(it.value, KEPT) }.keys
-        val claims = LinkedHashMap<RoutineSource, JsonObject>()
-        for (source in keep + named) {
-            val claim = before?.claims?.get(source)?.deepCopy() ?: claim(source)
-            if (source in named) claim.remove(KEPT)
-            else if (!allKnown) claim.addProperty(KEPT, true)
-            claims[source] = claim
-        }
-        return write(claims, before?.extra, incomplete || before?.incomplete == true)
-    }
-
-    /**
-     * The claims to store after a settings import. [current] and [stored] are what is on the device, [incoming] and
-     * [imported] what the file holds. [replaces] is false when the current routines stay. Current claims are dropped
-     * only for the kinds in [replacedKinds], whose trigger lists the import replaces.
-     */
-    fun merge(
-        current: RoutineList,
-        stored: StoredClaims,
-        incoming: RoutineList,
-        imported: StoredClaims,
-        replaces: Boolean,
-        replacedKinds: Set<String>,
-    ): String {
-        val mine = (stored as? StoredClaims.Ok)?.claims.orEmpty()
-        val theirs = (imported as? StoredClaims.Ok)?.claims.orEmpty()
-        val after = if (replaces) incoming else current
-        val fromCurrent = (mine.keys + sourcesOf(current)).filter { it.kind !in replacedKinds }.toSet()
-
-        val claims = LinkedHashMap<RoutineSource, JsonObject>()
-        for (source in fromCurrent) claims[source] = mine[source]?.deepCopy() ?: claim(source)
-        for (source in theirs.keys + sourcesOf(incoming))
-            claims[source] = theirs[source]?.deepCopy() ?: claims[source] ?: claim(source)
-
-        val named = sourcesOf(after).toSet()
-        val complete = allReadable(after)
-        for ((source, claim) in claims) {
-            if (source in named) claim.remove(KEPT)
-            else if (!replaces || complete || source in fromCurrent) claim.addProperty(KEPT, true)
-        }
-
-        val extra = (imported as? StoredClaims.Ok)?.extra ?: (stored as? StoredClaims.Ok)?.extra
-        return write(claims, extra, cannotTell(current, stored) || cannotTellImported(incoming, imported))
-    }
-
-    /** The claims that stay although no routine names them. */
-    fun kept(claims: StoredClaims, routines: RoutineList): List<RoutineSource> {
-        val named = sourcesOf(routines).toSet()
-        return (claims as? StoredClaims.Ok)?.claims.orEmpty()
-            .filter { isSet(it.value, KEPT) && it.key !in named }.keys.toList()
-    }
-
-    /** [claims] without [source]. */
-    fun without(claims: StoredClaims.Ok, source: RoutineSource): String =
-        write(claims.claims - source, claims.extra, claims.incomplete)
-
-    private fun claim(source: RoutineSource) = JsonObject().apply {
-        addProperty("kind", source.kind)
-        addProperty("source", source.source)
-    }
-
-    private fun write(claims: Map<RoutineSource, JsonObject>, extra: JsonObject?, incomplete: Boolean): String {
-        val array = JsonArray()
-        claims.values.forEach { array.add(it) }
-        val root = extra?.deepCopy() ?: JsonObject()
-        root.addProperty("version", VERSION)
-        root.add("claims", array)
-        if (incomplete) root.addProperty(INCOMPLETE, true)
-        return root.toString()
     }
 }

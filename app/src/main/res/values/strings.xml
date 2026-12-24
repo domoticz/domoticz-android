@@ -1604,7 +1604,6 @@
     <string name="routine_delete_desc">Delete routine %1$s</string>
     <string name="routine_delete_title">Delete %1$s?</string>
     <string name="routine_delete_message">The original trigger will work on its own again.</string>
-    <string name="routine_delete_held">The trigger will not work on its own yet, because something else still holds it.</string>
     <string name="routine_delete_no_trigger">The trigger of this routine no longer exists.</string>
     <string name="routine_reading_device">Reading the device…</string>
     <string name="routine_switch_unread">Not switched on: %1$s could not be read, so it cannot be told whether it is a lock or protected device. Try again when the server is reachable.</string>

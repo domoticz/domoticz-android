@@ -195,7 +195,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         // the store checks under its own lock that no routine took the phrase meanwhile
         val result = RoutineSideEffects.of(app).around {
             runCatching {
-                RoutineStore.of(app).saveEdited(routine, null, schema2 = true, shareStarters = true, normalize = normalize)
+                RoutineStore.of(app).saveEdited(routine, null, schema2 = true, normalize = normalize)
             }.getOrNull()
         }
         if (result !is RoutineSave.Saved) {
@@ -238,9 +238,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** The phrases routines use; null when that cannot be told. */
     private fun routinePhrases(): Set<String>? = runCatching {
-        val store = RoutineStore.of(app)
-        if (store.cannotTell()) return@runCatching null
-        val used = store.usedSources(TriggerKind.SPEECH)
+        val used = RoutineStore.of(app).usedSources(TriggerKind.SPEECH)
         // routines also answer to names no source holds
         used + RoutinePhrases.all(routines())
     }.getOrNull()

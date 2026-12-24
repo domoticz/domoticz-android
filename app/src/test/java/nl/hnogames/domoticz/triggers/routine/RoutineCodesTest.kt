@@ -122,7 +122,7 @@ class RoutineCodesTest {
             val target = FakeRoutinePrefs()
             target.map[RoutineStore.KEY] = current
             target.map[codes] = currentCodes
-            target.map.putAll(RoutineStore.importValues(imported, current, null, currentCodes, servers()))
+            target.map.putAll(RoutineStore.importValues(imported, current, currentCodes, servers()))
             return sent(RoutineStore(target), of, door)
         }
 
@@ -211,7 +211,7 @@ class RoutineCodesTest {
 
         fun after(incoming: Routine, now: String): Routine {
             val file = mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(incoming))))
-            val values = RoutineStore.importValues(file, now, null, currentCodes, servers())
+            val values = RoutineStore.importValues(file, now, currentCodes, servers())
             return (RoutineJson.read(values[RoutineStore.KEY]) as RoutineList.Ok).entries
                 .map { (it as RoutineEntry.Ready).routine }.single()
         }
@@ -221,7 +221,7 @@ class RoutineCodesTest {
         val target = FakeRoutinePrefs()
         target.map[codes] = currentCodes
         target.map.putAll(RoutineStore.importValues(
-            mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(r)))), current, null, currentCodes, servers(),
+            mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(r)))), current, currentCodes, servers(),
         ))
         assertEquals(secret, sent(RoutineStore(target), r, door))
 
@@ -242,7 +242,7 @@ class RoutineCodesTest {
         val raw = """{"version":2,"routines":[{"id":"r1","name":"x"}]}"""
         val currentCodes = RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(7, false, "s1", "Home", secret))))
         fun codesAfter(file: String) =
-            RoutineCodes.read(RoutineStore.importValues(mapOf(RoutineStore.KEY to file), raw, null, currentCodes, servers())
+            RoutineCodes.read(RoutineStore.importValues(mapOf(RoutineStore.KEY to file), raw, currentCodes, servers())
                 .getValue(codes))!!
         assertEquals(secret, codesAfter(raw).getValue("r1").getValue("a1").code)
         assertTrue(codesAfter(raw.replace("\"x\"", "\"y\"")).isEmpty())
@@ -265,7 +265,7 @@ class RoutineCodesTest {
         val code = RoutineCode(5, false, "s1", "Home", secret)
         val wifi = RoutineCodes.write(mapOf("wifi_last" to mapOf("0" to code)))
         fun after(servers: String) = RoutineStore.importValues(
-            mapOf("remote_servers" to servers), null, null, null, servers(), currentWifiCodes = wifi,
+            mapOf("remote_servers" to servers), null, null, servers(), currentWifiCodes = wifi,
         )[WifiMemories.CODES_KEY]
 
         assertNull(after(servers()))
@@ -291,7 +291,7 @@ class RoutineCodesTest {
         )
         fun after(file: Map<String, String>, current: String, active: String? = null): Remembered? {
             val values = RoutineStore.importValues(
-                file, null, null, null, current, active, currentWifiCodes = stored[WifiMemories.CODES_KEY],
+                file, null, null, current, active, currentWifiCodes = stored[WifiMemories.CODES_KEY],
                 currentWifi = stored[WifiMemories.KEY],
             )
             return WifiMemories.read(values[WifiMemories.KEY], values[WifiMemories.CODES_KEY])
@@ -309,12 +309,12 @@ class RoutineCodesTest {
             Remembered(memory.copy(leaving = listOf(WifiLeaving(4, false, null, null, null)))),
         ).first
         val values = RoutineStore.importValues(
-            mapOf("active_server" to other), null, null, null, both, RoutineFixtures.server(),
+            mapOf("active_server" to other), null, null, both, RoutineFixtures.server(),
             currentWifi = follows[WifiMemories.KEY],
         )
         assertEquals(emptyList<WifiLeaving>(), WifiMemories.read(values[WifiMemories.KEY], null)!!.memory.leaving)
         assertNull(RoutineStore.importValues(
-            mapOf("remote_servers" to moved), null, null, null, servers(),
+            mapOf("remote_servers" to moved), null, null, servers(),
         )[WifiMemories.KEY])
     }
 
@@ -330,7 +330,7 @@ class RoutineCodesTest {
             val target = FakeRoutinePrefs()
             target.map[codes] = currentCodes
             val file = mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(incoming))))
-            target.map.putAll(RoutineStore.importValues(file, current, null, currentCodes, servers()))
+            target.map.putAll(RoutineStore.importValues(file, current, currentCodes, servers()))
             return RoutineStore(target).code(incoming, door)
         }
 

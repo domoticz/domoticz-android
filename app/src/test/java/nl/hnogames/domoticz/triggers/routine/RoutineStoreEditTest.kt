@@ -16,9 +16,6 @@ class RoutineStoreEditTest {
     private val prefs = FakeRoutinePrefs()
     private val store = RoutineStore(prefs)
     private val key = RoutineStore.KEY
-    private val claimsKey = RoutineStore.CLAIMS_KEY
-
-    private fun claimed(source: String) = store.isClaimed(TriggerKind.NFC, source)
 
     private fun stored(id: String = "r1") =
         (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single { it.routine.id == id }.routine
@@ -44,7 +41,7 @@ class RoutineStoreEditTest {
     fun aNewRoutine_isSaved_andASecondSaveWritesNothing() {
         val saved = RoutineSave.Saved(baseline(routine()))
         assertEquals(saved, store.saveEdited(routine(), null))
-        assertEquals(listOf(setOf(key, claimsKey)), prefs.commits)
+        assertEquals(listOf(setOf(key)), prefs.commits)
         untouched<RoutineSave>(saved) { store.saveEdited(routine(), null) }
     }
 
@@ -77,37 +74,6 @@ class RoutineStoreEditTest {
     }
 
     @Test
-    fun sourcesAreClaimedAndReleasedInOneCommit() {
-        val old = given(routine("r1", "tag-a"))
-        store.saveEdited(routine("r1", "tag-b"), old)
-        assertEquals(listOf(setOf(key, claimsKey)), prefs.commits)
-        assertEquals(ClaimState.FREE, claimed("tag-a"))
-        assertEquals(ClaimState.CLAIMED, claimed("tag-b"))
-    }
-
-    @Test
-    fun aSourceOfAnotherRoutine_cannotBeAdded_butAnOwnedSharedOneStays() {
-        store.save(routine("r2", "tag-a"))
-        untouched<RoutineSave>(RoutineSave.SourceUsed) { store.saveEdited(routine("r1", "tag-a"), null) }
-        store.save(routine("r1", "tag-a"))
-        val mine = routine("r1", "tag-a").copy(name = "Mine")
-        assertEquals(RoutineSave.Saved(baseline(mine)), store.saveEdited(mine, baseline(routine("r1", "tag-a"))))
-    }
-
-    @Test
-    fun heldAfterSave_namesTheRemovedSourcesThatStayClaimed() {
-        store.save(routine("r1", "tag-a", "tag-b"))
-        store.save(routine("r2", "tag-a"))
-        assertEquals(listOf(RoutineSource("NFC", "tag-a")), store.heldAfterSave(routine("r1", "tag-c")))
-        val newer = json(routine("new", "tag-b")).apply { addProperty("schema", 2) }
-        prefs.map[key] = file(json(routine("r1", "tag-a", "tag-b")), newer)
-        assertEquals(
-            listOf(RoutineSource("NFC", "tag-a"), RoutineSource("NFC", "tag-b")),
-            store.heldAfterSave(routine("r1", "tag-c")),
-        )
-    }
-
-    @Test
     fun unreadableAndNewerData_isLeftAsItIs() {
         val old = given()
         val mine = routine().copy(name = "Mine")
@@ -122,9 +88,6 @@ class RoutineStoreEditTest {
             prefs.map[key] = raw
             untouched(result) { store.saveEdited(mine, old) }
         }
-        prefs.map[key] = file(json())
-        prefs.map[claimsKey] = """{"version":2,"claims":[]}"""
-        untouched<RoutineSave>(RoutineSave.Newer) { store.saveEdited(mine, old) }
     }
 
     @Test
@@ -139,7 +102,6 @@ class RoutineStoreEditTest {
         val json = json().apply { addProperty("future", 7) }
         json.getAsJsonArray("actions")[0].asJsonObject.addProperty("later", "x")
         prefs.map[key] = file(json)
-        store.resolveUnknown()
         store.setEnabled("r1", false)
         val read = stored()
         store.saveEdited(read.copy(name = "Mine"), baseline(read))
@@ -150,13 +112,10 @@ class RoutineStoreEditTest {
     }
 
     @Test
-    fun undo_doesNotReplaceANewerVersion_orTakeASourceBack() {
+    fun undo_doesNotReplaceANewerVersion() {
         store.save(routine("r1", "tag-a"))
         val removed = store.deleteForUndo(RoutineEntry.Ready(routine("r1", "tag-a"))).second!!
         store.save(routine("r1", "tag-a").copy(name = "Newer"))
-        untouched(RoutineWrite.BLOCKED) { store.restore(removed) }
-        store.delete(RoutineEntry.Ready(routine("r1")))
-        store.save(routine("r2", "tag-a"))
         untouched(RoutineWrite.BLOCKED) { store.restore(removed) }
     }
 
@@ -273,7 +232,7 @@ class RoutineStoreEditTest {
         val prefs = FakeRoutinePrefs()
         RoutineStore(prefs).save(waiting("1"))
         RoutineStore(prefs).save(waiting("2"))
-        val store = RoutineStore(prefs, claimFree = true)
+        val store = RoutineStore(prefs)
         val both = stored(store).map { yes(it) }
         prefs.map[TriggerKind.NFC.prefKey] = """[{"id":"t","name":"N","enabled":true,"switchIdx":4}]"""
         prefs.commits.clear()

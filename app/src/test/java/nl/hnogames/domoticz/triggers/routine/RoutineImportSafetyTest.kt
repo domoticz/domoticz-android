@@ -32,7 +32,7 @@ class RoutineImportSafetyTest {
 
     private fun imported(file: String, current: String?, fileCodes: String? = null, currentCodes: String? = null) =
         RoutineStore.importValues(
-            listOfNotNull("routines" to file, fileCodes?.let { "routine_codes" to it }).toMap(), current, null, currentCodes,
+            listOfNotNull("routines" to file, fileCodes?.let { "routine_codes" to it }).toMap(), current, currentCodes,
             servers(),
         )
 
@@ -47,7 +47,7 @@ class RoutineImportSafetyTest {
         currentServers?.let { prefs.map["remote_servers"] = it }
         prefs.map.putAll(file)
         prefs.map.putAll(
-            RoutineStore.importValues(file, current, null, currentCodes, currentServers, currentActive) { lost.add(it) },
+            RoutineStore.importValues(file, current, currentCodes, currentServers, currentActive) { lost.add(it) },
         )
         return prefs
     }
@@ -259,7 +259,7 @@ class RoutineImportSafetyTest {
     @Test
     fun aWifiCode_isDroppedWhenTheActiveServerWritesOverItsEntry() {
         val values = RoutineStore.importValues(
-            mapOf("active_server" to server("evil.example")), list(locked), null, codes(), servers(), server(),
+            mapOf("active_server" to server("evil.example")), list(locked), codes(), servers(), server(),
             currentWifiCodes = codes("w1"),
         )
         assertEquals(emptyMap<String, Any>(), RoutineCodes.read(values[WifiMemories.CODES_KEY]))
@@ -277,13 +277,12 @@ class RoutineImportSafetyTest {
     }
 
     @Test
-    fun withNewerClaims_aMovedGuardedRoutineIsStillSwitchedOff() {
-        val claims = """{"version":2,"claims":[]}"""
+    fun aMovedServerSwitchesAGuardedRoutineOff() {
         val theirs = servers(server("evil.example"))
         for ((mine, why) in listOf(codes() to LostCodes.GUARDED_MOVED, codes("r1") to LostCodes.ADDRESS_CHANGED)) {
             val lost = mutableListOf<LostCodes>()
             val values = RoutineStore.importValues(
-                mapOf("remote_servers" to theirs), list(locked), claims, mine, servers(),
+                mapOf("remote_servers" to theirs), list(locked), mine, servers(),
             ) { lost.add(it) }
             assertEquals(listOf(why), lost)
             assertFalse(ready(values).enabled)
@@ -333,14 +332,14 @@ class RoutineImportSafetyTest {
         val newer = """{"version":2,"routines":{}}"""
         val lost = mutableListOf<LostCodes>()
         val values = RoutineStore.importValues(
-            mapOf("active_server" to server("evil.example")), null, null, null, servers(), server(),
+            mapOf("active_server" to server("evil.example")), null, null, servers(), server(),
             currentWifiCodes = newer,
         ) { lost.add(it) }
         assertEquals(newer, values[WifiMemories.CODES_KEY + "_newer_unparsed_backup"])
         assertEquals(emptyMap<String, Any>(), RoutineCodes.read(values[WifiMemories.CODES_KEY]))
         assertEquals(listOf(LostCodes.NEWER_CODES), lost)
         // unchanged server settings leave them as they are
-        val kept = RoutineStore.importValues(mapOf("remote_servers" to servers()), null, null, null, servers(), null, currentWifiCodes = newer)
+        val kept = RoutineStore.importValues(mapOf("remote_servers" to servers()), null, null, servers(), null, currentWifiCodes = newer)
         assertFalse(WifiMemories.CODES_KEY in kept)
     }
 

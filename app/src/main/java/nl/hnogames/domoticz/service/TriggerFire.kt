@@ -1,18 +1,20 @@
-package nl.hnogames.domoticz.triggers
+package nl.hnogames.domoticz.service
 
 import android.content.Context
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerExecutor
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerOutcome
+import nl.hnogames.domoticz.triggers.TriggerTarget
 
 /** Java-friendly listener for [TriggerFire.run]. Called once, on the main thread. */
 fun interface TriggerCallback {
     fun onDone(outcome: TriggerOutcome)
 }
 
-/** Entry point for the Java callers (receivers, activities, services): runs a trigger through [TriggerExecutor]. */
+/** [TriggerExecutor.run] for [WifiReceiver], which sends what the Wi-Fi memory holds for leaving a network. */
 object TriggerFire {
-    /**
-     * [callback] may be null. [serverId] and [serverName] are the entry's stamp (both null: follows the active server).
-     * [entryId] is the id of the stored entry; the last run is recorded under it (null records nothing).
-     */
+    /** [callback] may be null. [serverId] and [serverName] both null: the active server. */
     @JvmStatic
     fun run(
         context: Context,
@@ -24,13 +26,12 @@ object TriggerFire {
         isSceneOrGroup: Boolean,
         serverId: String?,
         serverName: String?,
-        entryId: String?,
         timeoutMs: Long,
         callback: TriggerCallback?,
     ) {
         TriggerExecutor.run(
             context, kind, event,
-            TriggerTarget(idx, password, value, isSceneOrGroup, serverId, serverName, entryId),
+            TriggerTarget(idx, password, value, isSceneOrGroup, serverId, serverName),
             timeoutMs,
         ) { outcome -> callback?.onDone(outcome) }
     }

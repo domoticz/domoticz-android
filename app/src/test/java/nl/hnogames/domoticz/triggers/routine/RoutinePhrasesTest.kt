@@ -126,7 +126,7 @@ class RoutinePhrasesTest {
     private val store = RoutineStore(prefs)
 
     private fun save(phrase: String, id: String) = store.saveEdited(
-        RoutinePhrases.routine(entry(phrase), phrase, id), null, schema2 = true, shareStarters = true, normalize = normalize,
+        RoutinePhrases.routine(entry(phrase), phrase, id), null, schema2 = true, normalize = normalize,
     )
 
     @Test
@@ -242,7 +242,7 @@ class RoutinePhrasesTest {
 
     @Test
     fun aPhraseOrAliasOfARoutineIsNotSavedAgain() {
-        store.saveEdited(spoken("r1", voice("movie", "cinema")), null, schema2 = true, shareStarters = true, normalize = normalize)
+        store.saveEdited(spoken("r1", voice("movie", "cinema")), null, schema2 = true, normalize = normalize)
         assertEquals(RoutineSave.SourceUsed, save("movie", "r2"))
         assertEquals(RoutineSave.SourceUsed, save("cinema", "r3"))
         assertEquals(1, (store.list() as RoutineList.Ok).entries.size)

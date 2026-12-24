@@ -13,7 +13,7 @@ import org.junit.Test
 import java.util.Locale
 
 class SpeechClaimKeyTest {
-    private val store = RoutineStore(FakeRoutinePrefs(), claimFree = true)
+    private val store = RoutineStore(FakeRoutinePrefs())
 
     private fun save(source: String) = store.save(
         routine("r1").copy(triggers = listOf(RoutineTrigger(TriggerKind.SPEECH, source, TriggerEvent.FIRE))),
