@@ -216,6 +216,15 @@ class RoutineEditorControllerTest {
         assertEquals(RoutineCommand.OFF, c.draft!!.actions.single().action.command)
     }
 
+    @Test fun actionsOfAMissingServerCannotBeMoved() {
+        val c = filled()
+        c.beginPick(null)
+        c.picked(6, "Fan", false)
+        assertTrue(c.view()!!.actions.first().canDown)
+        env.serverThere = false
+        assertTrue(c.view()!!.actions.none { it.canUp || it.canDown })
+    }
+
     @Test fun anUnknownRoutineIsClosed() {
         assertEquals(EditorClosed.GONE, editor("nothing").closed)
     }

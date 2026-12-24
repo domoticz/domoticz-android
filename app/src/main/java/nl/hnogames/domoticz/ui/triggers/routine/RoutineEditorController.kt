@@ -567,7 +567,7 @@ class RoutineEditorController(
         val serverError = issues.any { it.problem == RoutineIssue.Problem.NO_SERVER }
         val actions = d.actions.mapIndexed { index, row ->
             ActionItem(
-                row.key, row.action, actionNote(d, row), of(row.key), index > 0, index < d.actions.lastIndex, missing,
+                row.key, row.action, actionNote(d, row), of(row.key), !missing && index > 0, !missing && index < d.actions.lastIndex, missing,
             )
         }
         val free = of(null)
