@@ -61,7 +61,8 @@ public class NotificationUtil {
         List<String> alarmNot = prefUtil.getAlarmNotifications();
 
         try {
-            if (prefUtil.isNotificationsEnabled() && suppressedNot != null && !suppressedNot.contains(notification.getText())) {
+            if (NotificationPolicy.shouldShow(prefUtil.isNotificationsEnabled(), suppressedNot, notification.getTitle(),
+                    notification.getText(), context.getString(R.string.app_name_domoticz))) {
                 NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 
                 // Create all notification channels
