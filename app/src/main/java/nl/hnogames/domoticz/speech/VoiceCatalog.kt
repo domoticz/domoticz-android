@@ -23,6 +23,7 @@ data class VoiceCandidate(
     val roomName: String?,
     val light: Boolean = false,
     val rooms: List<Int> = emptyList(),
+    val quantities: List<VoiceQuantity> = emptyList(),
 )
 
 /** The speakable things of one server ([serverId] null: the active server), read at [loadedAt] (epoch ms). */
@@ -32,4 +33,6 @@ data class VoiceCatalog(
     val loadedAt: Long,
     val serverName: String? = null,
     val rooms: List<VoiceRoom> = emptyList(),
+    /** Devices that are only asked about: commands never look here. */
+    val sensors: List<VoiceCandidate> = emptyList(),
 )

@@ -1498,6 +1498,45 @@
     <string name="speech_room_no_value">A room is only switched: say “on” or “off” for %1$s</string>
     <string name="speech_room_unchecked">%1$s could not be checked. Say it again</string>
     <string name="speech_tpl_value">value</string>
+    <!-- Spoken questions. Translator: patterns separated by |, {name} is the device or room. A question only reads. -->
+    <string name="speech_ask_state">is {name} on|is {name} off|is {name} on or off|is {name} open|is {name} closed|are {name} on|are {name} off|what is state of {name}|what is status of {name}</string>
+    <string name="speech_ask_temperature">how warm is {name}|how warm is it in {name}|how cold is {name}|how cold is it in {name}|what is temperature {name}|what is temperature in {name}|what is temperature of {name}|what s temperature {name}|what s temperature in {name}|what s temperature of {name}|what is {name} temperature|what s {name} temperature</string>
+    <string name="speech_ask_humidity">how humid is {name}|how humid is it in {name}|what is humidity {name}|what is humidity in {name}|what is humidity of {name}|what s humidity in {name}|what is {name} humidity|what s {name} humidity</string>
+    <string name="speech_ask_setpoint">what is {name} set to|what is {name} set at|what s {name} set to|what is setpoint of {name}|what is setpoint in {name}</string>
+    <string name="speech_ask_power">how much power are we using|how much power do we use|how much power is {name} using|how much power does {name} use|what is power of {name}|what is power usage of {name}</string>
+    <string name="speech_ask_energy">how much energy have we used today|how much energy did we use today|how much energy has {name} used today|how much energy did {name} use today</string>
+    <string name="speech_ask_level">what is level of {name}|how bright is {name}</string>
+    <string name="speech_ask_value">what is {name}|what s {name}|what does {name} say</string>
+    <!-- Translator: first words that make a sentence a question, so it never switches anything; separated by | -->
+    <string name="speech_ask_leads">is|are|how|what|whats|which|does|did</string>
+    <string name="speech_ask_reading">Reading…</string>
+    <string name="speech_ask_again">Ask again</string>
+    <string name="speech_ask_answer">%1$s: %2$s</string>
+    <string name="speech_ask_on">on</string>
+    <string name="speech_ask_off">off</string>
+    <string name="speech_ask_open">open</string>
+    <string name="speech_ask_closed">closed</string>
+    <string name="speech_ask_humidity_value">humidity %1$s</string>
+    <string name="speech_ask_setpoint_value">set to %1$s</string>
+    <string name="speech_ask_no_match">No device matches that question</string>
+    <string name="speech_ask_no_server">The devices could not be loaded, so nothing was read</string>
+    <string name="speech_ask_unread">%1$s could not be read</string>
+    <string name="speech_ask_unreachable">%1$s is unreachable, so there is no current value</string>
+    <string name="speech_ask_refused_lock">%1$s is a lock or security panel. It cannot be asked about by voice</string>
+    <string name="speech_ask_refused_protected">%1$s is protected. It cannot be asked about by voice</string>
+    <plurals name="speech_ask_age_minutes">
+        <item quantity="one">Last updated %d minute ago</item>
+        <item quantity="other">Last updated %d minutes ago</item>
+    </plurals>
+    <plurals name="speech_ask_age_hours">
+        <item quantity="one">Last updated %d hour ago</item>
+        <item quantity="other">Last updated %d hours ago</item>
+    </plurals>
+    <plurals name="speech_ask_age_days">
+        <item quantity="one">Last updated %d day ago</item>
+        <item quantity="other">Last updated %d days ago</item>
+    </plurals>
+    <string name="trigger_voice_help_questions">Questions. Asking only reads and switches nothing. For example: %1$s</string>
     <string name="speech_value_level_range">Say a level from 0 to 100 percent</string>
     <!-- Translator: a level is whole percentages only, like 40 and not 40.5 -->
     <string name="speech_value_whole">Say a whole percentage</string>

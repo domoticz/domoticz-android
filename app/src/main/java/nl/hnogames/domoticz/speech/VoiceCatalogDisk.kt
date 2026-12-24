@@ -7,7 +7,7 @@ enum class VoiceFreshness { FRESH, STALE, WRONG_SERVER, NONE }
 
 /** Pure: the stored form of a [VoiceCatalog] (what Gson reads and writes) and its freshness. Tolerant of whatever was stored. */
 object VoiceCatalogDisk {
-    const val VERSION = 3
+    const val VERSION = 4
     /** How long a catalog whose rooms could not be read counts as fresh. */
     const val ROOMS_RETRY_MS = 30_000L
     const val FRESH_MS = 600_000L
@@ -16,14 +16,14 @@ object VoiceCatalogDisk {
 
     data class Item(
         val kind: String?, val idx: Int, val name: String?, val family: String?, val refused: String?,
-        val light: Boolean? = null, val rooms: List<Int?>? = null,
+        val light: Boolean? = null, val rooms: List<Int?>? = null, val quantities: List<String?>? = null,
     )
 
     data class Room(val idx: Int, val name: String?)
 
     data class Disk(
         val v: Int, val serverId: String?, val serverName: String?, val loadedAt: Long, val items: List<Item?>?,
-        val rooms: List<Room?>? = null,
+        val rooms: List<Room?>? = null, val sensors: List<Item?>? = null,
     )
 
     @JvmStatic
@@ -32,8 +32,13 @@ object VoiceCatalogDisk {
     @JvmStatic
     fun toDisk(catalog: VoiceCatalog): Disk = Disk(
         VERSION, catalog.serverId, catalog.serverName, catalog.loadedAt,
-        catalog.candidates.map { Item(it.key.kind.name, it.key.idx, it.name, it.family.name, it.refused?.name, it.light, it.rooms) },
+        catalog.candidates.map(::item),
         catalog.rooms.map { Room(it.idx, it.name) },
+        catalog.sensors.map(::item),
+    )
+
+    private fun item(c: VoiceCandidate) = Item(
+        c.key.kind.name, c.key.idx, c.name, c.family.name, c.refused?.name, c.light, c.rooms, c.quantities.map { it.name },
     )
 
     /** Null when [d] is null, of another version or of another server. An item with no name, a name over [MAX_NAME] characters or an unknown value is dropped; at most [MAX_ITEMS] are read.
@@ -50,8 +55,15 @@ object VoiceCatalogDisk {
             if (name.isBlank() || name.length > MAX_NAME) continue
             if (r.idx !in rooms) rooms[r.idx] = VoiceRoom(r.idx, name)
         }
+        return VoiceCatalog(
+            d.serverId, candidates(d.items, rooms.keys), d.loadedAt, d.serverName, rooms.values.toList(),
+            candidates(d.sensors, rooms.keys),
+        )
+    }
+
+    private fun candidates(items: List<Item?>?, rooms: Set<Int>): List<VoiceCandidate> {
         val candidates = ArrayList<VoiceCandidate>()
-        for (i in d.items.orEmpty()) {
+        for (i in items.orEmpty()) {
             if (candidates.size >= MAX_ITEMS) break
             if (i == null) continue
             val name = i.name ?: continue
@@ -60,9 +72,10 @@ object VoiceCatalogDisk {
             val family = enumOrNull<DeviceFamily>(i.family) ?: continue
             val refused = if (i.refused == null) null else (enumOrNull<VoiceRefusal>(i.refused) ?: continue)
             val member = i.rooms.orEmpty().filterNotNull().filter { it in rooms }.distinct()
-            candidates.add(VoiceCandidate(VoiceKey(kind, i.idx), name, family, refused, null, i.light == true, member))
+            val quantities = i.quantities.orEmpty().mapNotNull { enumOrNull<VoiceQuantity>(it) }
+            candidates.add(VoiceCandidate(VoiceKey(kind, i.idx), name, family, refused, null, i.light == true, member, quantities))
         }
-        return VoiceCatalog(d.serverId, candidates, d.loadedAt, d.serverName, rooms.values.toList())
+        return candidates
     }
 
     @JvmStatic

@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.ui.device.DeviceFamily
 
 sealed interface SpeechUiState {
     object Idle : SpeechUiState
@@ -64,10 +65,30 @@ sealed interface SpeechUiState {
     data class Routine(val message: String, val tone: RoutineTone) : SpeechUiState
     data class Error(val kind: SpeechErrorKind) : SpeechUiState
 
+    /** A question is being answered: the device is read from the server. */
+    data class Reading(val heard: String) : SpeechUiState
+
+    /** A question named more than one device. */
+    data class Which(
+        val heard: String, val subject: VoiceSubject, val choices: List<VoiceChoice>, val serverId: String?, val serverName: String?,
+    ) : SpeechUiState
+
+    /** What a question came to, or why it has no answer. [again] is what to read to ask once more. */
+    data class Answer(val heard: String, val text: String, val age: String? = null, val again: VoiceAskAgain? = null) : SpeechUiState
+
     /** No recognizer on the device. */
     object Unavailable : SpeechUiState
     object NoPermission : SpeechUiState
 }
+
+/** The device an answer was read from, on the server of its catalog. */
+data class VoiceAskAgain(
+    val subject: VoiceSubject, val key: VoiceKey, val name: String, val family: DeviceFamily,
+    val serverId: String?, val serverName: String?,
+)
+
+val SpeechUiState.question: Boolean
+    get() = this is SpeechUiState.Reading || this is SpeechUiState.Which || this is SpeechUiState.Answer
 
 enum class RoomProblem { EMPTY, NO_LIGHTS, TOO_MANY, NO_VALUE, UNCHECKED }
 
@@ -92,6 +113,9 @@ sealed interface SpeechEvent {
     /** The phrase being sent belongs to a routine, or more is known about the one shown. */
     data class Routine(val message: String, val tone: RoutineTone) : SpeechEvent
     data class Heard(val match: SpeechMatch) : SpeechEvent
+
+    /** The next state of a question: only a question state is taken. */
+    data class Question(val next: SpeechUiState) : SpeechEvent
     data class RecognizerError(val kind: SpeechErrorKind) : SpeechEvent
 
     /** Capture mode: the phrase that was heard, for the settings to store. */
@@ -152,7 +176,9 @@ object SpeechReducer {
         return when (event) {
             SpeechEvent.Start -> SpeechUiState.Listening
             SpeechEvent.EndOfSpeech -> if (state is SpeechUiState.Listening) SpeechUiState.Processing else state
-            SpeechEvent.Cancel -> if (state.recognizing()) SpeechUiState.Idle else state
+            SpeechEvent.Cancel -> if (state.recognizing() || state is SpeechUiState.Reading) SpeechUiState.Idle else state
+            is SpeechEvent.Question ->
+                if ((state.recognizing() || state.question) && event.next.question) event.next else state
             SpeechEvent.NoRecognizer -> SpeechUiState.Unavailable
             SpeechEvent.NoPermission -> SpeechUiState.NoPermission
             SpeechEvent.SendOk, is SpeechEvent.SendOkUndo, is SpeechEvent.SendFailed -> state

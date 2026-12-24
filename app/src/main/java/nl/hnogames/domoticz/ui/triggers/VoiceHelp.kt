@@ -1,6 +1,11 @@
 package nl.hnogames.domoticz.ui.triggers
 
+import nl.hnogames.domoticz.speech.VoiceCandidate
+import nl.hnogames.domoticz.speech.VoiceCatalog
+import nl.hnogames.domoticz.speech.VoiceQuantity
+import nl.hnogames.domoticz.speech.VoiceTargetKind
 import nl.hnogames.domoticz.speech.VoiceTemplates
+import nl.hnogames.domoticz.ui.device.DeviceFamily
 
 /** One line of the "What you can say" sheet; [VoiceHelp.lines] says which, the sheet turns them into localized text. */
 sealed class VoiceHelpLine {
@@ -33,6 +38,9 @@ sealed class VoiceHelpLine {
 
     /** Examples of switching a room, with the names of the user's own rooms. */
     data class Rooms(val lights: String, val all: String) : VoiceHelpLine()
+
+    /** Examples of questions, with the names of the user's own devices. */
+    data class Questions(val examples: List<String>) : VoiceHelpLine()
 
     /** Locks, security panels and protected devices are never operated by voice. */
     object Safety : VoiceHelpLine()
@@ -95,6 +103,28 @@ object VoiceHelp {
         val on = VoiceTemplates.examples(onPatterns, offPatterns, lights)?.first ?: return null
         val off = VoiceTemplates.examples(onPatterns, offPatterns, all)?.second ?: return null
         return VoiceHelpLine.Rooms(on, off)
+    }
+
+    /**
+     * One example question per thing the [catalog] can be asked about, made from the first fitting pattern. Null when it
+     * has nothing to ask about. Locks and protected devices are never named.
+     */
+    fun questionLine(
+        catalog: VoiceCatalog, statePatterns: String, temperaturePatterns: String, setpointPatterns: String, powerPatterns: String,
+    ): VoiceHelpLine.Questions? {
+        val devices = (catalog.candidates + catalog.sensors).filter { it.key.kind == VoiceTargetKind.DEVICE && it.refused == null }
+        fun name(fits: (VoiceCandidate) -> Boolean) =
+            devices.filter(fits).map { TriggerDisplayText.of(it.name) }.firstOrNull { it.isNotBlank() }
+        fun named(patterns: String, name: String?): String? =
+            name?.let { n -> patterns.split('|').firstOrNull { "{name}" in it }?.replace("{name}", n) }
+        val examples = listOfNotNull(
+            named(statePatterns, name { it.light } ?: name { it.family == DeviceFamily.TOGGLE }),
+            named(temperaturePatterns, name { VoiceQuantity.TEMPERATURE in it.quantities }),
+            named(setpointPatterns, name { VoiceQuantity.SETPOINT in it.quantities }),
+            powerPatterns.split('|').firstOrNull { "{name}" !in it && it.isNotBlank() }
+                ?.takeIf { devices.any { VoiceQuantity.POWER in it.quantities } },
+        )
+        return if (examples.isEmpty()) null else VoiceHelpLine.Questions(examples)
     }
 
     private fun withBuiltin(out: MutableList<VoiceHelpLine>, builtin: Pair<String, String>, valueExample: String?): List<VoiceHelpLine> {

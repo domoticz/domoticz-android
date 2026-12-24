@@ -7,6 +7,22 @@ import org.junit.Test
 import java.util.Locale
 
 class VoiceHelpTest {
+    @Test
+    fun questionExamplesUseTheUsersOwnDevicesAndNeverALock() {
+        fun device(idx: Int, name: String, refused: nl.hnogames.domoticz.speech.VoiceRefusal?) =
+            nl.hnogames.domoticz.speech.VoiceCandidate(
+                nl.hnogames.domoticz.speech.VoiceKey(nl.hnogames.domoticz.speech.VoiceTargetKind.DEVICE, idx), name,
+                nl.hnogames.domoticz.ui.device.DeviceFamily.TOGGLE, refused, null,
+            )
+        val catalog = nl.hnogames.domoticz.speech.VoiceCatalog(
+            "srv", listOf(device(1, "Back door", nl.hnogames.domoticz.speech.VoiceRefusal.LOCK), device(2, "Lamp", null)), 0L,
+        )
+        assertEquals(
+            listOf("is Lamp on"),
+            VoiceHelp.questionLine(catalog, "is {name} on", "how warm is {name}", "what is {name} set to", "how much power")!!.examples,
+        )
+    }
+
     private val en: (String?) -> String = SpeechMatcher("on", "off", Locale.ENGLISH)::normalize
     private val tr: (String?) -> String = SpeechMatcher("açık", "kapalı", Locale.forLanguageTag("tr"))::normalize
 

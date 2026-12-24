@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.speech
 
 import android.content.Context
 import nl.hnogames.domoticz.ui.device.DeviceCategory
+import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.utils.SerializableManager
@@ -150,7 +151,10 @@ object VoiceCatalogLoader {
                     val mapper = DeviceUiMapper(MapperConfig())
                     VoiceCatalogBuilder.build(id, name, devs, scs, rooms, {
                         val model = mapper.fromDevice(it)
-                        VoiceCatalogFacts(model.family, model.category == DeviceCategory.LIGHT)
+                        VoiceCatalogFacts(
+                            model.family, model.category == DeviceCategory.LIGHT,
+                            VoiceAnswer.quantities(DeviceJson.parse(it.jsonObject)),
+                        )
                     }, VoiceCatalogDisk.loadedAt(System.currentTimeMillis(), plans != null))
                 } catch (e: Exception) {
                     null

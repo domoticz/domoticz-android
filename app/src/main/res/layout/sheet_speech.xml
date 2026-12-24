@@ -158,6 +158,17 @@
                 android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/speech_ask_again"
+                style="?attr/materialButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:text="@string/speech_ask_again"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/speech_try_again"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"

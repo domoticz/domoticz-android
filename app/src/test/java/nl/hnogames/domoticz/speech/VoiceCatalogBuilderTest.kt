@@ -104,8 +104,10 @@ class VoiceCatalogBuilderTest {
         assertEquals(listOf(2, 3), c.candidates.map { it.key.idx })
     }
 
-    @Test fun aSensorIsDropped() {
-        assertTrue(build(listOf(DeviceFixtures.sensor())).candidates.isEmpty())
+    @Test fun aSensorIsNoCommandTargetButCanBeAskedAbout() {
+        val c = build(listOf(DeviceFixtures.sensor()))
+        assertTrue(c.candidates.isEmpty())
+        assertEquals(1, c.sensors.size)
     }
 
     @Test fun hiddenAndBlankNamesAreDropped() {

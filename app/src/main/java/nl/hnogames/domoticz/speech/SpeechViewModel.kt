@@ -39,6 +39,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.ui.device.DeviceCategory
+import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.triggers.TriggerAccess
@@ -245,6 +246,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** Runs the [index]th choice of what is asked. Reads the state as it is now, so a rotation cannot send a stale list. */
     fun choose(index: Int) {
+        (current as? SpeechUiState.Which)?.let {
+            chooseAnswer(it, index)
+            return
+        }
         val asking = current as? SpeechUiState.Asking ?: return
         val choice = asking.choices.getOrNull(index) ?: return
         val value = asking.value
@@ -267,6 +272,103 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         }
         post(SpeechEvent.Run(choice.name, if (action == VoiceAction.Off) SpeechAction.OFF else SpeechAction.ON, value?.display()))
         sendTemplate(VoiceStep(choice.key, choice.name, action), asking.serverId, asking.serverName)
+    }
+
+    private fun chooseAnswer(which: SpeechUiState.Which, index: Int) {
+        val choice = which.choices.getOrNull(index) ?: return
+        val g = start(which.heard)
+        // the family is taken from the catalog as it is now
+        pendingWait = VoiceCatalogLoader.get(app) { catalog ->
+            if (g != gen || cleared) return@get
+            val candidate = catalog?.takeIf { it.serverId == which.serverId }
+                ?.let { c -> (c.candidates + c.sensors).firstOrNull { it.key == choice.key } }
+            if (candidate == null) show(which.heard, R.string.speech_ask_unread, choice.name)
+            else read(g, which.heard, VoiceAskAgain(which.subject, choice.key, choice.name, candidate.family, which.serverId, which.serverName))
+        }
+    }
+
+    /** Reads the answered device once more. */
+    fun askAgain() {
+        val answer = current as? SpeechUiState.Answer ?: return
+        val again = answer.again ?: return
+        read(start(answer.heard), answer.heard, again)
+    }
+
+    private fun start(heard: String): Int {
+        bump()
+        destroy()
+        spoken = null
+        post(SpeechEvent.Question(SpeechUiState.Reading(heard)))
+        return gen
+    }
+
+    private fun show(heard: String, text: Int, vararg args: Any) =
+        post(SpeechEvent.Question(SpeechUiState.Answer(heard, localized().getString(text, *args))))
+
+    private fun refusedText(reason: VoiceRefusal) =
+        if (reason == VoiceRefusal.PROTECTED) R.string.speech_ask_refused_protected else R.string.speech_ask_refused_lock
+
+    /** Answers a question. It only ever reads: nothing on this path can send a command. */
+    private fun answer(asked: VoiceAsked, locale: Locale, fillers: String) {
+        spoken = null
+        post(SpeechEvent.Question(SpeechUiState.Reading(asked.heard)))
+        val g = gen
+        pendingWait = VoiceCatalogLoader.get(app) { catalog ->
+            if (g != gen || cleared) return@get
+            if (catalog == null) {
+                show(asked.heard, R.string.speech_ask_no_server)
+                return@get
+            }
+            VoiceWork.executor.execute {
+                val target = runCatching {
+                    VoiceAnswer.find(asked.parses, catalog, fillers.split('|').toSet(), locale)
+                }.getOrDefault(VoiceTarget.None)
+                VoiceWork.main.post {
+                    if (g != gen || cleared) return@post
+                    when (target) {
+                        is VoiceTarget.Read -> target.candidate.let {
+                            read(
+                                g, asked.heard,
+                                VoiceAskAgain(target.subject, it.key, it.name, it.family, catalog.serverId, catalog.serverName),
+                            )
+                        }
+                        is VoiceTarget.Choose -> post(
+                            SpeechEvent.Question(
+                                SpeechUiState.Which(
+                                    asked.heard, target.subject, target.candidates.map { VoiceChoice(it.key, it.name) },
+                                    catalog.serverId, catalog.serverName,
+                                )
+                            )
+                        )
+                        is VoiceTarget.Refused -> show(asked.heard, refusedText(target.reason), target.name)
+                        VoiceTarget.None -> show(asked.heard, R.string.speech_ask_no_match)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun read(g: Int, heard: String, what: VoiceAskAgain) {
+        VoiceAnswerReader.read(app, what.serverId, what.serverName, what.key.idx) { read ->
+            if (g != gen || cleared) return@read
+            val ctx = localized()
+            // checked again on the device as it is now
+            val refused = read?.let { VoiceSendGuard.refusal(it.device) }
+            val reading = if (read == null || refused != null) null else VoiceAnswer.read(
+                DeviceJson.parse(read.device.jsonObject), read.units, what.subject, what.family, read.device.levelNames,
+                read.serverTime,
+            )
+            val text = when {
+                refused != null -> ctx.getString(refusedText(refused), what.name)
+                reading is VoiceReading.Value -> ctx.getString(
+                    R.string.speech_ask_answer, what.name, VoiceAnswerTexts.value(ctx, reading, UsefulBits.getDisplayLocale(app)),
+                )
+                reading == VoiceReading.Unreachable -> ctx.getString(R.string.speech_ask_unreachable, what.name)
+                else -> ctx.getString(R.string.speech_ask_unread, what.name)
+            }
+            val age = (reading as? VoiceReading.Value)?.ageMinutes?.let { VoiceAnswerTexts.age(ctx, it) }
+            post(SpeechEvent.Question(SpeechUiState.Answer(heard, text, age, what.takeIf { refused == null })))
+        }
     }
 
     /**
@@ -607,6 +709,16 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             return
         }
         val match = matcher.match(matches, SharedPrefUtil(app).speechList)
+        // a question is recognised before anything can be sent
+        val locale = UsefulBits.getDisplayLocale(app)
+        val questions = questions(ctx, locale)
+        val asked = matches?.let { questions.read(it) }
+        if (matches != null && asked != null && !questions.savedPhraseWins(match, matches, matcher::normalize)) {
+            if (SharedPrefUtil(app).isSpeechTemplatesEnabled && asked.parses.isNotEmpty())
+                answer(asked, locale, ctx.getString(R.string.speech_tpl_fillers))
+            else post(SpeechEvent.Heard(SpeechMatch.NotFound(asked.heard, emptyList())))
+            return
+        }
         // a saved phrase always wins; the built-in commands only read what no saved phrase took
         if (match is SpeechMatch.NotFound && !matches.isNullOrEmpty() && SharedPrefUtil(app).isSpeechTemplatesEnabled) {
             interpret(matches, match, ctx, UsefulBits.getDisplayLocale(app))
@@ -618,6 +730,17 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             send(m.info, m.action)
         }
     }
+
+    private fun questions(ctx: Context, locale: Locale): VoiceQuestions = VoiceQuestions.of(
+        mapOf(
+            VoiceSubject.TEMPERATURE to R.string.speech_ask_temperature, VoiceSubject.HUMIDITY to R.string.speech_ask_humidity,
+            VoiceSubject.SETPOINT to R.string.speech_ask_setpoint, VoiceSubject.POWER to R.string.speech_ask_power,
+            VoiceSubject.ENERGY to R.string.speech_ask_energy, VoiceSubject.STATE to R.string.speech_ask_state,
+            VoiceSubject.LEVEL to R.string.speech_ask_level, VoiceSubject.VALUE to R.string.speech_ask_value,
+        ).mapValues { ctx.getString(it.value) },
+        ctx.getString(R.string.speech_ask_leads), ctx.getString(R.string.speech_tpl_fillers),
+        ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), locale,
+    )
 
     private fun onError(code: Int) {
         val kind = SpeechErrors.classify(code)

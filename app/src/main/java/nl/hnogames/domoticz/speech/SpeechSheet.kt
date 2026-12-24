@@ -95,6 +95,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
         val icon = view.findViewById<ImageView>(R.id.speech_result_icon)
         val tryAgain = view.findViewById<MaterialButton>(R.id.speech_try_again)
         val useButton = view.findViewById<MaterialButton>(R.id.speech_use)
+        val askAgain = view.findViewById<MaterialButton>(R.id.speech_ask_again)
         val undoButton = view.findViewById<MaterialButton>(R.id.speech_undo)
         val commandsLabel = view.findViewById<View>(R.id.speech_commands_label)
         val openSettings = view.findViewById<MaterialButton>(R.id.speech_open_settings)
@@ -105,6 +106,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         mic.setOnClickListener { model.toggleListening() }
         tryAgain.setOnClickListener { model.start() }
+        askAgain.setOnClickListener { model.askAgain() }
         val roomProgress = view.findViewById<TextView>(R.id.speech_room_progress)
         val stopRoom = view.findViewById<MaterialButton>(R.id.speech_room_stop)
         stopRoom.setOnClickListener { model.stopRoom() }
@@ -213,6 +215,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Error -> errorText(state.kind)
                 SpeechUiState.Unavailable -> getString(R.string.speech_not_available)
                 SpeechUiState.NoPermission -> getString(R.string.speech_permission_needed)
+                is SpeechUiState.Reading -> getString(R.string.speech_ask_reading)
+                is SpeechUiState.Which -> getString(R.string.speech_tpl_choose)
+                is SpeechUiState.Answer -> state.text
             }
             // set only when it changes, so a room run is not announced again at every step
             if (status.text.toString() != statusText.toString()) status.text = statusText
@@ -231,6 +236,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Rejected -> state.name + " " + state.value.display()
                 is SpeechUiState.Captured -> state.text
                 is SpeechUiState.SentMany -> roomResultText(state.result)
+                is SpeechUiState.Reading -> getString(R.string.speech_heard, state.heard)
+                is SpeechUiState.Which -> getString(R.string.speech_heard, state.heard)
+                is SpeechUiState.Answer -> listOfNotNull(state.age, getString(R.string.speech_heard, state.heard)).joinToString("\n")
                 else -> if (listening) model.partial.value.orEmpty() else ""
             }
             if (partial.text.toString() != partialText) partial.text = partialText
@@ -330,9 +338,19 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
             tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed ||
                 state is SpeechUiState.UndoFailed ||
-                state is SpeechUiState.Captured || state is SpeechUiState.Asking || state is SpeechUiState.Refused || state is SpeechUiState.Rejected ||
+                state is SpeechUiState.Captured || state is SpeechUiState.Asking || state.question && state !is SpeechUiState.Reading ||
+                state is SpeechUiState.Refused || state is SpeechUiState.Rejected ||
                 issue != null || done?.result?.complete == false)
                 View.VISIBLE else View.GONE
+            askAgain.visibility = if ((state as? SpeechUiState.Answer)?.again != null) View.VISIBLE else View.GONE
+            when (state) {
+                is SpeechUiState.Listening -> stopSpeaking()
+                is SpeechUiState.Answer -> speak(listOfNotNull(state.text, state.age).joinToString(". "))
+                is SpeechUiState.Which -> speak(
+                    (listOf(getString(R.string.speech_tpl_choose)) + state.choices.map { it.name }).joinToString(", ")
+                )
+                else -> {}
+            }
             useButton.visibility = if (state is SpeechUiState.Captured && !state.exists) View.VISIBLE else View.GONE
             openSettings.visibility = if (state is SpeechUiState.NoPermission) View.VISIBLE else View.GONE
 
@@ -354,6 +372,15 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 suggestions.visibility = View.VISIBLE
                 suggestionsLabel.setText(R.string.speech_tpl_choose)
                 suggestionsLabel.visibility = View.VISIBLE
+            } else if (state is SpeechUiState.Which) {
+                VoiceSend.choiceLabels(state.choices).forEachIndexed { i, label ->
+                    suggestions.addView(Chip(requireContext()).apply {
+                        text = label
+                        setOnClickListener { model.choose(i) }
+                    })
+                }
+                suggestions.visibility = View.VISIBLE
+                suggestionsLabel.visibility = View.GONE
             } else {
                 suggestions.visibility = View.GONE
                 suggestionsLabel.visibility = View.GONE
@@ -455,6 +482,13 @@ class SpeechSheet : BottomSheetDialogFragment() {
         super.onDismiss(dialog)
     }
 
+    /** Nothing is read out while the microphone listens. */
+    private fun stopSpeaking() {
+        talkBack?.Stop()
+        talkBack = null
+        readout = null
+    }
+
     /** Reads [message] out when the app is set to speak; nothing otherwise. */
     private fun speak(message: String) {
         val prefs = SharedPrefUtil(requireContext())
@@ -472,9 +506,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
-        talkBack?.Stop()
-        talkBack = null
-        readout = null
+        stopSpeaking()
         handler.removeCallbacks(startPulse)
         handler.removeCallbacks(closeAfterSent)
         pulseOff()

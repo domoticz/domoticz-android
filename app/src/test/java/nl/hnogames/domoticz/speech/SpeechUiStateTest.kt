@@ -11,6 +11,16 @@ class SpeechUiStateTest {
     private val listening = SpeechUiState.Listening
     private val lamp = info("lamp")
 
+    @Test fun aQuestionOnlyEverBecomesAQuestionState() {
+        val reading = SpeechUiState.Reading("is it on")
+        assertEquals(reading, reduce(SpeechUiState.Processing, SpeechEvent.Question(reading)))
+        val answer = SpeechUiState.Answer("is it on", "Lamp: on")
+        assertEquals(answer, reduce(reading, SpeechEvent.Question(answer)))
+        val other = SpeechUiState.Processing
+        assertEquals(listening, reduce(listening, SpeechEvent.Question(other)))
+        assertEquals(reading, reduce(reading, SpeechEvent.Heard(SpeechMatch.Matched(info("lamp"), SpeechAction.ON, "lamp"))))
+    }
+
     @Test fun startListens() = assertEquals(listening, reduce(SpeechUiState.Idle, SpeechEvent.Start))
     @Test fun startAfterAnErrorListens() =
         assertEquals(listening, reduce(SpeechUiState.Error(SpeechErrorKind.RETRY), SpeechEvent.Start))

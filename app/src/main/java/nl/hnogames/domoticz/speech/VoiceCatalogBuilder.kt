@@ -7,7 +7,9 @@ import nl.hnogames.domoticzapi.Containers.SceneInfo
 import nl.hnogames.domoticzapi.DomoticzValues
 
 /** What the card model says of a device: its family, and whether it is shown as a light. */
-data class VoiceCatalogFacts(val family: DeviceFamily, val light: Boolean)
+data class VoiceCatalogFacts(
+    val family: DeviceFamily, val light: Boolean, val quantities: List<VoiceQuantity> = emptyList(),
+)
 
 /** Pure: the speakable things of one server from what its API returned. */
 object VoiceCatalogBuilder {
@@ -40,7 +42,9 @@ object VoiceCatalogBuilder {
 
     /**
      * A lock or security panel is kept, so that it is refused when named and not passed over; any other device (a protected
-     * one too, which is refused) is kept when it can be switched on or off or given a value (a thermostat); an evohome zone is left out. Scene and group rows of the device list are left to [scenes].
+     * one too, which is refused) is kept when it can be switched on or off or given a value (a thermostat). The others, an
+     * evohome zone among them, are [VoiceCatalog.sensors]: they are only asked about. Scene and group rows of the device
+     * list are left to [scenes].
      * A device keeps the rooms it sits in that are among [rooms]; a scene or group has none.
      */
     @JvmStatic
@@ -60,19 +64,22 @@ object VoiceCatalogBuilder {
         val speakableScenes = scenes.orEmpty().count { !it.name.isNullOrBlank() && !it.name.startsWith("$") }
         val deviceLimit = MAX_CANDIDATES - minOf(speakableScenes, SCENE_RESERVE)
         val roomIds = rooms.map { it.idx }.toSet()
+        val sensors = LinkedHashMap<VoiceKey, VoiceCandidate>()
         for (d in devices) {
             val type = d.type
             if (type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP) continue
             val name = d.name
             if (name.isNullOrBlank() || name.startsWith("$")) continue
-            if (VoicePolicy.evohomeZone(type, d.hardwareName)) continue
             val refused = VoicePolicy.refusal(d.switchTypeVal, d.switchType, type, d.subType, d.isProtected)
             val fact = facts(d)
             val fam = fact.family
-            val controllable = VoiceIntent.values().any { VoicePolicy.controllable(it, fam) }
-            if (refused != VoiceRefusal.LOCK && !controllable) continue
+            val controllable = !VoicePolicy.evohomeZone(type, d.hardwareName) &&
+                VoiceIntent.values().any { VoicePolicy.controllable(it, fam) }
             val key = VoiceKey(VoiceTargetKind.DEVICE, d.idx)
-            add(VoiceCandidate(key, name, fam, refused, null, fact.light, d.planIds.filter { it in roomIds }), deviceLimit)
+            val member = d.planIds.filter { it in roomIds }
+            val candidate = VoiceCandidate(key, name, fam, refused, null, fact.light, member, fact.quantities)
+            if (refused == VoiceRefusal.LOCK || controllable) add(candidate, deviceLimit)
+            else if (sensors.size < MAX_CANDIDATES) sensors[key] = candidate
         }
         for (s in scenes.orEmpty()) {
             val name = s.name
@@ -87,6 +94,6 @@ object VoiceCatalogBuilder {
                 MAX_CANDIDATES,
             )
         }
-        return VoiceCatalog(serverId, out.values.toList(), now, serverName, rooms)
+        return VoiceCatalog(serverId, out.values.toList(), now, serverName, rooms, sensors.values.toList())
     }
 }

@@ -95,6 +95,7 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                 is VoiceHelpLine.Builtin -> tv.text = getString(R.string.trigger_voice_help_builtin, line.on, line.off)
                 is VoiceHelpLine.BuiltinValue -> tv.text = getString(R.string.trigger_voice_help_builtin_value, line.example)
                 is VoiceHelpLine.Rooms -> {} // added once the rooms are known
+                is VoiceHelpLine.Questions -> {} // added once the devices are known
                 VoiceHelpLine.Safety -> {
                     tv.setText(R.string.trigger_voice_help_safety)
                     tv.setTextColor(subtle)
@@ -118,13 +119,19 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
             val names = catalog.rooms
                 .filter { VoiceRooms.plan(catalog, it, VoiceRoomScope.LIGHTS, true) is VoiceRoomPlan.Ready }
                 .map { it.name }
-            val line = VoiceHelp.roomLine(
+            fun add(text: String) {
+                val tv = LayoutInflater.from(box.context).inflate(R.layout.item_voice_help_line, rooms, false) as TextView
+                tv.text = text
+                rooms.addView(tv)
+            }
+            VoiceHelp.roomLine(
                 names, localized.getString(R.string.speech_tpl_room_lights), localized.getString(R.string.speech_tpl_room_all),
                 localized.getString(R.string.speech_tpl_on), localized.getString(R.string.speech_tpl_off),
-            ) ?: return@get
-            val tv = LayoutInflater.from(box.context).inflate(R.layout.item_voice_help_line, rooms, false) as TextView
-            tv.text = getString(R.string.trigger_voice_help_rooms, line.lights, line.all)
-            rooms.addView(tv)
+            )?.let { add(getString(R.string.trigger_voice_help_rooms, it.lights, it.all)) }
+            VoiceHelp.questionLine(
+                catalog, localized.getString(R.string.speech_ask_state), localized.getString(R.string.speech_ask_temperature),
+                localized.getString(R.string.speech_ask_setpoint), localized.getString(R.string.speech_ask_power),
+            )?.let { line -> add(getString(R.string.trigger_voice_help_questions, line.examples.joinToString { "\u201C$it?\u201D" })) }
         }
     }
 

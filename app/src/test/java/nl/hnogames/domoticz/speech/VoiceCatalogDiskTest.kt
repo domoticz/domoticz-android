@@ -33,7 +33,7 @@ class VoiceCatalogDiskTest {
     }
 
     @Test fun badItemsAreDropped() {
-        val json = """{"v":3,"serverId":"srv","loadedAt":5,"items":[
+        val json = """{"v":4,"serverId":"srv","loadedAt":5,"items":[
             {"kind":"DEVICE","idx":1,"name":"Ok","family":"TOGGLE"},
             {"kind":"DEVICE","idx":2,"family":"TOGGLE"},
             {"kind":"PLANET","idx":3,"name":"X","family":"TOGGLE"},
@@ -57,7 +57,7 @@ class VoiceCatalogDiskTest {
     @Test fun badRoomsAndMembershipsAreDropped() {
         val long = "x".repeat(VoiceCatalogDisk.MAX_NAME + 1)
         val c = roundTrip(
-            """{"v":3,"serverId":"srv","loadedAt":5,"rooms":[
+            """{"v":4,"serverId":"srv","loadedAt":5,"rooms":[
             {"idx":2,"name":"Kitchen"},null,{"idx":0,"name":"Zero"},{"idx":3},{"idx":4,"name":" "},{"idx":5,"name":"$long"}],
             "items":[{"kind":"DEVICE","idx":1,"name":"Lamp","family":"TOGGLE","rooms":[2,null,3,9,2]},
             {"kind":"DEVICE","idx":2,"name":"Old","family":"TOGGLE","rooms":null}]}""",
@@ -68,13 +68,13 @@ class VoiceCatalogDiskTest {
     }
 
     @Test fun anOlderCacheIsNotReadSoItIsRebuilt() {
-        assertEquals(3, VoiceCatalogDisk.VERSION)
+        assertEquals(4, VoiceCatalogDisk.VERSION)
         assertNull(roundTrip("""{"v":2,"serverId":"srv","loadedAt":5,"items":[{"kind":"DEVICE","idx":1,"name":"Lamp","family":"TOGGLE"}]}"""))
         assertNull(roundTrip("""{"v":1,"serverId":"srv","loadedAt":5,"items":[{"kind":"DEVICE","idx":1,"name":"Lamp","family":"TOGGLE"}]}"""))
     }
 
     @Test fun noItemsIsAnEmptyCatalog() {
-        assertEquals(emptyList<VoiceCandidate>(), roundTrip("""{"v":3,"serverId":"srv","loadedAt":5}""")!!.candidates)
+        assertEquals(emptyList<VoiceCandidate>(), roundTrip("""{"v":4,"serverId":"srv","loadedAt":5}""")!!.candidates)
     }
 
     @Test fun keyAndFreshness() {
@@ -83,5 +83,18 @@ class VoiceCatalogDiskTest {
         assertEquals(VoiceFreshness.STALE, VoiceCatalogDisk.freshness(catalog, "srv", 1000L + 600_000))
         assertEquals(VoiceFreshness.WRONG_SERVER, VoiceCatalogDisk.freshness(catalog, "other", 1000L))
         assertEquals(VoiceFreshness.NONE, VoiceCatalogDisk.freshness(null, "srv", 1000L))
+    }
+}
+
+class VoiceCatalogSensorDiskTest {
+    @Test fun sensorsAndTheirQuantitiesSurviveTheDisk() {
+        val sensor = VoiceCandidate(
+            VoiceKey(VoiceTargetKind.DEVICE, 5), "Hall", nl.hnogames.domoticz.ui.device.DeviceFamily.SENSOR, null, null,
+            quantities = listOf(VoiceQuantity.TEMPERATURE),
+        )
+        val catalog = VoiceCatalog("srv", emptyList(), 1L, sensors = listOf(sensor))
+        val back = VoiceCatalogDisk.fromDisk(VoiceCatalogDisk.toDisk(catalog), "srv")!!
+        org.junit.Assert.assertEquals(listOf(sensor), back.sensors)
+        org.junit.Assert.assertTrue(back.candidates.isEmpty())
     }
 }
