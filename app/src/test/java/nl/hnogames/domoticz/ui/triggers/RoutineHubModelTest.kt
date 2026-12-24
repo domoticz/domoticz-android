@@ -5,7 +5,6 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
-import nl.hnogames.domoticz.triggers.routine.ClaimState
 import nl.hnogames.domoticz.triggers.routine.RepairOrigin
 import nl.hnogames.domoticz.triggers.routine.RepairProblem
 import nl.hnogames.domoticz.triggers.routine.StoredRepair
@@ -145,15 +144,11 @@ class RoutineHubModelTest {
         assertEquals(listOf(RoutineNote.OFF), notes(r = routine("tag", enabled = false)))
     }
 
-    @Test fun usedByFollowsTheClaim() {
-        fun used(claim: ClaimState, list: RoutineList = RoutineList.Ok(emptyList(), false, JsonObject())) =
-            RoutineHubSection.usedBy(list, { _, _ -> claim }, TriggerKind.NFC, "tag")
-        assertNull(used(ClaimState.FREE))
-        assertEquals(UsedBy.Held, used(ClaimState.CLAIMED))
-        assertEquals(UsedBy.Unknown, used(ClaimState.UNKNOWN))
-        // also when the routine is off
+    @Test fun usingNamesTheRoutinesOfASource() {
         val off = RoutineList.Ok(listOf(ready(routine("tag", enabled = false))), false, JsonObject())
-        assertEquals(UsedBy.Routines(listOf("Evening")), used(ClaimState.CLAIMED, off))
+        // also when the routine is off
+        assertEquals(listOf("Evening"), RoutineHubSection.using(off, TriggerKind.NFC, "tag"))
+        assertEquals(emptyList<String>(), RoutineHubSection.using(off, TriggerKind.QR, "tag"))
     }
 
     @Test fun lastRunTexts() {

@@ -38,20 +38,10 @@ import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.containers.BeaconInfo;
-import nl.hnogames.domoticz.containers.BluetoothInfo;
-import nl.hnogames.domoticz.containers.LocationInfo;
-import nl.hnogames.domoticz.containers.NFCInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
-import nl.hnogames.domoticz.containers.QRCodeInfo;
-import nl.hnogames.domoticz.containers.SpeechInfo;
-import nl.hnogames.domoticz.containers.WifiInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticz.speech.SpeechMatcher;
-import nl.hnogames.domoticz.triggers.TriggerKind;
-import nl.hnogames.domoticz.triggers.TriggerPrefs;
-import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticz.triggers.routine.ImportOutcome;
 import nl.hnogames.domoticz.triggers.routine.ImportRefusal;
 import nl.hnogames.domoticz.triggers.routine.ImportWayOut;
@@ -170,7 +160,6 @@ public class SharedPrefUtil {
     private final SharedPreferences prefs;
     private final SharedPreferences.Editor editor;
     private final Gson gson;
-    private final TriggerStore triggerStore;
 
     @SuppressLint("CommitPrefEdits")
     public SharedPrefUtil(Context mContext) {
@@ -178,12 +167,6 @@ public class SharedPrefUtil {
         prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
         editor = prefs.edit();
         gson = new Gson();
-        triggerStore = new TriggerStore(new TriggerPrefs() {
-            @Override
-            public String getString(String key) {
-                return prefs.getString(key, null);
-            }
-        }, gson);
         migrateWizardRemoval();
         migrateEnergyNav();
     }
@@ -1028,47 +1011,6 @@ public class SharedPrefUtil {
 
     public void setSpeechTemplatesEnabled(boolean enabled) {
         editor.putBoolean(PREF_SPEECH_TEMPLATES, enabled).apply();
-    }
-
-    // Trigger lists live under their original keys; TriggerStore reads them (tolerant) and nothing writes them any more.
-    // A missing key still reads as null, as callers expect; unreadable data reads as empty.
-
-    public ArrayList<NFCInfo> getNFCList() {
-        return loadTriggers(TriggerKind.NFC);
-    }
-
-    public ArrayList<WifiInfo> getWifiList() {
-        return loadTriggers(TriggerKind.WIFI);
-    }
-
-    public ArrayList<BluetoothInfo> getBluetoothList() {
-        return loadTriggers(TriggerKind.BLUETOOTH);
-    }
-
-    public ArrayList<BeaconInfo> getBeaconList() {
-        return loadTriggers(TriggerKind.BEACON);
-    }
-
-    public ArrayList<QRCodeInfo> getQRCodeList() {
-        return loadTriggers(TriggerKind.QR);
-    }
-
-    public ArrayList<SpeechInfo> getSpeechList() {
-        return loadTriggers(TriggerKind.SPEECH);
-    }
-
-    /**
-     * All stored geofence locations, including ones that can not be turned into a Geofence (those are
-     * only skipped when registering, see {@link #getEnabledGeofences()}). Null when nothing was ever saved.
-     */
-    public ArrayList<LocationInfo> getLocations() {
-        return loadTriggers(TriggerKind.GEOFENCE);
-    }
-
-    private <T> ArrayList<T> loadTriggers(TriggerKind kind) {
-        if (!triggerStore.contains(kind))
-            return null;
-        return new ArrayList<T>(triggerStore.<T>load(kind));
     }
 
     public boolean saveSharedPreferencesToFile(Uri file) {

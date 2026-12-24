@@ -24,11 +24,7 @@ object RoutineTexts {
 
     fun names(c: Context, names: List<String>): String = names.joinToString(", ") { name(c, it) }
 
-    fun usedBy(c: Context, used: UsedBy): String = when (used) {
-        is UsedBy.Routines -> c.getString(R.string.routine_used_by, names(c, used.names))
-        UsedBy.Held -> c.getString(R.string.routine_held)
-        UsedBy.Unknown -> c.getString(R.string.routine_maybe_used)
-    }
+    fun usedBy(c: Context, routines: List<String>): String = c.getString(R.string.routine_used_by, names(c, routines))
 
     fun whenLine(c: Context, t: RoutineTriggerLine): String {
         val kind = TriggerTexts.kindName(c, t.kind)

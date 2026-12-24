@@ -41,7 +41,7 @@ data class Routine(
     }
 }
 
-/** [source] is the id of the entry as its last run is stored under (TriggerAccess.runId). */
+/** [source] is the id a firing point reports the trigger under (beacons: TriggerRunId.beacon, voice: SpeechClaimKey). */
 data class RoutineTrigger(
     val kind: TriggerKind,
     val source: String,

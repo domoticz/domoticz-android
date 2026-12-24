@@ -10,32 +10,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TriggerStoreTest {
-    private class FakePrefs(val map: MutableMap<String, String> = HashMap()) : TriggerPrefs {
-        override fun getString(key: String): String? = map[key]
-    }
-
-    private val prefs = FakePrefs()
-    private val store = TriggerStore(prefs, Gson())
+    private fun <T> parse(raw: String?, dto: Class<T>) = TriggerJson.parse(Gson(), raw, dto)
 
     @Test
-    fun missingKey_isEmpty_andNotContained() {
-        assertFalse(store.contains(TriggerKind.NFC))
-        assertTrue(store.load<NFCInfo>(TriggerKind.NFC).isEmpty())
+    fun missingKey_isMissing() {
+        assertTrue(parse(null, NFCInfo::class.java) is TriggerJson.Parsed.Missing)
     }
 
     @Test
-    fun storedNull_isEmpty() {
+    fun storedNull_isInvalid() {
         for (kind in TriggerKind.values()) {
-            prefs.map[kind.prefKey] = "null"
-            assertTrue(store.load<Any>(kind).isEmpty())
+            assertTrue(parse("null", kind.dtoClass) is TriggerJson.Parsed.Invalid)
         }
     }
 
     @Test
-    fun badJson_isEmpty() {
+    fun badJson_isInvalid() {
         for (raw in listOf("{not json", "{}", "[1,2]", "[{\"enabled\":\"maybe\",\"switchIdx\":\"x\"}]", "")) {
-            prefs.map["nfc_tags"] = raw
-            assertTrue(raw, store.load<NFCInfo>(TriggerKind.NFC).isEmpty())
+            assertTrue(raw, parse(raw, NFCInfo::class.java) is TriggerJson.Parsed.Invalid)
         }
     }
 
@@ -50,9 +42,8 @@ class TriggerStoreTest {
 
     @Test
     fun geofenceWithoutAddress_isRead() {
-        prefs.map["geofence_locations"] =
-            """[{"id":5,"name":"Home","latLng":{"latitude":52.0,"longitude":5.0},"radius":300,"switchIdx":9,"enabled":true}]"""
-        val back = store.load<LocationInfo>(TriggerKind.GEOFENCE).single()
+        val raw = """[{"id":5,"name":"Home","latLng":{"latitude":52.0,"longitude":5.0},"radius":300,"switchIdx":9,"enabled":true}]"""
+        val back = (parse(raw, LocationInfo::class.java) as TriggerJson.Parsed.Ok).items.single()
         assertNull(back.address)
         assertEquals(5, back.getID())
         assertEquals(300, back.radius)

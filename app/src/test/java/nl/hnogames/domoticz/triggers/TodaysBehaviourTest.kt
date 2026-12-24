@@ -39,28 +39,27 @@ class TodaysBehaviourTest {
     private fun fixture(name: String): String =
         javaClass.getResourceAsStream("/triggers/$name.json")!!.bufferedReader().use { it.readText() }
 
-    private val prefs = object : TriggerPrefs {
-        override fun getString(key: String): String = fixture(key)
-    }
-    private val store = TriggerStore(prefs, Gson())
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> load(kind: TriggerKind): List<T> =
+        (TriggerJson.parse(Gson(), fixture(kind.prefKey), kind.dtoClass) as TriggerJson.Parsed.Ok).items as List<T>
 
     @Test
     fun everyList_loads() {
         for (kind in TriggerKind.values()) {
-            assertTrue(kind.name, store.load<Any>(kind).isNotEmpty())
+            assertTrue(kind.name, load<Any>(kind).isNotEmpty())
         }
     }
 
     @Test
     fun bluetooth_addressBeatsName_thenLastWins() {
-        val devices = store.load<BluetoothInfo>(TriggerKind.BLUETOOTH)
+        val devices = load<BluetoothInfo>(TriggerKind.BLUETOOTH)
         assertEquals("Bound new", BluetoothMatch.find(devices, "00:11:22:33:44:55", "Car")!!.name)
         assertEquals("By name", BluetoothMatch.find(devices, "66:77:88:99:AA:BB", "Car")!!.name)
     }
 
     @Test
     fun speech_firstEnabledEntryWins_onPhraseOrName() {
-        val commands = store.load<SpeechInfo>(TriggerKind.SPEECH)
+        val commands = load<SpeechInfo>(TriggerKind.SPEECH)
         val matcher = SpeechMatcher("on", "off", Locale.ENGLISH)
         val byPhrase = matcher.match(listOf("lights off"), commands) as SpeechMatch.Matched
         assertEquals(2, byPhrase.info.switchIdx)
@@ -75,7 +74,7 @@ class TodaysBehaviourTest {
 
     private val normalize = SpeechMatcher("on", "off", Locale.ENGLISH)::normalize
 
-    private inline fun <reified T> list(kind: TriggerKind): ArrayList<T> = ArrayList(store.load<T>(kind))
+    private inline fun <reified T> list(kind: TriggerKind): ArrayList<T> = ArrayList(load<T>(kind))
 
     private val lists by lazy {
         OldLists(
@@ -274,7 +273,7 @@ class TodaysBehaviourTest {
 
     @Test
     fun noServerAndNoDevice_areKeptAsStored() {
-        val office = store.load<WifiInfo>(TriggerKind.WIFI).last()
+        val office = load<WifiInfo>(TriggerKind.WIFI).last()
         assertEquals(0, office.switchIdx)
         assertNull(office.serverId)
         assertNull(office.serverName)

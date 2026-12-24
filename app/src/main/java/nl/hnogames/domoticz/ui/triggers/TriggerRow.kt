@@ -20,25 +20,14 @@ sealed class TriggerServerState {
     object UnscopedFollowsActive : TriggerServerState()
 }
 
-/** A draft with the state of its server, as one list row. */
-data class TriggerRow(val draft: TriggerDraft, val serverState: TriggerServerState) {
-    val serverMissing: Boolean get() = serverState == TriggerServerState.Missing
-
-    /** Enabling needs a linked device and a server that still exists. */
-    val canEnable: Boolean get() = draft.deviceIdx > 0 && !serverMissing
-
-    companion object {
-        fun serverStateOf(servers: List<ServerInfo>?, serverId: String?, serverName: String?, active: ServerInfo?): TriggerServerState =
-            when (val r = TriggerExecutor.resolveServer(servers, serverId, serverName, active)) {
-                TriggerServer.Missing -> TriggerServerState.Missing
-                is TriggerServer.Found -> when {
-                    r.followsActive -> TriggerServerState.UnscopedFollowsActive
-                    active != null && ServerMatch.indexOf(listOf(r.server), active.serverUniqueId, active.serverName) >= 0 -> TriggerServerState.Active
-                    else -> TriggerServerState.Other(r.server.serverName.orEmpty())
-                }
+object TriggerRow {
+    fun serverStateOf(servers: List<ServerInfo>?, serverId: String?, serverName: String?, active: ServerInfo?): TriggerServerState =
+        when (val r = TriggerExecutor.resolveServer(servers, serverId, serverName, active)) {
+            TriggerServer.Missing -> TriggerServerState.Missing
+            is TriggerServer.Found -> when {
+                r.followsActive -> TriggerServerState.UnscopedFollowsActive
+                active != null && ServerMatch.indexOf(listOf(r.server), active.serverUniqueId, active.serverName) >= 0 -> TriggerServerState.Active
+                else -> TriggerServerState.Other(r.server.serverName.orEmpty())
             }
-
-        fun of(draft: TriggerDraft, servers: List<ServerInfo>?, active: ServerInfo?): TriggerRow =
-            TriggerRow(draft, serverStateOf(servers, draft.serverId, draft.serverName, active))
-    }
+        }
 }

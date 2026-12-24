@@ -3,7 +3,6 @@ package nl.hnogames.domoticz.ui.triggers
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
-import nl.hnogames.domoticz.triggers.routine.ClaimState
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineList
@@ -20,18 +19,6 @@ class RoutineHubInput(
     val lastRun: (String) -> RoutineRunRecord?,
     val serverMissing: (Routine) -> Boolean,
 )
-
-/** What a phrase that routines took over does. */
-sealed class UsedBy {
-    /** [names] of the routines that name the trigger; a name may be empty. */
-    data class Routines(val names: List<String>) : UsedBy()
-
-    /** Held by a claim although no stored routine names it. */
-    object Held : UsedBy()
-
-    /** It cannot be told whether a routine took the trigger over. */
-    object Unknown : UsedBy()
-}
 
 /** One trigger of a routine; [name] is null when the routine has no starter for its source. */
 data class RoutineTriggerLine(val kind: TriggerKind, val name: String?, val events: List<TriggerEvent>)
@@ -70,15 +57,6 @@ object RoutineHubSection {
     fun using(list: RoutineList, kind: TriggerKind, source: String): List<String> {
         val wanted = RoutineSource(kind.name, source)
         return entries(list).filter { wanted in it.sources }.map { name(it) }
-    }
-
-    fun usedBy(list: RoutineList, claim: (TriggerKind, String) -> ClaimState, kind: TriggerKind, source: String?): UsedBy? {
-        if (source.isNullOrEmpty()) return null
-        return when (claim(kind, source)) {
-            ClaimState.FREE -> null
-            ClaimState.UNKNOWN -> UsedBy.Unknown
-            ClaimState.CLAIMED -> using(list, kind, source).let { if (it.isEmpty()) UsedBy.Held else UsedBy.Routines(it) }
-        }
     }
 
     /** How many sources of [kind] the routines name. */

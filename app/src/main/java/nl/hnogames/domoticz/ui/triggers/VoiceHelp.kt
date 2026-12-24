@@ -1,10 +1,13 @@
 package nl.hnogames.domoticz.ui.triggers
 
+import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.speech.VoiceCandidate
 import nl.hnogames.domoticz.speech.VoiceCatalog
 import nl.hnogames.domoticz.speech.VoiceQuantity
 import nl.hnogames.domoticz.speech.VoiceTargetKind
 import nl.hnogames.domoticz.speech.VoiceTemplates
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 
 /** One line of the "What you can say" sheet; [VoiceHelp.lines] says which, the sheet turns them into localized text. */
@@ -12,13 +15,10 @@ sealed class VoiceHelpLine {
     /** No voice command is turned on. */
     object Empty : VoiceHelpLine()
 
-    /** A phrase to say and the device it acts on ([device] null: no name, the sheet shows [deviceIdx]). Both are made safe to show. */
-    data class Phrase(val phrase: String, val device: String?, val deviceIdx: Int) : VoiceHelpLine()
+    /** A phrase to say and the names of the [routines] that use it. The phrase is made safe to show. */
+    data class Phrase(val phrase: String, val routines: List<String>) : VoiceHelpLine()
 
-    /** A phrase that routines took over: saying it does what [used] tells, not what the trigger did. */
-    data class Claimed(val phrase: String, val used: UsedBy) : VoiceHelpLine()
-
-    /** What holds for the [Claimed] phrases. */
+    /** What holds for the [Phrase] lines. */
     object RoutineNote : VoiceHelpLine()
 
     /** [count] more phrases than are listed. */
@@ -52,44 +52,47 @@ sealed class VoiceHelpLine {
     object Safety : VoiceHelpLine()
 }
 
+/** A phrase of a starter that is on, as it is listed. */
+data class VoiceHelpPhrase(val phrase: String, val routines: List<String>)
+
 /** The pure content of the "What you can say" sheet. Display only: nothing here is stored or compared. */
 object VoiceHelp {
     /** The most phrases listed; the rest is "+N more". */
     const val MAX_PHRASES = 8
 
+    /** The phrases of [entries] that are on, with the routines of [list] that use each. */
+    fun phrases(list: RoutineList, entries: List<SpeechInfo>, normalize: (String?) -> String): List<VoiceHelpPhrase> =
+        entries.filter { it.isEnabled }.map {
+            VoiceHelpPhrase(
+                TriggerDisplayText.of(normalize(it.id)).ifBlank { TriggerDisplayText.of(it.name) },
+                RoutineHubSection.using(list, TriggerKind.SPEECH, it.id.orEmpty()),
+            )
+        }
+
     /**
-     * The lines for the enabled voice [rows]: each phrase with its device, at most [max] of them and then "+N more", the on/off
-     * grammar, and the tip. No enabled row gives [VoiceHelpLine.Empty] alone, or, with [builtin] (the on and off example of the
+     * The lines for the voice [phrases]: each with its routines, at most [max] of them and then "+N more", the on/off
+     * grammar, and the tip. No phrase gives [VoiceHelpLine.Empty] alone, or, with [builtin] (the on and off example of the
      * built-in commands), nothing before them. With [builtin] the list ends with [VoiceHelpLine.Builtin] and [VoiceHelpLine.Safety]. [onWord] and [offWord] are the words the matcher
      * splits off a phrase (display language); they are cleaned with [normalize], the matcher's own. Text is shown through [TriggerDisplayText].
      */
     fun lines(
-        rows: List<TriggerRow>,
+        phrases: List<VoiceHelpPhrase>,
         onWord: String,
         offWord: String,
         normalize: (String?) -> String,
         max: Int = MAX_PHRASES,
         builtin: Pair<String, String>? = null,
         valueExample: String? = null,
-        usedBy: (TriggerRow) -> UsedBy? = { null },
     ): List<VoiceHelpLine> {
-        val enabled = rows.filter { it.draft.enabled }
         val out = ArrayList<VoiceHelpLine>()
-        if (enabled.isEmpty()) {
+        if (phrases.isEmpty()) {
             if (builtin == null) return listOf(VoiceHelpLine.Empty)
             return withBuiltin(out, builtin, valueExample, TriggerDisplayText.of(normalize(onWord)))
         }
-        for (row in enabled.take(max.coerceAtLeast(1))) {
-            val d = row.draft
-            val phrase = TriggerDisplayText.of(d.key.id).ifBlank { TriggerDisplayText.of(d.name) }
-            val used = usedBy(row)
-            out.add(
-                if (used != null) VoiceHelpLine.Claimed(phrase, used)
-                else VoiceHelpLine.Phrase(phrase, TriggerDisplayText.of(d.deviceName).takeIf { it.isNotBlank() }, d.deviceIdx)
-            )
-        }
-        if (out.any { it is VoiceHelpLine.Claimed }) out.add(VoiceHelpLine.RoutineNote)
-        if (enabled.size > max.coerceAtLeast(1)) out.add(VoiceHelpLine.More(enabled.size - max.coerceAtLeast(1)))
+        val shown = max.coerceAtLeast(1)
+        phrases.take(shown).forEach { out.add(VoiceHelpLine.Phrase(it.phrase, it.routines)) }
+        out.add(VoiceHelpLine.RoutineNote)
+        if (phrases.size > shown) out.add(VoiceHelpLine.More(phrases.size - shown))
         val on = TriggerDisplayText.of(normalize(onWord))
         val off = TriggerDisplayText.of(normalize(offWord))
         if (on.isNotBlank() && off.isNotBlank()) out.add(VoiceHelpLine.Grammar(on, off))

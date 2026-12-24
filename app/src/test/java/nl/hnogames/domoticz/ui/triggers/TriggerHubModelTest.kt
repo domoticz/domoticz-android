@@ -36,12 +36,6 @@ class TriggerHubModelTest {
         assertEquals(TriggerKind.NFC, TriggerHubKinds.parseFilter("NFC", allKinds))
     }
 
-    @Test fun aPlaceRunsUnderItsIdAsText() {
-        // the last run of a place is stored under the same text the geofence service uses for its id
-        val d = TriggerAccess.geofence.toDraft(nl.hnogames.domoticz.containers.LocationInfo(12, "Home", com.google.android.gms.maps.model.LatLng(1.0, 2.0), 250))
-        assertEquals(java.lang.String.valueOf(12), d.runId)
-    }
-
     @Test fun sectionsFollowOrderAndSkipKindsThatAreOff() {
         val on = setOf(TriggerKind.QR, TriggerKind.NFC)
         val items = TriggerHubSections.build(null, { it in on }, 1, 0, allKinds)

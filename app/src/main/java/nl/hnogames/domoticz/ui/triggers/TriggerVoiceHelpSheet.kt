@@ -21,13 +21,12 @@ import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.speech.VoiceTemplates
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts
-import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 
 /**
  * "What you can say": the enabled voice phrases, the on/off grammar and a tip (see [VoiceHelp]). It takes no arguments: the content is
- * rebuilt from the repository every time the view is created, so a rotation shows the current state.
+ * rebuilt from the routines every time the view is created, so a rotation shows the current state.
  */
 class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
@@ -54,8 +53,6 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
         val on = localized.getString(R.string.button_state_on)
         val off = localized.getString(R.string.button_state_off)
         val matcher = SpeechMatcher(on, off, locale)
-        val rows = TriggerRepository.create(ctx)
-            .rows(TriggerKind.SPEECH, TodaysStarts.index(ctx).shownPhrases().orEmpty())
         val box = view.findViewById<LinearLayout>(R.id.voice_help_lines)
         box.removeAllViews()
         val subtle = MaterialColors.getColor(box, com.google.android.material.R.attr.colorOnSurfaceVariant)
@@ -71,21 +68,15 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                 "\u2039" + localized.getString(R.string.speech_tpl_value) + "\u203A",
             )
         else null
-        val store = RoutineStore.of(ctx)
-        val routines = store.list()
-        for (line in VoiceHelp.lines(
-            rows, on, off, matcher::normalize, builtin = builtin, valueExample = valueExample,
-            usedBy = { RoutineHubSection.usedBy(routines, store::isClaimed, TriggerKind.SPEECH, it.draft.runId) },
-        )) {
+        val phrases = VoiceHelp.phrases(
+            RoutineStore.of(ctx).list(), TodaysStarts.index(ctx).shownPhrases().orEmpty(), matcher::normalize,
+        )
+        for (line in VoiceHelp.lines(phrases, on, off, matcher::normalize, builtin = builtin, valueExample = valueExample)) {
             val tv = LayoutInflater.from(ctx).inflate(R.layout.item_voice_help_line, box, false) as TextView
             when (line) {
                 VoiceHelpLine.Empty -> tv.setText(R.string.trigger_voice_help_empty)
-                is VoiceHelpLine.Phrase -> {
-                    val device = line.device ?: getString(R.string.trigger_device_unnamed, line.deviceIdx)
-                    tv.text = getString(R.string.trigger_voice_help_phrase, line.phrase, device)
-                }
-                is VoiceHelpLine.Claimed ->
-                    tv.text = getString(R.string.trigger_voice_help_phrase, line.phrase, RoutineTexts.usedBy(ctx, line.used))
+                is VoiceHelpLine.Phrase ->
+                    tv.text = getString(R.string.trigger_voice_help_phrase, line.phrase, RoutineTexts.usedBy(ctx, line.routines))
                 VoiceHelpLine.RoutineNote -> {
                     tv.setText(R.string.trigger_voice_help_routine)
                     tv.setTextColor(subtle)

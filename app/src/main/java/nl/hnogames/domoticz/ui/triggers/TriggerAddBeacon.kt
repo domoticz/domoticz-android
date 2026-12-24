@@ -136,7 +136,7 @@ object TriggerAddBeacon {
     private fun flat(uuid: String) = uuid.trim().replace("-", "").lowercase()
 
     /** The text of one beacon in a list: UUID (made safe to show) and major/minor. */
-    fun label(uuid: String?, major: Int, minor: Int): String = TriggerDetail.beacon(TriggerDisplayText.of(uuid), major, minor)
+    fun label(uuid: String?, major: Int, minor: Int): String = "${TriggerDisplayText.of(uuid)} · $major/$minor"
 
     /**
      * The name offered on the last step: the start of the UUID, major/minor and the linked device, made different from [taken]

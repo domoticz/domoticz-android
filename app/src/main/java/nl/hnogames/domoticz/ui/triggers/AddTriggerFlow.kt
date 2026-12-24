@@ -2,6 +2,14 @@ package nl.hnogames.domoticz.ui.triggers
 
 import nl.hnogames.domoticz.triggers.TriggerKind
 
+/** Geofence radius rules, in metres. */
+object TriggerRadius {
+    const val MIN = 50
+    const val MAX = 10000
+    const val DEFAULT = 400
+    val RANGE = MIN..MAX
+}
+
 enum class AddStep { SOURCE, CAPTURE, NAME_REVIEW }
 
 /**
