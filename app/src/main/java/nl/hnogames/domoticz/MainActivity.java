@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.triggers.routine.StartIndex;
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.ads.AdSlot;
@@ -472,7 +474,7 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         // the free flavour starts unknown per process; null asks RevenueCat below
         Boolean premium = (!BuildConfig.NEW_VERSION || EntitlementRepository.isPremium()) ? Boolean.TRUE : null;
-        int savedCount = mSharedPrefs.getSpeechList() != null ? mSharedPrefs.getSpeechList().size() : 0;
+        int savedCount = TodaysStarts.index(this, mSharedPrefs).phraseCount();
         SpeechLaunch.Ready ready = SpeechLaunch.readiness(premium, mSharedPrefs.isSpeechEnabled(), savedCount,
                 mSharedPrefs.isSpeechTemplatesEnabled());
         switch (ready) {
@@ -1044,22 +1046,12 @@ public class MainActivity extends AppCompatAssistActivity {
                 case iQRResultCode:
                     String QR_ID = data.getStringExtra("QRCODE");
                     if (mSharedPrefs.isQRCodeEnabled()) {
-                        ArrayList<QRCodeInfo> qrList = mSharedPrefs.getQRCodeList();
-                        QRCodeInfo foundQRCode = null;
                         Log.i(TAG, "QR code found");
-
-                        if (qrList != null && qrList.size() > 0) {
-                            List<String> qrIds = new ArrayList<>();
-                            for (QRCodeInfo n : qrList)
-                                qrIds.add(n.getId());
-                            int qrIndex = TriggerAddQr.INSTANCE.find(qrIds, QR_ID);
-                            if (qrIndex >= 0)
-                                foundQRCode = qrList.get(qrIndex);
-                        }
+                        QRCodeInfo foundQRCode = TodaysStarts.index(this, mSharedPrefs).qr(QR_ID);
 
                         if (foundQRCode != null && foundQRCode.isEnabled()) {
                             boolean ownMayFire = RoutineDispatcher.dispatch(this, TriggerKind.QR, foundQRCode.getId(), TriggerEvent.FIRE).ownMayFire();
-                            if (ownMayFire && foundQRCode.getSwitchIdx() > 0) {
+                            if (StartIndex.ownRuns(ownMayFire, foundQRCode.getSwitchIdx())) {
                                 TriggerFire.run(this, TriggerKind.QR, TriggerEvent.FIRE, foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(),
                                         foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(), foundQRCode.getId(),
                                         WidgetDeadline.TOTAL_MS, null);
@@ -1596,7 +1588,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
         if (mSharedPrefs.isQRCodeEnabled()) {
             MenuItem searchMenuItem = menu.findItem(R.id.action_scan_qrcode);
-            if (searchMenuItem != null && mSharedPrefs != null && mSharedPrefs.getQRCodeList() != null && mSharedPrefs.getQRCodeList().size() > 0) {
+            if (searchMenuItem != null && mSharedPrefs != null && TodaysStarts.index(this, mSharedPrefs).qrCount() > 0) {
                 searchMenuItem.setVisible(true);
             } else if (searchMenuItem != null)
                 searchMenuItem.setVisible(false);
@@ -1605,7 +1597,7 @@ public class MainActivity extends AppCompatAssistActivity {
         if (mSharedPrefs.isSpeechEnabled()) {
             speechMenuItem = menu.findItem(R.id.action_speech);
             if (speechMenuItem != null) {
-                int savedCount = mSharedPrefs.getSpeechList() != null ? mSharedPrefs.getSpeechList().size() : 0;
+                int savedCount = TodaysStarts.index(this, mSharedPrefs).phraseCount();
                 speechMenuItem.setVisible(SpeechEntry.menuVisible(true, savedCount, mSharedPrefs.isSpeechTemplatesEnabled()));
             }
         }

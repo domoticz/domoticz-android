@@ -1,0 +1,21 @@
+package nl.hnogames.domoticz.triggers.routine
+
+import android.content.Context
+import nl.hnogames.domoticz.utils.SharedPrefUtil
+
+/** Temporary: a [StartIndex] over the trigger lists and routines as they are stored today. */
+object TodaysStarts {
+    @JvmStatic
+    fun index(context: Context, prefs: SharedPrefUtil): StartIndex = StartIndex(object : StartSources {
+        override fun nfc() = prefs.getNFCList()
+        override fun qr() = prefs.getQRCodeList()
+        override fun wifi() = prefs.getWifiList()
+        override fun bluetooth() = prefs.getBluetoothList()
+        override fun beacons() = prefs.getBeaconList()
+        override fun places() = prefs.getLocations()
+        override fun speech() = prefs.getSpeechList()
+        override fun routines() = (RoutineStore.of(context).list() as? RoutineList.Ok)?.entries.orEmpty()
+            .filterIsInstance<RoutineEntry.Ready>()
+            .map { it.routine }
+    })
+}

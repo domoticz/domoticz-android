@@ -23,14 +23,10 @@ data class DispatchDecision(
         fun of(store: RoutineStore, kind: TriggerKind, sourceId: String?, event: TriggerEvent): DispatchDecision = try {
             val source = sourceId.orEmpty()
             val claim = store.isClaimed(kind, source)
-            val ids = (store.list() as? RoutineList.Ok)?.entries.orEmpty()
+            val routines = (store.list() as? RoutineList.Ok)?.entries.orEmpty()
                 .filterIsInstance<RoutineEntry.Ready>()
                 .map { it.routine }
-                .filter { routine ->
-                    routine.enabled &&
-                        routine.triggers.any { it.enabled && it.kind == kind && it.source == source && it.event == event }
-                }
-                .map { it.id }
+            val ids = StartIndex.routinesFor(routines, kind, source, event)
             DispatchDecision(claim == ClaimState.FREE, ids, claim == ClaimState.UNKNOWN)
         } catch (e: Exception) {
             UNREADABLE

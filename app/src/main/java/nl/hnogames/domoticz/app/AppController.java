@@ -52,6 +52,8 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
 
 import de.duenndns.ssl.MemorizingTrustManager;
+import nl.hnogames.domoticz.triggers.routine.StartIndex;
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
@@ -334,14 +336,9 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         try {
             int counter = 0;
             beaconManager.addMonitorNotifier(this);
-            List<BeaconInfo> beacons = mSharedPrefs.getBeaconList();
-            if (beacons != null) {
-                for (BeaconInfo b : beacons) {
-                    if (b.isEnabled()) {
-                        counter++;
-                        beaconManager.startMonitoringBeaconsInRegion(new Region(b.getName(), Identifier.parse(b.getId()), Identifier.parse(String.valueOf(b.getMajor())), Identifier.parse(String.valueOf(b.getMinor()))));
-                    }
-                }
+            for (BeaconInfo b : TodaysStarts.index(this, mSharedPrefs).beaconRegistrations()) {
+                counter++;
+                beaconManager.startMonitoringBeaconsInRegion(new Region(b.getName(), Identifier.parse(b.getId()), Identifier.parse(String.valueOf(b.getMajor())), Identifier.parse(String.valueOf(b.getMinor()))));
             }
             if (counter == 0)
                 StopBeaconScanning();
@@ -353,7 +350,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     @Override
     public void didEnterRegion(Region region) {
-        BeaconInfo beaconFound = mSharedPrefs.getBeacon(region.getUniqueId());
+        BeaconInfo beaconFound = TodaysStarts.index(this, mSharedPrefs).beacon(region.getUniqueId());
         if (beaconFound == null)
             return;
         Log.d(TAG, "Triggered entering a beacon region: " + beaconFound.getName());
@@ -368,7 +365,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     @Override
     public void didExitRegion(Region region) {
-        BeaconInfo beaconFound = mSharedPrefs.getBeacon(region.getUniqueId());
+        BeaconInfo beaconFound = TodaysStarts.index(this, mSharedPrefs).beacon(region.getUniqueId());
         if (beaconFound == null)
             return;
         Log.d(TAG, "Triggered leaving a beacon region: " + beaconFound.getName());
@@ -393,7 +390,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         String sourceId = TriggerRunId.beacon(beacon.getId(), beacon.getMajor(), beacon.getMinor());
         boolean ownMayFire = RoutineDispatcher.dispatchAnnounced(this, TriggerKind.BEACON, sourceId, event,
                 mSharedPrefs.isBeaconNotificationsEnabled()).ownMayFire();
-        if (!ownMayFire || beacon.getSwitchIdx() <= 0)
+        if (!StartIndex.ownRuns(ownMayFire, beacon.getSwitchIdx()))
             return;
         TriggerFire.run(this, TriggerKind.BEACON, event, beacon.getSwitchIdx(), beacon.getSwitchPassword(),
                 beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(), sourceId,

@@ -7,8 +7,9 @@ import android.content.Context;
 import android.content.Intent;
 
 import java.util.Date;
-import java.util.List;
 
+import nl.hnogames.domoticz.triggers.routine.StartIndex;
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.Countdown;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
@@ -16,7 +17,6 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.BluetoothInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
-import nl.hnogames.domoticz.triggers.BluetoothMatch;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerKind;
@@ -53,16 +53,12 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
         if (!PermissionGate.isUsable(context, Feature.BLUETOOTH_TRIGGER))
             return;
 
-        List<BluetoothInfo> connectedDevices = mSharedPrefs.getBluetoothList();
-        if (connectedDevices == null)
-            return;
-
         BluetoothDevice bluetoothDevice = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
         // Matched by address; an old entry that has only a device name still matches by name (see BluetoothMatch)
         BluetoothInfo connectedDevice = bluetoothDevice == null ? null
-                : BluetoothMatch.find(connectedDevices, bluetoothDevice.getAddress(), bluetoothDevice.getName());
+                : TodaysStarts.index(context, mSharedPrefs).bluetooth(bluetoothDevice.getAddress(), bluetoothDevice.getName());
 
-        if (connectedDevice != null && connectedDevice.isEnabled()) {
+        if (connectedDevice != null) {
             //Toast.makeText(context, context.getString(R.string.bluetooth) + " " + connectedDevice.getName(), Toast.LENGTH_SHORT).show();
             if (mSharedPrefs.isBluetoothNotificationsEnabled()) {
                 NotificationUtil.sendSimpleNotification(new NotificationInfo(-1,
@@ -74,7 +70,7 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
             final BroadcastReceiver.PendingResult pending = goAsync();
             final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatchAnnounced(context, TriggerKind.BLUETOOTH, connectedDevice.getId(), event,
                     mSharedPrefs.isBluetoothNotificationsEnabled());
-            final boolean own = routines.ownMayFire() && connectedDevice.getSwitchIdx() > 0;
+            final boolean own = StartIndex.ownRuns(routines.ownMayFire(), connectedDevice.getSwitchIdx());
             // finished once the routines are queued and the device's own action, if it runs, is done
             final Countdown work = new Countdown(own ? 2 : 1, pending::finish);
             routines.whenQueued(work::done);

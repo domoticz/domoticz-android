@@ -11,15 +11,15 @@ import android.view.WindowManager;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 
-import java.util.ArrayList;
 
+import nl.hnogames.domoticz.triggers.routine.StartIndex;
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.containers.NFCInfo;
 import nl.hnogames.domoticz.triggers.NfcTagIntent;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
 import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerKind;
-import nl.hnogames.domoticz.triggers.TriggerMatch;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.widgets.WidgetDeadline;
 
@@ -58,15 +58,14 @@ public class NFCServiceActivity extends AppCompatActivity {
         }
         Log.i(TAG, "NFC tag found.");
 
-        ArrayList<NFCInfo> nfcList = mSharedPrefs.getNFCList();
-        final NFCInfo foundNFC = nfcList == null ? null : TriggerMatch.nfc(nfcList, tagID);
+        final NFCInfo foundNFC = TodaysStarts.index(this, mSharedPrefs).nfc(tagID);
         if (foundNFC == null) {
             finish();
             return;
         }
         final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(this, TriggerKind.NFC, foundNFC.getId(), TriggerEvent.FIRE);
         // a routine took the tag over, or it has no device of its own: stay only until the routines are queued
-        if (!routines.ownMayFire() || foundNFC.getSwitchIdx() <= 0) {
+        if (!StartIndex.ownRuns(routines.ownMayFire(), foundNFC.getSwitchIdx())) {
             routines.whenQueued(this::finish);
             return;
         }

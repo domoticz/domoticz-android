@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.containers.BeaconInfo;
@@ -47,7 +48,6 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticz.triggers.TriggerJson;
 import nl.hnogames.domoticz.triggers.TriggerKind;
-import nl.hnogames.domoticz.triggers.TriggerMatch;
 import nl.hnogames.domoticz.triggers.ServerScoped;
 import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
@@ -1183,15 +1183,6 @@ public class SharedPrefUtil {
         return new ArrayList<T>(triggerStore.<T>load(kind));
     }
 
-    public LocationInfo getLocation(int id) {
-        List<LocationInfo> locations = getLocations();
-        return locations == null ? null : TriggerMatch.place(locations, id);
-    }
-
-    public BeaconInfo getBeacon(String name) {
-        return TriggerMatch.beacon(getBeaconList(), name);
-    }
-
     public void addLocation(LocationInfo location) {
         List<LocationInfo> locations = getLocations();
         if (locations == null)
@@ -1500,18 +1491,7 @@ public class SharedPrefUtil {
     }
 
     public List<Geofence> getEnabledGeofences() {
-        final List<Geofence> mGeofenceList = new ArrayList<>();
-        final ArrayList<LocationInfo> locations = getLocations();
-
-        if (locations != null) {
-            for (LocationInfo locationInfo : locations)
-                if (locationInfo.getEnabled()) {
-                    Geofence geofence = locationInfo.toGeofence();
-                    if (geofence != null)
-                        mGeofenceList.add(geofence);
-                }
-            return mGeofenceList;
-        } else return null;
+        return TodaysStarts.index(mContext, this).placeRegistrations(location -> location.toGeofence());
     }
 
     // Firebase Configuration Methods

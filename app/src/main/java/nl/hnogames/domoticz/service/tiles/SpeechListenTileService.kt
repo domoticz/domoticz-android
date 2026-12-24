@@ -7,6 +7,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts
 import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.billing.EntitlementRepository
@@ -61,7 +62,7 @@ class SpeechListenTileService : TileService() {
 
     private fun readiness(): Ready {
         val prefs = SharedPrefUtil(this)
-        return SpeechLaunch.readiness(premium(), prefs.isSpeechEnabled, prefs.speechList?.size ?: 0, prefs.isSpeechTemplatesEnabled)
+        return SpeechLaunch.readiness(premium(), prefs.isSpeechEnabled, TodaysStarts.index(this, prefs).phraseCount(), prefs.isSpeechTemplatesEnabled)
     }
 
     private fun draw() {

@@ -76,10 +76,9 @@ object TriggerJson {
         for (obj in raws) {
             val extra = JsonObject()
             for ((k, v) in obj.entrySet()) if (k !in known) extra.add(k, v)
-            if (extra.size() > 0) {
-                val id = idOf(obj, kind)
-                if (id != null) leftovers.getOrPut(id) { ArrayDeque() }.addLast(extra)
-            }
+            // queued even when empty: of entries with the same id, each keeps its own place
+            val id = idOf(obj, kind)
+            if (id != null) leftovers.getOrPut(id) { ArrayDeque() }.addLast(extra)
         }
         val out = JsonArray()
         for (item in items) {

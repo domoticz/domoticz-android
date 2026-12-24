@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts
 import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.billing.EntitlementRepository
@@ -36,7 +37,7 @@ object SpeechShortcut {
             }
             val present = ShortcutManagerCompat.getDynamicShortcuts(ctx).any { it.id == SpeechLaunch.SHORTCUT_ID }
             val change = SpeechLaunch.shortcutChange(
-                premium, prefs.isSpeechEnabled, prefs.speechList?.size ?: 0, prefs.isSpeechTemplatesEnabled, present,
+                premium, prefs.isSpeechEnabled, TodaysStarts.index(ctx, prefs).phraseCount(), prefs.isSpeechTemplatesEnabled, present,
             )
             when (change) {
                 ShortcutChange.PUBLISH -> ShortcutManagerCompat.pushDynamicShortcut(

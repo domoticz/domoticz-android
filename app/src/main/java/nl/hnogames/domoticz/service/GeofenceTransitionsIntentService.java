@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import nl.hnogames.domoticz.triggers.routine.StartIndex;
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.containers.LocationInfo;
@@ -80,8 +82,8 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                 if (Geofence.GEOFENCE_TRANSITION_ENTER == transitionType || Geofence.GEOFENCE_TRANSITION_DWELL == transitionType) {
                     for (Geofence geofence : geoFenceEvent.getTriggeringGeofences()) {
                         LocationInfo locationFound =
-                                mSharedPrefs.getLocation(Integer.parseInt(geofence.getRequestId()));
-                        if (locationFound == null || !locationFound.getEnabled())
+                                TodaysStarts.index(context, mSharedPrefs).place(Integer.parseInt(geofence.getRequestId()));
+                        if (locationFound == null)
                             continue;
                         // Registering again reports the current state: only a real change of state may fire.
                         if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.ENTER))
@@ -100,8 +102,8 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                 } else if (Geofence.GEOFENCE_TRANSITION_EXIT == transitionType) {
                     for (Geofence geofence : geoFenceEvent.getTriggeringGeofences()) {
                         LocationInfo locationFound
-                                = mSharedPrefs.getLocation(Integer.parseInt(geofence.getRequestId()));
-                        if (locationFound == null || !locationFound.getEnabled())
+                                = TodaysStarts.index(context, mSharedPrefs).place(Integer.parseInt(geofence.getRequestId()));
+                        if (locationFound == null)
                             continue;
                         if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.EXIT))
                             continue;
@@ -131,7 +133,7 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
         final CountDownLatch queued = new CountDownLatch(1);
         pending.add(queued);
         routines.whenQueued(queued::countDown);
-        if (!routines.ownMayFire() || location.getSwitchIdx() <= 0)
+        if (!StartIndex.ownRuns(routines.ownMayFire(), location.getSwitchIdx()))
             return;
         final CountDownLatch done = new CountDownLatch(1);
         pending.add(done);
