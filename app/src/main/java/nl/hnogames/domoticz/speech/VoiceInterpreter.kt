@@ -132,13 +132,19 @@ object VoiceInterpreter {
             else -> emptyList()
         }.take(VoiceRoomMatch.MAX_CHOICES - 1)
         if (!switching) {
-            // a value fits no room: a device heard just as well is asked about, else the room is told why not
+            // a value fits no room: a device heard just as well is asked about, else one that can take it gets it,
+            // else the room is told why not
             if (devices.isNotEmpty()) return Option(VoicePlan.Ask(parse.intent, devices, parse.value), score)
+            if (devicePlan is VoicePlan.Run || devicePlan is VoicePlan.Ask) return Option(devicePlan, score)
             val name = usable.first().choice.room.name
             return Option(VoicePlan.Room(VoiceRoomPlan.NoValue(name), on), score, room = true)
         }
         return when (decision) {
             is VoiceRoomDecision.Run -> {
+                // a scene of exactly this name cannot be switched off and may be what was meant: the room is not switched unasked
+                if (!on && sceneCalled(parse.nameTokens, grammar, index)) {
+                    return Option(VoicePlan.Ask(parse.intent, emptyList(), rooms = listOf(decision.choice)), score, room = true)
+                }
                 val result = VoiceRooms.plan(index.catalog, decision.choice.room, decision.choice.scope, on)
                 Option(VoicePlan.Room(result, on), score, room = true)
             }
@@ -148,6 +154,11 @@ object VoiceInterpreter {
             }
             VoiceRoomDecision.Device -> device
         }
+    }
+
+    private fun sceneCalled(nameTokens: List<String>, grammar: VoiceGrammar, index: VoiceIndex): Boolean {
+        val scenes = index.entries.filter { it.candidate.key.kind == VoiceTargetKind.SCENE }
+        return VoiceScore.rank(nameTokens, scenes, grammar.fillers).firstOrNull()?.let { it.score >= 1.0 } == true
     }
 
     private fun option(parse: VoiceParse, grammar: VoiceGrammar, index: VoiceIndex): Option? {

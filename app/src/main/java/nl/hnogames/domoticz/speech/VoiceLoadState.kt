@@ -42,6 +42,18 @@ internal class VoiceLoadState {
         return true
     }
 
+    private val kept = HashMap<String, VoiceCatalog>()
+
+    /** Keeps [catalog], whose rooms were read from its server or its disk copy, for when the rooms cannot be read; [invalidate] does not drop it. */
+    fun keep(catalog: VoiceCatalog) {
+        val id = catalog.serverId ?: return
+        val old = kept[id]
+        if (old == null || catalog.loadedAt >= old.loadedAt) kept[id] = catalog
+    }
+
+    /** The last kept catalog of [id]; null when its rooms were never read. */
+    fun kept(id: String): VoiceCatalog? = kept[id]
+
     fun invalidate() {
         epoch++
         fetchGeneration++

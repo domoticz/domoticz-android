@@ -149,6 +149,7 @@
     <string name="color_mode_white">White</string>
     <string name="color_brightness">Brightness</string>
     <string name="no_data_on_domoticz">No data on Domoticz server</string>
+    <string name="plans_empty">No plans on this Domoticz server yet</string>
     <string name="server_error">Domoticz reported an error: %1$s</string>
     <string name="server_error_no_message">Domoticz reported an error</string>
     <string name="row_icon_description">row icon</string>

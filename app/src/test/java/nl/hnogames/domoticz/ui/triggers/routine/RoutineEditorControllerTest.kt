@@ -94,6 +94,27 @@ class RoutineEditorControllerTest {
         return e
     }
 
+    @Test fun aMadeTriggerTakenOutBeforeSavingIsReportedAsLeftBehind() {
+        env.tags.add("tag-c")
+        val c = filled()
+        c.triggerAdded(TriggerKind.NFC, "tag-c")
+        c.removeSource(c.view()!!.sources.first { it.name == "tag-c" }.key)
+        c.save()
+        c.confirmClaim()
+        assertTrue(c.finished)
+        assertTrue(c.leftTrigger)
+    }
+
+    @Test fun aMadeTriggerThatStaysInTheRoutineIsNotReported() {
+        env.tags.add("tag-c")
+        val c = filled()
+        c.triggerAdded(TriggerKind.NFC, "tag-c")
+        c.save()
+        c.confirmClaim()
+        assertTrue(c.finished)
+        assertFalse(c.leftTrigger)
+    }
+
     @Test fun aNewRoutineNamesItsTriggersBeforeItIsSaved() {
         val c = filled()
         c.save()

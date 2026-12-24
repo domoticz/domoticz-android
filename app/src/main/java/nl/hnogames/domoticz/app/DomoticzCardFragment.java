@@ -227,7 +227,12 @@ public class DomoticzCardFragment extends Fragment {
         }
     }
 
-    private void setMessage(String message) {
+    protected void hideMessage() {
+        View errorLayout = root.findViewById(R.id.errorLayout);
+        if (errorLayout != null) errorLayout.setVisibility(View.GONE);
+    }
+
+    protected void setMessage(String message) {
         RelativeLayout errorLayout = root.findViewById(R.id.errorLayout);
         if (errorLayout != null) {
             errorLayout.setVisibility(View.VISIBLE);

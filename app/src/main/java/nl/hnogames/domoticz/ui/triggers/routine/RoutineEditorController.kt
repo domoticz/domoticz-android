@@ -565,9 +565,16 @@ class RoutineEditorController(
     /** True once a trigger was made from here: it stays stored when the routine is discarded. */
     val madeTrigger: Boolean get() = state[MADE] == "1"
 
+    /** Set by [save]: a trigger made here is stored but the saved routine does not have it. */
+    var leftTrigger = false
+        private set
+
     /** The add flow stored a new trigger under [source]. */
     fun triggerAdded(kind: TriggerKind, source: String?) {
         state[MADE] = "1"
+        val made = "${kind.name}|${source.orEmpty()}"
+        val before = state[MADE_SOURCES]?.split('\n').orEmpty()
+        if (made !in before) state[MADE_SOURCES] = (before + made).joinToString("\n")
         if (source != null) useTrigger(kind, source) else refresh()
     }
 
@@ -1148,7 +1155,10 @@ class RoutineEditorController(
         step = EditorStep.NONE
         val routine = d.toRoutine(savedName(d))
         when (val result = env.store.saveEdited(routine, d.baseline)) {
-            is RoutineSave.Saved -> finished = true
+            is RoutineSave.Saved -> {
+                leftTrigger = leftOut(routine)
+                finished = true
+            }
             is RoutineSave.Changed -> {
                 state[CURRENT] = result.current
                 step = EditorStep.CHANGED
@@ -1160,6 +1170,15 @@ class RoutineEditorController(
             RoutineSave.Invalid, RoutineSave.CommitFailed -> notice = EditorNotice.NotSaved
         }
         changed()
+    }
+
+    /** Whether a trigger made here is still stored and [routine] does not start on it. */
+    private fun leftOut(routine: Routine): Boolean = state[MADE_SOURCES]?.split('\n').orEmpty().any { made ->
+        val used = routine.triggers.map { RoutineSource(it.kind.name, it.source) }
+        val kind = TriggerKind.values().firstOrNull { it.name == made.substringBefore('|') } ?: return@any false
+        val source = made.substringAfter('|')
+        // one without a run id can never be part of a routine
+        source.isEmpty() || (row(kind, source) != null && RoutineSource(kind.name, source) !in used)
     }
 
     private fun savedName(d: RoutineDraft) = RoutineDefaults.name(d) { shownName(it.kind, it.source) }
@@ -1240,6 +1259,7 @@ class RoutineEditorController(
         const val REPLACING = "replacing_source"
         const val WANTED = "wanted_source"
         const val MADE = "made_trigger"
+        const val MADE_SOURCES = "made_sources"
         const val PICK = "pick"
         const val STEP = "step"
         const val CURRENT = "current"

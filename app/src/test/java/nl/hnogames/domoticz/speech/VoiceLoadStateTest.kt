@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.speech
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +36,16 @@ class VoiceLoadStateTest {
         assertSame(fetched, VoiceLoadState.mergeDisk(disk, fetched, "a"))
         assertSame(fetched, VoiceLoadState.mergeDisk(fetched, disk, "a"))
         assertSame(disk, VoiceLoadState.mergeDisk(cat("b", 99), disk, "a"))
+    }
+
+    @Test fun aPlansFailureAfterInvalidateKeepsThatServersRooms() {
+        val s = VoiceLoadState()
+        val rooms = listOf(VoiceRoom(2, "Kitchen"))
+        s.keep(VoiceCatalog("a", emptyList(), 20, rooms = rooms))
+        s.keep(VoiceCatalog("a", emptyList(), 10))
+        s.invalidate()
+        assertEquals(rooms, VoiceCatalogBuilder.rooms(null, s.kept("a"), "a"))
+        assertNull(s.kept("b"))
     }
 
     @Test fun newerFetchVoidsOlderOne() {

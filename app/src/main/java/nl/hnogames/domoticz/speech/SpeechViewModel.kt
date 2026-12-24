@@ -33,6 +33,7 @@ import nl.hnogames.domoticz.triggers.run.SequentialRunner
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.QueuedRun
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
@@ -354,10 +355,14 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             // the dispatch reads the store again and fails closed when it cannot be read
             runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrDefault(emptySet())
         }.runId(info)
+        // what waits in each queue, read before this phrase joins it
+        val runLog = RoutineRunLog.of(app)
+        val queued = (runCatching { RoutineStore.of(app).list() }.getOrNull() as? RoutineList.Ok)?.entries.orEmpty()
+            .filterIsInstance<RoutineEntry.Ready>().associate { it.routine.id to runLog.queued(it.routine.id) }
         SpeechRun.send(
             dispatch = { RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, key, TriggerEvent.FIRE, time, action) },
             ownMayFire = { it.ownMayFire },
-            follow = { followRoutines(key.orEmpty(), it.routineIds, it.unknown, time, action) },
+            follow = { followRoutines(key.orEmpty(), it.routineIds, it.unknown, time, action, queued) },
             own = { sendOwn(info, action, key) },
         )
     }
@@ -379,7 +384,9 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     }
 
     /** Says what becomes of the routines the phrase asked for, until they are done or [RoutineVoice.WAIT_MS] passed. */
-    private fun followRoutines(source: String, ids: List<String>, unknown: Boolean, time: Long, spoken: SpeechAction) {
+    private fun followRoutines(
+        source: String, ids: List<String>, unknown: Boolean, time: Long, spoken: SpeechAction, queued: Map<String, QueuedRun?>,
+    ) {
         val token = ++routineToken
         val ctx = localized()
         val stored = (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
@@ -397,7 +404,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val log = RoutineRunLog.of(app)
         val routines = stored.associateBy { it.id }
         // the runs are started on this thread, so none of them has begun yet
-        val statuses = ids.associateWith { RoutineVoice.atStart(time, log.accepted(it), log.last(it), spoken) }.toMutableMap()
+        val statuses = ids.associateWith { RoutineVoice.atStart(time, log.accepted(it), log.last(it), spoken, queued[it]) }.toMutableMap()
         val until = SystemClock.elapsedRealtime() + RoutineVoice.WAIT_MS
         fun show() {
             val message = ids.joinToString("\n") { routineText(ctx, routines[it], statuses.getValue(it), log.last(it)) }

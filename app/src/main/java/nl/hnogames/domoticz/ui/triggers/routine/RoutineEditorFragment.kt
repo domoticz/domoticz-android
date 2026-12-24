@@ -10,6 +10,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.bundleOf
@@ -401,6 +402,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
 
     private fun render() {
         if (editor.finished) {
+            if (editor.leftTrigger) {
+                Toast.makeText(requireContext().applicationContext, R.string.routine_new_trigger_stays, Toast.LENGTH_LONG).show()
+            }
             requireActivity().finish()
             return
         }

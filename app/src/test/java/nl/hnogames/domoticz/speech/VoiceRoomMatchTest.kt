@@ -85,6 +85,35 @@ class VoiceRoomMatchTest {
         assertTrue(plan("set kitchen to 40 %", devices = listOf(lamp, cand(5, "Kitchen"))) is VoicePlan.Run)
     }
 
+    @Test fun aValueReachesADeviceNamedAfterTheRoomThatCanTakeIt() {
+        val living = VoiceRoom(5, "Living room")
+        val thermostat = cand(10, "Thermostat living room", DeviceFamily.THERMOSTAT)
+        val g = VoiceGrammar(
+            mapOf(VoiceIntent.SET to listOf("set {name} to {value}")), setOf("the", "please"), "on", "off", en,
+            VoiceTestWords.words, VoiceTestWords.units, rooms,
+        )
+        val p = plan("set living room to 21", devices = listOf(thermostat), places = listOf(living), g = g)
+        val reached = when (p) {
+            is VoicePlan.Run -> p.steps.single().key
+            is VoicePlan.Ask -> p.choices.single().key
+            else -> null
+        }
+        assertEquals(p.toString(), thermostat.key, reached)
+        // No device can take it: still the room's answer.
+        val scene = cand(11, "Living room dinner", DeviceFamily.SCENE, kind = VoiceTargetKind.SCENE)
+        assertEquals(
+            VoicePlan.Room(VoiceRoomPlan.NoValue("Living room"), false),
+            plan("set living room to 21", devices = listOf(scene), places = listOf(living), g = g),
+        )
+    }
+
+    @Test fun offWithASceneOfTheRoomsNameAsksBeforeSwitchingTheRoom() {
+        val scene = cand(7, "Kitchen", DeviceFamily.SCENE, kind = VoiceTargetKind.SCENE)
+        val p = plan("turn off kitchen", devices = listOf(lamp, scene))
+        assertEquals(p.toString(), listOf(VoiceRoomChoice(kitchen, VoiceRoomScope.LIGHTS)), (p as VoicePlan.Ask).rooms)
+        assertEquals(scene.key, (plan("turn on kitchen", devices = listOf(lamp, scene)) as VoicePlan.Run).steps.single().key)
+    }
+
     @Test fun withoutRoomPatternsRoomsChangeNothing() {
         val devices = listOf(lamp, cand(5, "Kitchen spot"), cand(6, "Garage door", DeviceFamily.BLINDS))
         val phrases = listOf(

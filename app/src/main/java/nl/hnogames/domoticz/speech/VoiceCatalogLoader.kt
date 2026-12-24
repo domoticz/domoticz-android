@@ -111,6 +111,7 @@ object VoiceCatalogLoader {
                     } catch (e: Exception) {
                         null
                     } ?: return@JsonCacheCallback
+                    state.keep(c)
                     memory = VoiceLoadState.mergeDisk(memory, c, id)
                     if (VoiceCatalogDisk.freshness(memory, id, System.currentTimeMillis()) == VoiceFreshness.FRESH) deliverAll(id, memory)
                 },
@@ -140,8 +141,10 @@ object VoiceCatalogLoader {
             val devs = devices ?: return
             val scs = scenes
             val name = server.serverName
-            // on the main thread, as [memory] is; plans that could not be read do not fail the catalog
-            val rooms = VoiceCatalogBuilder.rooms(plans, memory, id)
+            // on the main thread, as [state] is; plans that could not be read do not fail the catalog
+            val previous = state.kept(id)
+            val rooms = VoiceCatalogBuilder.rooms(plans, previous, id)
+            val roomsKnown = plans != null || previous != null
             VoiceWork.executor.execute {
                 val built = try {
                     val mapper = DeviceUiMapper(MapperConfig())
@@ -156,7 +159,7 @@ object VoiceCatalogLoader {
                     if (built == null) {
                         failed(gen, id)
                     } else {
-                        finished(app, gen, id, built, scs != null)
+                        finished(app, gen, id, built, scs != null, roomsKnown)
                     }
                 }
             }
@@ -228,11 +231,13 @@ object VoiceCatalogLoader {
         deliverAll(id, staleFor(id))
     }
 
-    private fun finished(app: Context, gen: Int, id: String, catalog: VoiceCatalog, scenesOk: Boolean) {
+    private fun finished(app: Context, gen: Int, id: String, catalog: VoiceCatalog, scenesOk: Boolean, roomsKnown: Boolean) {
         if (!state.finishFetch(gen)) return
         if (activeId(app) != id) return
         memory = catalog
-        if (scenesOk) SerializableManager.saveSerializable(app, VoiceCatalogDisk.toDisk(catalog), VoiceCatalogDisk.key(id))
+        if (roomsKnown) state.keep(catalog)
+        // a catalog with rooms nobody could tell does not replace the disk copy, which may have them
+        if (scenesOk && roomsKnown) SerializableManager.saveSerializable(app, VoiceCatalogDisk.toDisk(catalog), VoiceCatalogDisk.key(id))
         deliverAll(id, catalog)
     }
 }

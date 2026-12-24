@@ -6,6 +6,7 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.AcceptedRun
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
+import nl.hnogames.domoticz.triggers.routine.QueuedRun
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RunDirection
 import nl.hnogames.domoticz.triggers.routine.RunState
@@ -57,6 +58,17 @@ class RoutineVoiceTest {
         val running = record(RunState.RUNNING, 99_000L).copy(spoken = SpeechAction.ON)
         assertEquals(Status.BUSY, RoutineVoice.atStart(100_000L, null, running, SpeechAction.ON))
         assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, null, running, SpeechAction.OFF))
+    }
+
+    @Test fun aWordStillQueuedInBetweenIsNotARepeat() {
+        val on = AcceptedRun(RunDirection.SCAN, 98_000L, SpeechAction.ON)
+        val off = QueuedRun(RunDirection.SCAN, 1, 99_000L, SpeechAction.OFF)
+        assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, on, null, SpeechAction.ON, off))
+        val running = record(RunState.RUNNING, 98_000L).copy(spoken = SpeechAction.ON)
+        assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, on, running, SpeechAction.ON, off))
+        // the same word waiting, or one already admitted: as before
+        assertEquals(Status.REPEATED, RoutineVoice.atStart(100_000L, on, null, SpeechAction.ON, off.copy(spoken = SpeechAction.ON)))
+        assertEquals(Status.REPEATED, RoutineVoice.atStart(100_000L, on, null, SpeechAction.ON, off.copy(eventTime = 97_000L)))
     }
 
     @Test

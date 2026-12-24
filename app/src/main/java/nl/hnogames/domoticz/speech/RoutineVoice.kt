@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.speech
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.routine.AcceptedRun
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
+import nl.hnogames.domoticz.triggers.routine.QueuedRun
 import nl.hnogames.domoticz.triggers.routine.RoutineExecution
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RunDirection
@@ -33,10 +34,17 @@ object RoutineVoice {
         NO_RESULT(R.string.speech_routine_waiting, RoutineTone.PROBLEM),
     }
 
-    /** What an event at [time] meets, read before its run can have begun: the same rules drop it there. */
+    /**
+     * What an event at [time] meets, read before its run can have begun: the same rules drop it there. [queued] is the run
+     * that was queued last before this event; with another word and not yet admitted, it runs first, and this event is then
+     * compared with it and not with [accepted] or [last].
+     */
     fun atStart(
         time: Long, accepted: AcceptedRun?, last: RoutineRunRecord?, spoken: SpeechAction = SpeechAction.TOGGLE,
+        queued: QueuedRun? = null,
     ): Status = when {
+        queued != null && queued.spoken != spoken && queued.eventTime > (accepted?.eventTime ?: Long.MIN_VALUE) &&
+            time - queued.eventTime in 0 until RoutineExecution.MAX_AGE_MS -> Status.STARTED
         accepted != null && accepted.direction == RunDirection.SCAN && accepted.spoken == spoken &&
             time - accepted.eventTime in 0 until RoutineExecution.SCAN_DEBOUNCE_MS -> Status.REPEATED
         // a run of the same direction and word keeps its place, so this event is not queued behind it

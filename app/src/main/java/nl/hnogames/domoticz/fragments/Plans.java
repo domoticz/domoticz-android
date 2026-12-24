@@ -124,6 +124,14 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
 
         Collections.sort(this.mPlans, (left, right) -> left.getOrder() - right.getOrder());
 
+        boolean empty = true;
+        for (PlanInfo plan : this.mPlans)
+            if (!AdSlot.isAd(plan.getIdx())) empty = false;
+        if (empty)
+            setMessage(getString(R.string.plans_empty));
+        else
+            hideMessage();
+
         if (mRecyclerView == null) {
             mRecyclerView = getView().findViewById(R.id.my_recycler_view);
             mSwipeRefreshLayout = getView().findViewById(R.id.swipe_refresh_layout);
