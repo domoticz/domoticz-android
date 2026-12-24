@@ -142,11 +142,11 @@ public class DomoticzRecyclerFragment extends Fragment {
 
         btnCheckSettings = root.findViewById(R.id.btnCheckSettings);
         if (btnCheckSettings != null) {
-            btnCheckSettings.setOnClickListener(v -> {
-                if (getActivity() instanceof MainActivity) {
-                    ((MainActivity) getActivity()).OpenSettings();
-                }
-            });
+            // Only the main screen can open the settings and reload after them
+            if (getActivity() instanceof MainActivity)
+                btnCheckSettings.setOnClickListener(v -> ((MainActivity) getActivity()).OpenSettings());
+            else
+                btnCheckSettings.setVisibility(View.GONE);
         }
     }
 

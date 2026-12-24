@@ -27,6 +27,7 @@ import nl.hnogames.domoticzapi.Domoticz;
 public class EventsAdapter extends RecyclerView.Adapter<EventsAdapter.DataObjectHolder> {
     private static final String TAG = EventsAdapter.class.getSimpleName();
     private final EventsClickListener listener;
+    private boolean canEdit;
     private final Domoticz domoticz;
     private final SharedPrefUtil mSharedPrefs;
     private final ItemFilter mFilter = new ItemFilter();
@@ -55,6 +56,14 @@ public class EventsAdapter extends RecyclerView.Adapter<EventsAdapter.DataObject
         this.filteredData = data;
     }
 
+    /** Switches only work once the user is known to have the rights for them. */
+    public void setCanEdit(boolean canEdit) {
+        if (this.canEdit != canEdit) {
+            this.canEdit = canEdit;
+            notifyDataSetChanged();
+        }
+    }
+
     public Filter getFilter() {
         return mFilter;
     }
@@ -75,12 +84,14 @@ public class EventsAdapter extends RecyclerView.Adapter<EventsAdapter.DataObject
 
             if (holder.buttonON != null) {
                 holder.buttonON.setId(mEventInfo.getId());
-                holder.buttonON.setEnabled(true);
+                holder.buttonON.setEnabled(canEdit);
                 holder.buttonON.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         for (EventInfo e : data) {
                             if (e.getId() == v.getId()) {
+                                // Stay on the server's state until it has answered
+                                ((SwitchMaterial) v).setChecked(e.getStatusBoolean());
                                 listener.onEventClick(e.getId(), !e.getStatusBoolean());
                             }
                         }

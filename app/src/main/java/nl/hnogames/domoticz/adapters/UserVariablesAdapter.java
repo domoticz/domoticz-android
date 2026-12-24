@@ -30,6 +30,7 @@ public class UserVariablesAdapter extends RecyclerView.Adapter<UserVariablesAdap
     private final Domoticz domoticz;
     private final ItemFilter mFilter = new ItemFilter();
     private final UserVariablesClickListener listener;
+    private boolean canEdit;
     private final SharedPrefUtil mSharedPrefs;
     public ArrayList<UserVariableInfo> filteredData = null;
     private ArrayList<UserVariableInfo> data = null;
@@ -54,6 +55,14 @@ public class UserVariablesAdapter extends RecyclerView.Adapter<UserVariablesAdap
         this.filteredData = data;
     }
 
+    /** The set button is only there once the user is known to have the rights for it. */
+    public void setCanEdit(boolean canEdit) {
+        if (this.canEdit != canEdit) {
+            this.canEdit = canEdit;
+            notifyDataSetChanged();
+        }
+    }
+
     public Filter getFilter() {
         return mFilter;
     }
@@ -76,6 +85,7 @@ public class UserVariablesAdapter extends RecyclerView.Adapter<UserVariablesAdap
             holder.message.setText("Value: " + mUserVariableInfo.getValue() + " (" + mUserVariableInfo.getTypeValue() + ")");
             holder.datetime.setText(mUserVariableInfo.getLastUpdate());
             holder.set.setId(mUserVariableInfo.getIdx());
+            holder.set.setVisibility(canEdit ? View.VISIBLE : View.GONE);
 
             holder.set.setOnClickListener(new View.OnClickListener() {
                 @Override
