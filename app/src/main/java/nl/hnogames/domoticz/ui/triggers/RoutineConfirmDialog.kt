@@ -86,6 +86,12 @@ class RoutineConfirmDialog : AppCompatDialogFragment() {
         /** False when it could not be shown: the state is saved already, or the same question is still up. */
         private fun free(fm: FragmentManager, action: String) = !fm.isStateSaved && fm.findFragmentByTag(tagOf(action)) == null
 
+        /** Whether a dialog of this kind is up or on its way. Not for use inside a fragment transaction. */
+        fun isUp(fm: FragmentManager): Boolean {
+            fm.executePendingTransactions()
+            return fm.fragments.any { it is RoutineConfirmDialog }
+        }
+
         /** [payloads] belong to [items] by position and are stored with the dialog. */
         fun showList(fm: FragmentManager, action: String, title: String, items: List<String>, payloads: List<String>) {
             if (!free(fm, action)) return

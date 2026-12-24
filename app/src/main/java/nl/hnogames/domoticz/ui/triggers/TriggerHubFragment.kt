@@ -19,6 +19,7 @@ import androidx.core.location.LocationManagerCompat
 import androidx.core.os.bundleOf
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -36,6 +37,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.routine.RepairProblem
 import nl.hnogames.domoticz.triggers.routine.StoredRepair
 import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade
+import nl.hnogames.domoticz.triggers.routine.UpgradeDiscard
 import nl.hnogames.domoticz.triggers.routine.UpgradeWait
 import nl.hnogames.domoticz.triggers.routine.text
 import nl.hnogames.domoticz.ServerListSettingsActivity
@@ -104,6 +106,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         routines = RoutineStore.of(requireContext())
         effects = RoutineSideEffects.of(requireContext())
         RoutineConfirmDialog.listen(childFragmentManager, this, ::confirmed)
+        // a question that was held back is asked when the dialog in its way is gone
+        childFragmentManager.registerFragmentLifecycleCallbacks(object : FragmentManager.FragmentLifecycleCallbacks() {
+            override fun onFragmentDetached(fm: FragmentManager, f: Fragment) {
+                if (f is RoutineConfirmDialog) askPending()
+            }
+        }, false)
         editor = TriggerEntryEditor(repo, RoutineStore.claimedBy(requireContext()))
         filter = TriggerHubKinds.parseFilter(savedInstanceState?.getString(STATE_FILTER) ?: requireArguments().getString(ARG_FILTER))
         renameTarget = savedInstanceState?.getString(STATE_RENAME)
@@ -558,13 +566,25 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         askPending()
     }
 
+    private val askNow = Runnable { ask() }
+
     /** Asks what is still to be asked; what cannot be shown now stays with [asks]. */
     private fun askPending() {
-        if (view == null) return
+        // posted: whether a dialog is up is only known outside the transactions of the fragment manager
+        view?.run {
+            removeCallbacks(askNow)
+            post(askNow)
+        }
+    }
+
+    /** One question at a time: none opens over another dialog that asks something. */
+    private fun ask() {
+        if (view == null || childFragmentManager.isStateSaved || RoutineConfirmDialog.isUp(childFragmentManager)) return
         val pending = asks.masterPending
         if (pending.isNotEmpty()) {
             asks.masterPending =
                 RoutineMasterAsk.show(requireContext(), childFragmentManager, ACTION_MASTER_ON, pending, routines.ready())
+            if (RoutineConfirmDialog.isUp(childFragmentManager)) return
         }
         val question = asks.question.value ?: return
         val now = routines.ready().firstOrNull { it.id == question.routine.id }
@@ -643,7 +663,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             ACTION_MASTER_ON -> master.turnOnInTurn(RoutineMasterAsk.kinds(payload))
             ACTION_PICK_CLAIM -> confirmRelease(payload)
             ACTION_DISCARD_OLD -> {
-                if (!effects.around { RoutineUpgrade.discard(requireContext()) }) message(getString(R.string.routine_not_saved), null, null)
+                when (effects.around { RoutineUpgrade.discard(requireContext()) }) {
+                    UpgradeDiscard.NOT_SAVED -> message(getString(R.string.routine_not_saved), null, null)
+                    UpgradeDiscard.CONVERTED -> message(getString(R.string.routine_upgrade_done), null, null)
+                    // the banners tell
+                    UpgradeDiscard.DISCARDED, UpgradeDiscard.WAITING -> Unit
+                }
                 convert()
                 reload()
             }
@@ -762,7 +787,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             RoutineNotice.Discard -> {
                 text.setText(R.string.routine_upgrade_discard_offer)
                 action(R.string.routine_upgrade_discard) {
-                    ask(ACTION_DISCARD_OLD, "", R.string.routine_upgrade_discard, getString(R.string.routine_upgrade_discard_message))
+                    // not answerable after the process died: whether discarding is allowed is only known in memory
+                    RoutineConfirmDialog.show(
+                        childFragmentManager, ACTION_DISCARD_OLD, "", getString(R.string.routine_upgrade_discard),
+                        getString(R.string.routine_upgrade_discard_message), getString(R.string.routine_upgrade_discard),
+                        freshOnly = true,
+                    )
                 }
             }
             is RoutineNotice.Unconfirmed -> {

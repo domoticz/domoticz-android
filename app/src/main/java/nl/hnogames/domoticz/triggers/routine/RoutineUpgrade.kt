@@ -40,6 +40,20 @@ internal sealed class UpgradeResult {
     object Failed : UpgradeResult()
 }
 
+/** What came of the question to discard the old triggers. */
+internal enum class UpgradeDiscard {
+    DISCARDED,
+
+    /** The conversion worked after all, so nothing was discarded. */
+    CONVERTED,
+
+    /** The conversion waits for something now, so nothing was discarded. */
+    WAITING,
+
+    /** Nothing was removed. */
+    NOT_SAVED,
+}
+
 /** Tells once why the lists are not converted, and again when the reason changes or comes back after a success. */
 internal fun tellUpgrade(result: UpgradeResult, log: RoutineRunLog, tell: (text: Int) -> Boolean) {
     when (result) {
@@ -102,16 +116,8 @@ internal class RoutineUpgrade(
         val result = RoutineStore.locked {
             // converting may come back here on the same thread
             if (running || nothingLeft) return@locked UpgradeResult.Nothing
-            running = true
-            try {
-                val result = convert()
-                if (result is UpgradeResult.Nothing || result is UpgradeResult.Migrated) due = registrationDue()
-                result
-            } catch (e: Exception) {
-                log(e.javaClass.simpleName)
-                UpgradeResult.Failed
-            } finally {
-                running = false
+            attempt().also {
+                if (it is UpgradeResult.Nothing || it is UpgradeResult.Migrated) due = registrationDue()
             }
         }
         if (due) handOff(register)
@@ -127,14 +133,22 @@ internal class RoutineUpgrade(
     fun canDiscard(): Boolean = retriedInVain && oldTriggers(prefs.all()).isNotEmpty()
 
     /**
-     * Only after the user confirms: removes the old trigger lists and the remembered network, each copied to a backup of
-     * its own in the same commit. Routines and claims stay. False when nothing was removed.
+     * Only after the user confirms. Converts once more, and only when that still fails removes the old trigger lists and
+     * the remembered network, each copied to a backup of its own in the same commit. Routines and claims stay. The places
+     * of what was converted are registered by the next [ensure].
      */
-    fun discard(): Boolean = RoutineStore.locked {
-        if (!retriedInVain) return@locked false
+    fun discard(): UpgradeDiscard = RoutineStore.locked {
+        if (!retriedInVain || running) return@locked UpgradeDiscard.NOT_SAVED
+        if (oldTriggers(prefs.all()).isEmpty()) return@locked UpgradeDiscard.NOT_SAVED
+        val again = attempt()
+        if (again != UpgradeResult.Failed) {
+            retriedInVain = false
+            return@locked if (again is UpgradeResult.Waiting) UpgradeDiscard.WAITING else UpgradeDiscard.CONVERTED
+        }
         val all = prefs.all()
         val old = oldTriggers(all)
-        if (old.isEmpty()) return@locked false
+        // a commit that failed leaves the converted values in memory
+        if (old.isEmpty()) return@locked UpgradeDiscard.NOT_SAVED
         val backups = LinkedHashMap<String, String>()
         old.forEach { (key, value) ->
             var n = 1
@@ -148,12 +162,25 @@ internal class RoutineUpgrade(
         if (!commit(backups, emptySet(), old.keys)) {
             // the values in memory are changed even so: put back what was there
             prefs.commit(old, emptySet(), backups.keys)
-            return@locked false
+            return@locked UpgradeDiscard.NOT_SAVED
         }
         retriedInVain = false
         nothingLeft = false
         retryAt = Long.MIN_VALUE
-        true
+        UpgradeDiscard.DISCARDED
+    }
+
+    /** [convert] under the lock of the caller. */
+    private fun attempt(): UpgradeResult {
+        running = true
+        return try {
+            convert()
+        } catch (e: Exception) {
+            log(e.javaClass.simpleName)
+            UpgradeResult.Failed
+        } finally {
+            running = false
+        }
     }
 
     private fun oldTriggers(all: Map<String, Any?>): Map<String, String> =
@@ -365,7 +392,7 @@ internal class RoutineUpgrade(
         /** Whether the old triggers may be discarded, see [RoutineUpgrade.discard]. */
         fun canDiscard(): Boolean = instance?.canDiscard() == true
 
-        fun discard(context: Context): Boolean = shared(context).discard().also { if (it) ensure(context) }
+        fun discard(context: Context): UpgradeDiscard = shared(context).discard().also { ensure(context) }
 
         private fun shared(context: Context): RoutineUpgrade =
             instance ?: synchronized(this) { instance ?: create(context.applicationContext).also { instance = it } }

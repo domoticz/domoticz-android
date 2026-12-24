@@ -253,7 +253,7 @@ class RoutineUpgradeTest {
         assertEquals(UpgradeResult.Failed, upgrade.ensure { it(true) })
         assertEquals(UpgradeResult.Failed, upgrade.ensure { it(true) })
         assertFalse(upgrade.canDiscard())
-        assertFalse(upgrade.discard())
+        assertEquals(UpgradeDiscard.NOT_SAVED, upgrade.discard())
         assertTrue(TriggerKind.NFC.prefKey in prefs.map)
 
         assertEquals(UpgradeResult.Failed, upgrade.retry { it(true) })
@@ -261,7 +261,21 @@ class RoutineUpgradeTest {
         broken = false
         assertTrue(upgrade.ensure { it(true) } is UpgradeResult.Migrated)
         assertFalse(upgrade.canDiscard())
-        assertFalse(upgrade.discard())
+        assertEquals(UpgradeDiscard.NOT_SAVED, upgrade.discard())
+    }
+
+    @Test fun discardConvertsInsteadWhenTheFailureHasPassed() {
+        everyList()
+        val upgrade = failing()
+        upgrade.retry { it(true) }
+        broken = false
+        assertEquals(UpgradeDiscard.CONVERTED, upgrade.discard())
+        assertTrue(TriggerKind.values().none { it.prefKey in prefs.map })
+        assertTrue(prefs.map.keys.none { "_discarded" in it })
+        assertTrue(RoutineStore.KEY in prefs.map)
+        var registered = false
+        upgrade.ensure { registered = true; it(true) }
+        assertTrue(registered)
     }
 
     @Test fun discardBacksUpAndRemovesTheOldTriggersInOneCommit_andKeepsTheRoutines() {
@@ -277,7 +291,7 @@ class RoutineUpgradeTest {
         val upgrade = failing()
         upgrade.retry { it(true) }
         val commits = prefs.commits.get()
-        assertTrue(upgrade.discard())
+        assertEquals(UpgradeDiscard.DISCARDED, upgrade.discard())
         assertEquals(commits + 1, prefs.commits.get())
         assertTrue(old.none { it in prefs.map })
         assertEquals("older", prefs.map[nfcBackup])
@@ -298,7 +312,7 @@ class RoutineUpgradeTest {
         val upgrade = failing()
         upgrade.retry { it(true) }
         prefs.fail = true
-        assertFalse(upgrade.discard())
+        assertEquals(UpgradeDiscard.NOT_SAVED, upgrade.discard())
         assertEquals(before, prefs.map)
         assertNull(prefs.disk)
         assertTrue(upgrade.canDiscard())

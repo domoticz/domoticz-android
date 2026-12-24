@@ -10,6 +10,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.widget.Toolbar
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ServerListSettingsActivity
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
@@ -20,6 +21,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade
+import nl.hnogames.domoticz.triggers.routine.UpgradeDiscard
 import nl.hnogames.domoticz.triggers.routine.text
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.SharedPrefUtil
@@ -184,6 +186,7 @@ class TriggersActivity : AppCompatAssistActivity() {
                 RoutineConfirmDialog.show(
                     supportFragmentManager, ACTION_DISCARD_OLD, "", getString(R.string.routine_upgrade_discard),
                     getString(R.string.routine_upgrade_discard_message), getString(R.string.routine_upgrade_discard),
+                    freshOnly = true,
                 )
             }
         }
@@ -193,8 +196,12 @@ class TriggersActivity : AppCompatAssistActivity() {
     }
 
     private fun discardOld() {
-        RoutineSideEffects.of(this).around { RoutineUpgrade.discard(this) }
+        val result = RoutineSideEffects.of(this).around { RoutineUpgrade.discard(this) }
+        // the screen itself tells that they are converted, or what the conversion waits for
         showStatus()
+        if (result == UpgradeDiscard.NOT_SAVED) {
+            Snackbar.make(findViewById(R.id.coordinatorLayout), R.string.routine_not_saved, Snackbar.LENGTH_LONG).show()
+        }
     }
 
     private fun discard() {
