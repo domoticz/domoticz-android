@@ -1,7 +1,6 @@
 package nl.hnogames.domoticz.ui.triggers
 
 import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.triggers.WifiFacts
 import nl.hnogames.domoticz.triggers.WifiTransition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,9 +33,8 @@ class TriggerAddWifiTest {
         // an entry stored from a scan result, from a typed name and from the quoted current network all match what the worker sees
         for (chosen in listOf("Home", "\"Home\"")) {
             val stored = TriggerAddWifi.normalize(chosen)
-            val facts = listOf(WifiFacts("Other", true), WifiFacts(stored, true))
             val current = WifiTransition.currentSsid("\"Home\"", true)
-            assertEquals(facts[1], WifiTransition.match(facts, current))
+            assertEquals(current, stored)
         }
         // an entry stored by the old screen (the plain SSID) is found by the duplicate check
         assertEquals("Home", TriggerAddWifi.existing(listOf(row("Home")), "\"Home\"")?.draft?.key?.id)

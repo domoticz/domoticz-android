@@ -2,37 +2,29 @@ package nl.hnogames.domoticz.triggers
 
 import com.google.gson.Gson
 import com.google.gson.JsonParser
-import nl.hnogames.domoticz.containers.BeaconInfo
 import nl.hnogames.domoticz.containers.BluetoothInfo
-import nl.hnogames.domoticz.containers.LocationInfo
-import nl.hnogames.domoticz.containers.NFCInfo
-import nl.hnogames.domoticz.containers.QRCodeInfo
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.containers.WifiInfo
 import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.speech.SpeechMatch
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.routine.ClaimState
-import nl.hnogames.domoticz.triggers.routine.FiringPath
 import nl.hnogames.domoticz.triggers.routine.MigrationInput
 import nl.hnogames.domoticz.triggers.routine.MigrationResult
 import nl.hnogames.domoticz.triggers.routine.Observed
-import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.OldLists
 import nl.hnogames.domoticz.triggers.routine.RoutineCodes
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.WifiMemories
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
 import nl.hnogames.domoticz.triggers.routine.RoutineMigration
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
-import nl.hnogames.domoticz.triggers.routine.StartIndex
-import nl.hnogames.domoticz.triggers.routine.StartSources
 import nl.hnogames.domoticz.triggers.routine.StarterMatch
 import nl.hnogames.domoticz.triggers.routine.RoutineClaims
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineJson
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.StoredClaims
-import nl.hnogames.domoticz.ui.triggers.TriggerAddQr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -68,49 +60,10 @@ class TodaysBehaviourTest {
     }
 
     @Test
-    fun nfc_lastEntryWins_evenWhenItIsOff() {
-        val tags = store.load<NFCInfo>(TriggerKind.NFC)
-        val tag = TriggerMatch.nfc(tags, "04A1")!!
-        assertEquals("New", tag.name)
-        assertEquals("0000", tag.switchPassword)
-        assertNull(TriggerMatch.nfc(tags, "04B2"))
-        assertNull(TriggerMatch.nfc(tags, "FFFF"))
-    }
-
-    @Test
-    fun qr_lastEntryWins() {
-        val codes = store.load<QRCodeInfo>(TriggerKind.QR)
-        assertEquals("New", codes[TriggerAddQr.find(codes.map { it.id }, "qr-1")].name)
-    }
-
-    @Test
-    fun wifi_lastEntryWins_evenWhenItIsOff() {
-        val networks = store.load<WifiInfo>(TriggerKind.WIFI)
-        val facts = networks.map { WifiFacts(it.ssid, it.isEnabled) }
-        assertEquals(facts[1], WifiTransition.match(facts, "HomeNet"))
-    }
-
-    @Test
     fun bluetooth_addressBeatsName_thenLastWins() {
         val devices = store.load<BluetoothInfo>(TriggerKind.BLUETOOTH)
         assertEquals("Bound new", BluetoothMatch.find(devices, "00:11:22:33:44:55", "Car")!!.name)
         assertEquals("By name", BluetoothMatch.find(devices, "66:77:88:99:AA:BB", "Car")!!.name)
-    }
-
-    @Test
-    fun beacon_firstByNameWins_evenWhenItIsOff() {
-        val beacons = store.load<BeaconInfo>(TriggerKind.BEACON)
-        val found = TriggerMatch.beacon(beacons, "Hall")!!
-        assertEquals("uuid-a", found.id)
-        assertEquals(false, found.isEnabled)
-        assertNull(TriggerMatch.beacon(beacons, "Attic"))
-    }
-
-    @Test
-    fun place_firstByRequestIdWins_evenWhenItIsOff() {
-        val places = store.load<LocationInfo>(TriggerKind.GEOFENCE)
-        assertEquals("First", TriggerMatch.place(places, 7)!!.name)
-        assertNull(TriggerMatch.place(places, 8))
     }
 
     @Test
@@ -133,16 +86,11 @@ class TodaysBehaviourTest {
     private inline fun <reified T> list(kind: TriggerKind): ArrayList<T> = ArrayList(store.load<T>(kind))
 
     private val lists by lazy {
-        StartIndex(object : StartSources {
-            override fun nfc() = list<NFCInfo>(TriggerKind.NFC)
-            override fun qr() = list<QRCodeInfo>(TriggerKind.QR)
-            override fun wifi() = list<WifiInfo>(TriggerKind.WIFI)
-            override fun bluetooth() = list<BluetoothInfo>(TriggerKind.BLUETOOTH)
-            override fun beacons() = list<BeaconInfo>(TriggerKind.BEACON)
-            override fun places() = list<LocationInfo>(TriggerKind.GEOFENCE)
-            override fun speech() = list<SpeechInfo>(TriggerKind.SPEECH)
-            override fun routines() = emptyList<Routine>()
-        })
+        OldLists(
+            nfc = list(TriggerKind.NFC), qr = list(TriggerKind.QR), wifi = list(TriggerKind.WIFI),
+            bluetooth = list(TriggerKind.BLUETOOTH), beacons = list(TriggerKind.BEACON),
+            places = list(TriggerKind.GEOFENCE), speech = list(TriggerKind.SPEECH),
+        )
     }
 
     private val converted by lazy {
@@ -167,18 +115,14 @@ class TodaysBehaviourTest {
         }
     }
 
-    /** The same event in both states of the switch. */
+    /** The routine sends [expected], which is what the list did. */
     private fun same(expected: Command?, observed: Observed, event: TriggerEvent, listed: () -> Command?) {
-        for (ownStarters in listOf(false, true)) {
-            assertEquals(
-                "$observed, own starters $ownStarters", listOfNotNull(expected),
-                FiringPath.pick(ownStarters, { routineCommands(observed, event) }, { listOfNotNull(listed()) }),
-            )
-        }
+        assertEquals("$observed, routine", listOfNotNull(expected), routineCommands(observed, event))
+        assertEquals("$observed, list", expected, listed())
     }
 
     @Test
-    fun nfc_sameCommandInBothStates() {
+    fun nfc_theRoutineSendsWhatTheListDid() {
         for ((tag, expected) in listOf("04A1" to Command(2, false, null, "0000"), "04B2" to null, "FFFF" to null)) {
             same(expected, Observed.Source(TriggerKind.NFC, tag), TriggerEvent.FIRE) {
                 lists.nfc(tag)?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
@@ -187,7 +131,7 @@ class TodaysBehaviourTest {
     }
 
     @Test
-    fun qr_sameCommandInBothStates() {
+    fun qr_theRoutineSendsWhatTheListDid() {
         for ((code, expected) in listOf("qr-1" to Command(2, false, "20", ""), "qr-2" to Command(5, true, null, ""))) {
             same(expected, Observed.Source(TriggerKind.QR, code), TriggerEvent.FIRE) {
                 lists.qr(code)?.takeIf { it.isEnabled }
@@ -197,7 +141,7 @@ class TodaysBehaviourTest {
     }
 
     @Test
-    fun wifi_sameCommandInBothStates() {
+    fun wifi_theRoutineSendsWhatTheListDid() {
         for (ssid in listOf("HomeNet", "Office")) {
             same(null, Observed.Source(TriggerKind.WIFI, ssid), TriggerEvent.CONNECT) {
                 lists.wifi(ssid, null)?.takeIf { it.plan.primary == WifiPrimary.CURRENT_ON }?.current
@@ -207,7 +151,7 @@ class TodaysBehaviourTest {
     }
 
     @Test
-    fun bluetooth_sameCommandInBothStates() {
+    fun bluetooth_theRoutineSendsWhatTheListDid() {
         for (address in listOf("00:11:22:33:44:55", "66:77:88:99:AA:BB")) {
             val found = lists.bluetooth(address, "Car")!!
             val expected = command(found.switchIdx, found.isSceneOrGroup, found.value, found.switchPassword)
@@ -228,7 +172,7 @@ class TodaysBehaviourTest {
     }
 
     @Test
-    fun place_sameCommandInBothStates() {
+    fun place_theRoutineSendsWhatTheListDid() {
         for (id in listOf(7, 8)) {
             same(null, Observed.Source(TriggerKind.GEOFENCE, id.toString()), TriggerEvent.ENTER) {
                 lists.place(id)?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
@@ -237,7 +181,7 @@ class TodaysBehaviourTest {
     }
 
     @Test
-    fun speech_sameCommandInBothStates() {
+    fun speech_theRoutineSendsWhatTheListDid() {
         val matcher = SpeechMatcher("on", "off", Locale.ENGLISH)
         for ((said, expected) in listOf("lights" to Command(2, false, null, "0000"), "garden" to Command(3, false, "10", ""))) {
             same(expected, Observed.Speech(said), TriggerEvent.FIRE) {
@@ -280,16 +224,7 @@ class TodaysBehaviourTest {
     private inline fun <reified T> parse(raw: List<String>) = ArrayList(raw.map { Gson().fromJson(it, T::class.java) })
 
     private val commanding by lazy {
-        StartIndex(object : StartSources {
-            override fun nfc() = null
-            override fun qr() = null
-            override fun wifi() = parse<WifiInfo>(networks)
-            override fun bluetooth() = null
-            override fun beacons() = parse<BeaconInfo>(this@TodaysBehaviourTest.beacons)
-            override fun places() = parse<LocationInfo>(this@TodaysBehaviourTest.places)
-            override fun speech() = null
-            override fun routines() = emptyList<Routine>()
-        })
+        OldLists(wifi = parse(networks), beacons = parse(beacons), places = parse(places))
     }
 
     /** What the run of [observed] sends: each action follows the event, as the entry did. */

@@ -15,8 +15,8 @@ import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.utils.UsefulBits
 
 /**
- * What the firing points ask before they run a source's own action: it decides ([DispatchDecision]) and queues the
- * matching routines, one unique work per routine.
+ * What the firing points ask: it matches what the phone saw ([StartDecision]) and queues the matching routines, one
+ * unique work per routine.
  */
 object RoutineDispatcher {
     private const val TAG = "RoutineDispatcher"
@@ -27,14 +27,12 @@ object RoutineDispatcher {
 
     class Dispatched internal constructor(
         private val context: Context,
-        /** Whether the source's own action may run. */
-        @get:JvmName("ownMayFire") val ownMayFire: Boolean,
         /** The routines that were asked to run. */
         val routineIds: List<String>,
-        /** Whether a routine holds the source could not be told. */
+        /** Whether not all routines could be read. */
         val unknown: Boolean,
         private val pending: List<ListenableFuture<*>>,
-        /** The names of the starters that matched; only [start] gives them. */
+        /** The names of the starters that matched. */
         val names: List<String> = emptyList(),
     ) {
         /** Runs [end] once, when every matching routine is stored as queued; at once when there is none. */
@@ -44,39 +42,9 @@ object RoutineDispatcher {
         }
     }
 
-
-    /** Never throws. [spoken] is the "on" or "off" said after a voice phrase, [SpeechAction.TOGGLE] for neither. */
-    @JvmStatic
-    @JvmOverloads
-    fun dispatch(
-        context: Context, kind: TriggerKind, sourceId: String?, event: TriggerEvent,
-        time: Long = System.currentTimeMillis(),
-        spoken: SpeechAction = SpeechAction.TOGGLE,
-    ): Dispatched = dispatch(context, kind, sourceId, event, time, spoken, false)
-
-    /** As [dispatch]; [announced] when the firing point has notified of this event itself. */
-    @JvmStatic
-    fun dispatchAnnounced(
-        context: Context, kind: TriggerKind, sourceId: String?, event: TriggerEvent, announced: Boolean,
-    ): Dispatched = dispatch(context, kind, sourceId, event, System.currentTimeMillis(), SpeechAction.TOGGLE, announced)
-
-    private fun dispatch(
-        context: Context, kind: TriggerKind, sourceId: String?, event: TriggerEvent, time: Long, spoken: SpeechAction,
-        announced: Boolean,
-    ): Dispatched {
-        val app = context.applicationContext
-        val decision = try {
-            DispatchDecision.of(RoutineStore.of(app), kind, sourceId, event)
-        } catch (e: Exception) {
-            DispatchDecision.UNREADABLE
-        }
-        val starts = decision.routineIds.map { it to sourceId.orEmpty() }
-        return queue(app, kind, event, time, spoken, announced, starts, decision.ownMayFire, decision.unknown)
-    }
-
     /**
-     * For routines that own their starters: matches [observed] itself and reads no claims, so there never is an own
-     * action to run. Never throws.
+     * Matches [observed] and queues the routines it starts. Never throws. [spoken] is the "on" or "off" said after a
+     * voice phrase, [SpeechAction.TOGGLE] for neither; [announced] when the firing point has notified of this event.
      */
     internal fun start(
         context: Context, observed: Observed, event: TriggerEvent, time: Long = System.currentTimeMillis(),
@@ -91,13 +59,13 @@ object RoutineDispatcher {
         }
         val starts = decision.hits.map { it.routineId to it.source }
         val names = decision.hits.map { it.name }
-        return queue(app, observed.triggerKind, event, time, spoken, announced, starts, false, decision.unreadable, names)
+        return queue(app, observed.triggerKind, event, time, spoken, announced, starts, decision.unreadable, names)
     }
 
     /** [starts]: each routine with the source of the starter that matched. */
     private fun queue(
         app: Context, kind: TriggerKind, event: TriggerEvent, time: Long, spoken: SpeechAction, announced: Boolean,
-        starts: List<Pair<String, String>>, ownMayFire: Boolean, unknown: Boolean, names: List<String> = emptyList(),
+        starts: List<Pair<String, String>>, unknown: Boolean, names: List<String> = emptyList(),
     ): Dispatched {
         try {
             if (unknown) RoutineRunLog.of(app).takeUnknownNotice(time) { RoutineNotifications.unknown(app) }
@@ -124,7 +92,7 @@ object RoutineDispatcher {
             }, ContextCompat.getMainExecutor(app))
             result
         }, failed)
-        return Dispatched(app, ownMayFire, ids, unknown, pending, names)
+        return Dispatched(app, ids, unknown, pending, names)
     }
 
     private fun notStarted(app: Context, routineId: String) {

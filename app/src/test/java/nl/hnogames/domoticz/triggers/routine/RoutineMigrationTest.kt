@@ -10,7 +10,6 @@ import nl.hnogames.domoticz.containers.QRCodeInfo
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.containers.WifiInfo
 import nl.hnogames.domoticz.speech.SpeechMatcher
-import nl.hnogames.domoticz.triggers.BluetoothMatch
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerJson
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -127,16 +126,15 @@ class RoutineMigrationTest {
         from[kind]?.let { (TriggerJson.parse(gson, it, dto) as TriggerJson.Parsed.Ok).items }
 
     /** The firing points as they read the lists. */
-    private fun oldIndex(from: Map<TriggerKind, String> = lists) = StartIndex(object : StartSources {
-        override fun nfc() = read(TriggerKind.NFC, NFCInfo::class.java, from)
-        override fun qr() = read(TriggerKind.QR, QRCodeInfo::class.java, from)
-        override fun wifi() = read(TriggerKind.WIFI, WifiInfo::class.java, from)
-        override fun bluetooth() = read(TriggerKind.BLUETOOTH, BluetoothInfo::class.java, from)
-        override fun beacons() = read(TriggerKind.BEACON, BeaconInfo::class.java, from)
-        override fun places() = read(TriggerKind.GEOFENCE, LocationInfo::class.java, from)
-        override fun speech() = read(TriggerKind.SPEECH, SpeechInfo::class.java, from)
-        override fun routines() = emptyList<Routine>()
-    })
+    private fun oldIndex(from: Map<TriggerKind, String> = lists) = OldLists(
+        nfc = read(TriggerKind.NFC, NFCInfo::class.java, from),
+        qr = read(TriggerKind.QR, QRCodeInfo::class.java, from),
+        wifi = read(TriggerKind.WIFI, WifiInfo::class.java, from),
+        bluetooth = read(TriggerKind.BLUETOOTH, BluetoothInfo::class.java, from),
+        beacons = read(TriggerKind.BEACON, BeaconInfo::class.java, from),
+        places = read(TriggerKind.GEOFENCE, LocationInfo::class.java, from),
+        speech = read(TriggerKind.SPEECH, SpeechInfo::class.java, from),
+    )
 
     /** The devices the routines switch for what the phone saw, matched as the app will match it. */
     private fun devices(all: List<Routine>, observed: Observed, event: TriggerEvent): List<Int> {
@@ -147,7 +145,7 @@ class RoutineMigrationTest {
     private fun old(idx: Int?) = listOfNotNull(idx?.takeIf { it > 0 })
 
     /** The device of the network's own entry for joining and for leaving it. */
-    private fun oldWifi(index: StartIndex, ssid: String, event: TriggerEvent): List<Int> {
+    private fun oldWifi(index: OldLists, ssid: String, event: TriggerEvent): List<Int> {
         val joined = index.wifi(ssid, null)!!
         if (event == TriggerEvent.CONNECT) {
             return old(joined.current.takeIf { joined.plan.primary == WifiPrimary.CURRENT_ON }?.switchIdx)

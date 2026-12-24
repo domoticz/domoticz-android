@@ -15,7 +15,7 @@ import nl.hnogames.domoticz.triggers.WifiTransition
  * the old screen stored it.
  */
 object TriggerAddWifi {
-    /** The SSID to store for a chosen or typed [raw] name, or null when it is unusable. Same rule as [WifiTransition] matches with. */
+    /** The SSID to store for a chosen or typed [raw] name, or null when it is unusable. Same rule as [WifiTransition.currentSsid]. */
     fun normalize(raw: String?): String? = WifiTransition.normalizeSsid(raw)
 
     /**

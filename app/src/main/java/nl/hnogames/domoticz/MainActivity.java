@@ -1,13 +1,10 @@
 package nl.hnogames.domoticz;
 
-import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.QrStart;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity;
-import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
-import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
@@ -75,7 +72,6 @@ import nl.hnogames.domoticz.app.DomoticzCardFragment;
 import nl.hnogames.domoticz.app.DomoticzDashboardFragment;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.app.RefreshFragment;
-import nl.hnogames.domoticz.containers.QRCodeInfo;
 import nl.hnogames.domoticz.fragments.Cameras;
 import nl.hnogames.domoticz.fragments.Logs;
 import nl.hnogames.domoticz.fragments.Temperature;
@@ -99,9 +95,6 @@ import nl.hnogames.domoticz.interfaces.ContentWidthListener;
 import nl.hnogames.domoticz.navigation.ServerRow;
 import nl.hnogames.domoticz.navigation.UserClick;
 import nl.hnogames.domoticz.navigation.UserRow;
-import nl.hnogames.domoticz.triggers.TriggerEvent;
-import nl.hnogames.domoticz.triggers.TriggerFire;
-import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.ui.triggers.TriggerAddQr;
 import nl.hnogames.domoticz.ui.triggers.TriggerDisplayText;
 import nl.hnogames.domoticz.ui.triggers.TriggerQr;
@@ -119,7 +112,6 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.TalkBackUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.utils.WidgetUtils;
-import nl.hnogames.domoticz.widgets.WidgetDeadline;
 import nl.hnogames.domoticz.widgets.WidgetEntitlement;
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
@@ -482,7 +474,7 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         // the free flavour starts unknown per process; null asks RevenueCat below
         Boolean premium = (!BuildConfig.NEW_VERSION || EntitlementRepository.isPremium()) ? Boolean.TRUE : null;
-        int savedCount = TodaysStarts.index(this, mSharedPrefs).phraseCount();
+        int savedCount = TodaysStarts.index(this).phraseCount();
         SpeechLaunch.Ready ready = SpeechLaunch.readiness(premium, mSharedPrefs.isSpeechEnabled(), savedCount,
                 mSharedPrefs.isSpeechTemplatesEnabled());
         switch (ready) {
@@ -1087,7 +1079,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     String QR_ID = data.getStringExtra("QRCODE");
                     if (mSharedPrefs.isQRCodeEnabled()) {
                         Log.i(TAG, "QR code found");
-                        FiringPath.run(RoutineStarters.OWN_STARTERS, () -> startCode(QR_ID), () -> fireCode(QR_ID));
+                        startCode(QR_ID);
                     }
                     break;
             }
@@ -1106,7 +1098,7 @@ public class MainActivity extends AppCompatAssistActivity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
-    /** A scanned code when routines own their starters. */
+    /** A scanned code. */
     private void startCode(String code) {
         QrStart start = RoutineStarts.qr(this, code);
         switch (start.getOutcome()) {
@@ -1122,26 +1114,6 @@ public class MainActivity extends AppCompatAssistActivity {
             default:
                 showUnknownQrCode(code);
                 break;
-        }
-    }
-
-    /** A scanned code against the stored list. */
-    private void fireCode(String QR_ID) {
-        QRCodeInfo foundQRCode = TodaysStarts.index(this, mSharedPrefs).qr(QR_ID);
-
-        if (foundQRCode != null && foundQRCode.isEnabled()) {
-            boolean ownMayFire = RoutineDispatcher.dispatch(this, TriggerKind.QR, foundQRCode.getId(), TriggerEvent.FIRE).ownMayFire();
-            if (StartIndex.ownRuns(ownMayFire, foundQRCode.getSwitchIdx())) {
-                TriggerFire.run(this, TriggerKind.QR, TriggerEvent.FIRE, foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(),
-                        foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(), foundQRCode.getId(),
-                        WidgetDeadline.TOTAL_MS, null);
-            }
-            Toast.makeText(MainActivity.this, getString(R.string.qrcode) + " " + foundQRCode.getName(), Toast.LENGTH_SHORT).show();
-        } else {
-            if (foundQRCode == null)
-                showUnknownQrCode(QR_ID);
-            else
-                Toast.makeText(MainActivity.this, getString(R.string.qr_code_disabled), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1654,7 +1626,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
         if (mSharedPrefs.isQRCodeEnabled()) {
             MenuItem searchMenuItem = menu.findItem(R.id.action_scan_qrcode);
-            if (searchMenuItem != null && mSharedPrefs != null && TodaysStarts.index(this, mSharedPrefs).qrCount() > 0) {
+            if (searchMenuItem != null && mSharedPrefs != null && TodaysStarts.index(this).qrCount() > 0) {
                 searchMenuItem.setVisible(true);
             } else if (searchMenuItem != null)
                 searchMenuItem.setVisible(false);
@@ -1663,7 +1635,7 @@ public class MainActivity extends AppCompatAssistActivity {
         if (mSharedPrefs.isSpeechEnabled()) {
             speechMenuItem = menu.findItem(R.id.action_speech);
             if (speechMenuItem != null) {
-                int savedCount = TodaysStarts.index(this, mSharedPrefs).phraseCount();
+                int savedCount = TodaysStarts.index(this).phraseCount();
                 speechMenuItem.setVisible(SpeechEntry.menuVisible(true, savedCount, mSharedPrefs.isSpeechTemplatesEnabled()));
             }
         }

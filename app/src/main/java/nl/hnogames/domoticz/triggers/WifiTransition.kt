@@ -42,13 +42,6 @@ object WifiTransition {
     @JvmStatic
     fun normalizeSsid(raw: String?): String? = currentSsid(raw, true)?.takeIf { it.isNotBlank() }
 
-    /** The last entry whose SSID equals [current]; entries without an SSID never match. */
-    @JvmStatic
-    fun match(entries: List<WifiFacts>, current: String?): WifiFacts? {
-        if (current == null) return null
-        return entries.lastOrNull { it.ssid == current }
-    }
-
     /**
      * @param current the entry of the network now connected, null for none of the known networks
      * @param previous the remembered entry of the last network that was switched on

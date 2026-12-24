@@ -16,18 +16,11 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
-import nl.hnogames.domoticz.triggers.routine.StartIndex;
-import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.containers.LocationInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
-import nl.hnogames.domoticz.triggers.TriggerFire;
-import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.GeofenceStateStore;
 import nl.hnogames.domoticz.utils.GeofenceTransitionGate;
 import nl.hnogames.domoticz.utils.GeofenceTransitionRule;
@@ -82,54 +75,10 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                 GeofenceTransitionGate gate = new GeofenceTransitionGate(new GeofenceStateStore.Prefs(context));
                 if (Geofence.GEOFENCE_TRANSITION_ENTER == transitionType || Geofence.GEOFENCE_TRANSITION_DWELL == transitionType) {
                     final List<Geofence> triggering = geoFenceEvent.getTriggeringGeofences();
-                    FiringPath.run(RoutineStarters.OWN_STARTERS,
-                            () -> startPlaces(triggering, gate, TriggerEvent.ENTER, pending),
-                            () -> {
-                            for (Geofence geofence : triggering) {
-                                LocationInfo locationFound =
-                                        TodaysStarts.index(context, mSharedPrefs).place(Integer.parseInt(geofence.getRequestId()));
-                                if (locationFound == null)
-                                    continue;
-                                // Registering again reports the current state: only a real change of state may fire.
-                                if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.ENTER))
-                                    continue;
-                                Log.d(TAG, "Triggered entering a geofence location: "
-                                        + locationFound.getName());
-
-                                if (mSharedPrefs.isGeofenceNotificationsEnabled()) {
-                                    String notificationTitle = String.format(
-                                            context.getString(R.string.geofence_location_entering), locationFound.getName());
-                                    String notificationDescription = context.getString(R.string.geofence_location_entering_text);
-                                    NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), context);
-                                }
-                                fire(locationFound, TriggerEvent.ENTER, pending);
-                            }
-                            });
+                    startPlaces(triggering, gate, TriggerEvent.ENTER, pending);
                 } else if (Geofence.GEOFENCE_TRANSITION_EXIT == transitionType) {
                     final List<Geofence> triggering = geoFenceEvent.getTriggeringGeofences();
-                    FiringPath.run(RoutineStarters.OWN_STARTERS,
-                            () -> startPlaces(triggering, gate, TriggerEvent.EXIT, pending),
-                            () -> {
-                            for (Geofence geofence : triggering) {
-                                LocationInfo locationFound
-                                        = TodaysStarts.index(context, mSharedPrefs).place(Integer.parseInt(geofence.getRequestId()));
-                                if (locationFound == null)
-                                    continue;
-                                if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.EXIT))
-                                    continue;
-                                Log.d(TAG, "Triggered leaving a geofence location: "
-                                        + locationFound.getName());
-
-                                if (mSharedPrefs.isGeofenceNotificationsEnabled()) {
-                                    String notificationTitle = String.format(
-                                            context.getString(R.string.geofence_location_leaving),
-                                            locationFound.getName());
-                                    String notificationDescription = context.getString(R.string.geofence_location_leaving_text);
-                                    NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), context);
-                                }
-                                fire(locationFound, TriggerEvent.EXIT, pending);
-                            }
-                            });
+                    startPlaces(triggering, gate, TriggerEvent.EXIT, pending);
                 }
             }
         } catch (Exception ex) {
@@ -137,7 +86,7 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
         }
     }
 
-    /** The places of a transition when routines own their starters. */
+    /** The places of a transition. */
     private void startPlaces(List<Geofence> triggering, GeofenceTransitionGate gate, TriggerEvent event,
                              List<CountDownLatch> pending) {
         final boolean entering = event == TriggerEvent.ENTER;
@@ -160,24 +109,5 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                         context.getString(entering ? R.string.geofence_location_entering_text : R.string.geofence_location_leaving_text),
                         0, new Date()), context);
         }
-    }
-
-    /** Fires the location's trigger; [pending] gets a latch that opens when the executor is done. */
-    private void fire(LocationInfo location, TriggerEvent event, List<CountDownLatch> pending) {
-        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatchAnnounced(context, TriggerKind.GEOFENCE,
-                String.valueOf(location.getID()), event, mSharedPrefs.isGeofenceNotificationsEnabled());
-        final CountDownLatch queued = new CountDownLatch(1);
-        pending.add(queued);
-        routines.whenQueued(queued::countDown);
-        if (!StartIndex.ownRuns(routines.ownMayFire(), location.getSwitchIdx()))
-            return;
-        final CountDownLatch done = new CountDownLatch(1);
-        pending.add(done);
-        TriggerFire.run(context, TriggerKind.GEOFENCE, event, location.getSwitchIdx(), location.getSwitchPassword(),
-                location.getValue(), location.isSceneOrGroup(), location.getServerId(), location.getServerName(), String.valueOf(location.getID()),
-                WidgetDeadline.TOTAL_MS, outcome -> {
-                    Log.d(TAG, "Geofence trigger " + event + ": " + outcome);
-                    done.countDown();
-                });
     }
 }

@@ -18,15 +18,13 @@ class RoutineDispatchTest {
     private val prefs = FakeRoutinePrefs()
     private val store = RoutineStore(prefs)
 
-    private fun decide(source: String? = "tag-a", kind: TriggerKind = TriggerKind.NFC, event: TriggerEvent = TriggerEvent.FIRE) =
-        DispatchDecision.of(store, kind, source, event)
+    private fun started(
+        prefs: FakeRoutinePrefs = this.prefs, source: String = "tag-a", kind: TriggerKind = TriggerKind.NFC,
+        event: TriggerEvent = TriggerEvent.FIRE,
+    ) = StartDecision.of(RoutineStore(prefs), Observed.Source(kind, source), event) { it.orEmpty() }
 
-    private fun own(ownMayFire: Boolean, vararg ids: String, unknown: Boolean = false) =
-        DispatchDecision(ownMayFire, ids.toList(), unknown)
-
-    private fun started(prefs: FakeRoutinePrefs) = StartDecision.of(
-        RoutineStore(prefs), Observed.Source(TriggerKind.NFC, "tag-a"), TriggerEvent.FIRE,
-    ) { it.orEmpty() }
+    private fun ids(source: String = "tag-a", kind: TriggerKind = TriggerKind.NFC, event: TriggerEvent = TriggerEvent.FIRE) =
+        started(source = source, kind = kind, event = event).hits.map { it.routineId }
 
     @Test
     fun startingReadsNoClaims() {
@@ -51,62 +49,49 @@ class RoutineDispatchTest {
     }
 
     @Test
-    fun noRoutinesAtAll_leavesTheSourceAsItWas() {
-        assertEquals(own(true), decide())
-        assertEquals(own(true), decide(null))
-        assertEquals(emptySet<String>(), prefs.map.keys)
-    }
-
-    @Test
-    fun claimedSource_doesNotFireItsOwnAction_andStartsItsRoutine() {
+    fun aRoutineStartsOnItsOwnSourceOnly() {
         store.save(routine("r1", "tag-a"))
-        assertEquals(own(false, "r1"), decide())
-        assertEquals(own(true), decide("tag-b"))
+        assertEquals(listOf("r1"), ids())
+        assertEquals(emptyList<String>(), ids("tag-b"))
     }
 
     @Test
     fun twoRoutinesOnOneSource_bothStart() {
         store.save(routine("r1", "tag-a"))
         store.save(routine("r2", "tag-a"))
-        assertEquals(own(false, "r1", "r2"), decide())
+        assertEquals(listOf("r1", "r2"), ids())
     }
 
     @Test
-    fun disabledRoutine_stillClaims_butDoesNotStart() {
+    fun aDisabledRoutine_doesNotStart() {
         store.save(routine("r1", "tag-a").copy(enabled = false))
-        assertEquals(own(false), decide())
+        assertEquals(StartDecision(emptyList(), false), started())
     }
 
     @Test
-    fun damagedRoutine_stillClaims() {
+    fun aDamagedRoutine_doesNotStart_andIsTold() {
         store.save(routine("r1", "tag-a"))
         prefs.map[RoutineStore.KEY] = file("""{"schema":1,"id":"r1","when":"?"}""")
-        assertEquals(own(false), decide())
+        assertEquals(StartDecision(emptyList(), true), started())
     }
 
     @Test
-    fun unreadableStorage_isUnknown() {
-        prefs.map[RoutineStore.KEY] = "{broken"
-        prefs.map[RoutineStore.CLAIMS_KEY] = "{broken"
-        assertEquals(own(false, unknown = true), decide())
-    }
-
-    @Test
-    fun aStoreThatThrows_isUnknown() {
+    fun aStoreThatThrows_startsNothing_andIsTold() {
         val throwing = RoutineStore(object : RoutinePrefs {
             override fun getString(key: String): String = throw ClassCastException()
             override fun commit(values: Map<String, String>, removals: Set<String>) = false
         })
-        assertEquals(DispatchDecision.UNREADABLE, DispatchDecision.of(throwing, TriggerKind.NFC, "tag-a", TriggerEvent.FIRE))
+        val decision = StartDecision.of(throwing, Observed.Source(TriggerKind.NFC, "tag-a"), TriggerEvent.FIRE) { it.orEmpty() }
+        assertEquals(StartDecision(emptyList(), true), decision)
     }
 
     @Test
-    fun leavingAClaimedWifi_doesNotFireItsOwnAction() {
+    fun aRoutineOnJoiningAWifi_doesNotStartOnLeaving() {
         store.save(
             routine("w").copy(triggers = listOf(RoutineTrigger(TriggerKind.WIFI, "Home", TriggerEvent.CONNECT)))
         )
-        assertEquals(own(false, "w"), decide("Home", TriggerKind.WIFI, TriggerEvent.CONNECT))
-        assertEquals(own(false), decide("Home", TriggerKind.WIFI, TriggerEvent.DISCONNECT))
+        assertEquals(listOf("w"), ids("Home", TriggerKind.WIFI, TriggerEvent.CONNECT))
+        assertEquals(emptyList<String>(), ids("Home", TriggerKind.WIFI, TriggerEvent.DISCONNECT))
     }
 
     @Test
@@ -243,9 +228,9 @@ class RoutineDispatchTest {
     }
 
     @Test
-    fun aStarterThatIsOff_doesNotStart_butStillClaims() {
+    fun aStarterThatIsOff_doesNotStart() {
         val r = routine("r1", "tag-a")
         assertEquals(RoutineWrite.OK, store.save(r.copy(triggers = r.triggers.map { it.copy(enabled = false) })))
-        assertEquals(own(false), decide())
+        assertEquals(emptyList<String>(), ids())
     }
 }

@@ -16,7 +16,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
-import nl.hnogames.domoticz.triggers.routine.FiringPath
 import nl.hnogames.domoticz.triggers.routine.Observed
 import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.BuildConfig
@@ -128,7 +127,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     /** Whether phrases of routines are missing because the routines cannot be read. */
     fun routinesUnreadable(): Boolean = starts().routinesUnreadable()
 
-    private fun starts() = TodaysStarts.index(app, SharedPrefUtil(app))
+    private fun starts() = TodaysStarts.index(app)
 
     private fun phrases(): List<SpeechInfo>? = starts().phrases()
 
@@ -640,38 +639,12 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val runLog = RoutineRunLog.of(app)
         val queued = (runCatching { RoutineStore.of(app).list() }.getOrNull() as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>().associate { it.routine.id to runLog.queued(it.routine.id) }
-        SpeechRun.send(
-            info, normalize,
-            // the dispatch reads the store again and fails closed when it cannot be read
-            claimed = { runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrDefault(emptySet()) },
-            dispatch = { key ->
-                FiringPath.pick(
-                    RoutineStarters.OWN_STARTERS,
-                    // starts only routines and never lets the phrase's own action run
-                    { RoutineDispatcher.start(app, Observed.Speech(key.orEmpty()), TriggerEvent.FIRE, time, action) },
-                    { RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, key, TriggerEvent.FIRE, time, action) },
-                )
-            },
-            ownMayFire = { it.ownMayFire },
-            follow = { routines, key -> followRoutines(key.orEmpty(), routines.routineIds, routines.unknown, time, action, queued) },
-            own = { key -> sendOwn(info, action, key) },
-        )
-    }
-
-    /** The phrase's own stored action. */
-    private fun sendOwn(info: SpeechInfo, action: SpeechAction, key: String?) {
-        val ctx = localized()
-        val texts = SpeechSendTexts(ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.trigger_server_missing))
-        var blocked: SceneBlock? = null
-        TriggerExecutor.runPlanned(
-            app, TriggerKind.SPEECH, TriggerEvent.FIRE, SpeechSend.target(info, key), WidgetDeadline.TOTAL_MS,
-            { device -> SpeechSend.plan(device, action, info.value, info.isSceneOrGroup) },
-            onBlockedMember = { blocked = it },
-        ) { outcome, reason ->
-            val event = blocked?.let(::blockedEvent) ?: SpeechSend.event(outcome, reason, texts)
-            post(event)
-            if (event == SpeechEvent.SendOk) _sent.value = true
-        }
+        // routines know a phrase by this key, not by the text as it was stored
+        val key = SpeechClaimKey.of(info.id, normalize) {
+            runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrDefault(emptySet())
+        }.orEmpty()
+        val routines = RoutineDispatcher.start(app, Observed.Speech(key), TriggerEvent.FIRE, time, action)
+        followRoutines(key, routines.routineIds, routines.unknown, time, action, queued)
     }
 
     /** Says what becomes of the routines the phrase asked for, until they are done or [RoutineVoice.WAIT_MS] passed. */

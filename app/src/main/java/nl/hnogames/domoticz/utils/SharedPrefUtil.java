@@ -35,10 +35,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
-import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.containers.BeaconInfo;
@@ -52,7 +50,6 @@ import nl.hnogames.domoticz.containers.WifiInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticz.speech.SpeechMatcher;
-import nl.hnogames.domoticz.triggers.TriggerJson;
 import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.triggers.ServerScoped;
 import nl.hnogames.domoticz.triggers.TriggerMigration;
@@ -115,7 +112,6 @@ public class SharedPrefUtil {
     private static final String PREF_NFC_TAGS = "nfc_tags";
     private static final String PREF_BLUETOOTH = "bluetooth";
     private static final String PREF_WIFI = "wifi";
-    private static final String PREF_LAST_WIFI = "lastWifiConnection";
     private static final String PREF_BEACON = "beacon";
     private static final String PREF_QR_CODES = "qr_codes";
     private static final String PREF_SPEECH_COMMANDS = "speech_commands";
@@ -1113,15 +1109,6 @@ public class SharedPrefUtil {
         triggerStore.save(TriggerKind.WIFI, list);
     }
 
-    public void saveLastWifi(WifiInfo wifi) {
-        editor.putString(PREF_LAST_WIFI, gson.toJson(wifi));
-        editor.commit();
-    }
-
-    public WifiInfo getLastWifi() {
-        return TriggerJson.INSTANCE.parseObject(gson, prefs.getString(PREF_LAST_WIFI, null), WifiInfo.class);
-    }
-
     public ArrayList<WifiInfo> getWifiList() {
         return loadTriggers(TriggerKind.WIFI);
     }
@@ -1547,9 +1534,7 @@ public class SharedPrefUtil {
     }
 
     public List<Geofence> getEnabledGeofences() {
-        return FiringPath.pick(RoutineStarters.OWN_STARTERS,
-                () -> RoutineStarts.geofences(mContext),
-                () -> TodaysStarts.index(mContext, this).placeRegistrations(location -> location.toGeofence()));
+        return RoutineStarts.geofences(mContext);
     }
 
     // Firebase Configuration Methods

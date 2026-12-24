@@ -18,15 +18,6 @@ class WifiTransitionTest {
     }
 
     @Test
-    fun matchIgnoresEntriesWithoutSsid() {
-        val list = listOf(WifiFacts(null, true), home)
-        assertEquals(home, WifiTransition.match(list, "home"))
-        assertNull(WifiTransition.match(list, "other"))
-        assertNull(WifiTransition.match(list, null))
-        assertNull(WifiTransition.match(listOf(WifiFacts(null, true)), "<unknown ssid>"))
-    }
-
-    @Test
     fun joinFirstNetworkSwitchesOn() {
         assertEquals(WifiPlan(false, WifiPrimary.CURRENT_ON), WifiTransition.plan(home, null))
     }

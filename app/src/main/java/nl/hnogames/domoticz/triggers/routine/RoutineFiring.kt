@@ -7,20 +7,6 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.WifiPrimary
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 
-/**
- * Pure: which of the two ways an event of the phone is handled, never both. With [pick] and [run] the routines that own
- * their starters ([nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters.OWN_STARTERS]) take the first, the trigger
- * lists the second.
- */
-object FiringPath {
-    @JvmStatic
-    fun <T> pick(ownStarters: Boolean, routines: () -> T, lists: () -> T): T = if (ownStarters) routines() else lists()
-
-    @JvmStatic
-    fun run(ownStarters: Boolean, routines: Runnable, lists: Runnable) =
-        pick(ownStarters, { routines.run() }, { lists.run() })
-}
-
 /** What to offer after a scan of a tag that started nothing. */
 enum class NewTagOffer {
     NONE,

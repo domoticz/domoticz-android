@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.triggers.routine
 
 import nl.hnogames.domoticz.speech.SpeechAction
-import nl.hnogames.domoticz.speech.SpeechSend
+import nl.hnogames.domoticz.speech.SwitchCommandPlan
 import nl.hnogames.domoticz.speech.VoiceSetpointBounds
 import nl.hnogames.domoticz.triggers.TriggerCommandPlan
 import nl.hnogames.domoticz.triggers.TriggerDevice
@@ -330,6 +330,11 @@ class RoutineActionPlannerTest {
         fun spoken(a: RoutineAction, d: DevicesInfo, word: SpeechAction) = RoutineActionPlanner.plan(
             a, TriggerKind.SPEECH, TriggerEvent.FIRE, d, mapper, bounds, Locale.ENGLISH, DeviceFixtures.FakeLabels, spoken = word,
         )
+        // what a phrase's own action sent
+        fun own(a: RoutineAction, d: DevicesInfo, word: SpeechAction) = SwitchCommandPlan.plan(
+            d.switchTypeVal, d.statusBoolean, a.isSceneOrGroup, if (a.isSceneOrGroup) d.type else null, d.levelNames,
+            word.jsonAction, a.levelName,
+        ).let { PlannedStep.Send(it.jsonUrl, it.jsonAction, it.jsonValue) }
         val follow = action(RoutineCommand.FOLLOW_TRIGGER)
         val cases = listOf(
             follow to device(status = "Off"), follow to device(status = "On"),
@@ -338,7 +343,7 @@ class RoutineActionPlannerTest {
             action(RoutineCommand.FOLLOW_TRIGGER, scene = true) to scene(),
         )
         for ((a, d) in cases) for (word in SpeechAction.values()) {
-            assertEquals("$word", RoutinePlan.Step(SpeechSend.plan(d, word, a.levelName, a.isSceneOrGroup)), spoken(a, d, word))
+            assertEquals("$word", RoutinePlan.Step(own(a, d, word)), spoken(a, d, word))
         }
         assertEquals(send(sw, OFF), spoken(follow, device(status = "Off"), SpeechAction.OFF))
         for (word in SpeechAction.values()) assertEquals(send(sw, ON), spoken(action(RoutineCommand.ON), device(), word))

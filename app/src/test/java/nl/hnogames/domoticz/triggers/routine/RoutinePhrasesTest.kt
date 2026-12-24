@@ -24,7 +24,6 @@ import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import nl.hnogames.domoticz.ui.triggers.HubItem
 import nl.hnogames.domoticz.ui.triggers.RoutineHubInput
@@ -57,58 +56,34 @@ class RoutinePhrasesTest {
         switchIdx = 1
     }
 
-    private class Sources(val list: List<SpeechInfo>?, val stored: List<Routine>) : StartSources {
-        override fun nfc() = null
-        override fun qr() = null
-        override fun wifi() = null
-        override fun bluetooth() = null
-        override fun beacons() = null
-        override fun places() = null
-        override fun speech() = list
+    private class Sources(val stored: List<Routine>) : StartSources {
         override fun routines() = stored
     }
 
-    private fun index(list: List<SpeechInfo>?, vararg routines: Routine, own: Boolean = true) =
-        StartIndex(Sources(list, routines.toList()), own, normalize)
-
-    @Test
-    fun withoutOwnPhrasesTheListIsAllThereIs() {
-        val list = listOf(entry("lamp"))
-        val index = index(list, spoken("r1", voice("movie")), own = false)
-        assertTrue(index.phrases() === list)
-        assertEquals(1, index.phraseCount())
-        assertNull(index(null, own = false).phrases())
-    }
+    private fun index(vararg routines: Routine) = StartIndex(Sources(routines.toList()), normalize)
 
     @Test
     fun aRoutinesOwnPhraseAndAliasAnswerAndCountOnce() {
-        val index = index(listOf(entry("lamp")), spoken("r1", voice("movie", "cinema")))
+        val index = index(spoken("r1", voice("movie", "cinema")))
         for (heard in listOf("movie", "cinema on")) {
             val match = matcher.match(listOf(heard), index.phrases()) as SpeechMatch.Matched
             assertEquals("movie", match.info.id)
             assertEquals(0, match.info.switchIdx)
         }
-        assertEquals(2, index.phraseCount())
-        assertEquals(listOf("lamp", "movie"), index.shownPhrases()!!.map { it.name })
-    }
-
-    @Test
-    fun aListedPhraseIsNotRepeated_butARenamedOneAnswersToItsNewName() {
-        val index = index(listOf(entry("lamp")), spoken("r1", voice("lamp", "desk")))
-        assertEquals(listOf("lamp", "desk"), index.phrases()!!.map { it.name })
         assertEquals(1, index.phraseCount())
+        assertEquals(listOf("movie"), index.shownPhrases()!!.map { it.name })
     }
 
     @Test
-    fun aSwitchedOffStarterOrEntryStaysSwitchedOff() {
-        val index = index(listOf(entry("lamp", on = false)), spoken("r1", voice("lamp")), spoken("r2", voice("movie", on = false)))
+    fun aSwitchedOffStarterStaysSwitchedOff() {
+        val index = index(spoken("r1", voice("lamp", on = false)), spoken("r2", voice("movie", on = false)))
         assertTrue(matcher.match(listOf("lamp"), index.phrases()) is SpeechMatch.Disabled)
         assertTrue(matcher.match(listOf("movie"), index.phrases()) is SpeechMatch.Disabled)
     }
 
     @Test
     fun aPhraseEndingInAnOnWordIsTriedInFull() {
-        val index = index(listOf(entry("lights")), spoken("r1", voice("lights on")))
+        val index = index(spoken("r0", voice("lights")), spoken("r1", voice("lights on")))
         val match = matcher.match(listOf("lights on"), index.phrases()) as SpeechMatch.Matched
         assertEquals("lights on", match.info.id)
     }
@@ -161,18 +136,18 @@ class RoutinePhrasesTest {
         assertEquals(TriggerKind.SPEECH, routine.triggers.single().kind)
         assertEquals(RoutineCommand.FOLLOW_TRIGGER, routine.actions.single().command)
         assertTrue(routine.activeServer)
-        assertEquals(listOf("r1"), DispatchDecision.of(store, TriggerKind.SPEECH, "movie time", TriggerEvent.FIRE).routineIds)
+        assertEquals(listOf("r1"), StartDecision.of(store, Observed.Speech("movie time"), TriggerEvent.FIRE, normalize).hits.map { it.routineId })
         assertEquals("movie time", lone(routine).single().source)
         assertFalse(routine.actions.single().exact)
     }
 
     /** What the sheet reads a sentence with several commands from, built as the view model does. */
     private fun read(
-        heard: String, routines: List<Routine>, listed: List<SpeechInfo>? = null, serverId: String? = "home",
+        heard: String, routines: List<Routine>, serverId: String? = "home",
         serverName: String? = "Home", names: Map<Int, String> = mapOf(1 to "Lamp", 2 to "Kitchen"),
     ): VoicePlan {
         val en = Locale.ENGLISH
-        val index = index(listed, *routines.toTypedArray())
+        val index = index(*routines.toTypedArray())
         val catalog = VoiceCatalog(
             serverId, names.map { (idx, name) ->
                 VoiceCandidate(VoiceKey(VoiceTargetKind.DEVICE, idx), name, DeviceFamily.TOGGLE, null, null)
@@ -247,17 +222,14 @@ class RoutinePhrasesTest {
 
     @Test
     fun unreadableRoutinesAreToldAndVoiceStillOpens() {
-        val unreadable = object : StartSources by Sources(null, emptyList()) {
+        val unreadable = object : StartSources by Sources(emptyList()) {
             override fun routinesReadable() = false
         }
-        val own = StartIndex(unreadable, true, normalize)
-        assertTrue(own.routinesUnreadable())
-        assertEquals(0, own.phraseCount())
-        assertEquals(1, own.readyCount())
-        val off = StartIndex(unreadable, false, normalize)
-        assertFalse(off.routinesUnreadable())
-        assertEquals(0, off.readyCount())
-        assertFalse(index(null).routinesUnreadable())
+        val index = StartIndex(unreadable, normalize)
+        assertTrue(index.routinesUnreadable())
+        assertEquals(0, index.phraseCount())
+        assertEquals(1, index.readyCount())
+        assertFalse(index().routinesUnreadable())
     }
 
     @Test

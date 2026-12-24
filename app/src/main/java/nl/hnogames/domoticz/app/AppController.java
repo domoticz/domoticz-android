@@ -58,27 +58,19 @@ import javax.net.ssl.X509TrustManager;
 import de.duenndns.ssl.MemorizingTrustManager;
 import nl.hnogames.domoticz.triggers.routine.BeaconRegions;
 import nl.hnogames.domoticz.triggers.routine.BeaconRegistration;
-import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineLapsed;
 import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade;
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
-import nl.hnogames.domoticz.triggers.routine.StartIndex;
-import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.theme.ThemeManager;
-import nl.hnogames.domoticz.containers.BeaconInfo;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.triggers.TriggerEvent;
-import nl.hnogames.domoticz.triggers.TriggerFire;
-import nl.hnogames.domoticz.triggers.TriggerRunId;
 import nl.hnogames.domoticz.triggers.TriggerRunLog;
-import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.VolleyCacheCleanup;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
@@ -86,7 +78,6 @@ import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
-import nl.hnogames.domoticz.widgets.WidgetDeadline;
 import nl.hnogames.domoticzapi.Utils.LogSafeHttpStack;
 
 public class AppController extends MultiDexApplication implements BootstrapNotifier, BeaconConsumer {
@@ -402,8 +393,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         try {
             beaconManager.addMonitorNotifier(this);
             beaconServiceConnected = true;
-            final List<Region> regions = FiringPath.pick(RoutineStarters.OWN_STARTERS,
-                    this::routineRegions, this::listRegions);
+            final List<Region> regions = routineRegions();
             // null: the routines cannot be read, what is monitored stays
             if (regions == null)
                 return;
@@ -433,13 +423,6 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         }, b -> BeaconRegions.region(b.getRegion(), b.getUuid(), b.getMajor(), b.getMinor()));
     }
 
-    private List<Region> listRegions() {
-        return BeaconRegions.INSTANCE.build(TodaysStarts.index(this, mSharedPrefs).beaconRegistrations(), e -> {
-            invalidBeacon(e);
-            return Unit.INSTANCE;
-        }, b -> BeaconRegions.region(b.getName(), b.getId(), b.getMajor(), b.getMinor()));
-    }
-
     private void startBeacon(Region region, TriggerEvent event) {
         final boolean notify = mSharedPrefs.isBeaconNotificationsEnabled();
         final RoutineDispatcher.Dispatched routines = RoutineStarts.beacon(this, region.getUniqueId(), event, notify);
@@ -456,55 +439,18 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     @Override
     public void didEnterRegion(Region region) {
-        FiringPath.run(RoutineStarters.OWN_STARTERS,
-                () -> startBeacon(region, TriggerEvent.ENTER),
-                () -> enterListed(region));
-    }
-
-    private void enterListed(Region region) {
-        BeaconInfo beaconFound = TodaysStarts.index(this, mSharedPrefs).beacon(region.getUniqueId());
-        if (beaconFound == null)
-            return;
-        Log.d(TAG, "Triggered entering a beacon region: " + beaconFound.getName());
-
-        if (mSharedPrefs.isBeaconNotificationsEnabled())
-            notifyBeacon(beaconFound.getName(), TriggerEvent.ENTER);
-        fireBeacon(beaconFound, TriggerEvent.ENTER);
+        startBeacon(region, TriggerEvent.ENTER);
     }
 
     @Override
     public void didExitRegion(Region region) {
-        FiringPath.run(RoutineStarters.OWN_STARTERS,
-                () -> startBeacon(region, TriggerEvent.EXIT),
-                () -> exitListed(region));
-    }
-
-    private void exitListed(Region region) {
-        BeaconInfo beaconFound = TodaysStarts.index(this, mSharedPrefs).beacon(region.getUniqueId());
-        if (beaconFound == null)
-            return;
-        Log.d(TAG, "Triggered leaving a beacon region: " + beaconFound.getName());
-
-        if (mSharedPrefs.isBeaconNotificationsEnabled())
-            notifyBeacon(beaconFound.getName(), TriggerEvent.EXIT);
-        fireBeacon(beaconFound, TriggerEvent.EXIT);
+        startBeacon(region, TriggerEvent.EXIT);
     }
 
     @Override
     public void didDetermineStateForRegion(int state, Region region) {
         String s = state == 0 ? "Out of distance" : "In distance";
         Log.i("BeaconManager", s + " " + region.getUniqueId());
-    }
-
-    private void fireBeacon(BeaconInfo beacon, TriggerEvent event) {
-        String sourceId = TriggerRunId.beacon(beacon.getId(), beacon.getMajor(), beacon.getMinor());
-        boolean ownMayFire = RoutineDispatcher.dispatchAnnounced(this, TriggerKind.BEACON, sourceId, event,
-                mSharedPrefs.isBeaconNotificationsEnabled()).ownMayFire();
-        if (!StartIndex.ownRuns(ownMayFire, beacon.getSwitchIdx()))
-            return;
-        TriggerFire.run(this, TriggerKind.BEACON, event, beacon.getSwitchIdx(), beacon.getSwitchPassword(),
-                beacon.getValue(), beacon.isSceneOrGroup(), beacon.getServerId(), beacon.getServerName(), sourceId,
-                WidgetDeadline.TOTAL_MS, outcome -> Log.d(TAG, "Beacon trigger " + event + ": " + outcome));
     }
 
     /**

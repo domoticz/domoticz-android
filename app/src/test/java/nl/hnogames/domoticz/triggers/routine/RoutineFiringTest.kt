@@ -77,14 +77,6 @@ class RoutineFiringTest {
         assertEquals(0, change("third").off.size)
     }
 
-    @Test fun exactlyOneWayRuns() {
-        for (own in listOf(false, true)) {
-            val ran = mutableListOf<String>()
-            FiringPath.run(own, { ran += "routines" }, { ran += "lists" })
-            assertEquals(listOf(if (own) "routines" else "lists"), ran)
-        }
-    }
-
     @Test fun aScannedCode() {
         assertEquals(QrOutcome.STARTED, QrOutcome.of(started = true, knownButOff = false, unreadable = true))
         assertEquals(QrOutcome.OFF, QrOutcome.of(started = false, knownButOff = true, unreadable = false))

@@ -6,34 +6,6 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import androidx.work.ExistingWorkPolicy
 import java.util.concurrent.atomic.AtomicInteger
 
-/** What a fired source may do. */
-data class DispatchDecision(
-    /** The source's own stored action may run; false when a routine took it over or that cannot be told. */
-    val ownMayFire: Boolean,
-    /** The enabled routines that start on this source and event. */
-    val routineIds: List<String>,
-    /** The claims cannot be told: the user has to know, as nothing of the source's own runs. */
-    val unknown: Boolean,
-) {
-    companion object {
-        /** Fails closed: nothing runs and the user is told. */
-        val UNREADABLE = DispatchDecision(ownMayFire = false, routineIds = emptyList(), unknown = true)
-
-        /** Never throws: a store that cannot be read gives [UNREADABLE]. A source without an id is asked as "". */
-        fun of(store: RoutineStore, kind: TriggerKind, sourceId: String?, event: TriggerEvent): DispatchDecision = try {
-            val source = sourceId.orEmpty()
-            val claim = store.isClaimed(kind, source)
-            val routines = (store.list() as? RoutineList.Ok)?.entries.orEmpty()
-                .filterIsInstance<RoutineEntry.Ready>()
-                .map { it.routine }
-            val ids = StartIndex.routinesFor(routines, kind, source, event)
-            DispatchDecision(claim == ClaimState.FREE, ids, claim == ClaimState.UNKNOWN)
-        } catch (e: Exception) {
-            UNREADABLE
-        }
-    }
-}
-
 /** The routines an event starts when routines are all there is: claims say nothing and no old action runs. */
 internal data class StartDecision(
     val hits: List<StarterHit>,

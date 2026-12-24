@@ -62,7 +62,7 @@ class SpeechListenTileService : TileService() {
 
     private fun readiness(): Ready {
         val prefs = SharedPrefUtil(this)
-        return SpeechLaunch.readiness(premium(), prefs.isSpeechEnabled, TodaysStarts.index(this, prefs).readyCount(), prefs.isSpeechTemplatesEnabled)
+        return SpeechLaunch.readiness(premium(), prefs.isSpeechEnabled, TodaysStarts.index(this).readyCount(), prefs.isSpeechTemplatesEnabled)
     }
 
     private fun draw() {

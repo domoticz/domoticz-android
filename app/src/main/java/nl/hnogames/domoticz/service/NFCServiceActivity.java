@@ -13,23 +13,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 
 
-import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.triggers.routine.NewTagOffer;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity;
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
-import nl.hnogames.domoticz.triggers.routine.StartIndex;
-import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
-import nl.hnogames.domoticz.containers.NFCInfo;
 import nl.hnogames.domoticz.triggers.NfcTagIntent;
-import nl.hnogames.domoticz.triggers.TriggerEvent;
-import nl.hnogames.domoticz.triggers.TriggerFire;
-import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
-import nl.hnogames.domoticz.widgets.WidgetDeadline;
 import nl.hnogames.domoticz.widgets.WidgetEntitlement;
 import nl.hnogames.domoticz.widgets.WidgetPremium;
 
@@ -68,16 +59,12 @@ public class NFCServiceActivity extends AppCompatActivity {
         }
         Log.i(TAG, "NFC tag found.");
 
-        FiringPath.run(RoutineStarters.OWN_STARTERS,
-                () -> {
-                    RoutineDispatcher.Dispatched started = RoutineStarts.tag(this, tagID);
-                    // no routine knows the tag: offer to make one
-                    if (RoutineStarts.isNewTag(this, started, tagID))
-                        offerNewTag(mSharedPrefs, tagID);
-                    else
-                        started.whenQueued(this::finish);
-                },
-                () -> fireEntry(mSharedPrefs, tagID));
+        final RoutineDispatcher.Dispatched started = RoutineStarts.tag(this, tagID);
+        // no routine knows the tag: offer to make one
+        if (RoutineStarts.isNewTag(this, started, tagID))
+            offerNewTag(mSharedPrefs, tagID);
+        else
+            started.whenQueued(this::finish);
     }
 
     /** A cold start does not know the entitlement yet, so it is asked for first. Without it nothing is said. */
@@ -98,26 +85,6 @@ public class NFCServiceActivity extends AppCompatActivity {
             }
             finish();
         }));
-    }
-
-    private void fireEntry(SharedPrefUtil mSharedPrefs, String tagID) {
-        final NFCInfo foundNFC = TodaysStarts.index(this, mSharedPrefs).nfc(tagID);
-        if (foundNFC == null) {
-            finish();
-            return;
-        }
-        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(this, TriggerKind.NFC, foundNFC.getId(), TriggerEvent.FIRE);
-        // a routine took the tag over, or it has no device of its own: stay only until the routines are queued
-        if (!StartIndex.ownRuns(routines.ownMayFire(), foundNFC.getSwitchIdx())) {
-            routines.whenQueued(this::finish);
-            return;
-        }
-        TriggerFire.run(this, TriggerKind.NFC, TriggerEvent.FIRE, foundNFC.getSwitchIdx(), foundNFC.getSwitchPassword(),
-                foundNFC.getValue(), foundNFC.isSceneOrGroup(), foundNFC.getServerId(), foundNFC.getServerName(), foundNFC.getId(),
-                WidgetDeadline.TOTAL_MS, outcome -> {
-                    Log.d(TAG, "NFC trigger: " + outcome);
-                    finish();
-                });
     }
 
     private static String tagIdOf(Intent intent) {

@@ -49,20 +49,15 @@ object RoutinePhrases {
         routines.flatMap { r -> starters(r).flatMap(::names) }.toSet()
 
     /**
-     * The phrases of routines that no entry of [listed] answers to, as entries without a device: saying one asks for its
-     * routine and never switches anything by itself. With [aliases] every other name of a starter gets an entry too,
-     * else there is one per starter.
+     * The phrases of routines as entries without a device: saying one asks for its routine and never switches anything by
+     * itself. With [aliases] every name of a starter gets an entry, else there is one per starter.
      */
-    fun unlisted(
-        listed: List<SpeechInfo>, routines: List<Routine>, aliases: Boolean, normalize: (String?) -> String,
-    ): List<SpeechInfo> {
-        val covered = listed.flatMap { listOf(normalize(it.id), normalize(it.name)) }.toMutableSet()
+    fun entries(routines: List<Routine>, aliases: Boolean, normalize: (String?) -> String): List<SpeechInfo> {
+        val covered = HashSet<String>()
         val out = ArrayList<SpeechInfo>()
         for (t in routines.flatMap(::starters)) {
             val all = names(t)
-            // a starter the list knows is shown by its entry
-            val wanted = if (aliases) all else all.take(1).filter { normalize(it) !in covered }
-            for (name in wanted) {
+            for (name in if (aliases) all else all.take(1)) {
                 if (!covered.add(normalize(name))) continue
                 out.add(SpeechInfo().also {
                     it.id = t.source

@@ -75,12 +75,4 @@ class TriggerAddQrTest {
         assertTrue(TriggerAddQr.isValidId("AB".repeat(4096)))
         assertFalse(TriggerAddQr.isValidId("AB".repeat(4097)))
     }
-
-    @Test fun findSkipsEntriesWithoutAnId() {
-        assertEquals(1, TriggerAddQr.find(listOf(null, "AA", null), "AA"))
-        assertEquals(-1, TriggerAddQr.find(listOf(null, "AA"), "BB"))
-        assertEquals(-1, TriggerAddQr.find(listOf("AA", null), null))
-        assertEquals(-1, TriggerAddQr.find(listOf("", null), ""))
-        assertEquals(-1, TriggerAddQr.find(emptyList(), "AA"))
-    }
 }

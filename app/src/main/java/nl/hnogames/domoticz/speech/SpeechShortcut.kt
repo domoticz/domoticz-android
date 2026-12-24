@@ -37,7 +37,7 @@ object SpeechShortcut {
             }
             val present = ShortcutManagerCompat.getDynamicShortcuts(ctx).any { it.id == SpeechLaunch.SHORTCUT_ID }
             val change = SpeechLaunch.shortcutChange(
-                premium, prefs.isSpeechEnabled, TodaysStarts.index(ctx, prefs).readyCount(), prefs.isSpeechTemplatesEnabled, present,
+                premium, prefs.isSpeechEnabled, TodaysStarts.index(ctx).readyCount(), prefs.isSpeechTemplatesEnabled, present,
             )
             when (change) {
                 ShortcutChange.PUBLISH -> ShortcutManagerCompat.pushDynamicShortcut(

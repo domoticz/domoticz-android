@@ -55,7 +55,7 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
         val off = localized.getString(R.string.button_state_off)
         val matcher = SpeechMatcher(on, off, locale)
         val rows = TriggerRepository.create(ctx)
-            .rows(TriggerKind.SPEECH, TodaysStarts.index(ctx, SharedPrefUtil(ctx)).shownPhrases().orEmpty())
+            .rows(TriggerKind.SPEECH, TodaysStarts.index(ctx).shownPhrases().orEmpty())
         val box = view.findViewById<LinearLayout>(R.id.voice_help_lines)
         box.removeAllViews()
         val subtle = MaterialColors.getColor(box, com.google.android.material.R.attr.colorOnSurfaceVariant)
