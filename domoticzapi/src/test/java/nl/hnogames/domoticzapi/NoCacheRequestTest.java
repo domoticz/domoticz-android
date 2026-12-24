@@ -33,6 +33,7 @@ public class NoCacheRequestTest {
         RequestUtil.makeJsonGetRequest(null, "http://host/json.htm", null, "u", "p", false, queue, false, true);
         RequestUtil.makeJsonGetResultRequest(null, "http://host/json.htm", null, "u", "p", false, queue, true);
         RequestUtil.makeJsonGetRequest(null, "http://host/json.htm", null, "u", "p", false, queue);
-        assertEquals(java.util.Arrays.asList(false, false, true), queue.cached);
+        RequestUtil.makeJsonPostRequest(null, "http://host/json.htm", null, null, "u", "p", false, queue, true);
+        assertEquals(java.util.Arrays.asList(false, false, true, false), queue.cached);
     }
 }

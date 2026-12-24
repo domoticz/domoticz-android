@@ -121,6 +121,7 @@ public class Domoticz {
     private ServerUtil mServerUtil;
     private PhoneConnectionUtil mPhoneConnectionUtil;
     private Context mContext;
+    private boolean freshRequests;
 
     public Domoticz(Context mContext, RequestQueue queue) {
         this.mContext = mContext;
@@ -159,6 +160,14 @@ public class Domoticz {
             mPhoneConnectionUtil = new PhoneConnectionUtil(mContext, entries -> {
             });
         }
+    }
+
+    /**
+     * Every request of this instance comes from the server: never from the cache, nor shared with an equal one that
+     * is under way, which may carry another login.
+     */
+    public void setFreshRequests(boolean freshRequests) {
+        this.freshRequests = freshRequests;
     }
 
     public ServerUtil getServerUtil() {
@@ -1149,7 +1158,7 @@ public class Domoticz {
                                 BasicAuthDetected,
                                 queue,
                                 setCommand,
-                                noCache);
+                                noCache || freshRequests);
                     }
 
                     @Override
@@ -1165,7 +1174,7 @@ public class Domoticz {
                 url, mSessionUtil,
                 getUserCredentials(Authentication.USERNAME),
                 getUserCredentials(Authentication.PASSWORD),
-                BasicAuthDetected, queue, setCommand, noCache);
+                BasicAuthDetected, queue, setCommand, noCache || freshRequests);
     }
 
     /**
@@ -1252,7 +1261,7 @@ public class Domoticz {
                                 url, mSessionUtil,
                                 getUserCredentials(Authentication.USERNAME),
                                 getUserCredentials(Authentication.PASSWORD),
-                                BasicAuthDetected, queue, noCache);
+                                BasicAuthDetected, queue, noCache || freshRequests);
                     }
 
                     @Override
@@ -1268,7 +1277,7 @@ public class Domoticz {
                 url, mSessionUtil,
                 getUserCredentials(Authentication.USERNAME),
                 getUserCredentials(Authentication.PASSWORD),
-                BasicAuthDetected, queue, noCache);
+                BasicAuthDetected, queue, noCache || freshRequests);
     }
 
     private void LoginPostRequest(@Nullable final JSONParserInterface parser,
@@ -1293,7 +1302,8 @@ public class Domoticz {
                 getUserCredentials(Authentication.USERNAME),
                 getUserCredentials(Authentication.PASSWORD),
                 BasicAuthDetected,
-                queue);
+                queue,
+                freshRequests);
     }
 
     private void PostRequest(@Nullable final JSONParserInterface parser,

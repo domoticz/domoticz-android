@@ -198,6 +198,21 @@ public class RequestUtil {
                                            final String password,
                                            final boolean useBasicAuth,
                                            final RequestQueue queue) {
+        makeJsonPostRequest(listener, url, params, sessionUtil, username, password, useBasicAuth, queue, false);
+    }
+
+    /**
+     * @param noCache the answer must come from the server, also when an earlier one is still cached
+     */
+    public static void makeJsonPostRequest(@Nullable final VolleyErrorListener listener,
+                                           final String url,
+                                           final Map<String, String> params,
+                                           final SessionUtil sessionUtil,
+                                           final String username,
+                                           final String password,
+                                           final boolean useBasicAuth,
+                                           final RequestQueue queue,
+                                           final boolean noCache) {
 
         StringRequest jsonObjReq =
                 new StringRequest(Request.Method.POST, url,
@@ -221,7 +236,8 @@ public class RequestUtil {
                                 username,
                                 password,
                                 true,
-                                queue);
+                                queue,
+                                noCache);
                     }
                 }) {
                     @Override
@@ -248,6 +264,8 @@ public class RequestUtil {
                         return super.parseNetworkResponse(response);
                     }
                 };
+
+        jsonObjReq.setShouldCache(!noCache);
 
         // Adding request to request queue
         addToRequestQueue(jsonObjReq, queue);

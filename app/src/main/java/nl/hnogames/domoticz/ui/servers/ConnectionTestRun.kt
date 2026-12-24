@@ -1,0 +1,115 @@
+package nl.hnogames.domoticz.ui.servers
+
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Domoticz
+import nl.hnogames.domoticzapi.Utils.ServerUtil
+
+/** Which address of a draft is tested, with its own login. */
+enum class TestedAddress { REMOTE, LOCAL }
+
+/** The reads a test does. Every call answers through its callback. */
+interface ConnectionTestClient {
+    /** True when a missing permission keeps the app from reaching the address. */
+    fun blocked(done: (Boolean) -> Unit)
+    fun login(done: () -> Unit)
+    fun version(done: (version: String?, error: Exception?) -> Unit)
+    fun devices(done: (count: Int, error: Exception?) -> Unit)
+}
+
+/**
+ * One test: permission, login, version, devices. [cleanup] runs when it ends or is cancelled, and again for an answer
+ * that arrives afterwards, as its request may have stored a session. [onResult] is not called after [cancel].
+ */
+class ConnectionTestRun(
+    private val client: ConnectionTestClient,
+    private val cleanup: () -> Unit,
+    private val onResult: (ConnectionTestResult) -> Unit,
+) {
+    private var over = false
+    private var step = 0
+
+    fun start() = guarded {
+        client.blocked { blocked ->
+            answer(0) {
+                if (blocked) finish(ConnectionTestResult.LocalNetworkPermission)
+                else client.login { answer(1) { readVersion() } }
+            }
+        }
+    }
+
+    fun cancel() {
+        if (over) return
+        over = true
+        cleanup()
+    }
+
+    private fun readVersion() = client.version { version, error ->
+        answer(2) {
+            if (error != null) finish(ConnectionTestResult.ofError(error, domoticz = false))
+            else readDevices(version?.takeIf { it.isNotEmpty() })
+        }
+    }
+
+    private fun readDevices(version: String?) = client.devices { count, error ->
+        answer(3) {
+            finish(
+                when {
+                    error == null -> ConnectionTestResult.Ok(version, count)
+                    // Domoticz leaves "result" out when there is no device; another page has no version either
+                    Domoticz.isMissingResult(error) ->
+                        if (version != null) ConnectionTestResult.Ok(version, 0) else ConnectionTestResult.NotDomoticz
+                    else -> ConnectionTestResult.ofError(error, domoticz = version != null)
+                }
+            )
+        }
+    }
+
+    /** Takes the first answer of step [expected] while the test runs. */
+    private fun answer(expected: Int, next: () -> Unit) {
+        if (step != expected) return
+        if (over) {
+            cleanup()
+            return
+        }
+        step++
+        guarded(next)
+    }
+
+    private inline fun guarded(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            // without the exception: its text may hold the address
+            finish(ConnectionTestResult.Failed)
+        }
+    }
+
+    private fun finish(result: ConnectionTestResult) {
+        if (over) return
+        over = true
+        cleanup()
+        onResult(result)
+    }
+}
+
+/**
+ * The server a test talks to: only the [tested] address of the draft, with its own login, as a save would store them.
+ * Its id and name are no stored server's, so nothing the client saves can reach the list.
+ */
+fun testServer(draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, id: String): ServerInfo {
+    val saved = draft.applyTo(if (stored != null) ServerUtil.copyOf(stored) else ServerInfo())
+    val local = tested == TestedAddress.LOCAL && draft.localDiffers
+    return ServerInfo().apply {
+        serverUniqueId = id
+        serverName = id
+        remoteServerUrl = if (local) saved.localServerUrl else saved.remoteServerUrl
+        remoteServerPort = if (local) saved.localServerPort else saved.remoteServerPort
+        remoteServerDirectory = if (local) saved.localServerDirectory else saved.remoteServerDirectory
+        remoteServerSecure = if (local) saved.localServerSecure else saved.remoteServerSecure
+        remoteServerUsername = if (local) saved.localServerUsername else saved.remoteServerUsername
+        remoteServerPassword = if (local) saved.localServerPassword else saved.remoteServerPassword
+        setIsLocalServerAddressDifferent(false)
+        useOnlyLocal = false
+        setLocalSameAddressAsRemote()
+    }
+}

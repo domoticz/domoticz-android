@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.preference.PreferenceManager;
 
+import java.util.ArrayList;
 import java.util.Map;
 
 public class SessionUtil {
@@ -34,6 +35,26 @@ public class SessionUtil {
         COOKIE_EXPIRE_KEY = DEFAULT_COOKIE_EXPIRE_KEY + "_" + scope;
         prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
         editor = prefs.edit();
+    }
+
+    /** Removes the stored session of [scope], unlike {@link #clearSessionCookie()}, which keeps an empty one. */
+    public static void removeSession(SharedPreferences prefs, String scope) {
+        prefs.edit()
+                .remove(DEFAULT_PREF_SESSION_COOKIE + "_" + scope)
+                .remove(DEFAULT_COOKIE_EXPIRE_KEY + "_" + scope)
+                .apply();
+    }
+
+    /** Removes every stored session whose scope starts with [scopePrefix]. */
+    public static void removeSessions(SharedPreferences prefs, String scopePrefix) {
+        String cookie = DEFAULT_PREF_SESSION_COOKIE + "_";
+        String expire = DEFAULT_COOKIE_EXPIRE_KEY + "_";
+        for (String key : new ArrayList<>(prefs.getAll().keySet())) {
+            for (String start : new String[]{cookie, expire}) {
+                if (key.startsWith(start + scopePrefix))
+                    removeSession(prefs, key.substring(start.length()));
+            }
+        }
     }
 
     public final void clearSessionCookie() {
