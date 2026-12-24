@@ -10,11 +10,7 @@ This is a Android app for Domoticz and is available for download in the Play Sto
 - [Screenshots](#screenshots)
 
 Features:
-- [Geofencing](#geofencing)
-- [NFC & QR Codes](#nfc--qr-codes)
-- [Bluetooth](#bluetooth)
-- [Beacons](#beacons)
-- [Speech](#speech)
+- [Routines](#routines)
 - [Android Wear](#android-wear)
 - [Biometric](#biometric)
 - [Floorplan](#floorplan)
@@ -36,7 +32,7 @@ http://hnogames.nl/domoticz.html
 
 # Google Play Store
 -----
-You can download Domoticz from the Google Play Store. There is a premium and free version! Premium features are Geofencing, Android Wear and Widgets.  
+You can download Domoticz from the Google Play Store. There is a premium and free version! Premium features are Routines, Android Wear and Widgets.  
 
 
 | **Free:**  | **Premium:**   |
@@ -53,38 +49,22 @@ You can download Domoticz from the Google Play Store. There is a premium and fre
 
 
 
-# Geofencing
+# Routines
 -----
-Add (one or multiple) Geofences and connect a switch to it which will be triggered when entering the Geofence. 
+A routine runs one or several actions when something happens. Routines are a premium feature.
 
-|  |  |
-| ------------- | ------------- | 
-|  ![geo_1](https://user-images.githubusercontent.com/14561640/51105938-b223fd80-17ea-11e9-8026-fa7148ab35ef.png)  |  ![geo_2](https://user-images.githubusercontent.com/14561640/51105944-b6501b00-17ea-11e9-826b-29b7295c6758.png)  |
+What can start a routine:
+- **Places:** entering or leaving an area
+- **NFC tags:** holding a tag to the phone
+- **QR codes:** scanning a code with the camera in the app
+- **Wi-Fi:** connecting to or leaving a network
+- **Bluetooth:** connecting to or disconnecting from a device
+- **Beacons:** a beacon (iBeacon/AltBeacon for example) coming in or going out of range
+- **Voice:** saying a phrase or the name of the routine to the microphone button of the app
 
+A routine can have conditions, which must match before it runs: time of day, weekday, night and the value of a sensor.
 
-
-# NFC & QR Codes
------
-This app has the option to scan NFC or QR codes and connect them to a switch!  
-![nfc](https://user-images.githubusercontent.com/14561640/51105729-16928d00-17ea-11e9-9e85-97386717abdd.png)
-
-
-# Bluetooth
------
-This app has the option to toggle a switch based on an active Bluetooth connection 
-![bluetooth](https://user-images.githubusercontent.com/14561640/80981260-03199400-8e2a-11ea-98cf-46cfe928377a.jpg)
-
-
-# Speech
------
-Register speech commando's and connect them to specific switches to toggle
-![speech](https://user-images.githubusercontent.com/14561640/80981239-fbf28600-8e29-11ea-90fc-02a6d8379afa.jpg)
-
-
-# Beacons
------
-This app can scan for beacons (iBeacon/AltBeacon for example) and toggle a switch when a beacon is nearby
-![beacons](https://user-images.githubusercontent.com/14561640/80981220-f5640e80-8e29-11ea-88f5-f1e450189cf6.jpg)
+Its actions switch devices, scenes and groups: on, off, toggle, dim level, color, temperature or selector level.
 
 
 # Biometric

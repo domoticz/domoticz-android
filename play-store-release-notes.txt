@@ -1,9 +1,10 @@
 <en-GB>
-- New modern onboarding for easier setup
-- Better Android 15 support and edge-to-edge layouts
-- Improved notifications, widgets, and stability
-- Any NFC tag may now briefly wake the app; NFC triggers are managed in the new Triggers screen
+- Your NFC, QR, Wi-Fi, Bluetooth, beacon, place and voice triggers become routines automatically at the first start
+- Routines, with conditions and several actions, are a premium feature
+- Export your settings before updating: going back to an older version loses your triggers
+- Any NFC tag may now briefly wake the app
 - Leaving a place (or disconnecting) no longer starts a scene; groups still switch off
+- Better onboarding, Android 15 support, notifications and widgets
 </en-GB>
 <ca>
 - Nou onboarding modern per facilitar la configuracio inicial
