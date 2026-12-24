@@ -42,6 +42,7 @@ object RoutineSourceRules {
      * @param device the device linked to [trigger] as just read, null when there is none or it could not be read
      * @param members what SceneMemberGuard said when that device is a scene or group
      * @param followsActive true when [trigger] has no server of its own and there are several
+     *   (refused only with a linked device: without one there is no action that follows the active server)
      */
     fun refusal(
         kind: TriggerKind, trigger: TriggerDraft, sameSource: Int, claim: ClaimState, owned: Boolean, device: DevicesInfo?,
@@ -55,8 +56,8 @@ object RoutineSourceRules {
             claim == ClaimState.UNKNOWN -> Refusal.CLAIMS_UNREADABLE
             trigger.password.isNotEmpty() -> Refusal.PASSWORD
             sameSource > 1 -> Refusal.SHARED
-            followsActive -> Refusal.FOLLOWS_ACTIVE
             !trigger.hasDevice -> null
+            followsActive -> Refusal.FOLLOWS_ACTIVE
             device == null || device.idx != trigger.deviceIdx -> Refusal.CANNOT_CHECK
             else -> target(device, members, trigger.isSceneOrGroup)
         }

@@ -94,7 +94,11 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
         val after = next.map { it.id }
         val move = singleMove(before, after)
         if (move != null) notifyItemMoved(move.first, move.second)
-        else if (before != after) return notifyDataSetChanged()
+        else if (before != after) {
+            // the dragged holder is gone with the old list
+            dragging = false
+            return notifyDataSetChanged()
+        }
         if (dragging) return
         // binding again would move the accessibility focus and repeat the errors
         val drawn = old.associate { it.id to it.drawn }
@@ -106,7 +110,8 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
     /** Draws what [submit] held back during a drag. */
     fun dropped() {
         dragging = false
-        cards.indices.filter { cards[it].dragKey != null }.forEach { notifyItemChanged(it) }
+        // every card: what changed during the drag was not drawn
+        notifyItemRangeChanged(0, cards.size)
     }
 
     override fun getItemCount() = cards.size

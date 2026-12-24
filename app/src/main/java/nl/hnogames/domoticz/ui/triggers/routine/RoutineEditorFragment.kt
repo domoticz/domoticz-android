@@ -516,6 +516,7 @@ class RoutineEditorFragment : Fragment() {
             EditorNotice.ServerLocked -> getString(R.string.routine_server_locked)
             EditorNotice.SensorServerLocked -> getString(R.string.routine_server_locked_sensor)
             EditorNotice.StillReading -> getString(R.string.routine_still_reading)
+            EditorNotice.ServerWaitsForDevice -> getString(R.string.routine_server_still_reading)
             EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
             EditorNotice.StoreUnreadable -> getString(R.string.routine_no_list)
             EditorNotice.StoreNewer -> getString(R.string.routine_repair_newer)

@@ -45,6 +45,15 @@ class RoutineRulesTest {
     }
 
     @Test
+    fun anUnscopedTriggerWithSeveralServersIsRefusedOnlyWithALinkedDevice() {
+        fun unscoped(d: TriggerDraft, device: DevicesInfo?) = RoutineSourceRules.refusal(
+            TriggerKind.NFC, d, 1, ClaimState.FREE, false, device, null, followsActive = true,
+        )
+        assertEquals(null, unscoped(trigger, null))
+        assertEquals(Refusal.FOLLOWS_ACTIVE, unscoped(linked, lamp))
+    }
+
+    @Test
     fun sourceTargetsConversionRefuses() {
         val guarded = DeviceFixtures.device { put("Protected", true) }
         val scene = DeviceFixtures.device(type = "Scene", subType = null, switchTypeVal = 0)

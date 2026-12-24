@@ -84,8 +84,9 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
         if (phase == TestPhase.RUNNING || phase == TestPhase.INTERRUPTED) return
         routine = draft
         val choices = draft.triggers.distinctBy { it.event }.map { EventChoice(it.kind, it.event) }
+        val chosen = choices.indexOfFirst { it.event.name == state[CHOSEN] }.coerceAtLeast(0)
         view = TestView(
-            TestPhase.READY, choices, checks = env.checks(draft, env.now()), actions = draft.actions.map { ActionLine(it) },
+            TestPhase.READY, choices, chosen = chosen, checks = env.checks(draft, env.now()), actions = draft.actions.map { ActionLine(it) },
             busy = busy(draft),
         )
         changed()
@@ -94,6 +95,7 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
     fun choose(index: Int) {
         val v = view ?: return
         if (v.phase != TestPhase.READY || index == v.chosen || index !in v.choices.indices) return
+        state[CHOSEN] = v.choices[index].event.name
         view = v.copy(chosen = index)
         changed()
     }
@@ -157,6 +159,7 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
     /** The user closed the test: an action being sent finishes, no other one is started. */
     fun close() {
         val v = view ?: return
+        state[CHOSEN] = null
         if (v.phase == TestPhase.RUNNING) {
             view = v.copy(stopping = true)
             stop?.invoke()
@@ -177,6 +180,7 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
 
     companion object {
         private const val RUNNING = "test.running"
+        private const val CHOSEN = "test.event"
 
         /** A run that has said nothing for this long is not running any more. */
         const val RECENT_MS = 5 * 60 * 1000L

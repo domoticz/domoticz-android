@@ -378,6 +378,7 @@ class RoutineEditorControllerTest {
 
     @Test fun aTriggerWithoutAServerIsNotTakenOverWhenThereAreSeveral() {
         env.state = TriggerServerState.UnscopedFollowsActive
+        env.linked = 5 to false
         assertNull(editor().choice().refusal)
         env.servers = env.servers + EditorServer("s2", "Cabin")
         val c = editor(s = MapState())
@@ -451,6 +452,22 @@ class RoutineEditorControllerTest {
         again.setServer(1)
         assertEquals(EditorNotice.ServerMissing, again.notice)
         assertEquals("s2", again.draft!!.serverId)
+    }
+
+    @Test fun theServerIsNotChangedWhileAPickIsStillRead() {
+        env.servers = listOf(EditorServer("s1", "Home"), EditorServer("s2", "Cabin"))
+        val c = editor()
+        assertNotNull(c.chooseServer())
+        env.answer = null
+        c.beginPick(null)
+        c.picked(5, "Lamp", false)
+        assertNull(c.chooseServer())
+        assertEquals(EditorNotice.ServerWaitsForDevice, c.notice)
+        // also not after the process died, where the pick is read again on the draft's server
+        val again = editor()
+        again.setServer(1)
+        assertEquals(EditorNotice.ServerWaitsForDevice, again.notice)
+        assertEquals("s1", again.draft!!.serverId)
     }
 
     private fun protected(idx: Int) = DeviceFixtures.device(idx = idx, name = "Lamp") { put("Protected", true) }

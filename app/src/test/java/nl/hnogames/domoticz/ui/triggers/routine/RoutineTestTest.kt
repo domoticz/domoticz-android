@@ -174,6 +174,24 @@ class RoutineTestTest {
     }
 
     @Test
+    fun theChosenEventSurvivesTheProcessAndIsForgottenOnClose() {
+        val two = routine.copy(
+            triggers = listOf(
+                RoutineTrigger(TriggerKind.WIFI, "home", TriggerEvent.CONNECT),
+                RoutineTrigger(TriggerKind.WIFI, "home", TriggerEvent.DISCONNECT),
+            ),
+        )
+        test.open(two)
+        test.choose(1)
+        val again = RoutineTest(state, env) {}
+        again.open(two)
+        assertEquals(1, again.view!!.chosen)
+        again.close()
+        again.open(two)
+        assertEquals(0, again.view!!.chosen)
+    }
+
+    @Test
     fun checkLines_tellPassBlockUnreadableAndNotChecked() {
         val zone = ZoneId.of("UTC")
         val sensor = RoutineCheck.SensorRange(3, "Hall", "Temp", null, 20.0)

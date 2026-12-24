@@ -79,6 +79,7 @@ sealed class EditorNotice {
 
     /** Nothing was saved, because a device is still being read. */
     object StillReading : EditorNotice()
+    object ServerWaitsForDevice : EditorNotice()
     object SourceUsed : EditorNotice()
     object StoreUnreadable : EditorNotice()
     object StoreNewer : EditorNotice()
@@ -427,6 +428,11 @@ class RoutineEditorController(
     /** The servers to choose from; null, with the reason shown, when the server cannot be changed. */
     fun chooseServer(): List<EditorServer>? {
         val d = draft ?: return null
+        // the pick is kept without its server and is read again on the draft's
+        if (pick != null) {
+            tell(EditorNotice.ServerWaitsForDevice)
+            return null
+        }
         if (d.actions.isNotEmpty()) {
             tell(EditorNotice.ServerLocked)
             return null
@@ -449,6 +455,7 @@ class RoutineEditorController(
 
     /** [index] is into what [chooseServer] offered; the configured servers may have changed since. */
     fun setServer(index: Int) {
+        if (pick != null) return tell(EditorNotice.ServerWaitsForDevice)
         val offered = state[OFFERED] ?: return
         val chosen = JsonParser.parseString(offered).asJsonArray.map { it.asJsonObject }.getOrNull(index) ?: return
         val id = chosen.get("id")?.takeUnless { it.isJsonNull }?.asString
