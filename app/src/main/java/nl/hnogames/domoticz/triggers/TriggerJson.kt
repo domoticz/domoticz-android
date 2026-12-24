@@ -99,7 +99,7 @@ object TriggerJson {
         return if (v.isJsonNull) null else v.toString()
     }
 
-    private fun knownFields(cls: Class<*>): Set<String> {
+    internal fun knownFields(cls: Class<*>): Set<String> {
         val names = HashSet<String>()
         var c: Class<*>? = cls
         while (c != null && c != Any::class.java) {

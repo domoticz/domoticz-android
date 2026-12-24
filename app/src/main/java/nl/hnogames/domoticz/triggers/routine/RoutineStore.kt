@@ -491,7 +491,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             .associate { it.routine.id to it.routine }
 
         /** Whether both start, check and do the same on the same server. */
-        private fun sameRun(a: Routine?, b: Routine?): Boolean {
+        internal fun sameRun(a: Routine?, b: Routine?): Boolean {
             if (a == null || b == null) return false
             val one = RoutineJson.toJson(a)
             val other = RoutineJson.toJson(b)
