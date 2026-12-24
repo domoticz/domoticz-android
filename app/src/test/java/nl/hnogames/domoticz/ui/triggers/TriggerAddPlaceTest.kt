@@ -3,21 +3,16 @@ package nl.hnogames.domoticz.ui.triggers
 import nl.hnogames.domoticz.triggers.TriggerKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.google.android.gms.maps.model.LatLng
 
 class TriggerAddPlaceTest {
     private val p = TriggerAddPlace
 
-    private fun row(lat: Double, lng: Double, radius: Int) =
-        TriggerRow(TriggerDraft(TriggerKey("1", 0), latLng = LatLng(lat, lng), radius = radius), TriggerServerState.Active)
-
-    private fun state(address: String? = null, device: String = "") = AddTriggerFlow.capturePlace(
+    private fun state(address: String? = null) = AddTriggerFlow.capturePlace(
         AddTriggerFlow.chooseKind(AddTriggerFlow.start(), TriggerKind.GEOFENCE), 52.3702, 4.8952, address,
-    ).copy(deviceName = device)
+    )
 
     @Test fun coordinateEdges() {
         assertTrue(p.validCoordinates(90.0, 180.0))
@@ -97,42 +92,14 @@ class TriggerAddPlaceTest {
         assertTrue(plain.west < 5.0 && 5.0 < plain.east && plain.south < 52.0 && 52.0 < plain.north)
     }
 
-    @Test fun existingNeedsTheSameSpotAndRadius() {
-        val rows = listOf(row(52.0, 5.0, 400))
-        // about 5.5 m north
-        assertNotNull(p.existing(rows, 52.00005, 5.0, 400))
-        // about 55 m north
-        assertNull(p.existing(rows, 52.0005, 5.0, 400))
-        assertNull(p.existing(rows, 52.00005, 5.0, 500))
-        assertNull(p.existing(emptyList(), 52.0, 5.0, 400))
-        assertNull(p.existing(rows, Double.NaN, 5.0, 400))
-    }
-
-    @Test fun entryWithoutADeviceIsDisabledWithNoPassword() {
+    @Test fun entryCarriesThePlaceNameAndRadius() {
         val s = AddTriggerFlow.setRadius(AddTriggerFlow.rename(state("Dam 1"), " Home "), 750)
-        val e = p.entry(s, 7, "srv", "Server", "ignored", turnOn = true)
+        val e = p.entry(s, 7)
         assertEquals(7, e.id)
         assertEquals("Home", e.name)
         assertEquals(52.3702, e.location.latitude, 0.0)
         assertEquals(750, e.radius)
-        assertFalse(e.enabled)
-        assertEquals("", e.switchPassword)
-        assertEquals(0, e.switchIdx)
-        assertNull(e.switchName)
         assertNull(e.address)
-        assertEquals("srv", e.serverId)
-        assertEquals("Server", e.serverName)
-    }
-
-    @Test fun entryWithADeviceIsEnabledOnlyWhenAsked() {
-        val s = AddTriggerFlow.linkDevice(state(), 5, "Lamp", true, "L1")
-        val on = p.entry(s, 2, null, null, "pw", turnOn = true)
-        assertTrue(on.enabled)
-        assertEquals("pw", on.switchPassword)
-        assertEquals(5, on.switchIdx)
-        assertTrue(on.isSceneOrGroup)
-        assertFalse(p.entry(s, 2, null, null, null, turnOn = false).enabled)
-        assertEquals("", p.entry(s, 2, null, null, null, turnOn = true).switchPassword)
     }
 
     @Test fun nextIdIsAboveTheHighest() {
@@ -143,7 +110,6 @@ class TriggerAddPlaceTest {
     @Test fun suggestionUsesAddressOrCoordinates() {
         assertEquals("Dam 1", p.suggestion(state("Dam 1"), emptyList()))
         assertEquals("Place 52.370, 4.895", p.suggestion(state(null), emptyList()))
-        assertEquals("Dam 1 · Lamp", p.suggestion(state("Dam 1", "Lamp"), emptyList()))
         assertEquals("", p.suggestion(AddTriggerFlow.start(), emptyList()))
         assertEquals("Dam 1 2", p.suggestion(state("Dam 1"), listOf("dam 1")))
         val long = p.suggestion(state("A".repeat(100)), emptyList())

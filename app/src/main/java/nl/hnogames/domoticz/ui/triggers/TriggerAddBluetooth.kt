@@ -52,33 +52,18 @@ object TriggerAddBluetooth {
     /** The text of one row of the list: name and address, or the address alone. */
     fun label(d: Device): String = if (d.name == null) d.address else d.name + " · " + d.address
 
-    /**
-     * The stored row that already has this device: the one bound to its address, or an old entry that has its name (the
-     * rule the runtime uses). Null when none.
-     */
-    fun existing(rows: List<TriggerRow>, device: Device): TriggerRow? =
-        rows.lastOrNull { BluetoothMatch.matches(it.draft.key.id, it.draft.name, device.address, device.name) }
-
     /** The name offered on the last step: the device name (or its address) and the linked device. Empty when neither is known. */
     fun suggestion(s: AddTriggerState): String =
-        TriggerNameSuggestion.suggest(TriggerKind.BLUETOOTH, s.capturedLabel, s.captured, s.deviceName)
+        TriggerNameSuggestion.suggest(TriggerKind.BLUETOOTH, s.capturedLabel, s.captured)
 
     /**
      * The entry for [s]: the address is the id, [AddTriggerState.name] the name. It is enabled only when [turnOn] is set and a
      * device is linked. [password] is the device password from the link chain (null or blank: none).
      */
-    fun entry(s: AddTriggerState, serverId: String?, serverName: String?, password: String?, turnOn: Boolean): BluetoothInfo =
+    fun entry(s: AddTriggerState): BluetoothInfo =
         BluetoothInfo().apply {
             id = s.captured
             name = s.name.trim()
-            switchIdx = if (s.hasDevice) s.deviceIdx else 0
-            switchName = if (s.hasDevice) s.deviceName else null
-            value = if (s.hasDevice) s.value else null
-            isSceneOrGroup = s.hasDevice && s.isSceneOrGroup
-            switchPassword = if (s.hasDevice) password.orEmpty() else ""
-            isEnabled = turnOn && s.enabledOnSave
-            this.serverId = serverId
-            this.serverName = serverName
         }
 }
 

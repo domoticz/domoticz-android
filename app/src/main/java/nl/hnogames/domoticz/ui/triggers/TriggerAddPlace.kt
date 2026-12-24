@@ -6,12 +6,9 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerMigration
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * The pure parts of adding a place (geofence) trigger: the check of coordinates, the place picker result, the radius slider,
@@ -28,7 +25,6 @@ object TriggerAddPlace {
     data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double)
 
     const val SLIDER_MAX = 1000
-    private const val SAME_SPOT_METRES = 10.0
     private const val MAP_LAT_LIMIT = 85.0
     private const val METRES_PER_DEGREE = 111_320.0
     private const val EARTH_RADIUS = 6_371_000.0
@@ -76,25 +72,6 @@ object TriggerAddPlace {
     private fun wrap(lng: Double): Double = ((lng + 180.0) % 360.0 + 360.0) % 360.0 - 180.0
 
     /**
-     * The stored row with the same centre (within 10 m) and the same radius, or null. Only a helper: the caller decides whether
-     * a duplicate is blocked or only warned about.
-     */
-    fun existing(rows: List<TriggerRow>, lat: Double, lng: Double, radius: Int): TriggerRow? {
-        if (!validCoordinates(lat, lng)) return null
-        return rows.lastOrNull { row ->
-            val p = row.draft.latLng
-            p != null && row.draft.radius == radius && metresBetween(p.latitude, p.longitude, lat, lng) <= SAME_SPOT_METRES
-        }
-    }
-
-    private fun metresBetween(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLng = Math.toRadians(lng2 - lng1)
-        val a = sin(dLat / 2) * sin(dLat / 2) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLng / 2) * sin(dLng / 2)
-        return 2 * EARTH_RADIUS * asin(min(1.0, sqrt(a)))
-    }
-
-    /**
      * The name offered on the last step: the address (made safe to show and cut to [TriggerNameSuggestion.MAX_PART]) or, without one,
      * [fallbackName] ("Place", from the string resources) and the short coordinates, joined with the linked device, and made different from [taken]. Empty when no place is set.
      */
@@ -104,7 +81,7 @@ object TriggerAddPlace {
         if (lat == null || lng == null) return ""
         val where = TriggerDisplayText.of(s.capturedLabel, TriggerNameSuggestion.MAX_PART)
             .ifEmpty { String.format(Locale.ROOT, "%s %.3f, %.3f", fallbackName, lat, lng) }
-        return uniqueName(TriggerNameSuggestion.suggest(TriggerKind.GEOFENCE, where, null, s.deviceName), taken)
+        return uniqueName(TriggerNameSuggestion.suggest(TriggerKind.GEOFENCE, where, null), taken)
     }
 
     /** [base], or [base] with " 2", " 3", ... when another place has it already. Blank stays blank. */
@@ -125,20 +102,11 @@ object TriggerAddPlace {
      * The entry for [s]. It is enabled only when [turnOn] is set and a device is linked. [password] is the device password from the
      * link chain (null or blank: none). The address is never set. [s] must hold a valid place (see [AddTriggerFlow.canAdvance]).
      */
-    fun entry(s: AddTriggerState, id: Int, serverId: String?, serverName: String?, password: String?, turnOn: Boolean): LocationInfo {
+    fun entry(s: AddTriggerState, id: Int): LocationInfo {
         val lat = requireNotNull(s.latitude) { "no place" }
         val lng = requireNotNull(s.longitude) { "no place" }
         require(validCoordinates(lat, lng)) { "bad place" }
-        return LocationInfo(id, s.name.trim(), LatLng(lat, lng), s.radius.coerceIn(TriggerRadius.MIN, TriggerRadius.MAX)).apply {
-            switchIdx = if (s.hasDevice) s.deviceIdx else 0
-            switchName = if (s.hasDevice) s.deviceName else null
-            value = if (s.hasDevice) s.value else null
-            isSceneOrGroup = s.hasDevice && s.isSceneOrGroup
-            switchPassword = if (s.hasDevice) password.orEmpty() else ""
-            enabled = turnOn && s.enabledOnSave
-            this.serverId = serverId
-            this.serverName = serverName
-        }
+        return LocationInfo(id, s.name.trim(), LatLng(lat, lng), s.radius.coerceIn(TriggerRadius.MIN, TriggerRadius.MAX))
     }
 
     /** The place capture step may only use the location of the phone (a fix) while it is in front (resumed). */

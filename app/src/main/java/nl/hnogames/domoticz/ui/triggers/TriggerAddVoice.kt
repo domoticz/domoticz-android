@@ -17,13 +17,6 @@ object TriggerAddVoice {
     /** The normalized [raw] phrase, or null when nothing is left of it. */
     fun phrase(raw: String?, normalize: (String?) -> String): String? = normalize(raw).takeIf { it.isNotEmpty() }
 
-    /** The stored row whose id or name says [phrase]. */
-    fun existing(rows: List<TriggerRow>, phrase: String?, normalize: (String?) -> String): TriggerRow? {
-        val p = normalize(phrase)
-        if (p.isEmpty()) return null
-        return rows.firstOrNull { normalize(it.draft.key.id) == p || normalize(it.draft.name) == p }
-    }
-
     /** The name offered on the last step: the whole phrase, without a cut or a device (the name is a phrase to say). */
     fun suggestion(s: AddTriggerState): String = s.captured.orEmpty()
 
@@ -41,17 +34,9 @@ object TriggerAddVoice {
      * The entry for [s]: the id is the phrase, the name as typed (trimmed). It is enabled only when [turnOn] is set and a device
      * is linked. [password] is the device password from the link chain (null or blank: none); only kept with a device.
      */
-    fun entry(s: AddTriggerState, serverId: String?, serverName: String?, password: String?, turnOn: Boolean): SpeechInfo =
+    fun entry(s: AddTriggerState): SpeechInfo =
         SpeechInfo().apply {
             id = s.captured
             name = s.name.trim()
-            switchIdx = if (s.hasDevice) s.deviceIdx else 0
-            switchName = if (s.hasDevice) s.deviceName else null
-            value = if (s.hasDevice) s.value else null
-            isSceneOrGroup = s.hasDevice && s.isSceneOrGroup
-            switchPassword = if (s.hasDevice) password.orEmpty() else ""
-            isEnabled = turnOn && s.enabledOnSave
-            this.serverId = serverId
-            this.serverName = serverName
         }
 }

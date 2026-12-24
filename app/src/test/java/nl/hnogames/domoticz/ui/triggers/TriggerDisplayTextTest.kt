@@ -90,14 +90,14 @@ class TriggerDisplayTextTest {
     }
 
     @Test fun nameSuggestionUsesTheSafeTextForWifiAndBluetooth() {
-        fun w(ssid: String) = TriggerNameSuggestion.suggest(TriggerKind.WIFI, ssid, null, null)
+        fun w(ssid: String) = TriggerNameSuggestion.suggest(TriggerKind.WIFI, ssid, null)
         assertEquals("Home", w("Home"))
         assertNotEquals(w("Home"), w("Home\u200E"))
         assertEquals("Home⟨U+202E⟩", w("Home\u202E"))
-        assertEquals("Home⟨U+200E⟩ · Lamp", TriggerNameSuggestion.suggest(TriggerKind.WIFI, "Home\u200E", null, "Lamp"))
+        assertEquals("Home⟨U+200E⟩", TriggerNameSuggestion.suggest(TriggerKind.WIFI, "Home\u200E", null))
         assertNotEquals(
-            TriggerNameSuggestion.suggest(TriggerKind.BLUETOOTH, "Car", "AA:BB:CC:DD:EE:FF", null),
-            TriggerNameSuggestion.suggest(TriggerKind.BLUETOOTH, "Car\u200E", "AA:BB:CC:DD:EE:FF", null),
+            TriggerNameSuggestion.suggest(TriggerKind.BLUETOOTH, "Car", "AA:BB:CC:DD:EE:FF"),
+            TriggerNameSuggestion.suggest(TriggerKind.BLUETOOTH, "Car\u200E", "AA:BB:CC:DD:EE:FF"),
         )
         assertEquals(24, w("z".repeat(60)).length)
     }

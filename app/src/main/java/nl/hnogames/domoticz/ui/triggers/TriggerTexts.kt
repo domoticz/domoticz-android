@@ -69,23 +69,4 @@ object TriggerTexts {
         TriggerRowUi.Age.HOURS -> c.resources.getQuantityString(R.plurals.trigger_age_hours, amount, amount)
         TriggerRowUi.Age.DAYS -> c.resources.getQuantityString(R.plurals.trigger_age_days, amount, amount)
     }
-
-    /** The sentence of "What happens" for a device named [device]. */
-    fun summary(c: Context, s: TriggerActionSummary, device: String): String = when (s) {
-        is TriggerActionSummary.Toggle -> c.getString(R.string.trigger_summary_toggle, device)
-        is TriggerActionSummary.SetLevel -> c.getString(R.string.trigger_summary_set_level, device, s.level)
-        is TriggerActionSummary.Push -> c.getString(if (s.on) R.string.trigger_summary_push_on else R.string.trigger_summary_push_off, device)
-        TriggerActionSummary.Activate -> c.getString(R.string.trigger_summary_activate, device)
-        is TriggerActionSummary.Directional ->
-            c.getString(R.string.trigger_summary_directional, step(c, s.arrive, device), step(c, s.leave, device))
-    }
-
-    private fun step(c: Context, s: TriggerActionSummary.Step, device: String): String = when (s.op) {
-        TriggerActionSummary.Op.ON -> c.getString(R.string.trigger_step_on, device)
-        TriggerActionSummary.Op.OFF -> c.getString(R.string.trigger_step_off, device)
-        TriggerActionSummary.Op.SET_LEVEL -> c.getString(R.string.trigger_step_set_level, device, s.level.orEmpty())
-        TriggerActionSummary.Op.CLEAR_LEVEL -> c.getString(R.string.trigger_step_clear_level, device)
-        TriggerActionSummary.Op.GROUP_OFF -> c.getString(R.string.trigger_step_group_off, device)
-        TriggerActionSummary.Op.NOTHING -> c.getString(R.string.trigger_step_nothing)
-    }
 }

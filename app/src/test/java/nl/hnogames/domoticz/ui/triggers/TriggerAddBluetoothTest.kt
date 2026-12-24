@@ -2,7 +2,6 @@ package nl.hnogames.domoticz.ui.triggers
 
 import nl.hnogames.domoticz.triggers.TriggerKind
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -11,12 +10,10 @@ import org.junit.Test
 class TriggerAddBluetoothTest {
     private val car = "AA:BB:CC:DD:EE:FF"
     private val s = AddTriggerState(
-        kind = TriggerKind.BLUETOOTH, captured = car, capturedLabel = "Car kit", deviceIdx = 7, deviceName = "Lamp", value = "Level 2", name = " Drive ",
+        kind = TriggerKind.BLUETOOTH, captured = car, capturedLabel = "Car kit", name = " Drive ",
     )
 
     private fun raw(name: String?, address: String?) = TriggerAddBluetooth.Raw(name, address)
-
-    private fun row(id: String, name: String = "") = TriggerRow(TriggerDraft(TriggerKey(id, 0), name = name), TriggerServerState.Active)
 
     @Test fun readinessIsCheckedInOrder() {
         assertEquals(TriggerAddBluetooth.Readiness.NO_HARDWARE, TriggerAddBluetooth.readiness(false, true, true))
@@ -68,50 +65,15 @@ class TriggerAddBluetoothTest {
         assertEquals(car, TriggerAddBluetooth.label(TriggerAddBluetooth.Device(car, null)))
     }
 
-    @Test fun existingFindsTheRowByAddress() {
-        val rows = listOf(row("11:11:11:11:11:11", "Other"), row(car, "Drive"))
-        assertEquals(car, TriggerAddBluetooth.existing(rows, TriggerAddBluetooth.Device(car, "Car kit"))?.draft?.key?.id)
-        assertEquals(car, TriggerAddBluetooth.existing(rows, TriggerAddBluetooth.Device(car.lowercase(), null))?.draft?.key?.id)
-        assertNull(TriggerAddBluetooth.existing(rows, TriggerAddBluetooth.Device("22:22:22:22:22:22", "Other")))
-    }
-
-    @Test fun existingDoesNotMatchANameWhenAnAddressIsStored() {
-        // the trigger is called like another device, but is bound to the car
-        val rows = listOf(row(car, "Speaker"))
-        assertNull(TriggerAddBluetooth.existing(rows, TriggerAddBluetooth.Device("22:22:22:22:22:22", "Speaker")))
-    }
-
-    @Test fun existingFindsAnOldEntryByName() {
-        val rows = listOf(row("Car kit", "Car kit"))
-        assertEquals("Car kit", TriggerAddBluetooth.existing(rows, TriggerAddBluetooth.Device(car, "Car kit"))?.draft?.key?.id)
-        assertNull(TriggerAddBluetooth.existing(rows, TriggerAddBluetooth.Device(car, "Speaker")))
-    }
-
     @Test fun suggestionUsesDeviceNameThenAddress() {
-        assertEquals("Car kit · Lamp", TriggerAddBluetooth.suggestion(s))
-        assertEquals(car + " · Lamp", TriggerAddBluetooth.suggestion(s.copy(capturedLabel = null)))
-        assertEquals("Car kit", TriggerAddBluetooth.suggestion(s.copy(deviceIdx = 0, deviceName = "")))
+        assertEquals("Car kit", TriggerAddBluetooth.suggestion(s))
+        assertEquals(car, TriggerAddBluetooth.suggestion(s.copy(capturedLabel = null)))
     }
 
     @Test fun entryStoresAddressAndName() {
-        val e = TriggerAddBluetooth.entry(s, "srv", "Home server", "pw", turnOn = true)
+        val e = TriggerAddBluetooth.entry(s)
         assertEquals(car, e.id)
         assertEquals("Drive", e.name)
-        assertEquals(7, e.switchIdx)
-        assertEquals("Lamp", e.switchName)
-        assertEquals("Level 2", e.value)
-        assertEquals("pw", e.switchPassword)
-        assertEquals("srv", e.serverId)
-        assertTrue(e.isEnabled)
-    }
-
-    @Test fun entryWithoutDeviceIsNeverEnabledAndHasNoLeftovers() {
-        val e = TriggerAddBluetooth.entry(s.copy(deviceIdx = 0, deviceSkipped = true), null, null, "pw", turnOn = true)
-        assertFalse(e.isEnabled)
-        assertEquals(0, e.switchIdx)
-        assertNull(e.switchName)
-        assertNull(e.value)
-        assertEquals("", e.switchPassword)
     }
 
     @Test fun shownNameIsMadeSafeForBluetoothAndWifiOnly() {
@@ -125,6 +87,6 @@ class TriggerAddBluetoothTest {
         val atCapture = f.next(f.chooseKind(f.start(), TriggerKind.BLUETOOTH))
         assertEquals(AddStep.CAPTURE, atCapture.step)
         assertEquals(AddStep.CAPTURE, f.next(atCapture).step)
-        assertEquals(AddStep.ACTION, f.next(f.capture(atCapture, car, "Car kit")).step)
+        assertEquals(AddStep.NAME_REVIEW, f.next(f.capture(atCapture, car, "Car kit")).step)
     }
 }

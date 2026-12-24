@@ -138,10 +138,6 @@ object TriggerAddBeacon {
     /** The text of one beacon in a list: UUID (made safe to show) and major/minor. */
     fun label(uuid: String?, major: Int, minor: Int): String = TriggerDetail.beacon(TriggerDisplayText.of(uuid), major, minor)
 
-    /** The stored row that already has this beacon (same UUID, major and minor), or null. */
-    fun existing(rows: List<TriggerRow>, uuid: String?, major: Int, minor: Int): TriggerRow? =
-        rows.lastOrNull { sameUuid(it.draft.key.id, uuid) && it.draft.detail == label(it.draft.key.id, major, minor) }
-
     /**
      * The name offered on the last step: the start of the UUID, major/minor and the linked device, made different from [taken]
      * (the region of a beacon is its name, see [TriggerValidation.isDuplicateBeaconName]). Empty when no beacon is captured.
@@ -150,7 +146,7 @@ object TriggerAddBeacon {
         val id = s.captured?.trim().orEmpty()
         if (id.isEmpty()) return ""
         val head = TriggerDisplayText.of(id.substringBefore('-'), TriggerNameSuggestion.MAX_PART)
-        return uniqueName(TriggerNameSuggestion.suggest(TriggerKind.BEACON, "$head ${s.major}/${s.minor}", null, s.deviceName), taken)
+        return uniqueName(TriggerNameSuggestion.suggest(TriggerKind.BEACON, "$head ${s.major}/${s.minor}", null), taken)
     }
 
     /** [base], or [base] with " 2", " 3", ... when another beacon has it already. Blank stays blank. */
@@ -165,20 +161,12 @@ object TriggerAddBeacon {
      * The entry for [s]: the UUID is the id. It is enabled only when [turnOn] is set and a device is linked. [password] is the
      * device password from the link chain (null or blank: none).
      */
-    fun entry(s: AddTriggerState, serverId: String?, serverName: String?, password: String?, turnOn: Boolean): BeaconInfo =
+    fun entry(s: AddTriggerState): BeaconInfo =
         BeaconInfo().apply {
             id = s.captured
             major = s.major
             minor = s.minor
             name = s.name.trim()
-            switchIdx = if (s.hasDevice) s.deviceIdx else 0
-            switchName = if (s.hasDevice) s.deviceName else null
-            value = if (s.hasDevice) s.value else null
-            isSceneOrGroup = s.hasDevice && s.isSceneOrGroup
-            switchPassword = if (s.hasDevice) password.orEmpty() else ""
-            isEnabled = turnOn && s.enabledOnSave
-            this.serverId = serverId
-            this.serverName = serverName
         }
 }
 

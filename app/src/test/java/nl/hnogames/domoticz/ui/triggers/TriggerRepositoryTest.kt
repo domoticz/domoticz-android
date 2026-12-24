@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.android.gms.maps.model.LatLng
+import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.containers.BeaconInfo
 import nl.hnogames.domoticz.containers.LocationInfo
 import nl.hnogames.domoticz.containers.NFCInfo
@@ -179,8 +180,7 @@ class TriggerRepositoryTest {
             """{"id":"Lights  ON","name":"Mixed Case","switchIdx":4,"enabled":true,"futureField":"keep-a"}""",
             """{"id":"good night","name":"Night","switchIdx":5,"futureField":{"x":1}}""",
         )
-        val s = AddTriggerState(captured = "all off", name = "All off", deviceIdx = 9, deviceName = "Lamp")
-        repo.add(TriggerKind.SPEECH, TriggerAddVoice.entry(s, "sid", "Home", null, true))
+        repo.add(TriggerKind.SPEECH, SpeechInfo().apply { id = "all off"; name = "All off"; switchIdx = 9; isEnabled = true })
         val list = stored(TriggerKind.SPEECH)
         assertEquals(3, list.size())
         // the old ones are untouched: not re-normalized, unknown fields kept

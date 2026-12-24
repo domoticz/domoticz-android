@@ -31,23 +31,15 @@ object TriggerAddNfc {
 
     /** The name offered on the last step: the tag id and the device. Empty when neither is known. */
     fun suggestion(s: AddTriggerState): String =
-        TriggerNameSuggestion.suggest(TriggerKind.NFC, s.captured, null, s.deviceName)
+        TriggerNameSuggestion.suggest(TriggerKind.NFC, s.captured, null)
 
     /**
      * The entry for [s], enabled only when [turnOn] is set and a device is linked. [password] is the device password from the
      * link chain (null or blank: none).
      */
-    fun entry(s: AddTriggerState, serverId: String?, serverName: String?, password: String?, turnOn: Boolean): NFCInfo =
+    fun entry(s: AddTriggerState): NFCInfo =
         NFCInfo().apply {
             id = s.captured
             name = s.name.trim()
-            switchIdx = if (s.hasDevice) s.deviceIdx else 0
-            switchName = if (s.hasDevice) s.deviceName else null
-            value = if (s.hasDevice) s.value else null
-            isSceneOrGroup = s.hasDevice && s.isSceneOrGroup
-            switchPassword = if (s.hasDevice) password.orEmpty() else ""
-            isEnabled = turnOn && s.enabledOnSave
-            this.serverId = serverId
-            this.serverName = serverName
         }
 }

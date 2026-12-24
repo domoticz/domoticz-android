@@ -62,32 +62,21 @@ object TriggerAddWifi {
      */
     fun showLocationServicesHint(o: Options, locationServicesOn: Boolean): Boolean = !o.wifiOff && !o.needsLocation && !locationServicesOn
 
-    /** The stored row that already has the network [ssid] (cleaned first), if any. */
-    fun existing(rows: List<TriggerRow>, ssid: String?): TriggerRow? = TriggerAddQr.existing(rows, normalize(ssid))
-
     /** The settings screen to open when Wi-Fi is off: the panel from Android 10, the full settings before. */
     fun settingsAction(sdkInt: Int): String =
         if (sdkInt >= 29) "android.settings.panel.action.WIFI" else "android.settings.WIFI_SETTINGS"
 
     /** The name offered on the last step: the SSID (made safe to show, see [TriggerNameSuggestion]) and the device. Empty when neither is known. */
-    fun suggestion(s: AddTriggerState): String = TriggerNameSuggestion.suggest(TriggerKind.WIFI, s.captured, null, s.deviceName)
+    fun suggestion(s: AddTriggerState): String = TriggerNameSuggestion.suggest(TriggerKind.WIFI, s.captured, null)
 
     /**
      * The entry for [s], enabled only when [turnOn] is set and a device is linked. [password] is the device password from the
      * link chain (null or blank: none).
      */
-    fun entry(s: AddTriggerState, serverId: String?, serverName: String?, password: String?, turnOn: Boolean): WifiInfo =
+    fun entry(s: AddTriggerState): WifiInfo =
         WifiInfo().apply {
             ssid = s.captured
             name = s.name.trim()
-            switchIdx = if (s.hasDevice) s.deviceIdx else 0
-            switchName = if (s.hasDevice) s.deviceName else null
-            value = if (s.hasDevice) s.value else null
-            isSceneOrGroup = s.hasDevice && s.isSceneOrGroup
-            switchPassword = if (s.hasDevice) password.orEmpty() else ""
-            isEnabled = turnOn && s.enabledOnSave
-            this.serverId = serverId
-            this.serverName = serverName
         }
 }
 

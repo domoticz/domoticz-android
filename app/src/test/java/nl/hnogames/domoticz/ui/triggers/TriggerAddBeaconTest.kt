@@ -4,7 +4,6 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,9 +21,6 @@ class TriggerAddBeaconTest {
 
     private fun altbeacon(major: Int, minor: Int) =
         bytes(0xBE, 0xAC, *uuidBytes(), major shr 8, major and 0xFF, minor shr 8, minor and 0xFF, 0xC5, 0x01)
-
-    private fun row(id: String?, name: String = "", major: Int = 0, minor: Int = 0) =
-        TriggerRow(TriggerDraft(TriggerKey(id, 0), name = name, detail = TriggerAddBeacon.label(id, major, minor)), TriggerServerState.Active)
 
     // ---- reading an advertisement -------------------------------------------------------------------------------
 
@@ -112,32 +108,10 @@ class TriggerAddBeaconTest {
 
     // ---- already added ------------------------------------------------------------------------------------------
 
-    @Test fun aBeaconIsTheUuidWithMajorAndMinor() {
-        val rows = listOf(row(uuid, "Door", 1, 2), row(uuid, "Gate", 1, 3))
-        assertSame(rows[0], TriggerAddBeacon.existing(rows, uuid, 1, 2))
-        assertSame(rows[1], TriggerAddBeacon.existing(rows, uuid, 1, 3))
-        assertNull(TriggerAddBeacon.existing(rows, uuid, 2, 2))
-        assertNull(TriggerAddBeacon.existing(rows, uuid, 1, 4))
-        assertNull(TriggerAddBeacon.existing(rows, "other", 1, 2))
-        assertNull(TriggerAddBeacon.existing(emptyList(), uuid, 1, 2))
-        assertNull(TriggerAddBeacon.existing(listOf(row(null, "x", 1, 2)), uuid, 1, 2))
-    }
-
     @Test fun theUuidIsComparedIgnoringCaseAndDashes() {
-        val rows = listOf(row(uuid.uppercase(), "Door", 1, 2))
-        assertSame(rows[0], TriggerAddBeacon.existing(rows, uuid, 1, 2))
-        assertSame(rows[0], TriggerAddBeacon.existing(rows, uuid.replace("-", ""), 1, 2))
+        assertTrue(TriggerAddBeacon.sameUuid(uuid.replace("-", ""), uuid.uppercase()))
         assertTrue(TriggerAddBeacon.sameUuid(" $uuid ", uuid.uppercase()))
         assertFalse(TriggerAddBeacon.sameUuid(null, uuid))
-    }
-
-    @Test fun aStoredEntryIsFoundThroughItsDetailLine() {
-        // the hub row of a stored beacon carries the detail the check compares with
-        val dto = nl.hnogames.domoticz.containers.BeaconInfo().apply { id = uuid; major = 7; minor = 9; name = "Door" }
-        val draft = TriggerAccess.beacon.toDraft(dto)
-        assertEquals("$uuid · 7/9", draft.detail)
-        assertSame(null, TriggerAddBeacon.existing(listOf(TriggerRow(draft, TriggerServerState.Active)), uuid, 7, 8))
-        assertEquals(draft, TriggerAddBeacon.existing(listOf(TriggerRow(draft, TriggerServerState.Active)), uuid, 7, 9)!!.draft)
     }
 
     // ---- shown text ---------------------------------------------------------------------------------------------
@@ -150,53 +124,34 @@ class TriggerAddBeaconTest {
 
     // ---- name ---------------------------------------------------------------------------------------------------
 
-    private val captured = AddTriggerState(kind = TriggerKind.BEACON, captured = uuid, major = 12, minor = 34, deviceName = "Lamp")
+    private val captured = AddTriggerState(kind = TriggerKind.BEACON, captured = uuid, major = 12, minor = 34)
 
-    @Test fun theSuggestionIsTheStartOfTheUuidWithMajorAndMinorAndTheDevice() {
-        assertEquals("c5eac9cc 12/34 · Lamp", TriggerAddBeacon.suggestion(captured, emptyList()))
-        assertEquals("c5eac9cc 12/34", TriggerAddBeacon.suggestion(captured.copy(deviceName = ""), emptyList()))
+    @Test fun theSuggestionIsTheStartOfTheUuidWithMajorAndMinor() {
+        assertEquals("c5eac9cc 12/34", TriggerAddBeacon.suggestion(captured, emptyList()))
         assertEquals("", TriggerAddBeacon.suggestion(captured.copy(captured = null), emptyList()))
         assertEquals("", TriggerAddBeacon.suggestion(captured.copy(captured = "  "), emptyList()))
     }
 
     @Test fun theSuggestionNeverTakesTheNameOfAnotherBeacon() {
-        val taken = listOf<String?>("c5eac9cc 12/34 · Lamp", null, " c5eac9cc 12/34 · Lamp 2 ")
-        assertEquals("c5eac9cc 12/34 · Lamp 3", TriggerAddBeacon.suggestion(captured, taken))
+        val taken = listOf<String?>("c5eac9cc 12/34", null, " c5eac9cc 12/34 2 ")
+        assertEquals("c5eac9cc 12/34 3", TriggerAddBeacon.suggestion(captured, taken))
         assertEquals("Door 2", TriggerAddBeacon.uniqueName("Door", listOf("Door")))
         assertEquals("Door", TriggerAddBeacon.uniqueName("Door", listOf("Gate")))
         assertEquals("", TriggerAddBeacon.uniqueName("", listOf("")))
     }
 
     @Test fun theSuggestionShowsHiddenCharactersOfATypedUuid() {
-        assertEquals("⟨U+200E⟩ab 0/0", TriggerAddBeacon.suggestion(captured.copy(captured = "\u200Eab", major = 0, minor = 0, deviceName = ""), emptyList()))
+        assertEquals("⟨U+200E⟩ab 0/0", TriggerAddBeacon.suggestion(captured.copy(captured = "\u200Eab", major = 0, minor = 0), emptyList()))
     }
 
     // ---- the entry ----------------------------------------------------------------------------------------------
 
     @Test fun theEntryKeepsTheRawUuidAndTheNumbers() {
-        val s = captured.copy(deviceIdx = 7, deviceName = "Lamp", value = "Level 2", name = " Door ")
-        val e = TriggerAddBeacon.entry(s, "srv", "Home", "pw", true)
+        val e = TriggerAddBeacon.entry(captured.copy(name = " Door "))
         assertEquals(uuid, e.id)
         assertEquals(12, e.major)
         assertEquals(34, e.minor)
         assertEquals("Door", e.name)
-        assertEquals(7, e.switchIdx)
-        assertEquals("Lamp", e.switchName)
-        assertEquals("Level 2", e.value)
-        assertEquals("pw", e.switchPassword)
-        assertTrue(e.isEnabled)
-        assertEquals("srv", e.serverId)
-        assertEquals("Home", e.serverName)
-    }
-
-    @Test fun anEntryWithoutADeviceIsSavedDisabledAndWithoutAPassword() {
-        val e = TriggerAddBeacon.entry(captured.copy(name = "Door"), null, null, "pw", true)
-        assertFalse(e.isEnabled)
-        assertEquals(0, e.switchIdx)
-        assertNull(e.switchName)
-        assertNull(e.value)
-        assertEquals("", e.switchPassword)
-        assertFalse(TriggerAddBeacon.entry(captured.copy(name = "Door", deviceIdx = 3), null, null, null, false).isEnabled)
     }
 
     // ---- the scan never outlives the step -----------------------------------------------------------------------
@@ -205,7 +160,7 @@ class TriggerAddBeaconTest {
         val onStep = AddTriggerState(step = AddStep.CAPTURE, kind = TriggerKind.BEACON)
         assertTrue(TriggerAddBeacon.scanMayRun(onStep, true))
         assertFalse(TriggerAddBeacon.scanMayRun(onStep, false))
-        assertFalse(TriggerAddBeacon.scanMayRun(onStep.copy(step = AddStep.ACTION), true))
+        assertFalse(TriggerAddBeacon.scanMayRun(onStep.copy(step = AddStep.NAME_REVIEW), true))
         assertFalse(TriggerAddBeacon.scanMayRun(onStep.copy(step = AddStep.SOURCE), true))
         assertFalse(TriggerAddBeacon.scanMayRun(onStep.copy(step = AddStep.NAME_REVIEW), true))
         assertFalse(TriggerAddBeacon.scanMayRun(onStep.copy(kind = TriggerKind.BLUETOOTH), true))

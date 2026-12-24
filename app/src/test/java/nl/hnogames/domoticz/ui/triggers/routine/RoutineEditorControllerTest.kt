@@ -116,27 +116,6 @@ class RoutineEditorControllerTest {
         return e
     }
 
-    @Test fun aMadeTriggerTakenOutBeforeSavingIsReportedAsLeftBehind() {
-        env.tags.add("tag-c")
-        val c = filled()
-        c.triggerAdded(TriggerKind.NFC, "tag-c")
-        c.removeSource(c.view()!!.sources.first { it.name == "tag-c" }.key)
-        c.save()
-        c.confirmClaim()
-        assertTrue(c.finished)
-        assertTrue(c.leftTrigger)
-    }
-
-    @Test fun aMadeTriggerThatStaysInTheRoutineIsNotReported() {
-        env.tags.add("tag-c")
-        val c = filled()
-        c.triggerAdded(TriggerKind.NFC, "tag-c")
-        c.save()
-        c.confirmClaim()
-        assertTrue(c.finished)
-        assertFalse(c.leftTrigger)
-    }
-
     @Test fun aNewRoutineNamesItsTriggersBeforeItIsSaved() {
         val c = filled()
         c.save()
@@ -839,45 +818,9 @@ class RoutineEditorControllerTest {
         assertEquals(EditorClosed.GONE, editor("nothing").closed)
     }
 
-    // ---- a trigger made from the editor --------------------------------------------------------------------------
+    // ---- the triggers of the routine ------------------------------------------------------------------------------
 
     private fun RoutineEditorController.sourceNames() = view()!!.sources.map { it.name }
-
-    @Test fun aNewTriggerBecomesOneSource() {
-        val c = editor()
-        c.sourceChoices()
-        env.tags.add("tag-c")
-        c.triggerAdded(TriggerKind.NFC, "tag-c")
-        c.triggerAdded(TriggerKind.NFC, "tag-c")
-        assertEquals(listOf("tag-c"), c.sourceNames())
-        assertEquals(RoutineDefaults.events(TriggerKind.NFC).map { it.event }, c.view()!!.sources.single().events)
-        assertTrue(c.madeTrigger)
-        assertTrue(editor().madeTrigger)
-        assertNull(c.notice)
-    }
-
-    @Test fun anExistingTriggerIsUsedOnceItsDeviceIsRead() {
-        env.answer = null
-        env.linked = 7 to false
-        val c = editor()
-        c.useTrigger(TriggerKind.NFC, "tag-a")
-        assertTrue(c.sourceNames().isEmpty())
-        c.save()
-        assertEquals(EditorNotice.StillReading, c.notice)
-        // the process dies and the screen reads again
-        val again = editor()
-        env.asked.last().second(DeviceRead.Found(DeviceFixtures.device(idx = 7, name = "Lamp"), null))
-        assertEquals(listOf("tag-a"), again.sourceNames())
-        assertFalse(again.madeTrigger)
-    }
-
-    @Test fun aTriggerThatCannotStartARoutineSaysWhy() {
-        editing()
-        val c = editor(null, MapState())
-        c.useTrigger(TriggerKind.NFC, "tag-a")
-        assertEquals(EditorNotice.SourceRefused(RoutineSourceRules.Refusal.USED), c.notice)
-        assertTrue(c.sourceNames().isEmpty())
-    }
 
     @Test fun aMissingTriggerIsReplacedInItsPlace() {
         val c = filled()
@@ -890,50 +833,6 @@ class RoutineEditorControllerTest {
         assertEquals(SourceNote.Missing, c.view()!!.sources.single().note)
         c.addSource(TriggerKind.NFC, "tag-b")
         assertEquals(listOf("tag-b"), c.sourceNames())
-    }
-
-    @Test fun aMissingTriggerIsReplacedByANewOne() {
-        val c = filled()
-        val key = c.view()!!.sources.single().key
-        env.tags.remove("tag-a")
-        c.refresh()
-        c.chooseSource(key)
-        env.tags.add("tag-c")
-        c.triggerAdded(TriggerKind.NFC, "tag-c")
-        assertEquals(listOf("tag-c"), c.sourceNames())
-    }
-
-    @Test fun backSaysThatANewTriggerStays_afterItWasRemovedAgain() {
-        val c = editor()
-        c.sourceChoices()
-        env.tags.add("tag-c")
-        c.triggerAdded(TriggerKind.NFC, "tag-c")
-        c.removeSource(c.view()!!.sources.single().key)
-        c.back()
-        assertEquals(EditorStep.DISCARD, c.step)
-        assertFalse(c.finished)
-    }
-
-    @Test fun backSaysThatARefusedNewTriggerStays_withNothingElseChanged() {
-        filled().run { save(); confirmClaim() }
-        env.tags.add(0, "tag-c")
-        env.linked = 7 to false
-        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, switchTypeVal = if (it == 7) 19 else 0), null) }
-        val c = editor(stored().single().id, MapState())
-        c.sourceChoices()
-        c.triggerAdded(TriggerKind.NFC, "tag-c")
-        assertTrue(c.notice is EditorNotice.SourceRefused)
-        assertFalse(c.unsaved)
-        c.back()
-        assertEquals(EditorStep.DISCARD, c.step)
-        assertFalse(c.finished)
-    }
-
-    @Test fun anExistingTriggerWithoutAnIdIsExplained() {
-        val c = editor()
-        c.openExisting(TriggerKind.NFC, null)
-        assertEquals(EditorNotice.SourceRefused(RoutineSourceRules.Refusal.NO_ID), c.notice)
-        assertTrue(c.draft!!.sources.isEmpty())
     }
 
     @Test

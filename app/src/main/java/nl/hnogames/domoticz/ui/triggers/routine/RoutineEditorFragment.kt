@@ -35,11 +35,9 @@ import nl.hnogames.domoticz.ui.dialog.ChoiceDialogFragment
 import nl.hnogames.domoticz.ui.dialog.DevicePickerSingleFragment
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 import nl.hnogames.domoticz.ui.triggers.AddTriggerFlowFragment
-import nl.hnogames.domoticz.ui.triggers.AddTriggerState
 import nl.hnogames.domoticz.ui.triggers.RoutineConversion
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
 import nl.hnogames.domoticz.ui.triggers.TriggerAddHost
-import nl.hnogames.domoticz.ui.triggers.TriggerKey
 import nl.hnogames.domoticz.ui.triggers.TriggerMasterController
 import nl.hnogames.domoticz.ui.triggers.TriggersActivity
 import nl.hnogames.domoticz.ui.triggers.TriggerRepository
@@ -128,24 +126,10 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
 
     /** The add flow of the trigger screen, without the device step. */
     fun newTrigger() {
-        AddTriggerFlowFragment.show(
-            childFragmentManager, AddTriggerState(forRoutine = true, returnEntry = editor.ownStarters),
-        )
-    }
-
-    override fun onTriggerAdded(kind: TriggerKind, source: String?, name: String, turnMasterOn: Boolean) {
-        // first, so that a reason the editor has for not using it stays on screen
-        message(getString(R.string.trigger_added, name), null, null)
-        editor.triggerAdded(kind, source)
-        if (turnMasterOn && !master.isOn(kind)) master.toggle(kind, true)
+        AddTriggerFlowFragment.show(childFragmentManager)
     }
 
     override fun onStarterCaptured(kind: TriggerKind, entry: Any) = editor.starterCaptured(kind, entry)
-
-    override fun onOpenExisting(kind: TriggerKind, key: TriggerKey) {
-        val row = TriggerRepository.create(requireContext()).rows(kind).firstOrNull { it.draft.key == key } ?: return
-        editor.openExisting(kind, row.draft.runId)
-    }
 
     private fun message(text: String, actionLabel: String?, action: (() -> Unit)?) {
         val view = view ?: return
@@ -403,19 +387,13 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 .setPositiveButton(R.string.routine_overwrite) { _, _ -> editor.overwrite() }
                 .setNeutralButton(R.string.routine_reload) { _, _ -> editor.reload() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
-            EditorStep.GONE -> builder.setTitle(R.string.routine_gone_title).setMessage(
-                listOfNotNull(
-                    getString(R.string.routine_gone_message), getString(R.string.routine_new_trigger_stays).takeIf { editor.madeTrigger },
-                ).joinToString("\n\n")
-            )
+            EditorStep.GONE -> builder.setTitle(R.string.routine_gone_title).setMessage(R.string.routine_gone_message)
                 .setPositiveButton(R.string.routine_save_new) { _, _ -> editor.saveAsNew() }
                 .setNeutralButton(R.string.routine_discard) { _, _ -> editor.discard() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
-            // without changes there is nothing to discard, only the new trigger to tell about
             EditorStep.DISCARD -> builder
-                .setTitle(if (editor.unsaved) R.string.routine_discard_title else R.string.routine_leave_title)
-                .setMessage(if (editor.madeTrigger) getString(R.string.routine_new_trigger_stays) else null)
-                .setPositiveButton(if (editor.unsaved) R.string.routine_discard else R.string.routine_close) { _, _ -> editor.discard() }
+                .setTitle(R.string.routine_discard_title)
+                .setPositiveButton(R.string.routine_discard) { _, _ -> editor.discard() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
         }
         dialog = builder.show()
@@ -481,9 +459,6 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
 
     private fun render() {
         if (editor.finished) {
-            if (editor.leftTrigger) {
-                Toast.makeText(requireContext().applicationContext, R.string.routine_new_trigger_stays, Toast.LENGTH_LONG).show()
-            }
             finishSaved()
             return
         }

@@ -3,7 +3,6 @@ package nl.hnogames.domoticz.ui.triggers
 import nl.hnogames.domoticz.triggers.TriggerKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,7 +11,7 @@ class AddTriggerFlowTest {
     private val f = AddTriggerFlow
 
     private fun atCapture() = f.next(f.chooseKind(f.start(), TriggerKind.WIFI))
-    private fun atAction() = f.next(f.capture(atCapture(), "MyNet"))
+    private fun atName() = f.next(f.capture(atCapture(), "MyNet"))
 
     @Test fun startsAtSourceCannotAdvanceWithoutKind() {
         val s = f.start()
@@ -23,13 +22,11 @@ class AddTriggerFlowTest {
 
     @Test fun happyPathReachesNameReview() {
         assertEquals(AddStep.CAPTURE, atCapture().step)
-        assertEquals(AddStep.ACTION, atAction().step)
-        val s = f.next(f.linkDevice(atAction(), 5, "Lamp", false, null))
+        val s = atName()
         assertEquals(AddStep.NAME_REVIEW, s.step)
         assertFalse(f.canSave(s))
         val named = f.rename(s, "Home")
         assertTrue(f.canSave(named))
-        assertTrue(named.enabledOnSave)
         assertEquals(named, f.next(named))
     }
 
@@ -39,40 +36,10 @@ class AddTriggerFlowTest {
         assertEquals(AddStep.CAPTURE, f.next(atCapture()).step)
     }
 
-    @Test fun actionNeedsDevice() {
-        assertFalse(f.canAdvance(atAction()))
-        assertEquals(AddStep.ACTION, f.next(atAction()).step)
-    }
-
     @Test fun backWalksBackAndExitsAtSource() {
-        val s = f.next(f.linkDevice(atAction(), 5, "Lamp", false, null))
-        assertEquals(AddStep.ACTION, f.back(s)!!.step)
-        assertEquals(AddStep.CAPTURE, f.back(f.back(s)!!)!!.step)
+        assertEquals(AddStep.CAPTURE, f.back(atName())!!.step)
         assertEquals(AddStep.SOURCE, f.back(atCapture())!!.step)
         assertNull(f.back(f.start()))
-    }
-
-    @Test fun skipDeviceSavesDisabled() {
-        val s = f.skipDevice(f.linkDevice(atAction(), 5, "Lamp", true, "L"))
-        assertEquals(AddStep.NAME_REVIEW, s.step)
-        assertEquals(0, s.deviceIdx)
-        assertEquals("", s.deviceName)
-        assertFalse(s.isSceneOrGroup)
-        assertNull(s.value)
-        assertTrue(s.deviceSkipped)
-        assertFalse(s.enabledOnSave)
-        assertTrue(f.canSave(f.rename(s, "x")))
-    }
-
-    @Test fun skipDeviceOnlyFromActionStep() {
-        val s = atCapture()
-        assertEquals(s, f.skipDevice(s))
-    }
-
-    @Test fun linkingAfterSkipClearsSkip() {
-        val s = f.linkDevice(f.skipDevice(atAction()), 3, "Fan", false, null)
-        assertFalse(s.deviceSkipped)
-        assertTrue(s.enabledOnSave)
     }
 
     @Test fun changingKindDropsCapture() {
@@ -82,19 +49,17 @@ class AddTriggerFlowTest {
     }
 
     @Test fun suggestionNeverOverwritesTypedName() {
-        val s = f.suggestName(atAction(), "MyNet")
+        val s = f.suggestName(atName(), "MyNet")
         assertEquals("MyNet", s.name)
         val typed = f.suggestName(f.rename(s, "Mine"), "Other")
         assertEquals("Mine", typed.name)
     }
 
     @Test fun roundTripsThroughPlainMap() {
-        val s = f.rename(f.next(f.linkDevice(atAction(), 5, "Lamp", true, "L2")), "Home")
+        val s = f.rename(atName(), "Home")
         val m = s.toMap()
         for (v in m.values) assertTrue(v == null || v is String || v is Int || v is Double || v is Boolean)
         assertEquals(s, AddTriggerState.fromMap(m))
-        val skipped = f.skipDevice(atAction())
-        assertEquals(skipped, AddTriggerState.fromMap(skipped.toMap()))
     }
 
     @Test fun capturedLabelSurvivesTheMapAndIsDroppedWithTheKind() {
@@ -109,49 +74,19 @@ class AddTriggerFlowTest {
 
     @Test fun badMapStartsOver() {
         assertEquals(f.start(), AddTriggerState.fromMap(null))
-        assertEquals(f.start(), AddTriggerState.fromMap(mapOf("step" to "ACTION")))
-        assertEquals(f.start(), AddTriggerState.fromMap(mapOf("step" to "ACTION", "kind" to "NOPE")))
-        val s = AddTriggerState.fromMap(mapOf("step" to 7, "kind" to "NFC", "deviceIdx" to "x"))
+        assertEquals(f.start(), AddTriggerState.fromMap(mapOf("step" to "CAPTURE")))
+        assertEquals(f.start(), AddTriggerState.fromMap(mapOf("step" to "CAPTURE", "kind" to "NOPE")))
+        val s = AddTriggerState.fromMap(mapOf("step" to 7, "kind" to "NFC", "major" to "x"))
         assertEquals(AddStep.SOURCE, s.step)
         assertEquals(TriggerKind.NFC, s.kind)
-        assertEquals(0, s.deviceIdx)
-    }
-
-    @Test fun mapNeverHoldsAPassword() {
-        assertFalse(f.start().toMap().keys.any { it.contains("assword", ignoreCase = true) })
-    }
-
-    @Test fun protectedDeviceWithoutPasswordIsAskedAgain() {
-        val s = f.next(f.linkDevice(atAction(), 5, "Door", false, null, needsPassword = true))
-        assertTrue(s.needsPassword)
-        assertTrue(f.passwordMissing(s, null))
-        assertTrue(f.passwordMissing(s, ""))
-        assertFalse(f.passwordMissing(s, "secret"))
-    }
-
-    @Test fun flagSurvivesSavedStateWhilePasswordDoesNot() {
-        val s = f.next(f.linkDevice(atAction(), 5, "Door", false, null, needsPassword = true))
-        val back = AddTriggerState.fromMap(s.toMap())
-        assertTrue(back.needsPassword)
-        assertTrue(f.passwordMissing(back, null))
-    }
-
-    @Test fun deviceWithoutPasswordNeverAsks() {
-        val s = f.next(f.linkDevice(atAction(), 5, "Lamp", false, null))
-        assertFalse(f.passwordMissing(s, null))
-    }
-
-    @Test fun skippingOrRelinkingClearsTheFlag() {
-        val s = f.linkDevice(atAction(), 5, "Door", false, null, needsPassword = true)
-        assertFalse(f.skipDevice(s).needsPassword)
-        assertFalse(f.linkDevice(s, 6, "Lamp", false, null).needsPassword)
-        assertFalse(f.passwordMissing(f.skipDevice(s), null))
+        assertEquals(0, s.major)
+        // the device step is gone: state saved at it starts at the source again
+        assertEquals(AddStep.SOURCE, AddTriggerState.fromMap(mapOf("step" to "ACTION", "kind" to "NFC")).step)
     }
 
     @Test fun savedMapOfEveryKindHoldsOnlyPlainValuesAndTheRawCapturedText() {
         val ssid = "Home\u200E \u202E\u0000é🚗"
         val label = "Car\u061C kit"
-        val sentinel = "S3NTINEL-pw"
         for (kind in TriggerKind.values()) {
             val captured = when (kind) {
                 TriggerKind.WIFI -> ssid
@@ -159,15 +94,13 @@ class AddTriggerFlowTest {
                 else -> "abc123"
             }
             val labelOf = if (kind == TriggerKind.BLUETOOTH) label else null
-            val s = f.linkDevice(f.next(f.capture(f.next(f.chooseKind(f.start(), kind)), captured, labelOf)), 5, "Lamp", false, "Level 1", needsPassword = true)
+            val s = f.next(f.capture(f.next(f.chooseKind(f.start(), kind)), captured, labelOf))
             val map = s.toMap()
             for ((k, v) in map) {
                 assertTrue("$kind $k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Double || v is Boolean)
-                assertFalse("$kind $k holds the secret", v is String && v.contains(sentinel))
             }
             assertEquals(captured, map["captured"])
             assertEquals(labelOf, map["capturedLabel"])
-            assertEquals(true, map["protectedDevice"])
             // survives a save and restore as it was: nothing is made safe or cleaned in the stored state
             assertEquals(s, AddTriggerState.fromMap(map))
         }
@@ -176,7 +109,7 @@ class AddTriggerFlowTest {
     @Test fun beaconKeepsMajorAndMinorThroughSavedStateAndDropsThemWithTheKind() {
         val atBeacon = f.next(f.chooseKind(f.start(), TriggerKind.BEACON))
         val s = f.next(f.captureBeacon(atBeacon, "c5eac9cc-4643-4e2c-a368-a7f3d5a34341", 65535, 7))
-        assertEquals(AddStep.ACTION, s.step)
+        assertEquals(AddStep.NAME_REVIEW, s.step)
         assertEquals(65535, s.toMap()["major"])
         assertEquals(7, s.toMap()["minor"])
         assertEquals(s, AddTriggerState.fromMap(s.toMap()))
@@ -186,19 +119,6 @@ class AddTriggerFlowTest {
         assertNull(f.chooseKind(s, TriggerKind.QR).captured)
         // older saved state has no numbers
         assertEquals(0, AddTriggerState.fromMap(s.toMap() - "major" - "minor").major)
-    }
-
-    @Test fun savedMapHoldsNoSecretAndOnlyPlainValues() {
-        val sentinel = "S3NTINEL-pw"
-        // the link path: the controller passes only "a password exists" on, never the text
-        val s = f.linkDevice(atAction(), 5, "Lamp", false, "Level 1", needsPassword = sentinel != null)
-        assertTrue(s.needsPassword)
-        for ((k, v) in s.toMap()) {
-            assertTrue("$k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Double || v is Boolean)
-            assertFalse("$k holds the secret", v == sentinel)
-            assertFalse("$k contains the secret", v is String && v.contains(sentinel))
-        }
-        assertEquals(true, s.toMap()["protectedDevice"])
     }
 
     private fun atVoice() = f.next(f.chooseKind(f.start(), TriggerKind.SPEECH))
@@ -211,19 +131,15 @@ class AddTriggerFlowTest {
         assertFalse(f.canAdvance(f.capture(s, "  ")))
         val withPhrase = f.capture(s, "lights on")
         assertTrue(f.canAdvance(withPhrase))
-        assertEquals(AddStep.ACTION, f.next(withPhrase).step)
+        assertEquals(AddStep.NAME_REVIEW, f.next(withPhrase).step)
     }
 
-    @Test fun voiceStateSurvivesThePlainMapAndHoldsNoSecret() {
-        val sentinel = "s3cret-pw"
-        val s = f.next(f.capture(atVoice(), "lights on")).let { f.linkDevice(it, 7, "Lamp", false, null, needsPassword = false) }
+    @Test fun voiceStateSurvivesThePlainMap() {
+        val s = f.next(f.capture(atVoice(), "lights on"))
         val m = s.toMap()
         assertEquals(s, AddTriggerState.fromMap(m))
         assertEquals("SPEECH", m["kind"])
-        for ((k, v) in m) {
-            assertTrue("$k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Double || v is Boolean)
-            assertFalse("$k holds the secret", v == sentinel)
-        }
+        for ((k, v) in m) assertTrue("$k holds a ${v?.javaClass}", v == null || v is String || v is Int || v is Double || v is Boolean)
     }
 
     private fun atPlace() = f.next(f.chooseKind(f.start(), TriggerKind.GEOFENCE))
@@ -288,7 +204,7 @@ class AddTriggerFlowTest {
         assertFalse(f.canAdvance(atPlace()))
         assertEquals(AddStep.CAPTURE, f.next(atPlace()).step)
         assertTrue(f.canAdvance(withPlace()))
-        assertEquals(AddStep.ACTION, f.next(withPlace()).step)
+        assertEquals(AddStep.NAME_REVIEW, f.next(withPlace()).step)
         // a text capture does not make a place
         assertFalse(f.canAdvance(atPlace().copy(captured = "text")))
         assertFalse(f.canAdvance(withPlace().copy(latitude = 95.0)))
@@ -299,86 +215,9 @@ class AddTriggerFlowTest {
         assertEquals(50, f.setRadius(withPlace(), 1).radius)
     }
 
-    @Test fun placeMapHoldsNoSecret() {
-        val s = f.linkDevice(f.next(withPlace()), 5, "Door", false, null, needsPassword = true)
-        assertFalse(s.toMap().keys.any { it.contains("assword", ignoreCase = true) && it != "protectedDevice" })
-        assertEquals(true, s.toMap()["protectedDevice"])
-    }
-
-    @Test fun presetQrStartsAtTheActionStepWithTheCode() {
-        val s = f.presetQr("68656C6C6F")!!
-        assertEquals(AddStep.ACTION, s.step)
-        assertEquals(TriggerKind.QR, s.kind)
-        assertEquals("68656C6C6F", s.captured)
-        assertFalse(f.canAdvance(s))
-    }
-
-    @Test fun presetQrRefusesWhatIsNotAScannedCode() {
-        assertNull(f.presetQr(null))
-        assertNull(f.presetQr(""))
-        assertNull(f.presetQr("ABC"))
-        assertNull(f.presetQr("ZZ"))
-        assertNull(f.presetQr("68 65"))
-        assertNull(f.presetQr("A".repeat(8194)))
-        assertNotNull(f.presetQr("A".repeat(8192)))
-    }
-
-    @Test fun presetSurvivesTheMapAndBackGoesToCapture() {
-        val s = f.presetQr("68656C6C6F")!!
-        assertEquals(s, AddTriggerState.fromMap(HashMap(s.toMap())))
-        assertEquals(AddStep.CAPTURE, f.back(s)!!.step)
-    }
-
-    private fun routineAtCapture(kind: TriggerKind) =
-        f.next(f.chooseKind(AddTriggerState(forRoutine = true), kind))
-
-    @Test fun forARoutineThereIsNoDeviceStepAndTheTriggerIsSavedEnabled() {
-        val name = f.next(f.capture(routineAtCapture(TriggerKind.NFC), "04AB"))
-        assertEquals(AddStep.NAME_REVIEW, name.step)
-        assertFalse(name.hasDevice)
-        assertTrue(name.enabledOnSave)
-        assertEquals(listOf(AddStep.SOURCE, AddStep.CAPTURE, AddStep.NAME_REVIEW), name.steps)
-        assertEquals(AddStep.CAPTURE, f.back(name)!!.step)
-        assertTrue(TriggerAddNfc.entry(name, "s1", "Home", null, true).isEnabled)
-        assertFalse(TriggerAddNfc.entry(name.copy(forRoutine = false), "s1", "Home", null, true).isEnabled)
-        assertEquals(AddStep.values().toList(), f.start().steps)
-    }
-
-    @Test fun theRoutineModeSurvivesSavedState() {
-        val atSource = AddTriggerState(forRoutine = true)
-        assertTrue(AddTriggerState.fromMap(atSource.toMap()).forRoutine)
-        val captured = routineAtCapture(TriggerKind.WIFI)
-        assertEquals(captured, AddTriggerState.fromMap(captured.toMap()))
-        assertFalse(AddTriggerState.fromMap(f.start().toMap()).forRoutine)
-    }
-
-    @Test fun aSecondFinishStoresNothingForARoutine() {
-        val routine = FinishOnce()
-        assertTrue(routine.take(forRoutine = true))
-        assertFalse(routine.take(forRoutine = true))
-        val plain = FinishOnce()
-        assertTrue(plain.take(forRoutine = false))
-        assertTrue(plain.take(forRoutine = false))
-    }
-
-    @Test fun theReturnModeSurvivesTheSavedState() {
-        val s = AddTriggerState(forRoutine = true, returnEntry = true)
-        assertEquals(s, AddTriggerState.fromMap(s.toMap()))
-        val captured = s.copy(step = AddStep.NAME_REVIEW, kind = TriggerKind.NFC, captured = "tag", name = "Door")
-        assertEquals(captured, AddTriggerState.fromMap(captured.toMap()))
-    }
-
-    @Test fun aReturnedEntryIsNotStoredAndAnnouncesNoMasterSwitch() {
-        val s = AddTriggerState(forRoutine = true, returnEntry = true)
-        var stored = 0
-        var given = 0
-        assertEquals(AddFinished.Returned, f.finish(s, { stored++; "x" }, { given++ }))
-        assertEquals(0, stored)
-        assertEquals(1, given)
-        assertEquals(AddFinished.Stored("x"), f.finish(s.copy(returnEntry = false), { stored++; "x" }, { given++ }))
-        assertEquals(1, stored)
-        assertEquals(1, given)
-        assertFalse(f.showsMasterNote(s, turnOn = true, kindOn = false))
-        assertTrue(f.showsMasterNote(s.copy(returnEntry = false), turnOn = true, kindOn = false))
+    @Test fun aSecondFinishHandsNothingBack() {
+        val once = FinishOnce()
+        assertTrue(once.take())
+        assertFalse(once.take())
     }
 }

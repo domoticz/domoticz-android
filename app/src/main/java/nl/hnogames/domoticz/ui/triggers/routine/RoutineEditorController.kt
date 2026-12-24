@@ -398,7 +398,6 @@ class RoutineEditorController(
         readAll()
         // the row of a choice made before the process died may be gone, so no answer would ever clear it
         applyChoice()
-        applyWanted()
         changed()
     }
 
@@ -549,7 +548,7 @@ class RoutineEditorController(
     /** The draft as a routine to test, without saving it. Null, with the reason shown, when it is not valid. */
     fun testRoutine(): Routine? {
         val d = draft ?: return null
-        if (pick != null || state[CHOICE] != null || state[WANTED] != null) {
+        if (pick != null || state[CHOICE] != null) {
             tell(EditorNotice.StillReading)
             return null
         }
@@ -638,7 +637,6 @@ class RoutineEditorController(
     private fun answered(ref: Ref, answer: DeviceRead) {
         reads[ref] = answer
         applyChoice()
-        applyWanted()
         changed()
     }
 
@@ -859,16 +857,15 @@ class RoutineEditorController(
         if (!ownStarters || draft == null || state[SCANNED] != null) return
         state[SCANNED] = "1"
         val captured = AddTriggerState(kind = kind, captured = source)
-        val server = env.activeServer()
         val entry: Any = when (kind) {
             TriggerKind.QR -> {
                 if (!TriggerAddQr.isValidId(source)) return
                 val named = captured.copy(name = TriggerAddQr.suggestion(captured).ifBlank { env.kindName(kind) })
-                TriggerAddQr.entry(named, server?.id, server?.name, null, false)
+                TriggerAddQr.entry(named)
             }
             TriggerKind.NFC -> {
                 val named = captured.copy(name = TriggerAddNfc.suggestion(captured).ifBlank { env.kindName(kind) })
-                TriggerAddNfc.entry(named, server?.id, server?.name, null, false)
+                TriggerAddNfc.entry(named)
             }
             else -> return
         }
@@ -920,64 +917,6 @@ class RoutineEditorController(
 
     /** Whether leaving loses anything. */
     val unsaved: Boolean get() = draft?.isDirty == true || pendingCodes.isNotEmpty() || lostCodeNames().isNotEmpty()
-
-    /** True once a trigger was made from here: it stays stored when the routine is discarded. */
-    val madeTrigger: Boolean get() = state[MADE] == "1"
-
-    /** Set by [save]: a trigger made here is stored but the saved routine does not have it. */
-    var leftTrigger = false
-        private set
-
-    /** The add flow stored a new trigger under [source]. */
-    fun triggerAdded(kind: TriggerKind, source: String?) {
-        state[MADE] = "1"
-        val made = "${kind.name}|${source.orEmpty()}"
-        val before = state[MADE_SOURCES]?.split('\n').orEmpty()
-        if (made !in before) state[MADE_SOURCES] = (before + made).joinToString("\n")
-        if (source != null) useTrigger(kind, source) else refresh()
-    }
-
-    /** The add flow found this trigger already stored; one without a run id cannot start a routine. */
-    fun openExisting(kind: TriggerKind, source: String?) {
-        if (source.isNullOrEmpty()) {
-            notice = EditorNotice.SourceRefused(RoutineSourceRules.Refusal.NO_ID)
-            changed()
-        } else useTrigger(kind, source)
-    }
-
-    /** Adds the trigger the add flow ended on, once the device it may be linked to is read. */
-    fun useTrigger(kind: TriggerKind, source: String) {
-        rows = HashMap()
-        state[WANTED] = "${kind.name}|$source"
-        applyWanted()
-        changed()
-    }
-
-    private fun wanted(): Pair<TriggerKind, String>? {
-        val parts = state[WANTED]?.split('|', limit = 2) ?: return null
-        val kind = TriggerKind.values().firstOrNull { it.name == parts[0] } ?: return null
-        return kind to (parts.getOrNull(1) ?: return null)
-    }
-
-    private fun applyWanted() {
-        val (kind, source) = wanted() ?: return
-        val d = draft ?: return
-        val choice = sourceChoices().firstOrNull { it.kind == kind && it.source == source }
-        // a device that answers at once has added it from within the call above
-        if (wanted() == null) return
-        if (choice?.checking == true) return
-        state[WANTED] = null
-        val refused = choice?.refusal
-        when {
-            refused != null -> tell(EditorNotice.SourceRefused(refused))
-            choice != null -> addSource(kind, source)
-            // already in the routine: it may still be the answer to a missing one
-            d.sources.any { it.kind == kind && it.source == source } -> replaced()?.let {
-                replacing = null
-                remove(RoutineEdit.RemoveSource(it))
-            }
-        }
-    }
 
     fun setEvents(key: Int, events: Set<TriggerEvent>) {
         if (events.isNotEmpty()) edit(RoutineEdit.SetEvents(key, events))
@@ -1616,7 +1555,7 @@ class RoutineEditorController(
 
     private fun attempt(confirmed: Boolean) {
         val d = draft ?: return
-        if (pick != null || state[CHOICE] != null || state[WANTED] != null || rereadingFor(d)) {
+        if (pick != null || state[CHOICE] != null || rereadingFor(d)) {
             step = EditorStep.NONE
             return tell(EditorNotice.StillReading)
         }
@@ -1690,7 +1629,6 @@ class RoutineEditorController(
         }
         when (val result = saved) {
             is RoutineSave.Saved -> {
-                leftTrigger = leftOut(routine)
                 savedId = routine.id
                 // as stored: the switch of the hub may have changed it. One that was off started nothing before
                 val now = result.baseline.let { RoutineJson.readEntry(JsonParser.parseString(it)) as? RoutineEntry.Ready }
@@ -1716,15 +1654,6 @@ class RoutineEditorController(
 
     private fun startedKinds(routine: Routine?) =
         routine?.triggers.orEmpty().filter { it.enabled }.map { it.kind }.distinct()
-
-    /** Whether a trigger made here is still stored and [routine] does not start on it. */
-    private fun leftOut(routine: Routine): Boolean = state[MADE_SOURCES]?.split('\n').orEmpty().any { made ->
-        val used = routine.triggers.map { RoutineSource(it.kind.name, it.source) }
-        val kind = TriggerKind.values().firstOrNull { it.name == made.substringBefore('|') } ?: return@any false
-        val source = made.substringAfter('|')
-        // one without a run id can never be part of a routine
-        source.isEmpty() || (row(kind, source) != null && RoutineSource(kind.name, source) !in used)
-    }
 
     private fun savedName(d: RoutineDraft) = RoutineDefaults.name(d) { shownName(it.kind, it.source) }
 
@@ -1796,8 +1725,7 @@ class RoutineEditorController(
     }
 
     fun back() {
-        // a new trigger stays stored, which the user has to be told before leaving
-        if (!unsaved && !madeTrigger) finished = true else step = EditorStep.DISCARD
+        if (!unsaved) finished = true else step = EditorStep.DISCARD
         changed()
     }
 
@@ -1807,9 +1735,6 @@ class RoutineEditorController(
         const val CODE_CHANGES = "code_changes"
         const val PENDING = "pending_row"
         const val REPLACING = "replacing_source"
-        const val WANTED = "wanted_source"
-        const val MADE = "made_trigger"
-        const val MADE_SOURCES = "made_sources"
         const val PICK = "pick"
         const val STEP = "step"
         const val CURRENT = "current"

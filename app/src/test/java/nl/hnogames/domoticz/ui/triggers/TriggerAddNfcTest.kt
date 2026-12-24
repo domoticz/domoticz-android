@@ -12,7 +12,7 @@ class TriggerAddNfcTest {
     private val f = AddTriggerFlow
     private val atCapture = f.next(f.chooseKind(f.start(), TriggerKind.NFC))
     private val withDevice = AddTriggerState(
-        kind = TriggerKind.NFC, captured = "04A10F", deviceIdx = 7, deviceName = "Lamp", value = "Level 2", name = " Door tag ",
+        kind = TriggerKind.NFC, captured = "04A10F", name = " Door tag ",
     )
 
     @Test fun readinessSaysOffAndMissingHardware() {
@@ -43,7 +43,7 @@ class TriggerAddNfcTest {
     @Test fun readingATagMovesOnAndAnEmptyReadDoesNot() {
         assertFalse(f.canAdvance(atCapture))
         val s = f.next(f.capture(atCapture, "04A10F"))
-        assertEquals(AddStep.ACTION, s.step)
+        assertEquals(AddStep.NAME_REVIEW, s.step)
         assertEquals("04A10F", s.captured)
         assertEquals(AddStep.CAPTURE, f.next(f.capture(atCapture, " ")).step)
     }
@@ -56,35 +56,13 @@ class TriggerAddNfcTest {
         assertFalse(TriggerAddNfc.isRepeat("AA", 1000, "AA", 500))
     }
 
-    @Test fun alreadyStoredTagIsFoundById() {
-        val rows = listOf(TriggerRow(TriggerDraft(TriggerKey("04A10F", 0)), TriggerServerState.Active))
-        assertEquals("04A10F", TriggerAddQr.existing(rows, TriggerAddNfc.tagId(byteArrayOf(0x04, 0xA1.toByte(), 0x0F)))?.draft?.key?.id)
-        assertNull(TriggerAddQr.existing(rows, "04A10E"))
+    @Test fun suggestionIsTheTagId() {
+        assertEquals("04A10F", TriggerAddNfc.suggestion(withDevice))
     }
 
-    @Test fun suggestionJoinsTagIdAndDevice() {
-        assertEquals("04A10F · Lamp", TriggerAddNfc.suggestion(withDevice))
-        assertEquals("04A10F", TriggerAddNfc.suggestion(withDevice.copy(deviceIdx = 0, deviceName = "")))
-    }
-
-    @Test fun entryCarriesTheTagAndDevice() {
-        val e = TriggerAddNfc.entry(withDevice, "srv", "Home", "pw", turnOn = true)
+    @Test fun entryCarriesTheTagAndName() {
+        val e = TriggerAddNfc.entry(withDevice)
         assertEquals("04A10F", e.id)
         assertEquals("Door tag", e.name)
-        assertEquals(7, e.switchIdx)
-        assertEquals("Lamp", e.switchName)
-        assertEquals("Level 2", e.value)
-        assertEquals("pw", e.switchPassword)
-        assertEquals("srv", e.serverId)
-        assertTrue(e.isEnabled)
-    }
-
-    @Test fun entryWithoutDeviceOrTurnOnIsNeverEnabled() {
-        assertFalse(TriggerAddNfc.entry(withDevice, null, null, null, turnOn = false).isEnabled)
-        val e = TriggerAddNfc.entry(withDevice.copy(deviceIdx = 0, deviceSkipped = true), null, null, "pw", turnOn = true)
-        assertFalse(e.isEnabled)
-        assertEquals(0, e.switchIdx)
-        assertNull(e.switchName)
-        assertEquals("", e.switchPassword)
     }
 }

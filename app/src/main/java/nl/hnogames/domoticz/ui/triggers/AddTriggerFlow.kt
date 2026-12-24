@@ -2,12 +2,10 @@ package nl.hnogames.domoticz.ui.triggers
 
 import nl.hnogames.domoticz.triggers.TriggerKind
 
-enum class AddStep { SOURCE, CAPTURE, ACTION, NAME_REVIEW }
+enum class AddStep { SOURCE, CAPTURE, NAME_REVIEW }
 
 /**
  * Where the add-trigger flow stands. [captured] is the identifying text of the chosen source (SSID, tag id, address, phrase, ...).
- * No password is kept here: the state is meant for a SavedStateHandle.
- * [deviceSkipped]: the user chose to link a device later, so the trigger is saved disabled.
  */
 data class AddTriggerState(
     val step: AddStep = AddStep.SOURCE,
@@ -22,37 +20,13 @@ data class AddTriggerState(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val radius: Int = TriggerRadius.DEFAULT,
-    val deviceIdx: Int = 0,
-    val deviceName: String = "",
-    val isSceneOrGroup: Boolean = false,
-    val value: String? = null,
-    val deviceSkipped: Boolean = false,
-    /**
-     * The linked device asked for a password. Not a secret: it only says that one was needed, because the password itself
-     * is never kept here (it is lost on process death and must then be asked for again).
-     */
-    val needsPassword: Boolean = false,
     val name: String = "",
     /** True once the user typed the name, so a suggestion never overwrites it. */
     val nameEdited: Boolean = false,
-    /** Started from the routine editor: the routine does the work, so no device is linked and the trigger is saved enabled. */
-    val forRoutine: Boolean = false,
-    /** With [forRoutine]: the routine owns what is captured, so the entry is handed back and not stored in the trigger lists. */
-    val returnEntry: Boolean = false,
 ) {
-    val hasDevice: Boolean get() = deviceIdx > 0
-
-    /** A trigger without a device is saved disabled, unless a routine does its work. */
-    val enabledOnSave: Boolean get() = hasDevice || forRoutine
-
-    /** The steps this flow goes through. */
-    val steps: List<AddStep> get() = AddStep.values().filter { !forRoutine || it != AddStep.ACTION }
-
     /** Plain values only (String, Int, Double, Boolean), so it fits a Bundle or SavedStateHandle. */
     fun toMap(): Map<String, Any?> = mapOf(
-        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_LAT to latitude, K_LNG to longitude, K_RADIUS to radius, K_IDX to deviceIdx, K_DEVICE to deviceName,
-        K_SCENE to isSceneOrGroup, K_VALUE to value, K_SKIPPED to deviceSkipped, K_NEEDS_PW to needsPassword, K_NAME to name, K_EDITED to nameEdited,
-        K_ROUTINE to forRoutine, K_RETURN to returnEntry,
+        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_LAT to latitude, K_LNG to longitude, K_RADIUS to radius, K_NAME to name, K_EDITED to nameEdited,
     )
 
     companion object {
@@ -65,17 +39,8 @@ data class AddTriggerState(
         private const val K_LAT = "latitude"
         private const val K_LNG = "longitude"
         private const val K_RADIUS = "radius"
-        private const val K_IDX = "deviceIdx"
-        private const val K_DEVICE = "deviceName"
-        private const val K_SCENE = "scene"
-        private const val K_VALUE = "value"
-        private const val K_SKIPPED = "skipped"
-        // Holds only a boolean ("a password was needed"). It must never hold the password or any other secret.
-        private const val K_NEEDS_PW = "protectedDevice"
         private const val K_NAME = "name"
         private const val K_EDITED = "nameEdited"
-        private const val K_ROUTINE = "forRoutine"
-        private const val K_RETURN = "returnEntry"
 
         /** Reads a map written by [toMap]; anything missing or of the wrong type falls back to the start value. */
         fun fromMap(m: Map<String, Any?>?): AddTriggerState {
@@ -83,9 +48,7 @@ data class AddTriggerState(
             val kind = (m[K_KIND] as? String)?.let { n -> TriggerKind.values().firstOrNull { it.name == n } }
             val step = (m[K_STEP] as? String)?.let { n -> AddStep.values().firstOrNull { it.name == n } } ?: AddStep.SOURCE
             // a step past the source without a kind cannot be resumed
-            val forRoutine = m[K_ROUTINE] as? Boolean ?: false
-            val returnEntry = m[K_RETURN] as? Boolean ?: false
-            if (kind == null) return AddTriggerState(forRoutine = forRoutine, returnEntry = returnEntry)
+            if (kind == null) return AddTriggerState()
             val lat = (m[K_LAT] as? Number)?.toDouble()
             val lng = (m[K_LNG] as? Number)?.toDouble()
             // a place is both coordinates or none
@@ -100,49 +63,16 @@ data class AddTriggerState(
                 latitude = if (place) lat else null,
                 longitude = if (place) lng else null,
                 radius = radius,
-                deviceIdx = (m[K_IDX] as? Number)?.toInt() ?: 0,
-                deviceName = m[K_DEVICE] as? String ?: "",
-                isSceneOrGroup = m[K_SCENE] as? Boolean ?: false,
-                value = m[K_VALUE] as? String,
-                deviceSkipped = m[K_SKIPPED] as? Boolean ?: false,
-                needsPassword = m[K_NEEDS_PW] as? Boolean ?: false,
                 name = m[K_NAME] as? String ?: "",
                 nameEdited = m[K_EDITED] as? Boolean ?: false,
-                forRoutine = forRoutine,
-                returnEntry = returnEntry,
             )
         }
     }
 }
 
-/** Where the entry of a finished flow went. */
-sealed class AddFinished {
-    /** Handed back to the routine that asked for it; nothing was stored. */
-    object Returned : AddFinished()
-    data class Stored(val source: String?) : AddFinished()
-}
-
-/** Pure steps of the add-trigger flow: SOURCE, CAPTURE, ACTION, NAME_REVIEW. */
+/** Pure steps of the add-trigger flow: SOURCE, CAPTURE, NAME_REVIEW. */
 object AddTriggerFlow {
-    /** [store] adds the entry to the trigger lists; [giveBack] hands it to the routine, which owns it then. */
-    fun finish(s: AddTriggerState, store: () -> String?, giveBack: () -> Unit): AddFinished =
-        if (s.returnEntry) {
-            giveBack()
-            AddFinished.Returned
-        } else AddFinished.Stored(store())
-
-    /** The note that finishing turns the kind on. A returned entry turns nothing on. */
-    fun showsMasterNote(s: AddTriggerState, turnOn: Boolean, kindOn: Boolean): Boolean =
-        !s.returnEntry && s.enabledOnSave && turnOn && !kindOn
-
     fun start(): AddTriggerState = AddTriggerState()
-
-    /**
-     * A QR code scanned outside the flow, as hex: the state at the action step with the code captured, or null when [raw] is not a valid
-     * code (see [TriggerAddQr.isValidId]). Back goes to the capture step.
-     */
-    fun presetQr(raw: String?): AddTriggerState? =
-        if (TriggerAddQr.isValidId(raw)) AddTriggerState(step = AddStep.ACTION, kind = TriggerKind.QR, captured = raw) else null
 
     /** Choosing another source drops what was captured for the old one. */
     fun chooseKind(s: AddTriggerState, kind: TriggerKind): AddTriggerState =
@@ -163,12 +93,6 @@ object AddTriggerFlow {
     fun captureBeacon(s: AddTriggerState, uuid: String, major: Int, minor: Int): AddTriggerState =
         s.copy(captured = uuid, capturedLabel = null, major = major, minor = minor)
 
-    fun linkDevice(s: AddTriggerState, idx: Int, name: String?, scene: Boolean, value: String?, needsPassword: Boolean = false): AddTriggerState =
-        s.copy(deviceIdx = idx, deviceName = name.orEmpty(), isSceneOrGroup = scene, value = value, deviceSkipped = false, needsPassword = needsPassword)
-
-    /** True when saving would store a protected device without its password (the password was lost, e.g. by process death): ask for it first. */
-    fun passwordMissing(s: AddTriggerState, password: String?): Boolean = s.hasDevice && s.needsPassword && password.isNullOrEmpty()
-
     /** The user typed [name]. */
     fun rename(s: AddTriggerState, name: String): AddTriggerState = s.copy(name = name, nameEdited = true)
 
@@ -180,7 +104,6 @@ object AddTriggerFlow {
         AddStep.CAPTURE ->
             if (s.kind == TriggerKind.GEOFENCE) s.latitude != null && s.longitude != null && TriggerAddPlace.validCoordinates(s.latitude, s.longitude) && s.radius in TriggerRadius.RANGE
             else !s.captured.isNullOrBlank()
-        AddStep.ACTION -> s.hasDevice
         AddStep.NAME_REVIEW -> s.name.isNotBlank()
     }
 
@@ -189,8 +112,7 @@ object AddTriggerFlow {
         if (!canAdvance(s)) return s
         val to = when (s.step) {
             AddStep.SOURCE -> AddStep.CAPTURE
-            AddStep.CAPTURE -> if (s.forRoutine) AddStep.NAME_REVIEW else AddStep.ACTION
-            AddStep.ACTION -> AddStep.NAME_REVIEW
+            AddStep.CAPTURE -> AddStep.NAME_REVIEW
             AddStep.NAME_REVIEW -> return s
         }
         return s.copy(step = to)
@@ -206,12 +128,6 @@ object AddTriggerFlow {
         AddStep.CAPTURE ->
             if (s.kind == TriggerKind.GEOFENCE && (s.latitude != null || s.longitude != null)) s.copy(latitude = null, longitude = null, capturedLabel = null)
             else s.copy(step = AddStep.SOURCE)
-        AddStep.ACTION -> s.copy(step = AddStep.CAPTURE)
-        AddStep.NAME_REVIEW -> s.copy(step = if (s.forRoutine) AddStep.CAPTURE else AddStep.ACTION)
+        AddStep.NAME_REVIEW -> s.copy(step = AddStep.CAPTURE)
     }
-
-    /** "Choose later": from the action step, goes on to the name step with no device, so the trigger is saved disabled. Elsewhere unchanged. */
-    fun skipDevice(s: AddTriggerState): AddTriggerState =
-        if (s.step != AddStep.ACTION) s
-        else s.copy(step = AddStep.NAME_REVIEW, deviceIdx = 0, deviceName = "", isSceneOrGroup = false, value = null, deviceSkipped = true, needsPassword = false)
 }

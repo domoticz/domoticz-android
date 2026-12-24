@@ -1251,7 +1251,6 @@
     </plurals>
     <string name="trigger_section_count_off">%1$s · Off</string>
     <string name="trigger_settings_desc">%1$s settings</string>
-    <string name="trigger_choose_device">Choose a device</string>
     <string name="trigger_device_unnamed">Device %1$d</string>
     <string name="trigger_server_missing">Server missing</string>
     <string name="trigger_age_just_now">just now</string>
@@ -1270,8 +1269,6 @@
     <string name="trigger_last_run">%1$s · %2$s</string>
     <string name="trigger_action_rename">Rename</string>
     <string name="trigger_name_hint">Name</string>
-    <string name="trigger_password_title">Password</string>
-    <string name="trigger_password_message">This device asks for a password.</string>
     <string name="trigger_deleted">Deleted %1$s</string>
     <string name="trigger_banner_permission">%1$s needs a permission to keep running.</string>
     <string name="trigger_banner_nfc_off">NFC is off, so tag triggers cannot run.</string>
@@ -1287,22 +1284,8 @@
     <string name="trigger_empty_nfc">Hold an NFC tag to the phone to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="trigger_kind_help_qr">A QR trigger runs when you scan its code with the camera in this app.</string>
     <string name="trigger_detail_source">Source</string>
-    <string name="trigger_summary_none">Choose a device to see what this trigger does.</string>
-    <string name="trigger_summary_toggle">Toggles %1$s each time it runs.</string>
-    <string name="trigger_summary_set_level">Switches %1$s between %2$s and off.</string>
-    <string name="trigger_summary_push_on">Presses the on button of %1$s.</string>
-    <string name="trigger_summary_push_off">Presses the off button of %1$s.</string>
-    <string name="trigger_summary_activate">Starts %1$s.</string>
-    <string name="trigger_summary_directional">On arrival: %1$s. On leaving: %2$s.</string>
-    <string name="trigger_step_on">turn %1$s on</string>
-    <string name="trigger_step_off">turn %1$s off</string>
-    <string name="trigger_step_set_level">set %1$s to %2$s</string>
-    <string name="trigger_step_clear_level">set %1$s to level 0</string>
-    <string name="trigger_step_group_off">turn %1$s off (a scene stays as it is)</string>
-    <string name="trigger_step_nothing">do nothing</string>
     <!-- Triggers hub: add flow -->
     <string name="trigger_add">Add trigger</string>
-    <string name="trigger_added">Added: %1$s</string>
     <string name="trigger_add_source_title">What starts it?</string>
     <string name="trigger_add_source_soon">%1$s (coming soon)</string>
     <string name="trigger_add_capture_title">Scan a QR code</string>
@@ -1314,15 +1297,8 @@
     <string name="trigger_add_nfc_settings">Open NFC settings</string>
     <string name="trigger_add_scan">Scan</string>
     <string name="trigger_add_scanned">Scanned: %1$s</string>
-    <string name="trigger_add_already">Already added: %1$s</string>
-    <string name="trigger_add_open">Open</string>
     <string name="trigger_summary_routine">No action of its own: the routine does the work.</string>
-    <string name="trigger_add_action_title">What should it do?</string>
-    <string name="trigger_add_action_text">Pick the switch, scene or group this trigger controls.</string>
-    <string name="trigger_add_choose_later">Choose later</string>
-    <string name="trigger_add_choose_later_hint">Without a device the trigger is saved turned off.</string>
     <string name="trigger_add_name_title">Name it</string>
-    <string name="trigger_add_turn_on">Turn on now</string>
     <string name="trigger_add_master_off">%1$s triggers are off. Finishing turns them on.</string>
     <string name="trigger_add_progress">Step %1$d of %2$d</string>
     <string name="trigger_add_close">Close</string>
@@ -1344,7 +1320,6 @@
     <string name="trigger_add_wifi_services">Location is turned off in the system settings. Android needs it on to list the networks nearby, so the list can be empty. Turn it on, or enter the name.</string>
     <string name="trigger_add_wifi_error_control">A network name cannot contain control characters.</string>
     <string name="trigger_add_wifi_error_long">A network name is at most %1$d bytes (UTF-8). Shorten it.</string>
-    <string name="trigger_add_wifi_row_added">%1$s · Already added</string>
     <string name="trigger_kind_help_bluetooth">A Bluetooth trigger runs when the phone connects to its device and again when it disconnects. This works in the background, also when the app is closed.</string>
     <string name="trigger_empty_bluetooth">Connect a headset or car kit to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="trigger_add_bt_title">Choose a device</string>
@@ -1355,7 +1330,6 @@
     <string name="trigger_add_bt_off">Bluetooth is turned off. Turn it on to see the paired devices.</string>
     <string name="trigger_add_bt_on_button">Turn on Bluetooth</string>
     <string name="trigger_add_bt_settings_button">Open Bluetooth settings</string>
-    <string name="trigger_add_bt_row_added">%1$s · Already added</string>
     <string name="trigger_kind_help_beacon">A beacon trigger runs when the phone comes in range of its beacon and again when it leaves the range. This works in the background, also when the app is closed.</string>
     <string name="trigger_empty_beacon">Come in range of a beacon to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="title_notification_beacon">Enable Notifications for Beacons</string>
@@ -1373,8 +1347,6 @@
     <string name="trigger_add_beacon_failed">The scan could not be started.</string>
     <string name="trigger_add_beacon_manual_title">Or enter a beacon</string>
     <string name="trigger_add_beacon_use">Use this beacon</string>
-    <string name="trigger_add_beacon_row_added">%1$s · Already added</string>
-    <string name="trigger_add_beacon_name_taken">Another beacon already has this name. Beacon names must be different.</string>
     <string name="trigger_kind_help_voice">A voice trigger runs when you say its phrase to the microphone button of the app. The phrase or the name of the trigger can be said; each must be different. A phrase that is used in a routine starts the routine instead.</string>
     <string name="trigger_empty_voice">Say a phrase to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="trigger_add_voice_title">Choose a phrase</string>
@@ -1398,7 +1370,6 @@
     <string name="trigger_voice_help_builtin">Without a saved phrase, say “%1$s” or “%2$s” with the name of a device, group or scene.</string>
     <string name="trigger_voice_help_rooms">For a room, say for example “%1$s” or “%2$s”. Everything in a room is asked before it is switched.</string>
     <string name="trigger_voice_help_safety">Locks, security panels and protected devices are never operated by voice.</string>
-    <string name="trigger_add_voice_name_taken">Another voice trigger already uses this as its phrase or name. Choose a different one.</string>
     <string name="device_picker_voice_hint">Locks, security devices and protected devices are not shown: a voice command should not operate them.</string>
     <string name="trigger_add_place_title">Choose a place</string>
     <string name="trigger_add_place_text">Use where you are now, or pick a place on the map. The trigger runs when the phone enters the place and again when it leaves.</string>
@@ -1417,9 +1388,6 @@
     <string name="trigger_place_use">Use this place</string>
     <string name="trigger_place_metres">%d m</string>
     <string name="trigger_place_fallback_name">Place</string>
-    <string name="trigger_place_duplicate_title">Place already added</string>
-    <string name="trigger_place_duplicate_message">A place with this location and radius already exists. Add anyway?</string>
-    <string name="trigger_place_duplicate_add">Add anyway</string>
     <string name="trigger_kind_help_places">A place trigger runs when the phone enters its area and again when it leaves it. This works in the background, also when the app is closed.</string>
 
     <!-- Voice templates -->
@@ -1658,7 +1626,6 @@
     <string name="routine_no_member">Not possible: this scene or group contains a lock, a security or a protected device.</string>
     <string name="routine_no_members_read">The devices of this scene or group could not be read, so no routine was made.</string>
     <string name="routine_claim_line">%1$s: %2$s</string>
-    <string name="trigger_refused_lists_closed">Triggers are now part of routines. Open Triggers to create or change a routine.</string>
     <string name="routine_master_needed">Turn on %1$s under Triggers, or this routine does not start.</string>
     <string name="routine_none_only">No routines yet.</string>
     <string name="routine_upgrade_no_server">Your triggers are not moved to routines yet, because no server is set up. Add a server, then open Triggers.</string>
@@ -1838,11 +1805,8 @@
     <string name="routine_keep_editing">Keep editing</string>
     <string name="routine_discard">Discard</string>
     <string name="routine_new_trigger">New trigger</string>
-    <string name="routine_new_trigger_stays">The new trigger stays on the triggers screen. It switches nothing on its own.</string>
-    <string name="routine_use_trigger">Use</string>
     <string name="routine_replace_trigger">Replace</string>
     <string name="routine_discard_title">Discard changes?</string>
-    <string name="routine_leave_title">Close this routine?</string>
     <string name="routine_closed_gone">This routine no longer exists.</string>
     <string name="routine_needs_confirmation">This may be a lock or protected device. It was only allowed for the command and starters it had.</string>
     <string name="routine_phrase_taken">Another routine that is on already uses this voice phrase.</string>

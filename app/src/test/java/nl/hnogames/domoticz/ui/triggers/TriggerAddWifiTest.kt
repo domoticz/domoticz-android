@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TriggerAddWifiTest {
-    private val s = AddTriggerState(kind = TriggerKind.WIFI, captured = "Home", deviceIdx = 7, deviceName = "Lamp", value = "Level 2", name = " Hall ")
+    private val s = AddTriggerState(kind = TriggerKind.WIFI, captured = "Home", name = " Hall ")
 
     @Test fun normalizeStripsQuotesAndRejectsPlaceholders() {
         assertEquals("Home", TriggerAddWifi.normalize("\"Home\""))
@@ -36,8 +36,6 @@ class TriggerAddWifiTest {
             val current = WifiTransition.currentSsid("\"Home\"", true)
             assertEquals(current, stored)
         }
-        // an entry stored by the old screen (the plain SSID) is found by the duplicate check
-        assertEquals("Home", TriggerAddWifi.existing(listOf(row("Home")), "\"Home\"")?.draft?.key?.id)
     }
 
     @Test fun optionsListCleansSortsAndDropsTheConnectedNetwork() {
@@ -71,14 +69,6 @@ class TriggerAddWifiTest {
         assertTrue(both.wifiOff && both.needsLocation)
     }
 
-    @Test fun existingFindsAStoredNetworkOnly() {
-        val rows = listOf(row("Home"), row("Office"))
-        assertEquals("Office", TriggerAddWifi.existing(rows, "Office")?.draft?.key?.id)
-        assertNull(TriggerAddWifi.existing(rows, "Other"))
-        assertNull(TriggerAddWifi.existing(rows, null))
-        assertNull(TriggerAddWifi.existing(rows, "<unknown ssid>"))
-    }
-
     @Test fun settingsPanelFromAndroid10() {
         assertEquals("android.settings.panel.action.WIFI", TriggerAddWifi.settingsAction(29))
         assertEquals("android.settings.panel.action.WIFI", TriggerAddWifi.settingsAction(34))
@@ -92,35 +82,19 @@ class TriggerAddWifiTest {
         assertFalse(f.canAdvance(atCapture))
         val chosen = f.capture(atCapture, TriggerAddWifi.normalize("\"Home\""))
         assertTrue(f.canAdvance(chosen))
-        assertEquals(AddStep.ACTION, f.next(chosen).step)
+        assertEquals(AddStep.NAME_REVIEW, f.next(chosen).step)
         // an unusable typed name never becomes the captured network
         assertFalse(f.canAdvance(f.capture(atCapture, TriggerAddWifi.normalize("<unknown ssid>"))))
     }
 
-    @Test fun suggestionJoinsNetworkAndDevice() {
-        assertEquals("Home · Lamp", TriggerAddWifi.suggestion(s))
-        assertEquals("Home", TriggerAddWifi.suggestion(s.copy(deviceIdx = 0, deviceName = "")))
+    @Test fun suggestionIsTheNetworkName() {
+        assertEquals("Home", TriggerAddWifi.suggestion(s))
     }
 
-    @Test fun entryCarriesTheLinkedDevice() {
-        val e = TriggerAddWifi.entry(s, "srv", "Home server", "pw", turnOn = true)
+    @Test fun entryCarriesTheNetworkAndName() {
+        val e = TriggerAddWifi.entry(s)
         assertEquals("Home", e.ssid)
         assertEquals("Hall", e.name)
-        assertEquals(7, e.switchIdx)
-        assertEquals("Lamp", e.switchName)
-        assertEquals("Level 2", e.value)
-        assertEquals("pw", e.switchPassword)
-        assertEquals("srv", e.serverId)
-        assertTrue(e.isEnabled)
-    }
-
-    @Test fun entryWithoutDeviceIsNeverEnabledAndHasNoLeftovers() {
-        val e = TriggerAddWifi.entry(s.copy(deviceIdx = 0, deviceSkipped = true), null, null, "pw", turnOn = true)
-        assertFalse(e.isEnabled)
-        assertEquals(0, e.switchIdx)
-        assertNull(e.switchName)
-        assertNull(e.value)
-        assertEquals("", e.switchPassword)
     }
 
     @Test fun typedNameWithControlCharactersIsRefused() {
@@ -163,6 +137,4 @@ class TriggerAddWifiTest {
         assertFalse(TriggerAddWifi.showLocationServicesHint(TriggerAddWifi.options(false, true, null, emptyList()), false))
         assertFalse(TriggerAddWifi.showLocationServicesHint(TriggerAddWifi.options(true, false, null, emptyList()), false))
     }
-
-    private fun row(id: String) = TriggerRow(TriggerDraft(TriggerKey(id, 0)), TriggerServerState.Active)
 }

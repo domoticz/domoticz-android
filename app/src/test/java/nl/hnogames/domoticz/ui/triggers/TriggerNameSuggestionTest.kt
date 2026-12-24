@@ -6,31 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TriggerNameSuggestionTest {
-    private fun s(k: TriggerKind, p: String?, sec: String? = null, d: String? = null) = TriggerNameSuggestion.suggest(k, p, sec, d)
+    private fun s(k: TriggerKind, p: String?, sec: String? = null) = TriggerNameSuggestion.suggest(k, p, sec)
 
-    @Test fun sourceAndDevice() {
-        assertEquals("MyNet · Lamp", s(TriggerKind.WIFI, "MyNet", null, "Lamp"))
-    }
-
-    @Test fun sourceOnly() {
+    @Test fun theSourceIsTheName() {
         assertEquals("MyNet", s(TriggerKind.WIFI, "MyNet"))
         assertEquals("turn on the light", s(TriggerKind.SPEECH, "turn on the light"))
     }
 
-    @Test fun deviceOnlyFallback() {
-        assertEquals("Lamp", s(TriggerKind.NFC, null, null, "Lamp"))
-        assertEquals("Lamp", s(TriggerKind.WIFI, "  ", null, "Lamp"))
-    }
-
     @Test fun nothingGivesEmpty() {
         assertEquals("", s(TriggerKind.QR, null))
-        assertEquals("", s(TriggerKind.BLUETOOTH, "", " ", null))
+        assertEquals("", s(TriggerKind.BLUETOOTH, "", " "))
     }
 
     @Test fun bluetoothNameThenAddress() {
         assertEquals("Car", s(TriggerKind.BLUETOOTH, "Car", "AA:BB"))
         assertEquals("AA:BB:CC", s(TriggerKind.BLUETOOTH, null, "AA:BB:CC"))
-        assertEquals("AA:BB:CC · Lamp", s(TriggerKind.BEACON, " ", "AA:BB:CC", "Lamp"))
+        assertEquals("AA:BB:CC", s(TriggerKind.BEACON, " ", "AA:BB:CC"))
     }
 
     @Test fun qrTextShortened() {
