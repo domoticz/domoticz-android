@@ -12,6 +12,7 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
+import android.widget.Toast
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -122,7 +123,18 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubAc
         requireActivity().addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, inflater: MenuInflater) = inflater.inflate(R.menu.menu_triggers, menu)
 
+            override fun onPrepareMenu(menu: Menu) {
+                menu.findItem(R.id.action_delete_backups)?.isVisible = RoutineUpgrade.hasBackups(requireContext())
+            }
+
             override fun onMenuItemSelected(item: MenuItem): Boolean {
+                if (item.itemId == R.id.action_delete_backups) {
+                    RoutineConfirmDialog.show(
+                        childFragmentManager, ACTION_DELETE_BACKUPS, "", getString(R.string.routine_backups_delete),
+                        getString(R.string.routine_backups_delete_message), getString(R.string.delete), freshOnly = true,
+                    )
+                    return true
+                }
                 if (item.itemId != R.id.action_permissions) return false
                 startActivity(Intent(requireContext(), PermissionsSettingsActivity::class.java))
                 return true
@@ -447,6 +459,13 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubAc
         )
     }
 
+    private fun deleteBackups() {
+        val done = RoutineUpgrade.deleteBackups(requireContext())
+        val text = if (done) R.string.routine_backups_deleted else R.string.routine_not_saved
+        Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
+        requireActivity().invalidateMenu()
+    }
+
     private fun identity(entry: RoutineEntry) = when (entry) {
         is RoutineEntry.Ready -> "id:${entry.routine.id}"
         is RoutineEntry.Blocked -> "raw:${entry.raw}"
@@ -455,6 +474,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubAc
     private fun confirmed(action: String, payload: String) {
         when (action) {
             ACTION_DELETE_ROUTINE -> deleteRoutine(payload)
+            ACTION_DELETE_BACKUPS -> deleteBackups()
             ACTION_ENABLE_ROUTINE -> {
                 val yes = GuardedYes.decode(payload) ?: return
                 val result = effects.around {
@@ -640,6 +660,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubAc
         private const val ARG_FILTER = "filter"
         private const val STATE_FILTER = "filter"
         private const val ACTION_DELETE_ROUTINE = "delete_routine"
+        private const val ACTION_DELETE_BACKUPS = "delete_old_backups"
         private const val ACTION_MASTER_ON = "routine_master_on"
         private const val ACTION_ENABLE_ROUTINE = "enable_routine"
         private const val ACTION_DISCARD = "discard"

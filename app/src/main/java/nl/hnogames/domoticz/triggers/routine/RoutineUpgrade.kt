@@ -169,6 +169,17 @@ internal class RoutineUpgrade(
         UpgradeDiscard.DISCARDED
     }
 
+    /** Whether there are backups of the old triggers that may be deleted, given the [result] of [ensure]. */
+    fun hasBackups(result: UpgradeResult): Boolean =
+        RoutineStore.locked { !running && OldTriggerBackups.deletable(prefs.all(), result).isNotEmpty() }
+
+    /** Only after the user confirms. False when nothing could be deleted. */
+    fun deleteBackups(result: UpgradeResult): Boolean = RoutineStore.locked {
+        if (running) return@locked false
+        val keys = OldTriggerBackups.deletable(prefs.all(), result)
+        keys.isNotEmpty() && commit(emptyMap(), emptySet(), keys)
+    }
+
     /** [convert] under the lock of the caller. */
     private fun attempt(): UpgradeResult {
         running = true
@@ -359,7 +370,7 @@ internal class RoutineUpgrade(
         /** Set with the converted routines until their places are registered. */
         const val MARKER = "routine_register_places"
 
-        private const val LAST_WIFI = "lastWifiConnection"
+        internal const val LAST_WIFI = "lastWifiConnection"
         private const val DISCARDED = "_discarded"
         private const val RETRY_MS = 15 * 60_000L
         private const val SERVERS = "remote_servers"
@@ -406,6 +417,11 @@ internal class RoutineUpgrade(
         fun canDiscard(): Boolean = instance?.canDiscard() == true
 
         fun discard(context: Context): UpgradeDiscard = shared(context).discard().also { ensure(context) }
+
+        /** See [OldTriggerBackups]. */
+        fun hasBackups(context: Context): Boolean = shared(context).hasBackups(ensure(context))
+
+        fun deleteBackups(context: Context): Boolean = shared(context).deleteBackups(ensure(context))
 
         private fun shared(context: Context): RoutineUpgrade =
             instance ?: synchronized(this) { instance ?: create(context.applicationContext).also { instance = it } }

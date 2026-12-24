@@ -344,6 +344,19 @@ class RoutineUpgradeTest {
         assertEquals(UpgradeResult.Nothing, upgrade.ensure { it(true) })
     }
 
+    @Test fun deletingTheBackupsRemovesThemAndNothingElse() {
+        everyList()
+        assertEquals(false, upgrade().hasBackups(UpgradeResult.Nothing))
+        val result = run(register = true)
+        val backups = prefs.map.keys.filter { it.endsWith("_unparsed_backup") }
+        assertTrue(backups.isNotEmpty())
+        val kept = HashMap(prefs.map).apply { keys.removeAll(backups.toSet()) }
+        assertTrue(upgrade().hasBackups(result))
+        assertTrue(upgrade().deleteBackups(result))
+        assertEquals(kept, prefs.map)
+        assertFalse(upgrade().hasBackups(result))
+    }
+
     @Test fun discardRemovesNothingWhenTheBackupCannotBeWritten() {
         everyList()
         val before = HashMap(prefs.map)

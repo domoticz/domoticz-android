@@ -5,4 +5,9 @@
         android:id="@+id/action_permissions"
         android:title="@string/triggers_permissions"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_delete_backups"
+        android:title="@string/routine_backups_delete"
+        android:visible="false"
+        app:showAsAction="never" />
 </menu>
