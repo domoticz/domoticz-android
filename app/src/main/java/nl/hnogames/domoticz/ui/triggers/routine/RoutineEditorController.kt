@@ -1212,7 +1212,7 @@ class RoutineEditorController(
         val edited = d.toRoutine(savedName(d))
         val others = storedRoutines().filter { it.id != edited.id }
         val routine = edited.copy(note = RoutineNotes.after(edited, d.baselineRoutine(), others))
-        when (val result = env.store.saveEdited(routine, d.baseline, ownStarters)) {
+        when (val result = env.store.saveEdited(routine, d.baseline, ownStarters, shareStarters = ownStarters)) {
             is RoutineSave.Saved -> {
                 leftTrigger = leftOut(routine)
                 finished = true

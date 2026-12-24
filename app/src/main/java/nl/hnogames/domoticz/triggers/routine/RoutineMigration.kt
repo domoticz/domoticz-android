@@ -160,7 +160,7 @@ internal object RoutineMigration {
         val entries = TriggerKind.values().associateWith { read(it, input.lists[it], repairs) }
         val claimed = existing.flatMap { it.sources }.toSet() + (claims as? StoredClaims.Ok)?.claims?.keys.orEmpty()
         for ((kind, list) in entries) {
-            for (e in list) e.source = source(e, input, claimed)
+            for (e in list) e.source = source(e, input.normalize, claimed)
             settle(kind, list, input.normalize, claimed.filter { it.kind == kind.name }.map { it.source }.toSet())
         }
 
@@ -375,10 +375,22 @@ internal object RoutineMigration {
         null
     }
 
-    private fun source(e: Entry, input: MigrationInput, claimed: Set<RoutineSource>): String? = when (e.kind) {
+    /**
+     * The starters for one entry as the add flow captured it, one per event, derived as the conversion derives them.
+     * Empty when it has no id. [used] are the sources that are taken, which only matters for a voice phrase.
+     */
+    fun starters(kind: TriggerKind, entry: Any, used: Set<RoutineSource>, normalize: (String?) -> String): List<RoutineTrigger> {
+        val raw = gson.toJsonTree(entry).asJsonObject
+        val e = Entry(kind, 0, raw, raw, false)
+        val source = source(e, normalize, used) ?: return emptyList()
+        val data = data(e)
+        return events(kind).map { RoutineTrigger(kind, source, it, name = e.name.orEmpty(), data = data) }
+    }
+
+    private fun source(e: Entry, normalize: (String?) -> String, claimed: Set<RoutineSource>): String? = when (e.kind) {
         TriggerKind.BEACON -> TriggerRunId.beacon(e.id, int(e.o, "major"), int(e.o, "minor"))
         TriggerKind.GEOFENCE -> int(e.o, "id").toString()
-        TriggerKind.SPEECH -> SpeechClaimKey.of(e.id, input.normalize) {
+        TriggerKind.SPEECH -> SpeechClaimKey.of(e.id, normalize) {
             claimed.filter { it.kind == TriggerKind.SPEECH.name }.map { it.source }.toSet()
         }
         else -> e.id

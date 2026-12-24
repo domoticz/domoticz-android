@@ -192,8 +192,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
      * the hub is neither a conflict nor undone. Routine and claims are written in one commit.
      *
      * [schema2]: the edit holds the schema 2 fields. One that does not would drop them, so it is refused.
+     * [shareStarters]: routines have starters of their own, so another routine may start on the same tag, code, network,
+     * device, beacon or place. A voice phrase stays with one routine.
      */
-    fun saveEdited(routine: Routine, baseline: String?, schema2: Boolean = false): RoutineSave = synchronized(lock) {
+    fun saveEdited(
+        routine: Routine, baseline: String?, schema2: Boolean = false, shareStarters: Boolean = false,
+    ): RoutineSave = synchronized(lock) {
         val draft = (RoutineJson.readEntry(RoutineJson.toJson(routine)) as? RoutineEntry.Ready)?.routine
             ?.takeUnless { it.usesSchema2 && !schema2 }
             ?: return@synchronized RoutineSave.Invalid
@@ -213,8 +217,13 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             if (baseline == null || content(baseline) != now) return@synchronized RoutineSave.Changed(baselineOf(before))
         }
         val owned = before?.let { RoutineEntry.Ready(it).sources }.orEmpty().toSet()
-        val taken = draft.triggers.any { it.source.isNotEmpty() && RoutineSource(it.kind.name, it.source) !in owned &&
-            stored.isClaimed(it.kind, it.source) != ClaimState.FREE }
+        val taken = draft.triggers.any {
+            if (it.source.isEmpty() || RoutineSource(it.kind.name, it.source) in owned) return@any false
+            val state = stored.isClaimed(it.kind, it.source)
+            // when it cannot be told who holds a source, it is not shared either
+            val shared = shareStarters && it.kind != TriggerKind.SPEECH && state == ClaimState.CLAIMED
+            state != ClaimState.FREE && !shared
+        }
         if (taken) return@synchronized RoutineSave.SourceUsed
         val next = if (before == null) draft else draft.copy(enabled = before.enabled)
         when (save(next)) {
