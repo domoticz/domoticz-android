@@ -20,7 +20,8 @@ public class UpdateReceiver extends BroadcastReceiver {
             final int[] ids = WidgetIds.all(app);
             if (ids.length > 0) {
                 final PendingResult pending = goAsync();
-                WidgetRefresher.redraw(app, ids, pending::finish, null);
+                // the update reset every widget to the initialLayout: draw the saved data before the entitlement lookup
+                WidgetRefresher.redraw(app, ids, pending::finish, null, true);
             }
         }
     }

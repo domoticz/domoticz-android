@@ -88,6 +88,10 @@ object WidgetRenderer {
     internal fun configure(context: Context, widgetId: Int, palette: WidgetPalette): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_empty)
         paintPlain(views, palette)
+        // the layout's own default is the loading text (see widget_empty.xml)
+        views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_empty_title))
+        views.setTextViewText(R.id.widget_status, context.getString(R.string.widget_empty_subtitle))
+        views.setViewVisibility(R.id.widget_status, View.VISIBLE)
         val configIntent = Intent(context, WidgetConfigActivity::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

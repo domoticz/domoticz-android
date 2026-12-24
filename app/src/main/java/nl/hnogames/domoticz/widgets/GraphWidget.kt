@@ -23,7 +23,12 @@ class GraphWidget : AppWidgetProvider() {
         // as DomoticzWidget: draw from the cache inline, leave the fetch to the debounced worker
         WidgetScheduler.ensurePeriodic(context)
         val pending = goAsync()
-        if (ids.isEmpty()) finisher(pending).run() else WidgetRefresher.redraw(context, ids, finisher(pending))
+        if (ids.isEmpty()) {
+            finisher(pending).run()
+        } else {
+            val drawFirst = WidgetUpdateMark.firstSinceInstall(context, TAG)
+            WidgetRefresher.redraw(context, ids, finisher(pending), drawFirst = drawFirst)
+        }
         WidgetScheduler.refreshNow(context, false)
     }
 

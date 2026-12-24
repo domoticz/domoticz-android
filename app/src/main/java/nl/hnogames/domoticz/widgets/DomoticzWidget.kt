@@ -48,7 +48,8 @@ class DomoticzWidget : AppWidgetProvider() {
         // inline too would double every refresh and ignore the network constraint. The worker is debounced.
         WidgetScheduler.ensurePeriodic(context)
         val pending = goAsync()
-        WidgetRefresher.redraw(context, appWidgetIds, finisher(pending))
+        val drawFirst = WidgetUpdateMark.firstSinceInstall(context, TAG)
+        WidgetRefresher.redraw(context, appWidgetIds, finisher(pending), drawFirst = drawFirst)
         WidgetScheduler.refreshNow(context, false)
     }
 

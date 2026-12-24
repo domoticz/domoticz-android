@@ -78,6 +78,14 @@ class WidgetLayoutsRemoteViewsTest {
     }
 
     @Test
+    fun theInitialLayoutSaysLoadingNotUnconfigured() {
+        // shown for every widget after an app update, configured or not
+        val text = layoutText("empty")
+        assertTrue(text.contains("android:text=\"@string/widget_loading\""))
+        assertTrue(!text.contains("@string/widget_empty_"))
+    }
+
+    @Test
     fun theLastUpdateIsOnlyInTheDetailedLayout() {
         for (name in layouts) {
             assertEquals("$name: widget_last_update", name == "detailed", hasId(name, "widget_last_update"))

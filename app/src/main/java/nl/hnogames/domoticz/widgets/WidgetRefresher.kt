@@ -41,23 +41,25 @@ object WidgetRefresher {
 
     /**
      * Draws [widgetIds] from the cache without fetching (size changes, and the start of a refresh). The upsell
-     * replaces the content for a free user; [premium] skips the lookup when the caller already has it.
+     * replaces the content for a free user; [premium] skips the lookup when the caller already has it. [drawFirst]
+     * also draws the cache before the lookup, for widgets the system has just reset to the initialLayout (app update).
      */
     @JvmStatic
-    fun redraw(context: Context, widgetIds: IntArray, onFinished: Runnable?, premium: WidgetPremium? = null) {
+    @JvmOverloads
+    fun redraw(
+        context: Context, widgetIds: IntArray, onFinished: Runnable?, premium: WidgetPremium? = null,
+        drawFirst: Boolean = false
+    ) {
         val app = context.applicationContext
-        val withStatus = WidgetPremiumCallback { status ->
-            WidgetStore.execute {
-                try {
-                    val snapshot = WidgetDomoticz.snapshot(app)
-                    val action = WidgetGate.actionFor(status)
-                    for (id in widgetIds) drawFromStore(app, id, snapshot, action)
-                } finally {
-                    onFinished?.let { main.post(it) }
-                }
-            }
-        }
-        if (premium != null) withStatus.onResolved(premium) else WidgetEntitlement.resolve(withStatus)
+        RedrawSteps(
+            execute = WidgetStore::execute,
+            pass = {
+                val snapshot = WidgetDomoticz.snapshot(app)
+                val draw = { id: Int, action: WidgetGateAction -> drawFromStore(app, id, snapshot, action) }
+                draw
+            },
+            onError = { Log.e(TAG, "Drawing widgets from the cache failed", it) }
+        ).run(widgetIds, drawFirst, premium, WidgetEntitlement::resolve) { onFinished?.let { main.post(it) } }
     }
 
     /**
@@ -97,7 +99,7 @@ object WidgetRefresher {
         try {
             val snapshot = WidgetDomoticz.snapshot(app)
             val dao = WidgetStore.dao(app)
-            for (id in widgetIds) {
+            RedrawSteps.forEachWidget(widgetIds, { Log.e(TAG, "Drawing a widget from the cache failed", it) }) { id ->
                 val entity = dao.getWidget(id)
                 val resolution = entity?.let { snapshot.resolve(it.serverId, it.serverName) }
                 draw(app, id, entity, resolution, action)
