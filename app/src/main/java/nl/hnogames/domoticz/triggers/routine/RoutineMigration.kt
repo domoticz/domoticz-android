@@ -137,6 +137,9 @@ internal object RoutineMigration {
     /** [NOTE_WAS_OFF] and [NOTE_STARTER_IN_USE] at once. */
     const val NOTE_OFF_IN_USE = "off_starter_in_use"
 
+    /** [NOTE_WAS_OFF], and a routine on the device cannot be read, so it may use the same starter. */
+    const val NOTE_OFF_UNKNOWN = "off_starter_unknown"
+
     private val OFF_NOTES = setOf(null, NOTE_WAS_OFF, NOTE_BEACON_OFF)
     private val LOOK_NOTES = setOf(NOTE_IMPORTED, NOTE_DAMAGED_LIST, NOTE_UNKNOWN)
 
@@ -346,6 +349,7 @@ internal object RoutineMigration {
                 inUse && wasOff -> r.copy(note = NOTE_OFF_IN_USE)
                 inUse && (r.enabled || r.note in LOOK_NOTES) -> r.copy(enabled = false, note = NOTE_STARTER_IN_USE)
                 r.enabled && unknownStarters -> r.copy(enabled = false, note = NOTE_UNKNOWN)
+                wasOff && unknownStarters -> r.copy(note = NOTE_OFF_UNKNOWN)
                 else -> r
             }
             RoutineEntry.Ready(if (needsConfirmation(off)) unconfirmed(off) else off)

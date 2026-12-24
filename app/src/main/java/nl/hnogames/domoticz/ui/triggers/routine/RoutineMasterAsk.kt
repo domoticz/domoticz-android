@@ -13,13 +13,17 @@ import nl.hnogames.domoticz.ui.triggers.TriggerTexts
 /**
  * After a routine was switched on outside the editor: says which master switches it needs are off and offers to switch
  * them on. The yes is a [RoutineConfirmDialog] answer with the kinds as payload, see [kinds].
+ *
+ * The caller keeps the ids in saved state until the question could be shown, see [RoutineMasterPlan.ask].
  */
 internal object RoutineMasterAsk {
-    fun show(context: Context, fm: FragmentManager, action: String, ids: Set<String>, routines: List<Routine>) {
-        val plan = RoutineMasterPlan.switchedOn(ids, routines) { TriggerMasterPrefs.isOn(context, it) }
-        if (plan.off.isEmpty()) return
+    /** Returns the [ids] that still have to be asked about. */
+    fun show(context: Context, fm: FragmentManager, action: String, ids: Set<String>, routines: List<Routine>): Set<String> =
+        RoutineMasterPlan.ask(ids, routines, { TriggerMasterPrefs.isOn(context, it) }) { ask(context, fm, action, it) }
+
+    private fun ask(context: Context, fm: FragmentManager, action: String, plan: RoutineMasterPlan): Boolean {
         val names = plan.off.joinToString(", ") { TriggerTexts.kindName(context, it) }
-        RoutineConfirmDialog.show(
+        return RoutineConfirmDialog.show(
             fm, action, plan.off.joinToString(",") { it.name },
             context.getString(R.string.routine_master_ask_title, names),
             if (plan.others == 0) context.getString(R.string.routine_master_off)

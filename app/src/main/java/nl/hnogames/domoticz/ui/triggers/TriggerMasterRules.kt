@@ -27,6 +27,38 @@ class TurnOnQueue(names: Collection<String>? = null) {
     }
 }
 
+/**
+ * Pure: the master switch that waits for the permission that is being asked for. Only that one: a later grant, such as by
+ * the "Fix" button of a banner, must not turn on a switch the user was not asking about then.
+ */
+class PendingMaster {
+    private var kind: TriggerKind? = null
+
+    /** The switch of [kind] was flipped on and asks. */
+    fun flipped(kind: TriggerKind) {
+        this.kind = kind
+    }
+
+    /** A permission is asked for by something that is no master switch. */
+    fun askedWithoutSwitch() {
+        kind = null
+    }
+
+    fun switchedOff(kind: TriggerKind) {
+        if (this.kind == kind) this.kind = null
+    }
+
+    /** Whether the switch of [kind] waited for this answer. */
+    fun answered(kind: TriggerKind): Boolean = (this.kind == kind).also { if (it) this.kind = null }
+
+    fun names(): List<String> = listOfNotNull(kind?.name)
+
+    /** Several names, of an older version, do not tell which one was asked about last. */
+    fun restore(names: Collection<String>?) {
+        kind = TriggerMasterRules.pendingFromNames(names).singleOrNull()
+    }
+}
+
 /** Pure rule for what a permission result does to the master switch of a kind. */
 object TriggerMasterRules {
     enum class AfterPermission {
@@ -50,9 +82,6 @@ object TriggerMasterRules {
         verdict == TriggerSwitchRules.Verdict.PREMIUM_REQUIRED -> AfterPermission.PREMIUM_REQUIRED
         else -> AfterPermission.NOTHING
     }
-
-    /** The kind names to save for the pending set: sorted, so the saved form does not depend on set order. */
-    fun pendingToNames(names: Collection<String>): List<String> = names.distinct().sorted()
 
     /** The pending kinds read back from saved [names]; unknown names (an older or newer build) and null are dropped. */
     fun pendingFromNames(names: Collection<String>?): Set<TriggerKind> =

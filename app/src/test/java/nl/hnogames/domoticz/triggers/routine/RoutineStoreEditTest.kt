@@ -269,6 +269,19 @@ class RoutineStoreEditTest {
         assertEquals("RoutineYes(guarded=1)", RoutineYes("1", "tag-secret", setOf("a-1")).toString())
     }
 
+    @Test fun confirmAllIsRefusedAsAWholeWhileATriggerListHoldsEntries() {
+        val prefs = FakeRoutinePrefs()
+        RoutineStore(prefs).save(waiting("1"))
+        RoutineStore(prefs).save(waiting("2"))
+        val store = RoutineStore(prefs, claimFree = true)
+        val both = stored(store).map { yes(it) }
+        prefs.map[TriggerKind.NFC.prefKey] = """[{"id":"t","name":"N","enabled":true,"switchIdx":4}]"""
+        prefs.commits.clear()
+        assertEquals(listOf(RoutineWrite.OLD_TRIGGER, RoutineWrite.OLD_TRIGGER), store.confirmAndEnableAll(both))
+        assertTrue(prefs.commits.isEmpty())
+        assertTrue(stored(store).none { it.enabled })
+    }
+
     @Test fun confirmAllReportsAFailedCommit() {
         val prefs = FakeRoutinePrefs()
         val store = RoutineStore(prefs)

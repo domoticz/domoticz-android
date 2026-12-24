@@ -192,6 +192,23 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         write(WAITING_NOTICE) { "" }
     }
 
+    fun lapsedTold(): Boolean = try {
+        !store.get(LAPSED_NOTICE).isNullOrEmpty()
+    } catch (e: Exception) {
+        true
+    }
+
+    /** [tell]s once what cannot be reached without premium; false: it could not be shown. */
+    fun takeLapsedNotice(tell: () -> Boolean) {
+        if (lapsedTold()) return
+        try {
+            if (!tell()) return
+        } catch (e: Exception) {
+            return
+        }
+        write(LAPSED_NOTICE) { "told" }
+    }
+
     /** Entries written without a spoken word, and ones with a word this version does not know, have none. */
     private fun spoken(o: JSONObject) =
         SpeechAction.values().firstOrNull { it.name == o.optString("spoken") } ?: SpeechAction.TOGGLE
@@ -223,6 +240,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         private const val QUEUED = "queued|"
         private const val UNKNOWN_NOTICE = "unknown_notified"
         private const val WAITING_NOTICE = "upgrade_waiting_notified"
+        private const val LAPSED_NOTICE = "lapsed_notified"
 
         @JvmStatic
         fun of(context: Context): RoutineRunLog {

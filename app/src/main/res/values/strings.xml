@@ -1706,6 +1706,13 @@
     <string name="routine_upgrade_newer">Your triggers are not moved to routines, because the routines were saved by a newer version of the app. Update the app.</string>
     <string name="routine_upgrade_failed">Moving your triggers to routines failed. Nothing was lost.</string>
     <string name="routine_upgrade_retry">Try again</string>
+    <string name="routine_upgrade_discard">Discard old triggers</string>
+    <string name="routine_upgrade_discard_offer">It keeps failing. Until the old triggers are moved or discarded, no routine can be saved or switched on.</string>
+    <string name="routine_upgrade_discard_message">The triggers that were not moved are removed: their NFC tags, QR codes, Wi-Fi networks, Bluetooth devices, beacons, places and voice commands, with the action and passcode of each. Routines you already have stay. A copy stays on this phone, but the app cannot undo this.</string>
+    <plurals name="routine_lapsed">
+        <item quantity="one">Your triggers were moved to routines. %1$d item is switched off or needs a look, and the trigger screen needs premium.</item>
+        <item quantity="other">Your triggers were moved to routines. %1$d items are switched off or need a look, and the trigger screen needs premium.</item>
+    </plurals>
     <string name="routine_upgrade_done">Your triggers are moved to routines.</string>
     <string name="routine_upgrade_notice_title">Triggers need your attention</string>
     <plurals name="routine_waiting_confirm">
@@ -2019,6 +2026,7 @@
     <string name="routine_reason_unknown">Left off: it could not be checked whether another routine uses this starter.</string>
     <string name="routine_reason_starter_in_use">Left off: another routine already uses this starter. Change the starter here or there.</string>
     <string name="routine_reason_off_starter_in_use">Left off: this routine was switched off before the import, and another routine already uses this starter. If you turn it on, both run.</string>
+    <string name="routine_reason_off_starter_unknown">Left off: this routine was switched off before the import, and it could not be compared with all routines on this phone. If you turn it on, both may run.</string>
     <string name="routine_reason_replaced_by">Left off: \"%1$s\" took over this starter. Give this routine another starter, or delete it.</string>
     <string name="routine_reason_replaced">Left off: another routine took over this starter. Give this routine another starter, or delete it.</string>
     <string name="routine_reason_imported">Left off: this routine came from an import. Turn it on to confirm what it does.</string>

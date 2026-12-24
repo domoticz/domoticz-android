@@ -19,6 +19,19 @@ internal data class RoutineMasterPlan(val turnOn: List<TriggerKind>, val ask: Li
             return of(kinds.distinct().filterNot(masterOn), others)
         }
 
+        /**
+         * Asks about the masters that the routines [pending], which were switched on, still need. [show] says whether the
+         * question is up. Returns what is left to ask about later.
+         */
+        fun ask(
+            pending: Set<String>, routines: List<Routine>, masterOn: (TriggerKind) -> Boolean,
+            show: (RoutineMasterPlan) -> Boolean,
+        ): Set<String> {
+            if (pending.isEmpty()) return pending
+            val plan = switchedOn(pending, routines, masterOn)
+            return if (plan.off.isEmpty() || show(plan)) emptySet() else pending
+        }
+
         fun of(off: List<TriggerKind>, others: List<Routine>): RoutineMasterPlan {
             fun waiting(kind: TriggerKind) =
                 others.filter { r -> r.enabled && r.triggers.any { it.enabled && it.kind == kind } }.map { it.id }

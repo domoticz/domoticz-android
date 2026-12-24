@@ -224,6 +224,21 @@ class RoutineReviewSafetyTest {
     }
 
     @Test
+    fun anOldEntryThatWasOff_nextToAnUnreadableRoutine_saysItCouldNotBeCompared() {
+        // a stored routine without anything that tells what it starts on
+        val device = input(emptyMap(), routines = RoutineFixtures.file("""{"id":"odd","name":"Odd"}"""))
+        val off = entry("tag-a", "Old").replace("\"enabled\":true", "\"enabled\":false")
+        val result = RoutineMigration.importOld(input(mapOf(TriggerKind.NFC to "[$off]")), device) as MigrationResult.Done
+        val added = ready(result.values[RoutineStore.KEY]).single { it.name == "Old" }
+        assertFalse(added.enabled)
+        assertEquals(RoutineMigration.NOTE_OFF_UNKNOWN, added.note)
+        assertEquals(ReviewGroup.WAS_OFF, items(listOf(added)).single().group)
+        assertEquals(RoutineMigration.NOTE_OFF_UNKNOWN, RoutineReason.of(added, emptyList())?.code)
+        // switching it on answers the note
+        assertNull(RoutineNotes.after(added.copy(enabled = true), added, emptyList()))
+    }
+
+    @Test
     fun anOldEntryThatWasOff_stillWarnsWhenItsStarterIsInUse() {
         val device = input(emptyMap(), routines = list(routine("mine", "tag-a")))
         val off = entry("tag-a", "Old").replace("\"enabled\":true", "\"enabled\":false")

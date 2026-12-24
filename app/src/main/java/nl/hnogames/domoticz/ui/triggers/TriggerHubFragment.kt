@@ -59,17 +59,8 @@ import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 import nl.hnogames.domoticz.ui.triggers.routine.GuardSummary
 import nl.hnogames.domoticz.ui.triggers.routine.GuardedYes
-import nl.hnogames.domoticz.ui.triggers.routine.DeviceRead
 import nl.hnogames.domoticz.ui.triggers.routine.ReviewRead
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineActionRules
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineDeviceReader
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewModel
-import nl.hnogames.domoticz.triggers.TriggerExecutor
-import nl.hnogames.domoticz.triggers.TriggerServer
 import nl.hnogames.domoticz.triggers.routine.RoutineAction
-import nl.hnogames.domoticz.ui.device.AndroidLabelSource
-import nl.hnogames.domoticz.ui.device.DeviceUiMapper
-import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewActivity
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineGuardTexts
@@ -95,6 +86,7 @@ class TriggerHubViewModel : ViewModel() {
 class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHost, TriggerHubActions, TriggerKindHost, TriggerAddHost {
     private val model: TriggerHubViewModel by viewModels()
     private val conversion: RoutineConvertViewModel by viewModels()
+    private val asks: RoutineAskViewModel by viewModels()
     private lateinit var routines: RoutineStore
     private lateinit var effects: RoutineSideEffects
     private lateinit var repo: TriggerRepository
@@ -105,7 +97,6 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     private var filter: TriggerKind? = null
     private var renameTarget: String? = null
     private var passwordTarget: String? = null
-    private var readingDevices = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -170,6 +161,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         model.pendingUndo?.let { showUndo(it) }
         model.pendingRoutineUndo?.let { showRoutineUndo(it) }
         conversion.outcome.observe(viewLifecycleOwner) { converted(it ?: return@observe) }
+        asks.question.observe(viewLifecycleOwner) { askPending() }
         // a scanned code that is not known yet: only on a fresh start, so a rotation or process death never opens it again
         if (savedInstanceState == null) requireArguments().getString(ARG_ADD_QR)?.let { addScanned(it) }
     }
@@ -188,6 +180,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         super.onResume()
         convert()
         reload()
+        askPending()
     }
 
     /**
@@ -198,6 +191,13 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         if (!repo.listsClosed) return
         RoutineUpgrade.ensure(requireContext())
         runCatching { AppController.getInstance().updateRoutineBeacons() }
+    }
+
+    /** "Try again" of the banner: a failure after it lets the old triggers be discarded. */
+    private fun retryUpgrade() {
+        RoutineUpgrade.retry(requireContext())
+        convert()
+        reload()
     }
 
     // ---- list ----------------------------------------------------------------------------------------------
@@ -293,7 +293,9 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         // claims belong to the lists, so with those closed there is nothing to resolve or release
         val repair = RoutineRepair.of(stored.list, stored.isNewer(), stored.cannotTell(), stored.keptClaims())
             ?.takeUnless { repo.listsClosed && (it == RoutineRepair.Unknown || it is RoutineRepair.Kept) }
-        val notices = if (repo.listsClosed) RoutineNotice.of(ready, routines.repairs(), RoutineUpgrade.last) else emptyList()
+        val notices =
+            if (repo.listsClosed) RoutineNotice.of(ready, routines.repairs(), RoutineUpgrade.last, RoutineUpgrade.canDiscard())
+            else emptyList()
         area.visibility = if (banners.isEmpty() && repair == null && notices.isEmpty()) View.GONE else View.VISIBLE
         if (repair != null) addRepairBanner(area, repair)
         notices.forEach { addNotice(area, it) }
@@ -537,7 +539,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
         when (effects.around { routines.setEnabled(routine.id, on) }) {
             RoutineWrite.OK -> if (on) askMasters(routine.id)
-            RoutineWrite.UNCONFIRMED -> confirmRoutine(routine)
+            // reads the devices first: a yes allows more than the guard does only for one that was read as guarded
+            RoutineWrite.UNCONFIRMED -> if (!asks.start(routine.id)) message(getString(R.string.routine_reading_device), null, null)
             RoutineWrite.PHRASE_TAKEN -> message(getString(R.string.routine_phrase_taken), null, null)
             RoutineWrite.OLD_TRIGGER -> message(getString(R.string.routine_old_trigger_on), null, null)
             else -> message(getString(R.string.routine_not_saved), null, null)
@@ -546,51 +549,38 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         adapter.rebind(card.key)
     }
 
-    /** After the routine [id] was switched on; posted, as a question that is closing has the same tag. */
+    /** After the routine [id] was switched on. */
     private fun askMasters(id: String) {
         if (!repo.listsClosed) return
-        view?.post {
-            if (isAdded) {
-                RoutineMasterAsk.show(requireContext(), childFragmentManager, ACTION_MASTER_ON, setOf(id), routines.ready())
-            }
+        asks.masterPending = asks.masterPending + id
+        askPending()
+    }
+
+    /** Asks what is still to be asked; what cannot be shown now stays with [asks]. */
+    private fun askPending() {
+        if (view == null) return
+        val pending = asks.masterPending
+        if (pending.isNotEmpty()) {
+            asks.masterPending =
+                RoutineMasterAsk.show(requireContext(), childFragmentManager, ACTION_MASTER_ON, pending, routines.ready())
+        }
+        val question = asks.question.value ?: return
+        val now = routines.ready().firstOrNull { it.id == question.routine.id }
+        when (RoutineQuestionStep.of(question.routine, now)) {
+            RoutineQuestionStep.ASK -> if (ask(question.routine, question.actions, question.reads)) asks.asked()
+            RoutineQuestionStep.READ_AGAIN -> asks.readAgain()
+            RoutineQuestionStep.DROP -> asks.asked()
         }
     }
 
-    /** Reads the devices first: a yes allows more than the guard does only for one that was read as guarded. */
-    private fun confirmRoutine(routine: Routine) {
-        if (readingDevices) return
-        readingDevices = true
-        val actions = routine.actions.filter { it.unconfirmed }
-        val server = (TriggerExecutor.resolveServer(
-            repo.serverList(), routine.serverId.takeUnless { routine.activeServer },
-            routine.serverName.takeUnless { routine.activeServer }, repo.activeServer(),
-        ) as? TriggerServer.Found)?.server
-        val mapper = DeviceUiMapper(MapperConfig(), AndroidLabelSource)
-        val reads = arrayOfNulls<ReviewRead>(actions.size)
-        var waiting = actions.size
-        fun done() {
-            readingDevices = false
-            if (isAdded && view != null) ask(routine, actions, reads.toList())
-        }
-        if (actions.isEmpty()) return done()
-        actions.forEachIndexed { i, action ->
-            RoutineDeviceReader.read(requireContext().applicationContext, server, action.idx, action.isSceneOrGroup) { read ->
-                reads[i] = (read as? DeviceRead.Found)?.let {
-                    RoutineReviewModel.read(RoutineActionRules.commands(it.device, it.members, mapper))
-                } ?: ReviewRead.UNREADABLE
-                if (--waiting == 0) done()
-            }
-        }
-    }
-
-    private fun ask(routine: Routine, actions: List<RoutineAction>, reads: List<ReviewRead?>) {
+    private fun ask(routine: Routine, actions: List<RoutineAction>, reads: List<ReviewRead?>): Boolean {
         val guarded = actions.filterIndexed { i, _ -> reads[i] == ReviewRead.GUARDED }.mapNotNull { it.id }.toSet()
         val unread = actions.filterIndexed { i, _ -> reads[i] == ReviewRead.UNREADABLE }.map { it.name }
         val summary = GuardSummary.of(routine, actions) { kind, source ->
             repo.rows(kind).firstOrNull { it.draft.runId == source }
                 ?.let { TriggerKindUi.shownName(kind, it.draft.name) }?.ifBlank { null }
         }.copy(unread = unread, unchecked = guarded.isEmpty() && unread.size < actions.size)
-        RoutineConfirmDialog.show(
+        return RoutineConfirmDialog.show(
             childFragmentManager, ACTION_ENABLE_ROUTINE,
             GuardedYes(routine.id, guarded, RoutineStore.baselineOf(routine)).encode(),
             getString(RoutineGuardTexts.title(summary)), RoutineGuardTexts.message(requireContext(), summary),
@@ -645,8 +635,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                 reload()
             }
             ACTION_MASTER_ON -> master.turnOnInTurn(RoutineMasterAsk.kinds(payload))
-            // after the list has closed, so the confirmation can use the same dialog tag
-            ACTION_PICK_CLAIM -> view?.post { if (isAdded) confirmRelease(payload) }
+            ACTION_PICK_CLAIM -> confirmRelease(payload)
+            ACTION_DISCARD_OLD -> {
+                if (!effects.around { RoutineUpgrade.discard(requireContext()) }) message(getString(R.string.routine_not_saved), null, null)
+                convert()
+                reload()
+            }
             ACTION_RESOLVE -> repaired(routines.resolveUnknown())
             ACTION_DISCARD -> {
                 val result = effects.around { routines.discardUnreadable() }
@@ -753,11 +747,17 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                     action(R.string.perm_sys_open_settings) {
                         startActivity(Intent(requireContext(), ServerListSettingsActivity::class.java))
                     }
-                } else action(R.string.routine_upgrade_retry) { convert(); reload() }
+                } else action(R.string.routine_upgrade_retry) { retryUpgrade() }
             }
             RoutineNotice.Failed -> {
                 text.setText(R.string.routine_upgrade_failed)
-                action(R.string.routine_upgrade_retry) { convert(); reload() }
+                action(R.string.routine_upgrade_retry) { retryUpgrade() }
+            }
+            RoutineNotice.Discard -> {
+                text.setText(R.string.routine_upgrade_discard_offer)
+                action(R.string.routine_upgrade_discard) {
+                    ask(ACTION_DISCARD_OLD, "", R.string.routine_upgrade_discard, getString(R.string.routine_upgrade_discard_message))
+                }
             }
             is RoutineNotice.Unconfirmed -> {
                 text.text = resources.getQuantityString(R.plurals.routine_waiting_confirm, notice.count, notice.count)
@@ -882,6 +882,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         private const val ACTION_ENABLE_ROUTINE = "enable_routine"
         private const val ACTION_RESOLVE = "resolve"
         private const val ACTION_DISCARD = "discard"
+        private const val ACTION_DISCARD_OLD = "discard_old"
         private const val ACTION_RELEASE = "release"
 
         fun newInstance(filter: String?) = TriggerHubFragment().apply { arguments = bundleOf(ARG_FILTER to filter) }

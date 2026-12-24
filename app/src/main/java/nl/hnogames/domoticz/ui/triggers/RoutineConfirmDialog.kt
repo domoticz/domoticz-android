@@ -14,7 +14,8 @@ import java.util.UUID
 /**
  * A yes or no question, or a list to pick from, that survives a rotation. Only "yes" or a pick is reported, with the action
  * and payload given to [show]; for a list it is the payload of the picked item. It has its own result key, so it does not take
- * the listener of another dialog in the same fragment manager.
+ * the listener of another dialog in the same fragment manager. Each action has a tag of its own ([tagOf]): a dialog that was
+ * just answered is still there when the question that follows is shown, and must not stand in its way.
  *
  * Cancel has the focus. A question shown with `freshOnly` is not answered after the process died: it goes away, and is
  * asked again when the user does what led to it again.
@@ -65,6 +66,7 @@ class RoutineConfirmDialog : AppCompatDialogFragment() {
     companion object {
         private const val REQUEST_KEY = "routine_confirm_result"
         private const val TAG_DIALOG = "routine_confirm"
+        private const val ACTION_NOTICE = "notice"
         private const val ACTION = "action"
         private const val PAYLOAD = "payload"
         private const val TITLE = "title"
@@ -78,37 +80,45 @@ class RoutineConfirmDialog : AppCompatDialogFragment() {
         /** Another in every process. */
         private val process = UUID.randomUUID().toString()
 
+        /** The fragment tag of the question for [action]; the same question is not shown twice. */
+        fun tagOf(action: String) = "$TAG_DIALOG:$action"
+
+        /** False when it could not be shown: the state is saved already, or the same question is still up. */
+        private fun free(fm: FragmentManager, action: String) = !fm.isStateSaved && fm.findFragmentByTag(tagOf(action)) == null
+
         /** [payloads] belong to [items] by position and are stored with the dialog. */
         fun showList(fm: FragmentManager, action: String, title: String, items: List<String>, payloads: List<String>) {
-            if (fm.isStateSaved || fm.findFragmentByTag(TAG_DIALOG) != null) return
+            if (!free(fm, action)) return
             RoutineConfirmDialog().apply {
                 arguments = bundleOf(ACTION to action, TITLE to title, ITEMS to items.toTypedArray(), PAYLOADS to payloads.toTypedArray())
-            }.show(fm, TAG_DIALOG)
+            }.show(fm, tagOf(action))
         }
 
+        /** True when the question was shown; false when the caller has to ask again later. */
         @JvmStatic
         @JvmOverloads
         fun show(
             fm: FragmentManager, action: String, payload: String, title: String, message: String, positive: String,
             freshOnly: Boolean = false,
-        ) {
-            if (fm.isStateSaved || fm.findFragmentByTag(TAG_DIALOG) != null) return
+        ): Boolean {
+            if (!free(fm, action)) return false
             RoutineConfirmDialog().apply {
                 arguments = bundleOf(ACTION to action, PAYLOAD to payload, TITLE to title, MESSAGE to message, POSITIVE to positive)
                 if (freshOnly) requireArguments().putString(PROCESS, process)
-            }.show(fm, TAG_DIALOG)
+            }.show(fm, tagOf(action))
+            return true
         }
 
         /** Something to read, with one button that is reported as a yes. It cannot be closed another way. */
         @JvmStatic
         fun notice(fm: FragmentManager, title: String, message: String) {
-            if (fm.isStateSaved || fm.findFragmentByTag(TAG_DIALOG) != null) return
+            if (!free(fm, ACTION_NOTICE)) return
             RoutineConfirmDialog().apply {
                 arguments = bundleOf(
                     TITLE to title, MESSAGE to message, POSITIVE to Resources.getSystem().getString(android.R.string.ok),
                     NOTICE to true,
                 )
-            }.show(fm, TAG_DIALOG)
+            }.show(fm, tagOf(ACTION_NOTICE))
         }
 
         @JvmStatic

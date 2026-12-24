@@ -87,12 +87,23 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         model = review
         review.items.observe(this) { render(review, it) }
         review.load()
+        askMasters()
     }
 
     override fun onResume() {
         super.onResume()
         // a routine may have been edited in the meantime
         model?.load()
+        askMasters()
+    }
+
+    /** Asks what is still to be asked; what cannot be shown now stays with the model. */
+    private fun askMasters() {
+        val review = model ?: return
+        if (isFinishing) return
+        review.masterPending = RoutineMasterAsk.show(
+            this, supportFragmentManager, ACTION_MASTER, review.masterPending, RoutineStore.of(this).ready(),
+        )
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -250,12 +261,9 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         told(results.values)
         val on = results.filterValues { it == RoutineWrite.OK }.keys
         if (on.isEmpty() || !RoutineStarters.OWN_STARTERS) return
-        // the question before it is still closing, and has the same tag
-        findViewById<View>(R.id.coordinatorLayout).post {
-            if (!isFinishing) {
-                RoutineMasterAsk.show(this, supportFragmentManager, ACTION_MASTER, on, RoutineStore.of(this).ready())
-            }
-        }
+        val review = model ?: return
+        review.masterPending = review.masterPending + on
+        askMasters()
     }
 
     private fun told(results: Collection<RoutineWrite>) {

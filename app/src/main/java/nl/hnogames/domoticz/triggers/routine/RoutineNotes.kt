@@ -23,7 +23,7 @@ object RoutineNotes {
     /** A note that only asks the user to look at the routine: turning it on answers it. */
     fun lookOnly(note: String?): Boolean = when (note?.substringBefore(':')) {
         RoutineMigration.NOTE_BEACON_OFF, RoutineMigration.NOTE_DAMAGED_LIST, RoutineMigration.NOTE_UNKNOWN,
-        RoutineMigration.NOTE_IMPORTED, RoutineMigration.NOTE_WAS_OFF -> true
+        RoutineMigration.NOTE_IMPORTED, RoutineMigration.NOTE_WAS_OFF, RoutineMigration.NOTE_OFF_UNKNOWN -> true
         else -> false
     }
 
@@ -49,7 +49,7 @@ object RoutineNotes {
             // the user only has to look at these: turning the routine on says so too
             RoutineMigration.NOTE_BEACON_OFF, RoutineMigration.NOTE_DAMAGED_LIST -> changed || routine.enabled
             // whether another routine took it over is not answered by a change of starters
-            RoutineMigration.NOTE_UNKNOWN, RoutineMigration.NOTE_WAS_OFF -> routine.enabled
+            RoutineMigration.NOTE_UNKNOWN, RoutineMigration.NOTE_WAS_OFF, RoutineMigration.NOTE_OFF_UNKNOWN -> routine.enabled
             RoutineMigration.NOTE_IMPORTED -> routine.actions.none { it.unconfirmed }
             RoutineMigration.NOTE_NO_ID -> changed
             RoutineMigration.NOTE_DUPLICATE, RoutineMigration.NOTE_REPLACED, RoutineMigration.NOTE_REPLACED_BY,

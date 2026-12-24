@@ -82,6 +82,10 @@ internal class RoutineUpgrade(
     private var running = false
     private var retryAt = Long.MIN_VALUE
 
+    /** The user tried again and it failed again. */
+    @Volatile
+    private var retriedInVain = false
+
     /** Old data may be back, as after an import: the next call looks again. */
     fun reset() = RoutineStore.locked {
         nothingLeft = false
@@ -111,8 +115,50 @@ internal class RoutineUpgrade(
             }
         }
         if (due) handOff(register)
+        if (result != UpgradeResult.Failed) retriedInVain = false
         return result
     }
+
+    /** [ensure] as asked for by the user: a failure lets the old triggers be discarded. */
+    fun retry(register: (done: (Boolean) -> Unit) -> Unit): UpgradeResult =
+        ensure(register).also { if (it == UpgradeResult.Failed) retriedInVain = true }
+
+    /** Whether converting keeps failing and there are old triggers that stand in the way. */
+    fun canDiscard(): Boolean = retriedInVain && oldTriggers(prefs.all()).isNotEmpty()
+
+    /**
+     * Only after the user confirms: removes the old trigger lists and the remembered network, each copied to a backup of
+     * its own in the same commit. Routines and claims stay. False when nothing was removed.
+     */
+    fun discard(): Boolean = RoutineStore.locked {
+        if (!retriedInVain) return@locked false
+        val all = prefs.all()
+        val old = oldTriggers(all)
+        if (old.isEmpty()) return@locked false
+        val backups = LinkedHashMap<String, String>()
+        old.forEach { (key, value) ->
+            var n = 1
+            var name: String
+            do {
+                name = RoutineStore.backupKey(key + DISCARDED + if (n == 1) "" else "_$n")
+                n++
+            } while (all[name] != null && all[name] != value)
+            if (all[name] == null) backups[name] = value
+        }
+        if (!commit(backups, emptySet(), old.keys)) {
+            // the values in memory are changed even so: put back what was there
+            prefs.commit(old, emptySet(), backups.keys)
+            return@locked false
+        }
+        retriedInVain = false
+        nothingLeft = false
+        retryAt = Long.MIN_VALUE
+        true
+    }
+
+    private fun oldTriggers(all: Map<String, Any?>): Map<String, String> =
+        (TriggerKind.values().map { it.prefKey } + LAST_WIFI)
+            .mapNotNull { key -> (all[key] as? String)?.let { key to it } }.toMap()
 
     private fun convert(): UpgradeResult {
         val all = prefs.all()
@@ -273,6 +319,7 @@ internal class RoutineUpgrade(
         const val MARKER = "routine_register_places"
 
         private const val LAST_WIFI = "lastWifiConnection"
+        private const val DISCARDED = "_discarded"
         private const val RETRY_MS = 15 * 60_000L
         private const val SERVERS = "remote_servers"
         private const val ACTIVE = "active_server"
@@ -309,16 +356,28 @@ internal class RoutineUpgrade(
         fun ensure(
             context: Context,
             register: (done: (Boolean) -> Unit) -> Unit = { RoutineRegistrations.register(context, it) },
-        ): UpgradeResult =
-            (instance ?: synchronized(this) { instance ?: create(context.applicationContext).also { instance = it } })
-                .ensure(register)
-                .also {
-                    last = it
-                    // a success by any way, also the hub's, lets the next failure be told
-                    if (it == UpgradeResult.Nothing || it is UpgradeResult.Migrated) {
-                        RoutineRunLog.of(context).forgetWaitingNotice()
-                    }
-                }
+        ): UpgradeResult = told(context, shared(context).ensure(register))
+
+        /** [ensure] as the "Try again" buttons ask for it, see [RoutineUpgrade.canDiscard]. */
+        fun retry(context: Context): UpgradeResult =
+            told(context, shared(context).retry { RoutineRegistrations.register(context, it) })
+
+        /** Whether the old triggers may be discarded, see [RoutineUpgrade.discard]. */
+        fun canDiscard(): Boolean = instance?.canDiscard() == true
+
+        fun discard(context: Context): Boolean = shared(context).discard().also { if (it) ensure(context) }
+
+        private fun shared(context: Context): RoutineUpgrade =
+            instance ?: synchronized(this) { instance ?: create(context.applicationContext).also { instance = it } }
+
+        private fun told(context: Context, result: UpgradeResult): UpgradeResult {
+            last = result
+            // a success by any way, also the hub's, lets the next failure be told
+            if (result == UpgradeResult.Nothing || result is UpgradeResult.Migrated) {
+                RoutineRunLog.of(context).forgetWaitingNotice()
+            }
+            return result
+        }
 
         /** What the latest call came to, for the screens; null when there was none in this process. */
         @Volatile

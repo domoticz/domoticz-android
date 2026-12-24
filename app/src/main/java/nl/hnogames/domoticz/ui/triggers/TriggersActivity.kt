@@ -15,16 +15,27 @@ import nl.hnogames.domoticz.ServerListSettingsActivity
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineLapsed
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade
-import nl.hnogames.domoticz.triggers.routine.UpgradeWait
 import nl.hnogames.domoticz.triggers.routine.text
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetEntitlement
+
+/** When a tap on a trigger notification may open the trigger screen: once, and never past the app lock. */
+object TriggerOpenGate {
+    /** [asked] by the notification's intent; one that is started again from the recents does not count. */
+    @JvmStatic
+    fun fromIntent(asked: Boolean, flags: Int): Boolean = asked && flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+
+    @JvmStatic
+    fun open(pending: Boolean, finishing: Boolean, destroyed: Boolean, authPending: Boolean): Boolean =
+        pending && !finishing && !destroyed && !authPending
+}
 
 /** Who may open the hub. */
 object TriggerHubEntry {
@@ -33,6 +44,13 @@ object TriggerHubEntry {
      * answers, so a recreated hub is never thrown out; only a fresh start is gated.
      */
     fun allowed(premium: Boolean, restored: Boolean): Boolean = premium || restored
+
+    /**
+     * Whether a rejected screen tells how the conversion went instead: it was opened by a notification about that (the
+     * triggers may be converted by now), it showed it before, or the lists are not converted.
+     */
+    fun statusInstead(fromNotice: Boolean, wasStatus: Boolean, stuck: () -> Boolean): Boolean =
+        fromNotice || wasStatus || stuck()
 
     /**
      * Applies [allowed], but only rejects after the store has had its say: a process that was just started does not
@@ -74,7 +92,12 @@ class TriggersActivity : AppCompatAssistActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         setTitle(R.string.triggers_title)
         wasStatus = savedInstanceState?.getBoolean(STATE_STATUS) == true
-        RoutineConfirmDialog.listen(supportFragmentManager, this) { action, _ -> if (action == ACTION_DISCARD) discard() }
+        RoutineConfirmDialog.listen(supportFragmentManager, this) { action, _ ->
+            when (action) {
+                ACTION_DISCARD -> discard()
+                ACTION_DISCARD_OLD -> discardOld()
+            }
+        }
         val loading = findViewById<View>(R.id.trigger_loading)
         TriggerHubEntry.open(
             premium = EntitlementRepository::isPremium,
@@ -90,7 +113,8 @@ class TriggersActivity : AppCompatAssistActivity() {
                 showHub()
             },
             reject = {
-                if (wasStatus || upgradeNotice() != null) {
+                val fromNotice = RoutineStarters.OWN_STARTERS && intent.getBooleanExtra(EXTRA_FROM_NOTICE, false)
+                if (TriggerHubEntry.statusInstead(fromNotice, wasStatus) { upgradeNotice() != null }) {
                     // [checking] stays set, so a recreated screen asks about premium again
                     loading.visibility = View.GONE
                     status = true
@@ -116,44 +140,61 @@ class TriggersActivity : AppCompatAssistActivity() {
 
     private fun showStatus() {
         val notice = upgradeNotice()
+        val routines = RoutineStore.of(this)
         val area = findViewById<LinearLayout>(R.id.trigger_status_area)
         findViewById<View>(R.id.trigger_status).visibility = View.VISIBLE
         area.removeAllViews()
-        val item = layoutInflater.inflate(R.layout.item_trigger_banner, area, false)
-        val text = item.findViewById<TextView>(R.id.banner_text)
-        val button = item.findViewById<MaterialButton>(R.id.banner_fix)
-        button.visibility = View.GONE
-        fun action(label: Int, run: () -> Unit) {
-            button.visibility = View.VISIBLE
-            button.setText(label)
-            button.setOnClickListener { run() }
-        }
-        val retry = { action(R.string.routine_upgrade_retry) { showStatus() } }
-        when (notice) {
-            is RoutineNotice.Waiting -> {
-                text.setText(notice.reason.text)
-                when (notice.reason) {
-                    UpgradeWait.NO_SERVER, UpgradeWait.SERVERS_UNREADABLE -> action(R.string.perm_sys_open_settings) {
-                        startActivity(Intent(this, ServerListSettingsActivity::class.java))
-                    }
-                    UpgradeWait.ROUTINES_UNREADABLE ->
-                        if (RoutineStore.of(this).list() !is RoutineList.Unreadable) retry()
-                        else action(R.string.routine_repair_remove) {
-                            RoutineConfirmDialog.show(
-                                supportFragmentManager, ACTION_DISCARD, "", getString(R.string.routine_repair_remove),
-                                getString(R.string.routine_repair_remove_message), getString(R.string.routine_repair_remove),
-                            )
-                        }
-                    UpgradeWait.NEWER -> Unit
+        fun add(message: CharSequence, label: Int? = null, run: () -> Unit = {}) {
+            val item = layoutInflater.inflate(R.layout.item_trigger_banner, area, false)
+            item.findViewById<TextView>(R.id.banner_text).text = message
+            item.findViewById<MaterialButton>(R.id.banner_fix).apply {
+                if (label == null) visibility = View.GONE
+                else {
+                    setText(label)
+                    setOnClickListener { run() }
                 }
             }
-            RoutineNotice.Failed -> {
-                text.setText(R.string.routine_upgrade_failed)
-                retry()
-            }
-            else -> text.setText(R.string.routine_upgrade_done)
+            area.addView(item)
         }
-        area.addView(item)
+        val text = getString(
+            when (notice) {
+                is RoutineNotice.Waiting -> notice.reason.text
+                RoutineNotice.Failed -> R.string.routine_upgrade_failed
+                else -> R.string.routine_upgrade_done
+            }
+        )
+        when (RoutineNotice.statusAction(notice, routines.list() is RoutineList.Unreadable)) {
+            StatusAction.NONE -> add(text)
+            StatusAction.SERVER_SETTINGS -> add(text, R.string.perm_sys_open_settings) {
+                startActivity(Intent(this, ServerListSettingsActivity::class.java))
+            }
+            StatusAction.RETRY -> add(text, R.string.routine_upgrade_retry) {
+                RoutineUpgrade.retry(applicationContext)
+                showStatus()
+            }
+            StatusAction.REMOVE_DAMAGED -> add(text, R.string.routine_repair_remove) {
+                RoutineConfirmDialog.show(
+                    supportFragmentManager, ACTION_DISCARD, "", getString(R.string.routine_repair_remove),
+                    getString(R.string.routine_repair_remove_message), getString(R.string.routine_repair_remove),
+                )
+            }
+        }
+        if (notice == RoutineNotice.Failed && RoutineUpgrade.canDiscard()) {
+            add(getString(R.string.routine_upgrade_discard_offer), R.string.routine_upgrade_discard) {
+                RoutineConfirmDialog.show(
+                    supportFragmentManager, ACTION_DISCARD_OLD, "", getString(R.string.routine_upgrade_discard),
+                    getString(R.string.routine_upgrade_discard_message), getString(R.string.routine_upgrade_discard),
+                )
+            }
+        }
+        // a screen without premium shows nothing else, so what waits there is said here
+        val waiting = if (notice == null) RoutineLapsed.count(routines.ready(), routines.repairs()) else 0
+        if (waiting > 0) add(resources.getQuantityString(R.plurals.routine_lapsed, waiting, waiting))
+    }
+
+    private fun discardOld() {
+        RoutineSideEffects.of(this).around { RoutineUpgrade.discard(this) }
+        showStatus()
     }
 
     private fun discard() {
@@ -192,6 +233,10 @@ class TriggersActivity : AppCompatAssistActivity() {
         private const val STATE_CHECKING = "checking_premium"
         private const val STATE_STATUS = "upgrade_status"
         private const val ACTION_DISCARD = "status_discard"
+        private const val ACTION_DISCARD_OLD = "status_discard_old"
+
+        /** Set when a notification about the conversion opened the screen. */
+        const val EXTRA_FROM_NOTICE = "from_conversion_notice"
         const val EXTRA_FILTER = "filter"
         const val EXTRA_ADD_QR = "add_qr"
 

@@ -240,6 +240,70 @@ class RoutineUpgradeTest {
         assertEquals(listOf("IllegalStateException"), logged)
     }
 
+    /** Fails for as long as [broken]. */
+    private var broken = true
+
+    private fun failing() = RoutineUpgrade(prefs, { if (broken) error("broken") else emptyMap() }, RoutineRunLog(runs)) {
+        SpeechMatcher("", "", Locale.ROOT)::normalize
+    }
+
+    @Test fun discardIsOfferedOnlyAfterARetryThatFailed() {
+        nfc(entry(password = "1234"))
+        val upgrade = failing()
+        assertEquals(UpgradeResult.Failed, upgrade.ensure { it(true) })
+        assertEquals(UpgradeResult.Failed, upgrade.ensure { it(true) })
+        assertFalse(upgrade.canDiscard())
+        assertFalse(upgrade.discard())
+        assertTrue(TriggerKind.NFC.prefKey in prefs.map)
+
+        assertEquals(UpgradeResult.Failed, upgrade.retry { it(true) })
+        assertTrue(upgrade.canDiscard())
+        broken = false
+        assertTrue(upgrade.ensure { it(true) } is UpgradeResult.Migrated)
+        assertFalse(upgrade.canDiscard())
+        assertFalse(upgrade.discard())
+    }
+
+    @Test fun discardBacksUpAndRemovesTheOldTriggersInOneCommit_andKeepsTheRoutines() {
+        everyList()
+        prefs.map["lastWifiConnection"] = "remembered"
+        stored(RoutineFixtures.routine("mine", "tag-z"))
+        val routines = prefs.map[RoutineStore.KEY]
+        // an earlier copy that holds something else stays
+        val nfcBackup = TriggerKind.NFC.prefKey + "_discarded_unparsed_backup"
+        prefs.map[nfcBackup] = "older"
+        val old = TriggerKind.values().map { it.prefKey } + "lastWifiConnection"
+        val before = old.associateWith { prefs.map[it] }
+        val upgrade = failing()
+        upgrade.retry { it(true) }
+        val commits = prefs.commits.get()
+        assertTrue(upgrade.discard())
+        assertEquals(commits + 1, prefs.commits.get())
+        assertTrue(old.none { it in prefs.map })
+        assertEquals("older", prefs.map[nfcBackup])
+        assertEquals(before[TriggerKind.NFC.prefKey], prefs.map[TriggerKind.NFC.prefKey + "_discarded_2_unparsed_backup"])
+        old.filter { it != TriggerKind.NFC.prefKey }.forEach {
+            assertEquals(before[it], prefs.map[it + "_discarded_unparsed_backup"])
+        }
+        assertEquals(routines, prefs.map[RoutineStore.KEY])
+        // the next look has nothing to convert and discards nothing twice
+        assertFalse(upgrade.canDiscard())
+        broken = false
+        assertEquals(UpgradeResult.Nothing, upgrade.ensure { it(true) })
+    }
+
+    @Test fun discardRemovesNothingWhenTheBackupCannotBeWritten() {
+        everyList()
+        val before = HashMap(prefs.map)
+        val upgrade = failing()
+        upgrade.retry { it(true) }
+        prefs.fail = true
+        assertFalse(upgrade.discard())
+        assertEquals(before, prefs.map)
+        assertNull(prefs.disk)
+        assertTrue(upgrade.canDiscard())
+    }
+
     private fun stored(vararg routines: Routine) {
         prefs.map[RoutineStore.KEY] = RoutineFixtures.file(*routines.map { RoutineFixtures.json(it) }.toTypedArray())
     }

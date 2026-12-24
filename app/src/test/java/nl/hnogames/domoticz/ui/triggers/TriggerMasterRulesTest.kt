@@ -4,6 +4,8 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules.Verdict
 import nl.hnogames.domoticz.ui.triggers.TriggerMasterRules.AfterPermission
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TriggerMasterRulesTest {
@@ -44,10 +46,27 @@ class TriggerMasterRulesTest {
         assertEquals(emptyList<String>(), restored.names())
     }
 
-    @Test fun pendingSurvivesTheSavedForm() {
-        val names = TriggerMasterRules.pendingToNames(listOf("WIFI", "QR", "WIFI"))
-        assertEquals(listOf("QR", "WIFI"), names)
-        assertEquals(setOf(TriggerKind.QR, TriggerKind.WIFI), TriggerMasterRules.pendingFromNames(names))
+    @Test fun theSwitchThatAsksSurvivesTheSavedForm() {
+        val pending = PendingMaster().apply { flipped(TriggerKind.WIFI) }
+        val restored = PendingMaster().apply { restore(pending.names()) }
+        assertTrue(restored.answered(TriggerKind.WIFI))
+        assertFalse(restored.answered(TriggerKind.WIFI))
+    }
+
+    @Test fun aLaterGrantThatNoSwitchAskedForTurnsNothingOn() {
+        val pending = PendingMaster()
+        // flipped, and the question was left without an answer; later the Fix button of a banner asks
+        pending.flipped(TriggerKind.WIFI)
+        pending.askedWithoutSwitch()
+        assertFalse(pending.answered(TriggerKind.WIFI))
+        // another switch asks later: the earlier one no longer waits
+        pending.flipped(TriggerKind.WIFI)
+        pending.flipped(TriggerKind.BLUETOOTH)
+        assertFalse(pending.answered(TriggerKind.WIFI))
+        assertTrue(pending.answered(TriggerKind.BLUETOOTH))
+        pending.flipped(TriggerKind.WIFI)
+        pending.switchedOff(TriggerKind.WIFI)
+        assertFalse(pending.answered(TriggerKind.WIFI))
     }
 
     @Test fun unknownOrMissingSavedNamesAreDropped() {

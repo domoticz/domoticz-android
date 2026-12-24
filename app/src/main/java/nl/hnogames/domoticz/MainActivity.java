@@ -105,6 +105,7 @@ import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.ui.triggers.TriggerAddQr;
 import nl.hnogames.domoticz.ui.triggers.TriggerDisplayText;
 import nl.hnogames.domoticz.ui.triggers.TriggerQr;
+import nl.hnogames.domoticz.ui.triggers.TriggerOpenGate;
 import nl.hnogames.domoticz.ui.triggers.TriggersActivity;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.graph.CompareArgs;
@@ -250,6 +251,7 @@ public class MainActivity extends AppCompatAssistActivity {
         listenPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LISTEN_PENDING, false);
         listenRequestedAt = savedInstanceState != null ? savedInstanceState.getLong(STATE_LISTEN_AT, 0L) : 0L;
         triggersPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_TRIGGERS_PENDING, false);
+        triggersFromNotice = savedInstanceState != null && savedInstanceState.getBoolean(STATE_TRIGGERS_FROM_NOTICE, false);
         // Order matters: initScreen() above sets authPending before handleShortcutAction() runs, and the
         // app lock gate in maybeStartListen() depends on it.
         if (savedInstanceState == null)
@@ -524,13 +526,16 @@ public class MainActivity extends AppCompatAssistActivity {
     public static final String EXTRA_OPEN_TRIGGERS = "EXTRA_OPEN_TRIGGERS";
     private static final String STATE_TRIGGERS_PENDING = "triggersPending";
     private boolean triggersPending;
+    private static final String STATE_TRIGGERS_FROM_NOTICE = "triggersFromNotice";
+    private boolean triggersFromNotice;
 
     /** Never while the app lock is pending. */
     private void maybeOpenTriggers() {
-        if (!triggersPending || isFinishing() || isDestroyed() || mainState.getAuthPending())
+        if (!TriggerOpenGate.open(triggersPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
             return;
         triggersPending = false;
-        startActivity(TriggersActivity.intent(this));
+        startActivity(TriggersActivity.intent(this)
+                .putExtra(TriggersActivity.EXTRA_FROM_NOTICE, triggersFromNotice));
     }
 
     /** Set by the widget upsell: show the premium Snackbar. */
@@ -567,8 +572,9 @@ public class MainActivity extends AppCompatAssistActivity {
         if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_TRIGGERS, false)) {
             // one-shot: not again on recreate, nor when started again from the recents
             intent.removeExtra(EXTRA_OPEN_TRIGGERS);
-            if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            if (TriggerOpenGate.fromIntent(true, intent.getFlags())) {
                 triggersPending = true;
+                triggersFromNotice = intent.getBooleanExtra(TriggersActivity.EXTRA_FROM_NOTICE, false);
                 maybeOpenTriggers();
                 return;
             }
@@ -879,6 +885,7 @@ public class MainActivity extends AppCompatAssistActivity {
         super.onSaveInstanceState(outState);
         outState.putBoolean(STATE_LISTEN_PENDING, listenPending);
         outState.putBoolean(STATE_TRIGGERS_PENDING, triggersPending);
+        outState.putBoolean(STATE_TRIGGERS_FROM_NOTICE, triggersFromNotice);
         outState.putLong(STATE_LISTEN_AT, listenRequestedAt);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
         outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);

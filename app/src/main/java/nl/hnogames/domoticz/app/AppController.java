@@ -60,6 +60,7 @@ import nl.hnogames.domoticz.triggers.routine.BeaconRegions;
 import nl.hnogames.domoticz.triggers.routine.BeaconRegistration;
 import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.triggers.routine.RoutineLapsed;
 import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
@@ -162,6 +163,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         // starting a location-type foreground service from a background process start is not allowed.
 
         HandleSubscriptions();
+        RoutineLapsed.atStart(this);
 
         // open the last-run file once off the main thread, so the first trigger run does not read the disk there
         new Thread(() -> TriggerRunLog.of(this), "trigger-run-log-warmup").start();

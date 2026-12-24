@@ -170,7 +170,7 @@ class RoutineFlipTest {
 
                 // one routine only, the one of today; it was saved for the event it has there
                 val taken = started(old(kind, 3), 3, leaving)
-                if (!leaving) assertEquals(why, listOf("mine-${kind.name}"), taken.map { it.id })
+                assertEquals(why, listOf("mine-${kind.name}"), taken.map { it.id })
                 taken.forEach { routine ->
                     assertEquals(why, mine.single { it.id == routine.id }.checks, routine.checks)
                 }

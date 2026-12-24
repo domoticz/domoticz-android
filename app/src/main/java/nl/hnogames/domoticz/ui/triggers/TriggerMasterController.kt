@@ -63,23 +63,23 @@ class TriggerMasterController(
     private val context: Context get() = fragment.requireContext().applicationContext
 
     /**
-     * Kinds whose master switch was flipped on and waits for a permission. The kind names (not secret) are kept in the
+     * The master switch that was flipped on and waits for a permission. The kind name (not secret) is kept in the
      * fragment's saved state, so a grant that arrives after a rotation or process death still turns the switch on; the
      * verdict is evaluated again at that moment ([onPermission]).
      */
-    private val pending = HashSet<TriggerKind>()
+    private val pending = PendingMaster()
 
     private var queue = TurnOnQueue()
     private val handler = Handler(Looper.getMainLooper())
 
     init {
         fragment.savedStateRegistry.consumeRestoredStateForKey(STATE_KEY)?.let {
-            pending.addAll(TriggerMasterRules.pendingFromNames(it.getStringArrayList(STATE_PENDING)))
+            pending.restore(it.getStringArrayList(STATE_PENDING))
             queue = TurnOnQueue(it.getStringArrayList(STATE_QUEUE))
         }
         fragment.savedStateRegistry.registerSavedStateProvider(STATE_KEY) {
             bundleOf(
-                STATE_PENDING to ArrayList(TriggerMasterRules.pendingToNames(pending.map { k -> k.name })),
+                STATE_PENDING to ArrayList(pending.names()),
                 STATE_QUEUE to ArrayList(queue.names()),
             )
         }
@@ -109,11 +109,17 @@ class TriggerMasterController(
     fun isOn(kind: TriggerKind): Boolean = TriggerMasterPrefs.isOn(context, kind)
 
     /** Starts the permission flow of [feature] (a banner or "Fix" button). */
-    fun requestPermission(feature: Feature) = manager.request(feature, feature != Feature.BEACON)
+    fun requestPermission(feature: Feature) {
+        pending.askedWithoutSwitch()
+        manager.request(feature, feature != Feature.BEACON)
+    }
 
     /** True when the switch of [kind] now is [on]; false when it was refused or waits for a permission. */
     fun toggle(kind: TriggerKind, on: Boolean): Boolean {
-        if (!on) queue.remove(kind)
+        if (!on) {
+            queue.remove(kind)
+            pending.switchedOff(kind)
+        }
         val feature = TriggerSwitchRules.featureOf(kind)
         val verdict = TriggerSwitchRules.verdict(
             kind, EntitlementRepository.isPremium(), on,
@@ -132,7 +138,7 @@ class TriggerMasterController(
             }
             TriggerSwitchRules.Verdict.NEEDS_PERMISSION -> {
                 if (feature != null) {
-                    pending.add(kind)
+                    pending.flipped(kind)
                     manager.request(feature, kind != TriggerKind.BEACON)
                 }
                 return false
@@ -160,7 +166,7 @@ class TriggerMasterController(
         turnOnNext()
         val kind = TriggerKind.values().firstOrNull { TriggerSwitchRules.featureOf(it) == feature }
         if (kind != null) {
-            val wasPending = pending.remove(kind)
+            val wasPending = pending.answered(kind)
             val verdict = TriggerSwitchRules.verdict(
                 kind, EntitlementRepository.isPremium(), true, granted, kind != TriggerKind.NFC || TriggerFeatureSwitch.isNfcSupported(context),
             )

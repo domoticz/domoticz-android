@@ -14,6 +14,6 @@ internal object RoutineReview {
     )
     private val OFFERED = setOf(
         RoutineMigration.NOTE_IMPORTED, RoutineMigration.NOTE_WAS_OFF, RoutineMigration.NOTE_STARTER_IN_USE,
-        RoutineMigration.NOTE_UNKNOWN, RoutineMigration.NOTE_OFF_IN_USE,
+        RoutineMigration.NOTE_UNKNOWN, RoutineMigration.NOTE_OFF_IN_USE, RoutineMigration.NOTE_OFF_UNKNOWN,
     )
 }

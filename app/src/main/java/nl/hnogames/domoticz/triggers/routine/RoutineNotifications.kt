@@ -14,6 +14,7 @@ import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
+import nl.hnogames.domoticz.ui.triggers.TriggersActivity
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** The routine notifications, on their own channel. */
@@ -24,6 +25,7 @@ object RoutineNotifications {
     private const val FOREGROUND_ID = 7301
     private const val UNKNOWN_ID = 7302
     private const val UPGRADE_ID = 7303
+    private const val LAPSED_ID = 7304
 
     /** A success is only told for the kinds that have a notification setting, and then follows it. */
     fun show(context: Context, notice: RoutineNotice) {
@@ -63,8 +65,18 @@ object RoutineNotifications {
      */
     fun upgrade(context: Context, text: String): Boolean = post(
         context, UPGRADE_ID, context.getString(R.string.routine_upgrade_notice_title), text,
-        triggerScreen(context), UPGRADE_ID,
+        conversionScreen(context), UPGRADE_ID,
     )
+
+    /** What the trigger screen holds and cannot be reached without premium. False when it could not be shown. */
+    fun lapsed(context: Context, text: String): Boolean = post(
+        context, LAPSED_ID, context.getString(R.string.routine_upgrade_notice_title), text,
+        conversionScreen(context), LAPSED_ID,
+    )
+
+    /** [triggerScreen], which then tells how the conversion went to who may not see more. */
+    private fun conversionScreen(context: Context) =
+        triggerScreen(context).putExtra(TriggersActivity.EXTRA_FROM_NOTICE, true)
 
     fun foreground(context: Context): ForegroundInfo {
         channel(context, PROGRESS_CHANNEL, R.string.routine_progress_channel, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -109,6 +121,9 @@ object RoutineNotifications {
             .build()
     }
 
+    /** A blocked channel shows nothing; [importance] is null when there is no channel. */
+    internal fun visible(importance: Int?): Boolean = importance != NotificationManagerCompat.IMPORTANCE_NONE
+
     /** The app's own notification switch and suppressed texts. A null list means nothing was ever suppressed. */
     internal fun wanted(enabled: Boolean, suppressed: List<String>?, text: String): Boolean =
         enabled && suppressed?.contains(text) != true
@@ -123,10 +138,7 @@ object RoutineNotifications {
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
             channel(context, CHANNEL, R.string.routine_channel, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-            // a blocked channel shows nothing
-            if (manager.getNotificationChannelCompat(CHANNEL)?.importance == NotificationManagerCompat.IMPORTANCE_NONE) {
-                return false
-            }
+            if (!visible(manager.getNotificationChannelCompat(CHANNEL)?.importance)) return false
             manager.notify(id, build(context, CHANNEL, title, text, target, request))
             return true
         } catch (e: Exception) {

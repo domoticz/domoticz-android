@@ -69,6 +69,13 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
             handle[ASKED] = ArrayList(value.map { it.key + "\n" + it.value })
         }
 
+    /** Routines that were switched on and whose master switches are still to be asked about. */
+    var masterPending: Set<String>
+        get() = handle.get<ArrayList<String>>(MASTERS).orEmpty().toSet()
+        set(value) {
+            handle[MASTERS] = ArrayList(value)
+        }
+
     /** The chosen routines, which the question now shows. */
     internal fun ask(): List<ReviewItem> =
         selected().also { items -> asked = items.associate { it.routine.id to it.baseline } }
@@ -158,5 +165,6 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
     private companion object {
         const val CHOSEN = "review_chosen"
         const val ASKED = "review_asked"
+        const val MASTERS = "review_masters"
     }
 }
