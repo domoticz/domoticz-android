@@ -190,10 +190,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
      * Saves an edit that started from [baseline], null for a new routine. Reading, comparing and writing happen under
      * one lock. Whether the routine is on is not part of the comparison, and the stored choice stays, so the switch of
      * the hub is neither a conflict nor undone. Routine and claims are written in one commit.
+     *
+     * [schema2]: the edit holds the schema 2 fields. One that does not would drop them, so it is refused.
      */
-    fun saveEdited(routine: Routine, baseline: String?): RoutineSave = synchronized(lock) {
+    fun saveEdited(routine: Routine, baseline: String?, schema2: Boolean = false): RoutineSave = synchronized(lock) {
         val draft = (RoutineJson.readEntry(RoutineJson.toJson(routine)) as? RoutineEntry.Ready)?.routine
-            ?.takeUnless { it.usesSchema2 }
+            ?.takeUnless { it.usesSchema2 && !schema2 }
             ?: return@synchronized RoutineSave.Invalid
         val stored = snapshot()
         if (stored.isNewer()) return@synchronized RoutineSave.Newer
@@ -203,8 +205,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             return@synchronized if (current.problem == RoutineProblem.NEEDS_NEWER_VERSION) RoutineSave.Newer else RoutineSave.Unreadable
         }
         val before = (current as RoutineEntry.Ready?)?.routine
-        // an edit holds none of the schema 2 fields, so it would drop them
-        if (before?.usesSchema2 == true) return@synchronized RoutineSave.Newer
+        if (before?.usesSchema2 == true && !schema2) return@synchronized RoutineSave.Newer
         if (before == null && baseline != null) return@synchronized RoutineSave.Gone
         if (before != null) {
             val now = content(RoutineJson.toJson(before))

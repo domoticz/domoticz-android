@@ -23,6 +23,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import com.google.gson.JsonObject
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.routine.CodeLookup
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineReason
+import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
 import org.junit.Test
 
 class RoutineEditorControllerTest {
@@ -74,8 +80,8 @@ class RoutineEditorControllerTest {
 
     private val env = FakeEnv()
     private val state = MapState()
-    private fun editor(id: String? = null, s: MapState = state) =
-        RoutineEditorController(s, env) {}.also { it.start(id) }
+    private fun editor(id: String? = null, s: MapState = state, ownStarters: Boolean = false) =
+        RoutineEditorController(s, env, ownStarters) {}.also { it.start(id) }
 
     /** A new routine with one trigger and one action. */
     private fun filled(): RoutineEditorController = editor().also {
@@ -928,5 +934,100 @@ class RoutineEditorControllerTest {
         val baseline = RoutineStore.baselineOf(routine)
         assertEquals(RoutineSave.Newer, env.store.saveEdited(plain, baseline))
         assertEquals(baseline, RoutineStore.baselineOf(stored().single()))
+    }
+
+    // ---- routines with starters of their own ---------------------------------------------------------------------
+
+    private fun extra() = JsonObject().apply { addProperty("later", "x") }
+
+    /** A converted routine: a starter of its own, an exact action and fields of a later version. */
+    private fun converted(note: String? = null, source: String = "tag-z", on: Boolean = true): Routine {
+        val plain = RoutineFixtures.routine("s2")
+        val data = JsonObject().apply { addProperty("ssid", "Attic") }
+        return plain.copy(
+            triggers = listOf(
+                RoutineTrigger(TriggerKind.NFC, source, TriggerEvent.FIRE, extra(), "Door tag", on, data),
+            ),
+            actions = plain.actions.map { it.copy(exact = true, id = "a1", extra = extra()) },
+            extra = extra(), note = note,
+        )
+    }
+
+    private fun own(routine: Routine, s: MapState = MapState()): RoutineEditorController {
+        assertEquals(RoutineWrite.OK, env.store.save(routine))
+        return editor(routine.id, s, true)
+    }
+
+    @Test fun anOwnStarterIsShownWithItsName_notAsAMissingTrigger() {
+        val item = own(converted()).view()!!.sources.single()
+        assertEquals("Door tag", item.name)
+        assertNull(item.note)
+    }
+
+    @Test fun savingAnEditKeepsEverySchema2Field_alsoAfterARotation() {
+        val routine = converted()
+        val saved = MapState()
+        own(routine, saved).rename("Mine")
+        val c = editor(routine.id, saved, true)
+        c.save()
+        assertTrue(c.finished)
+        assertEquals(routine.copy(name = "Mine"), stored().single())
+    }
+
+    @Test fun aRoutineOfTheActiveServerWithoutActions_isSavedAsItIs() {
+        val routine = converted().copy(serverId = null, serverName = null, activeServer = true, actions = emptyList())
+        val c = own(routine)
+        c.rename("Mine")
+        c.save()
+        assertTrue(c.finished)
+        assertEquals(routine.copy(name = "Mine"), stored().single())
+    }
+
+    @Test fun aStoredCodeStays_andIsNeitherInTheSavedStateNorInAString() {
+        val routine = converted()
+        val saved = MapState()
+        assertEquals(RoutineWrite.OK, env.store.save(routine))
+        assertEquals(RoutineWrite.OK, env.store.setCode(routine, routine.actions[0], "90817263"))
+        val c = editor(routine.id, saved, true)
+        c.rename("Mine")
+        assertTrue((saved.map.values.joinToString() + c.draft + c.view()).none90817263())
+        c.save()
+        assertEquals(CodeLookup.Send("90817263"), env.store.code(stored().single(), stored().single().actions[0]))
+    }
+
+    private fun String.none90817263() = !contains("90817263")
+
+    @Test fun aNoteIsShown_andClearedOnceTheStarterIsNoLongerShared() {
+        assertEquals(RoutineWrite.OK, env.store.save(RoutineFixtures.routine("r1", "tag-a")))
+        val c = own(converted("replaced_by:r1", "tag-a", on = false))
+        assertEquals(RoutineReason("replaced_by", "Evening"), c.view()!!.reason)
+        c.rename("Mine")
+        c.save()
+        assertEquals("replaced_by:r1", stored().first { it.id == "s2" }.note)
+    }
+
+    @Test fun aStoredGuardedConfirmation_holdsUntilAnotherKindOfStarterIsAdded() {
+        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, switchTypeVal = 19), null) }
+        val plain = converted()
+        val routine = plain.copy(actions = plain.actions.map { it.copy(allowGuarded = true) })
+        val c = own(routine)
+        assertNull(c.view()!!.actions.single().note)
+        c.rename("Mine")
+        c.save()
+        assertTrue(c.finished)
+
+        val wifi = routine.copy(
+            id = "s3", triggers = routine.triggers + routine.triggers[0].copy(
+                kind = TriggerKind.WIFI, source = "home", event = TriggerEvent.CONNECT, enabled = false,
+            ),
+        )
+        val state = MapState()
+        own(wifi, state)
+        val draft = RoutineDraftJson.read(state["draft"])!!
+        state["draft"] = RoutineDraftJson.write(draft.copy(sources = draft.sources.map { it.copy(enabled = true) }))
+        val e = editor("s3", state, true)
+        e.save()
+        assertFalse(e.finished)
+        assertTrue(RoutineIssue.Problem.REFUSED_TARGET in e.view()!!.actions.single().issues)
     }
 }

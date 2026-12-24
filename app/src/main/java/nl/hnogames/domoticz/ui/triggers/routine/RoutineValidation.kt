@@ -61,13 +61,13 @@ object RoutineValidation {
         val issues = ArrayList<RoutineIssue>()
         fun add(problem: RoutineIssue.Problem, key: Int? = null) = issues.add(RoutineIssue(problem, key))
 
-        if (d.serverId.isNullOrEmpty() && d.serverName.isNullOrEmpty()) add(RoutineIssue.Problem.NO_SERVER)
+        if (!d.activeServer && d.serverId.isNullOrEmpty() && d.serverName.isNullOrEmpty()) add(RoutineIssue.Problem.NO_SERVER)
         if (d.sources.isEmpty()) add(RoutineIssue.Problem.NO_SOURCE)
         val seen = HashSet<Any>()
         for (row in d.sources) {
             if (row.events.isEmpty()) add(RoutineIssue.Problem.NO_EVENT, row.key)
             // not any(): every event has to be noted
-            val repeated = row.events.count { !seen.add(Triple(row.kind, row.source, it.event)) }
+            val repeated = row.events.count { !seen.add(listOf(row.kind, row.source, it.event, row.name, row.data)) }
             if (repeated > 0) add(RoutineIssue.Problem.DUPLICATE_SOURCE, row.key)
         }
         for (row in d.checks) when (val c = row.check) {
@@ -86,7 +86,8 @@ object RoutineValidation {
                 ) add(RoutineIssue.Problem.BAD_SENSOR_RANGE, row.key)
             }
         }
-        if (d.actions.isEmpty()) add(RoutineIssue.Problem.NO_ACTION)
+        // a routine stored without actions, a converted trigger without a device, may stay so
+        if (d.actions.isEmpty() && d.baselineRoutine()?.actions?.isEmpty() != true) add(RoutineIssue.Problem.NO_ACTION)
         if (d.actions.size > Routine.MAX_ACTIONS) add(RoutineIssue.Problem.TOO_MANY_ACTIONS)
         // a stored action that was not touched must not block saving something else; the run still refuses it
         val stored = d.baselineRoutine()?.actions.orEmpty().map { it.copy(name = "") }

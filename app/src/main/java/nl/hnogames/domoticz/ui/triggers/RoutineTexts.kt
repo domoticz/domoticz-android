@@ -8,6 +8,8 @@ import nl.hnogames.domoticz.triggers.routine.RoutineAction
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineMigration
+import nl.hnogames.domoticz.triggers.routine.RoutineReason
 
 /** The strings of the routine model. */
 object RoutineTexts {
@@ -81,6 +83,20 @@ object RoutineTexts {
             RoutineNote.OFF -> R.string.routine_note_off
         }
     )
+
+    /** Why a routine was left off when it was made from the old triggers. */
+    fun reason(c: Context, r: RoutineReason): String = when (r.code) {
+        RoutineMigration.NOTE_DUPLICATE -> c.getString(R.string.routine_reason_duplicate)
+        RoutineMigration.NOTE_NO_ID -> c.getString(R.string.routine_reason_no_id)
+        RoutineMigration.NOTE_BEACON_OFF -> c.getString(R.string.routine_reason_beacon_off)
+        RoutineMigration.NOTE_DAMAGED_LIST -> c.getString(R.string.routine_reason_damaged_list)
+        RoutineMigration.NOTE_UNKNOWN -> c.getString(R.string.routine_reason_unknown)
+        RoutineMigration.NOTE_STARTER_IN_USE -> c.getString(R.string.routine_reason_starter_in_use)
+        RoutineMigration.NOTE_REPLACED, RoutineMigration.NOTE_REPLACED_BY ->
+            r.other?.takeIf { it.isNotBlank() }?.let { c.getString(R.string.routine_reason_replaced_by, it) }
+                ?: c.getString(R.string.routine_reason_replaced)
+        else -> c.getString(R.string.routine_reason_other)
+    }
 
     fun run(c: Context, run: RoutineRun?): String {
         if (run == null) return c.getString(R.string.routine_never_run)

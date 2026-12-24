@@ -1887,4 +1887,15 @@
     <string name="routine_issue_night_offset">Remove this condition: its sunset or sunrise offset is more than a day.</string>
     <string name="routine_issue_night_never">With these offsets the routine never runs. Change one of them.</string>
     <string name="routine_issue_command">The device does not take this command. Choose what it does again.</string>
+    <string name="routine_note_starter_lost">This starter has nothing left to start on. Remove it and add it again.</string>
+    <string name="routine_server_active">Active server</string>
+    <string name="routine_reason_duplicate">Left off: another trigger used the same starter. Give this routine a starter of its own.</string>
+    <string name="routine_reason_no_id">Left off: the old trigger had no identifier. Add the starter again.</string>
+    <string name="routine_reason_beacon_off">Left off: this beacon was turned off. Check the starter before you turn the routine on.</string>
+    <string name="routine_reason_damaged_list">Left off: part of the old trigger list was damaged. Check the routine before you turn it on.</string>
+    <string name="routine_reason_unknown">Left off: it could not be checked whether another routine uses this starter.</string>
+    <string name="routine_reason_starter_in_use">Left off: another routine already uses this starter. Change the starter here or there.</string>
+    <string name="routine_reason_replaced_by">Left off: \"%1$s\" took over this starter. Give this routine another starter, or delete it.</string>
+    <string name="routine_reason_replaced">Left off: another routine took over this starter. Give this routine another starter, or delete it.</string>
+    <string name="routine_reason_other">Left off: check this routine before you turn it on.</string>
 </resources>

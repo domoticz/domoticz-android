@@ -21,6 +21,7 @@ import nl.hnogames.domoticz.triggers.routine.RunState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import nl.hnogames.domoticz.triggers.routine.RoutineReason
 import org.junit.Test
 
 class RoutineHubModelTest {
@@ -181,5 +182,15 @@ class RoutineHubModelTest {
         assertEquals(RoutineRepair.Unknown, RoutineRepair.of(ok, false, true, kept))
         assertEquals(RoutineRepair.Kept(kept), RoutineRepair.of(ok, false, false, kept))
         assertNull(RoutineRepair.of(ok, false, false, listOf(RoutineSource("LATER", "x"))))
+    }
+
+    @Test fun aStarterOfItsOwnIsNamedByTheRoutine_andItsNoteIsTold() {
+        val plain = routine("tag-z")
+        val card = routineCard(
+            build(input(ready(plain.copy(note = "no_id", triggers = plain.triggers.map { it.copy(name = "Door tag") })))),
+        )
+        assertEquals("Door tag", card.triggers.single().name)
+        assertEquals(RoutineReason("no_id"), card.reason)
+        assertTrue(RoutineNote.MISSING_TRIGGER !in card.notes)
     }
 }

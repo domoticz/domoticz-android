@@ -493,7 +493,8 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         view.server?.let { server ->
             rows.add(
                 EditorRow(
-                    null, getString(R.string.routine_server), server.name,
+                    null, getString(R.string.routine_server),
+                    if (server.active) getString(R.string.routine_server_active) else server.name,
                     note = if (server.missing) getString(R.string.routine_server_missing) else null,
                     error = if (server.error) getString(R.string.routine_server_needed) else null,
                     onClick = ::chooseServer,
@@ -518,6 +519,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             val note = when (val n = s.note) {
                 null -> null
                 SourceNote.Missing -> getString(R.string.routine_note_missing_trigger)
+                SourceNote.Lost -> getString(R.string.routine_note_starter_lost)
                 SourceNote.Checking -> getString(R.string.routine_reading_device)
                 is SourceNote.Refused -> RoutineEditorStrings.source(c, n.reason)
             }
@@ -535,7 +537,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             )
         }
         return EditorCard(
-            2, getString(R.string.routine_card_when), if (rows.isEmpty()) getString(R.string.routine_when_hint) else null,
+            2, getString(R.string.routine_card_when),
+            view.reason?.let { RoutineTexts.reason(c, it) }
+                ?: if (rows.isEmpty()) getString(R.string.routine_when_hint) else null,
             issues(view.sourceIssues), rows,
             listOf(EditorButton(getString(R.string.routine_add_trigger)) { chooseSource(null) }),
         )

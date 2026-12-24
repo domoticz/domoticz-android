@@ -23,9 +23,15 @@ import java.util.UUID
 
 data class EventRow(val event: TriggerEvent, val extra: JsonObject = JsonObject())
 
-/** One source with the events that start the routine. */
-data class SourceRow(val key: Int, val kind: TriggerKind, val source: String, val events: List<EventRow>) {
+/** One source with the events that start the routine. [name] and [data] are set for a starter of the routine's own. */
+data class SourceRow(
+    val key: Int, val kind: TriggerKind, val source: String, val events: List<EventRow>,
+    val name: String? = null, val enabled: Boolean = true, val data: JsonObject? = null,
+) {
     val routineSource get() = RoutineSource(kind.name, source)
+
+    /** True when the starter does not stand for a stored trigger of the lists. */
+    val isOwn get() = name != null || data != null || !enabled
     override fun toString() = "SourceRow($kind)"
 }
 
@@ -57,6 +63,9 @@ data class RoutineDraft(
     val serverExtra: JsonObject = JsonObject(),
     val nextKey: Int = 1,
     val removed: RemovedRow? = null,
+    val note: String? = null,
+    /** The routine goes to whichever server is active; [serverId] and [serverName] are null then. */
+    val activeServer: Boolean = false,
 ) {
     /** A new draft is dirty once something was put into it; the server alone does not count. */
     val isDirty: Boolean
@@ -73,10 +82,12 @@ data class RoutineDraft(
     /** [savedName]: see [RoutineDefaults.name]. */
     fun toRoutine(savedName: String = name): Routine = Routine(
         savedName, serverId, serverName,
-        sources.flatMap { s -> s.events.map { RoutineTrigger(s.kind, s.source, it.event, it.extra) } },
+        sources.flatMap { s ->
+            s.events.map { RoutineTrigger(s.kind, s.source, it.event, it.extra, s.name, s.enabled, s.data) }
+        },
         checks.map { it.check },
         actions.map { it.action },
-        enabled, id, extra, serverExtra,
+        enabled, id, extra, serverExtra, note, activeServer,
     )
 
     override fun toString() = "RoutineDraft(sources=${sources.size}, checks=${checks.size}, actions=${actions.size})"
@@ -87,14 +98,20 @@ data class RoutineDraft(
 
         fun of(routine: Routine): RoutineDraft {
             var key = 1
-            val sources = routine.triggers.groupBy { it.kind to it.source }.map { (source, triggers) ->
-                SourceRow(key++, source.first, source.second, triggers.map { EventRow(it.event, it.extra) })
-            }
+            // by all a starter holds, so two that differ in more than the event stay two
+            val sources = routine.triggers.groupBy { listOf(it.kind, it.source, it.name, it.enabled, it.data) }.values
+                .map { triggers ->
+                    val t = triggers.first()
+                    SourceRow(
+                        key++, t.kind, t.source, triggers.map { EventRow(it.event, it.extra) }, t.name, t.enabled, t.data,
+                    )
+                }
             val checks = routine.checks.map { CheckRow(key++, it) }
             val actions = routine.actions.map { ActionRow(key++, it) }
             return RoutineDraft(
                 RoutineStore.baselineOf(routine), routine.id, routine.name, routine.serverId, routine.serverName,
                 routine.enabled, sources, checks, actions, routine.extra, routine.serverExtra, key,
+                note = routine.note, activeServer = routine.activeServer,
             )
         }
     }

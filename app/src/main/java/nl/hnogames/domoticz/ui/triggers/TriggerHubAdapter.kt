@@ -106,8 +106,10 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
                 body.text = lines.joinToString("\n")
                 last.text = RoutineTexts.run(c, item.run)
             }
-            notes.visibility = if (item.notes.isEmpty()) View.GONE else View.VISIBLE
-            notes.text = item.notes.joinToString("\n") { RoutineTexts.note(c, it, item.offKinds) }
+            val told = listOfNotNull(item.reason?.let { RoutineTexts.reason(c, it) }) +
+                item.notes.map { RoutineTexts.note(c, it, item.offKinds) }
+            notes.visibility = if (told.isEmpty()) View.GONE else View.VISIBLE
+            notes.text = told.joinToString("\n")
             switch.visibility = if (routine == null) View.GONE else View.VISIBLE
             switch.contentDescription = title.text
             // clear the listener, set the state, then listen again, so binding never counts as a tap

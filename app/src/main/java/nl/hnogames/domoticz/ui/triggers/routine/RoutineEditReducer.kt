@@ -109,17 +109,23 @@ object RoutineEditReducer {
     }
 
     private fun action(d: RoutineDraft, key: Int, change: (RoutineAction) -> RoutineAction) =
-        d.copy(actions = d.actions.map { if (it.key == key) it.copy(action = change(it.action)) else it })
+        d.copy(actions = d.actions.map { if (it.key == key) it.copy(action = changed(it.action, change(it.action))) else it })
+
+    /** An exact action repeats what its trigger did; once its target or command is chosen again it no longer does. */
+    private fun changed(old: RoutineAction, new: RoutineAction): RoutineAction {
+        fun what(a: RoutineAction) = listOf(a.idx, a.isSceneOrGroup, a.command, a.value, a.color, a.levelName)
+        return if (what(old) == what(new)) new else new.copy(exact = false)
+    }
 
     /** An idx means another device or sensor on another server, so nothing that holds one goes along. */
     private fun setServer(d: RoutineDraft, edit: RoutineEdit.SetServer): RoutineDraft {
-        if (edit.id == d.serverId && edit.name == d.serverName) return d
+        if (edit.id == d.serverId && edit.name == d.serverName && !d.activeServer) return d
         if (d.actions.isNotEmpty() || d.checks.any { it.check is RoutineCheck.SensorRange }) return d
         // and an undo must not bring one back
         val removed = d.removed.takeUnless {
             it is RemovedRow.Action || (it is RemovedRow.Check && it.row.check is RoutineCheck.SensorRange)
         }
-        return d.copy(serverId = edit.id, serverName = edit.name, removed = removed)
+        return d.copy(serverId = edit.id, serverName = edit.name, activeServer = false, removed = removed)
     }
 
     private fun replaceSource(d: RoutineDraft, edit: RoutineEdit.ReplaceSource): RoutineDraft {

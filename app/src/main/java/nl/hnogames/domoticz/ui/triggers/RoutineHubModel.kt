@@ -7,6 +7,8 @@ import nl.hnogames.domoticz.triggers.routine.ClaimState
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.triggers.routine.RoutineNotes
+import nl.hnogames.domoticz.triggers.routine.RoutineReason
 import nl.hnogames.domoticz.triggers.routine.RoutineProblem
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RoutineSource
@@ -149,12 +151,22 @@ object RoutineHubSection {
         val routine = entry.routine
         val matched = ArrayList<TriggerRow>()
         var missing = false
+        var starterOff = false
         val triggers = routine.triggers.groupBy { it.kind to it.source }.map { (key, list) ->
             val (kind, source) = key
+            val events = list.map { it.event }
+            // a starter of the routine's own says itself what it is called and whether it is on
+            val own = list.firstOrNull { it.name != null || it.data != null }
+            if (own != null) {
+                val lost = RoutineNotes.isLost(source, own.data)
+                if (lost) missing = true
+                if (list.any { !it.enabled }) starterOff = true
+                return@map RoutineTriggerLine(kind, own.name.orEmpty().takeUnless { lost }, events)
+            }
             val found = rows[kind].orEmpty().filter { it.draft.runId == source }
             matched.addAll(found)
             if (found.isEmpty()) missing = true
-            RoutineTriggerLine(kind, found.firstOrNull()?.draft?.name, list.map { it.event })
+            RoutineTriggerLine(kind, found.firstOrNull()?.draft?.name, events)
         }
         val notes = ArrayList<RoutineNote>()
         if (missing) notes.add(RoutineNote.MISSING_TRIGGER)
@@ -163,11 +175,12 @@ object RoutineHubSection {
         val offKinds = kinds.filterNot(masterOn)
         // with several kinds the others still start it, so name the ones that are off
         if (offKinds.isNotEmpty()) notes.add(if (kinds.size > 1) RoutineNote.MASTER_KINDS_OFF else RoutineNote.MASTER_OFF)
-        if (matched.any { !it.draft.enabled }) notes.add(RoutineNote.TRIGGER_OFF)
+        if (starterOff || matched.any { !it.draft.enabled }) notes.add(RoutineNote.TRIGGER_OFF)
         if (!routine.enabled) notes.add(RoutineNote.OFF)
         return HubItem.RoutineCard(
             index, entry, triggers, notes, run(input.lastRun(routine.id), now),
             TriggerRowUi.serverLabel(routine.serverName, serverCount), offKinds,
+            RoutineReason.of(routine, entries(input.list).filterIsInstance<RoutineEntry.Ready>().map { it.routine }),
         )
     }
 }

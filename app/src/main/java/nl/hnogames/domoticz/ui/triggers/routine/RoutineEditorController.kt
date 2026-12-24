@@ -14,6 +14,8 @@ import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.triggers.routine.RoutineNotes
+import nl.hnogames.domoticz.triggers.routine.RoutineReason
 import nl.hnogames.domoticz.triggers.routine.RoutineProblem
 import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
 import nl.hnogames.domoticz.triggers.routine.RoutineSave
@@ -30,6 +32,15 @@ import nl.hnogames.domoticz.ui.triggers.TriggerServerState
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import org.json.JSONObject
 import java.util.Locale
+
+/** The editor's part in routines that have starters of their own. */
+internal object RoutineStarters {
+    /**
+     * Off until the app is switched over to routines: until then such a routine neither registers nor fires, so the
+     * editor neither opens nor makes one.
+     */
+    const val OWN_STARTERS = false
+}
 
 /** A configured server, as the editor shows it. */
 data class EditorServer(val id: String?, val name: String?)
@@ -126,6 +137,9 @@ sealed class ActionNote {
 
 sealed class SourceNote {
     object Missing : SourceNote()
+
+    /** A converted starter with nothing left to start on. */
+    object Lost : SourceNote()
     object Checking : SourceNote()
     data class Refused(val reason: RoutineSourceRules.Refusal) : SourceNote()
 }
@@ -175,7 +189,7 @@ data class ClaimSummary(
     val stops: List<ClaimLine>, val returns: List<ClaimLine>, val held: List<ClaimLine>, val disabled: Boolean,
 )
 
-data class ServerLine(val name: String?, val missing: Boolean, val error: Boolean)
+data class ServerLine(val name: String?, val missing: Boolean, val error: Boolean, val active: Boolean = false)
 
 data class EditorView(
     val isNew: Boolean,
@@ -193,6 +207,8 @@ data class EditorView(
     val canAddSensor: Boolean,
     val canAddAction: Boolean,
     val reading: Boolean,
+    /** Why the routine was left off, see [RoutineReason]. */
+    val reason: RoutineReason? = null,
 )
 
 /** The command choice of one action. */
@@ -205,6 +221,7 @@ data class CommandChoice(val commands: List<RoutineCommand>, val levels: List<De
 class RoutineEditorController(
     private val state: EditorState,
     private val env: RoutineEditorEnv,
+    private val ownStarters: Boolean = RoutineStarters.OWN_STARTERS,
     private val changed: () -> Unit,
 ) {
     private data class Ref(val serverId: String?, val serverName: String?, val idx: Int, val scene: Boolean)
@@ -291,8 +308,7 @@ class RoutineEditorController(
                 }
                 when {
                     list.newer -> closed = EditorClosed.NEWER
-                    // the draft has no place for the schema 2 fields yet
-                    entry is RoutineEntry.Ready && entry.routine.usesSchema2 -> closed = EditorClosed.NEWER
+                    entry is RoutineEntry.Ready && entry.routine.usesSchema2 && !ownStarters -> closed = EditorClosed.NEWER
                     entry is RoutineEntry.Ready -> update(RoutineDraft.of(entry.routine))
                     entry is RoutineEntry.Blocked -> closed =
                         if (entry.problem == RoutineProblem.NEEDS_NEWER_VERSION) EditorClosed.NEWER else EditorClosed.DAMAGED
@@ -378,7 +394,16 @@ class RoutineEditorController(
 
     private fun row(kind: TriggerKind, source: String) = rows(kind).firstOrNull { it.draft.runId == source }
 
-    private fun shownName(kind: TriggerKind, source: String): String? = row(kind, source)?.let {
+    private fun ownRow(kind: TriggerKind, source: String) =
+        draft?.sources?.firstOrNull { it.kind == kind && it.source == source && it.isOwn }
+
+    private fun shownName(kind: TriggerKind, source: String): String? =
+        ownRow(kind, source)?.let(::ownName) ?: storedName(kind, source)
+
+    private fun ownName(row: SourceRow) =
+        TriggerKindUi.shownName(row.kind, row.name.orEmpty()).ifBlank { env.kindName(row.kind) }
+
+    private fun storedName(kind: TriggerKind, source: String): String? = row(kind, source)?.let {
         TriggerKindUi.shownName(kind, it.draft.name).ifBlank { env.kindName(kind) }
     }
 
@@ -457,6 +482,7 @@ class RoutineEditorController(
     private fun checking(row: TriggerRow) = row.draft.hasDevice && ref(row).let { it in reads && reads[it] == null }
 
     private fun sourceNote(row: SourceRow, owned: Set<RoutineSource>, claims: nl.hnogames.domoticz.triggers.routine.RoutineSnapshot): SourceNote? {
+        if (row.isOwn) return SourceNote.Lost.takeIf { RoutineNotes.isLost(row.source, row.data) }
         val trigger = row(row.kind, row.source) ?: return SourceNote.Missing
         if (row.routineSource in owned) return null
         if (checking(trigger)) return SourceNote.Checking
@@ -1017,12 +1043,20 @@ class RoutineEditorController(
                 val result = RoutineActionRules.commands(read.device, read.members, env.mapper)
                 val name = read.device.name
                 when {
-                    result is RoutineActionRules.Result.Refused -> ActionNote.Refused(result.reason)
+                    result is RoutineActionRules.Result.Refused ->
+                        ActionNote.Refused(result.reason).takeUnless { result.reason in GUARDS && allowed(d, row) }
                     !name.isNullOrBlank() && name != row.action.name -> ActionNote.Renamed(name)
                     else -> null
                 }
             }
         }
+    }
+
+    /** A stored confirmation for a guarded target holds only while no other kind of starter can reach it. */
+    private fun allowed(d: RoutineDraft, row: ActionRow): Boolean {
+        if (!row.action.allowGuarded) return false
+        val confirmed = d.baselineRoutine()?.triggers?.filter { it.enabled }?.map { it.kind }.orEmpty().toSet()
+        return d.sources.all { !it.enabled || it.kind in confirmed }
     }
 
     private fun checkItem(d: RoutineDraft, row: CheckRow, issues: List<RoutineIssue.Problem>): CheckItem {
@@ -1050,6 +1084,15 @@ class RoutineEditorController(
         }
         val current = if (note == null) current(d, c) else null
         return CheckItem(row.key, c, issues, current, note)
+    }
+
+    private fun off(s: SourceRow): SourceOff? {
+        if (!s.isOwn) return off(s.kind, s.source)
+        return when {
+            !env.kindEnabled(s.kind) -> SourceOff.KIND
+            !s.enabled -> SourceOff.TRIGGER
+            else -> null
+        }
     }
 
     private fun off(kind: TriggerKind, source: String): SourceOff? {
@@ -1098,13 +1141,14 @@ class RoutineEditorController(
         val free = of(null)
         return EditorView(
             d.baseline == null, d.name,
-            if (env.servers().size > 1 || missing || serverError) ServerLine(d.serverName, missing, serverError) else null,
+            if (env.servers().size > 1 || missing || serverError) ServerLine(d.serverName, missing, serverError, d.activeServer) else null,
             d.sources.map { s ->
                 val note = sourceNote(s, owned, claims)
                 SourceItem(
-                    s.key, s.kind, shownName(s.kind, s.source), s.events.map { it.event }, note, of(s.key),
+                    s.key, s.kind, if (s.isOwn) ownName(s) else storedName(s.kind, s.source), s.events.map { it.event },
+                    note, of(s.key),
                     showIssues && s.routineSource !in owned && note != null && note != SourceNote.Checking,
-                    off(s.kind, s.source),
+                    off(s),
                 )
             },
             d.checks.map { checkItem(d, it, of(it.key)) },
@@ -1117,8 +1161,12 @@ class RoutineEditorController(
             !missing && pick == null,
             !missing && pick == null && d.actions.size < nl.hnogames.domoticz.triggers.routine.Routine.MAX_ACTIONS,
             pick != null,
+            RoutineReason.of(d.toRoutine(), storedRoutines()),
         )
     }
+
+    private fun storedRoutines(): List<Routine> =
+        (env.store.list() as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Ready>().map { it.routine }
 
     // ---- save ----------------------------------------------------------------------------------------------------
 
@@ -1148,15 +1196,23 @@ class RoutineEditorController(
             changed()
             return
         }
+        // a starter of the routine's own stands for no stored trigger that would stop or return
+        val own = (d.sources.filter { it.isOwn }.map { it.routineSource } + d.baselineRoutine()?.triggers.orEmpty()
+            .filter { it.name != null || it.data != null }.map { RoutineSource(it.kind.name, it.source) }).toSet()
         val diff = RoutineClaimDiff.of(d)
-        if (!confirmed && (diff.added.isNotEmpty() || diff.removed.isNotEmpty())) {
+        val told = (diff.added + diff.removed).any { s ->
+            s !in own || TriggerKind.values().any { it.name == s.kind && row(it, s.source) != null }
+        }
+        if (!confirmed && told) {
             step = EditorStep.CLAIM
             changed()
             return
         }
         step = EditorStep.NONE
-        val routine = d.toRoutine(savedName(d))
-        when (val result = env.store.saveEdited(routine, d.baseline)) {
+        val edited = d.toRoutine(savedName(d))
+        val others = storedRoutines().filter { it.id != edited.id }
+        val routine = edited.copy(note = RoutineNotes.after(edited, d.baselineRoutine(), others))
+        when (val result = env.store.saveEdited(routine, d.baseline, ownStarters)) {
             is RoutineSave.Saved -> {
                 leftTrigger = leftOut(routine)
                 finished = true

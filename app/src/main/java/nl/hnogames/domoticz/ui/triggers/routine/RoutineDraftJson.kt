@@ -28,6 +28,8 @@ object RoutineDraftJson {
         add("extra", d.extra)
         add("serverExtra", d.serverExtra)
         addProperty("nextKey", d.nextKey)
+        d.note?.let { addProperty("note", it) }
+        if (d.activeServer) addProperty("activeServer", true)
         d.removed?.let { removed ->
             add("removed", when (removed) {
                 is RemovedRow.Source -> source(removed.row).apply { addProperty("of", "source") }
@@ -53,6 +55,7 @@ object RoutineDraftJson {
                     else -> RemovedRow.Action(at, readAction(it))
                 }
             },
+            o.string("note"), o.has("activeServer"),
         )
     } catch (e: Exception) {
         null
@@ -71,6 +74,9 @@ object RoutineDraftJson {
         addProperty("key", row.key)
         addProperty("kind", row.kind.name)
         addProperty("source", row.source)
+        row.name?.let { addProperty("name", it) }
+        if (!row.enabled) addProperty("off", true)
+        row.data?.let { add("data", it) }
         add("events", array(row.events.map { e ->
             JsonObject().apply {
                 addProperty("event", e.event.name)
@@ -82,6 +88,7 @@ object RoutineDraftJson {
     private fun readSource(o: JsonObject) = SourceRow(
         o.get("key").asInt, TriggerKind.valueOf(o.string("kind")!!), o.string("source")!!,
         o.rows("events") { EventRow(TriggerEvent.valueOf(it.string("event")!!), it.getAsJsonObject("extra")) },
+        o.string("name"), !o.has("off"), o.getAsJsonObject("data"),
     )
 
     // the unknown fields are kept apart from the known ones, so a field left empty is not filled by one of them
@@ -119,7 +126,7 @@ object RoutineDraftJson {
             RoutineAction(
                 a.get("idx").asInt, a.string("name")!!, a.get("scene").asBoolean,
                 RoutineCommand.valueOf(a.string("command")!!), a.number("value"), a.string("color"), a.string("levelName"),
-                o.getAsJsonObject("extra"),
+                o.getAsJsonObject("extra"), a.has("exact"), a.string("id"), a.has("allowGuarded"),
             ),
         )
     }

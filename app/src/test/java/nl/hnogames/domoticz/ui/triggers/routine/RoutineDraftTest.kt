@@ -125,4 +125,25 @@ class RoutineDraftTest {
         assertEquals("00:00-13:05", RoutineEditorTexts(strings, Locale.US, true).window(half))
         assertEquals("12:00 AM-1:05 PM", RoutineEditorTexts(strings, Locale.US, false).window(half))
     }
+
+    @Test
+    fun everySchema2FieldSurvivesTheDraft_andAnotherCommandIsNoLongerExact() {
+        val plain = RoutineFixtures.routine("r1", "tag-a")
+        val data = extra("d")
+        val starter = plain.triggers[0].copy(extra = extra("t"), name = "Door", data = data)
+        val routine = plain.copy(
+            triggers = listOf(starter, starter.copy(name = "Back door", enabled = false, data = null)),
+            actions = listOf(plain.actions[0].copy(exact = true, id = "a1", allowGuarded = true)),
+            note = "duplicate", serverId = null, serverName = null, activeServer = true,
+        )
+        val draft = RoutineDraft.of(routine)
+        assertEquals(routine, draft.toRoutine())
+        assertEquals(draft, RoutineDraftJson.read(RoutineDraftJson.write(draft)))
+        val key = draft.actions.single().key
+        fun exact(edit: RoutineEdit) = draft.edit(edit).actions.single().action.exact
+        assertFalse(exact(RoutineEdit.SetCommand(key, RoutineCommand.OFF)))
+        assertFalse(exact(RoutineEdit.ReplaceTarget(key, 9, "Other", false)))
+        assertTrue(exact(RoutineEdit.ReplaceTarget(key, 5, "Renamed", false)))
+        assertTrue(exact(RoutineEdit.SetCommand(key, RoutineCommand.ON)))
+    }
 }

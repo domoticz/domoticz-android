@@ -6,6 +6,7 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerLastRun
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineReason
 
 /** One filter chip of the hub; [kind] null is "All". */
 data class HubChip(val kind: TriggerKind?)
@@ -107,6 +108,7 @@ sealed class HubItem {
         val serverLabel: String?,
         /** The kinds named by [RoutineNote.MASTER_KINDS_OFF]. */
         val offKinds: List<TriggerKind> = emptyList(),
+        val reason: RoutineReason? = null,
     ) : HubItem() {
         override val key: String get() = "r:$index"
     }
