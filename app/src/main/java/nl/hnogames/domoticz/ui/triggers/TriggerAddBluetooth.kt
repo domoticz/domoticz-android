@@ -22,7 +22,9 @@ object TriggerAddBluetooth {
     class Raw(val name: String?, val address: String?)
 
     /** A paired device that can be chosen: [address] is upper case and valid, [name] is made safe to show (null when it has none). */
-    data class Device(val address: String, val name: String?)
+    data class Device(val address: String, val name: String?) {
+        override fun toString(): String = "Device"
+    }
 
     fun readiness(hasAdapter: Boolean, permissionGranted: Boolean, enabled: Boolean): Readiness = when {
         !hasAdapter -> Readiness.NO_HARDWARE

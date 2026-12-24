@@ -230,6 +230,10 @@ class AddTriggerFlowFragment : DialogFragment() {
             model.state = AddTriggerFlow.next(model.state)
             render()
         }
+        view.findViewById<MaterialButton>(R.id.place_other).setOnClickListener {
+            model.state = AddTriggerFlow.chooseOtherPlace(model.state)
+            render()
+        }
         view.findViewById<TextInputEditText>(R.id.name_input).addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}

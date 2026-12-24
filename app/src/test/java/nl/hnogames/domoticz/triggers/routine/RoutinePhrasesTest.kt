@@ -130,6 +130,15 @@ class RoutinePhrasesTest {
     )
 
     @Test
+    fun thePhrasesOfARoutineThatCannotBeReadAreTaken() {
+        val later = RoutineFixtures.json(spoken("r1", voice("movie time", "cinema")))
+        later.getAsJsonArray("actions")[0].asJsonObject.addProperty("command", "LATER")
+        val list = RoutineJson.read(RoutineFixtures.file(later))
+        assertTrue((list as RoutineList.Ok).entries.single() is RoutineEntry.Blocked)
+        assertEquals(setOf("movie time", "cinema"), RoutinePhrases.all(list))
+    }
+
+    @Test
     fun savingAPhraseMakesOneRoutineThatAnswersToIt() {
         assertTrue(save("movie time", "r1") is RoutineSave.Saved)
         val routine = (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single().routine

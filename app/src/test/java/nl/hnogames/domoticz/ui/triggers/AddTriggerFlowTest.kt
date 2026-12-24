@@ -227,6 +227,26 @@ class AddTriggerFlowTest {
         assertEquals(50, f.setRadius(withPlace(), 1).radius)
     }
 
+    @Test fun anotherPlaceCanBeChosenFromTheRadius() {
+        val s = f.chooseOtherPlace(f.setRadius(withPlace(), 700).copy(capturedLabel = "Dam 1", changing = true))
+        assertNull(s.latitude)
+        assertNull(s.longitude)
+        assertNull(s.capturedLabel)
+        assertEquals(AddStep.CAPTURE, s.step)
+        assertEquals(700, s.radius)
+        assertFalse(f.canAdvance(s))
+    }
+
+    @Test fun whatWasCapturedIsNotPrinted() {
+        val s = withPlace().copy(captured = "secret-tag", capturedLabel = "Dam 1", name = "Home", latitude = 52.25, longitude = 5.75)
+        val printed = listOf(
+            s, TriggerAddBeacon.Seen("secret-uuid", 1, 2), TriggerAddBluetooth.Device("00:11:22:33:44:55", "My car"),
+            TriggerAddPlace.Picked(52.25, 5.75, "Dam 1"), TriggerAddPlace.Bounds(52.25, 5.75, 52.25, 5.75),
+            TriggerAddWifi.Options("HomeNet", listOf("HomeNet"), wifiOff = false, needsLocation = false),
+        ).joinToString()
+        listOf("secret", "Dam 1", "Home", "52.25", "5.75", "00:11", "My car").forEach { assertFalse(it, printed.contains(it)) }
+    }
+
     @Test fun aSecondFinishHandsNothingBack() {
         val once = FinishOnce()
         assertTrue(once.take())

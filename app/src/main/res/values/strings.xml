@@ -1281,7 +1281,6 @@
     <string name="trigger_kind_help_nfc">An NFC trigger runs when you hold its tag to the phone. This works in the background, also when the app is closed.</string>
     <string name="trigger_empty_nfc">Hold an NFC tag to the phone to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="trigger_kind_help_qr">A QR trigger runs when you scan its code with the camera in this app.</string>
-    <string name="trigger_detail_source">Source</string>
     <!-- Triggers hub: add flow -->
     <string name="trigger_add">Add trigger</string>
     <string name="trigger_add_source_title">What starts it?</string>
@@ -1294,12 +1293,10 @@
     <string name="trigger_add_nfc_off">NFC is turned off. Turn it on to read a tag.</string>
     <string name="trigger_add_nfc_settings">Open NFC settings</string>
     <string name="trigger_add_scan">Scan</string>
-    <string name="trigger_add_scanned">Scanned: %1$s</string>
     <string name="trigger_summary_routine">No action of its own: the routine does the work.</string>
     <string name="trigger_add_name_title">Name it</string>
     <string name="trigger_add_master_off">%1$s triggers are off. Finishing turns them on.</string>
     <string name="trigger_add_progress">Step %1$d of %2$d</string>
-    <string name="trigger_add_close">Close</string>
     <string name="trigger_kind_help_wifi">A Wi-Fi trigger runs when the phone connects to its network and again when it leaves it. This works in the background, also when the app is closed.</string>
     <string name="trigger_empty_wifi">Connect to a network to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="trigger_add_wifi_title">Choose a network</string>
@@ -1384,6 +1381,7 @@
     <string name="trigger_place_radius_text">The trigger runs when the phone comes this close to the place.</string>
     <string name="trigger_place_enter_exact">Enter exact</string>
     <string name="trigger_place_use">Use this place</string>
+    <string name="trigger_place_choose_other">Choose another place</string>
     <string name="trigger_place_metres">%d m</string>
     <string name="trigger_place_fallback_name">Place</string>
     <string name="trigger_kind_help_places">A place trigger runs when the phone enters its area and again when it leaves it. This works in the background, also when the app is closed.</string>
@@ -1730,6 +1728,7 @@
     <string name="routine_events">When it starts</string>
     <string name="routine_remove">Remove</string>
     <string name="routine_removed">Removed</string>
+    <string name="routine_starter_gone">That was removed from the routine, so nothing was changed.</string>
     <string name="routine_time_title">Time: %1$s</string>
     <string name="routine_days_title">Days: %1$s</string>
     <string name="routine_night_title">It is night</string>

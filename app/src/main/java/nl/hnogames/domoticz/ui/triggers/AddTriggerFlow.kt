@@ -38,6 +38,9 @@ data class AddTriggerState(
     fun sameChoice(other: AddTriggerState): Boolean = captured == other.captured && major == other.major &&
         minor == other.minor && latitude == other.latitude && longitude == other.longitude && radius == other.radius
 
+    /** Without what was captured or typed: a tag id, network name, address or place never ends up in a log. */
+    override fun toString(): String = "AddTriggerState($step, $kind, radius=$radius, changing=$changing)"
+
     /** Plain values only (String, Int, Double, Boolean), so it fits a Bundle or SavedStateHandle. */
     fun toMap(): Map<String, Any?> = mapOf(
         K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_LAT to latitude, K_LNG to longitude, K_RADIUS to radius, K_NAME to name, K_EDITED to nameEdited, K_CHANGING to changing,
@@ -101,6 +104,9 @@ object AddTriggerFlow {
     fun capturePlace(s: AddTriggerState, lat: Double, lng: Double, label: String?): AddTriggerState =
         if (!TriggerAddPlace.validCoordinates(lat, lng)) s
         else s.copy(captured = null, capturedLabel = label?.trim()?.takeIf { it.isNotEmpty() }, major = 0, minor = 0, latitude = lat, longitude = lng)
+
+    /** Back from the radius to the choice of a place; the radius is kept. */
+    fun chooseOtherPlace(s: AddTriggerState): AddTriggerState = s.copy(latitude = null, longitude = null, capturedLabel = null)
 
     /** The radius in metres, kept within [TriggerRadius.RANGE]. */
     fun setRadius(s: AddTriggerState, r: Int): AddTriggerState = s.copy(radius = r.coerceIn(TriggerRadius.MIN, TriggerRadius.MAX))

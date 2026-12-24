@@ -785,6 +785,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             EditorNotice.StoreNewer -> getString(R.string.routine_repair_newer)
             EditorNotice.NotSaved -> getString(R.string.routine_not_saved)
             EditorNotice.Removed -> getString(R.string.routine_removed)
+            EditorNotice.StarterGone -> getString(R.string.routine_starter_gone)
             EditorNotice.CheckFirst -> getString(R.string.routine_check_first)
             EditorNotice.StarterTwice -> getString(R.string.routine_starter_twice)
             EditorNotice.NoSensorValue -> getString(R.string.routine_no_sensor_value)

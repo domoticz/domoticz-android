@@ -19,10 +19,14 @@ import kotlin.math.roundToInt
  */
 object TriggerAddPlace {
     /** A place as it was picked: [address] is trimmed, or null when there is none. */
-    data class Picked(val latitude: Double, val longitude: Double, val address: String?)
+    data class Picked(val latitude: Double, val longitude: Double, val address: String?) {
+        override fun toString(): String = "Picked"
+    }
 
     /** The corners of a map area; [west] is greater than [east] when the area crosses the antimeridian. */
-    data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double)
+    data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double) {
+        override fun toString(): String = "Bounds"
+    }
 
     const val SLIDER_MAX = 1000
     private const val MAP_LAT_LIMIT = 85.0

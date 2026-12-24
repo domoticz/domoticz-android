@@ -30,7 +30,9 @@ import org.altbeacon.beacon.Identifier
  */
 object TriggerAddBeacon {
     /** A beacon as it was read: [uuid] is lower case with dashes, [major] and [minor] are 0..65535. */
-    data class Seen(val uuid: String, val major: Int, val minor: Int)
+    data class Seen(val uuid: String, val major: Int, val minor: Int) {
+        override fun toString(): String = "Seen"
+    }
 
     private const val APPLE = 0x004C
     private const val HEX = "0123456789abcdef"

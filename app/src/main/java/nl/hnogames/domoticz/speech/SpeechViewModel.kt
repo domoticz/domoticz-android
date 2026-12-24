@@ -239,14 +239,9 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     /** The phrases routines use; null when that cannot be told. */
     private fun routinePhrases(): Set<String>? = runCatching {
         val used = RoutineStore.of(app).usedSources(TriggerKind.SPEECH)
-        // routines also answer to names no source holds
-        used + RoutinePhrases.all(routines())
+        // routines also answer to names no source holds, also those that cannot be read
+        used + RoutinePhrases.all(RoutineStore.of(app).list())
     }.getOrNull()
-
-    private fun routines(): List<Routine> = runCatching {
-        (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
-            .filterIsInstance<RoutineEntry.Ready>().map { it.routine }
-    }.getOrDefault(emptyList())
 
     /**
      * Runs [work] off the main thread with the rules for the catalog of [serverId] and gives [use] the outcome on the main

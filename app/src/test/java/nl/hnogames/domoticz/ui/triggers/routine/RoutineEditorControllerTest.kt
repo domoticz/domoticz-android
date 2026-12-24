@@ -1404,6 +1404,7 @@ class RoutineEditorControllerTest {
         again.removeSource(sources(s).single().key)
         again.starterCaptured(TriggerKind.WIFI, wifi("attic"))
         assertTrue(sources(s).isEmpty())
+        assertEquals(EditorNotice.StarterGone, again.notice)
     }
 
     @Test fun aTriggerTheRoutineHasAlreadyIsNotTakenTwice() {

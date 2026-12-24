@@ -22,7 +22,9 @@ object TriggerAddWifi {
      * What the network step shows. [connected] is the current network (null: unknown or not permitted), [networks] the
      * other scanned ones. [wifiOff] and [needsLocation] say which help to show; "enter a name" is always possible.
      */
-    data class Options(val connected: String?, val networks: List<String>, val wifiOff: Boolean, val needsLocation: Boolean)
+    data class Options(val connected: String?, val networks: List<String>, val wifiOff: Boolean, val needsLocation: Boolean) {
+        override fun toString(): String = "Options(wifiOff=$wifiOff, needsLocation=$needsLocation)"
+    }
 
     /**
      * The step needs Wi-Fi on and the location permission to read any network name. [connectedRaw] and [scanRaw] are what the

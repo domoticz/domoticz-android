@@ -48,6 +48,14 @@ object RoutinePhrases {
     fun all(routines: List<Routine>): Set<String> =
         routines.flatMap { r -> starters(r).flatMap(::names) }.toSet()
 
+    /** [all] of [list], with those of routines that cannot be read, as far as they can be told. */
+    fun all(list: RoutineList): Set<String> {
+        val entries = (list as? RoutineList.Ok)?.entries.orEmpty()
+        val blocked = entries.filterIsInstance<RoutineEntry.Blocked>()
+            .flatMap { RoutineMigration.startersOf(it).orEmpty() }.filter { it.kind == TriggerKind.SPEECH }
+        return all(entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }) + blocked.flatMap(::names)
+    }
+
     /**
      * The phrases of routines as entries without a device: saying one asks for its routine and never switches anything by
      * itself. With [aliases] every name of a starter gets an entry, else there is one per starter.

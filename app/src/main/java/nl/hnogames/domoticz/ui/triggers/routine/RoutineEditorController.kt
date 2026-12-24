@@ -130,6 +130,9 @@ sealed class EditorNotice {
     object StoreNewer : EditorNotice()
     object NotSaved : EditorNotice()
     object Removed : EditorNotice()
+
+    /** The starter that was being changed is not there any more. */
+    object StarterGone : EditorNotice()
     object CheckFirst : EditorNotice()
 
     /** The picked device has no number a condition could be made on. */
@@ -731,11 +734,12 @@ class RoutineEditorController(
 
     private fun changeId(row: SourceRow) = "${row.key}|${row.kind}|${row.source}"
 
-    /** What the flow captured for the starter that is changed. One that is gone by now is left alone. */
+    /** What the flow captured for the starter that is changed. For one that is gone by now only a notice is shown. */
     private fun changeCaptured(d: RoutineDraft, kind: TriggerKind, entry: Any) {
         val id = state[CHANGING]
         state[CHANGING] = null
-        val row = d.sources.firstOrNull { changeId(it) == id && it.kind == kind } ?: return
+        val row = d.sources.firstOrNull { changeId(it) == id && it.kind == kind }
+            ?: return tell(EditorNotice.StarterGone)
         val stored = storedRoutines()
         val rest = d.copy(sources = d.sources - row).toRoutine()
         val others = stored.filter { it.id != d.id } + rest
