@@ -32,14 +32,14 @@ public class ImportSettingsFragment extends Fragment {
                     if (result.getData().getData() != null) {
                         SharedPrefUtil sharedPrefs = new SharedPrefUtil(requireContext());
                         if (sharedPrefs.loadSharedPreferencesFromFile(result.getData().getData())) {
-                            if (sharedPrefs.getImportNotice() == 0) {
+                            if (sharedPrefs.getImportNotice() == null) {
                                 Toast.makeText(requireActivity(), R.string.settings_imported,
                                         Toast.LENGTH_LONG).show();
                                 ((OnboardingActivity) requireActivity()).finishOnboarding(true);
                             } else {
                                 // onboarding goes on when it has been read
                                 RoutineConfirmDialog.notice(getChildFragmentManager(),
-                                        getString(R.string.settings_imported), getString(sharedPrefs.getImportNotice()));
+                                        getString(R.string.settings_imported), sharedPrefs.getImportNotice());
                             }
                         } else {
                             Toast.makeText(requireActivity(), R.string.settings_import_failed,

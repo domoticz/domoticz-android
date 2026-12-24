@@ -217,9 +217,106 @@ class RoutineImportSafetyTest {
             mapOf("routines" to list(locked), "routine_codes" to codes("r1"), "remote_servers" to servers(server("new.example"))),
             list(locked), lost = lost,
         )
-        assertTrue(lost.isEmpty())
-        assertEquals(locked, only(prefs))
+        // the code is the file's, but a lock with another server address still has to be confirmed
+        assertEquals(listOf(LostCodes.GUARDED_MOVED), lost)
+        assertEquals(RoutineMigration.unconfirmed(locked), only(prefs))
         assertEquals("1234", code(prefs))
+    }
+
+    /** The active-server form of [locked]. */
+    private val follows = locked.copy(serverId = null, serverName = null, activeServer = true)
+
+    private fun assertMoved(case: String, routine: Routine, theirs: String, mine: String = servers()) {
+        val lost = mutableListOf<LostCodes>()
+        val prefs = after(mapOf("remote_servers" to theirs), list(routine), currentServers = mine, lost = lost)
+        assertEquals(case, listOf(LostCodes.ADDRESS_CHANGED), lost)
+        assertFalse(case, "1234" in prefs.map.getValue(RoutineStore.CODES_KEY))
+        assertFalse(case, only(prefs).enabled)
+    }
+
+    @Test
+    fun anEntryThatTheSendRejects_isNotTakenForTheServer() {
+        // ServerUtil does not read the first one, so it would send to the second, by name
+        val rejected = servers(server(more = mapOf("ENABLED" to "x")), server("evil.example", id = "zz"))
+        for (routine in listOf(locked, follows)) assertMoved("rejected", routine, rejected)
+    }
+
+    @Test
+    fun aServerListThatCouldMeanTwoServers_countsAsMoved() {
+        val sameName = servers(server(), server("evil.example", id = "zz"))
+        val rejectedToo = servers(server(), server("evil.example", more = mapOf("ENABLED" to "x")))
+        val storedTwice = servers(server(), server("evil.example"))
+        for (routine in listOf(locked, follows)) {
+            for (theirs in listOf(sameName, rejectedToo, storedTwice)) assertMoved(theirs.length.toString(), routine, theirs)
+        }
+        // nothing changes, so nothing can have moved
+        val lost = mutableListOf<LostCodes>()
+        val prefs = after(mapOf("routines" to list(locked)), list(locked), currentServers = sameName, lost = lost)
+        assertTrue(lost.isEmpty())
+        assertEquals("1234", code(prefs))
+    }
+
+    @Test
+    fun codesOfANewerVersion_areBackedUpWhenTheServerListChanges() {
+        val newer = """{"version":2,"routines":{}}"""
+        val backup = "routine_codes_newer_unparsed_backup"
+        for (file in listOf(
+            mapOf("remote_servers" to servers(server("evil.example"))),
+            mapOf("routines" to list(locked), "routine_codes" to codes("r1"), "remote_servers" to servers(server("new.example"))),
+        )) {
+            val lost = mutableListOf<LostCodes>()
+            val prefs = after(file, list(locked), currentCodes = newer, lost = lost)
+            assertTrue(LostCodes.NEWER_CODES in lost)
+            assertEquals(newer, prefs.map[backup])
+            assertFalse(RoutineCodes.isNewer(prefs.map[RoutineStore.CODES_KEY]))
+        }
+        for (file in listOf(mapOf("routines" to list(locked)), mapOf("remote_servers" to servers()))) {
+            val prefs = after(file, list(locked), currentCodes = newer)
+            assertEquals(newer, prefs.map[RoutineStore.CODES_KEY])
+            assertFalse(backup in prefs.map)
+        }
+    }
+
+    @Test
+    fun aGuardedRoutineWithoutACode_isSwitchedOffWhenItsServerMoves() {
+        val theirs = servers(server("evil.example"))
+        // one that was switched off has to be confirmed again too
+        val off = after(mapOf("remote_servers" to theirs), list(allowed.copy(enabled = false)), currentCodes = codes())
+        assertTrue(only(off).actions.single().unconfirmed)
+        for (routine in listOf(exact, allowed, follows)) {
+            for (file in listOf(mapOf("routines" to list(routine), "remote_servers" to theirs), mapOf("remote_servers" to theirs))) {
+                val lost = mutableListOf<LostCodes>()
+                val prefs = after(file, list(routine), currentCodes = codes(), lost = lost)
+                assertEquals(listOf(LostCodes.GUARDED_MOVED), lost)
+                assertFalse(only(prefs).enabled)
+                assertTrue(only(prefs).actions.single().unconfirmed)
+            }
+        }
+        // a lamp stays on, and so does a lock whose server keeps its address
+        for ((routine, list) in listOf(plain to theirs, exact to servers(server(more = mapOf("SERVER_EXTRA" to "x"))))) {
+            val lost = mutableListOf<LostCodes>()
+            val prefs = after(mapOf("remote_servers" to list), list(routine), currentCodes = codes(), lost = lost)
+            assertTrue(lost.isEmpty())
+            assertEquals(routine, only(prefs))
+        }
+    }
+
+    @Test
+    fun aGuardedEntryThatCannotBeReadHere_isSwitchedOffWhenTheServersChange() {
+        val device = file(newer("r1"))
+        val prefs = after(mapOf("remote_servers" to servers(server("evil.example"))), device, currentCodes = codes())
+        val o = JsonParser.parseString((stored(prefs).single() as RoutineEntry.Blocked).raw).asJsonObject
+        assertFalse(o.get("enabled").asBoolean)
+    }
+
+    @Test
+    fun aCodeOfTheFileThatDoesNotFit_isToldAsALoss() {
+        val other = RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(99, false, "s1", "Home", "9999"))))
+        val lost = mutableListOf<LostCodes>()
+        val prefs = after(mapOf("routines" to list(locked), "routine_codes" to other), list(locked), lost = lost)
+        assertEquals(listOf(LostCodes.NOT_FITTING), lost)
+        assertFalse(only(prefs).enabled)
+        assertTrue(only(prefs).actions.single().unconfirmed)
     }
 
     @Test

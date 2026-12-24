@@ -140,11 +140,11 @@ public class SettingsActivity extends AppCompatAssistActivity {
                         SharedPrefUtil imported = new SharedPrefUtil(this);
                         if (!imported.loadSharedPreferencesFromFile(data.getData()))
                             fragment.showSnackbar(getString(R.string.settings_import_failed));
-                        else if (imported.getImportNotice() == 0)
+                        else if (imported.getImportNotice() == null)
                             fragment.showSnackbar(getString(R.string.settings_imported));
                         else
                             RoutineConfirmDialog.notice(getSupportFragmentManager(),
-                                    getString(R.string.settings_imported), getString(imported.getImportNotice()));
+                                    getString(R.string.settings_imported), imported.getImportNotice());
                     }
                     break;
                 case Activity.RESULT_CANCELED:

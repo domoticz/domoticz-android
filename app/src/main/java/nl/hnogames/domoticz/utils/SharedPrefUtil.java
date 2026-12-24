@@ -23,6 +23,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.EnumSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -64,7 +65,7 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
 @SuppressWarnings("SpellCheckingInspection")
 public class SharedPrefUtil {
 
-    private LostCodes lostCodes;
+    private final EnumSet<LostCodes> lostCodes = EnumSet.noneOf(LostCodes.class);
     private static final String PREF_ADS_COUNTER = "adsCounter";
 
     private static final int NR_OF_HISTORY = 100;
@@ -1299,19 +1300,41 @@ public class SharedPrefUtil {
     }
 
     /**
-     * What the user has to be told after an import that removed codes of routines; 0 when there is nothing.
+     * What the user has to be told after an import that removed codes of routines or switched some off; null when
+     * there is nothing.
      */
-    public int getImportNotice() {
-        if (lostCodes == null)
-            return 0;
-        return lostCodes == LostCodes.SERVERS_UNREADABLE
-                ? R.string.routine_import_codes_servers : R.string.routine_import_codes_address;
+    public String getImportNotice() {
+        StringBuilder notice = new StringBuilder();
+        for (LostCodes why : lostCodes) {
+            int text;
+            switch (why) {
+                case SERVERS_UNREADABLE:
+                    text = R.string.routine_import_codes_servers;
+                    break;
+                case NOT_FITTING:
+                    text = R.string.routine_import_codes_other;
+                    break;
+                case NEWER_CODES:
+                    text = R.string.routine_import_codes_newer;
+                    break;
+                case GUARDED_MOVED:
+                    text = R.string.routine_import_guarded_moved;
+                    break;
+                default:
+                    text = R.string.routine_import_codes_address;
+                    break;
+            }
+            if (notice.length() > 0)
+                notice.append("\n\n");
+            notice.append(mContext.getString(text));
+        }
+        return notice.length() == 0 ? null : notice.toString();
     }
 
     @SuppressWarnings({"UnnecessaryUnboxing", "unchecked"})
     public boolean loadSharedPreferencesFromFile(Uri src) {
         boolean res = false;
-        lostCodes = null;
+        lostCodes.clear();
         //noinspection TryWithIdenticalCatches
         try (InputStream inputStream = mContext.getContentResolver().openInputStream(src)) {
             // the whole file is read and checked before the first key is written
@@ -1354,15 +1377,15 @@ public class SharedPrefUtil {
                 }
             }
             // routines, their claims and their codes only go in together
-            LostCodes[] lost = new LostCodes[1];
+            EnumSet<LostCodes> lost = EnumSet.noneOf(LostCodes.class);
             for (Map.Entry<String, String> entry : RoutineStore.importValues(entries,
                     prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null),
                     prefs.getString(RoutineStore.CODES_KEY, null), prefs.getString("remote_servers", null),
-                    prefs.getString("active_server", null), why -> lost[0] = why).entrySet())
+                    prefs.getString("active_server", null), lost::add).entrySet())
                 editor.putString(entry.getKey(), entry.getValue());
             res = editor.commit();
             if (res)
-                lostCodes = lost[0];
+                lostCodes.addAll(lost);
         } catch (FileNotFoundException e) {
             e.printStackTrace();
         } catch (IOException e) {

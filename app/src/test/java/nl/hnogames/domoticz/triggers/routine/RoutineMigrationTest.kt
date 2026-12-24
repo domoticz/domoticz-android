@@ -575,6 +575,21 @@ class RoutineMigrationTest {
     }
 
     @Test
+    fun anOldImport_switchesOffAGuardedRoutineWhoseServerMoves() {
+        val lock = RoutineFixtures.routine("r1", "other").let { r ->
+            r.copy(actions = listOf(r.actions[0].copy(id = "a1", allowGuarded = true)))
+        }
+        val device = input(emptyMap(), routines = RoutineJson.write(listOf(RoutineEntry.Ready(lock))))
+        val moved = imported(input(nfc(entry("")), serverList = list("elsewhere.example")), device)
+        assertTrue(moved.guardedOff)
+        assertFalse(routines(moved).first().enabled)
+        assertTrue(routines(moved).first().actions.single().unconfirmed)
+        val kept = imported(input(nfc(entry("")), serverList = RoutineFixtures.servers()), device)
+        assertFalse(kept.guardedOff)
+        assertTrue(routines(kept).first().enabled)
+    }
+
+    @Test
     fun anOldImport_takesACodeOfTheFileOnlyForTheAddressOfTheFile() {
         val export = input(nfc(entry("", password = "s3cr3t-9")), serverList = null)
         val result = imported(export)

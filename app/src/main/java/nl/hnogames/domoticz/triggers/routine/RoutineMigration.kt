@@ -95,6 +95,8 @@ internal sealed class MigrationResult {
         val skipped: Set<String> = emptySet(),
         /** An import only: why codes were not kept or not taken; null when none was lost. */
         val lostCodes: LostCodes? = null,
+        /** An import only: guarded routines of the device were switched off, as their server has another address. */
+        val guardedOff: Boolean = false,
     ) : MigrationResult() {
         // the values hold passcodes
         override fun toString() = "Done(placed=${placements.size}, repairs=${repairs.size})"
@@ -349,6 +351,12 @@ internal object RoutineMigration {
             }
             if (kept.isNotEmpty()) codes[id] = kept
         }
+        val settingsSame = (file.serverList == null || file.serverList == device.serverList) &&
+            (file.activeJson == null || file.activeJson == device.activeJson)
+        val kept = RoutineStore.withoutCodes(mine, movedHere)
+        val left = if (settingsSame) kept else RoutineStore.offMovedGuarded(kept) { id, name ->
+            before != null && after != null && before.same(id, name, after)
+        }
         val lostWhy = when {
             movedHere.isEmpty() && movedThere.isEmpty() -> null
             unreadServers -> LostCodes.SERVERS_UNREADABLE
@@ -360,10 +368,10 @@ internal object RoutineMigration {
         device.codes?.let { backUp(values, device, RoutineStore.CODES_KEY, it) }
         // the lists of the file are not written back, so this keeps what was in them
         for ((kind, raw) in file.lists) backUp(values, device, kind.prefKey, raw)
-        if (arriving.isNotEmpty() || movedHere.isNotEmpty()) {
+        if (arriving.isNotEmpty() || movedHere.isNotEmpty() || left != kept) {
             // a routine that lost a code is off and confirms nothing
             values[RoutineStore.KEY] = RoutineJson.write(
-                RoutineStore.withoutCodes(mine, movedHere) + RoutineStore.withoutCodes(arriving, movedThere),
+                left + RoutineStore.withoutCodes(arriving, movedThere),
                 (current as? RoutineList.Ok)?.extra ?: JsonObject(),
             )
         }
@@ -378,7 +386,7 @@ internal object RoutineMigration {
         val lost = if (myCodes == null) listOf(MigrationRepair(null, -1, RepairProblem.CODES_UNREADABLE)) else emptyList()
         return converted.copy(
             values = values, remove = emptySet(), runs = emptyMap(), placements = placements,
-            repairs = repairs + unreadable + lost, skipped = skipped, lostCodes = lostWhy,
+            repairs = repairs + unreadable + lost, skipped = skipped, lostCodes = lostWhy, guardedOff = left != kept,
         )
     }
 

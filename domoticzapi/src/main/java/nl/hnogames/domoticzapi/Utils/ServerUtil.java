@@ -190,34 +190,10 @@ public class ServerUtil {
      * costs the others.
      */
     private void loadDomoticzServers() {
-        serverListDamaged = false;
-        unreadableEntries.clear();
-        mServerList = new ArrayList<>();
-
         String serverSettings = prefs.getString(SERVER_PREFS, "");
         seenList = serverSettings;
         seenStoredActive = prefs.getString(SERVER_PREFS_ACTIVE, "");
-        List<String> storedNames = new ArrayList<>();
-        if (!UsefulBits.isEmpty(serverSettings)) {
-            List<ServerInfo> readable = new ArrayList<>();
-            try {
-                JSONArray jsonSettingsArray = new JSONArray(serverSettings);
-                for (int i = 0; i < jsonSettingsArray.length(); i++) {
-                    Object entry = jsonSettingsArray.opt(i);
-                    ServerInfo server = entry instanceof JSONObject ? parseServer((JSONObject) entry) : null;
-                    if (server != null)
-                        readable.add(server);
-                    else
-                        unreadableEntries.add(toRawJson(entry));
-                }
-            } catch (JSONException e) {
-                // never log the exception: its message can quote the stored text and passwords
-                serverListDamaged = true;
-            }
-            storedNames = addWithUniqueNames(readable);
-            if (mServerList.isEmpty() && !unreadableEntries.isEmpty())
-                serverListDamaged = true;
-        }
+        List<String> storedNames = readList(serverSettings, new ArrayList<ServerInfo>());
         serverListLoadFailed = serverListDamaged || !unreadableEntries.isEmpty();
         if (serverListLoadFailed)
             Log.w("ServerUtil", "Stored server list is not fully readable");
@@ -226,14 +202,7 @@ public class ServerUtil {
             mActiveServer = mServerList.get(0);         //set default
             ServerInfo active = readStoredActiveServer();
             if (active != null) {
-                // the copy of an entry which got a suffixed name takes that name too
-                for (int i = 0; i < storedNames.size(); i++) {
-                    if (storedNames.get(i).equals(active.getServerName())
-                            && mServerList.get(i).getServerUniqueId().equals(active.getServerUniqueId())) {
-                        active.setServerName(mServerList.get(i).getServerName());
-                        break;
-                    }
-                }
+                takeListName(active, storedNames);
                 mActiveServer = active;
             }
         } else if (serverListDamaged) {
@@ -244,6 +213,146 @@ public class ServerUtil {
             mServerList.add(standIn);
         }
         seenActive = activeAsJson();
+    }
+
+    /**
+     * Reads a stored list into the list in memory, without names or ids used twice. {@code readable}
+     * gets every entry that could be read, also the ones that are dropped as duplicates.
+     *
+     * @return the names as stored, in the order of the list
+     */
+    private List<String> readList(String serverSettings, List<ServerInfo> readable) {
+        serverListDamaged = false;
+        unreadableEntries.clear();
+        mServerList = new ArrayList<>();
+        List<String> storedNames = new ArrayList<>();
+        if (UsefulBits.isEmpty(serverSettings))
+            return storedNames;
+        try {
+            JSONArray jsonSettingsArray = new JSONArray(serverSettings);
+            for (int i = 0; i < jsonSettingsArray.length(); i++) {
+                Object entry = jsonSettingsArray.opt(i);
+                ServerInfo server = entry instanceof JSONObject ? parseServer((JSONObject) entry) : null;
+                if (server != null)
+                    readable.add(server);
+                else
+                    unreadableEntries.add(toRawJson(entry));
+            }
+        } catch (JSONException e) {
+            // never log the exception: its message can quote the stored text and passwords
+            serverListDamaged = true;
+        }
+        storedNames = addWithUniqueNames(readable);
+        if (mServerList.isEmpty() && !unreadableEntries.isEmpty())
+            serverListDamaged = true;
+        return storedNames;
+    }
+
+    /** The copy of an entry which got a suffixed name takes that name too. */
+    private void takeListName(ServerInfo active, List<String> storedNames) {
+        for (int i = 0; i < storedNames.size(); i++) {
+            if (storedNames.get(i).equals(active.getServerName())
+                    && mServerList.get(i).getServerUniqueId().equals(active.getServerUniqueId())) {
+                active.setServerName(mServerList.get(i).getServerName());
+                return;
+            }
+        }
+    }
+
+    /**
+     * A stored server list and active server as a ServerUtil reads them, from these two texts alone.
+     * It holds addresses and passwords: never log it.
+     */
+    public static final class StoredServers {
+        private final List<ServerInfo> servers;
+        private final ServerInfo active;
+        /** Id and name of every stored entry as stored, duplicates and unreadable ones included. */
+        private final List<String[]> readable;
+        private final List<String[]> rejected;
+
+        private StoredServers(List<ServerInfo> servers, ServerInfo active, List<String[]> readable,
+                              List<String[]> rejected) {
+            this.servers = servers;
+            this.active = active;
+            this.readable = readable;
+            this.rejected = rejected;
+        }
+
+        /** The servers a send chooses from. */
+        public List<ServerInfo> getServers() {
+            return servers;
+        }
+
+        public ServerInfo getActive() {
+            return active;
+        }
+
+        /**
+         * True when more than one stored entry has this id or name, or an unreadable one has: which
+         * of them is used then depends on details of the stored text.
+         */
+        public boolean isAmbiguous(String serverId, String serverName) {
+            for (String[] entry : rejected)
+                if (matches(entry, serverId, serverName))
+                    return true;
+            int found = 0;
+            for (String[] entry : readable)
+                if (matches(entry, serverId, serverName))
+                    found++;
+            return found > 1;
+        }
+
+        private static boolean matches(String[] entry, String serverId, String serverName) {
+            return !UsefulBits.isEmpty(serverId) && serverId.equals(entry[0])
+                    || !UsefulBits.isEmpty(serverName) && serverName.equals(entry[1]);
+        }
+    }
+
+    /**
+     * Reads the stored texts as the constructor does, without preferences: nothing is written and
+     * nothing recovered. Null when the list holds no server that can be read.
+     */
+    public static StoredServers readStored(String list, String active) {
+        ServerUtil reader = new ServerUtil((SharedPreferences) null);
+        List<ServerInfo> entries = new ArrayList<>();
+        // the names are taken before the list gives a second entry of one name a suffix
+        List<String[]> readable = new ArrayList<>();
+        List<String[]> rejected = new ArrayList<>();
+        try {
+            JSONArray stored = new JSONArray(list == null ? "" : list);
+            for (int i = 0; i < stored.length(); i++) {
+                JSONObject entry = stored.optJSONObject(i);
+                if (entry == null)
+                    continue;
+                ServerInfo server = reader.parseServer(entry);
+                if (server != null)
+                    readable.add(new String[]{server.getServerUniqueId(), server.getServerName()});
+                else
+                    rejected.add(new String[]{text(entry, "SERVER_UNIQUE_ID"), text(entry, "SERVER_NAME")});
+            }
+        } catch (JSONException e) {
+            return null;
+        }
+        List<String> storedNames = reader.readList(list, entries);
+        if (reader.mServerList.isEmpty())
+            return null;
+        ServerInfo now = null;
+        if (!UsefulBits.isEmpty(active)) {
+            try {
+                now = reader.parseServer(new JSONObject(active));
+            } catch (JSONException e) {
+                // unreadable: the first one, as on a load
+            }
+        }
+        if (now == null)
+            now = reader.mServerList.get(0);
+        else
+            reader.takeListName(now, storedNames);
+        return new StoredServers(reader.mServerList, now, readable, rejected);
+    }
+
+    private static String text(JSONObject json, String key) {
+        return json.isNull(key) ? null : String.valueOf(json.opt(key));
     }
 
     private String activeAsJson() {

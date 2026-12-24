@@ -1,79 +1,90 @@
 package nl.hnogames.domoticz.triggers.routine
 
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerMatch
+import nl.hnogames.domoticzapi.Utils.ServerUtil
 
-/** Why an import removed codes of this device. */
+/** Why an import removed codes of this device or switched routines off. */
 enum class LostCodes {
     /** The server of a code has another address after the import. */
     ADDRESS_CHANGED,
 
     /** The stored server list cannot be read, so the addresses cannot be compared. */
     SERVERS_UNREADABLE,
+
+    /** The file brings another device or server for the action of a code. */
+    NOT_FITTING,
+
+    /** The codes are of a newer version and the server settings change, so they cannot be checked. */
+    NEWER_CODES,
+
+    /** A routine for a lock or protected device was switched off, as its server has another address. */
+    GUARDED_MOVED,
 }
 
-/** Told when an import removed codes. */
+/** Told when an import removed codes or switched off guarded routines; once per reason. */
 fun interface CodeLoss {
     fun lost(why: LostCodes)
 }
 
 /**
- * Where the stored server settings send a code, to compare before and after an import. Pure; it reads the values of the
- * "remote_servers" and "active_server" keys as ServerUtil does. It holds addresses, so none of it is ever logged.
+ * Where the stored server settings send a routine, to compare before and after an import. Pure; it reads the values of
+ * the "remote_servers" and "active_server" keys with ServerUtil and finds the server as a send does. It holds addresses,
+ * so none of it is ever logged.
  */
-internal class RoutineServerAddresses private constructor(private val servers: List<Server>, private val active: Server?) {
-    private class Server(val id: String, val name: String, val address: List<String>) {
-        override fun toString() = "Server"
-    }
-
-    /** Every server a send for [id] / [name] can mean: by id, else by name; with neither, the active one. */
-    private fun addresses(id: String?, name: String?): List<List<String>> {
-        if (id.isNullOrEmpty() && name.isNullOrEmpty()) {
-            val now = active ?: servers.first()
-            return if (now.id.isEmpty() && now.name.isEmpty()) emptyList() else addresses(now.id, now.name)
-        }
-        val byId = if (id.isNullOrEmpty()) emptyList() else servers.filter { it.id == id }
-        return byId.ifEmpty { if (name.isNullOrEmpty()) emptyList() else servers.filter { it.name == name } }
-            .map { it.address }
+internal class RoutineServerAddresses private constructor(
+    private val list: String?, private val active: String?, private val stored: ServerUtil.StoredServers,
+) {
+    /**
+     * True when a send for [id] / [name] (with neither: the active server) goes to the same address with [after] as
+     * with this. Settings that are unchanged cannot move; otherwise anything that could mean two servers counts as moved.
+     */
+    fun same(id: String?, name: String?, after: RoutineServerAddresses): Boolean {
+        val unchanged = list == after.list && active == after.active
+        val before = address(id, name, unchanged) ?: return false
+        return unchanged || before == after.address(id, name, false)
     }
 
     /** True when [code] goes to the same address with [after] as with this. */
-    fun sameFor(code: RoutineCode, after: RoutineServerAddresses): Boolean {
-        val before = addresses(code.serverId, code.serverName)
-        return before.isNotEmpty() && before == after.addresses(code.serverId, code.serverName)
+    fun sameFor(code: RoutineCode, after: RoutineServerAddresses): Boolean = same(code.serverId, code.serverName, after)
+
+    private fun address(id: String?, name: String?, unchanged: Boolean): List<Any>? {
+        var serverId = id
+        var serverName = name
+        if (id.isNullOrEmpty() && name.isNullOrEmpty()) {
+            serverId = stored.active.serverUniqueId
+            serverName = stored.active.serverName
+        }
+        if (!unchanged && stored.isAmbiguous(serverId, serverName)) return null
+        return ServerMatch.find(stored.servers, serverId, serverName)?.let(::fields)
+    }
+
+    private fun fields(server: ServerInfo): List<Any> {
+        val onlyLocal = server.useOnlyLocal
+        val different = server.isLocalServerAddressDifferent
+        val address = ArrayList<Any>()
+        if (!onlyLocal) {
+            address.addAll(listOf(
+                server.remoteServerUrl.orEmpty(), server.remoteServerPort.orEmpty(),
+                server.remoteServerDirectory.orEmpty(), server.remoteServerSecure,
+            ))
+        }
+        if (onlyLocal || different) {
+            address.addAll(listOf(
+                "local", server.localServerUrl.orEmpty(), server.localServerPort.orEmpty(),
+                server.localServerDirectory.orEmpty(), server.localServerSecure,
+            ))
+        }
+        // the networks on which the local address is used decide who can answer at it
+        if (!onlyLocal && different) address.addAll(server.localServerSsid.orEmpty().sorted())
+        return address
     }
 
     override fun toString() = "RoutineServerAddresses"
 
     companion object {
         /** Null when [list] holds no server that can be read. */
-        fun read(list: String?, active: String?): RoutineServerAddresses? {
-            val servers = runCatching { JsonParser.parseString(list!!).asJsonArray.mapNotNull { server(it.asJsonObject) } }
-                .getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
-            val now = runCatching { server(JsonParser.parseString(active!!).asJsonObject) }.getOrNull()
-            return RoutineServerAddresses(servers, now)
-        }
-
-        private fun server(o: JsonObject): Server? = runCatching {
-            fun text(key: String) = o.get(key)?.takeUnless { it.isJsonNull }?.asString
-            fun flag(key: String, missing: Boolean) = text(key)?.equals("true", ignoreCase = true) ?: missing
-            fun at(prefix: String, secure: Boolean) = listOf("URL", "PORT", "DIRECTORY").map { text("${prefix}_SERVER_$it").orEmpty() } +
-                flag("${prefix}_SERVER_SECURE", secure).toString()
-            val name = text("SERVER_NAME") ?: return null
-            val onlyLocal = flag("USE_ONLY_LOCAL", false)
-            val different = flag("IS_LOCAL_SERVER_ADDRESS_DIFFERENT", false)
-            val address = ArrayList<String>()
-            if (!onlyLocal) address += at("REMOTE", true)
-            if (onlyLocal || different) {
-                address += "local"
-                address += at("LOCAL", false)
-            }
-            // the networks on which the local address is used decide who can answer at it
-            if (!onlyLocal && different) {
-                address += o.get("LOCAL_SERVER_SSID")?.takeIf { it.isJsonArray }?.asJsonArray
-                    ?.map { it.asString }?.sorted().orEmpty()
-            }
-            Server(text("SERVER_UNIQUE_ID").orEmpty(), name, address)
-        }.getOrNull()
+        fun read(list: String?, active: String?): RoutineServerAddresses? =
+            ServerUtil.readStored(list, active)?.let { RoutineServerAddresses(list, active, it) }
     }
 }

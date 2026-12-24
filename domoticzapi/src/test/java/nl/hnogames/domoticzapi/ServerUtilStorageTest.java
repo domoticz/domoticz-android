@@ -40,6 +40,30 @@ public class ServerUtilStorageTest {
     }
 
     @Test
+    public void readStoredReadsAsALoadDoesAndTellsWhatCouldMeanTwo() throws Exception {
+        FakePrefs prefs = FakePrefs.with(FakePrefs.server("A", "id-a", "ua"), FakePrefs.server("A", "id-a", "evil"),
+                FakePrefs.server("B", "id-b", "ub"), FakePrefs.server("C", "id-c", "uc"),
+                FakePrefs.server("C", "id-d", "ud"));
+        JSONArray entries = stored(prefs);
+        entries.getJSONObject(2).put("ENABLED", "x");
+        String list = entries.toString();
+        prefs.map.put("remote_servers", list);
+        ServerUtil.StoredServers stored = ServerUtil.readStored(list, "");
+
+        ServerUtil util = new ServerUtil(prefs);
+        assertEquals(util.getServerList().size(), stored.getServers().size());
+        assertEquals("A", stored.getActive().getServerName());
+        assertTrue("stored twice", stored.isAmbiguous("id-a", "A"));
+        assertTrue("unreadable", stored.isAmbiguous("id-b", null));
+        assertTrue("one name", stored.isAmbiguous("id-c", "C"));
+        assertFalse(stored.isAmbiguous("id-c", null));
+        assertEquals(null, ServerUtil.readStored("broken{", ""));
+        assertEquals(null, ServerUtil.readStored("[{}]", ""));
+        assertEquals(null, ServerUtil.readStored(null, null));
+        assertEquals(0, prefs.writes);
+    }
+
+    @Test
     public void goodListLoadsWithoutWritingAndRoundTrips() throws Exception {
         FakePrefs prefs = threeServers();
         String before = (String) prefs.map.get("remote_servers");
