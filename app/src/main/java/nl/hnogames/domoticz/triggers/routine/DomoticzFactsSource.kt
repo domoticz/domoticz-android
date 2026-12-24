@@ -14,7 +14,7 @@ class DomoticzFactsSource(private val app: Context, private val server: ServerIn
     private val domoticz = WidgetDomoticz.forServer(app, server)
 
     override fun sun(done: (SunAnswer?) -> Unit) {
-        domoticz.getSunRise(object : SunRiseReceiver {
+        domoticz.getSunRiseFresh(object : SunRiseReceiver {
             override fun onReceive(info: SunRiseInfo?) =
                 done(info?.let { SunAnswer(it.sunrise, it.sunset, it.serverTime) })
 
@@ -25,7 +25,7 @@ class DomoticzFactsSource(private val app: Context, private val server: ServerIn
     override fun devices(idx: List<Int>, done: (SensorAnswer?) -> Unit) {
         val config = server.getConfigInfo(app)
         val units = SensorValues.Units(config?.tempSign.orEmpty().ifEmpty { "C" }, config?.windSign.orEmpty())
-        domoticz.getDevicesByIds(object : DevicesReceiver {
+        domoticz.getDevicesByIdsFresh(object : DevicesReceiver {
             override fun onReceiveDevices(devices: ArrayList<DevicesInfo>?) {
                 val rows = devices?.mapNotNull { runCatching { JSONObject(it.jsonObject) }.getOrNull() }
                 done(rows?.let { SensorAnswer(it, units) })

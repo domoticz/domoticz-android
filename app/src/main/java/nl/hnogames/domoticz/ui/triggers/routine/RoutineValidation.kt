@@ -28,6 +28,9 @@ data class RoutineIssue(val problem: Problem, val key: Int? = null) {
         BAD_SENSOR_RANGE,
         BAD_NIGHT_OFFSET,
 
+        /** The offsets leave no night, or make it a whole day, whatever the sun does. */
+        NIGHT_NEVER,
+
         /** The target does not take the command of the action. */
         COMMAND_NOT_OFFERED,
 
@@ -38,6 +41,13 @@ data class RoutineIssue(val problem: Problem, val key: Int? = null) {
 
 object RoutineValidation {
     private const val DAY_MINUTES = 24 * 60
+
+    /** Nights in the temperate zone last about 7 to 17 hours, so a change of this much can leave none, or a whole day. */
+    private const val LONG_OFFSET_MINUTES = 7 * 60
+
+    /** Whether the offsets change the length of the night so much that in some season nothing can match. */
+    fun longOffsets(c: RoutineCheck.Night) =
+        kotlin.math.abs(c.sunriseOffsetMin - c.sunsetOffsetMin) >= LONG_OFFSET_MINUTES
 
     /**
      * [setpointRange] and [offered] are what the device of a row takes, null when that is not known. [refused] is true
@@ -66,6 +76,8 @@ object RoutineValidation {
             is RoutineCheck.Night ->
                 if (c.sunsetOffsetMin !in -DAY_MINUTES..DAY_MINUTES || c.sunriseOffsetMin !in -DAY_MINUTES..DAY_MINUTES) {
                     add(RoutineIssue.Problem.BAD_NIGHT_OFFSET, row.key)
+                } else if (kotlin.math.abs(c.sunriseOffsetMin - c.sunsetOffsetMin) >= DAY_MINUTES) {
+                    add(RoutineIssue.Problem.NIGHT_NEVER, row.key)
                 }
             is RoutineCheck.SensorRange -> {
                 val bounds = listOfNotNull(c.min, c.max)

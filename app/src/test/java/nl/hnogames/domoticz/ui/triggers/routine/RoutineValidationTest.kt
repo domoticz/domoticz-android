@@ -65,7 +65,10 @@ class RoutineValidationTest {
         for ((min, max) in listOf(5.0 to 5.0, null to 4.0, 5.0 to null)) assertEquals(emptyList<Problem>(), sensor(min, max))
         assertEquals(listOf(Problem.BAD_NIGHT_OFFSET), check(RoutineCheck.Night(1441, 0)))
         assertEquals(listOf(Problem.BAD_NIGHT_OFFSET), check(RoutineCheck.Night(0, -1441)))
-        assertEquals(emptyList<Problem>(), check(RoutineCheck.Night(-1440, 1440)))
+        assertEquals(emptyList<Problem>(), check(RoutineCheck.Night(1440, 1440)))
+        assertEquals(emptyList<Problem>(), check(RoutineCheck.Night(-700, 700)))
+        // at run time the offsets would fill the whole day, whatever the sun does
+        assertEquals(listOf(Problem.NIGHT_NEVER), check(RoutineCheck.Night(-720, 720)))
     }
 
     @Test

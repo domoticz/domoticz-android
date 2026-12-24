@@ -2,6 +2,11 @@
 apply plugin: 'com.android.library'
 
 android {
+    testOptions {
+        // the request tests only need android.* to be there
+        unitTests.returnDefaultValues = true
+    }
+
     compileSdk 37
 
     def versionPropsFile = file('version.properties')

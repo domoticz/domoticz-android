@@ -62,6 +62,9 @@ interface RoutineEditorEnv {
     /** The signs of the units of a server. */
     fun sensorUnits(serverId: String?, serverName: String?): SensorValues.Units = SensorValues.Units()
 
+    /** The master switch of a kind of trigger. */
+    fun kindEnabled(kind: TriggerKind): Boolean = true
+
     /** [done] is called once, on the main thread. */
     fun readDevice(serverId: String?, serverName: String?, idx: Int, isSceneOrGroup: Boolean, done: (DeviceRead) -> Unit)
 }
@@ -113,6 +116,12 @@ sealed class ActionNote {
     object ServerMissing : ActionNote()
     data class Renamed(val now: String) : ActionNote()
     data class Refused(val reason: RoutineRefusal) : ActionNote()
+
+    /** The sensor no longer reports a number in the stored field. */
+    object NoValue : ActionNote()
+
+    /** Night offsets so large that in some season there is no night, or one of a whole day. */
+    object LongOffsets : ActionNote()
 }
 
 sealed class SourceNote {
@@ -121,11 +130,15 @@ sealed class SourceNote {
     data class Refused(val reason: RoutineSourceRules.Refusal) : SourceNote()
 }
 
+/** Why a trigger that is there will not start the routine. */
+enum class SourceOff { TRIGGER, KIND }
+
 /** [name] is null when no stored trigger has the source. */
 /** [blocked]: the note is why the routine was not saved. */
 data class SourceItem(
     val key: Int, val kind: TriggerKind, val name: String?, val events: List<TriggerEvent>,
     val note: SourceNote?, val issues: List<RoutineIssue.Problem>, val blocked: Boolean = false,
+    val off: SourceOff? = null,
 )
 
 /** [current] and [note] are about the device of a sensor check. */
@@ -202,6 +215,9 @@ class RoutineEditorController(
 
     /** Devices that are read once more; the earlier answer stands until the new one is there. */
     private val rereading = HashSet<Ref>()
+
+    /** Devices whose last read got no answer: their earlier one is kept, but its value is old. */
+    private val stale = HashSet<Ref>()
     private var rows = HashMap<TriggerKind, List<TriggerRow>>()
     private var pick: Pick? = null
     private var cleared = false
@@ -385,6 +401,7 @@ class RoutineEditorController(
                 rereading.remove(ref)
                 // a server that does not answer says nothing new: a device known to be refused stays refused
                 val known = reads[ref]
+                if (answer == DeviceRead.Offline) stale.add(ref) else stale.remove(ref)
                 answered(ref, if (answer == DeviceRead.Offline && known is DeviceRead.Found) known else answer)
             }
         }
@@ -622,6 +639,8 @@ class RoutineEditorController(
     fun startOffset(key: Int, start: Boolean) {
         val d = draft ?: return
         if (check(key) !is RoutineCheck.Night) return
+        // the answer to a sensor pick would take the place of this question
+        if (pick != null) return tell(EditorNotice.StillReading)
         ask(CheckEntry(if (start) CheckStep.NIGHT_START else CheckStep.NIGHT_END, key, d.serverId, d.serverName))
     }
 
@@ -632,6 +651,7 @@ class RoutineEditorController(
     private fun change(key: Int, step: CheckStep) {
         val d = draft ?: return
         val c = check(key) as? RoutineCheck.SensorRange ?: return
+        if (pick != null) return tell(EditorNotice.StillReading)
         val current = current(d, c)
         ask(
             CheckEntry(
@@ -642,7 +662,9 @@ class RoutineEditorController(
     }
 
     private fun current(d: RoutineDraft, c: RoutineCheck.SensorRange): SensorValues.Value? {
-        val found = reads[ref(d, c)] as? DeviceRead.Found ?: return null
+        val ref = ref(d, c)
+        val found = reads[ref] as? DeviceRead.Found ?: return null
+        if (ref in stale) return null
         return value(d, found.device, c.field)
     }
 
@@ -660,6 +682,7 @@ class RoutineEditorController(
 
     private fun sensorRead(p: Pick, d: RoutineDraft, found: DeviceRead.Found) {
         reads[Ref(d.serverId, d.serverName, p.idx, false)] = found
+        stale.remove(Ref(d.serverId, d.serverName, p.idx, false))
         val fields = row(found.device)?.let { SensorValues.fields(it, env.sensorUnits(d.serverId, d.serverName)) }
         if (fields.isNullOrEmpty()) return tell(EditorNotice.NoSensorValue)
         val name = found.device.name?.takeIf { it.isNotBlank() } ?: p.name
@@ -667,6 +690,8 @@ class RoutineEditorController(
         if (fields.size == 1) chosen(entry, fields.single())
         else {
             keep(entry)
+            // a number asked before this must not answer it
+            nextSeq()
             fieldChoice = fields
             changed()
         }
@@ -697,14 +722,16 @@ class RoutineEditorController(
             CheckStep.NIGHT_START -> night?.sunsetOffsetMin?.toString().orEmpty()
             CheckStep.NIGHT_END -> night?.sunriseOffsetMin?.toString().orEmpty()
         }
-        val seq = (state[SEQ]?.toIntOrNull() ?: 0) + 1
-        state[SEQ] = seq.toString()
+        val seq = nextSeq()
         prompt = CheckPrompt(entry.step, seq, entry.name, prefill, entry.unit, entry.current, error)
         changed()
     }
 
-    /** The answer to [prompt]. */
-    fun valueEntered(text: String) {
+    private fun nextSeq(): Int = ((state[SEQ]?.toIntOrNull() ?: 0) + 1).also { state[SEQ] = it.toString() }
+
+    /** The answer to the [prompt] with [seq]; one to an older question changes nothing. */
+    fun valueEntered(seq: Int, text: String) {
+        if (seq != state[SEQ]?.toIntOrNull()) return
         val entry = entry() ?: return
         val d = draft ?: return
         state[ENTRY] = null
@@ -737,7 +764,9 @@ class RoutineEditorController(
                 val min = entry.min
                 when {
                     min == null && max == null -> ask(entry.copy(step = CheckStep.MIN), CheckInputError.NO_BOUND)
-                    min != null && max != null && min > max -> ask(entry, CheckInputError.BOUNDS, text)
+                    // either of the two may be the wrong one
+                    min != null && max != null && min > max ->
+                        ask(entry.copy(step = CheckStep.MIN, max = max), CheckInputError.BOUNDS)
                     entry.key == null -> ask(entry.copy(step = CheckStep.AGE, max = max))
                     else -> edit(
                         RoutineEdit.ReplaceCheck(entry.key, (old as RoutineCheck.SensorRange).copy(min = min, max = max))
@@ -977,7 +1006,13 @@ class RoutineEditorController(
     }
 
     private fun checkItem(d: RoutineDraft, row: CheckRow, issues: List<RoutineIssue.Problem>): CheckItem {
+        val night = row.check as? RoutineCheck.Night
+        if (night != null) {
+            val long = RoutineValidation.longOffsets(night) && RoutineIssue.Problem.NIGHT_NEVER !in issues
+            return CheckItem(row.key, night, issues, note = ActionNote.LongOffsets.takeIf { long })
+        }
         val c = row.check as? RoutineCheck.SensorRange ?: return CheckItem(row.key, row.check, issues)
+        val ref = ref(d, c)
         val note = when (val read = reads[ref(d, c)]) {
             null -> ActionNote.Checking
             DeviceRead.Missing -> ActionNote.Missing
@@ -987,9 +1022,23 @@ class RoutineEditorController(
             is DeviceRead.Found -> read.device.name
                 ?.takeUnless { RoutineChecks.sameName(it, c.name, Locale.getDefault()) }
                 ?.let { ActionNote.Renamed(it) }
+                ?: when {
+                    ref in stale -> ActionNote.NotChecked
+                    current(d, c) == null -> ActionNote.NoValue
+                    else -> null
+                }
         }
         val current = if (note == null) current(d, c) else null
         return CheckItem(row.key, c, issues, current, note)
+    }
+
+    private fun off(kind: TriggerKind, source: String): SourceOff? {
+        val trigger = row(kind, source) ?: return null
+        return when {
+            !env.kindEnabled(kind) -> SourceOff.KIND
+            !trigger.draft.enabled -> SourceOff.TRIGGER
+            else -> null
+        }
     }
 
     /** A missing server blocks only a save that is new or moves to it. */
@@ -1035,6 +1084,7 @@ class RoutineEditorController(
                 SourceItem(
                     s.key, s.kind, shownName(s.kind, s.source), s.events.map { it.event }, note, of(s.key),
                     showIssues && s.routineSource !in owned && note != null && note != SourceNote.Checking,
+                    off(s.kind, s.source),
                 )
             },
             d.checks.map { checkItem(d, it, of(it.key)) },

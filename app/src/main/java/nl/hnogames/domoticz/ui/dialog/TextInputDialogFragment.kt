@@ -26,7 +26,9 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
         val args = requireArguments()
         val requestKey = args.getString(ARG_REQUEST_KEY).orEmpty()
         val requireNonBlank = args.getBoolean(ARG_REQUIRE_NON_BLANK)
-        val onResult = Consumer<String> { parentFragmentManager.setFragmentResult(requestKey, bundleOf(RESULT_TEXT to it)) }
+        val onResult = Consumer<String> {
+            parentFragmentManager.setFragmentResult(requestKey, bundleOf(RESULT_TEXT to it, RESULT_TAG to tag))
+        }
         val ssidRule = args.getBoolean(ARG_SSID_RULE)
         val phraseRule = args.getBoolean(ARG_PHRASE_RULE)
         val validator = when {
@@ -64,6 +66,7 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
 
     companion object {
         const val RESULT_TEXT = "text"
+        const val RESULT_TAG = "tag"
         private const val ARG_REQUEST_KEY = "request_key"
         private const val ARG_TITLE = "title"
         private const val ARG_MESSAGE = "message"
@@ -94,6 +97,13 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
                 ).apply { if (!password) putString(ARG_PREFILL, prefill) }
             }.show(fm, tag)
             return true
+        }
+
+        /** Like [listen], with the tag given to [show]. */
+        fun listenTagged(fm: FragmentManager, owner: LifecycleOwner, requestKey: String, onResult: (String, String) -> Unit) {
+            fm.setFragmentResultListener(requestKey, owner) { _, b ->
+                onResult(b.getString(RESULT_TAG).orEmpty(), b.getString(RESULT_TEXT).orEmpty())
+            }
         }
 
         /** [onResult] (text) for every result under [requestKey]; also one given while [owner] was away, after a rotation. */

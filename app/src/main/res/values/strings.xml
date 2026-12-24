@@ -1668,6 +1668,8 @@
     <string name="routine_move_down">Move down</string>
     <string name="routine_note_device_missing">Device not found</string>
     <string name="routine_note_device_renamed">Now called %1$s. Choose the device again to update it.</string>
+    <string name="routine_note_no_value">The sensor no longer reports a number for this value. Remove the condition and add it again.</string>
+    <string name="routine_note_long_offsets">With offsets this large there can be no night, or only night, in some seasons. The routine then does not run.</string>
     <string name="routine_note_not_checked">Could not check this device</string>
     <string name="routine_refused_members_read">The devices of this scene or group could not be read.</string>
     <string name="routine_refused_unsupported">Blinds and some other devices cannot be used in a routine yet.</string>
@@ -1743,5 +1745,6 @@
     <string name="routine_server_still_reading">Still reading a device. Try changing the server in a moment.</string>
     <string name="routine_issue_sensor_range">Remove this condition: it needs a minimum or a maximum, and the minimum may not be above the maximum.</string>
     <string name="routine_issue_night_offset">Remove this condition: its sunset or sunrise offset is more than a day.</string>
+    <string name="routine_issue_night_never">With these offsets the routine never runs. Change one of them.</string>
     <string name="routine_issue_command">The device does not take this command. Choose what it does again.</string>
 </resources>

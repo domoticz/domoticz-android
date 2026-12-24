@@ -166,6 +166,15 @@ class RoutineChecksTest {
         assertTrue(reasons(checks, "2027-01-01T17:00", farServer("2027-01-01T17:00")).isEmpty())
     }
 
+    @Test fun weekdayWithNightAllowsTheDayTheServerAlreadyHas() {
+        // Friday 23:30 on the phone, Saturday 01:30 at the server, where the night begins at 01:00
+        val checks = listOf(RoutineCheck.Night(sunsetOffsetMin = 360), days(6))
+        val time = "2027-01-01T23:30"
+        val facts = CheckFacts(SunReading(sun, LocalDateTime.parse(time).plusHours(2), at(time)))
+        assertTrue(RoutineChecks.needed(checks, at(time), zone).sun)
+        assertTrue(reasons(checks, time, facts).isEmpty())
+    }
+
     @Test fun nightIsJudgedAtTheTimeAskedNotWhenTheSunWasRead() {
         val readLater = sunAt("2027-01-01T19:05")
         assertTrue(passes(RoutineCheck.Night(), "2027-01-01T19:00", readLater))

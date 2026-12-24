@@ -152,7 +152,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             editor.picked(it.idx, it.name, it.isSceneOrGroup)
         }
         DevicePickerSingleFragment.listen(fm, viewLifecycleOwner, SENSOR_KEY) { editor.sensorPicked(it.idx, it.name) }
-        TextInputDialogFragment.listen(fm, viewLifecycleOwner, VALUE_KEY) { editor.valueEntered(it) }
+        TextInputDialogFragment.listenTagged(fm, viewLifecycleOwner, VALUE_KEY) { tag, text ->
+            tag.substringAfter('|').toIntOrNull()?.let { editor.valueEntered(it, text) }
+        }
         ChoiceDialogFragment.listen(fm, viewLifecycleOwner) { tag, indices -> chosen(tag, indices) }
         fm.setFragmentResultListener(RoutineValueSheet.REQUEST_KEY, viewLifecycleOwner) { _, b ->
             val command = RoutineCommand.values().firstOrNull { it.name == b.getString(RoutineValueSheet.RESULT_COMMAND) }
@@ -514,10 +516,15 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 SourceNote.Checking -> getString(R.string.routine_reading_device)
                 is SourceNote.Refused -> RoutineEditorStrings.source(c, n.reason)
             }
+            val off = when (s.off) {
+                null -> null
+                SourceOff.TRIGGER -> getString(R.string.routine_note_trigger_off)
+                SourceOff.KIND -> getString(R.string.routine_note_master_off)
+            }
             EditorRow(
                 s.key, RoutineTexts.claim(c, s.kind, name),
                 s.events.joinToString(", ") { RoutineEditorStrings.event(c, it) },
-                note = note.takeUnless { s.blocked },
+                note = listOfNotNull(note.takeUnless { s.blocked }, off).joinToString("\n").ifEmpty { null },
                 error = listOfNotNull(note.takeIf { s.blocked }, issues(s.issues)).joinToString("\n").ifEmpty { null },
                 menu = menu,
             )
@@ -558,6 +565,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 is RoutineCheck.Night -> EditorRow(
                     item.key, title,
                     getString(R.string.routine_night_detail, check.sunsetOffsetMin, check.sunriseOffsetMin),
+                    note = item.note?.let(::noteText),
                     error = issues(item.issues),
                     menu = listOf(
                         EditorMenu(getString(R.string.routine_night_start)) { editor.startOffset(item.key, true) },
@@ -609,6 +617,8 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         ActionNote.ServerMissing -> getString(R.string.routine_server_missing)
         is ActionNote.Renamed -> getString(R.string.routine_note_device_renamed, note.now)
         is ActionNote.Refused -> RoutineEditorStrings.refusal(requireContext(), note.reason)
+        ActionNote.NoValue -> getString(R.string.routine_note_no_value)
+        ActionNote.LongOffsets -> getString(R.string.routine_note_long_offsets)
     }
 
     /** The heading, one card per action so that it can be dragged, and the button. */

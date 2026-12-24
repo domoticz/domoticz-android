@@ -61,11 +61,18 @@ data class FactsNeeded(val sun: Boolean, val sensors: List<SensorKey>) {
 /** The check at [index] of the list blocks for [reason]. */
 data class CheckBlock(val index: Int, val check: RoutineCheck, val reason: CheckReason)
 
-data class ChecksResult(val blocks: List<CheckBlock>) {
+/** [local]: the checks that need nothing from the server block already, so nothing else was looked at. */
+data class ChecksResult(val blocks: List<CheckBlock>, val local: Boolean = false) {
     val passed: Boolean get() = blocks.isEmpty()
 
     /** True when the checks block only because none of the blocking ones could be judged. */
     val unreadable: Boolean get() = blocks.isNotEmpty() && blocks.all { it.reason.unreadable }
+
+    /**
+     * Whether the user has to hear that something could not be read, also when another check did not match. When the
+     * local checks block, the run would not have happened anyway, so only if nothing else blocks it.
+     */
+    val tellUnreadable: Boolean get() = if (local) unreadable else blocks.any { it.reason.unreadable }
 }
 
 /**
@@ -80,7 +87,8 @@ data class ChecksResult(val blocks: List<CheckBlock>) {
  * - Weekdays count the day the run belongs to: yesterday when any time window or night that runs past midnight is in
  *   its part after midnight, else today. A night that matches counts the server's date it began on. With several such
  *   checks one is enough. Every weekday check uses that same day.
- *   When night cannot be read, a weekday check only blocks if neither today nor yesterday would do.
+ *   When night cannot be read, a weekday check only blocks if none of yesterday, today and tomorrow (the server's date
+ *   may be ahead) would do.
  *
  * What needs nothing to be read (windows, weekdays, invalid checks) is judged first: if any of those blocks, nothing
  * else is looked at and only those blocks are reported.
@@ -91,7 +99,7 @@ object RoutineChecks {
 
     private const val DAY = SunTimes.MINUTES_PER_DAY
 
-    private class Moment(val minute: Int, val today: Int, val yesterday: Int)
+    private class Moment(val minute: Int, val today: Int, val yesterday: Int, val tomorrow: Int)
 
     /** [day] is the weekday a matching night began on. */
     private class Night(val reason: CheckReason?, val day: Int? = null, val afterMidnight: Boolean = false)
@@ -107,7 +115,7 @@ object RoutineChecks {
     fun evaluate(checks: List<RoutineCheck>, at: Instant, zone: ZoneId, facts: CheckFacts, locale: Locale): ChecksResult {
         val now = moment(at, zone)
         val cheap = cheapBlocks(checks, now)
-        if (cheap.isNotEmpty()) return ChecksResult(cheap)
+        if (cheap.isNotEmpty()) return ChecksResult(cheap, local = true)
 
         val blocks = ArrayList<CheckBlock>()
         val window = windowAfterMidnight(checks, now)
@@ -128,7 +136,7 @@ object RoutineChecks {
         val days = when {
             window -> listOf(now.yesterday)
             nightDay != null -> listOfNotNull(nightDay)
-            nightUnknown -> listOf(now.today, now.yesterday)
+            nightUnknown -> listOf(now.today, now.yesterday, now.tomorrow)
             else -> listOf(now.today)
         }
         blocks += dayBlocks(checks, days)
@@ -141,14 +149,15 @@ object RoutineChecks {
             local.hour * 60 + local.minute,
             local.dayOfWeek.value,
             local.toLocalDate().minusDays(1).dayOfWeek.value,
+            local.toLocalDate().plusDays(1).dayOfWeek.value,
         )
     }
 
     private fun cheapBlocks(checks: List<RoutineCheck>, now: Moment): List<CheckBlock> {
-        // whether a night has passed midnight is only known with the sun times
+        // whether a night has passed midnight, and which date the server has, is only known with the server's answer
         val days = when {
             windowAfterMidnight(checks, now) -> listOf(now.yesterday)
-            checks.any { it is RoutineCheck.Night && valid(it) } -> listOf(now.today, now.yesterday)
+            checks.any { it is RoutineCheck.Night && valid(it) } -> listOf(now.today, now.yesterday, now.tomorrow)
             else -> listOf(now.today)
         }
         val blocks = ArrayList<CheckBlock>()

@@ -151,9 +151,10 @@ class RoutineExecution(
 
     private fun judge(routine: Routine, request: RunRequest): Routine? {
         val result = evaluate(routine, request.eventTime)
-        if (result == null || (!result.passed && result.unreadable)) {
+        if (result == null || result.tellUnreadable) {
             log.record(request.routineId, record(request, RunState.CHECKS_UNREADABLE))
-            notify(RoutineNotice.ChecksUnreadable(routine, result?.blocks.orEmpty().map { it.check }))
+            val unread = result?.blocks.orEmpty().filter { it.reason.unreadable }
+            notify(RoutineNotice.ChecksUnreadable(routine, unread.map { it.check }))
             return null
         }
         if (!result.passed) {
@@ -197,7 +198,7 @@ class RoutineExecution(
     private fun checksPass(routine: Routine, at: Long): Boolean {
         val result = evaluate(routine, at)
         if (result?.passed == true) return true
-        progress(RunUpdate.ChecksBlocked(result == null || result.unreadable))
+        progress(RunUpdate.ChecksBlocked(result == null || result.tellUnreadable))
         return false
     }
 

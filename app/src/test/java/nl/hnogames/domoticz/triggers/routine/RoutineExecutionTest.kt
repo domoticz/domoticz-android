@@ -269,6 +269,26 @@ class RoutineExecutionTest {
 
     private val warm = RoutineCheck.SensorRange(7, "Room", "Temp", min = 10.0, max = null)
 
+    @Test
+    fun anUnreadableCheckIsToldAlsoWhenAnotherDoesNotMatch() {
+        factsAnswer = { it(room(5.0)) }
+        add { it.copy(checks = listOf(warm, RoutineCheck.Night())) }
+        run()
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals(RunState.CHECKS_UNREADABLE, log.last("r1")!!.state)
+        val routine = routines.getValue("r1")
+        assertEquals(listOf(RoutineNotice.ChecksUnreadable(routine, listOf(RoutineCheck.Night()))), notices)
+    }
+
+    @Test
+    fun nothingIsToldWhenATimeCheckBlocksBeforeAnythingIsRead() {
+        add { it.copy(checks = listOf(RoutineCheck.TimeWindow(0, 10), RoutineCheck.Weekdays(emptySet()))) }
+        run()
+        assertEquals(RunState.CHECKS_NOT_MATCHED, log.last("r1")!!.state)
+        assertEquals(emptyList<RoutineNotice>(), notices)
+        assertEquals(emptyList<Pair<String?, FactsNeeded>>(), reads.filter { it.second != FactsNeeded.NOTHING })
+    }
+
     private fun room(value: Double) =
         CheckFacts(sensors = mapOf(SensorKey(7, "Temp") to SensorReading(value, Instant.ofEpochMilli(time), "Room")))
 

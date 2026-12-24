@@ -468,6 +468,15 @@ public class Domoticz {
     }
 
     /**
+     * Like {@link #getSunRise}, never answered from the cache: for a decision that needs the server's time now.
+     */
+    public void getSunRiseFresh(SunRiseReceiver receiver) {
+        SunRiseParser parser = new SunRiseParser(receiver);
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SUNRISE);
+        GetRequest(parser, url, true, false, true);
+    }
+
+    /**
      * Get's version of the Domoticz server
      *
      * @param receiver to get the callback on
@@ -936,6 +945,17 @@ public class Domoticz {
      * Calls {@link DevicesReceiver#onReceiveDevices} with all found devices.
      */
     public void getDevicesByIds(DevicesReceiver receiver, List<Integer> ids) {
+        getDevicesByIds(receiver, ids, false);
+    }
+
+    /**
+     * Like {@link #getDevicesByIds}, never answered from the cache: for a decision on what a device reports now.
+     */
+    public void getDevicesByIdsFresh(DevicesReceiver receiver, List<Integer> ids) {
+        getDevicesByIds(receiver, ids, true);
+    }
+
+    private void getDevicesByIds(DevicesReceiver receiver, List<Integer> ids, boolean noCache) {
         if (ids == null || ids.isEmpty()) {
             receiver.onReceiveDevices(new ArrayList<>());
             return;
@@ -963,7 +983,7 @@ public class Domoticz {
         };
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + sb.toString();
         Log.i("DEVICES_BULK", "url: " + LogRedactor.redactUrl(url));
-        GetResultRequest(parser, url, true);
+        GetResultRequest(parser, url, true, noCache);
     }
 
     public void getLogs(LogsReceiver receiver, int logLevel) {
@@ -1060,6 +1080,14 @@ public class Domoticz {
                             final String url,
                             boolean retry,
                             final boolean setCommand) {
+        GetRequest(parser, url, retry, setCommand, false);
+    }
+
+    private void GetRequest(@Nullable final JSONParserInterface parser,
+                            final String url,
+                            boolean retry,
+                            final boolean setCommand,
+                            final boolean noCache) {
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1097,7 +1125,8 @@ public class Domoticz {
                                 getUserCredentials(Authentication.PASSWORD),
                                 BasicAuthDetected,
                                 queue,
-                                setCommand);
+                                setCommand,
+                                noCache);
                     }
 
                     @Override
@@ -1113,7 +1142,7 @@ public class Domoticz {
                 url, mSessionUtil,
                 getUserCredentials(Authentication.USERNAME),
                 getUserCredentials(Authentication.PASSWORD),
-                BasicAuthDetected, queue, setCommand);
+                BasicAuthDetected, queue, setCommand, noCache);
     }
 
     /**
@@ -1138,6 +1167,13 @@ public class Domoticz {
     private void GetResultRequest(@Nullable final JSONParserInterface parser,
                                   final String url,
                                   boolean retry) {
+        GetResultRequest(parser, url, retry, false);
+    }
+
+    private void GetResultRequest(@Nullable final JSONParserInterface parser,
+                                  final String url,
+                                  boolean retry,
+                                  final boolean noCache) {
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1193,7 +1229,7 @@ public class Domoticz {
                                 url, mSessionUtil,
                                 getUserCredentials(Authentication.USERNAME),
                                 getUserCredentials(Authentication.PASSWORD),
-                                BasicAuthDetected, queue);
+                                BasicAuthDetected, queue, noCache);
                     }
 
                     @Override
@@ -1209,7 +1245,7 @@ public class Domoticz {
                 url, mSessionUtil,
                 getUserCredentials(Authentication.USERNAME),
                 getUserCredentials(Authentication.PASSWORD),
-                BasicAuthDetected, queue);
+                BasicAuthDetected, queue, noCache);
     }
 
     private void LoginPostRequest(@Nullable final JSONParserInterface parser,

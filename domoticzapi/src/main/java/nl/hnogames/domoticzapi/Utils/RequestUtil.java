@@ -50,6 +50,21 @@ public class RequestUtil {
                                           final boolean useBasicAuth,
                                           final RequestQueue queue,
                                           final boolean setCommand) {
+        makeJsonGetRequest(listener, url, sessionUtil, username, password, useBasicAuth, queue, setCommand, false);
+    }
+
+    /**
+     * @param noCache the answer must come from the server, also when an earlier one is still cached
+     */
+    public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
+                                          final String url,
+                                          final SessionUtil sessionUtil,
+                                          final String username,
+                                          final String password,
+                                          final boolean useBasicAuth,
+                                          final RequestQueue queue,
+                                          final boolean setCommand,
+                                          final boolean noCache) {
 
         JsonObjectRequest jsonObjReq =
                 new JsonObjectRequest(Request.Method.GET,
@@ -72,7 +87,8 @@ public class RequestUtil {
                                 password,
                                 true,
                                 queue,
-                                setCommand);
+                                setCommand,
+                                noCache);
                     }
                 }) {
 
@@ -94,6 +110,8 @@ public class RequestUtil {
                     }
                 };
 
+        jsonObjReq.setShouldCache(!noCache);
+
         // Adding request to request queue
         addToRequestQueue(jsonObjReq, queue);
     }
@@ -108,6 +126,17 @@ public class RequestUtil {
                                                 final String password,
                                                 final boolean useBasicAuth,
                                                 final RequestQueue queue) {
+        makeJsonGetResultRequest(listener, url, sessionUtil, username, password, useBasicAuth, queue, false);
+    }
+
+    public static void makeJsonGetResultRequest(@Nullable final VolleyErrorListener listener,
+                                                final String url,
+                                                final SessionUtil sessionUtil,
+                                                final String username,
+                                                final String password,
+                                                final boolean useBasicAuth,
+                                                final RequestQueue queue,
+                                                final boolean noCache) {
 
         JsonObjectRequest jsonObjReq =
                 new JsonObjectRequest(Request.Method.GET,
@@ -129,7 +158,8 @@ public class RequestUtil {
                                 username,
                                 password,
                                 true,
-                                queue);
+                                queue,
+                                noCache);
                     }
                 }) {
 
@@ -150,6 +180,8 @@ public class RequestUtil {
                         return super.parseNetworkResponse(response);
                     }
                 };
+
+        jsonObjReq.setShouldCache(!noCache);
 
         // Adding request to request queue
         addToRequestQueue(jsonObjReq, queue);

@@ -39,6 +39,8 @@ class RoutineEditorControllerTest {
         var servers = listOf(EditorServer("s1", "Home"))
         var state: TriggerServerState = TriggerServerState.Active
         var serverThere = true
+        var kindsOn = true
+        var enabled = true
         val asked = mutableListOf<Pair<Int, (DeviceRead) -> Unit>>()
 
         /** Answers at once when set; otherwise the test answers through [asked]. */
@@ -49,7 +51,7 @@ class RoutineEditorControllerTest {
 
         override fun triggers(kind: TriggerKind) = if (kind != TriggerKind.NFC) emptyList() else tags.map {
             val link = linked.takeIf { _ -> it == tags.first() }
-            val draft = TriggerDraft(TriggerKey(it, 0), name = it, serverId = "s1", serverName = "Home")
+            val draft = TriggerDraft(TriggerKey(it, 0), name = it, serverId = "s1", serverName = "Home", enabled = enabled)
             TriggerRow(
                 if (link == null) draft else draft.copy(deviceIdx = link.first, isSceneOrGroup = link.second),
                 state,
@@ -60,6 +62,7 @@ class RoutineEditorControllerTest {
         override fun servers() = servers
         override fun activeServer() = EditorServer("s1", "Home")
         override fun hasServer(id: String?, name: String?) = serverThere
+        override fun kindEnabled(kind: TriggerKind) = kindsOn
         override fun setpointBounds(serverId: String?, serverName: String?) = 5.0 to 30.0
         override fun readDevice(serverId: String?, serverName: String?, idx: Int, isSceneOrGroup: Boolean, done: (DeviceRead) -> Unit) {
             val now = answer
@@ -575,8 +578,11 @@ class RoutineEditorControllerTest {
     private fun RoutineEditorController.enter(step: CheckStep, text: String) {
         assertEquals(step, prompt!!.step)
         promptShown()
-        valueEntered(text)
+        answer(text)
     }
+
+    private fun RoutineEditorController.answer(text: String, seq: Int = state.map["check_seq"]!!.toInt()) =
+        valueEntered(seq, text)
 
     private fun RoutineEditorController.sensor() = draft!!.checks.map { it.check }.single() as RoutineCheck.SensorRange
 
@@ -600,6 +606,10 @@ class RoutineEditorControllerTest {
         c.enter(CheckStep.MIN, "15")
         c.enter(CheckStep.MAX, "5")
         assertEquals(CheckInputError.BOUNDS, c.prompt!!.error)
+        // back to the minimum: it may be the wrong one, and both keep what was typed
+        assertEquals("15", c.prompt!!.prefill)
+        c.enter(CheckStep.MIN, "15")
+        assertEquals("5", c.prompt!!.prefill)
         c.enter(CheckStep.MAX, "")
         c.enter(CheckStep.AGE, "0")
         assertEquals(CheckInputError.AGE, c.prompt!!.error)
@@ -624,7 +634,7 @@ class RoutineEditorControllerTest {
         assertEquals("%", again.prompt!!.unit)
         again.enter(CheckStep.MIN, "40")
         val third = editor()
-        third.valueEntered("70")
+        third.answer("70")
         third.enter(CheckStep.AGE, "4")
         assertEquals(RoutineCheck.SensorRange(9, "Outside", "Humidity", 40.0, 70.0, 14400), third.sensor())
     }
@@ -658,7 +668,7 @@ class RoutineEditorControllerTest {
         val key = c.view()!!.checks.single().key
         c.startAge(key)
         c.removeCheck(key)
-        c.valueEntered("5")
+        c.answer("5")
         assertTrue(c.draft!!.checks.isEmpty())
     }
 
@@ -675,6 +685,111 @@ class RoutineEditorControllerTest {
         c.startOffset(key, false)
         c.enter(CheckStep.NIGHT_END, "+15")
         assertEquals(RoutineCheck.Night(-30, 15), c.draft!!.checks.single().check)
+    }
+
+    // ---- a late answer -------------------------------------------------------------------------------------------
+
+    @Test fun nothingElseIsAskedWhileAPickedSensorIsRead() {
+        val c = sensorEditor()
+        c.enter(CheckStep.MIN, "1")
+        c.enter(CheckStep.MAX, "2")
+        c.enter(CheckStep.AGE, "2")
+        c.addNight()
+        val (sensor, night) = c.view()!!.checks.map { it.key }
+        env.answer = null
+        c.beginPick(null)
+        c.sensorPicked(9, "Outside")
+        for (ask in listOf({ c.startOffset(night, true) }, { c.startRange(sensor) }, { c.startAge(sensor) })) {
+            c.noticeShown()
+            ask()
+            assertNull(c.prompt)
+            assertEquals(EditorNotice.StillReading, c.notice)
+        }
+    }
+
+    @Test fun anAnswerToAnOlderQuestionChangesNothing() {
+        val c = filled()
+        c.addNight()
+        val key = c.view()!!.checks.single().key
+        c.startOffset(key, true)
+        val older = c.prompt!!.seq
+        c.startOffset(key, false)
+        c.answer("30", older)
+        assertEquals(RoutineCheck.Night(), c.draft!!.checks.single().check)
+        // the newer question is still open
+        c.answer("15")
+        assertEquals(RoutineCheck.Night(0, 15), c.draft!!.checks.single().check)
+    }
+
+    @Test fun theSensorStepsGoOnAfterTheProcessDiedBetweenThem() {
+        val c = sensorEditor()
+        c.enter(CheckStep.MIN, "1")
+        val asked = c.prompt!!.seq
+        c.clear()
+        // the dialog is restored by the system and answers before the sensor is read again
+        env.answer = null
+        val again = editor()
+        again.answer("25", asked)
+        again.enter(CheckStep.AGE, "3")
+        assertEquals(RoutineCheck.SensorRange(9, "Outside", "Temp", 1.0, 25.0, 10800), again.sensor())
+    }
+
+    @Test fun aSensorThatStoppedAnsweringShowsNoOldValue() {
+        val c = sensorEditor()
+        c.enter(CheckStep.MIN, "1")
+        c.enter(CheckStep.MAX, "25")
+        c.enter(CheckStep.AGE, "2")
+        env.answer = { DeviceRead.Offline }
+        c.refresh()
+        val item = c.view()!!.checks.single()
+        assertNull(item.current)
+        assertEquals(ActionNote.NotChecked, item.note)
+        c.startRange(item.key)
+        assertNull(c.prompt!!.current)
+        env.answer = { DeviceRead.Found(thermometer(it), null) }
+        c.refresh()
+        assertEquals(19.5, c.view()!!.checks.single().current!!.value, 0.0)
+        assertNull(c.view()!!.checks.single().note)
+    }
+
+    @Test fun aStoredFieldWithoutANumberIsSaid() {
+        val c = sensorEditor()
+        c.enter(CheckStep.MIN, "1")
+        c.enter(CheckStep.MAX, "25")
+        c.enter(CheckStep.AGE, "2")
+        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, name = "Outside"), null) }
+        c.refresh()
+        assertEquals(ActionNote.NoValue, c.view()!!.checks.single().note)
+    }
+
+    @Test fun nightOffsetsThatCanLeaveNoNightAreSaid() {
+        val c = filled()
+        c.addNight()
+        val key = c.view()!!.checks.single().key
+        c.startOffset(key, true)
+        c.enter(CheckStep.NIGHT_START, "-200")
+        assertNull(c.view()!!.checks.single().note)
+        c.startOffset(key, false)
+        c.enter(CheckStep.NIGHT_END, "220")
+        assertEquals(ActionNote.LongOffsets, c.view()!!.checks.single().note)
+        c.startOffset(key, true)
+        c.enter(CheckStep.NIGHT_START, "-720")
+        c.startOffset(key, false)
+        c.enter(CheckStep.NIGHT_END, "720")
+        c.save()
+        assertEquals(listOf(RoutineIssue.Problem.NIGHT_NEVER), c.view()!!.checks.single().issues)
+        assertNull(c.view()!!.checks.single().note)
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test fun aSwitchedOffTriggerOrKindIsSaid() {
+        val c = filled()
+        assertNull(c.view()!!.sources.single().off)
+        env.enabled = false
+        c.refresh()
+        assertEquals(SourceOff.TRIGGER, c.view()!!.sources.single().off)
+        env.kindsOn = false
+        assertEquals(SourceOff.KIND, c.view()!!.sources.single().off)
     }
 
     @Test fun anUnknownRoutineIsClosed() {

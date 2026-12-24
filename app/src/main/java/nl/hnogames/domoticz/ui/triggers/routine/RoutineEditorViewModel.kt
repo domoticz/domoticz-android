@@ -13,6 +13,7 @@ import nl.hnogames.domoticz.triggers.routine.SceneMembersReader
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
+import nl.hnogames.domoticz.ui.triggers.TriggerMasterPrefs
 import nl.hnogames.domoticz.ui.triggers.TriggerRepository
 import nl.hnogames.domoticz.ui.triggers.TriggerRow
 import nl.hnogames.domoticz.ui.triggers.TriggerTexts
@@ -54,6 +55,8 @@ private class AndroidEditorEnv(private val app: Application) : RoutineEditorEnv 
     override fun triggers(kind: TriggerKind): List<TriggerRow> = repo.rows(kind)
 
     override fun kindName(kind: TriggerKind): String = TriggerTexts.kindName(app, kind)
+
+    override fun kindEnabled(kind: TriggerKind): Boolean = TriggerMasterPrefs.isOn(app, kind)
 
     override fun servers(): List<EditorServer> = repo.serverList().orEmpty().map { it.toEditor() }
 

@@ -1,0 +1,38 @@
+package nl.hnogames.domoticzapi;
+
+import static org.junit.Assert.assertEquals;
+
+import com.android.volley.Request;
+import com.android.volley.RequestQueue;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import nl.hnogames.domoticzapi.Utils.RequestUtil;
+
+public class NoCacheRequestTest {
+    private static final class Kept extends RequestQueue {
+        final List<Boolean> cached = new ArrayList<>();
+
+        Kept() {
+            super(null, null, 0, null);
+        }
+
+        @Override
+        public <T> Request<T> add(Request<T> request) {
+            cached.add(request.shouldCache());
+            return request;
+        }
+    }
+
+    @Test
+    public void aRequestThatMustComeFromTheServerIsNotCached() {
+        Kept queue = new Kept();
+        RequestUtil.makeJsonGetRequest(null, "http://host/json.htm", null, "u", "p", false, queue, false, true);
+        RequestUtil.makeJsonGetResultRequest(null, "http://host/json.htm", null, "u", "p", false, queue, true);
+        RequestUtil.makeJsonGetRequest(null, "http://host/json.htm", null, "u", "p", false, queue);
+        assertEquals(java.util.Arrays.asList(false, false, true), queue.cached);
+    }
+}

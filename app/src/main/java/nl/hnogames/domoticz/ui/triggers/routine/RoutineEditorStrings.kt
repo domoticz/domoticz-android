@@ -59,6 +59,7 @@ object RoutineEditorStrings {
         RoutineIssue.Problem.NO_SELECTOR_LEVEL -> c.getString(R.string.routine_issue_selector)
         RoutineIssue.Problem.BAD_COLOR -> c.getString(R.string.routine_issue_color)
         RoutineIssue.Problem.BAD_SENSOR_RANGE -> c.getString(R.string.routine_issue_sensor_range)
+        RoutineIssue.Problem.NIGHT_NEVER -> c.getString(R.string.routine_issue_night_never)
         RoutineIssue.Problem.BAD_NIGHT_OFFSET -> c.getString(R.string.routine_issue_night_offset)
         RoutineIssue.Problem.COMMAND_NOT_OFFERED -> c.getString(R.string.routine_issue_command)
         // the editor says which refusal
