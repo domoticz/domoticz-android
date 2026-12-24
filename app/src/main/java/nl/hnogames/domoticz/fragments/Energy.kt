@@ -14,8 +14,10 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.snackbar.Snackbar
+import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.DomoticzCardFragment
+import nl.hnogames.domoticz.interfaces.ContentWidthListener
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener
 import nl.hnogames.domoticz.ui.device.SparkKey
 import nl.hnogames.domoticz.ui.device.detail.GraphRange
@@ -33,7 +35,7 @@ import nl.hnogames.domoticzapi.R as ApiR
  * and failed. Extends [DomoticzCardFragment] for MainActivity's menu and auto-refresh, but inflates its own layout:
  * the base class's onCreateView and error handling must not be called (they use the camera layout).
  */
-class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
+class Energy : DomoticzCardFragment(), DomoticzFragmentListener, ContentWidthListener {
     private lateinit var viewModel: EnergyViewModel
     private val adapter = EnergyAdapter(
         onSelectDay = { day -> viewModel.selectDay(day) },
@@ -62,7 +64,7 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
         val recycler = view.findViewById<RecyclerView>(R.id.energy_list)
         list = recycler
         InsetsUtil.padBottomForHostedList(recycler)
-        val columns = EnergyAdapter.spanCount(resources.configuration.screenWidthDp)
+        val columns = columns()
         recycler.layoutManager = GridLayoutManager(requireContext(), columns).also {
             it.spanSizeLookup = adapter.spanSizeLookup(columns)
         }
@@ -84,6 +86,18 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener {
         viewModel.state.observe(viewLifecycleOwner) { render(it) }
         setTheme() // the base class's onActivityCreated needs its preferences
         return view
+    }
+
+    private fun columns(): Int = EnergyAdapter.spanCount(
+        (activity as? MainActivity)?.contentWidthDp ?: resources.configuration.screenWidthDp
+    )
+
+    override fun onContentWidthChanged() {
+        val manager = list?.layoutManager as? GridLayoutManager ?: return
+        val columns = columns()
+        // the lookup belongs to the count, so both change together
+        manager.spanSizeLookup = adapter.spanSizeLookup(columns)
+        manager.spanCount = columns
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {

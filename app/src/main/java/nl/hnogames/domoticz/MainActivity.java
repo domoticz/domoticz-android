@@ -85,6 +85,7 @@ import nl.hnogames.domoticz.navigation.NavCaps;
 import nl.hnogames.domoticz.navigation.NavDrawer;
 import nl.hnogames.domoticz.navigation.NavEntry;
 import nl.hnogames.domoticz.navigation.ConfigUser;
+import nl.hnogames.domoticz.navigation.ContentColumns;
 import nl.hnogames.domoticz.navigation.ServerRow;
 import nl.hnogames.domoticz.navigation.UserClick;
 import nl.hnogames.domoticz.navigation.UserRow;
@@ -1074,6 +1075,16 @@ public class MainActivity extends AppCompatAssistActivity {
         }
 
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /** The width of a pane that stands next to the content; there is none yet. */
+    public int getNavPaneWidthDp() {
+        return 0;
+    }
+
+    /** The width the page has. */
+    public int getContentWidthDp() {
+        return ContentColumns.INSTANCE.contentWidthDp(getResources().getConfiguration().screenWidthDp, getNavPaneWidthDp());
     }
 
     public void refreshFragment() {

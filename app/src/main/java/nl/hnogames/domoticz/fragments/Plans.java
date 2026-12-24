@@ -29,7 +29,9 @@ import nl.hnogames.domoticz.adapters.PlansAdapter;
 import nl.hnogames.domoticz.app.DomoticzCardFragment;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.interfaces.ContentWidthListener;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
+import nl.hnogames.domoticz.navigation.ContentColumns;
 import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -37,7 +39,7 @@ import nl.hnogames.domoticz.utils.ViewUtils;
 import nl.hnogames.domoticzapi.Containers.PlanInfo;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
 
-public class Plans extends DomoticzCardFragment implements DomoticzFragmentListener {
+public class Plans extends DomoticzCardFragment implements DomoticzFragmentListener, ContentWidthListener {
 
     @SuppressWarnings("unused")
     private static final String TAG = Plans.class.getSimpleName();
@@ -118,6 +120,24 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
         processPlans();
     }
 
+    private int columns() {
+        Configuration config = getResources().getConfiguration();
+        int content = config.screenWidthDp;
+        int pane = 0;
+        if (getActivity() instanceof MainActivity) {
+            content = ((MainActivity) getActivity()).getContentWidthDp();
+            pane = ((MainActivity) getActivity()).getNavPaneWidthDp();
+        }
+        return ContentColumns.staggered(ViewUtils.isTablet(requireContext()),
+                config.orientation == Configuration.ORIENTATION_PORTRAIT, content, pane > 0);
+    }
+
+    @Override
+    public void onContentWidthChanged() {
+        if (isAdded() && mRecyclerView != null && mRecyclerView.getLayoutManager() instanceof StaggeredGridLayoutManager)
+            ((StaggeredGridLayoutManager) mRecyclerView.getLayoutManager()).setSpanCount(columns());
+    }
+
     private void createListView() {
         if (getView() == null)
             return;
@@ -136,21 +156,8 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
             mRecyclerView = getView().findViewById(R.id.my_recycler_view);
             mSwipeRefreshLayout = getView().findViewById(R.id.swipe_refresh_layout);
 
-            StaggeredGridLayoutManager mLayoutManager;
-            boolean isPortrait = getActivity().getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
-            if (ViewUtils.isTablet(getContext())) {
-                if (isPortrait) {
-                    mLayoutManager = new StaggeredGridLayoutManager(3, StaggeredGridLayoutManager.VERTICAL);
-                } else {
-                    mLayoutManager = new StaggeredGridLayoutManager(4, StaggeredGridLayoutManager.VERTICAL);
-                }
-            } else {
-                if (isPortrait) {
-                    mLayoutManager = new StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL);
-                } else {
-                    mLayoutManager = new StaggeredGridLayoutManager(3, StaggeredGridLayoutManager.VERTICAL);
-                }
-            }
+            StaggeredGridLayoutManager mLayoutManager =
+                    new StaggeredGridLayoutManager(columns(), StaggeredGridLayoutManager.VERTICAL);
 
             mRecyclerView.setLayoutManager(mLayoutManager);
             mRecyclerView.setHasFixedSize(false);

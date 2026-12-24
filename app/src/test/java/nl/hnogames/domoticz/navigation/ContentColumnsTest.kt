@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.navigation
 
+import nl.hnogames.domoticz.ui.energy.EnergyAdapter
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -17,6 +18,11 @@ class ContentColumnsTest {
             assertEquals(3, ContentColumns.staggered(isTablet = true, portrait = true, contentDp = width, hasPane = false))
             assertEquals(4, ContentColumns.staggered(isTablet = true, portrait = false, contentDp = width, hasPane = false))
         }
+    }
+
+    @Test fun theEnergyPageHasTwoColumnsFrom600dp() {
+        assertEquals(1, EnergyAdapter.spanCount(ContentColumns.contentWidthDp(679, 80)))
+        assertEquals(2, EnergyAdapter.spanCount(ContentColumns.contentWidthDp(680, 80)))
     }
 
     @Test fun nextToAPaneOnlyWhatFits() {
