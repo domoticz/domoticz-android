@@ -34,6 +34,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
+import nl.hnogames.domoticz.ui.triggers.TriggerAccess
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -254,17 +255,27 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
         val time = System.currentTimeMillis()
-        val routines = RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, info.id, TriggerEvent.FIRE, time, action)
-        // a phrase a routine took over, or may have, never does what it did before
-        if (!routines.ownMayFire) {
-            followRoutines(info.id.orEmpty(), routines.routineIds, routines.unknown, time, action)
-            return
-        }
+        // the key routines, claims and the run log know the phrase by, not the text as it was stored
+        val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
+        val key = TriggerAccess.speech(normalize) {
+            // the dispatch reads the store again and fails closed when it cannot be read
+            runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrDefault(emptySet())
+        }.runId(info)
+        SpeechRun.send(
+            dispatch = { RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, key, TriggerEvent.FIRE, time, action) },
+            ownMayFire = { it.ownMayFire },
+            follow = { followRoutines(key.orEmpty(), it.routineIds, it.unknown, time, action) },
+            own = { sendOwn(info, action, key) },
+        )
+    }
+
+    /** The phrase's own stored action. */
+    private fun sendOwn(info: SpeechInfo, action: SpeechAction, key: String?) {
         val ctx = localized()
         val texts = SpeechSendTexts(ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.trigger_server_missing))
         var blocked: SceneBlock? = null
         TriggerExecutor.runPlanned(
-            app, TriggerKind.SPEECH, TriggerEvent.FIRE, SpeechSend.target(info), WidgetDeadline.TOTAL_MS,
+            app, TriggerKind.SPEECH, TriggerEvent.FIRE, SpeechSend.target(info, key), WidgetDeadline.TOTAL_MS,
             { device -> SpeechSend.plan(device, action, info.value, info.isSceneOrGroup) },
             onBlockedMember = { blocked = it },
         ) { outcome, reason ->
@@ -326,7 +337,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         if (status != RoutineVoice.Status.NOT_MATCHED && status != RoutineVoice.Status.UNREADABLE)
             return ctx.getString(status.text, name)
         val checks = record?.blocked.orEmpty().mapNotNull { routine?.checks?.getOrNull(it) }
-        return if (checks.isEmpty()) ctx.getString(R.string.speech_routine_not_checked, name)
+        return if (checks.isEmpty()) ctx.getString(RoutineVoice.withoutChecks(status), name)
         else ctx.getString(status.text, name, RoutineTexts.onlyIf(ctx, checks))
     }
 

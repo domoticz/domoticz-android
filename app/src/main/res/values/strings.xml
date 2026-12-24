@@ -1493,6 +1493,7 @@
     <string name="speech_routine_not_met">Routine %1$s did not run. Conditions not met: %2$s</string>
     <string name="speech_routine_unreadable">Routine %1$s did not run. Could not read: %2$s</string>
     <string name="speech_routine_not_checked">Routine %1$s did not run: its conditions did not pass</string>
+    <string name="speech_routine_conditions_unread">Routine %1$s did not run: its conditions could not be read</string>
     <string name="speech_routine_failed">Routine %1$s failed</string>
     <string name="speech_routine_interrupted">Routine %1$s was interrupted</string>
     <string name="speech_routine_running">Routine %1$s is still running</string>

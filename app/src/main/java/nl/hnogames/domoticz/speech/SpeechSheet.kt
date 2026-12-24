@@ -55,8 +55,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
     private var talkBack: TalkBackUtil? = null
-    private var speakerReady = false
-    private var pendingSpeech: String? = null
+    private var readout: SpeechReadout? = null
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState)
@@ -384,20 +383,14 @@ class SpeechSheet : BottomSheetDialogFragment() {
     /** Reads [message] out when the app is set to speak; nothing otherwise. */
     private fun speak(message: String) {
         val prefs = SharedPrefUtil(requireContext())
-        if (!prefs.isTalkBackEnabled || model.spoken == message) return
-        model.spoken = message
-        pendingSpeech = message
-        val speaker = talkBack
-        if (speaker != null) {
-            if (speakerReady) speaker.Talk(message)
-            return
-        }
+        if (!prefs.isTalkBackEnabled) return
+        val current = readout ?: SpeechReadout({ model.spoken }, { model.spoken = it }).also { readout = it }
+        current.offer(message)
+        if (talkBack != null) return
         val created = TalkBackUtil()
         talkBack = created
-        val ready = TalkBackUtil.InitListener {
-            speakerReady = true
-            created.Talk(pendingSpeech.orEmpty())
-        }
+        // a speaker that is ready after this view went away must not count the message as read
+        val ready = TalkBackUtil.InitListener { if (talkBack === created) current.ready(created::Talk) }
         val context = requireContext().applicationContext
         val language = prefs.displayLanguage
         if (language.isNullOrEmpty()) created.Init(context, ready) else created.Init(context, Locale(language), ready)
@@ -406,7 +399,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
     override fun onDestroyView() {
         talkBack?.Stop()
         talkBack = null
-        speakerReady = false
+        readout = null
         handler.removeCallbacks(startPulse)
         handler.removeCallbacks(closeAfterSent)
         pulseOff()

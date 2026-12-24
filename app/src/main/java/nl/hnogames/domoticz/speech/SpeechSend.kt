@@ -13,9 +13,10 @@ data class SpeechSendTexts(val refusedLock: String, val serverMissing: String)
 object SpeechSend {
     /** The entry's own server; an entry saved before scoping keeps null id and name, so it follows the active server. */
     @JvmStatic
-    fun target(info: SpeechInfo): TriggerTarget = TriggerTarget(
+    @JvmOverloads
+    fun target(info: SpeechInfo, runId: String? = info.id): TriggerTarget = TriggerTarget(
         info.switchIdx, info.switchPassword, info.value, info.isSceneOrGroup,
-        info.serverId, info.serverName, info.id
+        info.serverId, info.serverName, runId
     )
 
     /** A device voice never operates is refused before anything is planned; the rest keeps [SwitchCommandPlan]. */

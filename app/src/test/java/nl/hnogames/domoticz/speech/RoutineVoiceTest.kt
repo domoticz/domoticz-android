@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.RoutineVoice.Status
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.AcceptedRun
@@ -56,5 +57,11 @@ class RoutineVoiceTest {
         val running = record(RunState.RUNNING, 99_000L).copy(spoken = SpeechAction.ON)
         assertEquals(Status.BUSY, RoutineVoice.atStart(100_000L, null, running, SpeechAction.ON))
         assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, null, running, SpeechAction.OFF))
+    }
+
+    @Test
+    fun unreadableConditionsThatCannotBeNamedAreNotCalledUnmet() {
+        assertEquals(R.string.speech_routine_conditions_unread, RoutineVoice.withoutChecks(RoutineVoice.Status.UNREADABLE))
+        assertEquals(R.string.speech_routine_not_checked, RoutineVoice.withoutChecks(RoutineVoice.Status.NOT_MATCHED))
     }
 }

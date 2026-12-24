@@ -77,6 +77,8 @@ class TriggerRepository(
     val speechNormalize: (String?) -> String = { SpeechMatcher("", "", Locale.getDefault()).normalize(it) },
     /** Place ids that routines or their claims still use; a new place must not get one, or it would inherit the routine. */
     private val reservedPlaceIds: () -> Collection<String> = { emptyList() },
+    /** Phrases that routines or their claims use. */
+    private val claimedPhrases: () -> Set<String> = { emptySet() },
 ) {
     /** The id for a new place. */
     fun nextPlaceId(): Int = TriggerAddPlace.nextId(load(TriggerKind.GEOFENCE).mapNotNull { (it as? LocationInfo)?.id }, reservedPlaceIds())
@@ -183,7 +185,7 @@ class TriggerRepository(
         TriggerKind.SPEECH -> speechAccess
     }) as TriggerAccess<Any>
 
-    private val speechAccess by lazy { TriggerAccess.speech(speechNormalize) }
+    private val speechAccess by lazy { TriggerAccess.speech(speechNormalize, claimedPhrases) }
 
     companion object {
         /** The app's repository. Reads servers from the shared server util (no new ServerUtil). */
@@ -199,6 +201,7 @@ class TriggerRepository(
                 // the same locale the matcher and the capture sheet use, so the hub and the runtime agree on what a phrase is
                 SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize,
                 { RoutineStore.of(app).usedSources(TriggerKind.GEOFENCE) },
+                { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) },
             )
         }
     }

@@ -64,6 +64,10 @@ object RoutineVoice {
         if (record != null && record.eventTime >= time && record.state == RunState.RUNNING) Status.STILL_RUNNING
         else Status.NO_RESULT
 
+    /** The text for a run that the checks stopped when it cannot be named which ones: unmet or not readable. */
+    fun withoutChecks(status: Status): Int =
+        if (status == Status.UNREADABLE) R.string.speech_routine_conditions_unread else R.string.speech_routine_not_checked
+
     fun tone(statuses: Collection<Status>): RoutineTone = when {
         RoutineTone.BUSY in statuses.map { it.tone } -> RoutineTone.BUSY
         statuses.all { it.tone == RoutineTone.DONE } -> RoutineTone.DONE

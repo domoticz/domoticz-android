@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.containers.NFCInfo
 import nl.hnogames.domoticz.containers.QRCodeInfo
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.containers.WifiInfo
+import nl.hnogames.domoticz.speech.SpeechClaimKey
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerRunId
@@ -144,8 +145,14 @@ class TriggerAccess<T : Any> internal constructor(
             ::copy,
         )
 
-        /** Speech: the key is the normalized phrase, compared the way the matcher does. */
-        fun speech(normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize) = TriggerAccess<SpeechInfo>(
+        /**
+         * Speech: the key is the normalized phrase, compared the way the matcher does. The run id is what routines and
+         * claims know the phrase by ([SpeechClaimKey]); [claimed] gives the ids they use.
+         */
+        fun speech(
+            normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
+            claimed: () -> Set<String> = { emptySet() },
+        ) = TriggerAccess<SpeechInfo>(
             TriggerKind.SPEECH, { it.id }, { TriggerDisplayText.of(it.id) },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
             { o, d ->
@@ -154,6 +161,7 @@ class TriggerAccess<T : Any> internal constructor(
             },
             ::copy,
             normalizeKey = { if (it == null) null else normalize(it) },
+            runIdOf = { SpeechClaimKey.of(it.id, normalize, claimed) },
         )
 
         private fun sameSpot(a: LatLng?, b: LatLng) = a != null && a.latitude == b.latitude && a.longitude == b.longitude
