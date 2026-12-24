@@ -121,7 +121,7 @@ class RoutineFlipTest {
     }
 
     /** What [RoutineDispatcher.start] does with an event, up to the queue. */
-    private val events = RoutineEvents { seen, event, _ -> StartDecision.of(store(), seen, event, normalize) }
+    private val events = RoutineEvents { seen, event, _, _ -> StartDecision.of(store(), seen, event, normalize) }
 
     /** The firing point of [old], or of its leaving; the routines it starts. */
     private fun started(old: Old, n: Int, leaving: Boolean = false): List<Routine> {

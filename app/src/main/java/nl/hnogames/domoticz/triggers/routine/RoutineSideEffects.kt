@@ -5,6 +5,9 @@ import android.os.RemoteException
 import android.util.Log
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.containers.LocationInfo
+import nl.hnogames.domoticz.service.WifiReceiver
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.ui.triggers.TriggerMasterPrefs
 import nl.hnogames.domoticz.ui.triggers.GeofenceResync
 import nl.hnogames.domoticz.utils.GeofenceStateForget
 import nl.hnogames.domoticz.utils.GeofenceStateStore
@@ -14,7 +17,7 @@ import nl.hnogames.domoticz.utils.GeofenceStateStore
  * Beacon scanning is only touched when what has to be monitored differs: a region registered again counts as outside,
  * so the next detection would start its routines once more.
  */
-class RoutineSideEffects(
+class RoutineSideEffects internal constructor(
     private val beacons: () -> List<BeaconRegistration>?,
     private val updateBeacons: () -> Unit,
     private val places: () -> List<LocationInfo>?,
@@ -22,6 +25,14 @@ class RoutineSideEffects(
     private val forget: (Set<Int>) -> Unit,
     /** A failed effect must not undo or hide the change. */
     private val failed: (Exception) -> Unit = {},
+    /** The starters that can start something now. */
+    private val active: () -> Set<StarterKey> = { emptySet() },
+    /** Those the change made active, see [RoutineFresh]. */
+    private val arm: (Set<StarterKey>) -> Unit = {},
+    /** Whether places are switched on at all. */
+    private val placesOn: () -> Boolean = { true },
+    /** No check of the network comes between a change and its notes. */
+    private val locked: (() -> Unit) -> Unit = { it() },
 ) {
     fun <T> around(change: () -> T): T {
         var before: List<LocationInfo>? = null
@@ -32,8 +43,24 @@ class RoutineSideEffects(
             before = places()
             resync.before()
         }
+        var started = emptySet<StarterKey>()
+        var wereOn = true
+        quietly { started = active() }
+        quietly { wereOn = placesOn() }
+        var result: Result<T>? = null
         try {
-            return change()
+            locked {
+                try {
+                    result = Result.success(change())
+                } finally {
+                    // also a change that failed may have been stored
+                    quietly {
+                        val new = active() - started
+                        if (new.isNotEmpty()) arm(new)
+                    }
+                }
+            }
+            return result!!.getOrThrow()
         } finally {
             quietly {
                 val wanted = beacons()?.toSet()
@@ -43,7 +70,9 @@ class RoutineSideEffects(
                 val after = places()
                 if (after != null) {
                     // forgotten first: registering reports the state again
-                    forget(changed(before, after))
+                    // switched on as a whole: what was remembered is from before it was off
+                    val all = if (!wereOn && placesOn()) after.map { it.id }.toSet() else emptySet()
+                    forget(changed(before, after) + all)
                     resync.after()
                 }
             }
@@ -66,6 +95,24 @@ class RoutineSideEffects(
     }
 
     companion object {
+        /** Notes the starters of [started], which became active just now. */
+        internal fun arm(app: Context, started: Set<StarterKey>) {
+            if (started.isEmpty()) return
+            val ssid = if (started.none { it.kind == TriggerKind.WIFI }) null else WifiReceiver.currentSsid(app)
+            RoutineStore.of(app).arm(started, ssid) { AppController.getInstance()?.isMonitoring(it) == true }
+        }
+
+        /** The master switch of [kind] was turned on: all its starters became active. Call before anything looks. */
+        @JvmStatic
+        fun switchedOn(context: Context, kind: TriggerKind) {
+            val app = context.applicationContext
+            try {
+                arm(app, RoutineStore.of(app).activeStarters { it == kind })
+            } catch (e: Exception) {
+                Log.w("RoutineSideEffects", "An effect failed: ${e.javaClass.simpleName}")
+            }
+        }
+
         @JvmStatic
         fun of(context: Context): RoutineSideEffects {
             val app = context.applicationContext
@@ -82,6 +129,10 @@ class RoutineSideEffects(
                 register = { RoutineRegistrations.register(app) {} },
                 forget = { GeofenceStateStore.Prefs(app).forget(it) },
                 failed = { Log.w("RoutineSideEffects", "An effect failed: ${it.javaClass.simpleName}") },
+                active = { RoutineStore.of(app).activeStarters { TriggerMasterPrefs.isOn(app, it) } },
+                arm = { arm(app, it) },
+                placesOn = { TriggerMasterPrefs.isOn(app, TriggerKind.GEOFENCE) },
+                locked = { block -> RoutineStore.locked(block) },
             )
         }
     }

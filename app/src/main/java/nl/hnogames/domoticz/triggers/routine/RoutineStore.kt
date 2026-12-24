@@ -6,6 +6,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import nl.hnogames.domoticz.speech.SpeechMatcher
+import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import java.util.Locale
 import java.util.UUID
@@ -139,6 +140,10 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         val last = WifiMemories.read(prefs.getString(WifiMemories.KEY), prefs.getString(WifiMemories.CODES_KEY))
         val codes = RoutineCodes.read(prefs.getString(CODES_KEY)).orEmpty()
         var change = WifiMemories.change(ready(), codes, ssid, last, activeId, activeName)
+        val notes = prefs.getString(RoutineFresh.KEY)
+        val used = RoutineFresh.hasWifi(notes)
+        val (fresh, notesLeft) = RoutineFresh.wifi(notes, ssid, change.leave)
+        change = change.copy(skipJoin = fresh.join, skipLeave = fresh.leave)
         var repair = emptyMap<String, String>()
         // codes of a newer version are left as they are, and it cannot be told which action needs one of them
         val newerCodes = RoutineCodes.isNewer(prefs.getString(WifiMemories.CODES_KEY))
@@ -151,13 +156,52 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             }
             change = change.copy(off = emptyList())
         }
-        if (change.stores || repair.isNotEmpty()) {
+        if (change.stores || repair.isNotEmpty() || used) {
             val (values, removals) =
                 if (change.stores) WifiMemories.write(change.next) else emptyMap<String, String>() to emptySet()
             val kept = if (newerCodes) setOf(WifiMemories.CODES_KEY) else emptySet()
-            if (!prefs.commit(values - kept + repair, removals - kept)) return@synchronized WifiUpdate.NotStored
+            val noted = if (used && notesLeft != null) mapOf(RoutineFresh.KEY to notesLeft) else emptyMap()
+            val gone = if (used && notesLeft == null) setOf(RoutineFresh.KEY) else emptySet()
+            if (!prefs.commit(values - kept + repair + noted, removals - kept + gone)) {
+                return@synchronized WifiUpdate.NotStored
+            }
         }
         WifiUpdate.Changed(change)
+    }
+
+    /** The starters that can start something, of the kinds that are [on]. */
+    internal fun activeStarters(on: (TriggerKind) -> Boolean): Set<StarterKey> = RoutineFresh.active(list(), on)
+
+    /** Notes that [started] became active, see [RoutineFresh.arm]. */
+    internal fun arm(
+        started: Set<StarterKey>, ssid: String?, monitored: (BeaconRegistration) -> Boolean = { false },
+    ) = synchronized(lock) {
+        if (started.isEmpty()) return@synchronized
+        val raw = prefs.getString(RoutineFresh.KEY)
+        keepNotes(raw, RoutineFresh.arm(raw, started, ssid, monitored))
+    }
+
+    /** The region of the beacon [region] is registered now. */
+    internal fun beaconRegistered(region: String, now: Long = System.currentTimeMillis()) = synchronized(lock) {
+        val raw = prefs.getString(RoutineFresh.KEY)
+        RoutineFresh.registered(raw, region, now)?.let { keepNotes(raw, it) }
+        Unit
+    }
+
+    /** The routines that this report of [region] must not start, as they were saved while it was so already. */
+    internal fun freshBeacon(
+        region: String, event: TriggerEvent, now: Long = System.currentTimeMillis(),
+    ): Set<String> = synchronized(lock) {
+        val raw = prefs.getString(RoutineFresh.KEY)
+        val (skip, left) = RoutineFresh.beacon(raw, region, event, now) ?: return@synchronized emptySet()
+        keepNotes(raw, left)
+        skip
+    }
+
+    private fun keepNotes(old: String?, next: String?) {
+        if (next == old) return
+        if (next == null) prefs.commit(emptyMap(), setOf(RoutineFresh.KEY))
+        else prefs.commit(mapOf(RoutineFresh.KEY to next))
     }
 
     /** See [RoutineSnapshot.isNewer]. */

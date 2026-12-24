@@ -46,6 +46,7 @@ import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import kotlin.Pair;
@@ -254,9 +255,17 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         try {
             beaconManager.startMonitoringBeaconsInRegion(region);
             monitoredRegions.add(region);
+            RoutineStarts.beaconRegistered(this, region.getUniqueId());
         } catch (Exception e) {
             Log.e("BeaconManager", "Could not monitor a region: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** Whether the region of [beacon] is monitored as it is, so it is not reported as new. */
+    public boolean isMonitoring(BeaconRegistration beacon) {
+        final List<Region> wanted = BeaconRegions.INSTANCE.build(Collections.singletonList(beacon), e -> Unit.INSTANCE,
+                b -> BeaconRegions.region(b.getRegion(), b.getUuid(), b.getMajor(), b.getMinor()));
+        return !wanted.isEmpty() && BeaconRegions.INSTANCE.changes(monitoredRegions, wanted).getSecond().isEmpty();
     }
 
     public void StartBeaconScanning() throws RemoteException {

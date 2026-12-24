@@ -23,7 +23,7 @@ object GeofenceStateForget {
         Spot(it.id, it.location?.latitude, it.location?.longitude, if (it.radius <= 0) TriggerRadius.DEFAULT else it.radius, it.enabled)
     }
 
-    /** Call with the stored list before and after a save. */
+    /** Call with the places before and after a change; a null [after] forgets all of [before]. */
     @JvmStatic
     fun forget(store: GeofenceStateStore, before: List<LocationInfo>?, after: List<LocationInfo>?) {
         store.forget(ids(spots(before), spots(after)))

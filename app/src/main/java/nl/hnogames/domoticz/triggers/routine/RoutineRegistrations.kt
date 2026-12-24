@@ -45,12 +45,15 @@ internal object RoutineRegistrations {
 
     fun beacons(list: RoutineList): List<BeaconRegistration>? {
         val starters = starters(list, TriggerKind.BEACON) ?: return null
-        val found = starters.mapNotNull { t ->
-            val region = text(t, "region") ?: t.name?.ifEmpty { null } ?: return@mapNotNull null
-            val uuid = text(t, "uuid") ?: return@mapNotNull null
-            BeaconRegistration(region, uuid, text(t, "major")?.toIntOrNull() ?: 0, text(t, "minor")?.toIntOrNull() ?: 0)
-        }.distinct()
+        val found = starters.mapNotNull { beacon(it) }.distinct()
         return known(list, found)
+    }
+
+    /** What is registered for the beacon starter [t]; null when it cannot be. */
+    fun beacon(t: RoutineTrigger): BeaconRegistration? {
+        val region = text(t, "region") ?: t.name?.ifEmpty { null } ?: return null
+        val uuid = text(t, "uuid") ?: return null
+        return BeaconRegistration(region, uuid, text(t, "major")?.toIntOrNull() ?: 0, text(t, "minor")?.toIntOrNull() ?: 0)
     }
 
     /** One per id, of several the last usable one: that is what the system would keep. */

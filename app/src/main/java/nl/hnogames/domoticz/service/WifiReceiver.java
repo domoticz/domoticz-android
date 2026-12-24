@@ -46,6 +46,21 @@ public class WifiReceiver extends Worker {
         this.context = context;
     }
 
+    /** The network now, as the check would see it; null when that cannot be told. */
+    // guarded by PermissionGate
+    @SuppressLint("MissingPermission")
+    public static String currentSsid(Context context) {
+        try {
+            if (!PermissionGate.isUsable(context, Feature.WIFI_TRIGGER)) return null;
+            WiseFy wisefy = new WiseFy.Brains(context).getSmarts();
+            android.net.wifi.WifiInfo info = wisefy.getCurrentNetwork();
+            return info == null ? null
+                    : WifiTransition.currentSsid(info.getSSID(), wisefy.isDeviceConnectedToWifiNetwork());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     @NonNull
     // guarded by PermissionGate
     @SuppressLint("MissingPermission")

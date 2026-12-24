@@ -101,6 +101,44 @@ class RoutineUpgradeTest {
         assertEquals(1, prefs.commits.get())
     }
 
+    private fun joined(ssid: String): List<String> {
+        val store = RoutineStore(object : RoutinePrefs {
+            override fun getString(key: String) = prefs.map[key] as? String
+            override fun commit(values: Map<String, String>, removals: Set<String>) =
+                prefs.commit(values, emptySet(), removals)
+        })
+        val step = WifiStep.of(store.changeWifi(ssid, "s1", "Home"), ssid, false).second ?: return emptyList()
+        return StartDecision.of(store, Observed.Source(TriggerKind.WIFI, ssid), step.event, { it.orEmpty() })
+            .without(step.skip).hits.map { it.routineId }
+    }
+
+    @Test fun anUpdateOnTheRememberedNetworkDoesNotJoinIt() {
+        everyList()
+        prefs.map["lastWifiConnection"] = lastWifi
+        run()
+        assertEquals(emptyList<String>(), joined("net"))
+        assertFalse(prefs.map[RoutineFresh.KEY].toString().contains("\"wifi\":[{"))
+    }
+
+    @Test fun anUpdateWithAMemoryThatCannotBeReadDoesNotJoin() {
+        prefs.map[TriggerKind.WIFI.prefKey] = "[${entry(""","ssid":"HomeNet"""")}]"
+        prefs.map["remote_servers"] = servers
+        prefs.map["lastWifiConnection"] = "[7"
+        run()
+        assertTrue(routines().single().let { r -> r.enabled && r.triggers.any { it.source == "HomeNet" && it.enabled } })
+        assertEquals(emptyList<String>(), joined("HomeNet"))
+    }
+
+    @Test fun anUpdateDoesNotEnterABeaconThatIsInRange() {
+        prefs.map[TriggerKind.BEACON.prefKey] = "[${entry(""","major":1,"minor":2""", id = "uuid-a")}]"
+        prefs.map["remote_servers"] = servers
+        run()
+        val beacon = routines().single()
+        val region = RoutineRegistrations.beacon(beacon.triggers.first { it.kind == TriggerKind.BEACON })!!.region
+        val raw = RoutineFresh.registered(prefs.map[RoutineFresh.KEY] as String?, region, 0)
+        assertTrue(beacon.id in RoutineFresh.beacon(raw, region, TriggerEvent.ENTER, 1000)!!.first)
+    }
+
     private val lastWifi =
         """{"enabled":true,"ssid":"net","name":"N","switchIdx":4,"switchPassword":"1234","serverId":"s1","serverName":"Home"}"""
 

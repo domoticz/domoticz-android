@@ -48,12 +48,12 @@ object RoutineDispatcher {
      */
     internal fun start(
         context: Context, observed: Observed, event: TriggerEvent, time: Long = System.currentTimeMillis(),
-        spoken: SpeechAction = SpeechAction.TOGGLE, announced: Boolean = false,
+        spoken: SpeechAction = SpeechAction.TOGGLE, announced: Boolean = false, skip: Set<String> = emptySet(),
     ): Dispatched {
         val app = context.applicationContext
         val decision = try {
             val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
-            StartDecision.of(RoutineStore.of(app), observed, event, normalize)
+            StartDecision.of(RoutineStore.of(app), observed, event, normalize).without(skip)
         } catch (e: Exception) {
             StartDecision(emptyList(), true)
         }

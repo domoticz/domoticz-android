@@ -12,6 +12,9 @@ internal data class StartDecision(
     /** Something stored cannot be read, so a routine may be missing from [hits]. */
     val unreadable: Boolean,
 ) {
+    /** Without the routines this event must not start, see [RoutineFresh]. */
+    fun without(skip: Set<String>) = copy(hits = hits.filterNot { it.routineId in skip })
+
     companion object {
         /** Never throws. */
         fun of(

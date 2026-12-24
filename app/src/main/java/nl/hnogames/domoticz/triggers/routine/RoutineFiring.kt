@@ -67,7 +67,9 @@ class WifiRun internal constructor(
 )
 
 /** A network to start routines for. */
-internal data class WifiStep(val ssid: String, val event: TriggerEvent, val announced: Boolean) {
+internal data class WifiStep(
+    val ssid: String, val event: TriggerEvent, val announced: Boolean, val skip: Set<String> = emptySet(),
+) {
     override fun toString() = "WifiStep($event)"
 
     companion object {
@@ -80,8 +82,10 @@ internal data class WifiStep(val ssid: String, val event: TriggerEvent, val anno
             WifiUpdate.Unreadable -> null to WifiStep(ssid, TriggerEvent.CONNECT, announced)
             is WifiUpdate.Changed -> {
                 val change = update.change
-                change.leave?.let { WifiStep(it, TriggerEvent.DISCONNECT, announced && change.join == null) } to
-                    change.join?.let { WifiStep(it, TriggerEvent.CONNECT, announced) }
+                val leave = change.leave?.let {
+                    WifiStep(it, TriggerEvent.DISCONNECT, announced && change.join == null, change.skipLeave)
+                }
+                leave to change.join?.let { WifiStep(it, TriggerEvent.CONNECT, announced, change.skipJoin) }
             }
         }
     }
@@ -91,28 +95,29 @@ internal data class WifiStep(val ssid: String, val event: TriggerEvent, val anno
 internal class WifiStarted<D>(val update: WifiUpdate, val leave: D?, val join: D?)
 
 /**
- * Pure: what each event of the phone is matched as. [start] is given what was observed, the event and whether it is
- * announced.
+ * Pure: what each event of the phone is matched as. [start] is given what was observed, the event, whether it is
+ * announced and the routines it must not start.
  */
-internal class RoutineEvents<D>(private val start: (Observed, TriggerEvent, Boolean) -> D) {
-    fun tag(tagId: String): D = start(Observed.Source(TriggerKind.NFC, tagId), TriggerEvent.FIRE, false)
+internal class RoutineEvents<D>(private val start: (Observed, TriggerEvent, Boolean, Set<String>) -> D) {
+    fun tag(tagId: String): D = start(Observed.Source(TriggerKind.NFC, tagId), TriggerEvent.FIRE, false, emptySet())
 
-    fun qr(code: String?): D = start(Observed.Source(TriggerKind.QR, code.orEmpty()), TriggerEvent.FIRE, false)
+    fun qr(code: String?): D = start(Observed.Source(TriggerKind.QR, code.orEmpty()), TriggerEvent.FIRE, false, emptySet())
 
     fun bluetooth(address: String?, name: String?, event: TriggerEvent, announced: Boolean): D =
-        start(Observed.Bluetooth(address, name), event, announced)
+        start(Observed.Bluetooth(address, name), event, announced, emptySet())
 
-    fun beacon(region: String?, event: TriggerEvent, announced: Boolean): D =
-        start(Observed.Beacon(region), event, announced)
+    fun beacon(region: String?, event: TriggerEvent, announced: Boolean, skip: Set<String> = emptySet()): D =
+        start(Observed.Beacon(region), event, announced, skip)
 
     fun place(id: Int, event: TriggerEvent, announced: Boolean): D =
-        start(Observed.Source(TriggerKind.GEOFENCE, id.toString()), event, announced)
+        start(Observed.Source(TriggerKind.GEOFENCE, id.toString()), event, announced, emptySet())
 
     /** Stores in [store] what is to be remembered of the network [ssid], then starts for leaving and joining. */
     fun wifi(store: RoutineStore, ssid: String, activeId: String?, activeName: String?, announced: Boolean): WifiStarted<D> {
         val update = store.changeWifi(ssid, activeId, activeName)
         val (leaving, joining) = WifiStep.of(update, ssid, announced)
-        fun run(step: WifiStep) = start(Observed.Source(TriggerKind.WIFI, step.ssid), step.event, step.announced)
+        fun run(step: WifiStep) =
+            start(Observed.Source(TriggerKind.WIFI, step.ssid), step.event, step.announced, step.skip)
 
         val leave = leaving?.let { run(it) }
         return WifiStarted(update, leave, joining?.let { run(it) })
@@ -121,8 +126,8 @@ internal class RoutineEvents<D>(private val start: (Observed, TriggerEvent, Bool
 
 /** The firing points of routines that own their starters. No premium check: a run has its own rules. */
 object RoutineStarts {
-    private fun events(context: Context) = RoutineEvents { observed, event, announced ->
-        RoutineDispatcher.start(context, observed, event, announced = announced)
+    private fun events(context: Context) = RoutineEvents { observed, event, announced, skip ->
+        RoutineDispatcher.start(context, observed, event, announced = announced, skip = skip)
     }
 
     @JvmStatic
@@ -153,7 +158,10 @@ object RoutineStarts {
 
     @JvmStatic
     fun beacon(context: Context, region: String?, event: TriggerEvent, announced: Boolean): RoutineDispatcher.Dispatched =
-        events(context).beacon(region, event, announced)
+        events(context).beacon(
+            region, event, announced,
+            if (region == null) emptySet() else RoutineStore.of(context).freshBeacon(region, event),
+        )
 
     @JvmStatic
     fun place(context: Context, id: Int, event: TriggerEvent, announced: Boolean): RoutineDispatcher.Dispatched =
@@ -163,6 +171,9 @@ object RoutineStarts {
     @JvmStatic
     fun watches(context: Context, id: Int): Boolean =
         RoutineRegistrations.places(RoutineStore.of(context).list())?.any { it.id == id } ?: true
+
+    @JvmStatic
+    fun beaconRegistered(context: Context, region: String) = RoutineStore.of(context).beaconRegistered(region)
 
     /** Null: leave what is registered. */
     @JvmStatic

@@ -6,6 +6,7 @@ import android.os.RemoteException
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.service.WifiReceiverManager
+import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 
 /**
  * The pure rules for turning a trigger kind on, shared by the settings screen and the Quick Settings tiles.
@@ -81,6 +82,8 @@ object TriggerFeatureSwitch {
     /** Wi-Fi trigger: stop the workers, and start the manager again when [enabled]. */
     @JvmStatic
     fun applyWifi(context: Context, enabled: Boolean) {
+        // before the first check: being on a network already is not joining it
+        if (enabled) RoutineSideEffects.switchedOn(context, TriggerKind.WIFI)
         if (enabled) WifiReceiverManager.schedule(context) else WifiReceiverManager.cancel(context)
     }
 
@@ -91,6 +94,7 @@ object TriggerFeatureSwitch {
             AppController.getInstance().StopBeaconScanning()
             return
         }
+        RoutineSideEffects.switchedOn(AppController.getInstance(), TriggerKind.BEACON)
         try {
             AppController.getInstance().StartBeaconScanning()
         } catch (e: RemoteException) {

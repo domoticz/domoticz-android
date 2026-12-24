@@ -237,8 +237,23 @@ internal class RoutineUpgrade(
             memory(all, lastWifi, server, converted, values, repairs)
             remove += LAST_WIFI
         }
+        fresh(all, values, repairs)?.let { values[RoutineFresh.KEY] = it }
         values.putAll(RoutineRepairs.add(text(RoutineRepairs.KEY), repairs, RepairOrigin.MIGRATION))
         return committed(values, setOf(TriggerMigration.FLAG, MARKER), remove, repairs.size)
+    }
+
+    /**
+     * An update must not start a routine: a beacon in range is found again when its region is registered, and with a
+     * remembered network that cannot be read the next check would be a join. Null when there is nothing to note.
+     */
+    private fun fresh(all: Map<String, Any?>, values: Map<String, String>, repairs: List<MigrationRepair>): String? {
+        fun active(raw: Any?) = RoutineFresh.active(RoutineJson.read(raw as? String)) { true }
+        val before = active(all[RoutineStore.KEY])
+        val added = active(values[RoutineStore.KEY] ?: all[RoutineStore.KEY]) - before
+        val forgotten = MigrationRepair(TriggerKind.WIFI, -1, RepairProblem.ENTRY_UNREADABLE) in repairs
+        val started = added.filter { it.kind == TriggerKind.BEACON || it.kind == TriggerKind.WIFI && forgotten }.toSet()
+        if (started.isEmpty()) return null
+        return RoutineFresh.arm(all[RoutineFresh.KEY] as? String, started, null)
     }
 
     /** No list and no claims are left, but the remembered network is. */

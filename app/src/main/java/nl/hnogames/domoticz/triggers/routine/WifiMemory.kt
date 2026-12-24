@@ -61,6 +61,9 @@ internal data class WifiChange(
     val next: Remembered?,
     /** What the network that is left was called. */
     val leftName: String? = null,
+    /** Routines that were saved while the network was so already, see [RoutineFresh]. */
+    val skipJoin: Set<String> = emptySet(),
+    val skipLeave: Set<String> = emptySet(),
 ) {
     override fun toString() = "WifiChange(off=${off.size}, stores=$stores)"
 
@@ -216,9 +219,13 @@ internal object WifiMemories {
                 .sortedBy { it.password.isEmpty() }
                 .distinctBy { listOf(it.idx, it.isSceneOrGroup, it.value, it.serverId, it.serverName) }
         }
+        // Remembered as off, a starter switched on since: leaving has to run. Nothing is joined.
+        val wakes = previous != null && previous.ssid == ssid && !previous.enabled &&
+            facts(routines, ssid)?.enabled == true
         return WifiChange(
-            leave, join, off, plan.forgetPrevious || plan.primary != WifiPrimary.NONE,
-            join?.let { remember(routines, codes, it) }, previous?.name?.ifEmpty { null }.takeIf { leave != null },
+            leave, join, off, wakes || plan.forgetPrevious || plan.primary != WifiPrimary.NONE,
+            if (wakes || join != null) remember(routines, codes, ssid) else null,
+            previous?.name?.ifEmpty { null }.takeIf { leave != null },
         )
     }
 
