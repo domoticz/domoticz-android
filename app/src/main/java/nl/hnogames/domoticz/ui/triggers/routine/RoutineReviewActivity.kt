@@ -17,6 +17,7 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.billing.EntitlementRepository
+import nl.hnogames.domoticz.triggers.routine.RoutineReason
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
@@ -181,6 +182,8 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         }
         routine.actions.forEach { lines.add(RoutineTexts.action(this, it)) }
         lines.add(RoutineTexts.onlyIf(this, routine.checks))
+        // why it is off, such as a tag another routine already starts on
+        RoutineReason.of(routine, emptyList())?.let { lines.add(RoutineTexts.reason(this, it)) }
         if (item.group == ReviewGroup.PHRASE) lines.add(getString(R.string.routine_phrase_taken))
         return lines.joinToString("\n")
     }
