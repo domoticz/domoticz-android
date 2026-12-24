@@ -54,7 +54,6 @@
     <string name="day_off">Почивен ден</string>
     <string name="custom">По желание</string>
     <string name="heating_off">Отоплението в ИЗКЛ.</string>
-    <string name="selector_value">Стойности на селектора</string>
     <string name="debug_textview_title">Информация за отстраняване на грешки</string>
     <string name="msg_copiedToClipboard">Текста беше копиран в клипборда</string>
     <string name="favorite">Любим</string>

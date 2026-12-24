@@ -54,7 +54,6 @@
     <string name="day_off">Kraj dana</string>
     <string name="custom">Prilagođeno</string>
     <string name="heating_off">Grijanje ugašeno</string>
-    <string name="selector_value">Odabir vrijednosti</string>
     <string name="debug_textview_title">Info uklanjanja grešaka</string>
     <string name="msg_copiedToClipboard">Tekst je kopiran u međuspremnik</string>
     <string name="favorite">Favoriti</string>

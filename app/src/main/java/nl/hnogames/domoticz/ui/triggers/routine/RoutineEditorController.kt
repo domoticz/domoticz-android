@@ -935,6 +935,9 @@ class RoutineEditorController(
             0, first.kind, first.source, starters.map { EventRow(it.event, it.extra.deepCopy()) },
             first.name, true, first.data?.deepCopy(),
         )
+        if (draft?.sources.orEmpty().any { it.key != replaced && it.routineSource == row.routineSource }) {
+            return tell(EditorNotice.StarterTwice)
+        }
         edit(RoutineEdit.AddStarter(row, replaced))
     }
 

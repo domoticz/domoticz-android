@@ -54,7 +54,6 @@
     <string name="day_off">Вихідний день</string>
     <string name="custom">Користувацький</string>
     <string name="heating_off">Вимкнути опалення</string>
-    <string name="selector_value">Вибрати значення</string>
     <string name="debug_textview_title">Інформація для налагодження</string>
     <string name="msg_copiedToClipboard">Текст скопійовано у буфер</string>
     <string name="favorite">Улюблене</string>

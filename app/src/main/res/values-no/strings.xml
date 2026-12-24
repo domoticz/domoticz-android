@@ -54,7 +54,6 @@
     <string name="day_off">Fridag</string>
     <string name="custom">Tilpass</string>
     <string name="heating_off">Oppvarming av</string>
-    <string name="selector_value">Selector values</string>
     <string name="debug_textview_title">Feilsøkingsinfo</string>
     <string name="msg_copiedToClipboard">Tekst er kopiert til utklippstavlen</string>
     <string name="favorite">Favoritt</string>

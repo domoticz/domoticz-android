@@ -1496,6 +1496,22 @@ class RoutineEditorControllerTest {
         assertFalse(c.unsaved)
     }
 
+    @Test fun aStarterTheRoutineHasAlreadyIsToldNotAddedAgain() {
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.NFC, tag("t1"))
+        val before = sources()
+        c.starterCaptured(TriggerKind.NFC, tag("t1"))
+        assertEquals(EditorNotice.StarterTwice, c.notice)
+        assertEquals(before, sources())
+    }
+
+    @Test fun aCapturedEntryWithoutAnIdIsExplained() {
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.NFC, NFCInfo())
+        assertEquals(EditorNotice.SourceRefused(RoutineSourceRules.Refusal.NO_ID), c.notice)
+        assertTrue(sources().isEmpty())
+    }
+
     // ---- changing a starter ----------------------------------------------------------------------------------------
 
     private fun wifi(ssid: String, name: String = "Net") = WifiInfo().also { it.ssid = ssid; it.name = name }

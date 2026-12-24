@@ -54,7 +54,6 @@
     <string name="day_off">İzin günü</string>
     <string name="custom">Özel</string>
     <string name="heating_off">Kapalı Isıtma</string>
-    <string name="selector_value">Seçici değerler</string>
     <string name="debug_textview_title">Hata ayıklama bilgisi</string>
     <string name="msg_copiedToClipboard">Metin panoya kopyalandı</string>
     <string name="favorite">Favoriler</string>

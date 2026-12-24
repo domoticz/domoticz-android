@@ -54,7 +54,6 @@
     <string name="day_off">יום כבוי</string>
     <string name="custom">מותאם אישית</string>
     <string name="heating_off">חימום כבוי</string>
-    <string name="selector_value">ערכים לבחירה</string>
     <string name="debug_textview_title">מידע לאיתור תקלות</string>
     <string name="msg_copiedToClipboard">הטקסט הועתק ללוח</string>
     <string name="favorite">מועדף</string>

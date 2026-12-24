@@ -54,7 +54,6 @@
     <string name="day_off">休息日</string>
     <string name="custom">自定义</string>
     <string name="heating_off">关闭加热</string>
-    <string name="selector_value">选择器值</string>
     <string name="debug_textview_title">调试信息</string>
     <string name="msg_copiedToClipboard">文本已复制到剪贴板</string>
     <string name="favorite">收藏</string>
