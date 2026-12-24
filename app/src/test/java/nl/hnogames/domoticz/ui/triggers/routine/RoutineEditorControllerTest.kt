@@ -551,6 +551,126 @@ class RoutineEditorControllerTest {
         assertEquals(EditorClosed.GONE, again.closed)
     }
 
+    private fun thermometer(idx: Int, name: String = "Outside", humidity: Boolean = false) =
+        DeviceFixtures.sensor(data = "19.5 C", idx = idx) {
+            put("Name", name)
+            put("Temp", 19.5)
+            if (humidity) put("Humidity", 60)
+        }
+
+    private fun sensorEditor(humidity: Boolean = false): RoutineEditorController {
+        val c = filled()
+        env.answer = { DeviceRead.Found(thermometer(it, humidity = humidity), null) }
+        assertTrue(c.beginPick(null))
+        c.sensorPicked(9, "Outside")
+        return c
+    }
+
+    private fun RoutineEditorController.enter(step: CheckStep, text: String) {
+        assertEquals(step, prompt!!.step)
+        promptShown()
+        valueEntered(text)
+    }
+
+    private fun RoutineEditorController.sensor() = draft!!.checks.map { it.check }.single() as RoutineCheck.SensorRange
+
+    @Test fun aSensorCheckIsAddedWithACommaAndANegativeNumber() {
+        val c = sensorEditor()
+        assertEquals("°C", c.prompt!!.unit)
+        assertEquals(19.5, c.prompt!!.current!!, 0.0)
+        c.enter(CheckStep.MIN, "-2,5")
+        c.enter(CheckStep.MAX, "15")
+        assertTrue(c.draft!!.checks.isEmpty())
+        assertEquals("2", c.prompt!!.prefill)
+        c.enter(CheckStep.AGE, "2")
+        assertEquals(RoutineCheck.SensorRange(9, "Outside", "Temp", -2.5, 15.0, 7200), c.sensor())
+        assertEquals(19.5, c.view()!!.checks.single().current!!.value, 0.0)
+    }
+
+    @Test fun aMaximumBelowTheMinimumOrNoBoundIsAskedAgain() {
+        val c = sensorEditor()
+        c.enter(CheckStep.MIN, "abc")
+        assertEquals(CheckInputError.NUMBER, c.prompt!!.error)
+        c.enter(CheckStep.MIN, "15")
+        c.enter(CheckStep.MAX, "5")
+        assertEquals(CheckInputError.BOUNDS, c.prompt!!.error)
+        c.enter(CheckStep.MAX, "")
+        c.enter(CheckStep.AGE, "0")
+        assertEquals(CheckInputError.AGE, c.prompt!!.error)
+        c.enter(CheckStep.AGE, "0,5")
+        assertEquals(15.0, c.sensor().min!!, 0.0)
+        assertNull(c.sensor().max)
+        assertEquals(1800, c.sensor().maxAgeSeconds)
+
+        c.startRange(c.view()!!.checks.single().key)
+        c.enter(CheckStep.MIN, "")
+        c.enter(CheckStep.MAX, "")
+        assertEquals(CheckInputError.NO_BOUND, c.prompt!!.error)
+        assertEquals(CheckStep.MIN, c.prompt!!.step)
+        assertEquals(15.0, c.sensor().min!!, 0.0)
+    }
+
+    @Test fun aSensorWithSeveralValuesAsksWhichAndSurvivesTheProcess() {
+        val c = sensorEditor(humidity = true)
+        assertEquals(listOf("Temp", "Humidity"), c.fieldChoice)
+        val again = editor()
+        again.fieldPicked("Humidity")
+        assertEquals("%", again.prompt!!.unit)
+        again.enter(CheckStep.MIN, "40")
+        val third = editor()
+        third.valueEntered("70")
+        third.enter(CheckStep.AGE, "4")
+        assertEquals(RoutineCheck.SensorRange(9, "Outside", "Humidity", 40.0, 70.0, 14400), third.sensor())
+    }
+
+    @Test fun aSensorPickThatWasNotAnsweredIsReadAgainAfterRecreation() {
+        val c = filled()
+        env.answer = null
+        c.beginPick(null)
+        c.sensorPicked(9, "Outside")
+        c.clear()
+        env.answer = { DeviceRead.Found(thermometer(it), null) }
+        env.asked.last().second(DeviceRead.Offline)
+        val again = editor()
+        assertEquals(CheckStep.MIN, again.prompt!!.step)
+        assertEquals(1, again.draft!!.actions.size)
+    }
+
+    @Test fun aSensorWithoutANumberIsNotAdded() {
+        val c = filled()
+        c.beginPick(null)
+        c.sensorPicked(9, "Lamp")
+        assertEquals(EditorNotice.NoSensorValue, c.notice)
+        assertNull(c.prompt)
+    }
+
+    @Test fun anAnswerForARemovedSensorCheckChangesNothing() {
+        val c = sensorEditor()
+        c.enter(CheckStep.MIN, "1")
+        c.enter(CheckStep.MAX, "2")
+        c.enter(CheckStep.AGE, "2")
+        val key = c.view()!!.checks.single().key
+        c.startAge(key)
+        c.removeCheck(key)
+        c.valueEntered("5")
+        assertTrue(c.draft!!.checks.isEmpty())
+    }
+
+    @Test fun thereIsOneNightCheckWithOffsetsThatCanBeStored() {
+        val c = filled()
+        c.addNight()
+        c.addNight()
+        assertFalse(c.view()!!.canAddNight)
+        val key = c.view()!!.checks.single().key
+        c.startOffset(key, true)
+        c.enter(CheckStep.NIGHT_START, "721")
+        assertEquals(CheckInputError.OFFSET, c.prompt!!.error)
+        c.enter(CheckStep.NIGHT_START, "-30")
+        c.startOffset(key, false)
+        c.enter(CheckStep.NIGHT_END, "+15")
+        assertEquals(RoutineCheck.Night(-30, 15), c.draft!!.checks.single().check)
+    }
+
     @Test fun anUnknownRoutineIsClosed() {
         assertEquals(EditorClosed.GONE, editor("nothing").closed)
     }

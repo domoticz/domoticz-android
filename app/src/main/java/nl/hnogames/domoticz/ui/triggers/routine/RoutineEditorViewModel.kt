@@ -17,6 +17,7 @@ import nl.hnogames.domoticz.ui.triggers.TriggerRepository
 import nl.hnogames.domoticz.ui.triggers.TriggerRow
 import nl.hnogames.domoticz.ui.triggers.TriggerTexts
 import nl.hnogames.domoticz.utils.SharedPrefUtil
+import nl.hnogames.domoticz.triggers.routine.SensorValues
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -70,6 +71,11 @@ private class AndroidEditorEnv(private val app: Application) : RoutineEditorEnv 
             .orEmpty().ifEmpty { "C" }
         val prefs = SharedPrefUtil(app)
         return prefs.getTemperatureSetMin(sign).toDouble() to prefs.getTemperatureSetMax(sign).toDouble()
+    }
+
+    override fun sensorUnits(serverId: String?, serverName: String?): SensorValues.Units {
+        val config = runCatching { server(serverId, serverName)?.getConfigInfo(app) }.getOrNull()
+        return SensorValues.Units(config?.tempSign.orEmpty().ifEmpty { "C" }, config?.windSign.orEmpty())
     }
 
     override fun readDevice(

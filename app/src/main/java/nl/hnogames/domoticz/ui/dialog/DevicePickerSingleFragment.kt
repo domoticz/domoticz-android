@@ -42,7 +42,10 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val args = requireArguments()
         val requestKey = args.getString(ARG_REQUEST_KEY).orEmpty()
-        model.start(args.getString(ARG_SERVER_ID), args.getString(ARG_SERVER_NAME), args.getBoolean(ARG_VOICE))
+        model.start(
+            args.getString(ARG_SERVER_ID), args.getString(ARG_SERVER_NAME), args.getBoolean(ARG_VOICE),
+            args.getBoolean(ARG_SENSORS),
+        )
         query = savedInstanceState?.getString(STATE_QUERY) ?: query
 
         val builder = MaterialAlertDialogBuilder(requireContext())
@@ -189,6 +192,7 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
         private const val ARG_SERVER_ID = "server_id"
         private const val ARG_SERVER_NAME = "server_name"
         private const val ARG_VOICE = "voice"
+        private const val ARG_SENSORS = "sensors"
         private const val STATE_QUERY = "query"
 
         private fun DevicePickerResult.toBundle() = bundleOf(
@@ -206,13 +210,20 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
          * the picked device goes to the listener of [requestKey]. Returns false when it could not be shown now (the state is saved);
          * true when it is shown or one with this tag is open already. [voice]: the picker is for a voice trigger, so locks, security
          * devices and protected devices are not offered (see [DevicePickerPickable]) and a hint line says some were left out.
+         * [sensors]: the devices with a number to read are offered instead of the ones that can be switched.
          */
         @JvmStatic
-        fun show(fm: FragmentManager, tag: String, requestKey: String, serverId: String?, serverName: String?, voice: Boolean = false): Boolean {
+        fun show(
+            fm: FragmentManager, tag: String, requestKey: String, serverId: String?, serverName: String?, voice: Boolean = false,
+            sensors: Boolean = false,
+        ): Boolean {
             if (fm.findFragmentByTag(tag) != null) return true
             if (fm.isStateSaved) return false
             DevicePickerSingleFragment().apply {
-                arguments = bundleOf(ARG_REQUEST_KEY to requestKey, ARG_SERVER_ID to serverId, ARG_SERVER_NAME to serverName, ARG_VOICE to voice)
+                arguments = bundleOf(
+                    ARG_REQUEST_KEY to requestKey, ARG_SERVER_ID to serverId, ARG_SERVER_NAME to serverName, ARG_VOICE to voice,
+                    ARG_SENSORS to sensors,
+                )
             }.show(fm, tag)
             return true
         }

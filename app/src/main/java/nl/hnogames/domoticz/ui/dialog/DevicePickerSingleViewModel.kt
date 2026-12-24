@@ -24,11 +24,13 @@ class DevicePickerSingleViewModel(app: Application) : AndroidViewModel(app) {
     private var server: ServerInfo? = null
     private var fetching = false
     private var voice = false
+    private var sensors = false
 
     /** Resolves the server and starts the first load; only the first call does anything. */
-    fun start(serverId: String?, serverName: String?, voice: Boolean = false) {
+    fun start(serverId: String?, serverName: String?, voice: Boolean = false, sensors: Boolean = false) {
         if (_state.value != null) return
         this.voice = voice
+        this.sensors = sensors
         val util = ServerUtil(getApplication())
         val resolved = TriggerExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer)
         server = (resolved as? TriggerServer.Found)?.server
@@ -66,7 +68,9 @@ class DevicePickerSingleViewModel(app: Application) : AndroidViewModel(app) {
     private fun finish(devices: List<DevicesInfo>?, error: String?) {
         fetching = false
         val current = _state.value ?: return
-        val pick = devices?.let { DevicePickerPickable.pickable(it, voice) }
+        val pick = devices?.let {
+            if (sensors) DevicePickerPickable.sensors(it) else DevicePickerPickable.pickable(it, voice)
+        }
         _state.postValue(current.finished(pick?.devices, error, pick?.skipped ?: 0))
     }
 }

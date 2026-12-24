@@ -118,9 +118,9 @@ object RoutineEditReducer {
         return d.copy(serverId = edit.id, serverName = edit.name, removed = removed)
     }
 
-    /** At most one time window and one weekday check can be added; more that are stored stay. */
+    /** At most one time window, weekday and night check can be added; more that are stored stay. */
     private fun addCheck(d: RoutineDraft, check: RoutineCheck): RoutineDraft {
-        val single = check is RoutineCheck.TimeWindow || check is RoutineCheck.Weekdays
+        val single = check !is RoutineCheck.SensorRange
         if (single && d.checks.any { it.check.javaClass == check.javaClass }) return d
         val removed = d.removed
         return d.copy(

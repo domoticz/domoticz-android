@@ -199,7 +199,7 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
                 if (value == null || sensor == null) status
                 else getString(
                     R.string.routine_test_value, status, texts.amount(value, line.reading.unit),
-                    needs(sensor, texts, line.reading.unit),
+                    RoutineEditorStrings.range(c, sensor, texts, line.reading.unit),
                 )
         })
         show(root, R.id.test_actions_title, v.actions.isNotEmpty())
@@ -216,16 +216,6 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
         run.isEnabled = v.canRun
         run.setText(if (v.anyway) R.string.routine_test_run_anyway else R.string.routine_test_run)
         show(root, R.id.test_close_note, v.phase == TestPhase.RUNNING && !v.stopping)
-    }
-
-    private fun needs(check: RoutineCheck.SensorRange, texts: RoutineEditorTexts, unit: String?): String {
-        val min = check.min?.let { texts.amount(it, unit) }
-        val max = check.max?.let { texts.amount(it, unit) }
-        return when {
-            min != null && max != null -> getString(R.string.routine_range_between, min, max)
-            min != null -> getString(R.string.routine_range_min, min)
-            else -> getString(R.string.routine_range_max, max.orEmpty())
-        }
     }
 
     private fun show(root: View, id: Int, shown: Boolean) {

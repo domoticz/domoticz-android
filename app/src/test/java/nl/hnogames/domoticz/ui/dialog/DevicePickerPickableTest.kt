@@ -26,6 +26,13 @@ class DevicePickerPickableTest {
         assertEquals(3, p.skipped)
     }
 
+    @Test fun theSensorPickerOffersTheDevicesWithANumber() {
+        val thermometer = DeviceFixtures.sensor(data = "19.5 C", idx = 9) { put("Temp", 19.5) }
+        val p = DevicePickerPickable.sensors(all + thermometer)
+        assertEquals(listOf(9), p.devices.map { it.idx })
+        assertEquals(0, p.skipped)
+    }
+
     @Test fun skippedStaysZeroWhenNothingIsLeftOut() {
         assertEquals(0, DevicePickerPickable.pickable(listOf(lamp), voice = true).skipped)
     }

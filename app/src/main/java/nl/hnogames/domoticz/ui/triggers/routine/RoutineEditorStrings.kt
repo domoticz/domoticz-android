@@ -99,6 +99,45 @@ object RoutineEditorStrings {
         is RoutineCheck.SensorRange -> c.getString(R.string.routine_check_sensor, check.name)
     }
 
+    /** The bounds of a sensor check: "5 °C to 15 °C". */
+    fun range(c: Context, check: RoutineCheck.SensorRange, texts: RoutineEditorTexts, unit: String?): String {
+        val min = check.min?.let { texts.amount(it, unit) }
+        val max = check.max?.let { texts.amount(it, unit) }
+        return when {
+            min != null && max != null -> c.getString(R.string.routine_range_between, min, max)
+            min != null -> c.getString(R.string.routine_range_min, min)
+            else -> c.getString(R.string.routine_range_max, max.orEmpty())
+        }
+    }
+
+    fun field(c: Context, field: String): String = when (field) {
+        "Temp" -> c.getString(R.string.routine_field_temp)
+        "Humidity" -> c.getString(R.string.routine_field_humidity)
+        "Barometer" -> c.getString(R.string.routine_field_barometer)
+        "SetPoint" -> c.getString(R.string.routine_field_setpoint)
+        "Usage" -> c.getString(R.string.routine_field_usage)
+        "CounterToday" -> c.getString(R.string.routine_field_today)
+        "DewPoint" -> c.getString(R.string.routine_field_dewpoint)
+        "Chill" -> c.getString(R.string.routine_field_chill)
+        "Speed" -> c.getString(R.string.routine_field_speed)
+        "Direction" -> c.getString(R.string.routine_field_direction)
+        "UVI" -> c.getString(R.string.routine_field_uvi)
+        "Rain" -> c.getString(R.string.routine_field_rain)
+        "Visibility" -> c.getString(R.string.routine_field_visibility)
+        "Data" -> c.getString(R.string.routine_field_data)
+        else -> field
+    }
+
+    fun inputError(c: Context, e: CheckInputError): String = c.getString(
+        when (e) {
+            CheckInputError.NUMBER -> R.string.routine_input_number
+            CheckInputError.OFFSET -> R.string.routine_input_offset
+            CheckInputError.AGE -> R.string.routine_input_age
+            CheckInputError.NO_BOUND -> R.string.routine_input_no_bound
+            CheckInputError.BOUNDS -> R.string.routine_input_bounds
+        }
+    )
+
     fun weekOrder(locale: Locale): List<DayOfWeek> = WeekFields.of(locale).firstDayOfWeek.let { first ->
         (0L..6L).map { first.plus(it) }
     }

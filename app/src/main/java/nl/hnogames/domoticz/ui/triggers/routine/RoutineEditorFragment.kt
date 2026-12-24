@@ -110,6 +110,8 @@ class RoutineEditorFragment : Fragment() {
         DevicePickerSingleFragment.listen(fm, viewLifecycleOwner, DEVICE_KEY) {
             editor.picked(it.idx, it.name, it.isSceneOrGroup)
         }
+        DevicePickerSingleFragment.listen(fm, viewLifecycleOwner, SENSOR_KEY) { editor.sensorPicked(it.idx, it.name) }
+        TextInputDialogFragment.listen(fm, viewLifecycleOwner, VALUE_KEY) { editor.valueEntered(it) }
         ChoiceDialogFragment.listen(fm, viewLifecycleOwner) { tag, indices -> chosen(tag, indices) }
         fm.setFragmentResultListener(RoutineValueSheet.REQUEST_KEY, viewLifecycleOwner) { _, b ->
             val command = RoutineCommand.values().firstOrNull { it.name == b.getString(RoutineValueSheet.RESULT_COMMAND) }
@@ -147,6 +149,10 @@ class RoutineEditorFragment : Fragment() {
             CHOOSE_COMMAND -> {
                 val name = listed.getOrNull(first ?: return)
                 RoutineCommand.values().firstOrNull { it.name == name }?.let { editor.commandPicked(key ?: return, it) }
+            }
+            CHOOSE_FIELD -> {
+                // tag: what, an unused key, the fields
+                listed.getOrNull(first ?: return)?.let { editor.fieldPicked(it) }
             }
             CHOOSE_LEVEL -> {
                 val level = listed.getOrNull(first ?: return)?.toIntOrNull() ?: return
@@ -202,6 +208,49 @@ class RoutineEditorFragment : Fragment() {
         val d = editor.draft ?: return
         if (!editor.beginPick(key)) return
         DevicePickerSingleFragment.show(childFragmentManager, DEVICE_TAG, DEVICE_KEY, d.serverId, d.serverName, true)
+    }
+
+    private fun pickSensor() {
+        val d = editor.draft ?: return
+        if (!editor.beginPick(null)) return
+        DevicePickerSingleFragment.show(
+            childFragmentManager, DEVICE_TAG, SENSOR_KEY, d.serverId, d.serverName, sensors = true,
+        )
+    }
+
+    private fun chooseField(fields: List<String>) {
+        ChoiceDialogFragment.show(
+            childFragmentManager, "$CHOOSE_FIELD||${fields.joinToString(",")}", getString(R.string.routine_field_title),
+            fields.map { RoutineEditorStrings.field(requireContext(), it) }, intArrayOf(), false,
+        )
+    }
+
+    private fun askValue(prompt: CheckPrompt) {
+        val c = requireContext()
+        val unit = prompt.unit.ifEmpty { null }
+        val title = when (prompt.step) {
+            CheckStep.MIN -> getString(R.string.routine_input_min_title, prompt.name)
+            CheckStep.MAX -> getString(R.string.routine_input_max_title, prompt.name)
+            CheckStep.AGE -> getString(R.string.routine_input_age_title)
+            CheckStep.NIGHT_START -> getString(R.string.routine_night_start)
+            CheckStep.NIGHT_END -> getString(R.string.routine_night_end)
+            CheckStep.FIELD -> return
+        }
+        val help = when (prompt.step) {
+            CheckStep.MIN, CheckStep.MAX -> listOfNotNull(
+                getString(R.string.routine_input_bound_help),
+                prompt.current?.let {
+                    getString(R.string.routine_sensor_now, RoutineEditorStrings.texts(c, locale).amount(it, unit))
+                },
+            ).joinToString(" ")
+            CheckStep.AGE -> getString(R.string.routine_input_age_help)
+            else -> getString(R.string.routine_input_offset_help)
+        }
+        val message = listOfNotNull(prompt.error?.let { RoutineEditorStrings.inputError(c, it) }, help).joinToString("\n\n")
+        // a tag of its own: the dialog of the question before may not be gone yet
+        TextInputDialogFragment.show(
+            childFragmentManager, "$VALUE_TAG|${prompt.seq}", VALUE_KEY, title, message, unit, prompt.prefill,
+        )
     }
 
     private fun chooseServer() {
@@ -335,6 +384,14 @@ class RoutineEditorFragment : Fragment() {
         }
         showStep()
         notice()
+        editor.fieldChoice?.takeIf { !childFragmentManager.isStateSaved }?.let {
+            editor.fieldChoiceShown()
+            chooseField(it)
+        }
+        editor.prompt?.takeIf { !childFragmentManager.isStateSaved }?.let {
+            editor.promptShown()
+            askValue(it)
+        }
         editor.open?.takeIf { !childFragmentManager.isStateSaved }?.let {
             editor.openShown()
             val command = it.command
@@ -447,17 +504,60 @@ class RoutineEditorFragment : Fragment() {
                     onClick = { chooseDays(item.key, check.days) },
                     menu = listOf(EditorMenu(getString(R.string.routine_change_days)) { chooseDays(item.key, check.days) }, remove),
                 )
-                is RoutineCheck.Night, is RoutineCheck.SensorRange ->
-                    EditorRow(item.key, title, error = issues(item.issues), menu = listOf(remove))
+                is RoutineCheck.Night -> EditorRow(
+                    item.key, title,
+                    getString(R.string.routine_night_detail, check.sunsetOffsetMin, check.sunriseOffsetMin),
+                    error = issues(item.issues),
+                    menu = listOf(
+                        EditorMenu(getString(R.string.routine_night_start)) { editor.startOffset(item.key, true) },
+                        EditorMenu(getString(R.string.routine_night_end)) { editor.startOffset(item.key, false) },
+                        remove,
+                    ),
+                )
+                is RoutineCheck.SensorRange -> {
+                    val unit = item.current?.unit
+                    val detail = listOfNotNull(
+                        RoutineEditorStrings.field(c, check.field),
+                        RoutineEditorStrings.range(c, check, texts, unit),
+                        getString(R.string.routine_sensor_age, texts.amount(check.maxAgeSeconds / 3600.0, null)),
+                        item.current?.let { getString(R.string.routine_sensor_now, texts.amount(it.value, it.unit)) },
+                    ).joinToString(" · ")
+                    EditorRow(
+                        item.key, title, detail,
+                        note = item.note?.let(::noteText),
+                        error = issues(item.issues),
+                        menu = listOf(
+                            EditorMenu(getString(R.string.routine_sensor_change_range)) { editor.startRange(item.key) },
+                            EditorMenu(getString(R.string.routine_sensor_change_age)) { editor.startAge(item.key) },
+                            remove,
+                        ),
+                    )
+                }
             }
         }
         val buttons = ArrayList<EditorButton>()
         if (view.canAddWindow) buttons.add(EditorButton(getString(R.string.routine_add_time)) { editor.addWindow() })
         if (view.canAddWeekdays) buttons.add(EditorButton(getString(R.string.routine_add_days)) { editor.addWeekdays() })
+        if (view.canAddNight) buttons.add(EditorButton(getString(R.string.routine_add_night)) { editor.addNight() })
+        if (view.canAddSensor) buttons.add(EditorButton(getString(R.string.routine_add_sensor)) { pickSensor() })
+        val hint = when {
+            rows.isEmpty() -> getString(R.string.routine_only_if_hint)
+            rows.size > 1 -> getString(R.string.routine_all_must_match)
+            else -> null
+        }
         return EditorCard(
-            3, getString(R.string.routine_card_only_if), if (rows.isEmpty()) getString(R.string.routine_only_if_hint) else null,
+            3, getString(R.string.routine_card_only_if), hint,
             rows = rows, buttons = buttons,
         )
+    }
+
+    private fun noteText(note: ActionNote): String = when (note) {
+        ActionNote.Checking -> getString(R.string.routine_reading_device)
+        ActionNote.NotChecked -> getString(R.string.routine_note_not_checked)
+        ActionNote.Missing -> getString(R.string.routine_note_device_missing)
+        ActionNote.ServerMissing -> getString(R.string.routine_server_missing)
+        is ActionNote.Renamed -> getString(R.string.routine_note_device_renamed, note.now)
+        is ActionNote.Refused -> RoutineEditorStrings.refusal(requireContext(), note.reason)
     }
 
     /** The heading, one card per action so that it can be dragged, and the button. */
@@ -476,15 +576,7 @@ class RoutineEditorFragment : Fragment() {
             }
             val row = EditorRow(
                 item.key, texts.action(item.action),
-                note = when (val n = item.note.takeUnless { RoutineIssue.Problem.REFUSED_TARGET in item.issues }) {
-                    null -> null
-                    ActionNote.Checking -> getString(R.string.routine_reading_device)
-                    ActionNote.NotChecked -> getString(R.string.routine_note_not_checked)
-                    ActionNote.Missing -> getString(R.string.routine_note_device_missing)
-                    ActionNote.ServerMissing -> getString(R.string.routine_server_missing)
-                    is ActionNote.Renamed -> getString(R.string.routine_note_device_renamed, n.now)
-                    is ActionNote.Refused -> RoutineEditorStrings.refusal(c, n.reason)
-                },
+                note = item.note.takeUnless { RoutineIssue.Problem.REFUSED_TARGET in item.issues }?.let(::noteText),
                 error = actionError(item),
                 onClick = if (item.readOnly) null else ({ chooseCommand(item.key) }),
                 menu = menu,
@@ -534,6 +626,7 @@ class RoutineEditorFragment : Fragment() {
             EditorNotice.NotSaved -> getString(R.string.routine_not_saved)
             EditorNotice.Removed -> getString(R.string.routine_removed)
             EditorNotice.CheckFirst -> getString(R.string.routine_check_first)
+            EditorNotice.NoSensorValue -> getString(R.string.routine_no_sensor_value)
         }
         val bar = Snackbar.make(view, text, Snackbar.LENGTH_LONG)
         if (notice == EditorNotice.Removed) bar.setAction(R.string.undo) { editor.undo() }
@@ -549,6 +642,10 @@ class RoutineEditorFragment : Fragment() {
         private const val DEVICE_KEY = "routine_device"
         private const val DEVICE_TAG = "routine_device_picker"
         private const val TIME_TAG = "routine_time"
+        private const val SENSOR_KEY = "routine_sensor"
+        private const val VALUE_KEY = "routine_check_value"
+        private const val VALUE_TAG = "routine_check_value_dialog"
+        private const val CHOOSE_FIELD = "field"
         private const val CHOOSE_SERVER = "server"
         private const val CHOOSE_EVENTS = "events"
         private const val CHOOSE_DAYS = "days"

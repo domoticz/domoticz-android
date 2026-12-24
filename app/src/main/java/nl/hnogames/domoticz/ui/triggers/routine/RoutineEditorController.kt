@@ -8,6 +8,7 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineChecks
 import nl.hnogames.domoticz.triggers.routine.RoutineColor
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.ui.device.color.ColorLightMode
@@ -18,6 +19,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
 import nl.hnogames.domoticz.triggers.routine.RoutineSave
 import nl.hnogames.domoticz.triggers.routine.RoutineSource
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.triggers.routine.SensorValues
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.detail.SetpointMath
@@ -26,6 +28,8 @@ import nl.hnogames.domoticz.ui.triggers.TriggerKindUi
 import nl.hnogames.domoticz.ui.triggers.TriggerRow
 import nl.hnogames.domoticz.ui.triggers.TriggerServerState
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import org.json.JSONObject
+import java.util.Locale
 
 /** A configured server, as the editor shows it. */
 data class EditorServer(val id: String?, val name: String?)
@@ -54,6 +58,9 @@ interface RoutineEditorEnv {
 
     /** The temperature set preferences of the unit of a server, as minimum and maximum. */
     fun setpointBounds(serverId: String?, serverName: String?): Pair<Double, Double>
+
+    /** The signs of the units of a server. */
+    fun sensorUnits(serverId: String?, serverName: String?): SensorValues.Units = SensorValues.Units()
 
     /** [done] is called once, on the main thread. */
     fun readDevice(serverId: String?, serverName: String?, idx: Int, isSceneOrGroup: Boolean, done: (DeviceRead) -> Unit)
@@ -88,6 +95,9 @@ sealed class EditorNotice {
     object NotSaved : EditorNotice()
     object Removed : EditorNotice()
     object CheckFirst : EditorNotice()
+
+    /** The picked device has no number a condition could be made on. */
+    object NoSensorValue : EditorNotice()
 }
 
 /** A choice to open right away: after a device was added, or the value of a chosen [command]. */
@@ -115,7 +125,11 @@ data class SourceItem(
     val note: SourceNote?, val issues: List<RoutineIssue.Problem>, val blocked: Boolean = false,
 )
 
-data class CheckItem(val key: Int, val check: RoutineCheck, val issues: List<RoutineIssue.Problem>)
+/** [current] and [note] are about the device of a sensor check. */
+data class CheckItem(
+    val key: Int, val check: RoutineCheck, val issues: List<RoutineIssue.Problem>,
+    val current: SensorValues.Value? = null, val note: ActionNote? = null,
+)
 
 /** What the menu of an action can offer. */
 enum class ActionOp { COMMAND, REPLACE, UP, DOWN, REMOVE }
@@ -159,6 +173,8 @@ data class EditorView(
     val actionIssues: List<RoutineIssue.Problem>,
     val canAddWindow: Boolean,
     val canAddWeekdays: Boolean,
+    val canAddNight: Boolean,
+    val canAddSensor: Boolean,
     val canAddAction: Boolean,
     val reading: Boolean,
 )
@@ -176,7 +192,7 @@ class RoutineEditorController(
     private val changed: () -> Unit,
 ) {
     private data class Ref(val serverId: String?, val serverName: String?, val idx: Int, val scene: Boolean)
-    private data class Pick(val key: Int?, val idx: Int, val name: String, val scene: Boolean)
+    private data class Pick(val key: Int?, val idx: Int, val name: String, val scene: Boolean, val sensor: Boolean = false)
 
     /** A read device; no entry: never asked; null value: asked, no answer yet. */
     private val reads = HashMap<Ref, DeviceRead?>()
@@ -198,6 +214,14 @@ class RoutineEditorController(
     var notice: EditorNotice? = null
         private set
     var open: OpenCommand? = null
+        private set
+
+    /** A number of a condition to ask for, once. */
+    var prompt: CheckPrompt? = null
+        private set
+
+    /** The fields to choose from for a picked sensor, once. */
+    var fieldChoice: List<String>? = null
         private set
 
     /** A save failed on a row: the screen goes to the first wrong one, once. */
@@ -234,7 +258,7 @@ class RoutineEditorController(
         }
         refresh()
         state[PICK]?.split('|', limit = 4)?.takeIf { it.size == 4 }?.let {
-            read(Pick(it[0].toIntOrNull(), it[1].toIntOrNull() ?: return@let, it[3], it[2] == "1"))
+            read(Pick(it[0].toIntOrNull(), it[1].toIntOrNull() ?: return@let, it[3], it[2] == "1", it[2] == SENSOR_PICK))
         }
     }
 
@@ -279,6 +303,14 @@ class RoutineEditorController(
 
     fun openShown() {
         open = null
+    }
+
+    fun promptShown() {
+        prompt = null
+    }
+
+    fun fieldChoiceShown() {
+        fieldChoice = null
     }
 
     fun errorShown() {
@@ -368,9 +400,14 @@ class RoutineEditorController(
         }
     }
 
+    private fun ref(d: RoutineDraft, check: RoutineCheck.SensorRange) = Ref(d.serverId, d.serverName, check.idx, false)
+
     private fun readAll() {
         val d = draft ?: return
         d.actions.forEach { request(ref(d, it)) }
+        d.checks.forEach { row -> (row.check as? RoutineCheck.SensorRange)?.let { request(ref(d, it)) } }
+        // the device of a condition that is still being made, for its unit and value
+        entry()?.takeIf { it.idx != 0 }?.let { request(Ref(it.serverId, it.serverName, it.idx, false)) }
         val owned = owned(d)
         d.sources.filter { it.routineSource !in owned }.forEach { s ->
             row(s.kind, s.source)?.takeIf { it.draft.hasDevice }?.let { request(ref(it)) }
@@ -505,6 +542,174 @@ class RoutineEditorController(
         edit(RoutineEdit.ReplaceCheck(key, check.copy(days = days)))
     }
 
+    // ---- night and sensor conditions -----------------------------------------------------------------------------
+
+    fun addNight() = edit(RoutineEdit.AddCheck(RoutineCheck.Night()))
+
+    private fun check(key: Int): RoutineCheck? = draft?.checks?.firstOrNull { it.key == key }?.check
+
+    fun startOffset(key: Int, start: Boolean) {
+        val d = draft ?: return
+        if (check(key) !is RoutineCheck.Night) return
+        ask(CheckEntry(if (start) CheckStep.NIGHT_START else CheckStep.NIGHT_END, key, d.serverId, d.serverName))
+    }
+
+    fun startRange(key: Int) = change(key, CheckStep.MIN)
+
+    fun startAge(key: Int) = change(key, CheckStep.AGE)
+
+    private fun change(key: Int, step: CheckStep) {
+        val d = draft ?: return
+        val c = check(key) as? RoutineCheck.SensorRange ?: return
+        val current = current(d, c)
+        ask(
+            CheckEntry(
+                step, key, d.serverId, d.serverName, c.idx, c.name, c.field, c.min, c.max,
+                current?.unit.orEmpty(), current?.value,
+            )
+        )
+    }
+
+    private fun current(d: RoutineDraft, c: RoutineCheck.SensorRange): SensorValues.Value? {
+        val found = reads[ref(d, c)] as? DeviceRead.Found ?: return null
+        return value(d, found.device, c.field)
+    }
+
+    private fun row(device: DevicesInfo): JSONObject? = runCatching { JSONObject(device.jsonObject) }.getOrNull()
+
+    private fun value(d: RoutineDraft, device: DevicesInfo, field: String): SensorValues.Value? =
+        row(device)?.let { SensorValues.value(it, field, env.sensorUnits(d.serverId, d.serverName)) }
+
+    /** The sensor picker answered. The device is read again for the values it has. */
+    fun sensorPicked(idx: Int, name: String) {
+        if (pick != null) return
+        read(Pick(null, idx, name, scene = false, sensor = true))
+        changed()
+    }
+
+    private fun sensorRead(p: Pick, d: RoutineDraft, found: DeviceRead.Found) {
+        reads[Ref(d.serverId, d.serverName, p.idx, false)] = found
+        val fields = row(found.device)?.let { SensorValues.fields(it, env.sensorUnits(d.serverId, d.serverName)) }
+        if (fields.isNullOrEmpty()) return tell(EditorNotice.NoSensorValue)
+        val name = found.device.name?.takeIf { it.isNotBlank() } ?: p.name
+        val entry = CheckEntry(CheckStep.FIELD, null, d.serverId, d.serverName, p.idx, name)
+        if (fields.size == 1) chosen(entry, fields.single())
+        else {
+            keep(entry)
+            fieldChoice = fields
+            changed()
+        }
+    }
+
+    fun fieldPicked(field: String) {
+        val entry = entry()?.takeIf { it.step == CheckStep.FIELD } ?: return
+        if (field in SensorValues.FIELDS) chosen(entry, field)
+    }
+
+    private fun chosen(entry: CheckEntry, field: String) {
+        val d = draft ?: return
+        val found = reads[Ref(entry.serverId, entry.serverName, entry.idx, false)] as? DeviceRead.Found
+        val current = found?.let { value(d, it.device, field) }
+        ask(entry.copy(step = CheckStep.MIN, field = field, unit = current?.unit.orEmpty(), current = current?.value))
+    }
+
+    private fun ask(entry: CheckEntry, error: CheckInputError? = null, typed: String? = null) {
+        keep(entry)
+        val night = entry.key?.let(::check) as? RoutineCheck.Night
+        val age = (entry.key?.let(::check) as? RoutineCheck.SensorRange)?.maxAgeSeconds
+            ?: RoutineCheck.SensorRange.DEFAULT_MAX_AGE_SECONDS
+        val prefill = typed ?: when (entry.step) {
+            CheckStep.FIELD -> ""
+            CheckStep.MIN -> RoutineCheckInput.plain(entry.min)
+            CheckStep.MAX -> RoutineCheckInput.plain(entry.max)
+            CheckStep.AGE -> RoutineCheckInput.plain(age / 3600.0)
+            CheckStep.NIGHT_START -> night?.sunsetOffsetMin?.toString().orEmpty()
+            CheckStep.NIGHT_END -> night?.sunriseOffsetMin?.toString().orEmpty()
+        }
+        val seq = (state[SEQ]?.toIntOrNull() ?: 0) + 1
+        state[SEQ] = seq.toString()
+        prompt = CheckPrompt(entry.step, seq, entry.name, prefill, entry.unit, entry.current, error)
+        changed()
+    }
+
+    /** The answer to [prompt]. */
+    fun valueEntered(text: String) {
+        val entry = entry() ?: return
+        val d = draft ?: return
+        state[ENTRY] = null
+        // the server or the row it was asked for may be another by now
+        if (d.serverId != entry.serverId || d.serverName != entry.serverName) return
+        val old = entry.key?.let(::check)
+        val night = entry.step == CheckStep.NIGHT_START || entry.step == CheckStep.NIGHT_END
+        if (entry.key != null && (if (night) old !is RoutineCheck.Night
+            else (old as? RoutineCheck.SensorRange)?.let { it.idx == entry.idx && it.field == entry.field } != true)
+        ) return
+        when (entry.step) {
+            CheckStep.FIELD -> Unit
+            CheckStep.NIGHT_START, CheckStep.NIGHT_END -> {
+                val minutes = RoutineCheckInput.offset(text) ?: return ask(entry, CheckInputError.OFFSET, text)
+                val check = old as RoutineCheck.Night
+                edit(
+                    RoutineEdit.ReplaceCheck(
+                        entry.key!!,
+                        if (entry.step == CheckStep.NIGHT_START) check.copy(sunsetOffsetMin = minutes)
+                        else check.copy(sunriseOffsetMin = minutes),
+                    )
+                )
+            }
+            CheckStep.MIN -> {
+                val bound = RoutineCheckInput.bound(text) ?: return ask(entry, CheckInputError.NUMBER, text)
+                ask(entry.copy(step = CheckStep.MAX, min = bound.value))
+            }
+            CheckStep.MAX -> {
+                val max = (RoutineCheckInput.bound(text) ?: return ask(entry, CheckInputError.NUMBER, text)).value
+                val min = entry.min
+                when {
+                    min == null && max == null -> ask(entry.copy(step = CheckStep.MIN), CheckInputError.NO_BOUND)
+                    min != null && max != null && min > max -> ask(entry, CheckInputError.BOUNDS, text)
+                    entry.key == null -> ask(entry.copy(step = CheckStep.AGE, max = max))
+                    else -> edit(
+                        RoutineEdit.ReplaceCheck(entry.key, (old as RoutineCheck.SensorRange).copy(min = min, max = max))
+                    )
+                }
+            }
+            CheckStep.AGE -> {
+                val age = RoutineCheckInput.age(text) ?: return ask(entry, CheckInputError.AGE, text)
+                edit(
+                    if (entry.key == null) RoutineEdit.AddCheck(
+                        RoutineCheck.SensorRange(entry.idx, entry.name, entry.field, entry.min, entry.max, age)
+                    ) else RoutineEdit.ReplaceCheck(entry.key, (old as RoutineCheck.SensorRange).copy(maxAgeSeconds = age))
+                )
+            }
+        }
+    }
+
+    private fun keep(e: CheckEntry) {
+        state[ENTRY] = JsonObject().apply {
+            addProperty("step", e.step.name)
+            addProperty("key", e.key)
+            addProperty("serverId", e.serverId)
+            addProperty("serverName", e.serverName)
+            addProperty("idx", e.idx)
+            addProperty("name", e.name)
+            addProperty("field", e.field)
+            addProperty("min", e.min)
+            addProperty("max", e.max)
+            addProperty("unit", e.unit)
+            addProperty("current", e.current)
+        }.toString()
+    }
+
+    private fun entry(): CheckEntry? = state[ENTRY]?.let { text ->
+        val o = JsonParser.parseString(text).asJsonObject
+        fun value(name: String) = o.get(name)?.takeUnless { it.isJsonNull }
+        CheckEntry(
+            CheckStep.valueOf(o.get("step").asString), value("key")?.asInt, value("serverId")?.asString,
+            value("serverName")?.asString, o.get("idx").asInt, o.get("name").asString, o.get("field").asString,
+            value("min")?.asDouble, value("max")?.asDouble, o.get("unit").asString, value("current")?.asDouble,
+        )
+    }
+
     fun move(key: Int, by: Int) = edit(RoutineEdit.MoveAction(key, by))
 
     /** Whether the device picker may open, to add an action or, with [key], to replace a target. */
@@ -529,7 +734,8 @@ class RoutineEditorController(
     private fun read(p: Pick) {
         val d = draft ?: return
         pick = p
-        state[PICK] = "${p.key ?: ""}|${p.idx}|${if (p.scene) 1 else 0}|${p.name}"
+        val kind = if (p.sensor) SENSOR_PICK else if (p.scene) "1" else "0"
+        state[PICK] = "${p.key ?: ""}|${p.idx}|$kind|${p.name}"
         env.readDevice(d.serverId, d.serverName, p.idx, p.scene) { answer -> answered(p, d.serverId, d.serverName, answer) }
     }
 
@@ -547,6 +753,7 @@ class RoutineEditorController(
                     else -> EditorNotice.Unreadable
                 }
             )
+        if (p.sensor) return sensorRead(p, d, found)
         val result = RoutineActionRules.commands(found.device, found.members, env.mapper)
         if (result !is RoutineActionRules.Result.Offered) {
             return tell(EditorNotice.Refused((result as RoutineActionRules.Result.Refused).reason))
@@ -695,6 +902,22 @@ class RoutineEditorController(
         }
     }
 
+    private fun checkItem(d: RoutineDraft, row: CheckRow, issues: List<RoutineIssue.Problem>): CheckItem {
+        val c = row.check as? RoutineCheck.SensorRange ?: return CheckItem(row.key, row.check, issues)
+        val note = when (val read = reads[ref(d, c)]) {
+            null -> ActionNote.Checking
+            DeviceRead.Missing -> ActionNote.Missing
+            DeviceRead.NoServer -> ActionNote.ServerMissing
+            DeviceRead.Offline -> ActionNote.NotChecked
+            // the run reads nothing for a device that was renamed
+            is DeviceRead.Found -> read.device.name
+                ?.takeUnless { RoutineChecks.sameName(it, c.name, Locale.getDefault()) }
+                ?.let { ActionNote.Renamed(it) }
+        }
+        val current = if (note == null) current(d, c) else null
+        return CheckItem(row.key, c, issues, current, note)
+    }
+
     /** A missing server blocks only a save that is new or moves to it. */
     private fun serverBlocks(d: RoutineDraft): Boolean {
         if (env.hasServer(d.serverId, d.serverName)) return false
@@ -740,12 +963,14 @@ class RoutineEditorController(
                     showIssues && s.routineSource !in owned && note != null && note != SourceNote.Checking,
                 )
             },
-            d.checks.map { CheckItem(it.key, it.check, of(it.key)) },
+            d.checks.map { checkItem(d, it, of(it.key)) },
             actions,
             free.filter { it == RoutineIssue.Problem.NO_SOURCE },
             free.filter { it == RoutineIssue.Problem.NO_ACTION || it == RoutineIssue.Problem.TOO_MANY_ACTIONS },
             d.checks.none { it.check is RoutineCheck.TimeWindow },
             d.checks.none { it.check is RoutineCheck.Weekdays },
+            d.checks.none { it.check is RoutineCheck.Night },
+            !missing && pick == null,
             !missing && pick == null && d.actions.size < nl.hnogames.domoticz.triggers.routine.Routine.MAX_ACTIONS,
             pick != null,
         )
@@ -835,7 +1060,9 @@ class RoutineEditorController(
         // the dropped edit must not come back, also not when there is nothing to load and the process dies
         draft = null
         pick = null
-        listOf(DRAFT, PICK, PENDING, CHOICE, CURRENT).forEach { state[it] = null }
+        listOf(DRAFT, PICK, PENDING, CHOICE, CURRENT, ENTRY).forEach { state[it] = null }
+        prompt = null
+        fieldChoice = null
         load(id)
         refresh()
     }
@@ -881,6 +1108,9 @@ class RoutineEditorController(
         const val DEFAULT_LEVEL = 50.0
         const val CHOICE = "choice"
         const val OFFERED = "servers"
+        const val ENTRY = "check_entry"
+        const val SEQ = "check_seq"
+        const val SENSOR_PICK = "s"
         val GUARDS = setOf(RoutineRefusal.LOCK, RoutineRefusal.PROTECTED, RoutineRefusal.MEMBER_GUARDED)
     }
 }
