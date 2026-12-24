@@ -48,6 +48,8 @@ data class RunRequest(
     val mode: RunMode = RunMode.EVENT,
     /** The "on" or "off" said with a voice phrase, [SpeechAction.TOGGLE] for neither. */
     val spoken: SpeechAction = SpeechAction.TOGGLE,
+    /** The firing point has already notified of this event, so a success is not told again. */
+    val announced: Boolean = false,
 )
 
 /** What came of the lookup and send of one action. */
@@ -102,6 +104,8 @@ class RoutineExecution(
     private val locale: Locale,
     private val trace: (String) -> Unit = {},
     private val progress: (RunUpdate) -> Unit = {},
+    /** Asked once after a Wi-Fi run that may have changed a device, as after a Wi-Fi trigger. */
+    private val reloadWidgets: () -> Unit = {},
 ) {
     private var runner: SequentialRunner<IndexedValue<RoutineAction>>? = null
     private var stopped = false
@@ -248,10 +252,14 @@ class RoutineExecution(
                 }
                 log.record(request.routineId, record(request, RunState.DONE, all))
                 progress(RunUpdate.Finished(all))
+                if (request.kind == TriggerKind.WIFI && all.any { it.status in MAY_HAVE_CHANGED }) reloadWidgets()
                 val failed = all.count { it.status != ActionStatus.SENT && it.status != ActionStatus.ALREADY }
                 // an event that sent nothing at all, such as leaving on a scene, is no success to report
                 if (failed != 0 || report.end != RunEnd.COMPLETED) notify(RoutineNotice.Failed(routine, failed))
-                else if (all.any { it.status == ActionStatus.SENT }) notify(RoutineNotice.Succeeded(routine, request.kind))
+                // without actions the routine is there to notify
+                else if (!request.announced && (routine.actions.isEmpty() || all.any { it.status == ActionStatus.SENT })) {
+                    notify(RoutineNotice.Succeeded(routine, request.kind))
+                }
                 done()
             }
         })
@@ -308,6 +316,7 @@ class RoutineExecution(
         const val PRESENCE_DEBOUNCE_MS = 60_000L
         const val RETRY_WAIT_MS = 1_000L
         private const val MIN_RETRY_MS = 1_500L
+        private val MAY_HAVE_CHANGED = setOf(ActionStatus.SENT, ActionStatus.REFUSED, ActionStatus.NO_ANSWER)
         private const val ANSWER_MARGIN_MS = 200L
     }
 }

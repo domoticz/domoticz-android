@@ -44,6 +44,8 @@ class RoutineExecutionTest {
     private var factsAnswer: ((CheckFacts) -> Unit) -> Unit = { it(CheckFacts()) }
     private val updates = mutableListOf<RunUpdate>()
 
+    private var reloads = 0
+
     private var execution = newExecution()
 
     /** An execution that was stopped stays stopped, like the one a worker makes for its single run. */
@@ -70,6 +72,7 @@ class RoutineExecutionTest {
         zone = ZoneOffset.UTC,
         locale = Locale.US,
         progress = { updates += it },
+        reloadWidgets = { reloads++ },
     )
 
     private fun action(idx: Int, scene: Boolean = false) = RoutineAction(idx, "Lamp", scene, RoutineCommand.ON)
@@ -453,5 +456,49 @@ class RoutineExecutionTest {
         run()
         assertEquals(emptyList<Pair<String?, FactsNeeded>>(), reads)
         assertEquals(listOf(5), sent)
+    }
+
+    private fun start(kind: TriggerKind, announced: Boolean = false, mode: RunMode = RunMode.EVENT) {
+        execution.start(RunRequest("r1", kind, TriggerEvent.CONNECT, time, "w${works++}", mode, announced = announced)) {
+            finished++
+        }
+        time += RoutineExecution.PRESENCE_DEBOUNCE_MS
+    }
+
+    @Test
+    fun aRoutineWithoutActions_givesOneNotice() {
+        add(*emptyArray<RoutineAction>())
+        start(TriggerKind.WIFI)
+        assertEquals(listOf(RoutineNotice.Succeeded(routines.getValue("r1"), TriggerKind.WIFI)), notices)
+        assertEquals(1, finished)
+        assertEquals(0, reloads)
+        // the firing point has told it already
+        notices.clear()
+        start(TriggerKind.WIFI, announced = true)
+        assertEquals(emptyList<RoutineNotice>(), notices)
+    }
+
+    @Test
+    fun anAnnouncedEvent_tellsNoSecondSuccess_butStillAFailure() {
+        add()
+        start(TriggerKind.WIFI, announced = true)
+        assertEquals(emptyList<RoutineNotice>(), notices)
+        answer = { ActionAnswer(TriggerOutcome.FAILED) }
+        start(TriggerKind.WIFI, announced = true)
+        assertEquals(listOf(RoutineNotice.Failed(routines.getValue("r1"), 1)), notices)
+    }
+
+    @Test
+    fun widgetsAreReloaded_onceAfterAWifiRunThatMayHaveChangedSomething() {
+        add(action(5), action(6))
+        start(TriggerKind.WIFI)
+        assertEquals(1, reloads)
+        start(TriggerKind.BLUETOOTH)
+        start(TriggerKind.WIFI, mode = RunMode.TEST)
+        answer = { ActionAnswer(TriggerOutcome.NOTHING_TO_SEND) }
+        start(TriggerKind.WIFI)
+        answer = { ActionAnswer(TriggerOutcome.SERVER_MISSING) }
+        start(TriggerKind.WIFI)
+        assertEquals(1, reloads)
     }
 }

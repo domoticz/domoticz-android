@@ -27,10 +27,7 @@ data class Routine(
     /** Runs on whichever server is active; [serverId] and [serverName] are then null. */
     val activeServer: Boolean = false,
 ) {
-    /**
-     * True when a field of schema 2 is used, which the runner does not support yet: such a routine is stored as
-     * schema 2 and read as needing a newer version, so it never runs.
-     */
+    /** True when a field of schema 2 is used: such a routine is stored as schema 2, and the editor cannot change it yet. */
     val usesSchema2: Boolean
         get() = note != null || activeServer || actions.isEmpty() ||
             actions.any { it.exact || it.allowGuarded || it.id != null } ||

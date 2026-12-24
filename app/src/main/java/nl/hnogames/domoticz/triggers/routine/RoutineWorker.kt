@@ -70,7 +70,10 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
         }
         // work queued before the word was carried has none
         val spoken = SpeechAction.values().firstOrNull { it.name == inputData.getString(SPOKEN) } ?: SpeechAction.TOGGLE
-        return RunRequest(routine, kind, event, time, id.toString(), spoken = spoken)
+        return RunRequest(
+            routine, kind, event, time, id.toString(), spoken = spoken,
+            announced = inputData.getBoolean(ANNOUNCED, false),
+        )
     }
 
     companion object {
@@ -80,6 +83,7 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
         const val TIME = "time"
         const val GENERATION = "generation"
         const val SPOKEN = "spoken"
+        const val ANNOUNCED = "announced"
         private const val TAG = "RoutineWorker"
 
         /** Past the runner's own total limit. */

@@ -203,4 +203,11 @@ class RoutineDispatchTest {
         map["queued|r1"] = """{"direction":"SCAN","generation":0,"time":1}"""
         assertEquals(QueuedRun(RunDirection.SCAN, 0, 1, SpeechAction.TOGGLE), log.queued("r1"))
     }
+
+    @Test
+    fun aStarterThatIsOff_doesNotStart_butStillClaims() {
+        val r = routine("r1", "tag-a")
+        assertEquals(RoutineWrite.OK, store.save(r.copy(triggers = r.triggers.map { it.copy(enabled = false) })))
+        assertEquals(own(false), decide())
+    }
 }

@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.triggers.run.RunScheduler
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.utils.SharedPrefUtil
+import nl.hnogames.domoticz.widgets.WidgetUpdateHelper
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.time.ZoneId
@@ -70,6 +71,13 @@ object RoutineRuns {
             locale = Locale.getDefault(),
             trace = { Log.i(TAG, it) },
             progress = progress,
+            reloadWidgets = {
+                try {
+                    WidgetUpdateHelper.requestImmediateReload(app)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not reload the widgets: ${e.javaClass.simpleName}")
+                }
+            },
         )
     }
 

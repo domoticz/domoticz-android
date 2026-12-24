@@ -72,7 +72,8 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
             }
             // Keep the receiver alive until the trigger is done (the executor has its own, shorter deadline: goAsync allows about 10 s)
             final BroadcastReceiver.PendingResult pending = goAsync();
-            final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(context, TriggerKind.BLUETOOTH, connectedDevice.getId(), event);
+            final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatchAnnounced(context, TriggerKind.BLUETOOTH, connectedDevice.getId(), event,
+                    mSharedPrefs.isBluetoothNotificationsEnabled());
             final boolean own = routines.ownMayFire() && connectedDevice.getSwitchIdx() > 0;
             // finished once the routines are queued and the device's own action, if it runs, is done
             final Countdown work = new Countdown(own ? 2 : 1, pending::finish);

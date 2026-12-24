@@ -101,7 +101,7 @@ public class WifiReceiver extends Worker {
                     lastDevice == null ? null : new WifiFacts(lastDevice.getSSID(), lastDevice.isEnabled()));
             if (plan.getTurnOffPrevious()) {
                 Log.i("WiseFyReceiver", "Other device needs to be turned off");
-                fire(lastDevice, TriggerEvent.DISCONNECT, pending);
+                fire(lastDevice, TriggerEvent.DISCONNECT, pending, false);
             }
             if (plan.getForgetPrevious()) {
                 // The previous network is switched off and nothing replaces it: coming back must switch it on again
@@ -120,7 +120,8 @@ public class WifiReceiver extends Worker {
                             0, new Date()), context);
                 }
                 mSharedPrefs.saveLastWifi(turnOn ? device : null);
-                fire(device, turnOn ? TriggerEvent.CONNECT : TriggerEvent.DISCONNECT, pending);
+                fire(device, turnOn ? TriggerEvent.CONNECT : TriggerEvent.DISCONNECT, pending,
+                        mSharedPrefs.isWifiNotificationsEnabled());
             }
         } catch (Exception ignored) {
         }
@@ -134,9 +135,9 @@ public class WifiReceiver extends Worker {
         return Result.success();
     }
 
-    private void fire(WifiInfo device, TriggerEvent event, List<CountDownLatch> pending) {
+    private void fire(WifiInfo device, TriggerEvent event, List<CountDownLatch> pending, boolean announced) {
         // claims go by the SSID: the stored copy used when leaving is not trusted for them
-        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(context, TriggerKind.WIFI, device.getSSID(), event);
+        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatchAnnounced(context, TriggerKind.WIFI, device.getSSID(), event, announced);
         final CountDownLatch queued = new CountDownLatch(1);
         pending.add(queued);
         routines.whenQueued(queued::countDown);

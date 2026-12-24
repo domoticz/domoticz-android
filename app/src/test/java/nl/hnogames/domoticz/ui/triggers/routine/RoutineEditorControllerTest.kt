@@ -10,6 +10,8 @@ import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
+import nl.hnogames.domoticz.triggers.routine.RoutineSave
+import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.ui.device.DeviceFixtures
 import nl.hnogames.domoticz.ui.triggers.TriggerDraft
@@ -912,5 +914,19 @@ class RoutineEditorControllerTest {
         c.openExisting(TriggerKind.NFC, null)
         assertEquals(EditorNotice.SourceRefused(RoutineSourceRules.Refusal.NO_ID), c.notice)
         assertTrue(c.draft!!.sources.isEmpty())
+    }
+
+    @Test
+    fun aRoutineWithSchema2Fields_isNotOpened_andStaysAsStored() {
+        val plain = nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine("s2")
+        val routine = plain.copy(note = "n", actions = plain.actions.map { it.copy(exact = true, id = "a1") })
+        assertEquals(RoutineWrite.OK, env.store.save(routine))
+        val editor = editor("s2")
+        assertEquals(EditorClosed.NEWER, editor.closed)
+        assertNull(editor.draft)
+        // nor may a draft made before it changed overwrite it
+        val baseline = RoutineStore.baselineOf(routine)
+        assertEquals(RoutineSave.Newer, env.store.saveEdited(plain, baseline))
+        assertEquals(baseline, RoutineStore.baselineOf(stored().single()))
     }
 }

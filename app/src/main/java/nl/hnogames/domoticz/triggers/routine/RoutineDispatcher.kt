@@ -48,6 +48,17 @@ object RoutineDispatcher {
         context: Context, kind: TriggerKind, sourceId: String?, event: TriggerEvent,
         time: Long = System.currentTimeMillis(),
         spoken: SpeechAction = SpeechAction.TOGGLE,
+    ): Dispatched = dispatch(context, kind, sourceId, event, time, spoken, false)
+
+    /** As [dispatch]; [announced] when the firing point has notified of this event itself. */
+    @JvmStatic
+    fun dispatchAnnounced(
+        context: Context, kind: TriggerKind, sourceId: String?, event: TriggerEvent, announced: Boolean,
+    ): Dispatched = dispatch(context, kind, sourceId, event, System.currentTimeMillis(), SpeechAction.TOGGLE, announced)
+
+    private fun dispatch(
+        context: Context, kind: TriggerKind, sourceId: String?, event: TriggerEvent, time: Long, spoken: SpeechAction,
+        announced: Boolean,
     ): Dispatched {
         val app = context.applicationContext
         val decision = try {
@@ -65,7 +76,7 @@ object RoutineDispatcher {
             notStarted(app, id)
         }
         val pending = queueAll(decision.routineIds, { id ->
-            val result = enqueue(app, RunRequest(id, kind, event, time, "", spoken = spoken))
+            val result = enqueue(app, RunRequest(id, kind, event, time, "", spoken = spoken, announced = announced))
             result.addListener({
                 try {
                     result.get()
@@ -101,6 +112,7 @@ object RoutineDispatcher {
                     RoutineWorker.TIME to request.eventTime,
                     RoutineWorker.GENERATION to plan.queued.generation,
                     RoutineWorker.SPOKEN to request.spoken.name,
+                    RoutineWorker.ANNOUNCED to request.announced,
                 )
             )
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)

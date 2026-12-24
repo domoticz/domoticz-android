@@ -27,7 +27,8 @@ data class DispatchDecision(
                 .filterIsInstance<RoutineEntry.Ready>()
                 .map { it.routine }
                 .filter { routine ->
-                    routine.enabled && routine.triggers.any { it.kind == kind && it.source == source && it.event == event }
+                    routine.enabled &&
+                        routine.triggers.any { it.enabled && it.kind == kind && it.source == source && it.event == event }
                 }
                 .map { it.id }
             DispatchDecision(claim == ClaimState.FREE, ids, claim == ClaimState.UNKNOWN)

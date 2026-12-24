@@ -180,6 +180,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
      */
     fun saveEdited(routine: Routine, baseline: String?): RoutineSave = synchronized(lock) {
         val draft = (RoutineJson.readEntry(RoutineJson.toJson(routine)) as? RoutineEntry.Ready)?.routine
+            ?.takeUnless { it.usesSchema2 }
             ?: return@synchronized RoutineSave.Invalid
         val stored = snapshot()
         if (stored.isNewer()) return@synchronized RoutineSave.Newer
@@ -189,6 +190,8 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             return@synchronized if (current.problem == RoutineProblem.NEEDS_NEWER_VERSION) RoutineSave.Newer else RoutineSave.Unreadable
         }
         val before = (current as RoutineEntry.Ready?)?.routine
+        // an edit holds none of the schema 2 fields, so it would drop them
+        if (before?.usesSchema2 == true) return@synchronized RoutineSave.Newer
         if (before == null && baseline != null) return@synchronized RoutineSave.Gone
         if (before != null) {
             val now = content(RoutineJson.toJson(before))

@@ -291,6 +291,8 @@ class RoutineEditorController(
                 }
                 when {
                     list.newer -> closed = EditorClosed.NEWER
+                    // the draft has no place for the schema 2 fields yet
+                    entry is RoutineEntry.Ready && entry.routine.usesSchema2 -> closed = EditorClosed.NEWER
                     entry is RoutineEntry.Ready -> update(RoutineDraft.of(entry.routine))
                     entry is RoutineEntry.Blocked -> closed =
                         if (entry.problem == RoutineProblem.NEEDS_NEWER_VERSION) EditorClosed.NEWER else EditorClosed.DAMAGED

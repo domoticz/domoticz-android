@@ -19,9 +19,8 @@ class RoutineCodesTest {
 
     private fun withDoor(id: String = "r1", source: String = "tag-a") = routine(id, source).copy(actions = listOf(door))
 
-    /** A schema 2 routine cannot be saved yet, so it is put there as a migration would. */
-    private fun put(vararg routines: Routine) {
-        prefs.map[RoutineStore.KEY] = RoutineJson.write(routines.map { RoutineEntry.Ready(it) })
+    private fun put(routine: Routine) {
+        assertEquals(RoutineWrite.OK, store.save(routine))
     }
 
     private fun entry() = (store.list() as RoutineList.Ok).entries.single()
@@ -72,6 +71,16 @@ class RoutineCodesTest {
         store.save(routine("r2", "tag-b"))
         assertEquals(RoutineWrite.OK, store.restore(again))
         assertEquals(secret, store.code(r, door))
+    }
+
+    @Test
+    fun savingARoutineWithoutTheAction_orWithAnotherDevice_removesItsCode() {
+        for (changed in listOf(emptyList(), listOf(door.copy(idx = 8)))) {
+            put(withDoor())
+            store.setCode(withDoor(), door, secret)
+            put(withDoor().copy(actions = changed))
+            assertFalse(secret in prefs.map.getValue(codes))
+        }
     }
 
     @Test

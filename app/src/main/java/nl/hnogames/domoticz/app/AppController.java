@@ -390,7 +390,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     private void fireBeacon(BeaconInfo beacon, TriggerEvent event) {
         String sourceId = TriggerRunId.beacon(beacon.getId(), beacon.getMajor(), beacon.getMinor());
-        boolean ownMayFire = RoutineDispatcher.dispatch(this, TriggerKind.BEACON, sourceId, event).ownMayFire();
+        boolean ownMayFire = RoutineDispatcher.dispatchAnnounced(this, TriggerKind.BEACON, sourceId, event,
+                mSharedPrefs.isBeaconNotificationsEnabled()).ownMayFire();
         if (!ownMayFire || beacon.getSwitchIdx() <= 0)
             return;
         TriggerFire.run(this, TriggerKind.BEACON, event, beacon.getSwitchIdx(), beacon.getSwitchPassword(),

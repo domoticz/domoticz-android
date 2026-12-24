@@ -182,16 +182,22 @@ class RoutineJsonTest {
     }
 
     @Test
-    fun schema2_isNotRunYet_butKeptWithItsSources() {
+    fun schema2_isRun_andKeptAsItIs() {
         val written = RoutineJson.write(listOf(RoutineEntry.Ready(v2), RoutineEntry.Ready(routine("plain"))))
         val read = RoutineJson.read(written) as RoutineList.Ok
         assertFalse(read.newer)
-        assertEquals(listOf(false, true), read.entries.map { it.runnable })
-        val blocked = read.entries[0] as RoutineEntry.Blocked
-        assertEquals(RoutineProblem.NEEDS_NEWER_VERSION, blocked.problem)
-        assertTrue(blocked.sourcesComplete)
-        assertEquals(v2.triggers.map { RoutineSource(it.kind.name, it.source) }.distinct(), blocked.sources)
+        assertEquals(listOf(true, true), read.entries.map { it.runnable })
+        assertEquals(v2, (read.entries[0] as RoutineEntry.Ready).routine)
         assertEquals(written, RoutineJson.write(read.entries, read.extra))
+    }
+
+    @Test
+    fun schema2_thatCannotBeReadCompletely_needsANewerVersion() {
+        val o = json(v2).apply { first("actions").addProperty("command", "DANCE") }
+        val blocked = RoutineJson.readEntry(o) as RoutineEntry.Blocked
+        assertEquals(RoutineProblem.NEEDS_NEWER_VERSION, blocked.problem)
+        assertFalse(blocked.sourcesComplete)
+        assertEquals(v2.triggers.map { RoutineSource(it.kind.name, it.source) }.distinct(), blocked.sources.distinct())
     }
 
     @Test

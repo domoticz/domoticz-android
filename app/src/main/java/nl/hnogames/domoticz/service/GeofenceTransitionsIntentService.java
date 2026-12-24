@@ -126,7 +126,8 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
 
     /** Fires the location's trigger; [pending] gets a latch that opens when the executor is done. */
     private void fire(LocationInfo location, TriggerEvent event, List<CountDownLatch> pending) {
-        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatch(context, TriggerKind.GEOFENCE, String.valueOf(location.getID()), event);
+        final RoutineDispatcher.Dispatched routines = RoutineDispatcher.dispatchAnnounced(context, TriggerKind.GEOFENCE,
+                String.valueOf(location.getID()), event, mSharedPrefs.isGeofenceNotificationsEnabled());
         final CountDownLatch queued = new CountDownLatch(1);
         pending.add(queued);
         routines.whenQueued(queued::countDown);
