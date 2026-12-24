@@ -1,0 +1,114 @@
+package nl.hnogames.domoticz.ui.servers
+
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonElement
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerUtil
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ServerDraftTest {
+    private val gson = GsonBuilder().excludeFieldsWithoutExposeAnnotation().create()
+
+    private fun json(server: ServerInfo): JsonElement = gson.toJsonTree(server)
+
+    /** Every field differs from the default, with spaces and local fields that differ while unused. */
+    private fun stored() = ServerInfo().apply {
+        serverUniqueId = "id-1"
+        serverName = " Home "
+        remoteServerUsername = "me "
+        remoteServerPassword = " secret "
+        remoteServerUrl = "remote.example.org"
+        remoteServerPort = "8443"
+        remoteServerDirectory = "dz"
+        remoteServerSecure = false
+        setRemoteServerAuthentication(true)
+        setIsLocalServerAddressDifferent(false)
+        useOnlyLocal = true
+        localServerUsername = "other"
+        localServerPassword = "local-secret"
+        localServerUrl = "10.0.0.2"
+        localServerPort = "8080"
+        localServerDirectory = "x"
+        localServerSecure = true
+        setLocalServerAuthentication(true)
+        setLocalServerSsid(linkedSetOf("Attic", "Barn"))
+        isEnabled = false
+    }
+
+    private fun apply(original: ServerInfo, edit: (ServerDraft) -> ServerDraft) =
+        edit(ServerDraft.from(original)).applyTo(ServerUtil.copyOf(original))
+
+    @Test fun noEditsGiveAnEqualServer() {
+        for (different in listOf(false, true)) {
+            val original = stored().apply { setIsLocalServerAddressDifferent(different) }
+            assertEquals(json(original), json(apply(original) { it }))
+        }
+        val plain = ServerInfo()
+        assertEquals(json(plain), json(apply(plain) { it }))
+        assertNull(apply(plain) { it }.localServerSsid)
+    }
+
+    @Test fun aNewNameChangesNothingElse() {
+        val original = stored()
+        val expected = ServerUtil.copyOf(original).apply { serverName = "Cabin" }
+        assertEquals(json(expected), json(apply(original) { it.copy(name = " Cabin ") }))
+    }
+
+    @Test fun aChangedAddressIsUsedAtHomeToo() {
+        val saved = apply(stored()) { it.copy(remote = it.remote.copy(url = "new.example.org")) }
+        assertEquals("new.example.org", saved.localServerUrl)
+        assertEquals(" secret ", saved.localServerPassword)
+        assertEquals("id-1", saved.serverUniqueId)
+        assertFalse(saved.isEnabled)
+    }
+
+    @Test fun aChangedPasswordAloneIsUsedAtHomeToo() {
+        val saved = apply(stored()) { it.copy(remote = it.remote.copy(password = Password.Set(" new "))) }
+        assertEquals(" new ", saved.remoteServerPassword)
+        assertEquals(" new ", saved.localServerPassword)
+    }
+
+    @Test fun clearRemovesOnlyThatPassword() {
+        val original = stored().apply { setIsLocalServerAddressDifferent(true) }
+        val saved = apply(original) { it.copy(local = it.local.copy(password = Password.Clear)) }
+        assertEquals("", saved.localServerPassword)
+        assertEquals(" secret ", saved.remoteServerPassword)
+    }
+
+    @Test fun turningTheHomeAddressOffTakesTheRemoteOne() {
+        val original = stored().apply { setIsLocalServerAddressDifferent(true) }
+        val saved = apply(original) { it.copy(localDiffers = false) }
+        assertEquals("remote.example.org", saved.localServerUrl)
+    }
+
+    @Test fun networksCanBeRemoved() {
+        assertEquals(emptySet<String>(), apply(stored()) { it.copy(ssids = emptyList()) }.localServerSsid)
+    }
+
+    @Test fun passwordsDoNotShowInText() {
+        val draft = ServerDraft.from(stored()).let {
+            it.copy(remote = it.remote.copy(password = Password.Set("hunter2")))
+        }
+        assertFalse(draft.toString().contains("hunter2"))
+        assertFalse(draft.toString().contains("secret"))
+    }
+
+    @Test fun thePortFollowsHttpsOnlyFromADefault() {
+        assertEquals("443", Endpoint(port = "8080").withSecure(true).port)
+        assertEquals("8080", Endpoint(port = "443", secure = true).withSecure(false).port)
+        assertEquals("9000", Endpoint(port = "9000").withSecure(true).port)
+    }
+
+    @Test fun aPastedUrlFillsTheFields() {
+        val endpoint = Endpoint(port = "8080", directory = "old").withAddress(
+            ServerAddress("host", secure = true, directory = "", username = "u", password = "p"),
+        )
+        assertEquals(Endpoint("host", "443", true, "", "u", Password.Set("p")), endpoint)
+        val bare = Endpoint(port = "9000", directory = "old", username = "u").withAddress(ServerAddress("other"))
+        assertEquals(Endpoint("other", "9000", false, "old", "u"), bare)
+        assertEquals("80", Endpoint(port = "8080").withAddress(ServerAddress("h", secure = false, directory = "")).port)
+    }
+}

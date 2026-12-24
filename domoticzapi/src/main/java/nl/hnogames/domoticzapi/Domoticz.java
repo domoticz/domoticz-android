@@ -250,13 +250,18 @@ public class Domoticz {
         return null;
     }
 
+    /** True for an address that starts with "http:" or "https:"; a host name may start with "http". */
+    public static boolean hasScheme(String url) {
+        return url.regionMatches(true, 0, "http:", 0, 5) || url.regionMatches(true, 0, "https:", 0, 6);
+    }
+
     public boolean isUrlValid(ServerInfo server) {
         boolean result = true;
         HashMap<String, String> stringHashMap = new HashMap<>();
         stringHashMap.put("Domoticz local URL", server.getLocalServerUrl());
         stringHashMap.put("Domoticz remote URL", server.getRemoteServerUrl());
         for (Map.Entry<String, String> entry : stringHashMap.entrySet()) {
-            if (entry.getValue().toLowerCase().startsWith("http")) {
+            if (hasScheme(entry.getValue())) {
                 result = false;
                 break;
             }
