@@ -60,5 +60,7 @@
         <item name="colorSurfaceContainer">@color/m3_main_night_surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/m3_main_night_surface_container_high</item>
         <item name="colorSurfaceContainerHighest">@color/m3_main_night_surface_container_highest</item>
+        <item name="dzNavSelectedText">?attr/colorOnSurface</item>
+        <item name="dzNavSelectedIcon">?attr/colorAccent</item>
     </style>
 </resources>

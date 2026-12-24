@@ -46,6 +46,8 @@
         <item name="collapsingToolbarLayoutStyle">@style/AppTheme.CollapsingToolbar</item>
         <item name="bottomNavigationStyle">@style/AppTheme.BottomNavigationView</item>
         <item name="toolbarStyle">@style/AppTheme.Toolbar.Light</item>
+        <item name="dzNavSelectedText">?attr/colorOnSurface</item>
+        <item name="dzNavSelectedIcon">?attr/colorOnSurface</item>
     </style>
 
     <style name="Base.AppTheme.Dark" parent="Theme.Material3.Dark.NoActionBar">
@@ -87,6 +89,8 @@
         <item name="collapsingToolbarLayoutStyle">@style/AppTheme.CollapsingToolbar</item>
         <item name="bottomNavigationStyle">@style/AppTheme.BottomNavigationView</item>
         <item name="toolbarStyle">@style/AppTheme.Toolbar.Dark</item>
+        <item name="dzNavSelectedText">?attr/colorOnSurface</item>
+        <item name="dzNavSelectedIcon">?attr/colorOnSurface</item>
     </style>
 
     <!-- Card and screen tones of the day/night base (light here, dark in values-night): card = colorSurfaceContainerLowest (light) / colorSurfaceContainerHigh (dark), screen = colorSurfaceContainer (light) / colorSurface (dark) -->
@@ -172,6 +176,8 @@
         <item name="incomingTextColor">?attr/colorOnSurface</item>
         <item name="outcomingDefaultBubbleColor">?attr/colorPrimary</item>
         <item name="outcomingTextColor">?attr/colorOnPrimary</item>
+        <item name="dzNavSelectedText">?attr/colorPrimary</item>
+        <item name="dzNavSelectedIcon">?attr/colorPrimary</item>
     </style>
 
     <!-- Theme of the application and activities in the manifest: only used for the cold-start window (dark in night mode, no white flash). Every activity switches to the user's theme in ThemeManager.apply. -->
@@ -256,16 +262,19 @@
         <item name="paddingRightSystemWindowInsets">false</item>
     </style>
 
-    <!-- Navigation drawer: M3 roles only, so every theme (Scoop themes, dynamic colour) resolves it. Container = colorSurfaceContainerLow, items = colorOnSurfaceVariant, active indicator = colorSecondaryContainer with colorOnSecondaryContainer, dividers = colorOutlineVariant. -->
+    <!-- Navigation drawer: every theme (Scoop themes, dynamic colour) resolves it. Container = colorSurfaceContainerLow, items = colorOnSurfaceVariant, active indicator = the neutral colorSurfaceContainerHigh with dzNavSelectedText / dzNavSelectedIcon and bold text, press and focus = a neutral ripple, dividers = colorOutlineVariant. -->
     <style name="ThemeOverlay.Dz.NavigationView" parent="ThemeOverlay.Material3.NavigationView">
         <item name="android:listDivider">?attr/colorOutlineVariant</item>
+        <item name="colorControlHighlight">@color/nav_ripple</item>
     </style>
 
     <style name="Widget.Dz.NavigationView" parent="Widget.Material3.NavigationView">
         <item name="android:background">?attr/colorSurfaceContainerLow</item>
         <item name="itemTextColor">@color/nav_item_text</item>
         <item name="itemIconTint">@color/nav_item_icon</item>
-        <item name="itemShapeFillColor">?attr/colorSecondaryContainer</item>
+        <item name="itemShapeFillColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="itemRippleColor">@color/nav_ripple</item>
+        <item name="itemTextAppearanceActiveBoldEnabled">true</item>
         <item name="itemMinHeight">56dp</item>
         <item name="itemShapeInsetTop">2dp</item>
         <item name="itemShapeInsetBottom">2dp</item>
@@ -402,6 +411,8 @@
         <item name="colorSurfaceContainer">@color/m3_alt1_surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/m3_alt1_surface_container_high</item>
         <item name="colorSurfaceContainerHighest">@color/m3_alt1_surface_container_highest</item>
+        <item name="dzNavSelectedText">?attr/colorAccent</item>
+        <item name="dzNavSelectedIcon">?attr/colorAccent</item>
     </style>
 
     <style name="AppThemeAlt2Main" parent="Base.AppTheme.Dark">
@@ -491,6 +502,8 @@
         <item name="colorSurfaceContainer">@color/m3_alt3_surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/m3_alt3_surface_container_high</item>
         <item name="colorSurfaceContainerHighest">@color/m3_alt3_surface_container_highest</item>
+        <item name="dzNavSelectedText">?attr/colorAccent</item>
+        <item name="dzNavSelectedIcon">?attr/colorAccent</item>
     </style>
 
     <style name="AppThemeAlt4Main" parent="Base.AppTheme.Dark">
@@ -537,6 +550,8 @@
         <item name="colorSurfaceContainer">@color/m3_alt4_surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/m3_alt4_surface_container_high</item>
         <item name="colorSurfaceContainerHighest">@color/m3_alt4_surface_container_highest</item>
+        <item name="dzNavSelectedText">?attr/colorAccent</item>
+        <item name="dzNavSelectedIcon">?attr/colorAccent</item>
     </style>
 
     <style name="AppThemeAlt5Main" parent="Base.AppTheme.Dark">

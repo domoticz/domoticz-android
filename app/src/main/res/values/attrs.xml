@@ -15,6 +15,9 @@
     <attr name="listviewBackground" format="color" />
     <attr name="listviewRowBackground" format="color" />
     <attr name="listviewRowTintBackground" format="color" />
+    <!-- Selected destination of the drawer and the icon rail: the accent where it is readable on the fill -->
+    <attr name="dzNavSelectedText" format="color" />
+    <attr name="dzNavSelectedIcon" format="color" />
     <attr name="buttonTextColor" format="color" />
     <attr name="toolbarBackground" format="color" />
     <attr name="toolbarTextColor" format="color" />

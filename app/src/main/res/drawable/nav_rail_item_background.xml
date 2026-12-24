@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A pill behind the selected destination, an outline for keyboard focus, a ripple on press -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/colorControlHighlight">
+    android:color="@color/nav_ripple">
 
     <item android:id="@android:id/mask">
         <inset android:insetTop="12dp" android:insetBottom="12dp">
@@ -18,7 +18,7 @@
                 <item android:state_focused="true" android:state_selected="true">
                     <shape android:shape="rectangle">
                         <corners android:radius="16dp" />
-                        <solid android:color="?attr/colorSecondaryContainer" />
+                        <solid android:color="?attr/colorSurfaceContainerHigh" />
                         <stroke android:width="2dp" android:color="?attr/colorOnSurface" />
                     </shape>
                 </item>
@@ -31,7 +31,7 @@
                 <item android:state_selected="true">
                     <shape android:shape="rectangle">
                         <corners android:radius="16dp" />
-                        <solid android:color="?attr/colorSecondaryContainer" />
+                        <solid android:color="?attr/colorSurfaceContainerHigh" />
                     </shape>
                 </item>
             </selector>
