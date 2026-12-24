@@ -448,13 +448,39 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
             val values = LinkedHashMap<String, String>()
             if (stored == StoredClaims.Unreadable) backUp(values, CLAIMS_KEY, currentClaims, null)
+            var result = incoming
             if (replaces && routines != null) {
                 if (now is RoutineList.Unreadable) backUp(values, KEY, current, null)
-                values[KEY] = routines
-                importCodes(values, incoming as RoutineList.Ok, now, imported[CODES_KEY] as? String, currentCodes)
+                val file = incoming as RoutineList.Ok
+                val kept = keepOff(file.entries, now)
+                values[KEY] = if (kept == file.entries) routines else RoutineJson.write(kept, file.extra)
+                result = file.copy(entries = kept)
+                importCodes(values, result, now, imported[CODES_KEY] as? String, currentCodes)
             }
-            values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, incoming, theirs, replaces, replacedKinds)
+            values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, result, theirs, replaces, replacedKinds)
             return values
+        }
+
+        /** An import never switches on a routine or a starter that is switched off on this device. */
+        private fun keepOff(incoming: List<RoutineEntry>, now: RoutineList): List<RoutineEntry> {
+            val mine = (now as? RoutineList.Ok)?.entries.orEmpty()
+            val before = ready(now)
+            val off = mine.filterIsInstance<RoutineEntry.Blocked>().filter { entry ->
+                runCatching { JsonParser.parseString(entry.raw).asJsonObject.get("enabled").asBoolean }.getOrNull() == false
+            }.mapNotNull { it.id }.toSet()
+            return incoming.map { entry ->
+                val after = (entry as? RoutineEntry.Ready)?.routine ?: return@map entry
+                val old = before[after.id]
+                val triggers = if (old == null) after.triggers else after.triggers.map { t ->
+                    val same = old.triggers.filter { it.kind == t.kind && it.source == t.source }
+                    val wasOff = same.any { it.event == t.event && !it.enabled } ||
+                        same.isNotEmpty() && same.none { it.enabled }
+                    if (t.enabled && wasOff) t.copy(enabled = false) else t
+                }
+                val enabled = after.enabled && old?.enabled != false && after.id !in off
+                if (enabled == after.enabled && triggers == after.triggers) entry
+                else RoutineEntry.Ready(after.copy(enabled = enabled, triggers = triggers))
+            }
         }
 
         /**
@@ -478,7 +504,11 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             }.toSet()
             val before = ready(now)
             val after = ready(incoming)
-            val unchanged = ids.filter { id -> sameRun(before[id], after[id]) }.toSet()
+            val blockedBefore = blocked(now)
+            val blockedAfter = blocked(incoming)
+            val unchanged = ids.filter { id ->
+                sameRun(before[id], after[id]) || blockedBefore[id] != null && blockedBefore[id] == blockedAfter[id]
+            }.toSet()
             val merged = ids.associateWith { id ->
                 mine?.get(id)?.takeIf { id in unchanged }.orEmpty() + theirs[id].orEmpty()
             }.filterValues { it.isNotEmpty() }
@@ -490,6 +520,10 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         private fun ready(list: RoutineList): Map<String, Routine> = (list as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>()
             .associate { it.routine.id to it.routine }
+
+        private fun blocked(list: RoutineList): Map<String?, String> = (list as? RoutineList.Ok)?.entries.orEmpty()
+            .filterIsInstance<RoutineEntry.Blocked>()
+            .associate { it.id to it.raw }
 
         /** Whether both start, check and do the same on the same server. */
         internal fun sameRun(a: Routine?, b: Routine?): Boolean {

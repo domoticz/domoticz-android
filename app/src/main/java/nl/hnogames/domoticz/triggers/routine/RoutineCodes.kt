@@ -26,7 +26,8 @@ internal data class RoutineCode(
         !fits(routine, action) -> CodeLookup.None
         !routine.activeServer -> CodeLookup.Send(code)
         serverId.isNullOrEmpty() && serverName.isNullOrEmpty() -> CodeLookup.WrongServer
-        serverId == toId && serverName == toName -> CodeLookup.Send(code)
+        // a server without a stored id is known by its name; the app makes up an id for it when it sends
+        serverName == toName && (serverId.isNullOrEmpty() || serverId == toId) -> CodeLookup.Send(code)
         else -> CodeLookup.WrongServer
     }
 

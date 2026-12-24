@@ -190,6 +190,64 @@ class RoutineCodesTest {
     }
 
     @Test
+    fun aCodeForAServerWithoutAStoredId_isSentToTheServerOfThatName() {
+        val r = followsActive
+        put(r)
+        prefs.map[codes] = RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(7, false, null, "Home", secret))))
+        // the app makes up an id for such a server when it sends
+        assertEquals(CodeLookup.Send(secret), store.code(r, door, "md5", "Home"))
+        assertEquals(CodeLookup.WrongServer, store.code(r, door, "md5", "Other"))
+        assertEquals(CodeLookup.WrongServer, store.code(r, door, null, null))
+    }
+
+    @Test
+    fun import_neverSwitchesOnWhatIsOffOnTheDevice() {
+        val r = withDoor()
+        put(r.copy(enabled = false))
+        store.setCode(r, door, secret)
+        val current = prefs.map.getValue(RoutineStore.KEY)
+        val currentCodes = prefs.map.getValue(codes)
+
+        fun after(incoming: Routine, now: String): Routine {
+            val file = mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(incoming))))
+            val values = RoutineStore.importValues(file, now, null, currentCodes)
+            return (RoutineJson.read(values[RoutineStore.KEY]) as RoutineList.Ok).entries
+                .map { (it as RoutineEntry.Ready).routine }.single()
+        }
+
+        assertFalse(after(r, current).enabled)
+        // the code stays with the routine that is otherwise the same
+        val target = FakeRoutinePrefs()
+        target.map[codes] = currentCodes
+        target.map.putAll(RoutineStore.importValues(
+            mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(r)))), current, null, currentCodes,
+        ))
+        assertEquals(secret, sent(RoutineStore(target), r, door))
+
+        val starterOff = r.copy(triggers = r.triggers.map { it.copy(enabled = false) })
+        val stored = RoutineJson.write(listOf(RoutineEntry.Ready(starterOff)))
+        assertTrue(after(r, stored).triggers.none { it.enabled })
+        // a new event of a starter that is off is off too
+        fun wifi(event: TriggerEvent, on: Boolean) = RoutineTrigger(TriggerKind.WIFI, "home", event, enabled = on)
+        val joined = r.copy(triggers = listOf(wifi(TriggerEvent.CONNECT, false)))
+        val both = r.copy(triggers = listOf(wifi(TriggerEvent.CONNECT, true), wifi(TriggerEvent.DISCONNECT, true)))
+        assertTrue(after(both, RoutineJson.write(listOf(RoutineEntry.Ready(joined)))).triggers.none { it.enabled })
+        // switching off by import still works
+        assertFalse(after(r.copy(enabled = false), RoutineJson.write(listOf(RoutineEntry.Ready(r)))).enabled)
+    }
+
+    @Test
+    fun import_keepsTheCodeOfAnUnreadableRoutineThatStaysAsItIs() {
+        val raw = """{"version":2,"routines":[{"id":"r1","name":"x"}]}"""
+        val currentCodes = RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(7, false, "s1", "Home", secret))))
+        fun codesAfter(file: String) =
+            RoutineCodes.read(RoutineStore.importValues(mapOf(RoutineStore.KEY to file), raw, null, currentCodes)
+                .getValue(codes))!!
+        assertEquals(secret, codesAfter(raw).getValue("r1").getValue("a1").code)
+        assertTrue(codesAfter(raw.replace("\"x\"", "\"y\"")).isEmpty())
+    }
+
+    @Test
     fun noServerForARoutineOfTheActiveServer_sendsNothing() {
         val stop = gate(followsActive, null) as SendGate.Stop
         assertEquals(TriggerOutcome.SERVER_MISSING, stop.answer.outcome)

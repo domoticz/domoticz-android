@@ -21,6 +21,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import java.util.UUID
 
 class RoutineMigrationTest {
     private val normalize = SpeechMatcher("on", "off", Locale.US)::normalize
@@ -122,70 +123,150 @@ class RoutineMigrationTest {
         assertEquals(routines(result).size, routines(result).map { it.id }.toSet().size)
     }
 
-    /** The device that runs for an event, from the lists as the firing points read them and from the routines. */
+    private fun <T : Any> read(kind: TriggerKind, dto: Class<T>, from: Map<TriggerKind, String>) =
+        from[kind]?.let { (TriggerJson.parse(gson, it, dto) as TriggerJson.Parsed.Ok).items }
+
+    /** The firing points as they read the lists. */
+    private fun oldIndex(from: Map<TriggerKind, String> = lists) = StartIndex(object : StartSources {
+        override fun nfc() = read(TriggerKind.NFC, NFCInfo::class.java, from)
+        override fun qr() = read(TriggerKind.QR, QRCodeInfo::class.java, from)
+        override fun wifi() = read(TriggerKind.WIFI, WifiInfo::class.java, from)
+        override fun bluetooth() = read(TriggerKind.BLUETOOTH, BluetoothInfo::class.java, from)
+        override fun beacons() = read(TriggerKind.BEACON, BeaconInfo::class.java, from)
+        override fun places() = read(TriggerKind.GEOFENCE, LocationInfo::class.java, from)
+        override fun speech() = read(TriggerKind.SPEECH, SpeechInfo::class.java, from)
+        override fun routines() = emptyList<Routine>()
+    })
+
+    /** The devices the routines switch for what the phone saw, matched as the app will match it. */
+    private fun devices(all: List<Routine>, observed: Observed, event: TriggerEvent): List<Int> {
+        val ids = StarterMatch.routinesFor(all, observed, event, normalize)
+        return all.filter { it.id in ids }.flatMap { r -> r.actions.map { it.idx } }
+    }
+
+    private fun old(idx: Int?) = listOfNotNull(idx?.takeIf { it > 0 })
+
+    /** The device of the network's own entry for joining and for leaving it. */
+    private fun oldWifi(index: StartIndex, ssid: String, event: TriggerEvent): List<Int> {
+        val joined = index.wifi(ssid, null)!!
+        if (event == TriggerEvent.CONNECT) {
+            return old(joined.current.takeIf { joined.plan.primary == WifiPrimary.CURRENT_ON }?.switchIdx)
+        }
+        val left = index.wifi("elsewhere", joined.newLast)!!
+        return old(left.previous.takeIf { left.plan.primary == WifiPrimary.PREVIOUS_OFF }?.switchIdx)
+    }
+
+    /** The device that runs for every event, from the lists as the firing points read them and from the routines. */
     @Test
     fun theSameDeviceRunsAsBefore() {
-        fun <T : Any> list(kind: TriggerKind, dto: Class<T>) =
-            (TriggerJson.parse(gson, lists.getValue(kind), dto) as TriggerJson.Parsed.Ok).items
-        val index = StartIndex(object : StartSources {
-            override fun nfc() = list(TriggerKind.NFC, NFCInfo::class.java)
-            override fun qr() = list(TriggerKind.QR, QRCodeInfo::class.java)
-            override fun wifi() = list(TriggerKind.WIFI, WifiInfo::class.java)
-            override fun bluetooth() = list(TriggerKind.BLUETOOTH, BluetoothInfo::class.java)
-            override fun beacons() = list(TriggerKind.BEACON, BeaconInfo::class.java)
-            override fun places() = list(TriggerKind.GEOFENCE, LocationInfo::class.java)
-            override fun speech() = list(TriggerKind.SPEECH, SpeechInfo::class.java)
-            override fun routines() = emptyList<Routine>()
-        })
+        val index = oldIndex()
         val all = routines(done())
-        fun devices(ids: List<String>) = all.filter { it.id in ids }.flatMap { r -> r.actions.map { it.idx } }
-        fun new(kind: TriggerKind, source: String, event: TriggerEvent) =
-            devices(StartIndex.routinesFor(all, kind, source, event))
-        fun old(idx: Int?) = listOfNotNull(idx?.takeIf { it > 0 })
+        fun source(kind: TriggerKind, id: String, event: TriggerEvent) = devices(all, Observed.Source(kind, id), event)
 
         for (id in listOf("04A1", "04B2", "04C3", "none")) {
-            assertEquals(id, old(index.nfc(id)?.switchIdx), new(TriggerKind.NFC, id, TriggerEvent.FIRE))
+            assertEquals(id, old(index.nfc(id)?.switchIdx), source(TriggerKind.NFC, id, TriggerEvent.FIRE))
         }
         for (code in listOf("qr-1", "qr-2", "none")) {
             val hit = index.qr(code)?.takeIf { it.isEnabled }
-            assertEquals(code, old(hit?.switchIdx), new(TriggerKind.QR, code, TriggerEvent.FIRE))
+            assertEquals(code, old(hit?.switchIdx), source(TriggerKind.QR, code, TriggerEvent.FIRE))
         }
-        for (ssid in listOf("HomeNet", "Office", "none")) {
-            val start = index.wifi(ssid, null)!!
-            val hit = start.current.takeIf { start.plan.primary == WifiPrimary.CURRENT_ON }
-            assertEquals(ssid, old(hit?.switchIdx), new(TriggerKind.WIFI, ssid, TriggerEvent.CONNECT))
-        }
-        for (id in listOf(7, 8)) {
-            assertEquals(old(index.place(id)?.switchIdx), new(TriggerKind.GEOFENCE, "$id", TriggerEvent.ENTER))
-        }
-        // Bluetooth is matched by the same rule over the starters, the switched off ones included
-        val starters = all.mapNotNull { r ->
-            val t = r.triggers.firstOrNull { it.kind == TriggerKind.BLUETOOTH } ?: return@mapNotNull null
-            r to BluetoothInfo().apply {
-                id = (t.data!!.get("address") ?: t.data!!.get("id")).asString
-                name = t.data!!.get("name")?.asString
+        for (event in listOf(TriggerEvent.CONNECT, TriggerEvent.DISCONNECT)) {
+            for (ssid in listOf("HomeNet", "Office", "none")) {
+                assertEquals("$ssid $event", oldWifi(index, ssid, event), source(TriggerKind.WIFI, ssid, event))
+            }
+            for ((address, name) in listOf(
+                "00:11:22:33:44:55" to "Car", "AA:BB:CC:DD:EE:FF" to "Car", null to "none",
+            )) {
+                assertEquals(
+                    "$address $event", old(index.bluetooth(address, name)?.switchIdx),
+                    devices(all, Observed.Bluetooth(address, name), event),
+                )
             }
         }
-        for ((address, name) in listOf("00:11:22:33:44:55" to "Car", "AA:BB:CC:DD:EE:FF" to "Car", null to "none")) {
-            val hit = BluetoothMatch.find(starters.map { it.second }, address, name)
-            val routine = starters.firstOrNull { it.second === hit }?.first?.takeIf { it.enabled }
-            assertEquals(name, old(index.bluetooth(address, name)?.switchIdx), routine?.actions?.map { it.idx }.orEmpty())
+        for (event in listOf(TriggerEvent.ENTER, TriggerEvent.EXIT)) {
+            for (id in listOf(7, 8)) {
+                assertEquals("$id $event", old(index.place(id)?.switchIdx), source(TriggerKind.GEOFENCE, "$id", event))
+            }
+            // the one difference: a beacon the list shows as off no longer fires
+            assertEquals(1, index.beacon("Hall")!!.switchIdx)
+            assertEquals(emptyList<Int>(), devices(all, Observed.Beacon("Hall"), event))
         }
-        // speech: the first starter that is on and knows the phrase
         for (phrase in listOf("lights", "lamp", "garden", "yard", "none")) {
-            val before = list(TriggerKind.SPEECH, SpeechInfo::class.java)
+            val before = read(TriggerKind.SPEECH, SpeechInfo::class.java, lists)!!
                 .firstOrNull { it.isEnabled && phrase in listOf(normalize(it.id), normalize(it.name)) }
-            val after = all.firstOrNull { r ->
-                r.enabled && r.triggers.any { t ->
-                    t.kind == TriggerKind.SPEECH &&
-                        listOf("phrase", "alias").any { normalize(t.data?.get(it)?.asString) == phrase }
-                }
-            }
-            assertEquals(phrase, old(before?.switchIdx), after?.actions?.map { it.idx }.orEmpty())
+            assertEquals(phrase, old(before?.switchIdx), devices(all, Observed.Speech(phrase), TriggerEvent.FIRE))
         }
-        // the one difference: a beacon the list shows as off no longer fires
-        assertEquals(1, index.beacon("Hall")!!.switchIdx)
-        assertEquals(emptyList<Int>(), new(TriggerKind.BEACON, "uuid-a|1|2", TriggerEvent.ENTER))
+    }
+
+    /** With a routine that took a starter over, the routine runs and the entry's own action does not run beside it. */
+    @Test
+    fun theSameDeviceRunsAsBefore_besideExistingRoutines() {
+        val networks = mapOf(TriggerKind.WIFI to lists.getValue(TriggerKind.WIFI), TriggerKind.NFC to lists.getValue(TriggerKind.NFC))
+        fun routine(id: String, kind: TriggerKind, source: String, idx: Int, vararg events: TriggerEvent) =
+            RoutineFixtures.routine(id, "x").copy(
+                triggers = events.map { RoutineTrigger(kind, source, it) }, checks = emptyList(),
+                actions = listOf(RoutineAction(idx, "Lamp", false, RoutineCommand.ON)),
+            )
+        val existing = listOf(
+            routine("tag", TriggerKind.NFC, "04A1", 9, TriggerEvent.FIRE),
+            routine("office", TriggerKind.WIFI, "Office", 8, TriggerEvent.DISCONNECT),
+            routine("home", TriggerKind.WIFI, "HomeNet", 7, TriggerEvent.CONNECT, TriggerEvent.DISCONNECT),
+        )
+        val result = done(input(
+            networks, routines = RoutineJson.write(existing.map { RoutineEntry.Ready(it) }),
+            claims = """{"version":1,"claims":[{"kind":"NFC","source":"04A1"},{"kind":"WIFI","source":"Office"},{"kind":"WIFI","source":"HomeNet"}]}""",
+        ))
+        val all = routines(result)
+
+        assertEquals(listOf(9), devices(all, Observed.Source(TriggerKind.NFC, "04A1"), TriggerEvent.FIRE))
+        fun wifi(ssid: String, event: TriggerEvent) = devices(all, Observed.Source(TriggerKind.WIFI, ssid), event)
+        // the entry without a device did nothing itself, only the routine did
+        assertEquals(emptyList<Int>(), wifi("Office", TriggerEvent.CONNECT))
+        assertEquals(listOf(8), wifi("Office", TriggerEvent.DISCONNECT))
+        // the entry that counts for this network is off, which blocks its routine too
+        assertEquals(emptyList<Int>(), wifi("HomeNet", TriggerEvent.CONNECT))
+        assertEquals(emptyList<Int>(), wifi("HomeNet", TriggerEvent.DISCONNECT))
+    }
+
+    @Test
+    fun bluetooth_theAddressBeatsTheName_alsoWhenItIsOff() {
+        fun starter(id: String, source: String, on: Boolean, data: String) = RoutineFixtures.routine(id, "x").copy(
+            triggers = listOf(RoutineTrigger(
+                TriggerKind.BLUETOOTH, source, TriggerEvent.CONNECT, name = "Car", enabled = on,
+                data = JsonParser.parseString(data).asJsonObject,
+            )),
+        )
+        val named = starter("named", "Car", true, """{"id":"Car","name":"Car"}""")
+        val bound = starter("bound", "AA:BB:CC:DD:EE:FF", false, """{"address":"AA:BB:CC:DD:EE:FF"}""")
+        fun started(address: String) =
+            StarterMatch.routinesFor(listOf(named, bound), Observed.Bluetooth(address, "Car"), TriggerEvent.CONNECT, normalize)
+
+        assertEquals(emptyList<String>(), started("aa:bb:cc:dd:ee:ff"))
+        assertEquals(listOf("named"), started("11:22:33:44:55:66"))
+    }
+
+    @Test
+    fun beacon_anEntryWithoutAnIdStillHidesTheLaterOneOfItsName() {
+        val noId = """{"enabled":true,"name":"Hall","switchIdx":1,"switchPassword":""}"""
+        val later = """{"enabled":true,"id":"u","name":"Hall","switchIdx":2,"switchPassword":""}"""
+        val result = done(input(mapOf(TriggerKind.BEACON to "[$noId, $later]")))
+        assertEquals(RoutineMigration.NOTE_NO_ID, of(result, TriggerKind.BEACON, 0).note)
+        assertEquals(RoutineMigration.NOTE_DUPLICATE, of(result, TriggerKind.BEACON, 1).note)
+        assertTrue(routines(result).none { it.enabled })
+    }
+
+    @Test
+    fun aPlace_takesThePositionOfTheLastEntryThatHasOne() {
+        fun place(extra: String) = """{"enabled":true,"id":7,"name":"P","switchIdx":1,"radius":100$extra}"""
+        val entries = mapOf(TriggerKind.GEOFENCE to "[${place(""","latLng":{"latitude":1.0,"longitude":2.0}""")}, ${place("")}]")
+        val result = done(input(entries))
+        assertEquals(1.0, of(result, TriggerKind.GEOFENCE, 0).triggers[0].data!!.get("latitude").asDouble, 0.0)
+
+        val stored = RoutineFixtures.routine("r1", "tag").copy(
+            triggers = listOf(RoutineTrigger(TriggerKind.GEOFENCE, "7", TriggerEvent.ENTER)),
+        )
+        val described = done(input(entries, routines = RoutineFixtures.file(RoutineFixtures.json(stored))))
+        assertEquals(1.0, routines(described).first().triggers.single().data!!.get("latitude").asDouble, 0.0)
     }
 
     @Test
@@ -311,14 +392,48 @@ class RoutineMigrationTest {
     @Test
     fun convertingAgain_addsNothing() {
         val first = done()
-        assertEquals(first, done())
+        // the ids follow from the entry, not from the run
+        assertEquals(
+            UUID.nameUUIDFromBytes("NFC|04A1|1".toByteArray()).toString(), of(first, TriggerKind.NFC, 1).id,
+        )
         val routines = first.values.getValue(RoutineStore.KEY)
         val codes = first.values[RoutineStore.CODES_KEY]
-        assertEquals(routines, done(input(routines = routines, codes = codes)).values[RoutineStore.KEY])
+        // the lists are still there, as after a commit that did not remove them
+        val second = done(input(routines = routines, codes = codes))
+        assertEquals(routines, second.values[RoutineStore.KEY])
+        assertTrue(second.placements.all { it.how == PlacedAs.EXISTING })
+        assertEquals(first.placements.map { it.routineId }, second.placements.map { it.routineId })
         assertEquals(
             MigrationWait.NOTHING_TO_MIGRATE,
             (RoutineMigration.migrate(input(emptyMap(), routines = routines, codes = codes)) as MigrationResult.Wait).reason,
         )
+    }
+
+    /** A downgrade, a change in the old app, and the upgrade again. */
+    @Test
+    fun anEntryChangedSinceItsConversion_isKeptAsACopyThatIsOff() {
+        val first = done(input(nfc(entry("", password = "1111"))))
+        val routines = first.values.getValue(RoutineStore.KEY)
+        val codes = first.values[RoutineStore.CODES_KEY]
+        val id = routines(first).single().id
+        for (changed in listOf(
+            entry("", password = "1111").replace("\"switchIdx\":4", "\"switchIdx\":5"),
+            entry("", password = "2222"),
+        )) {
+            val again = done(input(nfc(changed), routines = routines, codes = codes))
+            val after = routines(again)
+            assertEquals(2, after.size)
+            assertEquals(routines(first).single(), after.first())
+            assertFalse(after.last().enabled)
+            assertEquals("replaced_by:$id", after.last().note)
+            assertEquals(PlacedAs.EXTRA_OFF, again.placements.single().how)
+            // once more: the copy is there
+            val third = done(input(
+                nfc(changed), routines = again.values.getValue(RoutineStore.KEY), codes = again.values[RoutineStore.CODES_KEY],
+            ))
+            assertEquals(2, routines(third).size)
+            assertEquals(after.last().id, third.placements.single().routineId)
+        }
     }
 
     @Test
@@ -357,17 +472,77 @@ class RoutineMigrationTest {
     }
 
     @Test
+    fun anOldExport_importedAgain_leavesTheChangedRoutineAndItsCode() {
+        val export = input(nfc(entry("", password = "1111")))
+        val first = imported(export)
+        val migrated = routines(first).single()
+        // afterwards: a night check, a new code, and off
+        val changed = migrated.copy(checks = listOf(RoutineCheck.Night()), enabled = false)
+        val codes = RoutineCodes.write(mapOf(changed.id to mapOf(
+            changed.actions.single().id!! to RoutineCode(4, false, "server-1", "Home", "2222"),
+        )))
+        val device = input(emptyMap(), routines = RoutineJson.write(listOf(RoutineEntry.Ready(changed))), codes = codes)
+        val again = imported(export, device)
+
+        assertFalse(RoutineStore.KEY in again.values)
+        assertFalse(RoutineStore.CODES_KEY in again.values)
+        assertEquals(setOf(changed.id), again.skipped)
+        assertEquals(PlacedAs.SKIPPED, again.placements.single().how)
+
+        // a damaged one on the device stays as it is too
+        val damaged = """{"version":2,"routines":[{"id":"${changed.id}","name":"x"}]}"""
+        val blocked = imported(export, input(emptyMap(), routines = damaged, codes = codes))
+        assertFalse(RoutineStore.KEY in blocked.values)
+        assertEquals(setOf(changed.id), blocked.skipped)
+    }
+
+    @Test
+    fun anOldExport_arrivesOffForAStarterTheDeviceUses_byThatKindsRule() {
+        fun device(t: RoutineTrigger, on: Boolean) = input(emptyMap(), routines = RoutineJson.write(listOf(
+            RoutineEntry.Ready(RoutineFixtures.routine("r1", "x").copy(triggers = listOf(t), enabled = on)),
+        )))
+        fun arrivesOff(kind: TriggerKind, fileEntry: String, mine: RoutineTrigger) {
+            for (on in listOf(true, false)) {
+                val added = routines(imported(input(mapOf(kind to "[$fileEntry]")), device(mine, on))).last()
+                assertFalse("$kind $on", added.enabled)
+                assertEquals(RoutineMigration.NOTE_STARTER_IN_USE, added.note)
+            }
+        }
+        fun data(json: String) = JsonParser.parseString(json).asJsonObject
+
+        arrivesOff(TriggerKind.BLUETOOTH, entry("", id = "aa:bb:cc:dd:ee:ff"), RoutineTrigger(
+            TriggerKind.BLUETOOTH, "AA:BB:CC:DD:EE:FF", TriggerEvent.CONNECT, data = data("""{"address":"AA:BB:CC:DD:EE:FF"}"""),
+        ))
+        arrivesOff(TriggerKind.SPEECH, entry("", id = "good night"), RoutineTrigger(
+            TriggerKind.SPEECH, "sleep", TriggerEvent.FIRE, data = data("""{"phrase":"sleep","alias":"Good night"}"""),
+        ))
+        arrivesOff(TriggerKind.BEACON, entry(""","major":1,"minor":2""", id = "new-uuid"), RoutineTrigger(
+            TriggerKind.BEACON, "old-uuid|3|4", TriggerEvent.ENTER, data = data("""{"region":"N"}"""),
+        ))
+    }
+
+    @Test
+    fun anOldImport_backsUpTheListsOfTheFile() {
+        val export = input(nfc(entry("")))
+        val result = imported(export)
+        assertEquals(export.lists[TriggerKind.NFC], result.values["nfc_tags_before_routines_unparsed_backup"])
+    }
+
+    @Test
     fun anOldExportWithRoutines_needsItsOwnCodeForAChangedRoutine() {
         val lock = RoutineFixtures.routine("r1", "tag").let { r -> r.copy(actions = listOf(r.actions[0].copy(id = "a1"))) }
         val codes = RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(5, false, "s1", "Home", "1234"))))
         fun file(incoming: Routine) = input(nfc(entry("")), routines = RoutineJson.write(listOf(RoutineEntry.Ready(incoming))))
         // as the device holds it after its own migration
         val device = input(emptyMap(), routines = imported(file(lock)).values.getValue(RoutineStore.KEY), codes = codes)
-        fun codesAfter(incoming: Routine) =
-            RoutineCodes.read(imported(file(incoming), device).values[RoutineStore.CODES_KEY])!!["r1"]
-
-        assertEquals("1234", codesAfter(lock)!!.getValue("a1").code)
-        assertEquals(null, codesAfter(lock.copy(triggers = lock.triggers + RoutineTrigger(TriggerKind.NFC, "attacker", TriggerEvent.FIRE))))
+        // the device keeps its routine and its code, whatever the file holds under the same id
+        for (incoming in listOf(
+            lock, lock.copy(triggers = lock.triggers + RoutineTrigger(TriggerKind.NFC, "attacker", TriggerEvent.FIRE)),
+        )) {
+            val result = imported(file(incoming), device)
+            assertFalse(RoutineStore.CODES_KEY in result.values)
+            assertTrue("r1" in result.skipped)
+        }
     }
 
     @Test

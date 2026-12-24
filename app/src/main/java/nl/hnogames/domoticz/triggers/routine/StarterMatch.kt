@@ -1,0 +1,112 @@
+package nl.hnogames.domoticz.triggers.routine
+
+import nl.hnogames.domoticz.containers.BluetoothInfo
+import nl.hnogames.domoticz.triggers.BluetoothMatch
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
+
+/** What the phone saw, for [StarterMatch.routinesFor]. */
+internal sealed class Observed {
+    /** A tag, a code, a network or a place, known by the id it is stored under. */
+    data class Source(val kind: TriggerKind, val source: String) : Observed() {
+        override fun toString() = "Source($kind)"
+    }
+
+    data class Bluetooth(val address: String?, val name: String?) : Observed() {
+        override fun toString() = "Bluetooth"
+    }
+
+    /** A beacon is known by the name of its region, its identifiers may differ. */
+    data class Beacon(val region: String?) : Observed() {
+        override fun toString() = "Beacon"
+    }
+
+    /** [phrase] is what was heard, without an on or off word, compared as [StarterMatch] is told to. */
+    data class Speech(val phrase: String) : Observed() {
+        override fun toString() = "Speech"
+    }
+}
+
+/**
+ * The matching rules of the firing points, over the starters of routines. Pure. A starter that is switched off counts
+ * where an entry that is switched off counted: it can hide another one, but starts nothing.
+ */
+internal object StarterMatch {
+    private fun text(t: RoutineTrigger, key: String): String? =
+        t.data?.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.ifEmpty { null }
+
+    private fun address(t: RoutineTrigger): String? =
+        BluetoothMatch.storedAddress(text(t, "address")) ?: BluetoothMatch.storedAddress(text(t, "id") ?: t.source)
+
+    /** A Bluetooth starter as the entry it came from. */
+    private fun bluetoothEntry(t: RoutineTrigger) = BluetoothInfo().also {
+        val address = address(t)
+        it.id = address ?: text(t, "id") ?: t.source
+        it.name = if (address != null) t.name else text(t, "name") ?: t.name
+    }
+
+    private fun region(t: RoutineTrigger): String? = text(t, "region") ?: t.name?.ifEmpty { null }
+
+    private fun phrases(t: RoutineTrigger, normalize: (String?) -> String): Set<String> =
+        listOfNotNull(text(t, "phrase"), text(t, "alias"), t.source)
+            .map { normalize(it) }.filter { it.isNotEmpty() }.toSet()
+
+    /** Whether one event of the phone can be meant by both. */
+    fun collides(a: RoutineTrigger, b: RoutineTrigger, normalize: (String?) -> String): Boolean {
+        if (a.kind != b.kind) return false
+        return when (a.kind) {
+            TriggerKind.BLUETOOTH -> {
+                val one = address(a)
+                val other = address(b)
+                when {
+                    one != null && other != null -> one.equals(other, ignoreCase = true)
+                    one != null -> named(bluetoothEntry(b), one, a.name)
+                    other != null -> named(bluetoothEntry(a), other, b.name)
+                    else -> {
+                        val x = bluetoothEntry(a)
+                        val y = bluetoothEntry(b)
+                        named(x, y.id, y.name) || named(y, x.id, x.name)
+                    }
+                }
+            }
+            TriggerKind.BEACON -> a.source == b.source || region(a) != null && region(a) == region(b)
+            TriggerKind.SPEECH -> phrases(a, normalize).any { it in phrases(b, normalize) }
+            else -> a.source == b.source
+        }
+    }
+
+    private fun named(entry: BluetoothInfo, address: String?, name: String?) =
+        BluetoothMatch.matches(entry.id, entry.name, address, name)
+
+    /** The routines that [observed] starts with [event], in their order. */
+    fun routinesFor(
+        routines: List<Routine>, observed: Observed, event: TriggerEvent, normalize: (String?) -> String,
+    ): List<String> {
+        fun starting(matches: (RoutineTrigger) -> Boolean) = routines.filter { routine ->
+            routine.enabled && routine.triggers.any { it.enabled && it.event == event && matches(it) }
+        }.map { it.id }
+
+        return when (observed) {
+            is Observed.Source -> StartIndex.routinesFor(routines, observed.kind, observed.source, event)
+            is Observed.Beacon -> starting { it.kind == TriggerKind.BEACON && region(it) != null && region(it) == observed.region }
+            is Observed.Bluetooth -> {
+                // the address beats the name, also when the starter with the address is switched off
+                val all = routines.flatMap { it.triggers }.filter { it.kind == TriggerKind.BLUETOOTH }
+                val entries = all.map { bluetoothEntry(it) }
+                val hit = BluetoothMatch.find(entries, observed.address, observed.name) ?: return emptyList()
+                val winner = all[entries.indexOfFirst { it === hit }]
+                starting { it.kind == TriggerKind.BLUETOOTH && sameDevice(it, winner) }
+            }
+            is Observed.Speech -> {
+                val heard = normalize(observed.phrase)
+                // a phrase runs one routine: the first that is on
+                starting { it.kind == TriggerKind.SPEECH && heard.isNotEmpty() && heard in phrases(it, normalize) }.take(1)
+            }
+        }
+    }
+
+    private fun sameDevice(a: RoutineTrigger, b: RoutineTrigger): Boolean {
+        val one = address(a)
+        return if (one != null) one.equals(address(b), ignoreCase = true) else address(b) == null && a.source == b.source
+    }
+}

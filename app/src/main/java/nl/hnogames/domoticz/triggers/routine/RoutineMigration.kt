@@ -64,6 +64,9 @@ internal enum class PlacedAs {
 
     /** Nothing new: the routine that took it over does the same. */
     EXISTING,
+
+    /** An import only: the device has a routine with this id, which stays as it is. */
+    SKIPPED,
 }
 
 /** Where one list entry went. */
@@ -79,6 +82,8 @@ internal sealed class MigrationResult {
         val repairs: List<MigrationRepair>,
         val runs: Map<String, RoutineRunRecord>,
         val placements: List<Placement>,
+        /** An import only: the ids of the file's routines that the device has already; nothing of them is taken. */
+        val skipped: Set<String> = emptySet(),
     ) : MigrationResult() {
         // the values hold passcodes
         override fun toString() = "Done(placed=${placements.size}, repairs=${repairs.size})"
@@ -171,20 +176,29 @@ internal object RoutineMigration {
                 val occurrence = occurrences.getOrDefault(e.source, 0)
                 occurrences[e.source] = occurrence + 1
                 val id = UUID.nameUUIDFromBytes("${kind.name}|${e.source}|$occurrence".toByteArray(Charsets.UTF_8)).toString()
-                if (id in taken) {
-                    placements += Placement(kind, e.position, id, PlacedAs.NEW)
+                // converted before, and the entry may have been changed since by an older version of the app
+                var free = id
+                var copy = 0
+                var same: String? = null
+                while (free in taken && same == null) {
+                    val there = ready.firstOrNull { it.id == free }
+                    if (there != null && does(there, e, codes[there.id])) same = there.id
+                    else free = UUID.nameUUIDFromBytes("$id|${++copy}".toByteArray(Charsets.UTF_8)).toString()
+                }
+                if (same != null) {
+                    placements += Placement(kind, e.position, same, PlacedAs.EXISTING)
                     continue
                 }
                 val state = e.source?.let { RoutineClaims.state(stored, claims, kind, it) } ?: ClaimState.FREE
                 val named = existing.filter { entry -> RoutineSource(kind.name, e.source.orEmpty()) in entry.sources }
                 if (state == ClaimState.CLAIMED) {
-                    val same = named.filterIsInstance<RoutineEntry.Ready>().firstOrNull { does(it.routine, e) }
-                    if (same != null) {
-                        placements += Placement(kind, e.position, same.routine.id, PlacedAs.EXISTING)
+                    val holder = named.filterIsInstance<RoutineEntry.Ready>().firstOrNull { does(it.routine, e) }
+                    if (holder != null) {
+                        placements += Placement(kind, e.position, holder.routine.id, PlacedAs.EXISTING)
                         continue
                     }
                 }
-                val claimNote = when (state) {
+                val claimNote = if (free != id) "$NOTE_REPLACED_BY:$id" else when (state) {
                     ClaimState.FREE -> null
                     ClaimState.UNKNOWN -> NOTE_UNKNOWN
                     ClaimState.CLAIMED -> named.firstNotNullOfOrNull {
@@ -193,15 +207,15 @@ internal object RoutineMigration {
                 }
                 // the system keeps the last place registered under an id
                 val place = if (kind == TriggerKind.GEOFENCE && e.lost == null) {
-                    list.lastOrNull { it.source == e.source && it.enabled }?.raw
+                    list.lastOrNull { it.source == e.source && it.enabled && hasPosition(it.raw) }?.raw
                 } else null
-                val routine = routine(e, id, if (e.damaged) NOTE_DAMAGED_LIST else claimNote ?: e.lost, place)
+                val routine = routine(e, free, if (e.damaged) NOTE_DAMAGED_LIST else claimNote ?: e.lost, place)
                 if (RoutineJson.readEntry(RoutineJson.toJson(routine)) !is RoutineEntry.Ready) {
                     repairs += MigrationRepair(kind, e.position, RepairProblem.ENTRY_UNUSABLE, e.name)
                     continue
                 }
                 added += routine
-                placements += Placement(kind, e.position, id, if (claimNote == null) PlacedAs.NEW else PlacedAs.EXTRA_OFF)
+                placements += Placement(kind, e.position, free, if (claimNote == null) PlacedAs.NEW else PlacedAs.EXTRA_OFF)
                 val action = routine.actions.firstOrNull()
                 if (action != null && e.password.isNotEmpty()) {
                     val server = if (e.follows) input.activeServer?.takeIf { it.usable } else null
@@ -210,10 +224,10 @@ internal object RoutineMigration {
                     if (serverId == null && serverName == null) {
                         repairs += MigrationRepair(kind, e.position, RepairProblem.CODE_SERVER_UNKNOWN, e.name)
                     }
-                    codes.getOrPut(id) { LinkedHashMap() }[action.id!!] =
+                    codes.getOrPut(free) { LinkedHashMap() }[action.id!!] =
                         RoutineCode(e.idx, action.isSceneOrGroup, serverId, serverName, e.password)
                 }
-                if (e.lost != NOTE_DUPLICATE) lastRun(input, e)?.let { runs[id] = it }
+                if (e.lost != NOTE_DUPLICATE && free == id) lastRun(input, e)?.let { runs[id] = it }
             }
         }
 
@@ -239,8 +253,9 @@ internal object RoutineMigration {
 
     /**
      * The conversion of an export that still holds the trigger lists, merged into what is on the device. [file] holds the
-     * lists, claims, routines and codes of the export, [device] the routines and codes that are stored. Routines of the
-     * device stay unless the file has one with the same id. No list is ever written back.
+     * lists, claims, routines and codes of the export, [device] the routines, codes and backups that are stored. A routine
+     * of the device stays as it is, with its code, also when the file has one with the same id. One that is added arrives
+     * off when the device has a routine, on or off, with the same starter. No list is ever written back.
      */
     fun importOld(file: MigrationInput, device: MigrationInput): MigrationResult {
         if (file.lists.isEmpty()) return MigrationResult.Wait(MigrationWait.NOTHING_TO_MIGRATE)
@@ -265,49 +280,60 @@ internal object RoutineMigration {
 
         val mine = (current as? RoutineList.Ok)?.entries.orEmpty()
         val theirs = (RoutineJson.read(converted.values[RoutineStore.KEY]) as? RoutineList.Ok)?.entries.orEmpty()
-        val arriving = theirs.mapNotNull { idOf(it) }.toSet()
-        val staying = mine.filter { idOf(it) !in arriving }
-        val used = staying.filterIsInstance<RoutineEntry.Ready>().map { it.routine }.filter { it.enabled }
-            .flatMap { r -> r.triggers.filter { it.enabled }.map { RoutineSource(it.kind.name, it.source) } }.toSet()
-        val merged = theirs.map { entry ->
+        val there = mine.mapNotNull { idOf(it) }.toSet()
+        // what the device has stays as it is, only what it does not know is added
+        val added = theirs.filter { entry -> idOf(entry)?.let { it !in there } ?: (entry !in mine) }
+        val skipped = theirs.mapNotNull { idOf(it) }.filter { it in there }.toSet()
+        val used = mine.flatMap { entry ->
+            if (entry is RoutineEntry.Ready) entry.routine.triggers
+            else entry.sources.mapNotNull { source ->
+                TriggerKind.values().firstOrNull { it.name == source.kind }
+                    ?.let { RoutineTrigger(it, source.source, TriggerEvent.FIRE) }
+            }
+        }
+        val arriving = added.map { entry ->
             val r = (entry as? RoutineEntry.Ready)?.routine
-            if (r != null && r.enabled && r.triggers.any { it.enabled && RoutineSource(it.kind.name, it.source) in used }) {
-                RoutineEntry.Ready(r.copy(enabled = false, note = NOTE_STARTER_IN_USE))
-            } else entry
+            val inUse = r != null && r.enabled && r.triggers.any { t ->
+                t.enabled && used.any { StarterMatch.collides(t, it, file.normalize) }
+            }
+            if (inUse) RoutineEntry.Ready(r!!.copy(enabled = false, note = NOTE_STARTER_IN_USE)) else entry
         }
 
-        val before = mine.ready()
-        val after = merged.ready()
         val myCodes = RoutineCodes.read(device.codes)
         val fileCodes = RoutineCodes.read(converted.values[RoutineStore.CODES_KEY]).orEmpty()
-        val codes = LinkedHashMap<String, Map<String, RoutineCode>>()
-        for (entry in staying) idOf(entry)?.let { id -> myCodes?.get(id)?.let { codes[id] = it } }
-        for (id in arriving) {
-            // like any import: a code on the device only goes on with a routine that stays the same
-            val old = before[id]
-            val new = after[id]
-            val keep = if (RoutineStore.sameRun(old, new)) myCodes?.get(id).orEmpty() else emptyMap()
-            val all = keep + fileCodes[id].orEmpty()
-            if (all.isNotEmpty()) codes[id] = all
+        val codes = LinkedHashMap(myCodes.orEmpty())
+        for (id in arriving.mapNotNull { idOf(it) }) {
+            codes.remove(id)
+            fileCodes[id]?.let { codes[id] = it }
         }
 
         val values = LinkedHashMap<String, String>()
         device.routines?.let { backUp(values, device, RoutineStore.KEY, it) }
         device.codes?.let { backUp(values, device, RoutineStore.CODES_KEY, it) }
-        val all = staying + merged
-        if (all.isNotEmpty()) {
-            values[RoutineStore.KEY] = RoutineJson.write(all, (current as? RoutineList.Ok)?.extra ?: JsonObject())
+        // the lists of the file are not written back, so this keeps what was in them
+        for ((kind, raw) in file.lists) backUp(values, device, kind.prefKey, raw)
+        if (arriving.isNotEmpty()) {
+            values[RoutineStore.KEY] =
+                RoutineJson.write(mine + arriving, (current as? RoutineList.Ok)?.extra ?: JsonObject())
         }
-        if (device.codes != null || codes.isNotEmpty()) values[RoutineStore.CODES_KEY] = RoutineCodes.write(codes)
-        return converted.copy(values = values, remove = emptySet(), runs = emptyMap())
+        // codes that cannot be read stay as they are
+        if (myCodes != null && codes != myCodes) values[RoutineStore.CODES_KEY] = RoutineCodes.write(codes)
+        val placements = converted.placements.map { if (it.routineId in skipped) it.copy(how = PlacedAs.SKIPPED) else it }
+        val repairs = converted.repairs.filter { repair ->
+            repair.problem != RepairProblem.CODE_SERVER_UNKNOWN || placements.none {
+                it.how == PlacedAs.SKIPPED && it.kind == repair.kind && it.position == repair.position
+            }
+        }
+        return converted.copy(
+            values = values, remove = emptySet(), runs = emptyMap(), placements = placements, repairs = repairs,
+            skipped = skipped,
+        )
     }
 
     private fun idOf(entry: RoutineEntry) = when (entry) {
         is RoutineEntry.Ready -> entry.routine.id
         is RoutineEntry.Blocked -> entry.id
     }
-
-    private fun List<RoutineEntry>.ready() = filterIsInstance<RoutineEntry.Ready>().associate { it.routine.id to it.routine }
 
     /** A backup is never written over one that holds something else. */
     private fun backUp(values: MutableMap<String, String>, input: MigrationInput, key: String, raw: String) {
@@ -379,10 +405,12 @@ internal object RoutineMigration {
             }
             TriggerKind.BEACON -> {
                 for (e in list) if (e.name.isNullOrEmpty()) e.lost = NOTE_NO_ID
-                for (group in list.filter { it.lost == null }.groupBy { it.name }.values) {
+                // grouped before the entries without an id are left out: the first one of a name hides the later ones
+                for (group in list.filter { !it.name.isNullOrEmpty() }.groupBy { it.name }.values) {
+                    val first = group.first()
                     // the list shows the first one as off, so it arrives off
-                    if (!group.first().enabled) group.first().lost = NOTE_BEACON_OFF
-                    group.drop(1).forEach { it.lost = NOTE_DUPLICATE }
+                    if (first.lost == null && !first.enabled) first.lost = NOTE_BEACON_OFF
+                    group.drop(1).forEach { if (it.lost == null) it.lost = NOTE_DUPLICATE }
                 }
             }
             TriggerKind.GEOFENCE -> for (group in list.filter { it.source != null }.groupBy { it.source }.values) {
@@ -412,16 +440,21 @@ internal object RoutineMigration {
         for (e in list) if (e.source != null && last[key(e)] !== e) e.lost = NOTE_DUPLICATE
     }
 
-    /** Whether [routine] does what the entry does. A passcode is never moved into an existing routine. */
-    private fun does(routine: Routine, e: Entry): Boolean {
+    private fun hasPosition(raw: JsonObject) = raw.get("latLng")?.isJsonObject == true
+
+    /**
+     * Whether [routine] does what the entry does. A passcode is never moved into an existing routine: one with a passcode
+     * does the same only when [codes], those of the routine, hold it already.
+     */
+    private fun does(routine: Routine, e: Entry, codes: Map<String, RoutineCode>? = null): Boolean {
         if (e.idx <= 0) return true
-        if (e.password.isNotEmpty()) return false
         val server = if (routine.activeServer) e.follows
         else routine.serverId?.ifEmpty { null } == e.serverId && routine.serverName?.ifEmpty { null } == e.serverName
         val level = text(e.o, "value")?.ifEmpty { null }
         return server && routine.actions.any {
             it.idx == e.idx && it.isSceneOrGroup == flag(e.o, "isSceneOrGroup") &&
-                it.command == RoutineCommand.FOLLOW_TRIGGER && it.levelName == level
+                it.command == RoutineCommand.FOLLOW_TRIGGER && it.levelName == level &&
+                (e.password.isEmpty() || codes?.get(it.id)?.code == e.password)
         }
     }
 
@@ -522,7 +555,7 @@ internal object RoutineMigration {
                 return@map t.copy(enabled = false, data = JsonObject().apply { addProperty("missing", true) })
             }
             // the system keeps the last place registered under an id
-            val place = if (t.kind == TriggerKind.GEOFENCE) list.lastOrNull { it.enabled }?.raw else null
+            val place = if (t.kind == TriggerKind.GEOFENCE) list.lastOrNull { it.enabled && hasPosition(it.raw) }?.raw else null
             t.copy(
                 name = winner.name.orEmpty(), data = data(winner, place),
                 enabled = winner.enabled && !winner.damaged && winner.lost == null,
