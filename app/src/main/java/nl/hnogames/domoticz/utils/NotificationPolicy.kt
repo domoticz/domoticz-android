@@ -13,4 +13,23 @@ object NotificationPolicy {
         if (muted == null) return true
         return text !in muted && (title == appName || title !in muted)
     }
+
+    /** The notification id, also the request code of its tap: one per text unless the user keeps only the latest. */
+    @JvmStatic
+    fun notificationId(overwrite: Boolean, text: String, latestOnly: Int): Int =
+        if (overwrite) latestOnly else text.hashCode()
+
+    /** The priority of a push, -2 to 2 on the server; 0 when missing or unreadable. */
+    @JvmStatic
+    fun priority(value: String?): Int = value?.trim()?.toIntOrNull() ?: 0
+
+    /**
+     * The priority to create the channels with. Android lets an app lower a channel's importance but never raise
+     * it again, so a low priority message must not reach the channels: it is shown silently instead.
+     */
+    @JvmStatic
+    fun channelPriority(priority: Int): Int = maxOf(priority, 0)
+
+    @JvmStatic
+    fun isSilent(priority: Int): Boolean = priority < 0
 }

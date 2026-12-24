@@ -14,6 +14,7 @@ import java.util.Map;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.utils.GCMUtils;
+import nl.hnogames.domoticz.utils.NotificationPolicy;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -43,12 +44,8 @@ public class FCMMessageInstanceService extends FirebaseMessagingService {
             }
 
             // Determine priority
-            int prio = 0; // default
-            if (data.containsKey("priority")) {
-                String priority = decode(data.get("priority").toString());
-                if (!UsefulBits.isEmpty(priority) && isDigitsOnly(priority))
-                    prio = Integer.valueOf(priority);
-            }
+            int prio = NotificationPolicy.priority(data.containsKey("priority")
+                    ? decode(data.get("priority").toString()) : null);
 
         // Determine device ID
         String deviceId = decode(data.containsKey("deviceid") ? data.get("deviceid").toString() : "");

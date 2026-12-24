@@ -44,7 +44,8 @@ public class NotificationUtil {
     public static String CHANNEL_ID_SENSORS = "Domoticz_Sensors";
     public static String CHANNEL_ID_WEATHER = "Domoticz_Weather";
     public static String CHANNEL_ID_UTILITY = "Domoticz_Utility";
-    private static int NOTIFICATION_ID = 12345;
+    private static final int LATEST_ONLY_ID = 12345;
+    private static int NOTIFICATION_ID = LATEST_ONLY_ID;
 
     public static void sendSimpleNotification(NotificationInfo notification, final Context context) {
         if (notification == null || UsefulBits.isEmpty(notification.getTitle()) || UsefulBits.isEmpty(notification.getText()) || context == null)
@@ -66,14 +67,14 @@ public class NotificationUtil {
                 NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 
                 // Create all notification channels
-                CreateChannel(CHANNEL_ID, notification.getPriority(), false, context);
-                CreateChannel(CHANNEL_ID_SWITCHES, notification.getPriority(), false, context);
-                CreateChannel(CHANNEL_ID_SENSORS, notification.getPriority(), false, context);
-                CreateChannel(CHANNEL_ID_WEATHER, notification.getPriority(), false, context);
-                CreateChannel(CHANNEL_ID_UTILITY, notification.getPriority(), false, context);
+                CreateChannel(CHANNEL_ID, NotificationPolicy.channelPriority(notification.getPriority()), false, context);
+                CreateChannel(CHANNEL_ID_SWITCHES, NotificationPolicy.channelPriority(notification.getPriority()), false, context);
+                CreateChannel(CHANNEL_ID_SENSORS, NotificationPolicy.channelPriority(notification.getPriority()), false, context);
+                CreateChannel(CHANNEL_ID_WEATHER, NotificationPolicy.channelPriority(notification.getPriority()), false, context);
+                CreateChannel(CHANNEL_ID_UTILITY, NotificationPolicy.channelPriority(notification.getPriority()), false, context);
 
-                if (!prefUtil.OverWriteNotifications())
-                    NOTIFICATION_ID = notification.getText().hashCode();
+                NOTIFICATION_ID = NotificationPolicy.notificationId(prefUtil.OverWriteNotifications(),
+                        notification.getText(), LATEST_ONLY_ID);
 
                 // Check if we have a device idx - if so, fetch device info first for actionable notification
                 if (notification.getIdx() > 0) {
@@ -84,8 +85,7 @@ public class NotificationUtil {
                 }
             }
         } catch (Exception ex) {
-            if (ex != null)
-                Log.i("NOTIFY", ex.getMessage());
+            Log.i("NOTIFY", "Notification not shown: " + ex.getClass().getSimpleName());
         }
     }
 
@@ -102,11 +102,7 @@ public class NotificationUtil {
         if (mNotificationManager != null)
             mNotificationManager.notify(notificationId, builder.build());
 
-        try {
-            HandleAlarmSounds(context, loggedNotification, alarmNot);
-        } catch (InterruptedException e) {
-            Log.e("NotificationUtil", "Error handling alarm sounds", e);
-        }
+        HandleAlarmSounds(context, loggedNotification, alarmNot);
     }
 
     /**
@@ -152,11 +148,7 @@ public class NotificationUtil {
                 if (mNotificationManager != null)
                     mNotificationManager.notify(notificationId, builder.build());
 
-                try {
-                    HandleAlarmSounds(context, loggedNotification, alarmNot);
-                } catch (InterruptedException e) {
-                    Log.e("NotificationUtil", "Error handling alarm sounds", e);
-                }
+                HandleAlarmSounds(context, loggedNotification, alarmNot);
             }
 
             @Override
@@ -189,11 +181,14 @@ public class NotificationUtil {
                         .setContentTitle(alarmNot != null && alarmNot.contains(loggedNotification) ?
                                         context.getString(R.string.alarm) + ": " + notification.getTitle() :
                                         notification.getTitle())
-                        .setContentText(alarmNot != null && alarmNot.contains(loggedNotification) ?
-                                       context.getString(R.string.alarm) + ": " + notification.getText() :
-                                       notification.getText())
-                        .setStyle(new NotificationCompat.BigTextStyle().setSummaryText(notification.getText()))
                         .setAutoCancel(true);
+
+        String contentText = alarmNot != null && alarmNot.contains(loggedNotification) ?
+                context.getString(R.string.alarm) + ": " + notification.getText() :
+                notification.getText();
+        builder.setContentText(contentText)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(contentText));
+        applyPriority(builder, notification.getPriority());
 
         int nrOfNotifications = 1;
         NotificationManager mNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -211,7 +206,8 @@ public class NotificationUtil {
         Intent targetIntent = new Intent(context, MainActivity.class);
         if (notification.getIdx() > -1)
             targetIntent.putExtra("TARGETIDX", notification.getIdx());
-        PendingIntent contentIntent = PendingIntent.getActivity(context, 0, targetIntent, PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent contentIntent = PendingIntent.getActivity(context, notificationId, targetIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         builder.setContentIntent(contentIntent);
 
         if (prefUtil.isNotificationsEnabled() && alarmNot != null && alarmNot.contains(loggedNotification)) {
@@ -292,13 +288,11 @@ public class NotificationUtil {
             builder.setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher));
         }
 
-        // Use InboxStyle for better multi-line display
-        NotificationCompat.InboxStyle inboxStyle = new NotificationCompat.InboxStyle()
+        // The whole message when expanded, with the device state under it
+        builder.setStyle(new NotificationCompat.BigTextStyle()
                 .setBigContentTitle(title)
-                .addLine(contentText)
-                .addLine(device.getName() + ": " + deviceStatus);
-
-        builder.setStyle(inboxStyle);
+                .bigText(fullContentText));
+        applyPriority(builder, notification.getPriority());
 
         // Add notification count
         int nrOfNotifications = 1;
@@ -348,6 +342,11 @@ public class NotificationUtil {
         }
 
         return builder;
+    }
+
+    private static void applyPriority(NotificationCompat.Builder builder, int priority) {
+        if (NotificationPolicy.isSilent(priority))
+            builder.setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW);
     }
 
     /**
@@ -510,7 +509,7 @@ public class NotificationUtil {
         return prio;
     }
 
-    private static void HandleAlarmSounds(Context context, String loggedNotification, List<String> alarmNot) throws InterruptedException {
+    private static void HandleAlarmSounds(Context context, String loggedNotification, List<String> alarmNot) {
         SharedPrefUtil prefUtil = new SharedPrefUtil(context);
         if (prefUtil.isNotificationsEnabled() && alarmNot != null && alarmNot.contains(loggedNotification)) {
             Uri alert = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
@@ -522,20 +521,14 @@ public class NotificationUtil {
 
             if (alert != null) {
                 Intent ringtoneServiceStartIntent = new Intent(context, RingtonePlayingService.class);
-                ringtoneServiceStartIntent.putExtra("ringtone-uri", alert.toString());
+                ringtoneServiceStartIntent.putExtra(RingtonePlayingService.EXTRA_URI, alert.toString());
+                ringtoneServiceStartIntent.putExtra(RingtonePlayingService.EXTRA_SECONDS, prefUtil.getAlarmTimer());
                 try {
                     context.startService(ringtoneServiceStartIntent);
                 } catch (IllegalStateException e) {
                     // API 26+: background service start not allowed (also BackgroundServiceStartNotAllowedException on 31+)
                     Log.w("NotificationUtil", "Ringtone service not allowed to start, playing directly");
-                    RingtonePlayingService.playDirect(context, alert);
-                }
-
-                if (prefUtil.getAlarmTimer() > 0) {
-                    Thread.sleep(prefUtil.getAlarmTimer() * 1000L);
-                    Intent stopIntent = new Intent(context, RingtonePlayingService.class);
-                    context.stopService(stopIntent);
-                    RingtonePlayingService.stopDirect();
+                    RingtonePlayingService.playDirect(context, alert, prefUtil.getAlarmTimer());
                 }
             }
         }

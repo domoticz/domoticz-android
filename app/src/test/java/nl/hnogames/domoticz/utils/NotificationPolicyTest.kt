@@ -35,6 +35,31 @@ class NotificationPolicyTest {
     @Test
     fun anotherMuteDoesNotHideIt() = assertTrue(show(listOf("Window")))
 
+    @Test
+    fun eachTextHasItsOwnTapTargetUnlessOnlyTheLatestIsKept() {
+        val first = NotificationPolicy.notificationId(false, "Door opened", 12345)
+        val second = NotificationPolicy.notificationId(false, "Window opened", 12345)
+        assertTrue(first != second)
+        assertTrue(NotificationPolicy.notificationId(true, "Door opened", 12345) == 12345)
+    }
+
+    @Test
+    fun negativePrioritiesAreRead() {
+        assertTrue(NotificationPolicy.priority("-2") == -2)
+        assertTrue(NotificationPolicy.priority("-1") == -1)
+        assertTrue(NotificationPolicy.priority("2") == 2)
+        assertTrue(NotificationPolicy.priority(null) == 0)
+        assertTrue(NotificationPolicy.priority("high") == 0)
+    }
+
+    @Test
+    fun aLowPriorityNeverLowersTheChannels() {
+        assertTrue(NotificationPolicy.channelPriority(-2) == 0)
+        assertTrue(NotificationPolicy.channelPriority(1) == 1)
+        assertTrue(NotificationPolicy.isSilent(-1))
+        assertTrue(!NotificationPolicy.isSilent(0))
+    }
+
     private companion object {
         const val APP = "Domoticz"
     }
