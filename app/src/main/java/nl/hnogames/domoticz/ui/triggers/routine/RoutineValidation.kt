@@ -21,12 +21,24 @@ data class RoutineIssue(val problem: Problem, val key: Int? = null) {
 
         /** A command the editor cannot edit, that is not as it was stored. */
         READ_ONLY_COMMAND,
+
+        /** No minimum and no maximum, or ones no value can be between. */
+        BAD_SENSOR_RANGE,
+        BAD_NIGHT_OFFSET,
+
+        /** The target does not take the command of the action. */
+        COMMAND_NOT_OFFERED,
     }
 }
 
 object RoutineValidation {
-    /** [setpointRange] is what the device of a row takes, null when that is not known. */
-    fun check(d: RoutineDraft, setpointRange: (ActionRow) -> ClosedRange<Double>? = { null }): List<RoutineIssue> {
+    private const val DAY_MINUTES = 24 * 60
+
+    /** [setpointRange] and [offered] are what the device of a row takes, null when that is not known. */
+    fun check(
+        d: RoutineDraft, setpointRange: (ActionRow) -> ClosedRange<Double>? = { null },
+        offered: (ActionRow) -> List<RoutineCommand>? = { null },
+    ): List<RoutineIssue> {
         val issues = ArrayList<RoutineIssue>()
         fun add(problem: RoutineIssue.Problem, key: Int? = null) = issues.add(RoutineIssue(problem, key))
 
@@ -42,7 +54,16 @@ object RoutineValidation {
         for (row in d.checks) when (val c = row.check) {
             is RoutineCheck.TimeWindow -> if (c.startMinute == c.endMinute) add(RoutineIssue.Problem.EMPTY_WINDOW, row.key)
             is RoutineCheck.Weekdays -> if (c.days.isEmpty()) add(RoutineIssue.Problem.NO_WEEKDAY, row.key)
-            is RoutineCheck.Night, is RoutineCheck.SensorRange -> Unit
+            is RoutineCheck.Night ->
+                if (c.sunsetOffsetMin !in -DAY_MINUTES..DAY_MINUTES || c.sunriseOffsetMin !in -DAY_MINUTES..DAY_MINUTES) {
+                    add(RoutineIssue.Problem.BAD_NIGHT_OFFSET, row.key)
+                }
+            is RoutineCheck.SensorRange -> {
+                val bounds = listOfNotNull(c.min, c.max)
+                if (bounds.isEmpty() || bounds.any { it.isNaN() || it.isInfinite() } ||
+                    (c.min != null && c.max != null && c.min > c.max)
+                ) add(RoutineIssue.Problem.BAD_SENSOR_RANGE, row.key)
+            }
         }
         if (d.actions.isEmpty()) add(RoutineIssue.Problem.NO_ACTION)
         if (d.actions.size > Routine.MAX_ACTIONS) add(RoutineIssue.Problem.TOO_MANY_ACTIONS)
@@ -62,6 +83,10 @@ object RoutineValidation {
                 RoutineCommand.COLOR -> if (a !in stored) add(RoutineIssue.Problem.READ_ONLY_COMMAND, row.key)
                 RoutineCommand.ON, RoutineCommand.OFF, RoutineCommand.TOGGLE, RoutineCommand.FOLLOW_TRIGGER -> Unit
             }
+            // the two that are never offered, only kept
+            if (a.command != RoutineCommand.FOLLOW_TRIGGER && a.command != RoutineCommand.COLOR &&
+                offered(row)?.contains(a.command) == false
+            ) add(RoutineIssue.Problem.COMMAND_NOT_OFFERED, row.key)
         }
         return issues
     }

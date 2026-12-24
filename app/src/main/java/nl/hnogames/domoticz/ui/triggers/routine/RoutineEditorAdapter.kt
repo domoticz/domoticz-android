@@ -45,6 +45,14 @@ data class EditorCard(
         )
 }
 
+/** The card with the first error, and the row in it; a null row for an error of the card itself. */
+fun List<EditorCard>.firstWrong(): Pair<Int, Int?>? {
+    val card = indexOfFirst { it.hasError }
+    if (card < 0) return null
+    // the card's own error is shown above its rows
+    return card to (if (this[card].error != null) null else this[card].rows.indexOfFirst { it.error != null })
+}
+
 class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>() {
     private var cards: List<EditorCard> = emptyList()
 
@@ -75,6 +83,10 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
         private val error = view.findViewById<TextView>(R.id.card_error)
         private val rows = view.findViewById<LinearLayout>(R.id.card_rows)
         private val buttons = view.findViewById<LinearLayout>(R.id.card_buttons)
+
+        /** The view that says what is wrong: a row, or with null the card's error. */
+        fun errorView(row: Int?): View? =
+            if (row == null) error else rows.getChildAt(row)?.findViewById(R.id.row_text)
 
         fun bind(card: EditorCard) {
             text(title, card.title)

@@ -70,6 +70,10 @@ sealed class EditorNotice {
     object Unreadable : EditorNotice()
     object ServerMissing : EditorNotice()
     object ServerLocked : EditorNotice()
+    object SensorServerLocked : EditorNotice()
+
+    /** Nothing was saved, because a device is still being read. */
+    object StillReading : EditorNotice()
     object SourceUsed : EditorNotice()
     object StoreUnreadable : EditorNotice()
     object StoreNewer : EditorNotice()
@@ -97,9 +101,10 @@ sealed class SourceNote {
 }
 
 /** [name] is null when no stored trigger has the source. */
+/** [blocked]: the note is why the routine was not saved. */
 data class SourceItem(
     val key: Int, val kind: TriggerKind, val name: String?, val events: List<TriggerEvent>,
-    val note: SourceNote?, val issues: List<RoutineIssue.Problem>,
+    val note: SourceNote?, val issues: List<RoutineIssue.Problem>, val blocked: Boolean = false,
 )
 
 data class CheckItem(val key: Int, val check: RoutineCheck, val issues: List<RoutineIssue.Problem>)
@@ -172,6 +177,10 @@ class RoutineEditorController(
     var notice: EditorNotice? = null
         private set
     var open: OpenCommand? = null
+        private set
+
+    /** A save failed on a row: the screen goes to the first wrong one, once. */
+    var pointAtError = false
         private set
 
     var step: EditorStep
@@ -248,6 +257,10 @@ class RoutineEditorController(
         open = null
     }
 
+    fun errorShown() {
+        pointAtError = false
+    }
+
     private fun update(d: RoutineDraft) {
         draft = d
         state[DRAFT] = RoutineDraftJson.write(d)
@@ -307,9 +320,10 @@ class RoutineEditorController(
         kind: TriggerKind, row: TriggerRow, owned: Boolean, claims: nl.hnogames.domoticz.triggers.routine.RoutineSnapshot,
     ): RoutineSourceRules.Refusal? {
         val source = row.draft.runId.orEmpty()
-        val device = if (row.draft.hasDevice) (reads[ref(row)] as? DeviceRead.Found)?.device else null
+        val found = if (row.draft.hasDevice) reads[ref(row)] as? DeviceRead.Found else null
         return RoutineSourceRules.refusal(
-            kind, row.draft, rows(kind).count { it.draft.runId == row.draft.runId }, claims.isClaimed(kind, source), owned, device,
+            kind, row.draft, rows(kind).count { it.draft.runId == row.draft.runId }, claims.isClaimed(kind, source), owned,
+            found?.device, found?.members,
         )
     }
 
@@ -356,6 +370,10 @@ class RoutineEditorController(
         val d = draft ?: return false
         if (d.actions.isNotEmpty()) {
             tell(EditorNotice.ServerLocked)
+            return false
+        }
+        if (d.checks.any { it.check is RoutineCheck.SensorRange }) {
+            tell(EditorNotice.SensorServerLocked)
             return false
         }
         return true
@@ -449,14 +467,19 @@ class RoutineEditorController(
         reads[Ref(serverId, serverName, p.idx, p.scene)] = found
         val name = found.device.name?.takeIf { it.isNotBlank() } ?: p.name
         val key = p.key
+        val start = RoutineDefaults.command(result.commands)
         if (key == null) {
             val added = d.nextKey
-            update(RoutineEditReducer.reduce(d, RoutineEdit.AddAction(p.idx, name, p.scene)))
+            update(RoutineEditReducer.reduce(d, RoutineEdit.AddAction(p.idx, name, p.scene, start)))
             if (draft?.actions?.any { it.key == added } == true && needsChoice(result)) open = OpenCommand(added)
         } else {
-            update(RoutineEditReducer.reduce(d, RoutineEdit.ReplaceTarget(key, p.idx, name, p.scene)))
+            val before = d.actions.firstOrNull { it.key == key }?.action
+            update(RoutineEditReducer.reduce(d, RoutineEdit.ReplaceTarget(key, p.idx, name, p.scene, start)))
             val command = draft?.actions?.firstOrNull { it.key == key }?.action?.command
-            if (command != null && (command !in result.commands)) open = OpenCommand(key)
+            val other = before != null && (before.idx != p.idx || before.isSceneOrGroup != p.scene)
+            if (command != null && (command !in result.commands || (other && RoutineDefaults.COMMAND !in result.commands))) {
+                open = OpenCommand(key)
+            }
         }
         changed()
     }
@@ -549,9 +572,9 @@ class RoutineEditorController(
     }
 
     private fun issues(d: RoutineDraft): List<RoutineIssue> {
-        val found = RoutineValidation.check(d) { row ->
-            setpointSpec(row.key)?.let { it.min..it.maxValue }
-        }
+        val found = RoutineValidation.check(
+            d, { row -> setpointSpec(row.key)?.let { it.min..it.maxValue } }, { row -> offered(row.key)?.commands },
+        )
         return if (serverBlocks(d) && found.none { it.problem == RoutineIssue.Problem.NO_SERVER }) {
             found + RoutineIssue(RoutineIssue.Problem.NO_SERVER)
         } else found
@@ -575,7 +598,11 @@ class RoutineEditorController(
             d.baseline == null, d.name,
             if (env.servers().size > 1 || missing || serverError) ServerLine(d.serverName, missing, serverError) else null,
             d.sources.map { s ->
-                SourceItem(s.key, s.kind, shownName(s.kind, s.source), s.events.map { it.event }, sourceNote(s, owned, claims), of(s.key))
+                val note = sourceNote(s, owned, claims)
+                SourceItem(
+                    s.key, s.kind, shownName(s.kind, s.source), s.events.map { it.event }, note, of(s.key),
+                    showIssues && s.routineSource !in owned && note != null && note != SourceNote.Checking,
+                )
             },
             d.checks.map { CheckItem(it.key, it.check, of(it.key)) },
             actions,
@@ -597,16 +624,19 @@ class RoutineEditorController(
 
     private fun attempt(confirmed: Boolean) {
         val d = draft ?: return
-        if (pick != null) return
+        if (pick != null) return tell(EditorNotice.StillReading)
         // the triggers may have changed while editing
         rows = HashMap()
         readAll()
         val owned = owned(d)
         val claims = env.store.snapshot()
-        val badSource = d.sources.any { it.routineSource !in owned && sourceNote(it, owned, claims) != null }
-        if (issues(d).isNotEmpty() || badSource) {
-            showIssues = true
+        val notes = d.sources.filter { it.routineSource !in owned }.mapNotNull { sourceNote(it, owned, claims) }
+        val wrong = issues(d).isNotEmpty() || notes.any { it != SourceNote.Checking }
+        if (wrong || notes.isNotEmpty()) {
             step = EditorStep.NONE
+            if (!wrong) return tell(EditorNotice.StillReading)
+            showIssues = true
+            pointAtError = true
             changed()
             return
         }

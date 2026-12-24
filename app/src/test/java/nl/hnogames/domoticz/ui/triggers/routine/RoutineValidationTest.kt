@@ -13,7 +13,7 @@ class RoutineValidationTest {
     private val valid = RoutineDraft.of(RoutineFixtures.routine())
 
     private fun problems(d: RoutineDraft, range: ClosedRange<Double>? = null) =
-        RoutineValidation.check(d) { range }.map { it.problem }
+        RoutineValidation.check(d, { range }).map { it.problem }
 
     private fun with(command: RoutineCommand, value: Double? = null, levelName: String? = null) = valid.copy(
         actions = listOf(ActionRow(2, RoutineAction(5, "Lamp", false, command, value, levelName = levelName))),
@@ -52,6 +52,29 @@ class RoutineValidationTest {
 
         assertEquals(listOf(Problem.NO_SELECTOR_LEVEL), problems(with(RoutineCommand.SELECTOR_LEVEL, 10.0)))
         assertEquals(emptyList<Problem>(), problems(with(RoutineCommand.SELECTOR_LEVEL, 10.0, "Low")))
+    }
+
+    @Test
+    fun checksThatCanNeverBeJudged() {
+        fun check(c: RoutineCheck) = problems(valid.copy(checks = listOf(CheckRow(9, c))))
+        fun sensor(min: Double?, max: Double?) = check(RoutineCheck.SensorRange(3, "Hall", "Temp", min, max))
+        for ((min, max) in listOf(null to null, 5.0 to 4.0, Double.NaN to null, null to Double.POSITIVE_INFINITY)) {
+            assertEquals(listOf(Problem.BAD_SENSOR_RANGE), sensor(min, max))
+        }
+        for ((min, max) in listOf(5.0 to 5.0, null to 4.0, 5.0 to null)) assertEquals(emptyList<Problem>(), sensor(min, max))
+        assertEquals(listOf(Problem.BAD_NIGHT_OFFSET), check(RoutineCheck.Night(1441, 0)))
+        assertEquals(listOf(Problem.BAD_NIGHT_OFFSET), check(RoutineCheck.Night(0, -1441)))
+        assertEquals(emptyList<Problem>(), check(RoutineCheck.Night(-1440, 1440)))
+    }
+
+    @Test
+    fun aCommandTheTargetDoesNotTake_isAnError() {
+        fun offered(command: RoutineCommand) =
+            RoutineValidation.check(with(command), offered = { listOf(RoutineCommand.SELECTOR_LEVEL) }).map { it.problem }
+        assertEquals(listOf(Problem.COMMAND_NOT_OFFERED), offered(RoutineCommand.ON))
+        assertEquals(emptyList<Problem>(), offered(RoutineCommand.FOLLOW_TRIGGER))
+        // what the target takes is not known
+        assertEquals(emptyList<Problem>(), problems(with(RoutineCommand.ON)))
     }
 
     @Test

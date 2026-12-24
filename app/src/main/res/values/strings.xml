@@ -1665,4 +1665,9 @@
     <string name="routine_closed_gone">This routine no longer exists.</string>
     <string name="routine_source_used">Another routine took one of these triggers.</string>
     <string name="routine_close">Close</string>
+    <string name="routine_server_locked_sensor">Remove the sensor conditions first to change the server.</string>
+    <string name="routine_still_reading">Still reading a device. Try saving again in a moment.</string>
+    <string name="routine_issue_sensor_range">Remove this condition: it needs a minimum or a maximum, and the minimum may not be above the maximum.</string>
+    <string name="routine_issue_night_offset">Remove this condition: its sunset or sunrise offset is more than a day.</string>
+    <string name="routine_issue_command">The device does not take this command. Choose what it does again.</string>
 </resources>

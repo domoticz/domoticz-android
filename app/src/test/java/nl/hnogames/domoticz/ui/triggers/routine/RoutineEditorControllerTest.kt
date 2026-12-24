@@ -1,9 +1,13 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticz.triggers.routine.FakeRoutinePrefs
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
@@ -38,8 +42,16 @@ class RoutineEditorControllerTest {
         /** Answers at once when set; otherwise the test answers through [asked]. */
         var answer: ((Int) -> DeviceRead)? = { idx -> DeviceRead.Found(DeviceFixtures.device(idx = idx, name = "Lamp"), null) }
 
+        /** The device and scene flag the first tag switches directly. */
+        var linked: Pair<Int, Boolean>? = null
+
         override fun triggers(kind: TriggerKind) = if (kind != TriggerKind.NFC) emptyList() else tags.map {
-            TriggerRow(TriggerDraft(TriggerKey(it, 0), name = it, serverId = "s1", serverName = "Home"), TriggerServerState.Active)
+            val link = linked.takeIf { _ -> it == tags.first() }
+            val draft = TriggerDraft(TriggerKey(it, 0), name = it, serverId = "s1", serverName = "Home")
+            TriggerRow(
+                if (link == null) draft else draft.copy(deviceIdx = link.first, isSceneOrGroup = link.second),
+                TriggerServerState.Active,
+            )
         }
 
         override fun kindName(kind: TriggerKind) = kind.name
@@ -223,6 +235,100 @@ class RoutineEditorControllerTest {
         assertTrue(c.view()!!.actions.first().canDown)
         env.serverThere = false
         assertTrue(c.view()!!.actions.none { it.canUp || it.canDown })
+    }
+
+    /** tag-a switches [idx] directly. */
+    private fun link(idx: Int = 7, scene: Boolean = false) {
+        env.linked = idx to scene
+    }
+
+    private fun RoutineEditorController.sourceRow() = view()!!.sources.single()
+
+    private fun RoutineEditorController.choice() = sourceChoices().first { it.source == "tag-a" }
+
+    @Test fun aTriggerOfAProtectedDeviceIsNotTakenOver() {
+        link()
+        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it) { put("Protected", true) }, null) }
+        val c = editor()
+        assertEquals(RoutineSourceRules.Refusal.PROTECTED, c.choice().refusal)
+        c.addSource(TriggerKind.NFC, "tag-a")
+        assertTrue(c.draft!!.sources.isEmpty())
+    }
+
+    @Test fun aTriggerOfASceneWithAGuardedMemberIsNotTakenOver() {
+        link(scene = true)
+        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, type = "Scene", subType = null), SceneBlock.GUARDED) }
+        val c = editor()
+        assertEquals(RoutineSourceRules.Refusal.MEMBER_GUARDED, c.choice().refusal)
+        c.addSource(TriggerKind.NFC, "tag-a")
+        assertTrue(c.draft!!.sources.isEmpty())
+    }
+
+    @Test fun aLinkedDeviceThatCannotBeReadIsNotTakenOver() {
+        link()
+        env.answer = null
+        val c = editor()
+        assertTrue(c.choice().checking)
+        c.addSource(TriggerKind.NFC, "tag-a")
+        env.asked.single().second(DeviceRead.Offline)
+        assertEquals(RoutineSourceRules.Refusal.CANNOT_CHECK, c.choice().refusal)
+        assertTrue(c.draft!!.sources.isEmpty())
+    }
+
+    @Test fun savingWhileADeviceIsReadSaysWhy() {
+        val c = filled()
+        env.answer = null
+        c.beginPick(null)
+        c.picked(6, "Fan", false)
+        c.save()
+        assertEquals(EditorNotice.StillReading, c.notice)
+        assertEquals(EditorStep.NONE, c.step)
+    }
+
+    @Test fun savingWhileATriggerIsCheckedSaysWhy() {
+        val c = filled()
+        link()
+        env.answer = null
+        c.save()
+        assertEquals(EditorNotice.StillReading, c.notice)
+        assertEquals(EditorStep.NONE, c.step)
+        assertFalse(c.pointAtError)
+    }
+
+    @Test fun aFailedSavePointsAtTheErrorOnce() {
+        val c = filled()
+        link()
+        env.answer = { DeviceRead.Offline }
+        c.save()
+        assertTrue(c.pointAtError)
+        assertTrue(c.sourceRow().blocked)
+        c.errorShown()
+        assertFalse(c.pointAtError)
+    }
+
+    @Test fun aSensorCheckKeepsTheServerAndSaysWhy() {
+        val routine = RoutineFixtures.routine("r1", "tag-a")
+        env.store.save(routine.copy(checks = listOf(RoutineCheck.SensorRange(3, "Hall", "Temp", null, 20.0))))
+        val c = editor("r1")
+        c.draft!!.actions.forEach { c.removeAction(it.key) }
+        assertFalse(c.chooseServer())
+        assertEquals(EditorNotice.SensorServerLocked, c.notice)
+    }
+
+    private fun addOf(device: DevicesInfo): RoutineEditorController {
+        env.answer = { DeviceRead.Found(device, null) }
+        return editor().also {
+            it.beginPick(null)
+            it.picked(5, "Device", false)
+        }
+    }
+
+    @Test fun aNewActionStartsWithACommandItsTargetTakes() {
+        val c = addOf(DeviceFixtures.sensor(type = "Thermostat", subType = "SetPoint", data = "20", idx = 5) { put("SetPoint", "20") })
+        val action = c.draft!!.actions.single()
+        assertEquals(RoutineCommand.SETPOINT, action.action.command)
+        assertNull(action.action.value)
+        assertEquals(action.key, c.open!!.key)
     }
 
     @Test fun anUnknownRoutineIsClosed() {

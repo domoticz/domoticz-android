@@ -22,8 +22,8 @@ class RoutineRulesTest {
 
     private fun source(
         d: TriggerDraft = trigger, kind: TriggerKind = TriggerKind.NFC, same: Int = 1, claim: ClaimState = ClaimState.FREE,
-        owned: Boolean = false, device: DevicesInfo? = null,
-    ) = RoutineSourceRules.refusal(kind, d, same, claim, owned, device)
+        owned: Boolean = false, device: DevicesInfo? = null, members: SceneBlock? = null,
+    ) = RoutineSourceRules.refusal(kind, d, same, claim, owned, device, members)
 
     @Test
     fun sources() {
@@ -40,6 +40,24 @@ class RoutineRulesTest {
             source(linked, device = lock) to Refusal.LOCK,
             source(linked) to Refusal.CANNOT_CHECK,
             source(linked, device = DeviceFixtures.device(idx = 2)) to Refusal.CANNOT_CHECK,
+        )
+        cases.forEachIndexed { i, (actual, expected) -> assertEquals("case $i", expected, actual) }
+    }
+
+    @Test
+    fun sourceTargetsConversionRefuses() {
+        val guarded = DeviceFixtures.device { put("Protected", true) }
+        val scene = DeviceFixtures.device(type = "Scene", subType = null, switchTypeVal = 0)
+        val toScene = linked.copy(isSceneOrGroup = true)
+        val cases = listOf(
+            source(linked, device = guarded) to Refusal.PROTECTED,
+            source(toScene, device = scene) to null,
+            source(toScene, device = scene, members = SceneBlock.GUARDED) to Refusal.MEMBER_GUARDED,
+            source(toScene, device = scene, members = SceneBlock.UNREADABLE) to Refusal.MEMBERS_UNREADABLE,
+            // the link says scene and the idx is not one, or the other way round
+            source(toScene, device = lamp) to Refusal.CANNOT_CHECK,
+            source(linked, device = scene) to Refusal.CANNOT_CHECK,
+            source(linked, device = guarded, owned = true) to null,
         )
         cases.forEachIndexed { i, (actual, expected) -> assertEquals("case $i", expected, actual) }
     }

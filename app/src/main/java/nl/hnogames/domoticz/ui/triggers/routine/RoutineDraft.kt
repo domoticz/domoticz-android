@@ -110,6 +110,10 @@ object RoutineDefaults {
 
     val COMMAND = RoutineCommand.ON
 
+    /** What an action on a target that takes [offered] starts with. */
+    fun command(offered: List<RoutineCommand>): RoutineCommand =
+        if (COMMAND in offered) COMMAND else offered.firstOrNull() ?: COMMAND
+
     /** The name to save: an empty one becomes the name of the first trigger. */
     fun name(draft: RoutineDraft, triggerName: (SourceRow) -> String?): String =
         draft.name.trim().ifEmpty { draft.sources.firstOrNull()?.let(triggerName).orEmpty() }

@@ -17,8 +17,14 @@ sealed class RoutineEdit {
     data class AddCheck(val check: RoutineCheck) : RoutineEdit()
     data class ReplaceCheck(val key: Int, val check: RoutineCheck) : RoutineEdit()
     data class RemoveCheck(val key: Int) : RoutineEdit()
-    data class AddAction(val idx: Int, val name: String, val isSceneOrGroup: Boolean) : RoutineEdit()
-    data class ReplaceTarget(val key: Int, val idx: Int, val name: String, val isSceneOrGroup: Boolean) : RoutineEdit()
+    /** [command] is one the target takes; it has no value yet. */
+    data class AddAction(
+        val idx: Int, val name: String, val isSceneOrGroup: Boolean, val command: RoutineCommand = RoutineDefaults.COMMAND,
+    ) : RoutineEdit()
+    data class ReplaceTarget(
+        val key: Int, val idx: Int, val name: String, val isSceneOrGroup: Boolean,
+        val command: RoutineCommand = RoutineDefaults.COMMAND,
+    ) : RoutineEdit()
     data class SetCommand(val key: Int, val command: RoutineCommand) : RoutineEdit()
     data class SetValue(val key: Int, val value: Double?) : RoutineEdit()
     data class SetSelectorLevel(val key: Int, val level: Int, val name: String) : RoutineEdit()
@@ -33,9 +39,7 @@ sealed class RoutineEdit {
 object RoutineEditReducer {
     fun reduce(d: RoutineDraft, edit: RoutineEdit): RoutineDraft = when (edit) {
         is RoutineEdit.Rename -> d.copy(name = edit.name)
-        // an idx means another device on another server
-        is RoutineEdit.SetServer ->
-            if (d.actions.isEmpty()) d.copy(serverId = edit.id, serverName = edit.name) else d
+        is RoutineEdit.SetServer -> setServer(d, edit)
         is RoutineEdit.AddSource ->
             if (d.sources.any { it.kind == edit.kind && it.source == edit.source }) d
             else d.copy(
@@ -63,14 +67,14 @@ object RoutineEditReducer {
             if (d.actions.size >= Routine.MAX_ACTIONS) d
             else d.copy(
                 actions = d.actions + ActionRow(
-                    d.nextKey, RoutineAction(edit.idx, edit.name, edit.isSceneOrGroup, RoutineDefaults.COMMAND),
+                    d.nextKey, RoutineAction(edit.idx, edit.name, edit.isSceneOrGroup, edit.command),
                 ),
                 nextKey = d.nextKey + 1,
             )
         is RoutineEdit.ReplaceTarget -> action(d, edit.key) {
             // another target may not take the command; the same one was only renamed
             if (it.idx == edit.idx && it.isSceneOrGroup == edit.isSceneOrGroup) it.copy(name = edit.name)
-            else RoutineAction(edit.idx, edit.name, edit.isSceneOrGroup, RoutineDefaults.COMMAND, extra = it.extra)
+            else RoutineAction(edit.idx, edit.name, edit.isSceneOrGroup, edit.command, extra = it.extra)
         }
         is RoutineEdit.SetCommand -> action(d, edit.key) {
             // follow-trigger and colour are kept when stored, never newly chosen
@@ -96,6 +100,17 @@ object RoutineEditReducer {
 
     private fun action(d: RoutineDraft, key: Int, change: (RoutineAction) -> RoutineAction) =
         d.copy(actions = d.actions.map { if (it.key == key) it.copy(action = change(it.action)) else it })
+
+    /** An idx means another device or sensor on another server, so nothing that holds one goes along. */
+    private fun setServer(d: RoutineDraft, edit: RoutineEdit.SetServer): RoutineDraft {
+        if (edit.id == d.serverId && edit.name == d.serverName) return d
+        if (d.actions.isNotEmpty() || d.checks.any { it.check is RoutineCheck.SensorRange }) return d
+        // and an undo must not bring one back
+        val removed = d.removed.takeUnless {
+            it is RemovedRow.Action || (it is RemovedRow.Check && it.row.check is RoutineCheck.SensorRange)
+        }
+        return d.copy(serverId = edit.id, serverName = edit.name, removed = removed)
+    }
 
     /** At most one time window and one weekday check can be added; more that are stored stay. */
     private fun addCheck(d: RoutineDraft, check: RoutineCheck): RoutineDraft {

@@ -55,6 +55,19 @@ class RoutineDraftTest {
     }
 
     @Test
+    fun commandsTheEditorDoesNotOffer_areSavedAsStored() {
+        val r = RoutineFixtures.routine()
+        val stored = r.copy(
+            actions = listOf(
+                r.actions[0].copy(command = RoutineCommand.FOLLOW_TRIGGER, levelName = "Low"),
+                r.actions[0].copy(idx = 6, command = RoutineCommand.COLOR, value = 40.0, color = "{\"m\":3}"),
+            )
+        )
+        val read = RoutineDraftJson.read(RoutineDraftJson.write(RoutineDraft.of(stored)))!!
+        assertEquals(stored.actions, read.toRoutine().actions)
+    }
+
+    @Test
     fun dirty_isADifferenceFromTheBaseline() {
         val new = RoutineDraft.new("s1", "Home")
         assertFalse(new.isDirty)

@@ -67,6 +67,28 @@ class RoutineEditReducerTest {
     }
 
     @Test
+    fun aServerChange_leavesNoIdxOfTheOldServerBehind() {
+        val move = RoutineEdit.SetServer("s2", "B")
+        val sensor = RoutineCheck.SensorRange(3, "Hall", "Temp", null, 20.0)
+        // a removed action does not come back under another server
+        val undone = empty.edit(RoutineEdit.AddAction(1, "A", false), RoutineEdit.RemoveAction(1), move, RoutineEdit.UndoRemove)
+        assertEquals("s2", undone.serverId)
+        assertEquals(emptyList<Int>(), undone.targets())
+        // nor does a removed sensor check
+        val checked = empty.edit(RoutineEdit.AddCheck(sensor), RoutineEdit.RemoveCheck(1), move, RoutineEdit.UndoRemove)
+        assertEquals("s2", checked.serverId)
+        assertEquals(0, checked.checks.size)
+        // and a sensor check keeps the server
+        assertEquals("s1", empty.edit(RoutineEdit.AddCheck(sensor), move).serverId)
+        // what holds no idx can still be undone
+        val window = empty.edit(RoutineEdit.AddCheck(RoutineDefaults.window()), RoutineEdit.RemoveCheck(1), move, RoutineEdit.UndoRemove)
+        assertEquals(1, window.checks.size)
+        // the same server is no change
+        val same = three.edit(RoutineEdit.RemoveAction(1), RoutineEdit.SetServer("s1", "Home"), RoutineEdit.UndoRemove)
+        assertEquals(listOf(1, 2, 3), same.targets())
+    }
+
+    @Test
     fun commandsAndValues() {
         val level = three.edit(RoutineEdit.SetCommand(1, RoutineCommand.LEVEL), RoutineEdit.SetValue(1, 30.0))
         assertEquals(30.0, level.actions[0].action.value)

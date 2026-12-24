@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import android.graphics.Rect
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.view.LayoutInflater
@@ -8,10 +9,12 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.bundleOf
 import androidx.core.view.MenuProvider
+import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -45,7 +48,6 @@ class RoutineEditorFragment : Fragment() {
     private var list: RecyclerView? = null
     private var dialog: AlertDialog? = null
     private var dialogStep = EditorStep.NONE
-    private var scrollToError = false
 
     private val locale: Locale get() = UsefulBits.getDisplayLocale(requireContext())
 
@@ -71,7 +73,6 @@ class RoutineEditorFragment : Fragment() {
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 if (menuItem.itemId != MENU_SAVE) return false
-                scrollToError = true
                 editor.save()
                 return true
             }
@@ -312,15 +313,27 @@ class RoutineEditorFragment : Fragment() {
         requireActivity().setTitle(if (view.isNew) R.string.routine_new else R.string.routine_edit_title)
         val cards = listOf(head(view), whenCard(view), onlyIfCard(view), doCard(view))
         adapter.submit(cards)
-        if (scrollToError) {
-            scrollToError = false
-            cards.indexOfFirst { it.hasError }.takeIf { it >= 0 }?.let { list?.scrollToPosition(it) }
+        if (editor.pointAtError) {
+            editor.errorShown()
+            cards.firstWrong()?.let { (card, row) -> pointAt(card, row) }
         }
         showStep()
         notice()
         editor.open?.takeIf { !childFragmentManager.isStateSaved }?.let {
             editor.openShown()
             chooseCommand(it.key)
+        }
+    }
+
+    /** Scrolls to a wrong row and moves the accessibility focus there, so it is read out. */
+    private fun pointAt(card: Int, row: Int?) {
+        val list = list ?: return
+        list.scrollToPosition(card)
+        list.doOnPreDraw {
+            val holder = list.findViewHolderForAdapterPosition(card) as? RoutineEditorAdapter.Holder ?: return@doOnPreDraw
+            val target = holder.errorView(row) ?: return@doOnPreDraw
+            target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
+            target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
         }
     }
 
@@ -362,16 +375,17 @@ class RoutineEditorFragment : Fragment() {
                 menu.add(EditorMenu(getString(R.string.routine_events)) { chooseEvents(s.key) })
             }
             menu.add(EditorMenu(getString(R.string.routine_remove)) { editor.removeSource(s.key) })
+            val note = when (val n = s.note) {
+                null -> null
+                SourceNote.Missing -> getString(R.string.routine_note_missing_trigger)
+                SourceNote.Checking -> getString(R.string.routine_reading_device)
+                is SourceNote.Refused -> RoutineEditorStrings.source(c, n.reason)
+            }
             EditorRow(
                 RoutineTexts.claim(c, s.kind, name),
                 s.events.joinToString(", ") { RoutineEditorStrings.event(c, it) },
-                note = when (val n = s.note) {
-                    null -> null
-                    SourceNote.Missing -> getString(R.string.routine_note_missing_trigger)
-                    SourceNote.Checking -> getString(R.string.routine_reading_device)
-                    is SourceNote.Refused -> RoutineEditorStrings.source(c, n.reason)
-                },
-                error = issues(s.issues),
+                note = note.takeUnless { s.blocked },
+                error = listOfNotNull(note.takeIf { s.blocked }, issues(s.issues)).joinToString("\n").ifEmpty { null },
                 menu = menu,
             )
         }
@@ -409,9 +423,11 @@ class RoutineEditorFragment : Fragment() {
                     onClick = { chooseDays(item.key, check.days) },
                     menu = listOf(EditorMenu(getString(R.string.routine_change_days)) { chooseDays(item.key, check.days) }, remove),
                 )
-                is RoutineCheck.Night -> EditorRow(getString(R.string.routine_night_title), menu = listOf(remove))
-                is RoutineCheck.SensorRange ->
-                    EditorRow(getString(R.string.routine_check_sensor, check.name), menu = listOf(remove))
+                is RoutineCheck.Night ->
+                    EditorRow(getString(R.string.routine_night_title), error = issues(item.issues), menu = listOf(remove))
+                is RoutineCheck.SensorRange -> EditorRow(
+                    getString(R.string.routine_check_sensor, check.name), error = issues(item.issues), menu = listOf(remove),
+                )
             }
         }
         val buttons = ArrayList<EditorButton>()
@@ -472,6 +488,8 @@ class RoutineEditorFragment : Fragment() {
             EditorNotice.Unreadable -> getString(R.string.routine_device_unread)
             EditorNotice.ServerMissing -> getString(R.string.routine_server_missing)
             EditorNotice.ServerLocked -> getString(R.string.routine_server_locked)
+            EditorNotice.SensorServerLocked -> getString(R.string.routine_server_locked_sensor)
+            EditorNotice.StillReading -> getString(R.string.routine_still_reading)
             EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
             EditorNotice.StoreUnreadable -> getString(R.string.routine_no_list)
             EditorNotice.StoreNewer -> getString(R.string.routine_repair_newer)

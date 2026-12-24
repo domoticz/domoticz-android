@@ -16,6 +16,9 @@ object RoutineEditorStrings {
             RoutineSourceRules.Refusal.NO_ID -> R.string.routine_source_no_id
             RoutineSourceRules.Refusal.PASSWORD -> R.string.routine_no_password
             RoutineSourceRules.Refusal.LOCK -> R.string.routine_no_lock
+            RoutineSourceRules.Refusal.PROTECTED -> R.string.routine_no_protected
+            RoutineSourceRules.Refusal.MEMBER_GUARDED -> R.string.routine_no_member
+            RoutineSourceRules.Refusal.MEMBERS_UNREADABLE -> R.string.routine_no_members_read
             RoutineSourceRules.Refusal.SHARED -> R.string.routine_no_shared
             RoutineSourceRules.Refusal.USED -> R.string.routine_no_used
             RoutineSourceRules.Refusal.CLAIMS_UNREADABLE -> R.string.routine_maybe_used
@@ -48,6 +51,9 @@ object RoutineEditorStrings {
         RoutineIssue.Problem.BAD_SETPOINT -> c.getString(R.string.routine_issue_setpoint)
         RoutineIssue.Problem.NO_SELECTOR_LEVEL -> c.getString(R.string.routine_issue_selector)
         RoutineIssue.Problem.READ_ONLY_COMMAND -> c.getString(R.string.routine_issue_read_only)
+        RoutineIssue.Problem.BAD_SENSOR_RANGE -> c.getString(R.string.routine_issue_sensor_range)
+        RoutineIssue.Problem.BAD_NIGHT_OFFSET -> c.getString(R.string.routine_issue_night_offset)
+        RoutineIssue.Problem.COMMAND_NOT_OFFERED -> c.getString(R.string.routine_issue_command)
     }
 
     fun event(c: Context, e: TriggerEvent): String = c.getString(
