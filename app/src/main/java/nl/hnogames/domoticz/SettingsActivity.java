@@ -13,6 +13,7 @@ import androidx.appcompat.widget.Toolbar;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.preference.PreferenceFragment;
 import nl.hnogames.domoticz.ui.ScoopSettingsActivity;
+import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -86,6 +87,11 @@ public class SettingsActivity extends AppCompatAssistActivity {
     }
 
     public void exportSettings() {
+        DialogFactory.confirm(this, R.string.export_settings, R.string.settings_export_warning,
+                R.string.export, R.string.cancel, this::chooseExportFile);
+    }
+
+    private void chooseExportFile() {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("plain/txt");

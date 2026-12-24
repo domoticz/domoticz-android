@@ -237,6 +237,27 @@ public class ServerUtil {
     }
 
     /**
+     * False for a stored server list that would load as damaged: not a JSON array, or only entries
+     * that cannot be read.
+     */
+    public static boolean isReadableServerList(String stored) {
+        if (UsefulBits.isEmpty(stored))
+            return true;
+        try {
+            JSONArray list = new JSONArray(stored);
+            ServerUtil reader = new ServerUtil((SharedPreferences) null);
+            for (int i = 0; i < list.length(); i++) {
+                Object entry = list.opt(i);
+                if (entry instanceof JSONObject && reader.parseServer((JSONObject) entry) != null)
+                    return true;
+            }
+            return list.length() == 0;
+        } catch (JSONException e) {
+            return false;
+        }
+    }
+
+    /**
      * Reads one stored server, or null when it is unreadable. A name is required; any other missing
      * or null value gets the default of {@link ServerInfo}.
      */

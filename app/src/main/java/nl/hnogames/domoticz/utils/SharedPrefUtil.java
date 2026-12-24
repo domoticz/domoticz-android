@@ -19,7 +19,6 @@ import com.google.gson.reflect.TypeToken;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -1273,6 +1272,7 @@ public class SharedPrefUtil {
                 outputStream.close();
             } catch (IOException e) {
                 e.printStackTrace();
+                return false;
             }
 
             // Write original settings to preferences
@@ -1287,12 +1287,12 @@ public class SharedPrefUtil {
     @SuppressWarnings({"UnnecessaryUnboxing", "unchecked"})
     public boolean loadSharedPreferencesFromFile(Uri src) {
         boolean res = false;
-        ObjectInputStream input = null;
         //noinspection TryWithIdenticalCatches
-        try {
-            InputStream iputStream = mContext.getContentResolver().openInputStream(src);
-            input = new ObjectInputStream(iputStream);
-            Map<String, ?> entries = (Map<String, ?>) input.readObject();
+        try (InputStream inputStream = mContext.getContentResolver().openInputStream(src)) {
+            // the whole file is read and checked before the first key is written
+            Map<String, ?> entries = SettingsImport.read(inputStream);
+            // an editor of its own, so a failed import leaves nothing pending
+            SharedPreferences.Editor editor = prefs.edit();
             for (Map.Entry<String, ?> entry : entries.entrySet()) {
                 Object v = entry.getValue();
                 String key = entry.getKey();
@@ -1338,13 +1338,13 @@ public class SharedPrefUtil {
         } catch (ClassNotFoundException e) {
             e.printStackTrace();
         } catch (Exception ex) {
-        } finally {
+        }
+        if (res) {
             try {
-                if (input != null) {
-                    input.close();
-                }
-            } catch (IOException ex) {
-                ex.printStackTrace();
+                // the cached servers are from before the import
+                StaticHelper.getServerUtil(mContext, true);
+            } catch (Exception ex) {
+                Log.w(TAG, "Could not reload the servers after the import");
             }
         }
         return res;

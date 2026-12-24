@@ -635,6 +635,8 @@
     <string name="title_activity_server_settings">Server settings</string>
     <string name="multi_server">Multi Server</string>
     <string name="export_settings">Export settings</string>
+    <string name="export">Export</string>
+    <string name="settings_export_warning">The exported file holds your server passwords and login cookies in plain text. Anyone who can read the file can use them.</string>
     <string name="reset_settings">Reset all app settings (WARNING!!)</string>
     <string name="import_settings">Import settings</string>
     <string name="multi_server_settings">Enable multiple server support</string>
