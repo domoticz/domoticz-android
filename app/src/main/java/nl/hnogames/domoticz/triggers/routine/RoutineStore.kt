@@ -126,6 +126,31 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
 
     fun snapshot(): RoutineSnapshot = RoutineSnapshot(list(), claims())
 
+    /** The routines that can be read, switched on or not. */
+    internal fun ready(): List<Routine> = (list() as? RoutineList.Ok)?.entries.orEmpty()
+        .filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+
+    /**
+     * [WifiMemories.change] against what is stored, with the new memory written before it is returned, so before anything
+     * is sent. Null when the routines cannot be read or the memory cannot be written: then nothing may be sent and the
+     * memory stays. Next to a routine that cannot be read nothing remembered is sent, as it may be that one's to decide.
+     */
+    internal fun changeWifi(ssid: String, activeId: String?, activeName: String?): WifiChange? = synchronized(lock) {
+        val list = list()
+        if (list is RoutineList.Unreadable || list is RoutineList.Ok && list.newer) return@synchronized null
+        val last = WifiMemories.read(prefs.getString(WifiMemories.KEY), prefs.getString(WifiMemories.CODES_KEY))
+        val codes = RoutineCodes.read(prefs.getString(CODES_KEY)).orEmpty()
+        var change = WifiMemories.change(ready(), codes, ssid, last, activeId, activeName)
+        if ((list as? RoutineList.Ok)?.entries?.any { it is RoutineEntry.Blocked } == true) {
+            change = change.copy(off = emptyList())
+        }
+        if (change.stores) {
+            val (values, removals) = WifiMemories.write(change.next)
+            if (!prefs.commit(values, removals)) return@synchronized null
+        }
+        change
+    }
+
     fun isClaimed(kind: TriggerKind, sourceId: String): ClaimState = snapshot().isClaimed(kind, sourceId)
 
     /** See [RoutineSnapshot.keptClaims]. */

@@ -1622,6 +1622,8 @@
     <string name="speech_routine_busy">Routine %1$s is already running and was not started again</string>
     <string name="speech_routine_off">Routine %1$s is switched off; nothing was run</string>
     <string name="speech_routine_held">This phrase belongs to a routine; nothing was run</string>
+    <string name="speech_routine_none">No routine uses this phrase; nothing was run</string>
+    <string name="routine_qr_unreadable">Could not read your routines; nothing was run</string>
     <string name="speech_routine_unknown">Could not check whether a routine uses this phrase; nothing was run</string>
     <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->
     <string name="trigger_voice_help_builtin_value">Set a dimmer or thermostat, for example “%1$s”.</string>

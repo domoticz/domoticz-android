@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
+import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerServer
@@ -51,6 +52,8 @@ class RoutineEditorViewModel(app: Application, handle: SavedStateHandle) : Andro
 private class AndroidEditorEnv(private val app: Application) : RoutineEditorEnv {
     private val repo = TriggerRepository.create(app)
     override val store = RoutineStore.of(app)
+    private val effects = RoutineSideEffects.of(app)
+    override fun <T> around(change: () -> T): T = effects.around(change)
     override val mapper = DeviceUiMapper(MapperConfig(), AndroidLabelSource)
 
     override fun triggers(kind: TriggerKind): List<TriggerRow> = repo.rows(kind)

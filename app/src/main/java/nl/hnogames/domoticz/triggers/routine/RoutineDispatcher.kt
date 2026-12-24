@@ -34,6 +34,8 @@ object RoutineDispatcher {
         /** Whether a routine holds the source could not be told. */
         val unknown: Boolean,
         private val pending: List<ListenableFuture<*>>,
+        /** The names of the starters that matched; only [start] gives them. */
+        val names: List<String> = emptyList(),
     ) {
         /** Runs [end] once, when every matching routine is stored as queued; at once when there is none. */
         fun whenQueued(end: Runnable) {
@@ -74,7 +76,7 @@ object RoutineDispatcher {
 
     /**
      * For routines that own their starters: matches [observed] itself and reads no claims, so there never is an own
-     * action to run. Nothing calls it yet. Never throws.
+     * action to run. Never throws.
      */
     internal fun start(
         context: Context, observed: Observed, event: TriggerEvent, time: Long = System.currentTimeMillis(),
@@ -88,13 +90,14 @@ object RoutineDispatcher {
             StartDecision(emptyList(), true)
         }
         val starts = decision.hits.map { it.routineId to it.source }
-        return queue(app, observed.triggerKind, event, time, spoken, announced, starts, false, decision.unreadable)
+        val names = decision.hits.map { it.name }
+        return queue(app, observed.triggerKind, event, time, spoken, announced, starts, false, decision.unreadable, names)
     }
 
     /** [starts]: each routine with the source of the starter that matched. */
     private fun queue(
         app: Context, kind: TriggerKind, event: TriggerEvent, time: Long, spoken: SpeechAction, announced: Boolean,
-        starts: List<Pair<String, String>>, ownMayFire: Boolean, unknown: Boolean,
+        starts: List<Pair<String, String>>, ownMayFire: Boolean, unknown: Boolean, names: List<String> = emptyList(),
     ): Dispatched {
         try {
             if (unknown) RoutineRunLog.of(app).takeUnknownNotice(time) { RoutineNotifications.unknown(app) }
@@ -121,7 +124,7 @@ object RoutineDispatcher {
             }, ContextCompat.getMainExecutor(app))
             result
         }, failed)
-        return Dispatched(app, ownMayFire, ids, unknown, pending)
+        return Dispatched(app, ownMayFire, ids, unknown, pending, names)
     }
 
     private fun notStarted(app: Context, routineId: String) {

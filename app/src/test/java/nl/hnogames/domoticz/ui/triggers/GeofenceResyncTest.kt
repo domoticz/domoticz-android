@@ -1,7 +1,16 @@
 package nl.hnogames.domoticz.ui.triggers
 
 import com.google.android.gms.maps.model.LatLng
+import com.google.gson.JsonObject
 import nl.hnogames.domoticz.containers.LocationInfo
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
+import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.triggers.routine.RoutineRegistrations
+import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -91,4 +100,39 @@ class GeofenceResyncTest {
         save { l -> l.mapAt(0) { place(1, enabled = false) } }
         assertEquals(1, registered)
     }
+
+    @Test fun routineSpotsRegisterOnlyWhenTheyChange() {
+        var routines: List<Routine> = listOf(placed("a", "1", 200))
+        var count = 0
+        val resync = GeofenceResync({ RoutineRegistrations.placeEntries(readable(routines)) }, { count++ })
+        fun change(next: List<Routine>) {
+            resync.before()
+            routines = next
+            resync.after()
+        }
+        change(listOf(placed("a", "1", 200).copy(name = "Renamed")))
+        // a second routine of the same place adds no registration
+        change(listOf(placed("a", "1", 200), placed("b", "1", 200)))
+        assertEquals(0, count)
+        change(listOf(placed("a", "1", 300)))
+        change(listOf(placed("a", "1", 300).copy(enabled = false)))
+        assertEquals(2, count)
+    }
+
+    private fun placed(id: String, place: String, radius: Int) = RoutineFixtures.routine(id).copy(
+        triggers = listOf(
+            RoutineTrigger(
+                TriggerKind.GEOFENCE, place, TriggerEvent.ENTER,
+                data = JsonObject().apply {
+                    addProperty("latitude", 52.0)
+                    addProperty("longitude", 5.0)
+                    addProperty("radius", radius)
+                },
+            )
+        ),
+    )
+
+    private fun readable(routines: List<Routine>) =
+        RoutineList.Ok(routines.map { RoutineEntry.Ready(it) }, false, JsonObject())
 }
+

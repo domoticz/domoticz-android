@@ -13,6 +13,18 @@ import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.speech.SpeechMatch
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.routine.ClaimState
+import nl.hnogames.domoticz.triggers.routine.FiringPath
+import nl.hnogames.domoticz.triggers.routine.MigrationInput
+import nl.hnogames.domoticz.triggers.routine.MigrationResult
+import nl.hnogames.domoticz.triggers.routine.Observed
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineCodes
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
+import nl.hnogames.domoticz.triggers.routine.RoutineMigration
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.triggers.routine.StartIndex
+import nl.hnogames.domoticz.triggers.routine.StartSources
+import nl.hnogames.domoticz.triggers.routine.StarterMatch
 import nl.hnogames.domoticz.triggers.routine.RoutineClaims
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineJson
@@ -109,6 +121,128 @@ class TodaysBehaviourTest {
         val byName = matcher.match(listOf("yard"), commands) as SpeechMatch.Matched
         assertEquals("10", byName.info.value)
         assertEquals(SpeechAction.TOGGLE, byName.action)
+    }
+
+    /** What one event sends: device or scene, its value and code. */
+    private data class Command(val idx: Int, val scene: Boolean, val value: String?, val code: String)
+
+    private val normalize = SpeechMatcher("on", "off", Locale.ENGLISH)::normalize
+
+    private inline fun <reified T> list(kind: TriggerKind): ArrayList<T> = ArrayList(store.load<T>(kind))
+
+    private val lists by lazy {
+        StartIndex(object : StartSources {
+            override fun nfc() = list<NFCInfo>(TriggerKind.NFC)
+            override fun qr() = list<QRCodeInfo>(TriggerKind.QR)
+            override fun wifi() = list<WifiInfo>(TriggerKind.WIFI)
+            override fun bluetooth() = list<BluetoothInfo>(TriggerKind.BLUETOOTH)
+            override fun beacons() = list<BeaconInfo>(TriggerKind.BEACON)
+            override fun places() = list<LocationInfo>(TriggerKind.GEOFENCE)
+            override fun speech() = list<SpeechInfo>(TriggerKind.SPEECH)
+            override fun routines() = emptyList<Routine>()
+        })
+    }
+
+    private val converted by lazy {
+        val input = MigrationInput(
+            TriggerKind.values().associateWith { fixture(it.prefKey) }, null, null, null, emptyMap(), emptyMap(),
+            TriggerMigration.Server("server-1", "Home"), normalize, RoutineFixtures.servers(),
+        )
+        (RoutineMigration.migrate(input) as MigrationResult.Done).values
+    }
+
+    private fun command(idx: Int, scene: Boolean, value: String?, code: String?) =
+        Command(idx, scene, value?.ifEmpty { null }, code.orEmpty()).takeIf { idx > 0 }
+
+    private fun routineCommands(observed: Observed, event: TriggerEvent): List<Command> {
+        val routines = (RoutineJson.read(converted[RoutineStore.KEY]) as RoutineList.Ok).entries
+            .map { (it as RoutineEntry.Ready).routine }
+        val codes = RoutineCodes.read(converted[RoutineStore.CODES_KEY]).orEmpty()
+        return StarterMatch.hits(routines, observed, event, normalize).flatMap { hit ->
+            routines.first { it.id == hit.routineId }.actions.mapNotNull {
+                command(it.idx, it.isSceneOrGroup, it.levelName, codes[hit.routineId]?.get(it.id)?.code)
+            }
+        }
+    }
+
+    /** The same event in both states of the switch. */
+    private fun same(expected: Command?, observed: Observed, event: TriggerEvent, listed: () -> Command?) {
+        for (ownStarters in listOf(false, true)) {
+            assertEquals(
+                "$observed, own starters $ownStarters", listOfNotNull(expected),
+                FiringPath.pick(ownStarters, { routineCommands(observed, event) }, { listOfNotNull(listed()) }),
+            )
+        }
+    }
+
+    @Test
+    fun nfc_sameCommandInBothStates() {
+        for ((tag, expected) in listOf("04A1" to Command(2, false, null, "0000"), "04B2" to null, "FFFF" to null)) {
+            same(expected, Observed.Source(TriggerKind.NFC, tag), TriggerEvent.FIRE) {
+                lists.nfc(tag)?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
+            }
+        }
+    }
+
+    @Test
+    fun qr_sameCommandInBothStates() {
+        for ((code, expected) in listOf("qr-1" to Command(2, false, "20", ""), "qr-2" to Command(5, true, null, ""))) {
+            same(expected, Observed.Source(TriggerKind.QR, code), TriggerEvent.FIRE) {
+                lists.qr(code)?.takeIf { it.isEnabled }
+                    ?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
+            }
+        }
+    }
+
+    @Test
+    fun wifi_sameCommandInBothStates() {
+        for (ssid in listOf("HomeNet", "Office")) {
+            same(null, Observed.Source(TriggerKind.WIFI, ssid), TriggerEvent.CONNECT) {
+                lists.wifi(ssid, null)?.takeIf { it.plan.primary == WifiPrimary.CURRENT_ON }?.current
+                    ?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
+            }
+        }
+    }
+
+    @Test
+    fun bluetooth_sameCommandInBothStates() {
+        for (address in listOf("00:11:22:33:44:55", "66:77:88:99:AA:BB")) {
+            val found = lists.bluetooth(address, "Car")!!
+            val expected = command(found.switchIdx, found.isSceneOrGroup, found.value, found.switchPassword)
+            same(expected, Observed.Bluetooth(address, "Car"), TriggerEvent.CONNECT) {
+                lists.bluetooth(address, "Car")?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
+            }
+        }
+    }
+
+    @Test
+    fun beacon_onlyTheSecondOfTheSameNameDiffers_itStaysOff() {
+        // today the first entry of the name acts even when it is off; a routine that is off starts nothing
+        assertEquals(1, lists.beacon("Hall")!!.switchIdx)
+        assertEquals(emptyList<Command>(), routineCommands(Observed.Beacon("Hall"), TriggerEvent.ENTER))
+        same(null, Observed.Beacon("Attic"), TriggerEvent.ENTER) {
+            lists.beacon("Attic")?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
+        }
+    }
+
+    @Test
+    fun place_sameCommandInBothStates() {
+        for (id in listOf(7, 8)) {
+            same(null, Observed.Source(TriggerKind.GEOFENCE, id.toString()), TriggerEvent.ENTER) {
+                lists.place(id)?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
+            }
+        }
+    }
+
+    @Test
+    fun speech_sameCommandInBothStates() {
+        val matcher = SpeechMatcher("on", "off", Locale.ENGLISH)
+        for ((said, expected) in listOf("lights" to Command(2, false, null, "0000"), "garden" to Command(3, false, "10", ""))) {
+            same(expected, Observed.Speech(said), TriggerEvent.FIRE) {
+                (matcher.match(listOf(said), lists.phrases().orEmpty()) as? SpeechMatch.Matched)?.info
+                    ?.let { command(it.switchIdx, it.isSceneOrGroup, it.value, it.switchPassword) }
+            }
+        }
     }
 
     @Test

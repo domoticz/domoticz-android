@@ -30,6 +30,7 @@ import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
+import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
@@ -74,6 +75,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     private val model: TriggerHubViewModel by viewModels()
     private val conversion: RoutineConvertViewModel by viewModels()
     private lateinit var routines: RoutineStore
+    private lateinit var effects: RoutineSideEffects
     private lateinit var repo: TriggerRepository
     private lateinit var editor: TriggerEntryEditor
     private lateinit var master: TriggerMasterController
@@ -87,6 +89,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         super.onCreate(savedInstanceState)
         repo = TriggerRepository.create(requireContext())
         routines = RoutineStore.of(requireContext())
+        effects = RoutineSideEffects.of(requireContext())
         RoutineConfirmDialog.listen(childFragmentManager, this, ::confirmed)
         editor = TriggerEntryEditor(repo, RoutineStore.claimedBy(requireContext()))
         filter = TriggerHubKinds.parseFilter(savedInstanceState?.getString(STATE_FILTER) ?: requireArguments().getString(ARG_FILTER))
@@ -481,7 +484,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     override fun onRoutineSwitch(card: HubItem.RoutineCard, on: Boolean) {
         val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
-        when (routines.setEnabled(routine.id, on)) {
+        when (effects.around { routines.setEnabled(routine.id, on) }) {
             RoutineWrite.OK -> Unit
             RoutineWrite.UNCONFIRMED -> confirmRoutine(routine)
             RoutineWrite.PHRASE_TAKEN -> message(getString(R.string.routine_phrase_taken), null, null)
@@ -534,7 +537,9 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             ACTION_DELETE_TRIGGER -> TriggerLinkTarget.decode(payload)?.let { (kind, key) -> deleteTrigger(kind, key) }
             ACTION_DELETE_ROUTINE -> deleteRoutine(payload)
             ACTION_ENABLE_ROUTINE -> {
-                val result = routines.confirmAndEnable(payload.substringBefore('\n'), payload.substringAfter('\n'))
+                val result = effects.around {
+                    routines.confirmAndEnable(payload.substringBefore('\n'), payload.substringAfter('\n'))
+                }
                 if (result != RoutineWrite.OK) {
                     val why = if (result == RoutineWrite.PHRASE_TAKEN) R.string.routine_phrase_taken
                     else R.string.routine_not_saved
@@ -545,7 +550,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             // after the list has closed, so the confirmation can use the same dialog tag
             ACTION_PICK_CLAIM -> view?.post { if (isAdded) confirmRelease(payload) }
             ACTION_RESOLVE -> repaired(routines.resolveUnknown())
-            ACTION_DISCARD -> repaired(routines.discardUnreadable())
+            ACTION_DISCARD -> repaired(effects.around { routines.discardUnreadable() })
             ACTION_RELEASE -> {
                 val kind = TriggerKind.values().firstOrNull { it.name == payload.substringBefore('\n') } ?: return
                 repaired(routines.release(kind, payload.substringAfter('\n')))
@@ -555,7 +560,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     private fun deleteRoutine(identity: String) {
         val entry = (routines.list() as? RoutineList.Ok)?.entries?.firstOrNull { identity(it) == identity }
-        val (result, removed) = entry?.let { routines.deleteForUndo(it) } ?: (RoutineWrite.INVALID to null)
+        val (result, removed) = entry?.let { effects.around { routines.deleteForUndo(it) } } ?: (RoutineWrite.INVALID to null)
         reload()
         if (entry == null || removed == null || result != RoutineWrite.OK) {
             message(getString(R.string.routine_not_saved), null, null)
@@ -570,7 +575,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val view = view ?: return
         Snackbar.make(view, getString(R.string.trigger_deleted, pending.name), Snackbar.LENGTH_LONG)
             .setAction(R.string.undo) {
-                if (routines.restore(pending.removed) != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+                if (effects.around { routines.restore(pending.removed) } != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
                 if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
                 reload()
             }

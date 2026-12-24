@@ -34,6 +34,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import nl.hnogames.domoticz.triggers.routine.FiringPath;
+import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects;
+import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.R;
@@ -1388,7 +1391,7 @@ public class SharedPrefUtil {
                     prefs.getString("active_server", null), RoutineStarters.OWN_STARTERS,
                     prefs.getString("routine_wifi_last_codes", null), lost::add).entrySet())
                 editor.putString(entry.getKey(), entry.getValue());
-            res = editor.commit();
+            res = RoutineSideEffects.of(mContext).around(editor::commit);
             if (res)
                 lostCodes.addAll(lost);
         } catch (FileNotFoundException e) {
@@ -1542,7 +1545,9 @@ public class SharedPrefUtil {
     }
 
     public List<Geofence> getEnabledGeofences() {
-        return TodaysStarts.index(mContext, this).placeRegistrations(location -> location.toGeofence());
+        return FiringPath.pick(RoutineStarters.OWN_STARTERS,
+                () -> RoutineStarts.geofences(mContext),
+                () -> TodaysStarts.index(mContext, this).placeRegistrations(location -> location.toGeofence()));
     }
 
     // Firebase Configuration Methods

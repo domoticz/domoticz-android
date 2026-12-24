@@ -73,6 +73,9 @@ interface RoutineEditorEnv {
     val store: RoutineStore
     val mapper: DeviceUiMapper
 
+    /** Makes a change of the stored routines with what it sets in motion. */
+    fun <T> around(change: () -> T): T = change()
+
     /** A voice phrase as the matcher compares it. */
     fun normalize(phrase: String?): String = SpeechMatcher("", "", Locale.getDefault()).normalize(phrase)
     fun triggers(kind: TriggerKind): List<TriggerRow>
@@ -1621,9 +1624,12 @@ class RoutineEditorController(
             val blocked = entries.filterIsInstance<RoutineEntry.Blocked>().filter { it.id != edited.id }
             edited.copy(note = RoutineNotes.after(edited, d.baselineRoutine(), others, blocked))
         }
-        when (val result = env.store.saveEditedWithCodes(
-            routine, d.baseline, ownStarters, ownStarters, env::normalize, codesToSave(d),
-        )) {
+        val saved = env.around {
+            env.store.saveEditedWithCodes(
+                routine, d.baseline, ownStarters, ownStarters, env::normalize, codesToSave(d),
+            )
+        }
+        when (val result = saved) {
             is RoutineSave.Saved -> {
                 leftTrigger = leftOut(routine)
                 forgetCodes()

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.triggers.SceneBlock
 
 import nl.hnogames.domoticz.triggers.TriggerExecutor
@@ -121,8 +122,11 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
         )
         _outcome.value = when (result) {
             is RoutineConversion.Result.Refused -> Outcome.Refused(result.reason)
-            is RoutineConversion.Result.Done ->
-                if (RoutineStore.of(getApplication()).save(result.routine) == RoutineWrite.OK) Outcome.Created(name) else Outcome.NotSaved
+            is RoutineConversion.Result.Done -> {
+                val store = RoutineStore.of(getApplication())
+                val written = RoutineSideEffects.of(getApplication()).around { store.save(result.routine) }
+                if (written == RoutineWrite.OK) Outcome.Created(name) else Outcome.NotSaved
+            }
         }
     }
 }

@@ -1,6 +1,9 @@
 package nl.hnogames.domoticz.speech
 
+import com.google.gson.JsonObject
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.triggers.routine.Observed
+import nl.hnogames.domoticz.triggers.routine.StarterMatch
 import nl.hnogames.domoticz.speech.RoutineVoice.Status
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.AcceptedRun
@@ -32,6 +35,39 @@ class RoutineVoiceTest {
         assertEquals(Status.BUSY, RoutineVoice.atStart(100_000L, null, record(RunState.RUNNING, 90_000L)))
         // a run that died long ago does not hold the next event
         assertEquals(Status.STARTED, RoutineVoice.atStart(1_000_000L, null, record(RunState.RUNNING, 90_000L)))
+    }
+
+    private val normalize = SpeechMatcher("on", "off", Locale.US)::normalize
+
+    private fun spoken(id: String, enabled: Boolean, phrase: String, alias: String, starterOn: Boolean = true) =
+        RoutineFixtures.routine(id).copy(
+            enabled = enabled,
+            triggers = listOf(
+                RoutineTrigger(
+                    TriggerKind.SPEECH, phrase, TriggerEvent.FIRE, enabled = starterOn, name = id,
+                    data = JsonObject().apply {
+                        addProperty("phrase", phrase)
+                        addProperty("alias", alias)
+                    },
+                )
+            ),
+        )
+
+    @Test fun offAliasSaysOff() {
+        val off = spoken("a", false, "lights", "lamp")
+        val starterOff = spoken("b", true, "fan", "lamp", starterOn = false)
+        val other = spoken("c", false, "door", "gate")
+        val all = listOf(off, starterOff, other)
+        assertEquals(listOf(off, starterOff), RoutineVoice.off(all, "lamp", true, normalize))
+        // with the trigger lists only the stored phrase of a routine that is off counts
+        assertEquals(emptyList<Any>(), RoutineVoice.off(all, "lamp", false, normalize))
+        assertEquals(listOf(off), RoutineVoice.off(all, "lights", false, normalize))
+    }
+
+    @Test fun switchedOffRoutineDoesNotHideAnother() {
+        val all = listOf(spoken("a", false, "lights", "lamp"), spoken("b", true, "kitchen", "lamp"))
+        val hits = StarterMatch.hits(all, Observed.Speech("lamp"), TriggerEvent.FIRE, normalize)
+        assertEquals(listOf("b"), hits.map { it.routineId })
     }
 
     @Test fun onlyAFinishedRunOfThisEventIsAnOutcome() {

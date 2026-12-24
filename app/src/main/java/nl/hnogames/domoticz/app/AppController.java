@@ -46,6 +46,7 @@ import java.io.File;
 import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Date;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.net.ssl.HttpsURLConnection;
@@ -53,6 +54,10 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
 
 import de.duenndns.ssl.MemorizingTrustManager;
+import nl.hnogames.domoticz.triggers.routine.BeaconRegistration;
+import nl.hnogames.domoticz.triggers.routine.FiringPath;
+import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
@@ -191,14 +196,20 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         });
     }
 
+    /** The regions registered in this process. */
+    private final List<Region> monitoredRegions = new ArrayList<>();
+
     public void StopBeaconScanning() {
         beaconScanningStarted = false;
+        if (beaconManager == null)
+            return;
         try {
             beaconManager.removeMonitorNotifier(this);
-            List<BeaconInfo> beacons = mSharedPrefs.getBeaconList();
-            for (BeaconInfo b : beacons) {
-                beaconManager.stopMonitoringBeaconsInRegion(new Region(b.getName(), Identifier.parse(b.getId()), Identifier.parse(String.valueOf(b.getMajor())), Identifier.parse(String.valueOf(b.getMinor()))));
+            // what was registered, not what is stored now
+            for (Region region : monitoredRegions) {
+                beaconManager.stopMonitoringBeaconsInRegion(region);
             }
+            monitoredRegions.clear();
             beaconManager.unbind(this);
         } catch (Exception e) {
             if (e.getMessage() != null)
@@ -338,13 +349,17 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     @Override
     public void onBeaconServiceConnect() {
         try {
-            int counter = 0;
             beaconManager.addMonitorNotifier(this);
-            for (BeaconInfo b : TodaysStarts.index(this, mSharedPrefs).beaconRegistrations()) {
-                counter++;
-                beaconManager.startMonitoringBeaconsInRegion(new Region(b.getName(), Identifier.parse(b.getId()), Identifier.parse(String.valueOf(b.getMajor())), Identifier.parse(String.valueOf(b.getMinor()))));
+            final List<Region> regions = FiringPath.pick(RoutineStarters.OWN_STARTERS,
+                    this::routineRegions, this::listRegions);
+            // null: the routines cannot be read, what is monitored stays
+            if (regions == null)
+                return;
+            for (Region region : regions) {
+                monitoredRegions.add(region);
+                beaconManager.startMonitoringBeaconsInRegion(region);
             }
-            if (counter == 0)
+            if (regions.isEmpty())
                 StopBeaconScanning();
         } catch (Exception e) {
             if (e.getMessage() != null)
@@ -352,35 +367,74 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         }
     }
 
+    private static Region region(String name, String uuid, int major, int minor) {
+        return new Region(name, Identifier.parse(uuid), Identifier.parse(String.valueOf(major)), Identifier.parse(String.valueOf(minor)));
+    }
+
+    private List<Region> routineRegions() {
+        final List<BeaconRegistration> beacons = RoutineStarts.beacons(this);
+        if (beacons == null)
+            return null;
+        final List<Region> regions = new ArrayList<>();
+        for (BeaconRegistration b : beacons)
+            regions.add(region(b.getRegion(), b.getUuid(), b.getMajor(), b.getMinor()));
+        return regions;
+    }
+
+    private List<Region> listRegions() {
+        final List<Region> regions = new ArrayList<>();
+        for (BeaconInfo b : TodaysStarts.index(this, mSharedPrefs).beaconRegistrations())
+            regions.add(region(b.getName(), b.getId(), b.getMajor(), b.getMinor()));
+        return regions;
+    }
+
+    private void startBeacon(Region region, TriggerEvent event) {
+        final boolean notify = mSharedPrefs.isBeaconNotificationsEnabled();
+        final RoutineDispatcher.Dispatched routines = RoutineStarts.beacon(this, region.getUniqueId(), event, notify);
+        if (notify && !routines.getNames().isEmpty())
+            notifyBeacon(routines.getNames().get(0), event);
+    }
+
+    private void notifyBeacon(String name, TriggerEvent event) {
+        final boolean entering = event == TriggerEvent.ENTER;
+        String title = String.format(getString(entering ? R.string.beacon_entering : R.string.beacon_leaving), name);
+        String description = getString(entering ? R.string.beacon_entering_text : R.string.beacon_leaving_text);
+        NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, title, description, 0, new Date()), this);
+    }
+
     @Override
     public void didEnterRegion(Region region) {
+        FiringPath.run(RoutineStarters.OWN_STARTERS,
+                () -> startBeacon(region, TriggerEvent.ENTER),
+                () -> enterListed(region));
+    }
+
+    private void enterListed(Region region) {
         BeaconInfo beaconFound = TodaysStarts.index(this, mSharedPrefs).beacon(region.getUniqueId());
         if (beaconFound == null)
             return;
         Log.d(TAG, "Triggered entering a beacon region: " + beaconFound.getName());
 
-        if (mSharedPrefs.isBeaconNotificationsEnabled()) {
-            String notificationTitle = String.format(getString(R.string.beacon_entering), beaconFound.getName());
-            String notificationDescription = getString(R.string.beacon_entering_text);
-            NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), this);
-        }
+        if (mSharedPrefs.isBeaconNotificationsEnabled())
+            notifyBeacon(beaconFound.getName(), TriggerEvent.ENTER);
         fireBeacon(beaconFound, TriggerEvent.ENTER);
     }
 
     @Override
     public void didExitRegion(Region region) {
+        FiringPath.run(RoutineStarters.OWN_STARTERS,
+                () -> startBeacon(region, TriggerEvent.EXIT),
+                () -> exitListed(region));
+    }
+
+    private void exitListed(Region region) {
         BeaconInfo beaconFound = TodaysStarts.index(this, mSharedPrefs).beacon(region.getUniqueId());
         if (beaconFound == null)
             return;
         Log.d(TAG, "Triggered leaving a beacon region: " + beaconFound.getName());
 
-        if (mSharedPrefs.isBeaconNotificationsEnabled()) {
-            String notificationTitle = String.format(
-                    getString(R.string.beacon_leaving),
-                    beaconFound.getName());
-            String notificationDescription = getString(R.string.beacon_leaving_text);
-            NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), this);
-        }
+        if (mSharedPrefs.isBeaconNotificationsEnabled())
+            notifyBeacon(beaconFound.getName(), TriggerEvent.EXIT);
         fireBeacon(beaconFound, TriggerEvent.EXIT);
     }
 

@@ -1,5 +1,9 @@
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.triggers.routine.FiringPath;
+import nl.hnogames.domoticz.triggers.routine.QrStart;
+import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
@@ -1047,22 +1051,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     String QR_ID = data.getStringExtra("QRCODE");
                     if (mSharedPrefs.isQRCodeEnabled()) {
                         Log.i(TAG, "QR code found");
-                        QRCodeInfo foundQRCode = TodaysStarts.index(this, mSharedPrefs).qr(QR_ID);
-
-                        if (foundQRCode != null && foundQRCode.isEnabled()) {
-                            boolean ownMayFire = RoutineDispatcher.dispatch(this, TriggerKind.QR, foundQRCode.getId(), TriggerEvent.FIRE).ownMayFire();
-                            if (StartIndex.ownRuns(ownMayFire, foundQRCode.getSwitchIdx())) {
-                                TriggerFire.run(this, TriggerKind.QR, TriggerEvent.FIRE, foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(),
-                                        foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(), foundQRCode.getId(),
-                                        WidgetDeadline.TOTAL_MS, null);
-                            }
-                            Toast.makeText(MainActivity.this, getString(R.string.qrcode) + " " + foundQRCode.getName(), Toast.LENGTH_SHORT).show();
-                        } else {
-                            if (foundQRCode == null)
-                                showUnknownQrCode(QR_ID);
-                            else
-                                Toast.makeText(MainActivity.this, getString(R.string.qr_code_disabled), Toast.LENGTH_SHORT).show();
-                        }
+                        FiringPath.run(RoutineStarters.OWN_STARTERS, () -> startCode(QR_ID), () -> fireCode(QR_ID));
                     }
                     break;
             }
@@ -1079,6 +1068,45 @@ public class MainActivity extends AppCompatAssistActivity {
         }
 
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /** A scanned code when routines own their starters. */
+    private void startCode(String code) {
+        QrStart start = RoutineStarts.qr(this, code);
+        switch (start.getOutcome()) {
+            case STARTED:
+                Toast.makeText(this, getString(R.string.qrcode) + " " + start.getName(), Toast.LENGTH_SHORT).show();
+                break;
+            case OFF:
+                Toast.makeText(this, getString(R.string.qr_code_disabled), Toast.LENGTH_SHORT).show();
+                break;
+            case UNREADABLE:
+                Toast.makeText(this, getString(R.string.routine_qr_unreadable), Toast.LENGTH_SHORT).show();
+                break;
+            default:
+                showUnknownQrCode(code);
+                break;
+        }
+    }
+
+    /** A scanned code against the stored list. */
+    private void fireCode(String QR_ID) {
+        QRCodeInfo foundQRCode = TodaysStarts.index(this, mSharedPrefs).qr(QR_ID);
+
+        if (foundQRCode != null && foundQRCode.isEnabled()) {
+            boolean ownMayFire = RoutineDispatcher.dispatch(this, TriggerKind.QR, foundQRCode.getId(), TriggerEvent.FIRE).ownMayFire();
+            if (StartIndex.ownRuns(ownMayFire, foundQRCode.getSwitchIdx())) {
+                TriggerFire.run(this, TriggerKind.QR, TriggerEvent.FIRE, foundQRCode.getSwitchIdx(), foundQRCode.getSwitchPassword(),
+                        foundQRCode.getValue(), foundQRCode.isSceneOrGroup(), foundQRCode.getServerId(), foundQRCode.getServerName(), foundQRCode.getId(),
+                        WidgetDeadline.TOTAL_MS, null);
+            }
+            Toast.makeText(MainActivity.this, getString(R.string.qrcode) + " " + foundQRCode.getName(), Toast.LENGTH_SHORT).show();
+        } else {
+            if (foundQRCode == null)
+                showUnknownQrCode(QR_ID);
+            else
+                Toast.makeText(MainActivity.this, getString(R.string.qr_code_disabled), Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** The width of the pane that stands next to the content, 0 when there is a drawer instead. */

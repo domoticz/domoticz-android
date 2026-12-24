@@ -13,7 +13,7 @@ import nl.hnogames.domoticz.utils.GeoUtils
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** One beacon to monitor. The region is known by its name. */
-internal data class BeaconRegistration(val region: String, val uuid: String, val major: Int, val minor: Int) {
+data class BeaconRegistration(val region: String, val uuid: String, val major: Int, val minor: Int) {
     override fun toString() = "BeaconRegistration"
 }
 
@@ -66,6 +66,11 @@ internal object RoutineRegistrations {
         return known(list, byId.values.toList())
     }
 
+    /** [places] as the entries [LocationInfo.toGeofence] builds from. */
+    fun placeEntries(list: RoutineList): List<LocationInfo>? = places(list)?.map {
+        LocationInfo(it.id, "", LatLng(it.latitude, it.longitude), it.radius).apply { enabled = true }
+    }
+
     /**
      * Registers the places of the routines, reading nothing else of the triggers. [done] is told true once Play Services
      * has taken them, or when there is nothing to do as places are switched off. It may be called later, on the main
@@ -73,16 +78,14 @@ internal object RoutineRegistrations {
      */
     fun register(context: Context, done: (Boolean) -> Unit) {
         val app = context.applicationContext
-        val places = places(RoutineStore.of(app).list()) ?: return done(false)
+        val places = placeEntries(RoutineStore.of(app).list()) ?: return done(false)
         if (!SharedPrefUtil(app).isGeofenceEnabled) return done(true)
         // without the permission it waits for a later try
         if (!PermissionGate.isUsable(app, Feature.GEOFENCE) ||
             ActivityCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) !=
             PackageManager.PERMISSION_GRANTED
         ) return done(false)
-        val fences = places.mapNotNull {
-            LocationInfo(it.id, "", LatLng(it.latitude, it.longitude), it.radius).toGeofence()
-        }
+        val fences = places.mapNotNull { it.toGeofence() }
         GeoUtils(app, null).ReplaceGeofences(fences) { done(it) }
     }
 }

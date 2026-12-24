@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import nl.hnogames.domoticz.triggers.routine.FiringPath;
+import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
@@ -76,53 +79,86 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                 Log.e(TAG, "Location Services error: " + errorCode);
             } else {
                 int transitionType = geoFenceEvent.getGeofenceTransition();
-                String notificationTitle = "";
-                String notificationDescription = "";
                 GeofenceTransitionGate gate = new GeofenceTransitionGate(new GeofenceStateStore.Prefs(context));
                 if (Geofence.GEOFENCE_TRANSITION_ENTER == transitionType || Geofence.GEOFENCE_TRANSITION_DWELL == transitionType) {
-                    for (Geofence geofence : geoFenceEvent.getTriggeringGeofences()) {
-                        LocationInfo locationFound =
-                                TodaysStarts.index(context, mSharedPrefs).place(Integer.parseInt(geofence.getRequestId()));
-                        if (locationFound == null)
-                            continue;
-                        // Registering again reports the current state: only a real change of state may fire.
-                        if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.ENTER))
-                            continue;
-                        Log.d(TAG, "Triggered entering a geofence location: "
-                                + locationFound.getName());
+                    final List<Geofence> triggering = geoFenceEvent.getTriggeringGeofences();
+                    FiringPath.run(RoutineStarters.OWN_STARTERS,
+                            () -> startPlaces(triggering, gate, TriggerEvent.ENTER, pending),
+                            () -> {
+                            for (Geofence geofence : triggering) {
+                                LocationInfo locationFound =
+                                        TodaysStarts.index(context, mSharedPrefs).place(Integer.parseInt(geofence.getRequestId()));
+                                if (locationFound == null)
+                                    continue;
+                                // Registering again reports the current state: only a real change of state may fire.
+                                if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.ENTER))
+                                    continue;
+                                Log.d(TAG, "Triggered entering a geofence location: "
+                                        + locationFound.getName());
 
-                        if (mSharedPrefs.isGeofenceNotificationsEnabled()) {
-                            notificationTitle = String.format(
-                                    context.getString(R.string.geofence_location_entering), locationFound.getName());
-                            notificationDescription = context.getString(R.string.geofence_location_entering_text);
-                            NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), context);
-                        }
-                        fire(locationFound, TriggerEvent.ENTER, pending);
-                    }
+                                if (mSharedPrefs.isGeofenceNotificationsEnabled()) {
+                                    String notificationTitle = String.format(
+                                            context.getString(R.string.geofence_location_entering), locationFound.getName());
+                                    String notificationDescription = context.getString(R.string.geofence_location_entering_text);
+                                    NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), context);
+                                }
+                                fire(locationFound, TriggerEvent.ENTER, pending);
+                            }
+                            });
                 } else if (Geofence.GEOFENCE_TRANSITION_EXIT == transitionType) {
-                    for (Geofence geofence : geoFenceEvent.getTriggeringGeofences()) {
-                        LocationInfo locationFound
-                                = TodaysStarts.index(context, mSharedPrefs).place(Integer.parseInt(geofence.getRequestId()));
-                        if (locationFound == null)
-                            continue;
-                        if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.EXIT))
-                            continue;
-                        Log.d(TAG, "Triggered leaving a geofence location: "
-                                + locationFound.getName());
+                    final List<Geofence> triggering = geoFenceEvent.getTriggeringGeofences();
+                    FiringPath.run(RoutineStarters.OWN_STARTERS,
+                            () -> startPlaces(triggering, gate, TriggerEvent.EXIT, pending),
+                            () -> {
+                            for (Geofence geofence : triggering) {
+                                LocationInfo locationFound
+                                        = TodaysStarts.index(context, mSharedPrefs).place(Integer.parseInt(geofence.getRequestId()));
+                                if (locationFound == null)
+                                    continue;
+                                if (!gate.shouldFire(locationFound.getID(), GeofenceTransitionRule.Transition.EXIT))
+                                    continue;
+                                Log.d(TAG, "Triggered leaving a geofence location: "
+                                        + locationFound.getName());
 
-                        if (mSharedPrefs.isGeofenceNotificationsEnabled()) {
-                            notificationTitle = String.format(
-                                    context.getString(R.string.geofence_location_leaving),
-                                    locationFound.getName());
-                            notificationDescription = context.getString(R.string.geofence_location_leaving_text);
-                            NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), context);
-                        }
-                        fire(locationFound, TriggerEvent.EXIT, pending);
-                    }
+                                if (mSharedPrefs.isGeofenceNotificationsEnabled()) {
+                                    String notificationTitle = String.format(
+                                            context.getString(R.string.geofence_location_leaving),
+                                            locationFound.getName());
+                                    String notificationDescription = context.getString(R.string.geofence_location_leaving_text);
+                                    NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, notificationTitle, notificationDescription, 0, new Date()), context);
+                                }
+                                fire(locationFound, TriggerEvent.EXIT, pending);
+                            }
+                            });
                 }
             }
         } catch (Exception ex) {
             ex.printStackTrace();
+        }
+    }
+
+    /** The places of a transition when routines own their starters. */
+    private void startPlaces(List<Geofence> triggering, GeofenceTransitionGate gate, TriggerEvent event,
+                             List<CountDownLatch> pending) {
+        final boolean entering = event == TriggerEvent.ENTER;
+        for (Geofence geofence : triggering) {
+            final int id = Integer.parseInt(geofence.getRequestId());
+            if (!RoutineStarts.watches(context, id))
+                continue;
+            // Registering again reports the current state: only a real change of state may fire.
+            if (!gate.shouldFire(id, entering ? GeofenceTransitionRule.Transition.ENTER : GeofenceTransitionRule.Transition.EXIT))
+                continue;
+            final boolean notify = mSharedPrefs.isGeofenceNotificationsEnabled();
+            final RoutineDispatcher.Dispatched routines = RoutineStarts.place(context, id, event, notify);
+            final CountDownLatch queued = new CountDownLatch(1);
+            pending.add(queued);
+            routines.whenQueued(queued::countDown);
+            if (notify && !routines.getNames().isEmpty())
+                NotificationUtil.sendSimpleNotification(new NotificationInfo(-1,
+                        String.format(context.getString(entering ? R.string.geofence_location_entering : R.string.geofence_location_leaving),
+                                routines.getNames().get(0)),
+                        context.getString(entering ? R.string.geofence_location_entering_text : R.string.geofence_location_leaving_text),
+                        0, new Date()), context);
         }
     }
 

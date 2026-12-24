@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
+import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.routine.AcceptedRun
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
@@ -24,6 +27,7 @@ object RoutineVoice {
         BUSY(R.string.speech_routine_busy, RoutineTone.PROBLEM),
         OFF(R.string.speech_routine_off, RoutineTone.PROBLEM),
         HELD(R.string.speech_routine_held, RoutineTone.PROBLEM),
+        NONE(R.string.speech_routine_none, RoutineTone.PROBLEM),
         UNKNOWN(R.string.speech_routine_unknown, RoutineTone.PROBLEM),
         DONE(R.string.speech_routine_done, RoutineTone.DONE),
         NOT_MATCHED(R.string.speech_routine_not_met, RoutineTone.PROBLEM),
@@ -32,6 +36,25 @@ object RoutineVoice {
         INTERRUPTED(R.string.speech_routine_interrupted, RoutineTone.PROBLEM),
         STILL_RUNNING(R.string.speech_routine_running, RoutineTone.DONE),
         NO_RESULT(R.string.speech_routine_waiting, RoutineTone.PROBLEM),
+    }
+
+    /**
+     * The routines that hold the phrase [source] and are switched off, to say so when it started none. With
+     * [ownStarters] a phrase or alias counts too, and a starter that is switched off; else only the stored source of a
+     * routine that is off.
+     */
+    fun off(
+        routines: List<Routine>, source: String, ownStarters: Boolean, normalize: (String?) -> String,
+    ): List<Routine> {
+        fun speech(r: Routine) = r.triggers.filter { it.kind == TriggerKind.SPEECH }
+        if (!ownStarters) return routines.filter { r -> !r.enabled && speech(r).any { it.source == source } }
+        val heard = normalize(source)
+        if (heard.isEmpty()) return emptyList()
+        return routines.filter { r ->
+            speech(r).any { t ->
+                (!r.enabled || !t.enabled) && (RoutinePhrases.names(t) + t.source).any { normalize(it) == heard }
+            }
+        }
     }
 
     /**

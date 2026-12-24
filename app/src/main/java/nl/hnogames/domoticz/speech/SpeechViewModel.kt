@@ -16,6 +16,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
+import nl.hnogames.domoticz.triggers.routine.FiringPath
+import nl.hnogames.domoticz.triggers.routine.Observed
+import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.billing.EntitlementRepository
@@ -196,9 +199,11 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
             val routine = RoutinePhrases.routine(entry, normalize(entry.id), UUID.randomUUID().toString())
             // the store checks under its own lock that no routine took the phrase meanwhile
-            val result = runCatching {
-                RoutineStore.of(app).saveEdited(routine, null, schema2 = true, shareStarters = true, normalize = normalize)
-            }.getOrNull()
+            val result = RoutineSideEffects.of(app).around {
+                runCatching {
+                    RoutineStore.of(app).saveEdited(routine, null, schema2 = true, shareStarters = true, normalize = normalize)
+                }.getOrNull()
+            }
             if (result !is RoutineSave.Saved) {
                 val note = if (result == RoutineSave.SourceUsed) ctx.getString(R.string.speech_save_as_exists, entry.id)
                 else ctx.getString(R.string.speech_save_as_failed)
@@ -636,7 +641,14 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             info, normalize,
             // the dispatch reads the store again and fails closed when it cannot be read
             claimed = { runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrDefault(emptySet()) },
-            dispatch = { key -> RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, key, TriggerEvent.FIRE, time, action) },
+            dispatch = { key ->
+                FiringPath.pick(
+                    RoutineStarters.OWN_STARTERS,
+                    // starts only routines and never lets the phrase's own action run
+                    { RoutineDispatcher.start(app, Observed.Speech(key.orEmpty()), TriggerEvent.FIRE, time, action) },
+                    { RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, key, TriggerEvent.FIRE, time, action) },
+                )
+            },
             ownMayFire = { it.ownMayFire },
             follow = { routines, key -> followRoutines(key.orEmpty(), routines.routineIds, routines.unknown, time, action, queued) },
             own = { key -> sendOwn(info, action, key) },
@@ -668,10 +680,11 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val stored = (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>().map { it.routine }
         if (ids.isEmpty()) {
-            val off = stored.filter { r -> !r.enabled && r.triggers.any { it.kind == TriggerKind.SPEECH && it.source == source } }
+            val own = RoutineStarters.OWN_STARTERS
+            val off = RoutineVoice.off(stored, source, own, SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize)
             val message = when {
                 unknown -> ctx.getString(RoutineVoice.Status.UNKNOWN.text)
-                off.isEmpty() -> ctx.getString(RoutineVoice.Status.HELD.text)
+                off.isEmpty() -> ctx.getString((if (own) RoutineVoice.Status.NONE else RoutineVoice.Status.HELD).text)
                 else -> off.joinToString("\n") { ctx.getString(RoutineVoice.Status.OFF.text, it.name) }
             }
             post(SpeechEvent.Routine(message, RoutineTone.PROBLEM))

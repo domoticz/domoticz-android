@@ -8,6 +8,9 @@ import android.content.Intent;
 
 import java.util.Date;
 
+import nl.hnogames.domoticz.triggers.routine.FiringPath;
+import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.Countdown;
@@ -54,6 +57,33 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
             return;
 
         BluetoothDevice bluetoothDevice = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+        FiringPath.run(RoutineStarters.OWN_STARTERS,
+                () -> startDevice(context, mSharedPrefs, bluetoothDevice, event),
+                () -> fireDevice(context, mSharedPrefs, bluetoothDevice, event));
+    }
+
+    @SuppressLint("MissingPermission")
+    private void startDevice(Context context, SharedPrefUtil mSharedPrefs, BluetoothDevice device, TriggerEvent event) {
+        if (device == null)
+            return;
+        final boolean notify = mSharedPrefs.isBluetoothNotificationsEnabled();
+        final BroadcastReceiver.PendingResult pending = goAsync();
+        final RoutineDispatcher.Dispatched routines =
+                RoutineStarts.bluetooth(context, device.getAddress(), device.getName(), event, notify);
+        if (notify && !routines.getNames().isEmpty())
+            notifyDevice(context, routines.getNames().get(0));
+        routines.whenQueued(pending::finish);
+    }
+
+    private void notifyDevice(Context context, String name) {
+        NotificationUtil.sendSimpleNotification(new NotificationInfo(-1,
+                context.getString(R.string.bluetooth),
+                String.format(context.getString(R.string.bluetooth_event_triggered), name),
+                0, new Date()), context);
+    }
+
+    @SuppressLint("MissingPermission")
+    private void fireDevice(Context context, SharedPrefUtil mSharedPrefs, BluetoothDevice bluetoothDevice, TriggerEvent event) {
         // Matched by address; an old entry that has only a device name still matches by name (see BluetoothMatch)
         BluetoothInfo connectedDevice = bluetoothDevice == null ? null
                 : TodaysStarts.index(context, mSharedPrefs).bluetooth(bluetoothDevice.getAddress(), bluetoothDevice.getName());
@@ -61,10 +91,7 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
         if (connectedDevice != null) {
             //Toast.makeText(context, context.getString(R.string.bluetooth) + " " + connectedDevice.getName(), Toast.LENGTH_SHORT).show();
             if (mSharedPrefs.isBluetoothNotificationsEnabled()) {
-                NotificationUtil.sendSimpleNotification(new NotificationInfo(-1,
-                        context.getString(R.string.bluetooth),
-                        String.format(context.getString(R.string.bluetooth_event_triggered), connectedDevice.getName()),
-                        0, new Date()), context);
+                notifyDevice(context, connectedDevice.getName());
             }
             // Keep the receiver alive until the trigger is done (the executor has its own, shorter deadline: goAsync allows about 10 s)
             final BroadcastReceiver.PendingResult pending = goAsync();

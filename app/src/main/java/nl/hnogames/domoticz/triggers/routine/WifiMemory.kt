@@ -36,7 +36,7 @@ internal data class Remembered(val memory: WifiMemory, val codes: Map<String, Ro
 }
 
 /** A remembered action to send now. */
-internal data class WifiSend(
+data class WifiSend(
     val idx: Int,
     val isSceneOrGroup: Boolean,
     val value: String?,
@@ -57,8 +57,20 @@ internal data class WifiChange(
     val off: List<WifiSend>,
     val stores: Boolean,
     val next: Remembered?,
+    /** What the network that is left was called. */
+    val leftName: String? = null,
 ) {
     override fun toString() = "WifiChange(off=${off.size}, stores=$stores)"
+
+    /**
+     * The name a notice of this change uses: of the network joined, else of the one left, which one notice covers. Null
+     * when nothing of it runs. [joined] and [left] are the names of the starters that matched.
+     */
+    fun noticeName(joined: List<String>, left: List<String>): String? = when {
+        join != null -> joined.firstOrNull()
+        leave == null -> null
+        else -> left.firstOrNull() ?: leftName?.takeIf { off.isNotEmpty() }
+    }
 }
 
 /** What becomes of the "lastWifiConnection" of the old triggers. */
@@ -187,7 +199,7 @@ internal object WifiMemories {
         }
         return WifiChange(
             leave, join, off, plan.forgetPrevious || plan.primary != WifiPrimary.NONE,
-            join?.let { remember(routines, codes, it) },
+            join?.let { remember(routines, codes, it) }, previous?.name?.ifEmpty { null }.takeIf { leave != null },
         )
     }
 

@@ -106,7 +106,17 @@ public class GeoUtils {
                         .addOnFailureListener(e -> done.accept(false));
                 return;
             }
-            RemoveGeofences();
+            // added only when the removal is over, so that it can never take the new ones away
+            mGeofencingClient.removeGeofences(getGeofencePendingIntent())
+                    .addOnCompleteListener(removal -> addReplacement(fences, done));
+        } catch (SecurityException e) {
+            lastGeofenceError = String.valueOf(e.getMessage());
+            done.accept(false);
+        }
+    }
+
+    private void addReplacement(List<Geofence> fences, Consumer<Boolean> done) {
+        try {
             mGeofencingClient.addGeofences(getGeofencingRequest(fences), getGeofencePendingIntent())
                     .addOnSuccessListener(v -> {
                         lastGeofenceError = null;

@@ -12,6 +12,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 
 
+import nl.hnogames.domoticz.triggers.routine.FiringPath;
+import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
@@ -58,6 +61,12 @@ public class NFCServiceActivity extends AppCompatActivity {
         }
         Log.i(TAG, "NFC tag found.");
 
+        FiringPath.run(RoutineStarters.OWN_STARTERS,
+                () -> RoutineStarts.tag(this, tagID).whenQueued(this::finish),
+                () -> fireEntry(mSharedPrefs, tagID));
+    }
+
+    private void fireEntry(SharedPrefUtil mSharedPrefs, String tagID) {
         final NFCInfo foundNFC = TodaysStarts.index(this, mSharedPrefs).nfc(tagID);
         if (foundNFC == null) {
             finish();
