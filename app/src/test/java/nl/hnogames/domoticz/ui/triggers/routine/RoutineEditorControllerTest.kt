@@ -1485,6 +1485,15 @@ class RoutineEditorControllerTest {
         assertFalse(c.unsaved)
     }
 
+    @Test fun aMissingTriggerIsReplacedByANewOne() {
+        val c = own(converted().copy(triggers = listOf(RoutineTrigger(TriggerKind.NFC, "tag-a", TriggerEvent.FIRE))))
+        env.tags.remove("tag-a")
+        c.refresh()
+        c.chooseSource(c.view()!!.sources.single().key)
+        c.starterCaptured(TriggerKind.NFC, tag("t1"))
+        assertEquals(listOf("Door"), c.view()!!.sources.map { it.name })
+    }
+
     @Test fun aCancelledReplaceDoesNotMakeTheNextCaptureReplace() {
         val c = starterEditor()
         c.starterCaptured(TriggerKind.WIFI, WifiInfo().also { it.ssid = "Attic"; it.name = "Wifi" })

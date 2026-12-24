@@ -187,6 +187,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubAc
         adapter.submitList(items)
         showEmpty(view, TriggerHubSections.emptyState(items, filter))
         showBanners(view, stored)
+        // an open settings sheet shows the same switches; a refused one must not stay as tapped
+        (childFragmentManager.findFragmentByTag(TriggerKindSheet.TAG) as? TriggerKindSheet)?.refresh()
     }
 
     private fun showEmpty(view: View, empty: HubEmpty) {
@@ -533,7 +535,6 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubAc
     private fun addRepairBanner(area: LinearLayout, repair: RoutineRepair) {
         val item = LayoutInflater.from(area.context).inflate(R.layout.item_trigger_banner, area, false)
         item.findViewById<TextView>(R.id.banner_text).text = when (repair) {
-            RoutineRepair.Newer -> getString(R.string.routine_repair_newer)
             RoutineRepair.Newer -> getString(R.string.routine_repair_newer)
             RoutineRepair.Damaged -> getString(R.string.routine_repair_damaged)
         }
