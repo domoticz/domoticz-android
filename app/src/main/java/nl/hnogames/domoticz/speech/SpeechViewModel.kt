@@ -16,8 +16,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
-import nl.hnogames.domoticz.triggers.routine.Observed
-import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
+import nl.hnogames.domoticz.routines.engine.Observed
+import nl.hnogames.domoticz.routines.engine.RoutineSideEffects
 import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.billing.EntitlementRepository
@@ -25,37 +25,37 @@ import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
-import nl.hnogames.domoticz.triggers.SceneBlock
-import nl.hnogames.domoticz.triggers.TriggerEvent
-import nl.hnogames.domoticz.triggers.TriggerExecutor
-import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.triggers.TriggerServer
-import nl.hnogames.domoticz.triggers.TriggerSwitchRules
-import nl.hnogames.domoticz.ui.triggers.TriggerMasterPrefs
-import nl.hnogames.domoticz.triggers.run.RunListener
-import nl.hnogames.domoticz.triggers.run.RunReport
-import nl.hnogames.domoticz.triggers.run.MemberReport
-import nl.hnogames.domoticz.triggers.run.MemberResult
-import nl.hnogames.domoticz.triggers.run.SequentialRunner
-import nl.hnogames.domoticz.triggers.routine.Routine
-import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher
-import nl.hnogames.domoticz.triggers.routine.LonePhrase
-import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
-import nl.hnogames.domoticz.triggers.routine.RoutineSave
-import nl.hnogames.domoticz.triggers.routine.TodaysStarts
+import nl.hnogames.domoticz.routines.SceneBlock
+import nl.hnogames.domoticz.routines.StarterEvent
+import nl.hnogames.domoticz.routines.SwitchExecutor
+import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.routines.TargetServer
+import nl.hnogames.domoticz.routines.KindSwitchRules
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs
+import nl.hnogames.domoticz.routines.run.RunListener
+import nl.hnogames.domoticz.routines.run.RunReport
+import nl.hnogames.domoticz.routines.run.MemberReport
+import nl.hnogames.domoticz.routines.run.MemberResult
+import nl.hnogames.domoticz.routines.run.SequentialRunner
+import nl.hnogames.domoticz.routines.engine.Routine
+import nl.hnogames.domoticz.routines.engine.RoutineDispatcher
+import nl.hnogames.domoticz.routines.engine.LonePhrase
+import nl.hnogames.domoticz.routines.engine.RoutinePhrases
+import nl.hnogames.domoticz.routines.engine.RoutineSave
+import nl.hnogames.domoticz.routines.engine.TodaysStarts
 import java.util.UUID
-import nl.hnogames.domoticz.triggers.routine.RoutineEntry
-import nl.hnogames.domoticz.triggers.routine.QueuedRun
-import nl.hnogames.domoticz.triggers.routine.RoutineList
-import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
-import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
-import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.routines.engine.RoutineEntry
+import nl.hnogames.domoticz.routines.engine.QueuedRun
+import nl.hnogames.domoticz.routines.engine.RoutineList
+import nl.hnogames.domoticz.routines.engine.RoutineRunLog
+import nl.hnogames.domoticz.routines.engine.RoutineRunRecord
+import nl.hnogames.domoticz.routines.engine.RoutineStore
 import nl.hnogames.domoticz.ui.device.DeviceCategory
 import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
-import nl.hnogames.domoticz.ui.triggers.RoutineTexts
-import nl.hnogames.domoticz.ui.triggers.TriggerRepository
+import nl.hnogames.domoticz.ui.routines.RoutineTexts
+import nl.hnogames.domoticz.ui.routines.StarterRepository
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetDeadline
@@ -210,14 +210,14 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         var note = ctx.getString(R.string.speech_save_as_done, entry.id, offer.word)
         var toast = note
         // the master switch, as the add flow of the hub turns it on
-        if (!TriggerMasterPrefs.isOn(app, TriggerKind.SPEECH)) {
-            val verdict = TriggerSwitchRules.verdict(
-                TriggerKind.SPEECH, EntitlementRepository.isPremium(), true,
+        if (!KindMasterPrefs.isOn(app, StarterKind.SPEECH)) {
+            val verdict = KindSwitchRules.verdict(
+                StarterKind.SPEECH, EntitlementRepository.isPremium(), true,
                 PermissionGate.isUsable(app, Feature.SPEECH), true,
             )
-            if (verdict == TriggerSwitchRules.Verdict.ALLOW) {
-                TriggerMasterPrefs.set(app, TriggerKind.SPEECH, true)
-                TriggerRepository.create(app).masterChanged(TriggerKind.SPEECH, true)
+            if (verdict == KindSwitchRules.Verdict.ALLOW) {
+                KindMasterPrefs.set(app, StarterKind.SPEECH, true)
+                StarterRepository.create(app).masterChanged(StarterKind.SPEECH, true)
             } else {
                 note += " " + ctx.getString(R.string.speech_save_as_off)
                 toast = ctx.getString(R.string.speech_save_as_off_toast)
@@ -238,7 +238,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** The phrases routines use; null when that cannot be told. */
     private fun routinePhrases(): Set<String>? = runCatching {
-        val used = RoutineStore.of(app).usedSources(TriggerKind.SPEECH)
+        val used = RoutineStore.of(app).usedSources(StarterKind.SPEECH)
         // routines also answer to names no source holds, also those that cannot be read
         used + RoutinePhrases.all(RoutineStore.of(app).list())
     }.getOrNull()
@@ -570,8 +570,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 var alreadySo = false
                 var found = true
                 var blocked: SceneBlock? = null
-                TriggerExecutor.runPlanned(
-                    app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), timeoutMs,
+                SwitchExecutor.runPlanned(
+                    app, StarterKind.SPEECH, StarterEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), timeoutMs,
                     { device ->
                         val model = mapper.fromDevice(device)
                         alreadySo = step.action !is VoiceAction.Value && device.statusBoolean == (step.action == VoiceAction.On)
@@ -624,10 +624,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val queued = (runCatching { RoutineStore.of(app).list() }.getOrNull() as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>().associate { it.routine.id to runLog.queued(it.routine.id) }
         // routines know a phrase by this key, not by the text as it was stored
-        val key = SpeechClaimKey.of(info.id, normalize) {
-            runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrDefault(emptySet())
+        val key = SpeechPhraseKey.of(info.id, normalize) {
+            runCatching { RoutineStore.of(app).usedSources(StarterKind.SPEECH) }.getOrDefault(emptySet())
         }.orEmpty()
-        val routines = RoutineDispatcher.start(app, Observed.Speech(key), TriggerEvent.FIRE, time, action)
+        val routines = RoutineDispatcher.start(app, Observed.Speech(key), StarterEvent.FIRE, time, action)
         followRoutines(key, routines.routineIds, routines.unknown, time, action, queued)
     }
 
@@ -700,8 +700,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val bounds = setpointBounds(serverId, serverName)
         var decision: VoiceSendDecision? = null
         var blocked: SceneBlock? = null
-        TriggerExecutor.runPlanned(
-            app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), WidgetDeadline.TOTAL_MS,
+        SwitchExecutor.runPlanned(
+            app, StarterKind.SPEECH, StarterEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), WidgetDeadline.TOTAL_MS,
             { device ->
                 VoiceSend.decide(device, step.key, step.name, step.action, VoiceDeviceFacts.of(mapper.fromDevice(device)), bounds, locale)
                     .also { decision = it }.let(VoiceSend::stepOf)
@@ -752,8 +752,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val locale = UsefulBits.getDisplayLocale(app)
         var decision: VoiceSendDecision? = null
         var blocked: SceneBlock? = null
-        TriggerExecutor.runPlanned(
-            app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(undo.key, undoServerId, undoServerName), WidgetDeadline.TOTAL_MS,
+        SwitchExecutor.runPlanned(
+            app, StarterKind.SPEECH, StarterEvent.FIRE, VoiceSend.target(undo.key, undoServerId, undoServerName), WidgetDeadline.TOTAL_MS,
             { device ->
                 VoiceUndoPlan.decide(device, undo, VoiceDeviceFacts.of(mapper.fromDevice(device)), locale)
                     .also { decision = it }.let(VoiceSend::stepOf)
@@ -773,7 +773,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     private fun setpointBounds(serverId: String?, serverName: String?): VoiceSetpointBounds {
         val sign = runCatching {
             val util = StaticHelper.getServerUtil(app)
-            val found = TriggerExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer) as? TriggerServer.Found
+            val found = SwitchExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer) as? TargetServer.Found
             (found?.server ?: util.activeServer).getConfigInfo(app)?.tempSign
         }.getOrNull().orEmpty().ifEmpty { "C" }
         val prefs = SharedPrefUtil(app)

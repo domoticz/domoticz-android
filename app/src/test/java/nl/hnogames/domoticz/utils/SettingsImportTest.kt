@@ -1,14 +1,14 @@
 package nl.hnogames.domoticz.utils
 
-import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.triggers.routine.ImportPlan
-import nl.hnogames.domoticz.triggers.routine.ImportRefusal
-import nl.hnogames.domoticz.triggers.routine.RoutineEntry
-import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
-import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.servers
-import nl.hnogames.domoticz.triggers.routine.RoutineImport
-import nl.hnogames.domoticz.triggers.routine.RoutineJson
-import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.routines.engine.ImportPlan
+import nl.hnogames.domoticz.routines.engine.ImportRefusal
+import nl.hnogames.domoticz.routines.engine.RoutineEntry
+import nl.hnogames.domoticz.routines.engine.RoutineFixtures
+import nl.hnogames.domoticz.routines.engine.RoutineFixtures.servers
+import nl.hnogames.domoticz.routines.engine.RoutineImport
+import nl.hnogames.domoticz.routines.engine.RoutineJson
+import nl.hnogames.domoticz.routines.engine.RoutineList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -122,7 +122,7 @@ class SettingsImportTest {
     fun listKeysNeverWritten() {
         val values = written(oldFile)
         assertEquals(1, routines(values).size)
-        for (key in TriggerKind.values().map { it.prefKey } + listOf(
+        for (key in StarterKind.values().map { it.prefKey } + listOf(
             "routine_claims", "lastWifiConnection", "triggers_server_scoped_migrated", "routine_wifi_last",
             "routine_register_places",
         )) assertFalse(key, key in values)
@@ -133,7 +133,7 @@ class SettingsImportTest {
 
     @Test
     fun refusedWhileMigrationWaits() {
-        for (kind in TriggerKind.values()) {
+        for (kind in StarterKind.values()) {
             val refused = plan(oldFile, mapOf(kind.prefKey to "[{}]"))
             assertEquals(ImportPlan.Refused(ImportRefusal.NOT_CONVERTED), refused)
         }

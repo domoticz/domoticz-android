@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.utils
 
 import nl.hnogames.domoticz.containers.LocationInfo
-import nl.hnogames.domoticz.ui.triggers.TriggerRadius
+import nl.hnogames.domoticz.ui.routines.StarterRadius
 
 /** Which remembered geofence states stop being true after a save of the place list. Pure. */
 object GeofenceStateForget {
@@ -20,7 +20,7 @@ object GeofenceStateForget {
 
     @JvmStatic
     fun spots(list: List<LocationInfo>?): List<Spot> = list.orEmpty().map {
-        Spot(it.id, it.location?.latitude, it.location?.longitude, if (it.radius <= 0) TriggerRadius.DEFAULT else it.radius, it.enabled)
+        Spot(it.id, it.location?.latitude, it.location?.longitude, if (it.radius <= 0) StarterRadius.DEFAULT else it.radius, it.enabled)
     }
 
     /** Call with the places before and after a change; a null [after] forgets all of [before]. */

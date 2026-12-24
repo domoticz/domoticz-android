@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.triggers.TriggerExecutor.PlannedStep
-import nl.hnogames.domoticz.triggers.TriggerOutcome
+import nl.hnogames.domoticz.routines.SwitchExecutor.PlannedStep
+import nl.hnogames.domoticz.routines.RunOutcome
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceFixtures
@@ -92,20 +92,20 @@ class VoiceSendTest {
         assertEquals(PlannedStep.Refuse, VoiceSend.stepOf(VoiceSendDecision.Refused(VoiceRefusal.LOCK)))
     }
 
-    private fun failed(o: TriggerOutcome, r: String?, d: VoiceSendDecision?) = VoiceSend.event(o, r, d, texts) { "invalid" }
+    private fun failed(o: RunOutcome, r: String?, d: VoiceSendDecision?) = VoiceSend.event(o, r, d, texts) { "invalid" }
 
     @Test fun eventTextsFollowTheDecision() {
-        assertEquals(SpeechEvent.SendFailed("lock"), failed(TriggerOutcome.REFUSED, null, VoiceSendDecision.Refused(VoiceRefusal.LOCK)))
-        assertEquals(SpeechEvent.SendFailed("protected"), failed(TriggerOutcome.REFUSED, null, VoiceSendDecision.Refused(VoiceRefusal.PROTECTED)))
-        assertEquals(SpeechEvent.SendFailed("changed"), failed(TriggerOutcome.REFUSED, null, VoiceSendDecision.Changed))
-        assertEquals(SpeechEvent.SendFailed("lock"), failed(TriggerOutcome.REFUSED, null, null))
+        assertEquals(SpeechEvent.SendFailed("lock"), failed(RunOutcome.REFUSED, null, VoiceSendDecision.Refused(VoiceRefusal.LOCK)))
+        assertEquals(SpeechEvent.SendFailed("protected"), failed(RunOutcome.REFUSED, null, VoiceSendDecision.Refused(VoiceRefusal.PROTECTED)))
+        assertEquals(SpeechEvent.SendFailed("changed"), failed(RunOutcome.REFUSED, null, VoiceSendDecision.Changed))
+        assertEquals(SpeechEvent.SendFailed("lock"), failed(RunOutcome.REFUSED, null, null))
     }
 
     @Test fun otherOutcomesAreAsInSpeechSend() {
-        assertEquals(SpeechEvent.SendOk, failed(TriggerOutcome.SENT, null, null))
-        assertEquals(SpeechEvent.SendFailed("missing"), failed(TriggerOutcome.SERVER_MISSING, null, null))
-        assertEquals(SpeechEvent.SendFailed("why"), failed(TriggerOutcome.REJECTED, "why", null))
-        assertEquals(SpeechEvent.SendFailed(""), failed(TriggerOutcome.FAILED, null, null))
+        assertEquals(SpeechEvent.SendOk, failed(RunOutcome.SENT, null, null))
+        assertEquals(SpeechEvent.SendFailed("missing"), failed(RunOutcome.SERVER_MISSING, null, null))
+        assertEquals(SpeechEvent.SendFailed("why"), failed(RunOutcome.REJECTED, "why", null))
+        assertEquals(SpeechEvent.SendFailed(""), failed(RunOutcome.FAILED, null, null))
     }
 
     @Test fun duplicateNamesGetTheirIdx() {
@@ -239,7 +239,7 @@ class VoiceSendTest {
     }
 
     @Test fun anInvalidValueIsToldWithItsOwnText() {
-        val e = VoiceSend.event(TriggerOutcome.REFUSED, null, VoiceSendDecision.Invalid(VoiceValueProblem.LEVEL_RANGE, null), texts) { "bad ${it.problem}" }
+        val e = VoiceSend.event(RunOutcome.REFUSED, null, VoiceSendDecision.Invalid(VoiceValueProblem.LEVEL_RANGE, null), texts) { "bad ${it.problem}" }
         assertEquals(SpeechEvent.SendFailed("bad LEVEL_RANGE"), e)
     }
 }

@@ -1,6 +1,6 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.triggers.TriggerExecutor.PlannedStep
+import nl.hnogames.domoticz.routines.SwitchExecutor.PlannedStep
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.detail.LevelSliderMath
 import nl.hnogames.domoticz.ui.device.detail.SetpointMath

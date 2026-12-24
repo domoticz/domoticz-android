@@ -1,8 +1,8 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.triggers.TriggerExecutor.PlannedStep
-import nl.hnogames.domoticz.triggers.TriggerOutcome
-import nl.hnogames.domoticz.triggers.TriggerTarget
+import nl.hnogames.domoticz.routines.SwitchExecutor.PlannedStep
+import nl.hnogames.domoticz.routines.RunOutcome
+import nl.hnogames.domoticz.routines.SwitchTarget
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
@@ -53,7 +53,7 @@ data class VoiceSendTexts(val refusedLock: String, val refusedProtected: String,
 object VoiceSend {
     /** The server of the catalog the target came from; no passcode is ever sent. */
     @JvmStatic
-    fun target(key: VoiceKey, serverId: String?, serverName: String?): TriggerTarget = TriggerTarget(
+    fun target(key: VoiceKey, serverId: String?, serverName: String?): SwitchTarget = SwitchTarget(
         key.idx, null, null, key.kind == VoiceTargetKind.SCENE || key.kind == VoiceTargetKind.GROUP, serverId, serverName,
     )
 
@@ -137,10 +137,10 @@ object VoiceSend {
     /** What the sheet is told of a finished run; a refusal says why, from the [decision] made for it. */
     @JvmStatic
     fun event(
-        outcome: TriggerOutcome, reason: String?, decision: VoiceSendDecision?, texts: VoiceSendTexts,
+        outcome: RunOutcome, reason: String?, decision: VoiceSendDecision?, texts: VoiceSendTexts,
         invalid: (VoiceSendDecision.Invalid) -> String,
     ): SpeechEvent {
-        if (outcome == TriggerOutcome.REFUSED) {
+        if (outcome == RunOutcome.REFUSED) {
             return SpeechEvent.SendFailed(
                 when (decision) {
                     is VoiceSendDecision.Refused ->

@@ -1,6 +1,6 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.triggers.routine.SensorValues
+import nl.hnogames.domoticz.routines.engine.SensorValues
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import org.json.JSONObject
 import java.time.Duration

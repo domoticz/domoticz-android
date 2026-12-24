@@ -4,10 +4,10 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import nl.hnogames.domoticz.helpers.StaticHelper
-import nl.hnogames.domoticz.triggers.TriggerExecutor
-import nl.hnogames.domoticz.triggers.TriggerServer
-import nl.hnogames.domoticz.triggers.routine.FACTS_TIMEOUT_MS
-import nl.hnogames.domoticz.triggers.routine.SensorValues
+import nl.hnogames.domoticz.routines.SwitchExecutor
+import nl.hnogames.domoticz.routines.TargetServer
+import nl.hnogames.domoticz.routines.engine.FACTS_TIMEOUT_MS
+import nl.hnogames.domoticz.routines.engine.SensorValues
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.SunRiseInfo
@@ -40,8 +40,8 @@ object VoiceAnswerReader {
         }
         try {
             val util = StaticHelper.getServerUtil(app)
-            val found = TriggerExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer)
-            val server = (found as? TriggerServer.Found)?.server ?: return finish()
+            val found = SwitchExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer)
+            val server = (found as? TargetServer.Found)?.server ?: return finish()
             val config = server.getConfigInfo(app)
             units = SensorValues.Units(config?.tempSign.orEmpty().ifEmpty { "C" }, config?.windSign.orEmpty())
             val domoticz = WidgetDomoticz.forServer(app, server)

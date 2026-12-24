@@ -57,12 +57,12 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
 
 import de.duenndns.ssl.MemorizingTrustManager;
-import nl.hnogames.domoticz.triggers.routine.BeaconRegions;
-import nl.hnogames.domoticz.triggers.routine.BeaconRegistration;
-import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
-import nl.hnogames.domoticz.triggers.routine.RoutineLapsed;
-import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade;
-import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
+import nl.hnogames.domoticz.routines.engine.BeaconRegions;
+import nl.hnogames.domoticz.routines.engine.BeaconRegistration;
+import nl.hnogames.domoticz.routines.engine.RoutineStarts;
+import nl.hnogames.domoticz.routines.engine.RoutineLapsed;
+import nl.hnogames.domoticz.routines.engine.RoutineUpgrade;
+import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
@@ -70,8 +70,8 @@ import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
-import nl.hnogames.domoticz.triggers.TriggerEvent;
-import nl.hnogames.domoticz.triggers.TriggerRunLog;
+import nl.hnogames.domoticz.routines.StarterEvent;
+import nl.hnogames.domoticz.routines.StarterRunLog;
 import nl.hnogames.domoticz.utils.VolleyCacheCleanup;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
@@ -158,7 +158,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         RoutineLapsed.atStart(this);
 
         // open the last-run file once off the main thread, so the first trigger run does not read the disk there
-        new Thread(() -> TriggerRunLog.of(this), "trigger-run-log-warmup").start();
+        new Thread(() -> StarterRunLog.of(this), "trigger-run-log-warmup").start();
         new Thread(() -> VolleyCacheCleanup.clearOnce(getCacheDir(), new File(getNoBackupFilesDir(), "volley_cache_cleared")),
                 "volley-cache-cleanup").start();
     }
@@ -432,15 +432,15 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         }, b -> BeaconRegions.region(b.getRegion(), b.getUuid(), b.getMajor(), b.getMinor()));
     }
 
-    private void startBeacon(Region region, TriggerEvent event) {
+    private void startBeacon(Region region, StarterEvent event) {
         final boolean notify = mSharedPrefs.isBeaconNotificationsEnabled();
         final RoutineDispatcher.Dispatched routines = RoutineStarts.beacon(this, region.getUniqueId(), event, notify);
         if (notify && !routines.getNames().isEmpty())
             notifyBeacon(routines.getNames().get(0), event);
     }
 
-    private void notifyBeacon(String name, TriggerEvent event) {
-        final boolean entering = event == TriggerEvent.ENTER;
+    private void notifyBeacon(String name, StarterEvent event) {
+        final boolean entering = event == StarterEvent.ENTER;
         String title = String.format(getString(entering ? R.string.beacon_entering : R.string.beacon_leaving), name);
         String description = getString(entering ? R.string.beacon_entering_text : R.string.beacon_leaving_text);
         NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, title, description, 0, new Date()), this);
@@ -448,12 +448,12 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     @Override
     public void didEnterRegion(Region region) {
-        startBeacon(region, TriggerEvent.ENTER);
+        startBeacon(region, StarterEvent.ENTER);
     }
 
     @Override
     public void didExitRegion(Region region) {
-        startBeacon(region, TriggerEvent.EXIT);
+        startBeacon(region, StarterEvent.EXIT);
     }
 
     @Override

@@ -15,9 +15,9 @@ import nl.hnogames.domoticz.preference.PreferenceFragment;
 import nl.hnogames.domoticz.ui.ScoopSettingsActivity;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import kotlin.Unit;
-import nl.hnogames.domoticz.triggers.routine.ImportWayOut;
-import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog;
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewActivity;
+import nl.hnogames.domoticz.routines.engine.ImportWayOut;
+import nl.hnogames.domoticz.ui.routines.RoutineConfirmDialog;
+import nl.hnogames.domoticz.ui.routines.editor.RoutineReviewActivity;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 

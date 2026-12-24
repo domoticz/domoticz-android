@@ -1,11 +1,11 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.triggers.SceneBlock
-import nl.hnogames.domoticz.triggers.TriggerOutcome
-import nl.hnogames.domoticz.triggers.run.MemberResult
-import nl.hnogames.domoticz.triggers.run.RunEnd
-import nl.hnogames.domoticz.triggers.run.RunLimits
-import nl.hnogames.domoticz.triggers.run.RunReport
+import nl.hnogames.domoticz.routines.SceneBlock
+import nl.hnogames.domoticz.routines.RunOutcome
+import nl.hnogames.domoticz.routines.run.MemberResult
+import nl.hnogames.domoticz.routines.run.RunEnd
+import nl.hnogames.domoticz.routines.run.RunLimits
+import nl.hnogames.domoticz.routines.run.RunReport
 
 /** Why a member was left alone when it was its turn. */
 enum class VoiceSkip { LOCK, PROTECTED, SCENE_MEMBER, VALUE, OTHER }
@@ -43,18 +43,18 @@ object VoiceRoomRun {
      */
     @JvmStatic
     fun memberResult(
-        outcome: TriggerOutcome, decision: VoiceSendDecision?, alreadySo: Boolean, found: Boolean, blocked: SceneBlock? = null,
+        outcome: RunOutcome, decision: VoiceSendDecision?, alreadySo: Boolean, found: Boolean, blocked: SceneBlock? = null,
     ): MemberResult =
         when (outcome) {
-            TriggerOutcome.SENT -> if (alreadySo) MemberResult.AlreadyInState else MemberResult.Sent
-            TriggerOutcome.REFUSED -> MemberResult.Refused(
+            RunOutcome.SENT -> if (alreadySo) MemberResult.AlreadyInState else MemberResult.Sent
+            RunOutcome.REFUSED -> MemberResult.Refused(
                 // the reason names a skip; without one the member counts as failed
                 if (decision === VoiceSendDecision.Changed || blocked == SceneBlock.UNREADABLE) null
                 else skip(decision, blocked).name
             )
-            TriggerOutcome.REJECTED, TriggerOutcome.WRONG_CODE, TriggerOutcome.NOTHING_TO_SEND -> MemberResult.Refused(null)
-            TriggerOutcome.FAILED -> if (found) MemberResult.NoAnswer else MemberResult.Refused(null)
-            TriggerOutcome.SERVER_MISSING -> MemberResult.MissingServer
+            RunOutcome.REJECTED, RunOutcome.WRONG_CODE, RunOutcome.NOTHING_TO_SEND -> MemberResult.Refused(null)
+            RunOutcome.FAILED -> if (found) MemberResult.NoAnswer else MemberResult.Refused(null)
+            RunOutcome.SERVER_MISSING -> MemberResult.MissingServer
         }
 
     private fun skip(decision: VoiceSendDecision?, blocked: SceneBlock?): VoiceSkip = when {

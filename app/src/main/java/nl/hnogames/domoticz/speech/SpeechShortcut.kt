@@ -6,7 +6,7 @@ import android.util.Log
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import nl.hnogames.domoticz.triggers.routine.TodaysStarts
+import nl.hnogames.domoticz.routines.engine.TodaysStarts
 import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.billing.EntitlementRepository

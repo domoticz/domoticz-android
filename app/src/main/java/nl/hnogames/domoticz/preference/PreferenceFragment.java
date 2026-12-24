@@ -62,8 +62,8 @@ import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
-import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade;
-import nl.hnogames.domoticz.ui.triggers.TriggersActivity;
+import nl.hnogames.domoticz.routines.engine.RoutineUpgrade;
+import nl.hnogames.domoticz.ui.routines.RoutinesActivity;
 
 public class PreferenceFragment extends PreferenceFragmentCompat implements SubscriptionsListener {
     @SuppressWarnings({"unused", "FieldCanBeLocal"})
@@ -223,7 +223,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         Preference fetchServerConfig = findPreference("server_force_fetch_config");
 
         // Triggers
-        Preference TriggersPreference = findPreference("triggers_settings");
+        Preference RoutinesPreference = findPreference("triggers_settings");
 
         // Security settings
         Preference FingerPrintSettingsPreference = findPreference("SecuritySettings");
@@ -403,14 +403,14 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 return true;
             });
 
-        if (TriggersPreference != null)
-            TriggersPreference.setOnPreferenceClickListener(preference -> {
+        if (RoutinesPreference != null)
+            RoutinesPreference.setOnPreferenceClickListener(preference -> {
                 // triggers that are not moved yet are said without premium too, on a screen with nothing else
                 if (!EntitlementRepository.isPremium() && !RoutineUpgrade.isStuck()) {
                     showPremiumSnackbar(getString(R.string.triggers_title));
                     return false;
                 }
-                startActivity(TriggersActivity.intent(mContext));
+                startActivity(RoutinesActivity.intent(mContext));
                 return true;
             });
 

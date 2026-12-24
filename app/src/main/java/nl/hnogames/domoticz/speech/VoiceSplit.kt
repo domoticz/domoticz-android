@@ -1,10 +1,10 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
-import nl.hnogames.domoticz.triggers.routine.LonePhrase
-import nl.hnogames.domoticz.triggers.routine.RoutineChecks
-import nl.hnogames.domoticz.triggers.routine.RoutineCommand
-import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
+import nl.hnogames.domoticz.routines.engine.LonePhrase
+import nl.hnogames.domoticz.routines.engine.RoutineChecks
+import nl.hnogames.domoticz.routines.engine.RoutineCommand
+import nl.hnogames.domoticz.routines.engine.RoutinePhrases
 
 /** One send of a sentence with several commands; a member of a room part keeps the room, to be checked against it. */
 data class VoiceMultiStep(
@@ -265,7 +265,7 @@ class VoiceSplit(
     private fun phrase(saved: Saved, part: String): Part {
         val no = Part.No(VoiceSplitProblem.PHRASE)
         val held = claimed ?: return no
-        val keys = saved.infos.map { info -> SpeechClaimKey.of(info.id, matcher::normalize) { held } }
+        val keys = saved.infos.map { info -> SpeechPhraseKey.of(info.id, matcher::normalize) { held } }
         if (part in claimedFolded || saved.text in claimedFolded || keys.any { it in held }) return routine(saved, keys)
         if (saved.action == SpeechAction.TOGGLE) return no
         val enabled = saved.infos.filter { it.isEnabled }

@@ -108,7 +108,7 @@
         </receiver>
 
         <activity
-            android:name="nl.hnogames.domoticz.ui.triggers.TriggersActivity"
+            android:name="nl.hnogames.domoticz.ui.routines.RoutinesActivity"
             android:exported="false"
             android:label="@string/triggers_title"
             android:parentActivityName="nl.hnogames.domoticz.SettingsActivity">
@@ -118,23 +118,23 @@
         </activity>
 
         <activity
-            android:name="nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity"
+            android:name="nl.hnogames.domoticz.ui.routines.editor.RoutineEditorActivity"
             android:exported="false"
             android:label="@string/routine_edit_title"
-            android:parentActivityName="nl.hnogames.domoticz.ui.triggers.TriggersActivity">
+            android:parentActivityName="nl.hnogames.domoticz.ui.routines.RoutinesActivity">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.ui.triggers.TriggersActivity" />
+                android:value="nl.hnogames.domoticz.ui.routines.RoutinesActivity" />
         </activity>
 
         <activity
-            android:name="nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewActivity"
+            android:name="nl.hnogames.domoticz.ui.routines.editor.RoutineReviewActivity"
             android:exported="false"
             android:label="@string/routine_review_title"
-            android:parentActivityName="nl.hnogames.domoticz.ui.triggers.TriggersActivity">
+            android:parentActivityName="nl.hnogames.domoticz.ui.routines.RoutinesActivity">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.ui.triggers.TriggersActivity" />
+                android:value="nl.hnogames.domoticz.ui.routines.RoutinesActivity" />
         </activity>
 
         <activity

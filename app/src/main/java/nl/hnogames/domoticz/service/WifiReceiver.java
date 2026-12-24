@@ -16,19 +16,19 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
-import nl.hnogames.domoticz.triggers.routine.WifiRun;
-import nl.hnogames.domoticz.triggers.routine.WifiSend;
-import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
+import nl.hnogames.domoticz.routines.engine.RoutineStarts;
+import nl.hnogames.domoticz.routines.engine.WifiRun;
+import nl.hnogames.domoticz.routines.engine.WifiSend;
+import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.containers.WifiInfo;
-import nl.hnogames.domoticz.triggers.TriggerEvent;
-import nl.hnogames.domoticz.triggers.TriggerKind;
-import nl.hnogames.domoticz.triggers.TriggerOutcome;
-import nl.hnogames.domoticz.triggers.WifiTransition;
+import nl.hnogames.domoticz.routines.StarterEvent;
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.routines.RunOutcome;
+import nl.hnogames.domoticz.routines.WifiTransition;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.widgets.WidgetDeadline;
@@ -117,7 +117,7 @@ public class WifiReceiver extends Worker {
         if (notify && run.getNoticeName() != null)
             notifyNetwork(-1, run.getNoticeName(), run.getJoined());
         for (WifiSend off : run.getOff())
-            send(TriggerEvent.DISCONNECT, off.getIdx(), off.getPassword(), off.getValue(), off.isSceneOrGroup(),
+            send(StarterEvent.DISCONNECT, off.getIdx(), off.getPassword(), off.getValue(), off.isSceneOrGroup(),
                     off.getServerId(), off.getServerName(), pending);
     }
 
@@ -136,16 +136,16 @@ public class WifiReceiver extends Worker {
                 0, new Date()), context);
     }
 
-    private void send(TriggerEvent event, int idx, String password, String value, boolean isSceneOrGroup, String serverId,
+    private void send(StarterEvent event, int idx, String password, String value, boolean isSceneOrGroup, String serverId,
                       String serverName, List<CountDownLatch> pending) {
         Log.i("WiseFyReceiver", "Requesting device " + event);
         final CountDownLatch done = new CountDownLatch(1);
         pending.add(done);
-        TriggerFire.run(context, TriggerKind.WIFI, event, idx, password,
+        SwitchFire.run(context, StarterKind.WIFI, event, idx, password,
                 value, isSceneOrGroup, serverId, serverName,
                 WidgetDeadline.TOTAL_MS, outcome -> {
                     Log.i("WiseFyReceiver", "Wifi trigger " + event + ": " + outcome);
-                    if (outcome != TriggerOutcome.NOTHING_TO_SEND && outcome != TriggerOutcome.SERVER_MISSING) {
+                    if (outcome != RunOutcome.NOTHING_TO_SEND && outcome != RunOutcome.SERVER_MISSING) {
                         // Request a widget reload so widgets reflect the changed device state after a Wifi-triggered toggle
                         try {
                             WidgetUpdateHelper.requestImmediateReload(context);

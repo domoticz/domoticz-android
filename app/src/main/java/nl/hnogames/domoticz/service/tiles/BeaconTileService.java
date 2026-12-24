@@ -7,7 +7,7 @@ import android.service.quicksettings.TileService;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.TilePermissions;
-import nl.hnogames.domoticz.triggers.TriggerFeatureSwitch;
+import nl.hnogames.domoticz.routines.KindFeatureSwitch;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -33,7 +33,7 @@ public class BeaconTileService extends TileService {
             return;
 
         mSharedPrefUtil.setBeaconEnabled(isEnabled);
-        TriggerFeatureSwitch.applyBeacon(isEnabled);
+        KindFeatureSwitch.applyBeacon(isEnabled);
 
         updateTile(isEnabled);
     }

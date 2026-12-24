@@ -7,7 +7,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
-import nl.hnogames.domoticz.triggers.routine.TodaysStarts
+import nl.hnogames.domoticz.routines.engine.TodaysStarts
 import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.billing.EntitlementRepository

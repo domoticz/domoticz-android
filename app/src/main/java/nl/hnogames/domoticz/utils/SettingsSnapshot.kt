@@ -2,7 +2,7 @@ package nl.hnogames.domoticz.utils
 
 import android.content.Context
 import androidx.preference.PreferenceManager
-import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.routines.engine.RoutineStore
 
 /**
  * The settings that need MainActivity to be recreated when they change (theme, drawer items,

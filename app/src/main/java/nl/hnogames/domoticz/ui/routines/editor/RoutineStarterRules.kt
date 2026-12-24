@@ -1,0 +1,86 @@
+package nl.hnogames.domoticz.ui.routines.editor
+
+import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.routines.engine.Routine
+import nl.hnogames.domoticz.routines.engine.RoutineEntry
+import nl.hnogames.domoticz.routines.engine.RoutineMigration
+import nl.hnogames.domoticz.routines.engine.RoutineSource
+import nl.hnogames.domoticz.routines.engine.RoutineStarter
+import nl.hnogames.domoticz.routines.engine.StarterMatch
+import nl.hnogames.domoticz.ui.routines.StarterAddPlace
+
+/*
+ * The decisions on starters that a routine owns: which id, region or phrase one may have beside the other routines.
+ * A starter is a list of rows with one source, one row per event. What the add flow captured is turned into one by
+ * RoutineMigration.starters.
+ */
+internal object RoutineStarterRules {
+    /** The starter of [kind] and [source] as a routine has it, to add to another one: same id, name and data, switched on. */
+    fun copy(routines: List<Routine>, kind: StarterKind, source: String): List<RoutineStarter> =
+        routines.firstNotNullOfOrNull { r -> r.triggers.filter { it.kind == kind && it.source == source }.ifEmpty { null } }
+            .orEmpty()
+            .map { it.copy(enabled = true, data = it.data?.deepCopy(), extra = it.extra.deepCopy()) }
+
+    private fun others(routines: List<Routine>, routineId: String) = routines.filter { it.id != routineId }
+
+    /** The names of the other routines that the same tag, code, network, device, beacon or place starts. */
+    fun alsoUsedBy(
+        routines: List<Routine>, routineId: String, starter: RoutineStarter, normalize: (String?) -> String,
+    ): List<String> = others(routines, routineId)
+        .filter { r -> r.triggers.any { StarterMatch.collides(it, starter, normalize) } }
+        .map { it.name }
+
+    /**
+     * The other routine that has the phrase or alias of a voice [starter]; a phrase belongs to one routine only. It
+     * compares whole phrases: who matches what was heard must try the full phrase before stripping an on or off word.
+     */
+    fun phraseTaken(
+        routines: List<Routine>, routineId: String, starter: RoutineStarter, normalize: (String?) -> String,
+    ): String? = if (starter.kind != StarterKind.SPEECH) null
+    else alsoUsedBy(routines, routineId, starter, normalize).firstOrNull()
+
+    private fun placeSources(routines: List<Routine>, blocked: List<RoutineEntry.Blocked>) =
+        routines.flatMap { it.triggers }.filter { it.kind == StarterKind.GEOFENCE }.map { it.source } +
+            blocked.flatMap { it.sources }.filter { it.kind == StarterKind.GEOFENCE.name }.map { it.source }
+
+    /** An id no routine has for a place, the switched off and the unreadable ones included. */
+    fun newPlaceId(routines: List<Routine>, blocked: List<RoutineEntry.Blocked> = emptyList()): Int =
+        StarterAddPlace.nextId(emptyList(), placeSources(routines, blocked))
+
+    /**
+     * The source for a place of the routine [routineId] after its position or size was changed to what [edited] holds.
+     * The system knows one area per id, so a place that another routine has differently gets a new id.
+     */
+    fun placeSourceAfterEdit(
+        routines: List<Routine>, routineId: String, edited: RoutineStarter,
+        blocked: List<RoutineEntry.Blocked> = emptyList(),
+    ): String {
+        // one that cannot be read may have it differently
+        val differs = others(routines, routineId).flatMap { it.triggers }.any {
+            it.kind == StarterKind.GEOFENCE && it.source == edited.source && it.data != edited.data
+        } || blocked.any { RoutineSource(StarterKind.GEOFENCE.name, edited.source) in it.sources }
+        return if (differs) newPlaceId(routines, blocked).toString() else edited.source
+    }
+
+    /**
+     * The region name to register a beacon under. The system knows a region by its name, so two beacons never share one:
+     * [wanted], or it with a number.
+     */
+    fun regionName(
+        wanted: String, source: String, routines: List<Routine>,
+        blocked: List<RoutineEntry.Blocked> = emptyList(),
+    ): String {
+        val starters = routines.flatMap { it.triggers } +
+            blocked.flatMap { RoutineMigration.startersOf(it).orEmpty() }
+        val used = starters
+            .filter { it.kind == StarterKind.BEACON && it.source != source }
+            .map { it.data?.get("region")?.takeIf { v -> v.isJsonPrimitive }?.asString ?: it.name }
+        // a beacon that has a name already keeps it, so both routines register one region
+        starters.firstOrNull { it.kind == StarterKind.BEACON && it.source == source }
+            ?.data?.get("region")?.takeIf { it.isJsonPrimitive }?.asString?.let { return it }
+        var name = wanted
+        var n = 2
+        while (name in used) name = "$wanted ${n++}"
+        return name
+    }
+}

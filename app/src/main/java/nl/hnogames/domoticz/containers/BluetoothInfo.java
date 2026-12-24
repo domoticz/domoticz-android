@@ -1,7 +1,7 @@
 
 package nl.hnogames.domoticz.containers;
 
-import nl.hnogames.domoticz.triggers.ServerScoped;
+import nl.hnogames.domoticz.routines.ServerScoped;
 
 public class BluetoothInfo implements ServerScoped {
 

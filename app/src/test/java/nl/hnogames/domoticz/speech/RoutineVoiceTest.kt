@@ -2,31 +2,31 @@ package nl.hnogames.domoticz.speech
 
 import com.google.gson.JsonObject
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.triggers.routine.Observed
-import nl.hnogames.domoticz.triggers.routine.StarterMatch
+import nl.hnogames.domoticz.routines.engine.Observed
+import nl.hnogames.domoticz.routines.engine.StarterMatch
 import nl.hnogames.domoticz.speech.RoutineVoice.Status
-import nl.hnogames.domoticz.triggers.TriggerEvent
-import nl.hnogames.domoticz.triggers.routine.AcceptedRun
-import nl.hnogames.domoticz.triggers.routine.ActionRecord
-import nl.hnogames.domoticz.triggers.routine.ActionStatus
-import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.triggers.routine.FakeRoutinePrefs
-import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
-import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
-import nl.hnogames.domoticz.triggers.routine.RoutineStore
-import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
+import nl.hnogames.domoticz.routines.StarterEvent
+import nl.hnogames.domoticz.routines.engine.AcceptedRun
+import nl.hnogames.domoticz.routines.engine.ActionRecord
+import nl.hnogames.domoticz.routines.engine.ActionStatus
+import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.routines.engine.FakeRoutinePrefs
+import nl.hnogames.domoticz.routines.engine.RoutineFixtures
+import nl.hnogames.domoticz.routines.engine.RoutinePhrases
+import nl.hnogames.domoticz.routines.engine.RoutineStore
+import nl.hnogames.domoticz.routines.engine.RoutineStarter
 import java.util.Locale
-import nl.hnogames.domoticz.triggers.routine.QueuedRun
-import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
-import nl.hnogames.domoticz.triggers.routine.RunDirection
-import nl.hnogames.domoticz.triggers.routine.RunState
+import nl.hnogames.domoticz.routines.engine.QueuedRun
+import nl.hnogames.domoticz.routines.engine.RoutineRunRecord
+import nl.hnogames.domoticz.routines.engine.RunDirection
+import nl.hnogames.domoticz.routines.engine.RunState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RoutineVoiceTest {
     private fun record(state: RunState, time: Long = 100_000L, vararg actions: ActionStatus) =
-        RoutineRunRecord("w", time, TriggerEvent.FIRE, state, actions.map { ActionRecord(it) })
+        RoutineRunRecord("w", time, StarterEvent.FIRE, state, actions.map { ActionRecord(it) })
 
     @Test fun anEventThatTheRunWillDropIsSaidAtOnce() {
         assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, null, null))
@@ -43,8 +43,8 @@ class RoutineVoiceTest {
         RoutineFixtures.routine(id).copy(
             enabled = enabled,
             triggers = listOf(
-                RoutineTrigger(
-                    TriggerKind.SPEECH, phrase, TriggerEvent.FIRE, enabled = starterOn, name = id,
+                RoutineStarter(
+                    StarterKind.SPEECH, phrase, StarterEvent.FIRE, enabled = starterOn, name = id,
                     data = JsonObject().apply {
                         addProperty("phrase", phrase)
                         addProperty("alias", alias)
@@ -63,7 +63,7 @@ class RoutineVoiceTest {
 
     @Test fun switchedOffRoutineDoesNotHideAnother() {
         val all = listOf(spoken("a", false, "lights", "lamp"), spoken("b", true, "kitchen", "lamp"))
-        val hits = StarterMatch.hits(all, Observed.Speech("lamp"), TriggerEvent.FIRE, normalize)
+        val hits = StarterMatch.hits(all, Observed.Speech("lamp"), StarterEvent.FIRE, normalize)
         assertEquals(listOf("b"), hits.map { it.routineId })
     }
 
@@ -114,7 +114,7 @@ class RoutineVoiceTest {
     @Test fun severalRunOnlyWhileTheStoredRoutinesStillSayTheSame() {
         val store = RoutineStore(FakeRoutinePrefs())
         val routine = RoutineFixtures.routine("r1").copy(
-            triggers = listOf(RoutineTrigger(TriggerKind.SPEECH, "movie time", TriggerEvent.FIRE)),
+            triggers = listOf(RoutineStarter(StarterKind.SPEECH, "movie time", StarterEvent.FIRE)),
         )
         store.save(routine)
         val lone = RoutinePhrases.lone(store, Locale.ROOT).single()

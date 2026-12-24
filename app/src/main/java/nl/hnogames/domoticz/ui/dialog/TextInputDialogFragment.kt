@@ -8,8 +8,8 @@ import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.LifecycleOwner
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.ui.triggers.TriggerAddVoice
-import nl.hnogames.domoticz.ui.triggers.TriggerAddWifi
+import nl.hnogames.domoticz.ui.routines.StarterAddVoice
+import nl.hnogames.domoticz.ui.routines.StarterAddWifi
 import java.util.function.Consumer
 import java.util.function.Predicate
 
@@ -32,19 +32,19 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
         val ssidRule = args.getBoolean(ARG_SSID_RULE)
         val phraseRule = args.getBoolean(ARG_PHRASE_RULE)
         val validator = when {
-            phraseRule -> Predicate<CharSequence> { TextInput.isAcceptable(it, true) && !TriggerAddVoice.tooLong(it.toString()) }
-            ssidRule -> Predicate<CharSequence> { TriggerAddWifi.validateTyped(it.toString()) == null }
+            phraseRule -> Predicate<CharSequence> { TextInput.isAcceptable(it, true) && !StarterAddVoice.tooLong(it.toString()) }
+            ssidRule -> Predicate<CharSequence> { StarterAddWifi.validateTyped(it.toString()) == null }
             requireNonBlank -> Predicate<CharSequence> { TextInput.isAcceptable(it, true) }
             else -> null
         }
         // the reason is said on the field; nothing for an empty text (the button stays disabled)
         val errorFor: ((android.content.Context, CharSequence) -> String?)? = if (phraseRule) { ctx, text ->
-            if (TriggerAddVoice.tooLong(text.toString())) ctx.getString(R.string.trigger_add_voice_error_long, TriggerAddVoice.MAX_PHRASE_CHARS) else null
+            if (StarterAddVoice.tooLong(text.toString())) ctx.getString(R.string.trigger_add_voice_error_long, StarterAddVoice.MAX_PHRASE_CHARS) else null
         } else if (!ssidRule) null else { ctx, text ->
-            if (text.isBlank()) null else when (TriggerAddWifi.validateTyped(text.toString())) {
-                TriggerAddWifi.TypedError.CONTROL_CHARACTER -> ctx.getString(R.string.trigger_add_wifi_error_control)
-                TriggerAddWifi.TypedError.TOO_LONG -> ctx.getString(R.string.trigger_add_wifi_error_long, TriggerAddWifi.MAX_SSID_BYTES)
-                TriggerAddWifi.TypedError.UNUSABLE -> ctx.getString(R.string.trigger_add_wifi_invalid)
+            if (text.isBlank()) null else when (StarterAddWifi.validateTyped(text.toString())) {
+                StarterAddWifi.TypedError.CONTROL_CHARACTER -> ctx.getString(R.string.trigger_add_wifi_error_control)
+                StarterAddWifi.TypedError.TOO_LONG -> ctx.getString(R.string.trigger_add_wifi_error_long, StarterAddWifi.MAX_SSID_BYTES)
+                StarterAddWifi.TypedError.UNUSABLE -> ctx.getString(R.string.trigger_add_wifi_invalid)
                 null -> null
             }
         }
@@ -79,7 +79,7 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
 
         /**
          * Shows the dialog in [fm] under [tag]; its result goes to the listener of [requestKey]. [password] masks the text (no [prefill] is
-         * used then and none is stored in the arguments). [ssidRule] makes OK act only on a usable typed Wi-Fi name (see [TriggerAddWifi.validateTyped]) and shows the reason on the field. [phraseRule] needs a non-blank voice phrase of at most [TriggerAddVoice.MAX_PHRASE_CHARS] characters and says so on the field. Typed password text lives in the view saved state and in the fragment result until it is consumed. Returns false when it could not be shown now (the state is saved); true when it is shown or one with this tag is open.
+         * used then and none is stored in the arguments). [ssidRule] makes OK act only on a usable typed Wi-Fi name (see [StarterAddWifi.validateTyped]) and shows the reason on the field. [phraseRule] needs a non-blank voice phrase of at most [StarterAddVoice.MAX_PHRASE_CHARS] characters and says so on the field. Typed password text lives in the view saved state and in the fragment result until it is consumed. Returns false when it could not be shown now (the state is saved); true when it is shown or one with this tag is open.
          */
         @JvmStatic
         @JvmOverloads

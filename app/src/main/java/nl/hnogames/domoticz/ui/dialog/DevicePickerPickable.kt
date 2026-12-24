@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.ui.dialog
 
-import nl.hnogames.domoticz.triggers.routine.SensorValues
-import nl.hnogames.domoticz.ui.triggers.VoiceTargets
+import nl.hnogames.domoticz.routines.engine.SensorValues
+import nl.hnogames.domoticz.ui.routines.VoiceTargets
 import nl.hnogames.domoticz.utils.DeviceUtils
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Domoticz

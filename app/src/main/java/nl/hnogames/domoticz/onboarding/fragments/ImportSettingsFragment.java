@@ -23,8 +23,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import kotlin.Unit;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
-import nl.hnogames.domoticz.triggers.routine.ImportWayOut;
-import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog;
+import nl.hnogames.domoticz.routines.engine.ImportWayOut;
+import nl.hnogames.domoticz.ui.routines.RoutineConfirmDialog;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 
 public class ImportSettingsFragment extends Fragment {

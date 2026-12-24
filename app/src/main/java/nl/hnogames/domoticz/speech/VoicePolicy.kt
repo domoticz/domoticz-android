@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.ui.device.DeviceFamily
-import nl.hnogames.domoticz.ui.triggers.VoiceTargets
+import nl.hnogames.domoticz.ui.routines.VoiceTargets
 import nl.hnogames.domoticzapi.DomoticzValues
 
 /** Why voice never operates a device. */

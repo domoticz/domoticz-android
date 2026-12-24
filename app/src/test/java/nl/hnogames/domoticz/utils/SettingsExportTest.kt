@@ -1,6 +1,6 @@
 package nl.hnogames.domoticz.utils
 
-import nl.hnogames.domoticz.triggers.routine.RoutineImport
+import nl.hnogames.domoticz.routines.engine.RoutineImport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

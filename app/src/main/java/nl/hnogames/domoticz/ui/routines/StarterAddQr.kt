@@ -1,0 +1,36 @@
+package nl.hnogames.domoticz.ui.routines
+
+import nl.hnogames.domoticz.containers.QRCodeInfo
+import nl.hnogames.domoticz.routines.StarterKind
+
+/** One tile of the source step. A tile of a kind that is not wired yet is shown but cannot be chosen. */
+data class AddSourceTile(val kind: StarterKind, val enabled: Boolean)
+
+/** The pure parts of adding a QR trigger: tiles, the "already added" check, the suggested name and the entry to store. */
+object StarterAddQr {
+    /** All kinds in display order; only [wired] ones can be chosen. */
+    fun tiles(wired: Set<StarterKind> = HubKinds.WIRED): List<AddSourceTile> =
+        HubKinds.ORDER.map { AddSourceTile(it, it in wired) }
+
+    /** The longest scanned id taken from outside: 8192 hex characters (4096 bytes of text). */
+    const val MAX_ID_LENGTH = 8192
+
+    /** True when [hex] can be the id of a scanned code: not empty, an even number of hex digits, at most [MAX_ID_LENGTH] characters. */
+    fun isValidId(hex: String?): Boolean =
+        !hex.isNullOrEmpty() && hex.length <= MAX_ID_LENGTH && hex.length % 2 == 0 &&
+            hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+
+    /** The name offered on the last step: the scanned text and the device. Empty when neither is known. */
+    fun suggestion(s: AddStarterState): String =
+        StarterNameSuggestion.suggest(StarterKind.QR, StarterQr.text(s.captured), null)
+
+    /**
+     * The entry for [s]. It is enabled only when [turnOn] is set and a device is linked: a trigger without a device is
+     * never saved enabled. [password] is the device password from the link chain (null or blank: none).
+     */
+    fun entry(s: AddStarterState): QRCodeInfo =
+        QRCodeInfo().apply {
+            id = s.captured
+            name = s.name.trim()
+        }
+}

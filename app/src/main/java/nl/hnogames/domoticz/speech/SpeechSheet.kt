@@ -28,9 +28,9 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.ui.triggers.TriggerMasterPrefs
-import nl.hnogames.domoticz.ui.triggers.TriggerTexts
+import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs
+import nl.hnogames.domoticz.ui.routines.StarterTexts
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
@@ -469,8 +469,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
         val offer = model.saving() ?: return
         var explain = getString(R.string.speech_save_as_explain, offer.name, offer.word)
         // as the add flow of the hub says
-        if (!TriggerMasterPrefs.isOn(requireContext(), TriggerKind.SPEECH)) explain += "\n\n" +
-            getString(R.string.trigger_add_master_off, TriggerTexts.kindName(requireContext(), TriggerKind.SPEECH))
+        if (!KindMasterPrefs.isOn(requireContext(), StarterKind.SPEECH)) explain += "\n\n" +
+            getString(R.string.trigger_add_master_off, StarterTexts.kindName(requireContext(), StarterKind.SPEECH))
         TextInputDialogFragment.show(
             childFragmentManager, TAG_SAVE, KEY_SAVE, getString(R.string.speech_save_as),
             explain, getString(R.string.speech_save_as_hint),

@@ -1,11 +1,11 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.triggers.TriggerOutcome
-import nl.hnogames.domoticz.triggers.run.MemberReport
-import nl.hnogames.domoticz.triggers.run.MemberResult
-import nl.hnogames.domoticz.triggers.run.RunEnd
-import nl.hnogames.domoticz.triggers.run.RunReport
-import nl.hnogames.domoticz.triggers.SceneBlock
+import nl.hnogames.domoticz.routines.RunOutcome
+import nl.hnogames.domoticz.routines.run.MemberReport
+import nl.hnogames.domoticz.routines.run.MemberResult
+import nl.hnogames.domoticz.routines.run.RunEnd
+import nl.hnogames.domoticz.routines.run.RunReport
+import nl.hnogames.domoticz.routines.SceneBlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,7 +13,7 @@ import org.junit.Test
 import java.io.File
 
 class VoiceRoomRunTest {
-    private fun member(outcome: TriggerOutcome, decision: VoiceSendDecision? = null, alreadySo: Boolean = false, found: Boolean = true) =
+    private fun member(outcome: RunOutcome, decision: VoiceSendDecision? = null, alreadySo: Boolean = false, found: Boolean = true) =
         VoiceRoomRun.memberResult(outcome, decision, alreadySo, found)
 
     private fun report(vararg results: MemberResult, end: RunEnd = RunEnd.COMPLETED) = RunReport(
@@ -24,14 +24,14 @@ class VoiceRoomRunTest {
     fun everyOutcomeIsCountedForWhatItIs() {
         val result = VoiceRoomRun.result(
             report(
-                member(TriggerOutcome.SENT),
-                member(TriggerOutcome.SENT, alreadySo = true),
-                member(TriggerOutcome.REFUSED, VoiceSendDecision.Refused(VoiceRefusal.PROTECTED)),
-                member(TriggerOutcome.REFUSED, VoiceSendDecision.Changed),
-                member(TriggerOutcome.REJECTED),
-                member(TriggerOutcome.WRONG_CODE),
-                member(TriggerOutcome.FAILED),
-                member(TriggerOutcome.FAILED, found = false),
+                member(RunOutcome.SENT),
+                member(RunOutcome.SENT, alreadySo = true),
+                member(RunOutcome.REFUSED, VoiceSendDecision.Refused(VoiceRefusal.PROTECTED)),
+                member(RunOutcome.REFUSED, VoiceSendDecision.Changed),
+                member(RunOutcome.REJECTED),
+                member(RunOutcome.WRONG_CODE),
+                member(RunOutcome.FAILED),
+                member(RunOutcome.FAILED, found = false),
                 MemberResult.NotStarted,
                 end = RunEnd.STOPPED,
             ),
@@ -48,13 +48,13 @@ class VoiceRoomRunTest {
 
     @Test
     fun whatIsSkippedIsNamedWithWhy() {
-        val guarded = VoiceRoomRun.memberResult(TriggerOutcome.REFUSED, null, false, true, SceneBlock.GUARDED)
+        val guarded = VoiceRoomRun.memberResult(RunOutcome.REFUSED, null, false, true, SceneBlock.GUARDED)
         val result = VoiceRoomRun.result(
             report(
-                member(TriggerOutcome.REFUSED, VoiceSendDecision.Refused(VoiceRefusal.LOCK)),
+                member(RunOutcome.REFUSED, VoiceSendDecision.Refused(VoiceRefusal.LOCK)),
                 guarded,
-                member(TriggerOutcome.REFUSED, VoiceSendDecision.Invalid(VoiceValueProblem.NOT_SETTABLE, null)),
-                member(TriggerOutcome.REFUSED),
+                member(RunOutcome.REFUSED, VoiceSendDecision.Invalid(VoiceValueProblem.NOT_SETTABLE, null)),
+                member(RunOutcome.REFUSED),
             ),
             skippedBefore = 1,
         )
@@ -68,14 +68,14 @@ class VoiceRoomRunTest {
 
     @Test
     fun aDeletedDeviceDoesNotCountAsNoAnswer() {
-        assertEquals(MemberResult.Refused(null), member(TriggerOutcome.FAILED, found = false))
-        assertEquals(MemberResult.NoAnswer, member(TriggerOutcome.FAILED))
-        assertEquals(MemberResult.MissingServer, member(TriggerOutcome.SERVER_MISSING))
+        assertEquals(MemberResult.Refused(null), member(RunOutcome.FAILED, found = false))
+        assertEquals(MemberResult.NoAnswer, member(RunOutcome.FAILED))
+        assertEquals(MemberResult.MissingServer, member(RunOutcome.SERVER_MISSING))
     }
 
     @Test
     fun aMemberTheSceneGuardStopsIsNotSent() {
-        fun blocked(block: SceneBlock) = VoiceRoomRun.memberResult(TriggerOutcome.REFUSED, null, false, true, block)
+        fun blocked(block: SceneBlock) = VoiceRoomRun.memberResult(RunOutcome.REFUSED, null, false, true, block)
         assertEquals(MemberResult.Refused(null), blocked(SceneBlock.UNREADABLE))
         for (block in SceneBlock.values().filter { it != SceneBlock.UNREADABLE })
             assertEquals(MemberResult.Refused(VoiceSkip.SCENE_MEMBER.name), blocked(block))
@@ -85,7 +85,7 @@ class VoiceRoomRunTest {
     @Test
     fun everyPlannedRunAsksForTheMemberGuard() {
         val source = File("src/main/java/nl/hnogames/domoticz/speech/SpeechViewModel.kt").readText()
-        val calls = source.split("TriggerExecutor.runPlanned(").drop(1).map(::arguments)
+        val calls = source.split("SwitchExecutor.runPlanned(").drop(1).map(::arguments)
         assertTrue(calls.isNotEmpty())
         calls.forEach { assertTrue(it, it.contains("onBlockedMember")) }
     }

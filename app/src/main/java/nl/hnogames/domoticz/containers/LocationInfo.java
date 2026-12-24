@@ -1,7 +1,7 @@
 
 package nl.hnogames.domoticz.containers;
 
-import nl.hnogames.domoticz.triggers.ServerScoped;
+import nl.hnogames.domoticz.routines.ServerScoped;
 import android.location.Address;
 
 import com.google.android.gms.location.Geofence;

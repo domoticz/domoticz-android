@@ -4,8 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import nl.hnogames.domoticz.triggers.TriggerExecutor
-import nl.hnogames.domoticz.triggers.TriggerServer
+import nl.hnogames.domoticz.routines.SwitchExecutor
+import nl.hnogames.domoticz.routines.TargetServer
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -32,8 +32,8 @@ class DevicePickerSingleViewModel(app: Application) : AndroidViewModel(app) {
         this.voice = voice
         this.sensors = sensors
         val util = ServerUtil(getApplication<Application>())
-        val resolved = TriggerExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer)
-        server = (resolved as? TriggerServer.Found)?.server
+        val resolved = SwitchExecutor.resolveServer(util.serverList, serverId, serverName, util.activeServer)
+        server = (resolved as? TargetServer.Found)?.server
         if (server == null) {
             _state.value = DevicePickerSingleState.ServerMissing
             return

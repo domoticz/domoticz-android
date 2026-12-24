@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.ui.triggers.VoiceHelp
-import nl.hnogames.domoticz.ui.triggers.VoiceHelpLine
+import nl.hnogames.domoticz.ui.routines.VoiceHelp
+import nl.hnogames.domoticz.ui.routines.VoiceHelpLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

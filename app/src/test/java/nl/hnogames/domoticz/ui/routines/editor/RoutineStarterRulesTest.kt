@@ -1,0 +1,157 @@
+package nl.hnogames.domoticz.ui.routines.editor
+
+import com.google.android.gms.maps.model.LatLng
+import com.google.gson.JsonObject
+import nl.hnogames.domoticz.containers.BeaconInfo
+import nl.hnogames.domoticz.containers.BluetoothInfo
+import nl.hnogames.domoticz.containers.LocationInfo
+import nl.hnogames.domoticz.containers.NFCInfo
+import nl.hnogames.domoticz.containers.QRCodeInfo
+import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.containers.WifiInfo
+import nl.hnogames.domoticz.speech.SpeechMatcher
+import nl.hnogames.domoticz.routines.StarterEvent
+import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.routines.engine.FakeRoutinePrefs
+import nl.hnogames.domoticz.routines.engine.Routine
+import nl.hnogames.domoticz.routines.engine.RoutineFixtures
+import nl.hnogames.domoticz.routines.engine.RoutineMigration
+import nl.hnogames.domoticz.routines.engine.RoutineSave
+import nl.hnogames.domoticz.routines.engine.RoutineStore
+import nl.hnogames.domoticz.routines.engine.RoutineStarter
+import nl.hnogames.domoticz.routines.engine.RoutineEntry
+import nl.hnogames.domoticz.routines.engine.RoutineProblem
+import nl.hnogames.domoticz.routines.engine.RoutineSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+
+class RoutineStarterRulesTest {
+    private val normalize = SpeechMatcher("on", "off", Locale.US)::normalize
+
+    private fun captured(kind: StarterKind, entry: Any) = RoutineMigration.starters(kind, entry, emptySet(), normalize)
+
+    private fun routine(id: String, vararg starters: RoutineStarter) =
+        RoutineFixtures.routine(id, "x").copy(name = "Name $id", triggers = starters.toList())
+
+    private fun starter(kind: StarterKind, source: String, data: Pair<String, String>? = null) = RoutineStarter(
+        kind, source, StarterEvent.FIRE, name = "S",
+        data = data?.let { JsonObject().apply { addProperty(it.first, it.second) } },
+    )
+
+    @Test
+    fun aCapturedEntry_becomesAStarterPerEvent_andKeepsNoPasscode() {
+        val arriveAndLeave = listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT)
+        val inAndOut = listOf(StarterEvent.ENTER, StarterEvent.EXIT)
+        val nfc = captured(StarterKind.NFC, NFCInfo().apply { id = "04A1"; name = "Door"; switchPassword = "s3cr3t" })
+        assertEquals("04A1", nfc.single().source)
+        assertEquals("Door", nfc.single().name)
+        assertNull(nfc.single().data)
+        assertEquals("qr", captured(StarterKind.QR, QRCodeInfo().apply { id = "qr" }).single().source)
+
+        val wifi = captured(StarterKind.WIFI, WifiInfo().apply { ssid = "Home"; switchPassword = "s3cr3t" })
+        assertEquals(arriveAndLeave, wifi.map { it.event })
+        assertEquals("Home", wifi[0].data!!.get("ssid").asString)
+        val bluetooth = captured(StarterKind.BLUETOOTH, BluetoothInfo().apply { id = "AA:BB:CC:DD:EE:FF"; name = "Car" })
+        assertEquals(arriveAndLeave, bluetooth.map { it.event })
+        assertEquals("AA:BB:CC:DD:EE:FF", bluetooth[0].data!!.get("address").asString)
+
+        val beacon = captured(StarterKind.BEACON, BeaconInfo().apply { id = "uuid"; major = 1; minor = 2; name = "Hall" })
+        assertEquals(inAndOut, beacon.map { it.event })
+        assertEquals("uuid|1|2", beacon[0].source)
+        assertEquals("Hall", beacon[0].data!!.get("region").asString)
+        val place = captured(StarterKind.GEOFENCE, LocationInfo(7, "Work", LatLng(52.0, 5.0), 100).apply { switchPassword = "s3cr3t" })
+        assertEquals("7", place[0].source)
+        assertEquals(52.0, place[0].data!!.get("latitude").asDouble, 0.0)
+
+        val speech = captured(StarterKind.SPEECH, SpeechInfo().apply { id = "Good  Night."; name = "sleep" })
+        assertEquals("good night", speech.single().source)
+        assertEquals("sleep", speech.single().data!!.get("alias").asString)
+
+        assertFalse("s3cr3t" in (nfc + wifi + place).map { it.data.toString() + it.extra + it }.toString())
+        assertTrue(captured(StarterKind.NFC, NFCInfo()).isEmpty())
+    }
+
+    @Test
+    fun copying_keepsIdNameAndData_switchedOn() {
+        val off = starter(StarterKind.WIFI, "Home", "ssid" to "Home").copy(enabled = false)
+        val copy = RoutineStarterRules.copy(listOf(routine("a", off)), StarterKind.WIFI, "Home").single()
+        assertEquals(off.copy(enabled = true), copy)
+        copy.data!!.addProperty("ssid", "changed")
+        assertEquals("Home", off.data!!.get("ssid").asString)
+        assertTrue(RoutineStarterRules.copy(emptyList(), StarterKind.WIFI, "Home").isEmpty())
+    }
+
+    @Test
+    fun unreadableRoutinesKeepTheirPlaceIdsAndRegionNames() {
+        val blocked = listOf(
+            RoutineEntry.Blocked(
+                """{"when":[{"kind":"BEACON","source":"b1","name":"Hall","data":{"region":"Hall"}},{"kind":"GEOFENCE","source":"40"}]}""",
+                RoutineProblem.NEEDS_NEWER_VERSION, "x", "X",
+                listOf(RoutineSource("BEACON", "b1"), RoutineSource("GEOFENCE", "40")), false,
+            )
+        )
+        assertEquals(41, RoutineStarterRules.newPlaceId(emptyList(), blocked))
+        assertEquals("Hall 2", RoutineStarterRules.regionName("Hall", "b2", emptyList(), blocked))
+        assertEquals("Hall", RoutineStarterRules.regionName("Other", "b1", emptyList(), blocked))
+    }
+
+    @Test
+    fun newPlaceId_isAboveTheRoutines() {
+        val routines = listOf(routine("a", starter(StarterKind.GEOFENCE, "9")))
+        assertEquals(10, RoutineStarterRules.newPlaceId(routines))
+    }
+
+    @Test
+    fun aSharedPlace_thatIsChanged_getsANewId() {
+        val place = starter(StarterKind.GEOFENCE, "4", "radius" to "100")
+        val moved = starter(StarterKind.GEOFENCE, "4", "radius" to "200")
+        val both = listOf(routine("a", place), routine("b", place))
+        assertEquals("5", RoutineStarterRules.placeSourceAfterEdit(both, "a", moved))
+        assertEquals("4", RoutineStarterRules.placeSourceAfterEdit(both, "a", place))
+        assertEquals("4", RoutineStarterRules.placeSourceAfterEdit(both.take(1), "a", moved))
+    }
+
+    @Test
+    fun regionNames_areNotSharedByTwoBeacons() {
+        val routines = listOf(
+            routine("a", starter(StarterKind.BEACON, "u|1|1", "region" to "Hall")),
+        )
+        fun name(source: String, list: List<Routine> = routines) = RoutineStarterRules.regionName("Hall", source, list)
+        assertEquals("Hall", name("u|1|1"))
+        assertEquals("Hall 2", name("u|2|2"))
+        assertEquals("Hall 3", name("u|2|2", routines + routine("b", starter(StarterKind.BEACON, "u|3|3", "region" to "Hall 2"))))
+    }
+
+    @Test
+    fun aPhraseOrAlias_belongsToOneRoutine() {
+        val mine = starter(StarterKind.SPEECH, "sleep", "alias" to "Good night")
+        val routines = listOf(routine("a", mine))
+        fun taken(id: String, phrase: String) =
+            RoutineStarterRules.phraseTaken(routines, id, starter(StarterKind.SPEECH, phrase), normalize)
+        assertEquals("Name a", taken("b", "good night"))
+        assertNull(taken("a", "good night"))
+        assertNull(taken("b", "morning"))
+    }
+
+    @Test
+    fun aTag_usedElsewhere_isNamed() {
+        val tag = starter(StarterKind.NFC, "04A1")
+        val routines = listOf(routine("a", tag), routine("b", tag), routine("c", starter(StarterKind.QR, "04A1")))
+        assertEquals(listOf("Name b"), RoutineStarterRules.alsoUsedBy(routines, "a", tag, normalize))
+    }
+
+    @Test
+    fun savingASharedStarter_isAllowed_butNeverForAPhrase() {
+        val store = RoutineStore(FakeRoutinePrefs())
+        fun add(r: Routine) = store.saveEdited(r, null, true)
+        val tag = starter(StarterKind.NFC, "04A1")
+        val phrase = starter(StarterKind.SPEECH, "sleep")
+        assertTrue(add(routine("a", tag, phrase)) is RoutineSave.Saved)
+        assertTrue(add(routine("b", tag)) is RoutineSave.Saved)
+        assertEquals(RoutineSave.SourceUsed, add(routine("c", phrase)))
+    }
+}

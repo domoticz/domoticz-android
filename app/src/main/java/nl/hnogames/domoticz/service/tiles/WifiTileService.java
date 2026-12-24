@@ -7,7 +7,7 @@ import android.service.quicksettings.TileService;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.TilePermissions;
-import nl.hnogames.domoticz.triggers.TriggerFeatureSwitch;
+import nl.hnogames.domoticz.routines.KindFeatureSwitch;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -33,7 +33,7 @@ public class WifiTileService extends TileService {
             return;
 
         mSharedPrefUtil.setWifiEnabled(isEnabled);
-        TriggerFeatureSwitch.applyWifi(this, isEnabled);
+        KindFeatureSwitch.applyWifi(this, isEnabled);
 
         updateTile(isEnabled);
     }

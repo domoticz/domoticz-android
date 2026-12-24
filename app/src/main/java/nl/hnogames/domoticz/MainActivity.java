@@ -1,9 +1,9 @@
 package nl.hnogames.domoticz;
 
-import nl.hnogames.domoticz.triggers.routine.QrStart;
-import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity;
-import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
+import nl.hnogames.domoticz.routines.engine.QrStart;
+import nl.hnogames.domoticz.routines.engine.RoutineStarts;
+import nl.hnogames.domoticz.ui.routines.editor.RoutineEditorActivity;
+import nl.hnogames.domoticz.routines.engine.TodaysStarts;
 import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.ads.AdSlot;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
@@ -94,11 +94,11 @@ import nl.hnogames.domoticz.interfaces.ContentWidthListener;
 import nl.hnogames.domoticz.navigation.ServerRow;
 import nl.hnogames.domoticz.navigation.UserClick;
 import nl.hnogames.domoticz.navigation.UserRow;
-import nl.hnogames.domoticz.ui.triggers.TriggerAddQr;
-import nl.hnogames.domoticz.ui.triggers.TriggerDisplayText;
-import nl.hnogames.domoticz.ui.triggers.TriggerQr;
-import nl.hnogames.domoticz.ui.triggers.TriggerOpenGate;
-import nl.hnogames.domoticz.ui.triggers.TriggersActivity;
+import nl.hnogames.domoticz.ui.routines.StarterAddQr;
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText;
+import nl.hnogames.domoticz.ui.routines.StarterQr;
+import nl.hnogames.domoticz.ui.routines.RoutinesOpenGate;
+import nl.hnogames.domoticz.ui.routines.RoutinesActivity;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.graph.CompareArgs;
 import nl.hnogames.domoticz.utils.GCMUtils;
@@ -522,11 +522,11 @@ public class MainActivity extends AppCompatAssistActivity {
 
     /** Never while the app lock is pending. */
     private void maybeOpenTriggers() {
-        if (!TriggerOpenGate.open(triggersPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
+        if (!RoutinesOpenGate.open(triggersPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
             return;
         triggersPending = false;
-        startActivity(TriggersActivity.intent(this)
-                .putExtra(TriggersActivity.EXTRA_FROM_NOTICE, triggersFromNotice));
+        startActivity(RoutinesActivity.intent(this)
+                .putExtra(RoutinesActivity.EXTRA_FROM_NOTICE, triggersFromNotice));
     }
 
     /** Set by the widget upsell: show the premium Snackbar. */
@@ -563,9 +563,9 @@ public class MainActivity extends AppCompatAssistActivity {
         if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_TRIGGERS, false)) {
             // one-shot: not again on recreate, nor when started again from the recents
             intent.removeExtra(EXTRA_OPEN_TRIGGERS);
-            if (TriggerOpenGate.fromIntent(true, intent.getFlags())) {
+            if (RoutinesOpenGate.fromIntent(true, intent.getFlags())) {
                 triggersPending = true;
-                triggersFromNotice = intent.getBooleanExtra(TriggersActivity.EXTRA_FROM_NOTICE, false);
+                triggersFromNotice = intent.getBooleanExtra(RoutinesActivity.EXTRA_FROM_NOTICE, false);
                 maybeOpenTriggers();
                 return;
             }
@@ -1411,20 +1411,20 @@ public class MainActivity extends AppCompatAssistActivity {
         };
     }
 
-    /** An unknown QR code was scanned: say so and offer to add it as a trigger (premium). [hex] is shown only through TriggerDisplayText. */
+    /** An unknown QR code was scanned: say so and offer to add it as a trigger (premium). [hex] is shown only through StarterDisplayText. */
     private void showUnknownQrCode(String hex) {
         if (frameLayout == null) {
             Toast.makeText(MainActivity.this, getString(R.string.qrcode_new_found), Toast.LENGTH_SHORT).show();
             return;
         }
-        String shown = TriggerDisplayText.INSTANCE.of(TriggerQr.INSTANCE.text(hex), 40);
+        String shown = StarterDisplayText.INSTANCE.of(StarterQr.INSTANCE.text(hex), 40);
         Snackbar.make(frameLayout, getString(R.string.qrcode_new_found_add, shown), Snackbar.LENGTH_LONG)
                 .setAction(R.string.add, view1 -> {
                     if (!EntitlementRepository.isPremium()) {
                         Snackbar.make(frameLayout, getString(R.string.triggers_title) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
                                 .setAction(R.string.upgrade, view2 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch()))
                                 .show();
-                    } else if (TriggerAddQr.INSTANCE.isValidId(hex)) {
+                    } else if (StarterAddQr.INSTANCE.isValidId(hex)) {
                         startActivity(RoutineEditorActivity.intentAddQr(MainActivity.this, hex));
                     }
                 })

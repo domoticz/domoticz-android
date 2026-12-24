@@ -8,13 +8,13 @@ import android.content.Intent;
 
 import java.util.Date;
 
-import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
-import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
+import nl.hnogames.domoticz.routines.engine.RoutineStarts;
+import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.NotificationInfo;
-import nl.hnogames.domoticz.triggers.TriggerEvent;
+import nl.hnogames.domoticz.routines.StarterEvent;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.WidgetUtils;
@@ -33,8 +33,8 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
             mSharedPrefs = new SharedPrefUtil(context);
 
         final String action = intent.getAction();
-        final TriggerEvent event = BluetoothDevice.ACTION_ACL_CONNECTED.equals(action) ? TriggerEvent.CONNECT
-                : BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action) ? TriggerEvent.DISCONNECT : null;
+        final StarterEvent event = BluetoothDevice.ACTION_ACL_CONNECTED.equals(action) ? StarterEvent.CONNECT
+                : BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action) ? StarterEvent.DISCONNECT : null;
         if (event == null)
             return;
 
@@ -50,7 +50,7 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
     }
 
     @SuppressLint("MissingPermission")
-    private void startDevice(Context context, SharedPrefUtil mSharedPrefs, BluetoothDevice device, TriggerEvent event) {
+    private void startDevice(Context context, SharedPrefUtil mSharedPrefs, BluetoothDevice device, StarterEvent event) {
         if (device == null)
             return;
         final boolean notify = mSharedPrefs.isBluetoothNotificationsEnabled();

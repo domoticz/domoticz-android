@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
-import nl.hnogames.domoticz.ui.triggers.TriggerAddVoice
+import nl.hnogames.domoticz.ui.routines.StarterAddVoice
 import org.json.JSONObject
 import java.util.Locale
 
@@ -92,8 +92,8 @@ class VoiceSaveAs(
 
     /** [raw] is what the user confirmed; [claimed] are the phrases routines use. */
     fun check(raw: String, offer: VoiceSaveOffer, claimed: Set<String>): VoiceSaveCheck {
-        val phrase = TriggerAddVoice.phrase(raw, normalize) ?: return VoiceSaveCheck.Unusable(raw)
-        if (TriggerAddVoice.tooLong(raw) || !usable(phrase, offer.key)) return VoiceSaveCheck.Unusable(phrase)
+        val phrase = StarterAddVoice.phrase(raw, normalize) ?: return VoiceSaveCheck.Unusable(raw)
+        if (StarterAddVoice.tooLong(raw) || !usable(phrase, offer.key)) return VoiceSaveCheck.Unusable(phrase)
         taken(phrase, claimed)?.let { return VoiceSaveCheck.Exists(it) }
         return VoiceSaveCheck.Ok(
             SpeechInfo().apply {

@@ -16,11 +16,11 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
-import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
+import nl.hnogames.domoticz.routines.engine.RoutineStarts;
+import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.containers.NotificationInfo;
-import nl.hnogames.domoticz.triggers.TriggerEvent;
+import nl.hnogames.domoticz.routines.StarterEvent;
 import nl.hnogames.domoticz.utils.GeofenceStateStore;
 import nl.hnogames.domoticz.utils.GeofenceTransitionGate;
 import nl.hnogames.domoticz.utils.GeofenceTransitionRule;
@@ -75,10 +75,10 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                 GeofenceTransitionGate gate = new GeofenceTransitionGate(new GeofenceStateStore.Prefs(context));
                 if (Geofence.GEOFENCE_TRANSITION_ENTER == transitionType || Geofence.GEOFENCE_TRANSITION_DWELL == transitionType) {
                     final List<Geofence> triggering = geoFenceEvent.getTriggeringGeofences();
-                    startPlaces(triggering, gate, TriggerEvent.ENTER, pending);
+                    startPlaces(triggering, gate, StarterEvent.ENTER, pending);
                 } else if (Geofence.GEOFENCE_TRANSITION_EXIT == transitionType) {
                     final List<Geofence> triggering = geoFenceEvent.getTriggeringGeofences();
-                    startPlaces(triggering, gate, TriggerEvent.EXIT, pending);
+                    startPlaces(triggering, gate, StarterEvent.EXIT, pending);
                 }
             }
         } catch (Exception ex) {
@@ -87,9 +87,9 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
     }
 
     /** The places of a transition. */
-    private void startPlaces(List<Geofence> triggering, GeofenceTransitionGate gate, TriggerEvent event,
+    private void startPlaces(List<Geofence> triggering, GeofenceTransitionGate gate, StarterEvent event,
                              List<CountDownLatch> pending) {
-        final boolean entering = event == TriggerEvent.ENTER;
+        final boolean entering = event == StarterEvent.ENTER;
         for (Geofence geofence : triggering) {
             final int id = Integer.parseInt(geofence.getRequestId());
             if (!RoutineStarts.watches(context, id))

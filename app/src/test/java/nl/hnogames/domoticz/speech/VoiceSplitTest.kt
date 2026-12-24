@@ -1,8 +1,8 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
-import nl.hnogames.domoticz.triggers.routine.LonePhrase
-import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.routines.engine.LonePhrase
+import nl.hnogames.domoticz.routines.engine.RoutineCommand
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

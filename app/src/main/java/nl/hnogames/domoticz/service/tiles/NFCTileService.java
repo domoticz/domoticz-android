@@ -5,7 +5,7 @@ import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.triggers.TriggerFeatureSwitch;
+import nl.hnogames.domoticz.routines.KindFeatureSwitch;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -26,7 +26,7 @@ public class NFCTileService extends TileService {
                 return;
             }
 
-            if (!TriggerFeatureSwitch.isNfcSupported(this)) {
+            if (!KindFeatureSwitch.isNfcSupported(this)) {
                 UsefulBits.showPremiumToast(this, getString(R.string.nfc_not_supported));
                 return;
             }

@@ -1,16 +1,16 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.triggers.routine.Routine
-import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
-import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.routines.engine.Routine
+import nl.hnogames.domoticz.routines.engine.RoutinePhrases
+import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.triggers.routine.AcceptedRun
-import nl.hnogames.domoticz.triggers.routine.ActionStatus
-import nl.hnogames.domoticz.triggers.routine.QueuedRun
-import nl.hnogames.domoticz.triggers.routine.RoutineExecution
-import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
-import nl.hnogames.domoticz.triggers.routine.RunDirection
-import nl.hnogames.domoticz.triggers.routine.RunState
+import nl.hnogames.domoticz.routines.engine.AcceptedRun
+import nl.hnogames.domoticz.routines.engine.ActionStatus
+import nl.hnogames.domoticz.routines.engine.QueuedRun
+import nl.hnogames.domoticz.routines.engine.RoutineExecution
+import nl.hnogames.domoticz.routines.engine.RoutineRunRecord
+import nl.hnogames.domoticz.routines.engine.RunDirection
+import nl.hnogames.domoticz.routines.engine.RunState
 
 /** Whether the sheet still waits, and how it marks what it shows. */
 enum class RoutineTone { BUSY, DONE, PROBLEM }
@@ -42,7 +42,7 @@ object RoutineVoice {
      * say so when it started none.
      */
     fun off(routines: List<Routine>, source: String, normalize: (String?) -> String): List<Routine> {
-        fun speech(r: Routine) = r.triggers.filter { it.kind == TriggerKind.SPEECH }
+        fun speech(r: Routine) = r.triggers.filter { it.kind == StarterKind.SPEECH }
         val heard = normalize(source)
         if (heard.isEmpty()) return emptyList()
         return routines.filter { r ->

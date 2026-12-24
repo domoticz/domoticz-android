@@ -13,13 +13,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 
 
-import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.routines.engine.RoutineStarts;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.triggers.routine.NewTagOffer;
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity;
-import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
-import nl.hnogames.domoticz.triggers.NfcTagIntent;
+import nl.hnogames.domoticz.routines.engine.NewTagOffer;
+import nl.hnogames.domoticz.ui.routines.editor.RoutineEditorActivity;
+import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
+import nl.hnogames.domoticz.routines.NfcTagIntent;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.widgets.WidgetEntitlement;
 import nl.hnogames.domoticz.widgets.WidgetPremium;

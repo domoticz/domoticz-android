@@ -1,16 +1,16 @@
 package nl.hnogames.domoticz.utils
 
 import com.google.gson.JsonObject
-import nl.hnogames.domoticz.triggers.TriggerEvent
-import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.triggers.routine.BeaconRegistration
-import nl.hnogames.domoticz.triggers.routine.PlaceRegistration
-import nl.hnogames.domoticz.triggers.routine.RoutineEntry
-import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
-import nl.hnogames.domoticz.triggers.routine.RoutineJson
-import nl.hnogames.domoticz.triggers.routine.RoutineList
-import nl.hnogames.domoticz.triggers.routine.RoutineRegistrations
-import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
+import nl.hnogames.domoticz.routines.StarterEvent
+import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.routines.engine.BeaconRegistration
+import nl.hnogames.domoticz.routines.engine.PlaceRegistration
+import nl.hnogames.domoticz.routines.engine.RoutineEntry
+import nl.hnogames.domoticz.routines.engine.RoutineFixtures
+import nl.hnogames.domoticz.routines.engine.RoutineJson
+import nl.hnogames.domoticz.routines.engine.RoutineList
+import nl.hnogames.domoticz.routines.engine.RoutineRegistrations
+import nl.hnogames.domoticz.routines.engine.RoutineStarter
 import nl.hnogames.domoticz.utils.GeofenceRegistration.Action
 import nl.hnogames.domoticz.utils.GeofenceRegistration.plan
 import org.junit.Assert.assertEquals
@@ -19,15 +19,15 @@ import org.junit.Test
 
 class GeofenceRegistrationTest {
     private fun starter(
-        kind: TriggerKind, source: String, event: TriggerEvent, data: Map<String, Any>, enabled: Boolean = true,
-    ) = RoutineTrigger(
+        kind: StarterKind, source: String, event: StarterEvent, data: Map<String, Any>, enabled: Boolean = true,
+    ) = RoutineStarter(
         kind, source, event, enabled = enabled,
         data = JsonObject().also { o ->
             data.forEach { (k, v) -> if (v is Number) o.addProperty(k, v) else o.addProperty(k, v.toString()) }
         },
     )
 
-    private fun list(vararg triggers: RoutineTrigger, enabled: Boolean = true) = RoutineList.Ok(
+    private fun list(vararg triggers: RoutineStarter, enabled: Boolean = true) = RoutineList.Ok(
         listOf(RoutineEntry.Ready(RoutineFixtures.routine().copy(triggers = triggers.toList(), enabled = enabled))),
         false, JsonObject(),
     )
@@ -43,8 +43,8 @@ class GeofenceRegistrationTest {
     }
 
     @Test fun aPlaceIsRegisteredOnce_alsoWhenOnlyLeavingStartsSomething() {
-        val exit = starter(TriggerKind.GEOFENCE, "7", TriggerEvent.EXIT, where)
-        val off = starter(TriggerKind.GEOFENCE, "8", TriggerEvent.ENTER, where, enabled = false)
+        val exit = starter(StarterKind.GEOFENCE, "7", StarterEvent.EXIT, where)
+        val off = starter(StarterKind.GEOFENCE, "8", StarterEvent.ENTER, where, enabled = false)
         val places = RoutineRegistrations.places(list(exit, exit, off))
         assertEquals(listOf(PlaceRegistration(7, 52.1, 4.3, 100)), places)
         assertEquals(emptyList<PlaceRegistration>(), RoutineRegistrations.places(list(exit, enabled = false)))
@@ -52,7 +52,7 @@ class GeofenceRegistrationTest {
 
     @Test fun twoBeaconsUnderOneSourceAreBothRegistered() {
         fun beacon(region: String) = starter(
-            TriggerKind.BEACON, "u", TriggerEvent.ENTER, mapOf("region" to region, "uuid" to "u", "major" to 1),
+            StarterKind.BEACON, "u", StarterEvent.ENTER, mapOf("region" to region, "uuid" to "u", "major" to 1),
         )
         assertEquals(
             listOf(BeaconRegistration("Hall", "u", 1, 0), BeaconRegistration("Shed", "u", 1, 0)),

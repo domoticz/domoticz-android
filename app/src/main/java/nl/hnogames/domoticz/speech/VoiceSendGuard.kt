@@ -1,6 +1,6 @@
 package nl.hnogames.domoticz.speech
 
-import nl.hnogames.domoticz.ui.triggers.VoiceTargets
+import nl.hnogames.domoticz.ui.routines.VoiceTargets
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 
 /**
