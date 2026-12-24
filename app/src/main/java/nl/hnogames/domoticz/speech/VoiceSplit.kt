@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.triggers.routine.LonePhrase
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 
 /** One send of a sentence with several commands; a member of a room part keeps the room, to be checked against it. */
 data class VoiceMultiStep(val step: VoiceStep, val roomIdx: Int? = null, val scope: VoiceRoomScope? = null)
@@ -19,6 +21,7 @@ enum class VoiceSplitProblem {
  *
  * A part without a verb takes the one of the part before it, only when that one stands in front of the name
  * ("turn on kitchen and hall"). A saved phrase can be a part when it says on or off and nothing else is needed to run it.
+ * A routine's phrase can only be one when the routine does no more than such a saved phrase (see [LonePhrase]).
  */
 class VoiceSplit(
     private val grammar: VoiceGrammar,
@@ -29,6 +32,7 @@ class VoiceSplit(
     /** The phrases routines use; null when that cannot be told, and then no saved phrase can be a part. */
     private val claimed: Set<String>?,
     private val isQuestion: (String) -> Boolean,
+    private val lone: List<LonePhrase> = emptyList(),
 ) {
     private val ands = andWords.split('|').map { VoiceText.fold(it, index.locale) }.filter { it.isNotEmpty() }.toSet()
     private val claimedFolded = claimed.orEmpty().map(::fold).toSet()
@@ -139,7 +143,10 @@ class VoiceSplit(
 
     /** For a part that cannot be run anyway: whether what it names is refused. */
     private fun refusedName(part: String): VoiceSplitProblem? {
-        saved(part)?.infos?.forEach { info -> target(info)?.refused?.let { return refusal(it) } }
+        saved(part)?.let { saved ->
+            saved.infos.forEach { info -> target(info)?.refused?.let { return refusal(it) } }
+            lone(saved.text)?.let { phrase -> target(phrase.idx, phrase.isSceneOrGroup)?.refused?.let { return refusal(it) } }
+        }
         val text = if (grammar.parse(part).isEmpty()) "$part $onWord" else part
         return (VoiceInterpreter.interpret(listOf(text), grammar, index) as? VoicePlan.Refused)?.let { refusal(it.reason) }
     }
@@ -220,31 +227,60 @@ class VoiceSplit(
         for ((text, act) in said) {
             val hits = commands.filter { text == fold(it.id) || text == fold(it.name) }
             if (hits.isNotEmpty()) return Saved(text, act, hits)
+            // the full phrase of a routine comes before a shorter phrase with an on or off word behind it
+            if (text in claimedFolded) return Saved(text, act, emptyList())
         }
-        return said.firstOrNull { it.first in claimedFolded }?.let { Saved(it.first, it.second, emptyList()) }
+        return null
     }
 
-    private fun target(info: SpeechInfo): VoiceCandidate? = index.catalog.candidates.firstOrNull {
-        it.key.idx == info.switchIdx &&
-            (it.key.kind == VoiceTargetKind.SCENE || it.key.kind == VoiceTargetKind.GROUP) == info.isSceneOrGroup &&
+    private fun lone(text: String) = lone.firstOrNull { phrase -> phrase.names.any { fold(it) == text } }
+
+    private fun target(info: SpeechInfo) = target(info.switchIdx, info.isSceneOrGroup)
+
+    private fun target(idx: Int, sceneOrGroup: Boolean): VoiceCandidate? = index.catalog.candidates.firstOrNull {
+        it.key.idx == idx &&
+            (it.key.kind == VoiceTargetKind.SCENE || it.key.kind == VoiceTargetKind.GROUP) == sceneOrGroup &&
             it.key.kind != VoiceTargetKind.ROOM
     }
 
     private fun phrase(saved: Saved, part: String): Part {
         val no = Part.No(VoiceSplitProblem.PHRASE)
-        if (saved.action == SpeechAction.TOGGLE) return no
         val held = claimed ?: return no
-        if (part in claimedFolded || saved.text in claimedFolded) return no
+        val keys = saved.infos.map { info -> SpeechClaimKey.of(info.id, matcher::normalize) { held } }
+        if (part in claimedFolded || saved.text in claimedFolded || keys.any { it in held }) return routine(saved, keys)
+        if (saved.action == SpeechAction.TOGGLE) return no
         val enabled = saved.infos.filter { it.isEnabled }
         // two phrases that fold to the same words for different things cannot be told apart
         if (enabled.distinctBy { it.switchIdx to it.isSceneOrGroup }.size != 1) return no
-        if (saved.infos.any { SpeechClaimKey.of(it.id, matcher::normalize) { held } in held }) return no
         val info = enabled.first()
         if (!info.value.isNullOrEmpty() || !info.switchPassword.isNullOrEmpty()) return no
         if (info.serverId != null && info.serverId != index.catalog.serverId) return no
         val target = target(info) ?: return no
         target.refused?.let { return Part.No(refusal(it)) }
-        val on = saved.action == SpeechAction.ON
+        return switching(target, saved.action == SpeechAction.ON)
+    }
+
+    /** A routine's phrase as a part: only for a routine that does nothing but switch, and by the word that was said. */
+    private fun routine(saved: Saved, keys: List<String?>): Part {
+        val no = Part.No(VoiceSplitProblem.PHRASE)
+        val phrase = lone(saved.text) ?: return no
+        // an entry of the list by these words must be that routine's, and switched on
+        if (saved.infos.any { !it.isEnabled } || keys.any { it != phrase.source }) return no
+        val said = when (saved.action) {
+            SpeechAction.ON -> RoutineCommand.ON
+            SpeechAction.OFF -> RoutineCommand.OFF
+            SpeechAction.TOGGLE -> null
+        }
+        val command = if (phrase.command == RoutineCommand.FOLLOW_TRIGGER) said ?: return no else phrase.command
+        if (said != null && said != command) return no
+        if (phrase.serverId != null && phrase.serverId != index.catalog.serverId) return no
+        val target = target(phrase.idx, phrase.isSceneOrGroup) ?: return no
+        target.refused?.let { return Part.No(refusal(it)) }
+        return switching(target, command == RoutineCommand.ON)
+    }
+
+    private fun switching(target: VoiceCandidate, on: Boolean): Part {
+        val no = Part.No(VoiceSplitProblem.PHRASE)
         if (!VoicePolicy.controllable(if (on) VoiceIntent.ON else VoiceIntent.OFF, target.family)) return no
         val action = if (on) VoiceAction.On else VoiceAction.Off
         return Part.Yes(listOf(VoiceMultiStep(VoiceStep(target.key, target.name, action))), VoicePartLine(target.name, action), null)

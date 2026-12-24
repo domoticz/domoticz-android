@@ -20,6 +20,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.speech.VoiceTemplates
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -53,7 +54,8 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
         val on = localized.getString(R.string.button_state_on)
         val off = localized.getString(R.string.button_state_off)
         val matcher = SpeechMatcher(on, off, locale)
-        val rows = TriggerRepository.create(ctx).rows(TriggerKind.SPEECH)
+        val rows = TriggerRepository.create(ctx)
+            .rows(TriggerKind.SPEECH, TodaysStarts.index(ctx, SharedPrefUtil(ctx)).shownPhrases().orEmpty())
         val box = view.findViewById<LinearLayout>(R.id.voice_help_lines)
         box.removeAllViews()
         val subtle = MaterialColors.getColor(box, com.google.android.material.R.attr.colorOnSurfaceVariant)

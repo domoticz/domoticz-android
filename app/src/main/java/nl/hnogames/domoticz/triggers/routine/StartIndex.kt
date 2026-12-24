@@ -40,7 +40,13 @@ data class WifiStart(val current: WifiInfo?, val previous: WifiInfo?, val plan: 
 }
 
 /** What the phone can be started by. */
-class StartIndex(private val sources: StartSources) {
+class StartIndex(
+    private val sources: StartSources,
+    /** Whether routines have voice phrases of their own, beside those of the list. */
+    private val ownPhrases: Boolean = false,
+    /** How phrases are compared. */
+    private val normalize: (String?) -> String = { it.orEmpty() },
+) {
     /** The entry to act on; null for none, or when the one that counts is switched off. */
     fun nfc(tagId: String): NFCInfo? = sources.nfc()?.let { TriggerMatch.nfc(it, tagId) }
 
@@ -92,8 +98,21 @@ class StartIndex(private val sources: StartSources) {
         return byId.values.toList()
     }
 
+    /** What can be said, switched on or not: every phrase and alias. Null when there never was one. */
+    fun phrases(): List<SpeechInfo>? = withRoutinePhrases(aliases = true)
+
+    /** As [phrases], one entry for each phrase, for a list the user reads. */
+    fun shownPhrases(): List<SpeechInfo>? = withRoutinePhrases(aliases = false)
+
+    private fun withRoutinePhrases(aliases: Boolean): List<SpeechInfo>? {
+        val listed = sources.speech()
+        if (!ownPhrases) return listed
+        val own = RoutinePhrases.unlisted(listed.orEmpty(), sources.routines(), aliases, normalize)
+        return if (own.isEmpty()) listed else listed.orEmpty() + own
+    }
+
     /** How many voice phrases are stored, switched on or not. */
-    fun phraseCount(): Int = sources.speech()?.size ?: 0
+    fun phraseCount(): Int = shownPhrases()?.size ?: 0
 
     /** The starters of [kind] that routines have switched on, one per source. Nothing registers or fires from these yet. */
     fun starters(kind: TriggerKind): List<RoutineTrigger> = sources.routines()

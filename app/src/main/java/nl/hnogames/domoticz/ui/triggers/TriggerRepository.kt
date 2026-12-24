@@ -88,8 +88,10 @@ class TriggerRepository(
 
     fun activeServer(): ServerInfo? = active()
 
-    fun rows(kind: TriggerKind): List<TriggerRow> {
-        val list = load(kind)
+    fun rows(kind: TriggerKind): List<TriggerRow> = rows(kind, load(kind))
+
+    /** As [rows], for entries that are not those of the stored list alone. */
+    fun rows(kind: TriggerKind, list: List<Any>): List<TriggerRow> {
         val all = servers()
         val act = active()
         return access(kind).drafts(list).map { TriggerRow.of(it, all, act) }

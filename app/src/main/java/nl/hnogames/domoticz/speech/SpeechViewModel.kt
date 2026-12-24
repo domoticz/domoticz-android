@@ -37,6 +37,11 @@ import nl.hnogames.domoticz.triggers.run.MemberResult
 import nl.hnogames.domoticz.triggers.run.SequentialRunner
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher
+import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
+import nl.hnogames.domoticz.triggers.routine.RoutineSave
+import nl.hnogames.domoticz.triggers.routine.TodaysStarts
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
+import java.util.UUID
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.QueuedRun
 import nl.hnogames.domoticz.triggers.routine.RoutineList
@@ -114,7 +119,9 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     val current: SpeechUiState get() = _state.value ?: SpeechUiState.Idle
 
     /** The enabled commands, in the order of the settings. */
-    fun commands(): List<SpeechInfo> = SharedPrefUtil(app).speechList.orEmpty().filter { it.isEnabled }
+    fun commands(): List<SpeechInfo> = phrases().orEmpty().filter { it.isEnabled }
+
+    private fun phrases(): List<SpeechInfo>? = TodaysStarts.index(app, SharedPrefUtil(app)).phrases()
 
     private fun setState(s: SpeechUiState) {
         _state.value = s
@@ -174,7 +181,20 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     }
 
     private fun store(g: Int, offer: VoiceSaveOffer, entry: SpeechInfo, repo: TriggerRepository, ctx: Context) {
-        if (runCatching { repo.add(TriggerKind.SPEECH, entry) }.isFailure) {
+        if (RoutineStarters.OWN_STARTERS) {
+            val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
+            val routine = RoutinePhrases.routine(entry, normalize(entry.id), UUID.randomUUID().toString())
+            // the store checks under its own lock that no routine took the phrase meanwhile
+            val result = runCatching {
+                RoutineStore.of(app).saveEdited(routine, null, schema2 = true, shareStarters = true, normalize = normalize)
+            }.getOrNull()
+            if (result !is RoutineSave.Saved) {
+                val note = if (result == RoutineSave.SourceUsed) ctx.getString(R.string.speech_save_as_exists, entry.id)
+                else ctx.getString(R.string.speech_save_as_failed)
+                saveDone(g, offer, note, saved = false)
+                return
+            }
+        } else if (runCatching { repo.add(TriggerKind.SPEECH, entry) }.isFailure) {
             saveDone(g, offer, ctx.getString(R.string.speech_save_as_failed), saved = false)
             return
         }
@@ -209,8 +229,17 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** The phrases routines use; null when that cannot be told. */
     private fun routinePhrases(): Set<String>? = runCatching {
-        RoutineStore.of(app).let { if (it.cannotTell()) null else it.usedSources(TriggerKind.SPEECH) }
+        val store = RoutineStore.of(app)
+        if (store.cannotTell()) return@runCatching null
+        val used = store.usedSources(TriggerKind.SPEECH)
+        // with phrases of their own, routines also answer to names no source holds
+        if (RoutineStarters.OWN_STARTERS) used + RoutinePhrases.all(routines()) else used
     }.getOrNull()
+
+    private fun routines(): List<Routine> = runCatching {
+        (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
+            .filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+    }.getOrDefault(emptyList())
 
     /**
      * Runs [work] off the main thread with the rules for the catalog of [serverId] and gives [use] the outcome on the main
@@ -799,9 +828,12 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         // what a sentence with several commands needs, read on this thread
         val andWords = ctx.getString(R.string.speech_tpl_and)
         val matcher = SpeechMatcher(ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), locale)
-        val saved = SharedPrefUtil(app).speechList.orEmpty()
+        val saved = phrases().orEmpty()
         // null when it cannot be told which phrases routines use
         val claimed = routinePhrases()
+        // the routines whose phrase may be a part of a sentence with several commands
+        val store = RoutineStore.of(app)
+        val lone = RoutinePhrases.lone(routines(), store::hasCode, matcher::normalize)
         val questions = questions(ctx, locale)
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared) return@get
@@ -813,7 +845,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 val plan = try {
                     val idx = indexOf(catalog, locale)
                     val whole = VoiceInterpreter.interpret(matches.orEmpty(), grammar, idx)
-                    VoiceSplit(grammar, idx, andWords, matcher, saved, claimed) { questions.read(listOf(it)) != null }
+                    VoiceSplit(grammar, idx, andWords, matcher, saved, claimed, { questions.read(listOf(it)) != null }, lone)
                         .plan(matches.orEmpty(), whole)
                 } catch (e: Exception) {
                     VoicePlan.None(match.heard)
@@ -856,10 +888,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         )
         if (captureMode) {
             val phrase = SpeechCapture.phrase(matches, matcher::normalize)
-            post(SpeechEvent.Captured(phrase, SpeechCapture.exists(phrase, SharedPrefUtil(app).speechList, matcher::normalize)))
+            post(SpeechEvent.Captured(phrase, SpeechCapture.exists(phrase, phrases(), matcher::normalize)))
             return
         }
-        val match = matcher.match(matches, SharedPrefUtil(app).speechList)
+        val match = matcher.match(matches, phrases())
         val locale = UsefulBits.getDisplayLocale(app)
         val route = SpeechRouting.route(
             matches, match, questions(ctx, locale), SharedPrefUtil(app).isSpeechTemplatesEnabled, matcher::normalize,

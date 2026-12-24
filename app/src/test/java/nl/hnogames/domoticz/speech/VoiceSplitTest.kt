@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.triggers.routine.LonePhrase
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -213,6 +215,53 @@ class VoiceSplitTest {
 
         assertEquals(VoiceSplitProblem.PHRASE, problem(read(setOf("isi"))))
         assertEquals(listOf(2 to VoiceAction.On, 1 to VoiceAction.Off), sends(read(emptySet())))
+    }
+
+    private fun lonePhrase(
+        name: String, idx: Int, command: RoutineCommand = RoutineCommand.FOLLOW_TRIGGER, serverId: String? = null,
+    ) = LonePhrase(setOf(name), name, idx, false, command, serverId)
+
+    private fun withRoutine(
+        heard: String, phrase: LonePhrase, commands: List<SpeechInfo> = emptyList(), name: String = phrase.source,
+    ): VoicePlan {
+        val index = VoiceIndex(VoiceCatalog(null, candidates, 0L), en)
+        return VoiceSplit(
+            grammar, index, "and", SpeechMatcher("on", "off", en), commands, setOf(name), { false }, listOf(phrase),
+        ).plan(listOf(heard), VoicePlan.None(heard))
+    }
+
+    @Test fun aPlainRoutinePhraseIsAPart() {
+        assertEquals(
+            listOf(2 to VoiceAction.On, 1 to VoiceAction.Off),
+            sends(withRoutine("movie on and kitchen off", lonePhrase("movie", 2))),
+        )
+        // the list entry it was made from is still there
+        assertEquals(
+            listOf(2 to VoiceAction.On, 1 to VoiceAction.Off),
+            sends(withRoutine("movie on and kitchen off", lonePhrase("movie", 2), listOf(saved("movie", 3)))),
+        )
+        assertEquals(
+            listOf(2 to VoiceAction.Off, 1 to VoiceAction.Off),
+            sends(withRoutine("movie and kitchen off", lonePhrase("movie", 2, RoutineCommand.OFF))),
+        )
+        // a phrase that ends in an on word, said in full
+        assertEquals(
+            listOf(2 to VoiceAction.On, 1 to VoiceAction.Off),
+            sends(withRoutine("night on and kitchen off", lonePhrase("night on", 2, RoutineCommand.ON))),
+        )
+    }
+
+    @Test fun aRoutinePhrasePartHasLimits() {
+        fun refused(heard: String, phrase: LonePhrase) = problem(withRoutine(heard, phrase))
+        // toggles when said alone, against its fixed word, another server, an unknown device
+        assertEquals(VoiceSplitProblem.PHRASE, refused("movie and kitchen off", lonePhrase("movie", 2)))
+        assertEquals(VoiceSplitProblem.PHRASE, refused("movie on and kitchen off", lonePhrase("movie", 2, RoutineCommand.OFF)))
+        assertEquals(VoiceSplitProblem.PHRASE, refused("movie on and kitchen off", lonePhrase("movie", 2, serverId = "other")))
+        assertEquals(VoiceSplitProblem.PHRASE, refused("movie on and kitchen off", lonePhrase("movie", 99)))
+        assertEquals(VoiceSplitProblem.LOCK, refused("movie on and kitchen off", lonePhrase("movie", 5)))
+        assertEquals(VoiceSplitProblem.PROTECTED, refused("movie on and kitchen off", lonePhrase("movie", 6)))
+        // held by a routine that is not a plain one
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie on and kitchen off", claimed = setOf("movie"))))
     }
 
     @Test fun aLaterAlternativeWithoutAndNamingALockRefusesAll() {

@@ -1,7 +1,10 @@
 package nl.hnogames.domoticz.triggers.routine
 
 import android.content.Context
+import nl.hnogames.domoticz.speech.SpeechMatcher
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.SharedPrefUtil
+import nl.hnogames.domoticz.utils.UsefulBits
 
 /** Temporary: a [StartIndex] over the trigger lists and routines as they are stored today. */
 object TodaysStarts {
@@ -17,5 +20,5 @@ object TodaysStarts {
         override fun routines() = (RoutineStore.of(context).list() as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>()
             .map { it.routine }
-    })
+    }, RoutineStarters.OWN_STARTERS, SpeechMatcher("", "", UsefulBits.getDisplayLocale(context))::normalize)
 }
