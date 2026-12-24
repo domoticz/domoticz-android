@@ -11,6 +11,11 @@ class ContentColumnsTest {
         assertEquals(0, ContentColumns.contentWidthDp(60, 80))
     }
 
+    @Test fun thePaneIncludesTheStartSideInset() {
+        assertEquals(80, ContentColumns.paneWidthDp(160, 0, 2f))
+        assertEquals(128, ContentColumns.paneWidthDp(160, 96, 2f))
+    }
+
     @Test fun withoutAPaneTheColumnsFollowTabletAndOrientation() {
         for (width in listOf(320, 1200)) {
             assertEquals(2, ContentColumns.staggered(isTablet = false, portrait = true, contentDp = width, hasPane = false))

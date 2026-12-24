@@ -6,7 +6,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- the id lets the CoordinatorLayout save the app bar's scroll state over a recreate -->
     <include
+        android:id="@+id/coordinator_layout"
         layout="@layout/main_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

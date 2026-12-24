@@ -40,8 +40,9 @@ class NavSidePane(
         ViewCompat.setOnApplyWindowInsetsListener(pane) { _, _ -> WindowInsetsCompat.CONSUMED }
     }
 
-    /** The width of the pane without the system bar inset. */
-    val widthDp: Int get() = (baseWidth / pane.resources.displayMetrics.density).toInt()
+    /** The width of the pane, with the system bar inset it takes. */
+    val widthDp: Int
+        get() = ContentColumns.paneWidthDp(baseWidth, insetStart, pane.resources.displayMetrics.density)
 
     fun attach(drawer: NavDrawer, listener: NavDrawer.Listener) {
         this.drawer = drawer
@@ -66,25 +67,28 @@ class NavSidePane(
     }
 
     /** Something was picked in the sidebar. */
-    fun onPicked() = change(state.onPicked())
+    fun onPicked() = change(state.onPicked(), returnFocus = true)
 
     /** True when Back closed the sidebar. */
     fun onBack(): Boolean {
-        change(state.onBack() ?: return false)
+        change(state.onBack() ?: return false, returnFocus = true)
         return true
     }
 
     /** [left] and [right] are the side insets this pane has to take, one of them zero. */
     fun setInsets(left: Int, right: Int, top: Int, bottom: Int) {
+        val before = widthDp
         insetStart = left + right
         strip.updateLayoutParams { height = top }
         body.updatePadding(left = left, right = right)
         railView.updatePadding(bottom = bottom)
         drawer?.setInsets(0, bottom)
         applyWidth()
+        // only a changed width: telling the content lays it out again, which may dispatch the same insets
+        if (widthDp != before) onWidthChanged.run()
     }
 
-    private fun change(next: NavPaneState) {
+    private fun change(next: NavPaneState, returnFocus: Boolean = false) {
         if (next == state) return
         val before = state
         state = next
@@ -93,6 +97,8 @@ class NavSidePane(
         if (!next.expanded) drawer?.onDrawerClosed()
         show()
         onWidthChanged.run()
+        // Back or a pick closed it: what had the focus is gone, so it returns to the button that opened the sidebar
+        if (returnFocus) rail?.focusAccounts()
     }
 
     private fun show() {

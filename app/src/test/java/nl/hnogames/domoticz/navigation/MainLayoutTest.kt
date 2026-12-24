@@ -37,6 +37,12 @@ class MainLayoutTest {
         assertTrue("drawer_layout" !in wide)
     }
 
+    @Test fun theWideContentHasAnIdSoTheAppBarStateIsSaved() {
+        val include = root("layout-w600dp-h480dp/activity_newmain_paid").getElementsByTagName("include").item(0) as Element
+        assertEquals("@layout/main_content", include.getAttribute("layout"))
+        assertEquals("@+id/coordinator_layout", include.getAttribute("android:id"))
+    }
+
     @Test fun noOtherVariantWinsOverTheWideOne() {
         val variants = File("src/main/res").listFiles()!!
             .filter { it.name.startsWith("layout") && File(it, "activity_newmain_paid.xml").exists() }
