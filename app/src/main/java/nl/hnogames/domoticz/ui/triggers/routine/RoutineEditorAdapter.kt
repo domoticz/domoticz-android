@@ -75,6 +75,20 @@ fun List<EditorCard>.firstWrong(): Pair<Int, Int?>? {
     return card to (if (this[card].error != null) null else this[card].rows.indexOfFirst { it.error != null })
 }
 
+/** Which changed rows are bound now: during a drag none, and it remembers that some were held back. */
+class DragHold {
+    private var held = false
+
+    fun bindNow(dragging: Boolean, changed: List<Int>): List<Int> {
+        if (!dragging) return changed
+        if (changed.isNotEmpty()) held = true
+        return emptyList()
+    }
+
+    /** True once when something was held back. */
+    fun release(): Boolean = held.also { held = false }
+}
+
 class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>() {
     private var cards: List<EditorCard> = emptyList()
 
@@ -83,6 +97,7 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
 
     /** While a card is dragged nothing is bound again, which could take the card from under the finger. */
     var dragging = false
+    private val hold = DragHold()
 
     init {
         setHasStableIds(true)
@@ -98,12 +113,13 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
         else if (before != after) {
             // the dragged holder is gone with the old list
             dragging = false
+            hold.release()
             return notifyDataSetChanged()
         }
-        if (dragging) return
         // binding again would move the accessibility focus and repeat the errors
         val drawn = old.associate { it.id to it.drawn }
-        next.indices.filter { drawn[next[it].id] != next[it].drawn }.forEach { notifyItemChanged(it) }
+        val changed = next.indices.filter { drawn[next[it].id] != next[it].drawn }
+        hold.bindNow(dragging, changed).forEach { notifyItemChanged(it) }
     }
 
     fun dragKey(position: Int): Int? = cards.getOrNull(position)?.dragKey
@@ -111,8 +127,8 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
     /** Draws what [submit] held back during a drag. */
     fun dropped() {
         dragging = false
-        // every card: what changed during the drag was not drawn
-        notifyItemRangeChanged(0, cards.size)
+        // every card then: the positions of what was held back may have moved since
+        if (hold.release()) notifyItemRangeChanged(0, cards.size)
     }
 
     override fun getItemCount() = cards.size

@@ -442,6 +442,12 @@ class RoutineEditorControllerTest {
         assertEquals(Triple(RoutineCommand.COLOR, "rgb:FF0000", 80.0), Triple(action.command, action.color, action.value))
     }
 
+    @Test fun aColourIsIgnoredForADeviceThatTakesNone() {
+        val c = filled()
+        c.setColor(c.action().key, "rgb:FF0000", 80)
+        assertEquals(RoutineCommand.ON, c.action().action.command)
+    }
+
     @Test fun aLevelPickedWhileTheDeviceIsReadIsAppliedLater() {
         val selector = DeviceFixtures.device(idx = 5, name = "Lamp", switchTypeVal = 18) {
             put("LevelNames", "Off|Low|High")

@@ -17,7 +17,7 @@ class RoutineValidationTest {
         RoutineValidation.check(d, { range }).map { it.problem }
 
     private fun with(command: RoutineCommand, value: Double? = null, levelName: String? = null) = valid.copy(
-        actions = listOf(ActionRow(2, RoutineAction(5, "Lamp", false, command, value, levelName = levelName))),
+        actions = listOf(ActionRow(2, RoutineAction(99, "Lamp", false, command, value, levelName = levelName))),
     )
 
     @Test
@@ -83,7 +83,8 @@ class RoutineValidationTest {
         val routine = RoutineFixtures.routine()
         fun problems(color: String?, value: Double?, mode: ColorLightMode?): List<Problem> {
             val action = routine.actions[0].copy(command = RoutineCommand.COLOR, color = color, value = value)
-            val draft = RoutineDraft.of(routine.copy(actions = listOf(action)))
+            val opened = RoutineDraft.of(routine)
+            val draft = opened.copy(actions = listOf(ActionRow(9, action)))
             return RoutineValidation.check(draft, colourMode = { mode }).map { it.problem }
         }
         assertEquals(emptyList<Problem>(), problems("rgb:FF0000", 80.0, ColorLightMode.RGB))
@@ -95,5 +96,21 @@ class RoutineValidationTest {
             problems("rgb:FF0000", 0.0, null), problems("rgb:FF0000", 80.0, ColorLightMode.WW),
             problems("kelvin:50", 80.0, ColorLightMode.RGB),
         )) assertEquals(listOf(Problem.BAD_COLOR), bad)
+    }
+
+    @Test
+    fun aStoredActionThatWasNotTouched_doesNotBlockSaving() {
+        val routine = RoutineFixtures.routine()
+        val unreadable = routine.actions[0].copy(command = RoutineCommand.COLOR, color = "hsv:1", value = 80.0)
+        val opened = RoutineDraft.of(routine.copy(actions = listOf(unreadable)))
+        fun problems(action: RoutineAction) = RoutineValidation.check(
+            opened.copy(name = "Other", actions = listOf(opened.actions[0].copy(action = action))),
+            offered = { listOf(RoutineCommand.ON) },
+        ).map { it.problem }
+
+        assertEquals(emptyList<Problem>(), problems(unreadable))
+        // the same device under a new name is the same action
+        assertEquals(emptyList<Problem>(), problems(unreadable.copy(name = "Renamed")))
+        assertEquals(listOf(Problem.BAD_COLOR, Problem.COMMAND_NOT_OFFERED), problems(unreadable.copy(value = 50.0)))
     }
 }

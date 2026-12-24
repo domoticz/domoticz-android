@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -24,6 +26,18 @@ class RoutineEditorRowsTest {
     fun aRowThatOnlyChangedItsKeyIsBoundAgain() {
         fun drawn(key: Int) = EditorCard(2, rows = listOf(EditorRow(key, "Tag", "Scan"))).drawn
         assertNotEquals(drawn(1), drawn(2))
+    }
+
+    @Test
+    fun onlyWhatADragHeldBackIsDrawnAfterIt() {
+        val hold = DragHold()
+        assertEquals(emptyList<Int>(), hold.bindNow(true, emptyList()))
+        assertFalse(hold.release())
+        assertEquals(emptyList<Int>(), hold.bindNow(true, listOf(1)))
+        assertEquals(emptyList<Int>(), hold.bindNow(true, emptyList()))
+        assertTrue(hold.release())
+        assertFalse(hold.release())
+        assertEquals(listOf(2), hold.bindNow(false, listOf(2)))
     }
 
     @Test

@@ -7,6 +7,7 @@ import android.util.Log
 import nl.hnogames.domoticz.speech.SwitchResponse
 import nl.hnogames.domoticz.ui.device.color.ColorJsonSupport
 import nl.hnogames.domoticz.ui.device.color.ColorSendPlan
+import nl.hnogames.domoticz.ui.device.color.sendColourPlan
 import nl.hnogames.domoticz.widgets.WidgetCommandResult
 import nl.hnogames.domoticz.widgets.WidgetDeadline
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
@@ -18,7 +19,6 @@ import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.SceneDevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
-import nl.hnogames.domoticzapi.Utils.ColorJson
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.util.ArrayList
 import java.util.concurrent.atomic.AtomicBoolean
@@ -314,22 +314,7 @@ object TriggerExecutor {
         }
         sendColour(
             step, isDone,
-            colour = { plan, reply ->
-                when (plan) {
-                    is ColorSendPlan.Kelvin -> domoticz.setAction(
-                        target.idx, DomoticzValues.Json.Url.Set.KELVIN, DomoticzValues.Device.Dimmer.Action.KELVIN,
-                        plan.value, target.password, receiver(reply)
-                    )
-                    is ColorSendPlan.Json -> domoticz.setColorAction(
-                        target.idx, ColorJson.build(3, 0, plan.r, plan.g, plan.b, 0, 0), plan.brightness,
-                        target.password, receiver(reply)
-                    )
-                    is ColorSendPlan.Hue -> domoticz.setRGBColorAction(
-                        target.idx, DomoticzValues.Json.Url.Set.RGBCOLOR, plan.hue.toLong(), plan.brightness, plan.white,
-                        target.password, receiver(reply)
-                    )
-                }
-            },
+            colour = { plan, reply -> domoticz.sendColourPlan(target.idx, plan, target.password, receiver(reply)) },
             level = { raw, reply ->
                 domoticz.setAction(
                     target.idx, DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Dimmer.Action.DIM_LEVEL,

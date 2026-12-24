@@ -13,6 +13,7 @@ import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.UserInfo
+import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.ColorJson
@@ -221,19 +222,7 @@ class ColorCommands(
                 }
             }
         }
-        val domoticz = StaticHelper.getDomoticz(context)
-        when (plan) {
-            is ColorSendPlan.Kelvin -> domoticz.setAction(
-                device.idx, DomoticzValues.Json.Url.Set.KELVIN, DomoticzValues.Device.Dimmer.Action.KELVIN,
-                plan.value, password, receiver
-            )
-            is ColorSendPlan.Json -> domoticz.setColorAction(
-                device.idx, ColorJson.build(3, 0, plan.r, plan.g, plan.b, 0, 0), plan.brightness, password, receiver
-            )
-            is ColorSendPlan.Hue -> domoticz.setRGBColorAction(
-                device.idx, DomoticzValues.Json.Url.Set.RGBCOLOR, plan.hue.toLong(), plan.brightness, plan.white, password, receiver
-            )
-        }
+        StaticHelper.getDomoticz(context).sendColourPlan(device.idx, plan, password, receiver)
     }
 
     private fun failed(password: String?) = message(if (!UsefulBits.isEmpty(password)) R.string.security_wrong_code else R.string.error_color)
@@ -268,5 +257,20 @@ class ColorCommands(
         fun red(argb: Int) = (argb shr 16) and 0xFF
         fun green(argb: Int) = (argb shr 8) and 0xFF
         fun blue(argb: Int) = argb and 0xFF
+    }
+}
+
+/** The server call that sends [plan] to the device [idx]; the colour sheets and the triggers share it. */
+internal fun Domoticz.sendColourPlan(idx: Int, plan: ColorSendPlan, password: String?, receiver: setCommandReceiver) {
+    when (plan) {
+        is ColorSendPlan.Kelvin -> setAction(
+            idx, DomoticzValues.Json.Url.Set.KELVIN, DomoticzValues.Device.Dimmer.Action.KELVIN, plan.value, password, receiver
+        )
+        is ColorSendPlan.Json -> setColorAction(
+            idx, ColorJson.build(3, 0, plan.r, plan.g, plan.b, 0, 0), plan.brightness, password, receiver
+        )
+        is ColorSendPlan.Hue -> setRGBColorAction(
+            idx, DomoticzValues.Json.Url.Set.RGBCOLOR, plan.hue.toLong(), plan.brightness, plan.white, password, receiver
+        )
     }
 }

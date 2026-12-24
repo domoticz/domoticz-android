@@ -871,6 +871,9 @@ class RoutineEditorController(
     /** A colour from the sheet. Like [setValue] it needs no read device: the validation and the run judge it. */
     fun setColor(key: Int, color: String, brightness: Int) {
         if (RoutineColor.decode(color) == null || RoutineColor.brightness(brightness.toDouble()) == null) return
+        // a scene, or a device that was read and takes no colour, never gets one
+        val action = draft?.actions?.firstOrNull { it.key == key }?.action ?: return
+        if (action.isSceneOrGroup || offered(key)?.commands?.contains(RoutineCommand.COLOR) == false) return
         edit(RoutineEdit.SetColor(key, color, brightness))
     }
 

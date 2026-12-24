@@ -76,8 +76,11 @@ object RoutineValidation {
         }
         if (d.actions.isEmpty()) add(RoutineIssue.Problem.NO_ACTION)
         if (d.actions.size > Routine.MAX_ACTIONS) add(RoutineIssue.Problem.TOO_MANY_ACTIONS)
+        // a stored action that was not touched must not block saving something else; the run still refuses it
+        val stored = d.baselineRoutine()?.actions.orEmpty().map { it.copy(name = "") }
         for (row in d.actions) {
             val a = row.action
+            val unchanged = a.copy(name = "") in stored
             val value = a.value?.takeIf { !it.isNaN() && !it.isInfinite() }
             when (a.command) {
                 RoutineCommand.LEVEL ->
@@ -91,14 +94,14 @@ object RoutineValidation {
                 RoutineCommand.COLOR -> {
                     val colour = RoutineColor.decode(a.color)
                     val mode = colourMode(row)
-                    if (colour == null || RoutineColor.brightness(a.value) == null ||
-                        (mode != null && !RoutineColor.supports(mode, colour))
+                    if (!unchanged && (colour == null || RoutineColor.brightness(a.value) == null ||
+                            (mode != null && !RoutineColor.supports(mode, colour)))
                     ) add(RoutineIssue.Problem.BAD_COLOR, row.key)
                 }
                 RoutineCommand.ON, RoutineCommand.OFF, RoutineCommand.TOGGLE, RoutineCommand.FOLLOW_TRIGGER -> Unit
             }
             // never offered, only kept
-            if (a.command != RoutineCommand.FOLLOW_TRIGGER &&
+            if (!unchanged && a.command != RoutineCommand.FOLLOW_TRIGGER &&
                 offered(row)?.contains(a.command) == false
             ) add(RoutineIssue.Problem.COMMAND_NOT_OFFERED, row.key)
             if (refused(row)) add(RoutineIssue.Problem.REFUSED_TARGET, row.key)
