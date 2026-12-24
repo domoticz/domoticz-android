@@ -131,14 +131,12 @@ object VoiceCatalogLoader {
         }
         var devices: List<DevicesInfo>? = null
         var scenes: List<SceneInfo>? = null
-        var plans: List<PlanInfo>? = null
         var devicesDone = false
         var scenesDone = false
-        var plansDone = false
         var failed = false
 
-        fun joined() {
-            if (failed || !devicesDone || !scenesDone || !plansDone) return
+        fun build(plans: List<PlanInfo>?) {
+            if (failed) return
             val devs = devices ?: return
             val scs = scenes
             val name = server.serverName
@@ -150,7 +148,7 @@ object VoiceCatalogLoader {
                     VoiceCatalogBuilder.build(id, name, devs, scs, rooms, {
                         val model = mapper.fromDevice(it)
                         VoiceCatalogFacts(model.family, model.category == DeviceCategory.LIGHT)
-                    }, System.currentTimeMillis())
+                    }, VoiceCatalogDisk.loadedAt(System.currentTimeMillis(), plans != null))
                 } catch (e: Exception) {
                     null
                 }
@@ -162,6 +160,12 @@ object VoiceCatalogLoader {
                     }
                 }
             }
+        }
+
+        val roomsWait = VoiceRoomsWait<List<PlanInfo>>({ delay, task -> VoiceWork.main.postDelayed(task, delay) }, ::build)
+
+        fun joined() {
+            if (!failed && devicesDone && scenesDone) roomsWait.othersReady()
         }
 
         try {
@@ -206,16 +210,11 @@ object VoiceCatalogLoader {
             })
             domoticz.getPlans(object : PlansReceiver {
                 override fun OnReceivePlans(received: ArrayList<PlanInfo>?) {
-                    if (plansDone) return
-                    plansDone = true
-                    plans = received
-                    joined()
+                    roomsWait.answer(received)
                 }
 
                 override fun onError(error: Exception?) {
-                    if (plansDone) return
-                    plansDone = true
-                    joined()
+                    roomsWait.answer(null)
                 }
             })
         } catch (e: Exception) {

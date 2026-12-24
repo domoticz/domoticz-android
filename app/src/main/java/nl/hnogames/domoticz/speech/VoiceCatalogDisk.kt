@@ -8,6 +8,8 @@ enum class VoiceFreshness { FRESH, STALE, WRONG_SERVER, NONE }
 /** Pure: the stored form of a [VoiceCatalog] (what Gson reads and writes) and its freshness. Tolerant of whatever was stored. */
 object VoiceCatalogDisk {
     const val VERSION = 3
+    /** How long a catalog whose rooms could not be read counts as fresh. */
+    const val ROOMS_RETRY_MS = 30_000L
     const val FRESH_MS = 600_000L
     const val MAX_ITEMS = 2000
     const val MAX_NAME = 200
@@ -62,6 +64,9 @@ object VoiceCatalogDisk {
         }
         return VoiceCatalog(d.serverId, candidates, d.loadedAt, d.serverName, rooms.values.toList())
     }
+
+    @JvmStatic
+    fun loadedAt(now: Long, roomsRead: Boolean): Long = if (roomsRead) now else now - FRESH_MS + ROOMS_RETRY_MS
 
     @JvmStatic
     fun freshness(c: VoiceCatalog?, activeId: String, now: Long): VoiceFreshness = when {
