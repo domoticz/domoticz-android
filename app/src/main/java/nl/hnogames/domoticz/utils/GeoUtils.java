@@ -17,6 +17,7 @@ import com.google.android.gms.location.GeofencingRequest;
 import com.google.android.gms.location.LocationServices;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
@@ -86,6 +87,38 @@ public class GeoUtils {
                 break;
             default:
                 break;
+        }
+    }
+
+    /**
+     * Replaces the registration with [fences], none removing it. [done] is told whether Play Services took it. The
+     * caller has checked the switch and the permission.
+     */
+    public void ReplaceGeofences(List<Geofence> fences, Consumer<Boolean> done) {
+        if (mGeofencingClient == null) {
+            done.accept(false);
+            return;
+        }
+        try {
+            if (fences.isEmpty()) {
+                mGeofencingClient.removeGeofences(getGeofencePendingIntent())
+                        .addOnSuccessListener(v -> done.accept(true))
+                        .addOnFailureListener(e -> done.accept(false));
+                return;
+            }
+            RemoveGeofences();
+            mGeofencingClient.addGeofences(getGeofencingRequest(fences), getGeofencePendingIntent())
+                    .addOnSuccessListener(v -> {
+                        lastGeofenceError = null;
+                        done.accept(true);
+                    })
+                    .addOnFailureListener(e -> {
+                        lastGeofenceError = String.valueOf(e.getMessage());
+                        done.accept(false);
+                    });
+        } catch (SecurityException e) {
+            lastGeofenceError = String.valueOf(e.getMessage());
+            done.accept(false);
         }
     }
 

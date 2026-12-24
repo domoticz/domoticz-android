@@ -31,7 +31,8 @@ object RoutineRepairs {
 
     /** A key that belongs to this device alone. */
     @JvmStatic
-    fun isPrivateKey(key: String?): Boolean = key == KEY || key == RoutineUpgrade.MARKER
+    fun isPrivateKey(key: String?): Boolean =
+        key == KEY || key == RoutineUpgrade.MARKER || key == WifiMemories.KEY || key == WifiMemories.CODES_KEY
 
     internal fun read(raw: String?): List<StoredRepair> = array(raw)?.mapNotNull { item(it) }.orEmpty()
 

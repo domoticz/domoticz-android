@@ -1,0 +1,88 @@
+package nl.hnogames.domoticz.triggers.routine
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.app.ActivityCompat
+import com.google.android.gms.maps.model.LatLng
+import nl.hnogames.domoticz.containers.LocationInfo
+import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticz.permissions.PermissionGate
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.utils.GeoUtils
+import nl.hnogames.domoticz.utils.SharedPrefUtil
+
+/** One beacon to monitor. The region is known by its name. */
+internal data class BeaconRegistration(val region: String, val uuid: String, val major: Int, val minor: Int) {
+    override fun toString() = "BeaconRegistration"
+}
+
+/** One place to watch, for entering and for leaving whichever of them is used. */
+internal data class PlaceRegistration(val id: Int, val latitude: Double, val longitude: Double, val radius: Int) {
+    override fun toString() = "PlaceRegistration"
+}
+
+/**
+ * What routines have to register with the system: the starters that are on, of routines that are on. Null means the
+ * routines cannot be read and what is registered must stay; an empty list would remove it.
+ */
+internal object RoutineRegistrations {
+    private fun starters(list: RoutineList, kind: TriggerKind): List<RoutineTrigger>? {
+        if (list is RoutineList.Unreadable) return null
+        val ok = list as? RoutineList.Ok ?: return emptyList()
+        if (ok.newer) return null
+        return ok.entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }.filter { it.enabled }
+            .flatMap { it.triggers }.filter { it.enabled && it.kind == kind }
+    }
+
+    /** Nothing to register next to a routine that cannot be read says nothing about what that one needs. */
+    private fun <T> known(list: RoutineList, found: List<T>): List<T>? = found.takeUnless {
+        it.isEmpty() && (list as? RoutineList.Ok)?.entries?.any { e -> e is RoutineEntry.Blocked } == true
+    }
+
+    private fun text(t: RoutineTrigger, key: String) =
+        t.data?.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.ifEmpty { null }
+
+    fun beacons(list: RoutineList): List<BeaconRegistration>? {
+        val starters = starters(list, TriggerKind.BEACON) ?: return null
+        val found = starters.mapNotNull { t ->
+            val region = text(t, "region") ?: t.name?.ifEmpty { null } ?: return@mapNotNull null
+            val uuid = text(t, "uuid") ?: return@mapNotNull null
+            BeaconRegistration(region, uuid, text(t, "major")?.toIntOrNull() ?: 0, text(t, "minor")?.toIntOrNull() ?: 0)
+        }.distinct()
+        return known(list, found)
+    }
+
+    /** One per id, of several the last usable one: that is what the system would keep. */
+    fun places(list: RoutineList): List<PlaceRegistration>? {
+        val starters = starters(list, TriggerKind.GEOFENCE) ?: return null
+        val byId = LinkedHashMap<Int, PlaceRegistration>()
+        for (t in starters) {
+            val id = t.source.toIntOrNull() ?: continue
+            val latitude = text(t, "latitude")?.toDoubleOrNull() ?: continue
+            val longitude = text(t, "longitude")?.toDoubleOrNull() ?: continue
+            byId[id] = PlaceRegistration(id, latitude, longitude, text(t, "radius")?.toDoubleOrNull()?.toInt() ?: 0)
+        }
+        return known(list, byId.values.toList())
+    }
+
+    /**
+     * Registers the places of the routines, reading nothing else of the triggers. [done] is told true once Play Services
+     * has taken them, or when there is nothing to do as places are switched off. It may be called later, on the main
+     * thread.
+     */
+    fun register(context: Context, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        val places = places(RoutineStore.of(app).list()) ?: return done(false)
+        if (!SharedPrefUtil(app).isGeofenceEnabled) return done(true)
+        // without the permission it waits for a later try
+        if (!PermissionGate.isUsable(app, Feature.GEOFENCE) ||
+            ActivityCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return done(false)
+        val fences = places.mapNotNull {
+            LocationInfo(it.id, "", LatLng(it.latitude, it.longitude), it.radius).toGeofence()
+        }
+        GeoUtils(app, null).ReplaceGeofences(fences) { done(it) }
+    }
+}

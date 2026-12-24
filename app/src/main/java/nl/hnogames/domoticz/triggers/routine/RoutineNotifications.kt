@@ -41,6 +41,7 @@ object RoutineNotifications {
                     R.string.routine_checks_unreadable_named, RoutineTexts.onlyIf(context, notice.checks),
                 )
             is RoutineNotice.NotStarted -> context.getString(R.string.routine_not_started)
+            is RoutineNotice.TooOld -> context.getString(R.string.routine_too_old)
         }
         post(context, notice.routine.id.hashCode(), name, text)
     }

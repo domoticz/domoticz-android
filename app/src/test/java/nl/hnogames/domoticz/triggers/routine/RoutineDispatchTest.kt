@@ -24,6 +24,32 @@ class RoutineDispatchTest {
     private fun own(ownMayFire: Boolean, vararg ids: String, unknown: Boolean = false) =
         DispatchDecision(ownMayFire, ids.toList(), unknown)
 
+    private fun started(prefs: FakeRoutinePrefs) = StartDecision.of(
+        RoutineStore(prefs), Observed.Source(TriggerKind.NFC, "tag-a"), TriggerEvent.FIRE,
+    ) { it.orEmpty() }
+
+    @Test
+    fun startingReadsNoClaims() {
+        val prefs = FakeRoutinePrefs()
+        prefs.map[RoutineStore.KEY] = file(json(routine("r1")))
+        prefs.map[RoutineStore.CLAIMS_KEY] = "nonsense"
+        assertEquals(StartDecision(listOf(StarterHit("r1", "tag-a", "")), false), started(prefs))
+    }
+
+    @Test
+    fun oneEventStartsEachRoutineOnce_andSaysWhatItCannotRead() {
+        val prefs = FakeRoutinePrefs()
+        val twice = routine("r1", "tag-a", "tag-a")
+        prefs.map[RoutineStore.KEY] = file(json(twice), json(routine("r2")), """{"id":"r9"}""")
+        val decision = started(prefs)
+        assertEquals(listOf("r1", "r2"), decision.hits.map { it.routineId })
+        assertTrue(decision.unreadable)
+        prefs.map[RoutineStore.KEY] = "nonsense"
+        assertEquals(StartDecision(emptyList(), true), started(prefs))
+        prefs.map.clear()
+        assertEquals(StartDecision(emptyList(), false), started(prefs))
+    }
+
     @Test
     fun noRoutinesAtAll_leavesTheSourceAsItWas() {
         assertEquals(own(true), decide())

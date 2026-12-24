@@ -213,7 +213,7 @@ class RoutineExecutionTest {
         kindOn = true
         run(eventTime = time - RoutineExecution.MAX_AGE_MS - 1)
         assertEquals(emptyList<Int>(), sent)
-        assertEquals(emptyList<RoutineNotice>(), notices)
+        assertEquals(listOf(RoutineNotice.TooOld(routines.getValue("r1"))), notices)
         assertEquals(3, finished)
     }
 

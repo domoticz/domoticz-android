@@ -7,6 +7,14 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 
 /** What the phone saw, for [StarterMatch.routinesFor]. */
 internal sealed class Observed {
+    val triggerKind: TriggerKind
+        get() = when (this) {
+            is Source -> kind
+            is Bluetooth -> TriggerKind.BLUETOOTH
+            is Beacon -> TriggerKind.BEACON
+            is Speech -> TriggerKind.SPEECH
+        }
+
     /** A tag, a code, a network or a place, known by the id it is stored under. */
     data class Source(val kind: TriggerKind, val source: String) : Observed() {
         override fun toString() = "Source($kind)"
@@ -28,6 +36,11 @@ internal sealed class Observed {
     data class Speech(val phrase: String) : Observed() {
         override fun toString() = "Speech"
     }
+}
+
+/** A routine that an event starts, with the key its matching starter is stored under and that starter's name. */
+internal data class StarterHit(val routineId: String, val source: String, val name: String) {
+    override fun toString() = "StarterHit"
 }
 
 /**
@@ -110,13 +123,19 @@ internal object StarterMatch {
     /** The routines that [observed] starts with [event], in their order. */
     fun routinesFor(
         routines: List<Routine>, observed: Observed, event: TriggerEvent, normalize: (String?) -> String,
-    ): List<String> {
-        fun starting(matches: (RoutineTrigger) -> Boolean) = routines.filter { routine ->
-            routine.enabled && routine.triggers.any { it.enabled && it.event == event && matches(it) }
-        }.map { it.id }
+    ): List<String> = hits(routines, observed, event, normalize).map { it.routineId }
+
+    /** [routinesFor] with the starter of each that matched, one per routine. */
+    fun hits(
+        routines: List<Routine>, observed: Observed, event: TriggerEvent, normalize: (String?) -> String,
+    ): List<StarterHit> {
+        fun starting(matches: (RoutineTrigger) -> Boolean) = routines.filter { it.enabled }.mapNotNull { routine ->
+            routine.triggers.firstOrNull { it.enabled && it.event == event && matches(it) }
+                ?.let { StarterHit(routine.id, it.source, it.name.orEmpty()) }
+        }
 
         return when (observed) {
-            is Observed.Source -> StartIndex.routinesFor(routines, observed.kind, observed.source, event)
+            is Observed.Source -> starting { it.kind == observed.kind && it.source == observed.source }
             is Observed.Beacon -> starting { it.kind == TriggerKind.BEACON && region(it) != null && region(it) == observed.region }
             is Observed.Bluetooth -> {
                 // the address beats the name, also when the starter with the address is switched off
@@ -131,6 +150,14 @@ internal object StarterMatch {
                 // a phrase runs one routine: the first that is on
                 starting { it.kind == TriggerKind.SPEECH && heard.isNotEmpty() && heard in phrases(it, normalize) }.take(1)
             }
+        }
+    }
+
+    /** A routine holds the scanned [code], but none runs for it: it or its starter is switched off. */
+    fun qrKnownButOff(routines: List<Routine>, code: String): Boolean {
+        val holding = routines.filter { r -> r.triggers.any { it.kind == TriggerKind.QR && it.source == code } }
+        return holding.isNotEmpty() && holding.none { r ->
+            r.enabled && r.triggers.any { it.enabled && it.kind == TriggerKind.QR && it.source == code }
         }
     }
 

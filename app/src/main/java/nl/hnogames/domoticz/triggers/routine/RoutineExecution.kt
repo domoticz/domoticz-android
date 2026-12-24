@@ -85,6 +85,9 @@ sealed class RoutineNotice {
 
     /** The run could not be recorded as started, so it did not start. */
     data class NotStarted(override val routine: Routine) : RoutineNotice()
+
+    /** The run came so late after its event that it was dropped. */
+    data class TooOld(override val routine: Routine) : RoutineNotice()
 }
 
 /**
@@ -146,7 +149,10 @@ class RoutineExecution(
         if (routine == null || !routine.enabled) return done(skip("routine is gone or off"))
         if (!kindEnabled(request.kind)) return done(skip("${request.kind} triggers are off"))
         if (!starterOn(routine, request)) return done(skip("starter is off or gone"))
-        if (now() - request.eventTime > MAX_AGE_MS) return done(skip("event is too old"))
+        if (now() - request.eventTime > MAX_AGE_MS) {
+            notify(RoutineNotice.TooOld(routine))
+            return done(skip("event is too old"))
+        }
 
         val direction = RunDirection.of(request.event)
         val last = log.accepted(request.routineId)

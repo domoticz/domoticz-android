@@ -159,12 +159,15 @@ internal object RoutineMigration {
 
     private fun int(o: JsonObject, key: String): Int = text(o, key)?.toIntOrNull() ?: 0
 
+    /** Whether every stored routine names all the sources it has. */
+    fun namesAll(stored: RoutineList): Boolean = (stored as? RoutineList.Ok)?.entries?.all { it.sourcesComplete } == true
+
     fun migrate(input: MigrationInput): MigrationResult {
         if (input.lists.isEmpty() && input.claims == null) return MigrationResult.Wait(MigrationWait.NOTHING_TO_MIGRATE)
         val stored = RoutineJson.read(input.routines)
         // a claim-free store never writes the claims: nothing is unknown when the routines name all their sources
-        val namesAll = input.claims == null && (stored as? RoutineList.Ok)?.entries?.all { it.sourcesComplete } == true
-        val claims = if (namesAll) StoredClaims.Ok(emptyMap(), JsonObject()) else RoutineClaims.read(input.claims)
+        val claims = if (input.claims == null && namesAll(stored)) StoredClaims.Ok(emptyMap(), JsonObject())
+        else RoutineClaims.read(input.claims)
         if (stored is RoutineList.Unreadable) {
             return MigrationResult.Wait(if (stored.newer) MigrationWait.NEWER else MigrationWait.ROUTINES_UNREADABLE)
         }

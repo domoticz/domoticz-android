@@ -631,6 +631,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
          * its server has the same address after the import, and a routine with a guarded action only stays on then.
          * With [claimFree] the claims of neither side are read, and none are written.
          *
+         * [currentWifiCodes] are those of the Wi-Fi memory, which no file brings; one whose server moves is removed.
+         *
          * [loss] is told why codes were removed or routines switched off; such a routine is off with its guarded actions
          * unconfirmed. Codes of a newer version cannot be checked, so a changed server list moves them to a backup.
          */
@@ -639,7 +641,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         fun importValues(
             imported: Map<String, *>, current: String?, currentClaims: String?, currentCodes: String? = null,
             currentServers: String? = null, currentActive: String? = null, claimFree: Boolean = false,
-            loss: CodeLoss = CodeLoss {},
+            currentWifiCodes: String? = null, loss: CodeLoss = CodeLoss {},
         ): Map<String, String> {
             val claimsNow = currentClaims.takeUnless { claimFree }
             val before = RoutineServerAddresses.read(currentServers, currentActive)
@@ -667,6 +669,12 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                     lostCode.addAll(ids)
                     tell(why)
                 }
+            }
+            val wifi = currentWifiCodes?.let { RoutineCodes.read(it) }.orEmpty()
+            val wifiLeft = wifi.mapValues { (_, actions) -> actions.filterValues(stays) }
+            if (wifiLeft != wifi) {
+                values[WifiMemories.CODES_KEY] = RoutineCodes.write(wifiLeft)
+                tell(why)
             }
             if (newer) {
                 values[backupKey(NEWER_CODES)] = currentCodes!!

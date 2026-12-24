@@ -1382,7 +1382,8 @@ public class SharedPrefUtil {
             for (Map.Entry<String, String> entry : RoutineStore.importValues(entries,
                     prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null),
                     prefs.getString(RoutineStore.CODES_KEY, null), prefs.getString("remote_servers", null),
-                    prefs.getString("active_server", null), RoutineStarters.OWN_STARTERS, lost::add).entrySet())
+                    prefs.getString("active_server", null), RoutineStarters.OWN_STARTERS,
+                    prefs.getString("routine_wifi_last_codes", null), lost::add).entrySet())
                 editor.putString(entry.getKey(), entry.getValue());
             res = editor.commit();
             if (res)

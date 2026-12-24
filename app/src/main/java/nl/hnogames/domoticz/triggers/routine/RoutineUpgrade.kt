@@ -42,7 +42,7 @@ internal sealed class UpgradeResult {
  * Converts the stored trigger lists into routines, once. Everything changes in one commit under the lock of
  * [RoutineStore]. Nothing calls it yet.
  *
- * "lastWifiConnection" is left as it is: the Wi-Fi memory that replaces it does not exist yet.
+ * "lastWifiConnection" becomes the Wi-Fi memory of routines ([WifiMemories]) in the same commit.
  */
 internal class RoutineUpgrade(
     private val prefs: UpgradePrefs,
@@ -51,23 +51,30 @@ internal class RoutineUpgrade(
     private val runLog: RoutineRunLog,
     /** Takes no more than what kind of failure it was: the values hold codes, tag ids and network names. */
     private val log: (String) -> Unit = {},
+    /** Monotonic milliseconds. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     /** How voice phrases are compared; only asked when there is something to convert. */
     private val normalize: () -> (String?) -> String,
 ) {
     @Volatile
     private var nothingLeft = false
     private var running = false
+    private var retryAt = Long.MIN_VALUE
 
-    /** [register] registers the places of the converted routines; false when it could not, which keeps the marker. */
-    fun ensure(register: () -> Boolean): UpgradeResult {
+    /**
+     * [register] registers the places of the converted routines. It is called outside the lock and answers through
+     * done, at once or later; anything but true keeps the marker, and it is not asked again for a while.
+     */
+    fun ensure(register: (done: (Boolean) -> Unit) -> Unit): UpgradeResult {
         if (nothingLeft) return UpgradeResult.Nothing
-        return RoutineStore.locked {
-            // registering may come back here on the same thread
+        var due = false
+        val result = RoutineStore.locked {
+            // converting may come back here on the same thread
             if (running || nothingLeft) return@locked UpgradeResult.Nothing
             running = true
             try {
                 val result = convert()
-                if (result is UpgradeResult.Nothing || result is UpgradeResult.Migrated) registerPlaces(register)
+                if (result is UpgradeResult.Nothing || result is UpgradeResult.Migrated) due = registrationDue()
                 result
             } catch (e: Exception) {
                 log(e.javaClass.simpleName)
@@ -76,6 +83,8 @@ internal class RoutineUpgrade(
                 running = false
             }
         }
+        if (due) handOff(register)
+        return result
     }
 
     private fun convert(): UpgradeResult {
@@ -84,16 +93,20 @@ internal class RoutineUpgrade(
         val raw = LinkedHashMap<TriggerKind, String>()
         TriggerKind.values().forEach { kind -> text(kind.prefKey)?.let { raw[kind] = it } }
         val claims = text(RoutineStore.CLAIMS_KEY)
-        if (raw.isEmpty() && claims == null) return UpgradeResult.Nothing
+        val lastWifi = text(LAST_WIFI)
+        if (raw.isEmpty() && claims == null && lastWifi == null) return UpgradeResult.Nothing
 
         val servers = text(SERVERS)
         val server = TriggerMigration.activeServerFromPrefs(text(ACTIVE), servers)?.takeIf { it.usable }
         val stamped = all[TriggerMigration.FLAG] == true
         // only an entry without a server needs one: to be bound to it, or to bind its code
-        if (server == null && raw.values.any { TriggerMigration.needsStamp(it) && (!stamped || hasFollowingCode(it)) }) {
+        if (server == null && (raw.values.any { TriggerMigration.needsStamp(it) && (!stamped || hasFollowingCode(it)) } ||
+                lastWifi != null && WifiMemories.needsServer(lastWifi))
+        ) {
             val none = servers == null || TriggerJson.parseArray(servers)?.size() == 0
             return UpgradeResult.Waiting(if (none) UpgradeWait.NO_SERVER else UpgradeWait.SERVERS_UNREADABLE)
         }
+        if (raw.isEmpty() && claims == null) return convertMemoryOnly(all, lastWifi!!, server)
         val lists = if (stamped) raw else raw.mapValues { TriggerMigration.stamp(it.value, server) ?: it.value }
 
         val input = MigrationInput(
@@ -117,20 +130,89 @@ internal class RoutineUpgrade(
         // before the commit: a rerun gives the same ids and finds these
         result.runs.forEach { (id, run) -> if (runLog.last(id) == null) runLog.record(id, run) }
         val values = LinkedHashMap(result.values)
-        values.putAll(RoutineRepairs.add(text(RoutineRepairs.KEY), result.repairs, RepairOrigin.MIGRATION))
-        return if (commit(values, setOf(TriggerMigration.FLAG, MARKER), result.remove)) {
-            UpgradeResult.Migrated(result.repairs.size)
+        val repairs = result.repairs.toMutableList()
+        val remove = result.remove.toMutableSet()
+        if (lastWifi != null) {
+            memory(all, lastWifi, server, values, repairs)
+            remove += LAST_WIFI
+        }
+        values.putAll(RoutineRepairs.add(text(RoutineRepairs.KEY), repairs, RepairOrigin.MIGRATION))
+        return committed(values, setOf(TriggerMigration.FLAG, MARKER), remove, repairs.size)
+    }
+
+    /** No list and no claims are left, but the remembered network is. */
+    private fun convertMemoryOnly(all: Map<String, Any?>, lastWifi: String, server: TriggerMigration.Server?): UpgradeResult {
+        val routines = RoutineJson.read(all[RoutineStore.KEY] as? String)
+        // what a routine has claimed cannot be told then
+        if (routines is RoutineList.Unreadable) {
+            return UpgradeResult.Waiting(if (routines.newer) UpgradeWait.NEWER else UpgradeWait.ROUTINES_UNREADABLE)
+        }
+        if ((routines as? RoutineList.Ok)?.newer == true) return UpgradeResult.Waiting(UpgradeWait.NEWER)
+        val values = LinkedHashMap<String, String>()
+        val repairs = ArrayList<MigrationRepair>()
+        memory(all, lastWifi, server, values, repairs)
+        values.putAll(RoutineRepairs.add(all[RoutineRepairs.KEY] as? String, repairs, RepairOrigin.MIGRATION))
+        return committed(values, emptySet(), setOf(LAST_WIFI), repairs.size)
+    }
+
+    private fun committed(values: Map<String, String>, flags: Set<String>, remove: Set<String>, repairs: Int) =
+        if (commit(values, flags, remove)) {
+            UpgradeResult.Migrated(repairs)
         } else {
             log("commit")
             UpgradeResult.Failed
         }
+
+    /** Adds to [values] what keeps [lastWifi]: the memory, or a backup and a repair when it cannot be read. */
+    private fun memory(
+        all: Map<String, Any?>, lastWifi: String, server: TriggerMigration.Server?, values: MutableMap<String, String>,
+        repairs: MutableList<MigrationRepair>,
+    ) {
+        val routines = RoutineJson.read(all[RoutineStore.KEY] as? String)
+        // the claims of before this conversion: what it claims itself did run its own action until now
+        val stored = all[RoutineStore.CLAIMS_KEY] as? String
+        val claims = if (stored == null && RoutineMigration.namesAll(routines)) null else RoutineClaims.read(stored)
+        val named = (routines as? RoutineList.Ok)?.entries.orEmpty().flatMap { it.sources }
+        val old = WifiMemories.fromOld(lastWifi, { ssid ->
+            if (claims == null) RoutineSource(TriggerKind.WIFI.name, ssid) in named
+            else RoutineClaims.state(routines, claims, TriggerKind.WIFI, ssid) != ClaimState.FREE
+        }, server)
+        val existing = all[WifiMemories.KEY] != null
+        if (old is OldWifi.Keep && !existing) {
+            values.putAll(WifiMemories.write(old.remembered).first)
+        } else if (old != OldWifi.Nothing) {
+            // never dropped without a copy
+            var n = 1
+            var key: String
+            do {
+                key = RoutineStore.backupKey(LAST_WIFI + "_before_routines" + if (n == 1) "" else "_$n")
+                n++
+            } while (all[key] != null && all[key] != lastWifi)
+            values[key] = lastWifi
+            if (old == OldWifi.Unreadable) {
+                repairs += MigrationRepair(TriggerKind.WIFI, -1, RepairProblem.ENTRY_UNREADABLE)
+            }
+        }
     }
 
-    private fun registerPlaces(register: () -> Boolean) {
+    private fun registrationDue(): Boolean {
         if (prefs.all()[MARKER] != true) {
             nothingLeft = true
-        } else if (register()) {
-            nothingLeft = commit(emptyMap(), emptySet(), setOf(MARKER))
+            return false
+        }
+        val time = clock()
+        if (time < retryAt) return false
+        retryAt = time + RETRY_MS
+        return true
+    }
+
+    private fun handOff(register: (done: (Boolean) -> Unit) -> Unit) {
+        try {
+            register { done ->
+                if (done) RoutineStore.locked { nothingLeft = commit(emptyMap(), emptySet(), setOf(MARKER)) }
+            }
+        } catch (e: Exception) {
+            log(e.javaClass.simpleName)
         }
     }
 
@@ -148,6 +230,8 @@ internal class RoutineUpgrade(
         /** Set with the converted routines until their places are registered. */
         const val MARKER = "routine_register_places"
 
+        private const val LAST_WIFI = "lastWifiConnection"
+        private const val RETRY_MS = 15 * 60_000L
         private const val SERVERS = "remote_servers"
         private const val ACTIVE = "active_server"
         private val BACKUP = Regex("_before_routines(_\\d+)?_unparsed_backup$")
@@ -156,10 +240,13 @@ internal class RoutineUpgrade(
         private var instance: RoutineUpgrade? = null
 
         /**
-         * On the default preferences. It builds no SharedPrefUtil and no store, which may come to call this. Places are
-         * not registered yet, so the marker stays until [register] does it.
+         * On the default preferences. Converting builds no SharedPrefUtil and no store, which may come to call this; the
+         * registration that follows does.
          */
-        fun ensure(context: Context, register: () -> Boolean = { false }): UpgradeResult =
+        fun ensure(
+            context: Context,
+            register: (done: (Boolean) -> Unit) -> Unit = { RoutineRegistrations.register(context, it) },
+        ): UpgradeResult =
             (instance ?: synchronized(this) { instance ?: create(context.applicationContext).also { instance = it } })
                 .ensure(register)
 

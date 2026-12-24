@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.triggers.routine
 
 import nl.hnogames.domoticz.speech.SpeechMatcher
+import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerMigration
 import org.junit.Assert.assertEquals
@@ -65,7 +66,7 @@ class RoutineUpgradeTest {
         SpeechMatcher("", "", Locale.ROOT)::normalize
     }
 
-    private fun run(register: Boolean = false) = upgrade().ensure { register }
+    private fun run(register: Boolean = false) = upgrade().ensure { it(register) }
 
     private fun entry(extra: String = "", id: String = "tag", password: String = "", enabled: Boolean = true) =
         """{"enabled":$enabled,"id":"$id","name":"N","switchIdx":4,"switchName":"Door","switchPassword":"$password"$extra}"""
@@ -89,23 +90,98 @@ class RoutineUpgradeTest {
 
     @Test fun everyKindMigrates() {
         everyList()
-        prefs.map["lastWifiConnection"] = "{}"
+        prefs.map["lastWifiConnection"] = lastWifi
         assertTrue(run() is UpgradeResult.Migrated)
         assertFalse(hasList())
         assertEquals(TriggerKind.values().toSet(), routines().flatMap { r -> r.triggers.map { it.kind } }.toSet())
         assertEquals(true, prefs.map[TriggerMigration.FLAG])
         assertEquals(true, prefs.map[RoutineUpgrade.MARKER])
-        assertEquals("{}", prefs.map["lastWifiConnection"])
+        assertFalse("lastWifiConnection" in prefs.map)
+        assertEquals("net", memory()!!.memory.ssid)
         assertEquals(1, prefs.commits.get())
+    }
+
+    private val lastWifi =
+        """{"enabled":true,"ssid":"net","name":"N","switchIdx":4,"switchPassword":"1234","serverId":"s1","serverName":"Home"}"""
+
+    private fun memory() = WifiMemories.read(
+        prefs.map[WifiMemories.KEY] as String?, prefs.map[WifiMemories.CODES_KEY] as String?,
+    )
+
+    @Test fun theRememberedNetworkAloneIsWorkToDo() {
+        prefs.map["lastWifiConnection"] = lastWifi
+        prefs.map["remote_servers"] = servers
+        assertEquals(UpgradeResult.Migrated(0), run())
+        assertFalse("lastWifiConnection" in prefs.map)
+        assertFalse(RoutineUpgrade.MARKER in prefs.map)
+        val remembered = memory()!!
+        assertEquals(4, remembered.memory.leaving.single().idx)
+        assertEquals("1234", remembered.codes.getValue("0").code)
+    }
+
+    @Test fun ofAClaimedNetworkOnlyTheNameIsKept() {
+        prefs.map["lastWifiConnection"] = lastWifi
+        prefs.map["remote_servers"] = servers
+        stored(
+            RoutineFixtures.routine("r1")
+                .copy(triggers = listOf(RoutineTrigger(TriggerKind.WIFI, "net", TriggerEvent.CONNECT))),
+        )
+        run()
+        assertEquals(Remembered(WifiMemory("net", true, "", emptyList())), memory())
+    }
+
+    @Test fun anUnreadableRememberedNetworkIsBackedUp() {
+        prefs.map["lastWifiConnection"] = "[7"
+        assertEquals(UpgradeResult.Migrated(1), run())
+        assertFalse("lastWifiConnection" in prefs.map)
+        assertNull(memory())
+        assertEquals("[7", prefs.map["lastWifiConnection_before_routines_unparsed_backup"])
+    }
+
+    @Test fun aCodeThatFollowsNoServerWaitsForOne() {
+        val raw = """{"enabled":true,"ssid":"net","switchIdx":4,"switchPassword":"1234"}"""
+        prefs.map["lastWifiConnection"] = raw
+        assertEquals(UpgradeResult.Waiting(UpgradeWait.NO_SERVER), run())
+        assertEquals(raw, prefs.map["lastWifiConnection"])
+    }
+
+    @Test fun aFailedRegistrationIsNotRetriedAtOnce() {
+        everyList()
+        var time = 0L
+        val upgrade = RoutineUpgrade(prefs, { oldRuns }, RoutineRunLog(runs), clock = { time }) {
+            SpeechMatcher("", "", Locale.ROOT)::normalize
+        }
+        var asked = 0
+        repeat(3) { upgrade.ensure { done -> asked++; done(false) } }
+        assertEquals(1, asked)
+        time += 15 * 60_000L
+        upgrade.ensure { done -> asked++; done(true) }
+        assertEquals(2, asked)
+        assertFalse(RoutineUpgrade.MARKER in prefs.map)
+    }
+
+    @Test fun registersOutsideTheLock_andKeepsTheMarkerUntilItSucceeded() {
+        everyList()
+        var free = false
+        var done: (Boolean) -> Unit = {}
+        upgrade().ensure { answer ->
+            done = answer
+            val other = thread { RoutineStore.locked { free = true } }
+            other.join(5_000)
+        }
+        assertTrue(free)
+        assertEquals(true, prefs.map[RoutineUpgrade.MARKER])
+        done(true)
+        assertFalse(RoutineUpgrade.MARKER in prefs.map)
     }
 
     @Test fun secondRunChangesNothing() {
         everyList()
         val upgrade = upgrade()
-        upgrade.ensure { true }
+        upgrade.ensure { it(true) }
         val after = HashMap(prefs.map)
         val commits = prefs.commits.get()
-        assertEquals(UpgradeResult.Nothing, upgrade.ensure { true })
+        assertEquals(UpgradeResult.Nothing, upgrade.ensure { it(true) })
         assertEquals(UpgradeResult.Nothing, run(register = true))
         assertEquals(after, prefs.map)
         assertEquals(commits, prefs.commits.get())
@@ -135,7 +211,7 @@ class RoutineUpgradeTest {
         assertEquals(UpgradeResult.Failed, upgrade.ensure { error("nothing is stored yet") })
         prefs.fail = false
         var registered = 0
-        assertEquals(UpgradeResult.Nothing, upgrade.ensure { registered++; true })
+        assertEquals(UpgradeResult.Nothing, upgrade.ensure { registered++; it(true) })
         assertEquals(1, registered)
         assertFalse(RoutineUpgrade.MARKER in prefs.disk!!)
         assertTrue(RoutineStore.KEY in prefs.disk!!)
@@ -146,7 +222,7 @@ class RoutineUpgradeTest {
         nfc(entry(password = "1234"))
         val logged = ArrayList<String>()
         val upgrade = RoutineUpgrade(prefs, { error("tag 1234") }, RoutineRunLog(runs), logged::add) { { it.orEmpty() } }
-        assertEquals(UpgradeResult.Failed, upgrade.ensure { true })
+        assertEquals(UpgradeResult.Failed, upgrade.ensure { it(true) })
         assertEquals(listOf("IllegalStateException"), logged)
     }
 
@@ -199,7 +275,7 @@ class RoutineUpgradeTest {
         run(register = false)
         val routines = prefs.map[RoutineStore.KEY]
         var registered = 0
-        assertEquals(UpgradeResult.Nothing, upgrade().ensure { registered++; true })
+        assertEquals(UpgradeResult.Nothing, upgrade().ensure { registered++; it(true) })
         assertEquals(1, registered)
         assertEquals(routines, prefs.map[RoutineStore.KEY])
         assertFalse(RoutineUpgrade.MARKER in prefs.map)
@@ -209,7 +285,7 @@ class RoutineUpgradeTest {
         everyList()
         val upgrade = upgrade()
         var inner: UpgradeResult? = null
-        upgrade.ensure { inner = upgrade.ensure { error("twice") }; true }
+        upgrade.ensure { inner = upgrade.ensure { error("twice") }; it(true) }
         assertEquals(UpgradeResult.Nothing, inner)
     }
 
@@ -222,9 +298,9 @@ class RoutineUpgradeTest {
             inCommit.countDown()
             release.await(10, TimeUnit.SECONDS)
         }
-        val first = thread { upgrade.ensure { false } }
+        val first = thread { upgrade.ensure { it(false) } }
         assertTrue(inCommit.await(10, TimeUnit.SECONDS))
-        val second = thread { upgrade.ensure { false } }
+        val second = thread { upgrade.ensure { it(false) } }
         second.join(500)
         // it waits for the lock, and does not go past a conversion that is not stored yet
         assertTrue(second.isAlive)

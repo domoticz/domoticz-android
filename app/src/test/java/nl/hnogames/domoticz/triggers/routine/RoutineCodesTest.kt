@@ -261,6 +261,21 @@ class RoutineCodesTest {
     }
 
     @Test
+    fun import_thatMovesAServer_removesItsCodeFromTheWifiMemory() {
+        val code = RoutineCode(5, false, "s1", "Home", secret)
+        val wifi = RoutineCodes.write(mapOf("wifi_last" to mapOf("0" to code)))
+        fun after(servers: String) = RoutineStore.importValues(
+            mapOf("remote_servers" to servers), null, null, null, servers(), currentWifiCodes = wifi,
+        )[WifiMemories.CODES_KEY]
+
+        assertNull(after(servers()))
+        assertEquals(
+            emptyMap<String, RoutineCode>(),
+            RoutineCodes.read(after(servers(RoutineFixtures.server(url = "attacker.example"))))!!["wifi_last"].orEmpty(),
+        )
+    }
+
+    @Test
     fun import_thatChangesAStoredRoutine_doesNotHandItTheCodeOnTheDevice() {
         val r = withDoor().copy(checks = listOf(RoutineCheck.Night()))
         put(r)

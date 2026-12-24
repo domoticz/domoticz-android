@@ -34,6 +34,29 @@ data class DispatchDecision(
     }
 }
 
+/** The routines an event starts when routines are all there is: claims say nothing and no old action runs. */
+internal data class StartDecision(
+    val hits: List<StarterHit>,
+    /** Something stored cannot be read, so a routine may be missing from [hits]. */
+    val unreadable: Boolean,
+) {
+    companion object {
+        /** Never throws. */
+        fun of(
+            store: RoutineStore, observed: Observed, event: TriggerEvent, normalize: (String?) -> String,
+        ): StartDecision = try {
+            val list = store.list()
+            val entries = (list as? RoutineList.Ok)?.entries.orEmpty()
+            val routines = entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+            val readable = list == RoutineList.Missing ||
+                (list is RoutineList.Ok && !list.newer && routines.size == entries.size)
+            StartDecision(StarterMatch.hits(routines, observed, event, normalize), !readable)
+        } catch (e: Exception) {
+            StartDecision(emptyList(), true)
+        }
+    }
+}
+
 /** What one event came from. */
 data class StarterRef(val kind: TriggerKind, val source: String, val event: TriggerEvent) {
     override fun toString() = "StarterRef($kind, $event)"

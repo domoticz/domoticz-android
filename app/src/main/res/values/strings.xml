@@ -1858,6 +1858,7 @@
     <string name="routine_closed_gone">This routine no longer exists.</string>
     <string name="routine_needs_confirmation">This may be a lock or protected device. It was only allowed for the command and starters it had.</string>
     <string name="routine_phrase_taken">Another routine that is on already uses this voice phrase.</string>
+    <string name="routine_too_old">Not run: the trigger was handled too late.</string>
     <string name="routine_source_used">Another routine took one of these triggers.</string>
     <string name="routine_close">Close</string>
     <string name="routine_test_now">Test now</string>

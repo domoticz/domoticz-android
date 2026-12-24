@@ -11,6 +11,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.speech.SpeechMatcher
+import nl.hnogames.domoticz.utils.UsefulBits
 
 /**
  * What the firing points ask before they run a source's own action: it decides ([DispatchDecision]) and queues the
@@ -66,8 +68,36 @@ object RoutineDispatcher {
         } catch (e: Exception) {
             DispatchDecision.UNREADABLE
         }
+        val starts = decision.routineIds.map { it to sourceId.orEmpty() }
+        return queue(app, kind, event, time, spoken, announced, starts, decision.ownMayFire, decision.unknown)
+    }
+
+    /**
+     * For routines that own their starters: matches [observed] itself and reads no claims, so there never is an own
+     * action to run. Nothing calls it yet. Never throws.
+     */
+    internal fun start(
+        context: Context, observed: Observed, event: TriggerEvent, time: Long = System.currentTimeMillis(),
+        spoken: SpeechAction = SpeechAction.TOGGLE, announced: Boolean = false,
+    ): Dispatched {
+        val app = context.applicationContext
+        val decision = try {
+            val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
+            StartDecision.of(RoutineStore.of(app), observed, event, normalize)
+        } catch (e: Exception) {
+            StartDecision(emptyList(), true)
+        }
+        val starts = decision.hits.map { it.routineId to it.source }
+        return queue(app, observed.triggerKind, event, time, spoken, announced, starts, false, decision.unreadable)
+    }
+
+    /** [starts]: each routine with the source of the starter that matched. */
+    private fun queue(
+        app: Context, kind: TriggerKind, event: TriggerEvent, time: Long, spoken: SpeechAction, announced: Boolean,
+        starts: List<Pair<String, String>>, ownMayFire: Boolean, unknown: Boolean,
+    ): Dispatched {
         try {
-            if (decision.unknown) RoutineRunLog.of(app).takeUnknownNotice(time) { RoutineNotifications.unknown(app) }
+            if (unknown) RoutineRunLog.of(app).takeUnknownNotice(time) { RoutineNotifications.unknown(app) }
         } catch (e: Exception) {
             Log.w(TAG, "Could not tell the user: ${e.javaClass.simpleName}")
         }
@@ -75,10 +105,12 @@ object RoutineDispatcher {
             Log.w(TAG, "Could not queue a routine for $kind: ${e.javaClass.simpleName}")
             notStarted(app, id)
         }
-        val pending = queueAll(decision.routineIds, { id ->
+        val sources = starts.toMap()
+        val ids = starts.map { it.first }
+        val pending = queueAll(ids, { id ->
             val result = enqueue(app, RunRequest(
                 id, kind, event, time, "", spoken = spoken, announced = announced,
-                starters = listOf(StarterRef(kind, sourceId.orEmpty(), event)),
+                starters = listOf(StarterRef(kind, sources.getValue(id), event)),
             ))
             result.addListener({
                 try {
@@ -89,7 +121,7 @@ object RoutineDispatcher {
             }, ContextCompat.getMainExecutor(app))
             result
         }, failed)
-        return Dispatched(app, decision.ownMayFire, decision.routineIds, decision.unknown, pending)
+        return Dispatched(app, ownMayFire, ids, unknown, pending)
     }
 
     private fun notStarted(app: Context, routineId: String) {
