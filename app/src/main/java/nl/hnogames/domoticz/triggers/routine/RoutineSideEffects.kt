@@ -6,18 +6,15 @@ import android.util.Log
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.containers.LocationInfo
 import nl.hnogames.domoticz.ui.triggers.GeofenceResync
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.GeofenceStateForget
 import nl.hnogames.domoticz.utils.GeofenceStateStore
 
 /**
- * What a change of the stored routines sets in motion when they own their starters ([on]); else it only makes the
- * change, as the trigger lists then have the registrations. [beacons] and [places] are null when they cannot be read.
+ * What a change of the stored routines sets in motion. [beacons] and [places] are null when they cannot be read.
  * Beacon scanning is only touched when what has to be monitored differs: a region registered again counts as outside,
  * so the next detection would start its routines once more.
  */
 class RoutineSideEffects(
-    private val on: Boolean,
     private val beacons: () -> List<BeaconRegistration>?,
     private val updateBeacons: () -> Unit,
     private val places: () -> List<LocationInfo>?,
@@ -27,7 +24,6 @@ class RoutineSideEffects(
     private val failed: (Exception) -> Unit = {},
 ) {
     fun <T> around(change: () -> T): T {
-        if (!on) return change()
         var before: List<LocationInfo>? = null
         var monitored: Set<BeaconRegistration>? = null
         quietly { monitored = beacons()?.toSet() }
@@ -74,7 +70,6 @@ class RoutineSideEffects(
         fun of(context: Context): RoutineSideEffects {
             val app = context.applicationContext
             return RoutineSideEffects(
-                RoutineStarters.OWN_STARTERS,
                 beacons = { RoutineStarts.beacons(app) },
                 updateBeacons = {
                     try {

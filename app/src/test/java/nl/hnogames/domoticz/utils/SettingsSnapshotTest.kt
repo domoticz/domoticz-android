@@ -22,28 +22,26 @@ class SettingsSnapshotTest {
 
     @Test
     fun trackedChange_differs() {
-        val a = SettingsSnapshot.from(base, false)
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("com.ftinc.scoop.preference.FLAVOR_KEY" to 2), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("com.ftinc.scoop.preference.DAY_NIGHT_KEY" to 2), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("remote_servers" to "[]"), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("active_server" to "b"), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableQRCode" to true), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("qr_codes" to "x"), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableSpeech" to true), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("speech_commands" to "x"), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("talkBack" to true), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("displayLanguage" to "de"), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("startup_nav" to "Switches"), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableMultiServers" to true), false)))
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("show_nav_items" to setOf("Dashboard")), false)))
+        val a = SettingsSnapshot.from(base)
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("com.ftinc.scoop.preference.FLAVOR_KEY" to 2))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("com.ftinc.scoop.preference.DAY_NIGHT_KEY" to 2))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("remote_servers" to "[]"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("active_server" to "b"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableQRCode" to true))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableSpeech" to true))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("routines" to "[]"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("talkBack" to true))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("displayLanguage" to "de"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("startup_nav" to "Switches"))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("enableMultiServers" to true))))
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("show_nav_items" to setOf("Dashboard")))))
     }
 
     @Test
-    fun withRoutinesOfTheirOwn_theRoutinesCountAndTheListsDoNot() {
-        val a = SettingsSnapshot.from(base, true)
-        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("routines" to "[]"), true)))
-        assertFalse(a.differsFrom(SettingsSnapshot.from(base + ("qr_codes" to "x"), true)))
-        assertFalse(a.differsFrom(SettingsSnapshot.from(base + ("speech_commands" to "x"), true)))
+    fun theOldListsDoNotCount() {
+        val a = SettingsSnapshot.from(base)
+        assertFalse(a.differsFrom(SettingsSnapshot.from(base + ("qr_codes" to "x"))))
+        assertFalse(a.differsFrom(SettingsSnapshot.from(base + ("speech_commands" to "x"))))
     }
 
     @Test

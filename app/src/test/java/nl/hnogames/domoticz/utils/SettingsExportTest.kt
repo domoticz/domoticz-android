@@ -91,16 +91,12 @@ class SettingsExportTest {
 
     @Test
     fun noRepairsNoWifiMemory() {
-        for (ownStarters in listOf(false, true)) {
-            for (key in listOf(
-                "routine_repairs", "routine_wifi_last", "routine_wifi_last_codes", "routine_register_places",
-                "nfc_tags_unparsed_backup", "WIDGET1", "receivedNotifications",
-            )) assertFalse(key, RoutineImport.exports(key, ownStarters))
-            for (key in listOf("routines", "routine_codes", "nfc_tags", "triggers_server_scoped_migrated")) {
-                assertTrue(key, RoutineImport.exports(key, ownStarters))
-            }
+        for (key in listOf(
+            "routine_repairs", "routine_wifi_last", "routine_wifi_last_codes", "routine_register_places",
+            "nfc_tags_unparsed_backup", "WIDGET1", "receivedNotifications", "lastWifiConnection",
+        )) assertFalse(key, RoutineImport.exports(key))
+        for (key in listOf("routines", "routine_codes", "nfc_tags", "triggers_server_scoped_migrated")) {
+            assertTrue(key, RoutineImport.exports(key))
         }
-        assertTrue(RoutineImport.exports("lastWifiConnection", false))
-        assertFalse(RoutineImport.exports("lastWifiConnection", true))
     }
 }

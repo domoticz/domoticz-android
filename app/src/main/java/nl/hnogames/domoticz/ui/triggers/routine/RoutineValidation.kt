@@ -37,9 +37,6 @@ data class RoutineIssue(val problem: Problem, val key: Int? = null) {
         /** The target is a lock, protected or a guarded scene: nothing would ever be sent to it. */
         REFUSED_TARGET,
 
-        /** The target may be a lock or protected, and was not confirmed for what now reaches it. */
-        NEEDS_CONFIRMATION,
-
         /** A lock or alarm panel that only a voice phrase starts: it would never run. */
         VOICE_ONLY_LOCK,
     }
@@ -57,13 +54,12 @@ object RoutineValidation {
 
     /**
      * [setpointRange] and [offered] are what the device of a row takes, null when that is not known. [refused] is true
-     * for a row whose target is known to be refused, [unconfirmed] for one that the user has to confirm first.
-     * [colourMode] is what a colour light takes, null when not known.
+     * for a row whose target is known to be refused. [colourMode] is what a colour light takes, null when not known.
      */
     fun check(
         d: RoutineDraft, setpointRange: (ActionRow) -> ClosedRange<Double>? = { null },
         offered: (ActionRow) -> List<RoutineCommand>? = { null }, refused: (ActionRow) -> Boolean = { false },
-        colourMode: (ActionRow) -> ColorLightMode? = { null }, unconfirmed: (ActionRow) -> Boolean = { false },
+        colourMode: (ActionRow) -> ColorLightMode? = { null },
         voiceOnly: (ActionRow) -> Boolean = { false },
     ): List<RoutineIssue> {
         val issues = ArrayList<RoutineIssue>()
@@ -126,7 +122,6 @@ object RoutineValidation {
                 offered(row)?.contains(a.command) == false
             ) add(RoutineIssue.Problem.COMMAND_NOT_OFFERED, row.key)
             if (refused(row)) add(RoutineIssue.Problem.REFUSED_TARGET, row.key)
-            if (unconfirmed(row)) add(RoutineIssue.Problem.NEEDS_CONFIRMATION, row.key)
             if (voiceOnly(row)) add(RoutineIssue.Problem.VOICE_ONLY_LOCK, row.key)
         }
         return issues

@@ -5,7 +5,6 @@ import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -114,7 +113,7 @@ class TriggerRepository(
                 // the same locale the matcher and the capture sheet use, so the hub and the runtime agree on what a phrase is
                 SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize,
                 { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) },
-                RoutineStarters.OWN_STARTERS,
+                true,
             )
         }
     }

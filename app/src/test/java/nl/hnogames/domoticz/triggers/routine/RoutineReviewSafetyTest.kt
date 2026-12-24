@@ -203,7 +203,7 @@ class RoutineReviewSafetyTest {
     }
 
     private fun plan(file: Map<String, Any?>, device: Map<String, Any?> = emptyMap()) =
-        RoutineImport.plan(file, device, true) { normalize }
+        RoutineImport.plan(file, device) { normalize }
 
     private fun refusal(file: Map<String, Any?>, device: Map<String, Any?> = emptyMap()) =
         (plan(file, device) as? ImportPlan.Refused)?.reason

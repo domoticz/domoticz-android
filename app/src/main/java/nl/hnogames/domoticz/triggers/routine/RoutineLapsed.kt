@@ -2,7 +2,6 @@ package nl.hnogames.domoticz.triggers.routine
 
 import android.content.Context
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.widgets.WidgetEntitlement
 import nl.hnogames.domoticz.widgets.WidgetPremium
 
@@ -22,7 +21,6 @@ object RoutineLapsed {
     /** When the app starts, after the store is set up. */
     @JvmStatic
     fun atStart(context: Context) {
-        if (!RoutineStarters.OWN_STARTERS) return
         val app = context.applicationContext
         val store = RoutineStore.of(app)
         val log = RoutineRunLog.of(app)

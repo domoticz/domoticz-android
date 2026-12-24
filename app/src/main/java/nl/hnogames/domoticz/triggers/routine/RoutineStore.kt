@@ -7,7 +7,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerKind
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import java.util.Locale
 import java.util.UUID
 
@@ -1114,14 +1113,14 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
          */
         @JvmStatic
         fun of(context: Context): RoutineStore {
-            if (RoutineStarters.OWN_STARTERS) RoutineUpgrade.ensure(context.applicationContext)
+            RoutineUpgrade.ensure(context.applicationContext)
             return unconverted(context)
         }
 
         /** [of] without converting, for what the conversion itself calls. */
         internal fun unconverted(context: Context): RoutineStore {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
-            return RoutineStore(SharedRoutinePrefs(prefs), claimFree = RoutineStarters.OWN_STARTERS)
+            return RoutineStore(SharedRoutinePrefs(prefs), claimFree = true)
         }
     }
 }

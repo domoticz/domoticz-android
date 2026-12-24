@@ -24,7 +24,6 @@ import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.triggers.routine.UpgradeDiscard
 import nl.hnogames.domoticz.triggers.routine.text
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetEntitlement
@@ -115,7 +114,7 @@ class TriggersActivity : AppCompatAssistActivity() {
                 showHub()
             },
             reject = {
-                val fromNotice = RoutineStarters.OWN_STARTERS && intent.getBooleanExtra(EXTRA_FROM_NOTICE, false)
+                val fromNotice = intent.getBooleanExtra(EXTRA_FROM_NOTICE, false)
                 if (TriggerHubEntry.statusInstead(fromNotice, wasStatus) { upgradeNotice() != null }) {
                     // [checking] stays set, so a recreated screen asks about premium again
                     loading.visibility = View.GONE
@@ -137,8 +136,7 @@ class TriggersActivity : AppCompatAssistActivity() {
 
     /** Tries the conversion; null when the lists are converted, or are not to be. */
     private fun upgradeNotice(): RoutineNotice? =
-        if (!RoutineStarters.OWN_STARTERS) null
-        else RoutineNotice.of(emptyList(), emptyList(), RoutineUpgrade.ensure(applicationContext)).firstOrNull()
+        RoutineNotice.of(emptyList(), emptyList(), RoutineUpgrade.ensure(applicationContext)).firstOrNull()
 
     private fun showStatus() {
         val notice = upgradeNotice()

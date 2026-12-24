@@ -18,8 +18,8 @@ class RoutineSideEffectsTest {
     private fun place(id: Int, radius: Int = 200) =
         LocationInfo(id, "", LatLng(52.0, 5.0), radius).apply { enabled = true }
 
-    private fun effects(on: Boolean = true, update: () -> Unit = { log += "beacons" }) = RoutineSideEffects(
-        on, { beacons }, update, { places }, { log += "register" }, { forgotten += it },
+    private fun effects(update: () -> Unit = { log += "beacons" }) = RoutineSideEffects(
+        { beacons }, update, { places }, { log += "register" }, { forgotten += it },
     )
 
     @Test fun aRenameDoesNotStopOrStartTheBeacons() {
@@ -52,15 +52,6 @@ class RoutineSideEffectsTest {
     @Test fun aFailingEffectDoesNotStopTheSave() {
         effects(update = { error("no beacons") }).around { log += "save"; beacons = emptyList() }
         assertEquals(listOf("save"), log)
-    }
-
-    @Test fun withTheTriggerListsOnlyTheChangeIsMade() {
-        effects(on = false).around {
-            log += "save"
-            places = emptyList()
-        }
-        assertEquals(listOf("save"), log)
-        assertEquals(emptyList<Set<Int>>(), forgotten)
     }
 
     @Test fun deletedResizedAndNewPlacesAreForgottenAndRegistered() {

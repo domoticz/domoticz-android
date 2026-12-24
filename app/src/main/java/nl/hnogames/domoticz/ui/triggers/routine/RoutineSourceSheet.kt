@@ -12,8 +12,8 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.triggers.TriggerTexts
 
 /**
- * The stored triggers that can be added to the routine; the others say why not. Shown by the editor in its child
- * fragment manager, whose view model it uses.
+ * The starters of other routines that can be added to the routine; a voice phrase that is taken says so. Shown by the
+ * editor in its child fragment manager, whose view model it uses.
  */
 class RoutineSourceSheet : BottomSheetDialogFragment() {
 
@@ -44,11 +44,7 @@ class RoutineSourceSheet : BottomSheetDialogFragment() {
                     ?.let { getString(R.string.routine_also_used_by, it.joinToString(", ")) },
             ).joinToString("\n")
             val note = row.findViewById<TextView>(R.id.row_note)
-            val why = when {
-                choice.checking -> getString(R.string.routine_reading_device)
-                choice.phraseUsedBy != null -> getString(R.string.routine_phrase_used_by, choice.phraseUsedBy)
-                else -> choice.refusal?.let { RoutineEditorStrings.source(view.context, it) }
-            }
+            val why = choice.phraseUsedBy?.let { getString(R.string.routine_phrase_used_by, it) }
             note.text = why
             note.visibility = if (why == null) View.GONE else View.VISIBLE
             row.findViewById<View>(R.id.row_error).visibility = View.GONE

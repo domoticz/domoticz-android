@@ -58,10 +58,7 @@ class RoutineVoiceTest {
         val starterOff = spoken("b", true, "fan", "lamp", starterOn = false)
         val other = spoken("c", false, "door", "gate")
         val all = listOf(off, starterOff, other)
-        assertEquals(listOf(off, starterOff), RoutineVoice.off(all, "lamp", true, normalize))
-        // with the trigger lists only the stored phrase of a routine that is off counts
-        assertEquals(emptyList<Any>(), RoutineVoice.off(all, "lamp", false, normalize))
-        assertEquals(listOf(off), RoutineVoice.off(all, "lights", false, normalize))
+        assertEquals(listOf(off, starterOff), RoutineVoice.off(all, "lamp", normalize))
     }
 
     @Test fun switchedOffRoutineDoesNotHideAnother() {

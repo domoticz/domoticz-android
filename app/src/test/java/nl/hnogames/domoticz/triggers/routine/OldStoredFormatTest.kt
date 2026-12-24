@@ -54,7 +54,7 @@ class OldStoredFormatTest {
     @Test
     fun anOlderExportIsImportedAsRoutines() {
         val file: Map<String, Any?> = lists + mapOf("remote_servers" to servers(), "enableNFC" to true)
-        val plan = RoutineImport.plan(file, emptyMap(), true) { { it.orEmpty() } } as ImportPlan.Write
+        val plan = RoutineImport.plan(file, emptyMap()) { { it.orEmpty() } } as ImportPlan.Write
         check(plan.values[RoutineStore.KEY] as String)
         // the lists themselves are not brought back
         lists.keys.forEach { assertNull(it, plan.values[it]) }

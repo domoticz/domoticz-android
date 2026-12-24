@@ -499,7 +499,7 @@ class RoutineImportSafetyTest {
 
     private fun planned(file: Routine, device: String?) = RoutineImport.plan(
         mapOf("routines" to list(file), "remote_servers" to servers()),
-        mapOfNotNull(device?.let { "routines" to it }, "remote_servers" to servers()), true,
+        mapOfNotNull(device?.let { "routines" to it }, "remote_servers" to servers()),
     ) { { it.orEmpty() } } as ImportPlan.Write
 
     private fun mapOfNotNull(vararg pairs: Pair<String, String>?) = pairs.filterNotNull().toMap()

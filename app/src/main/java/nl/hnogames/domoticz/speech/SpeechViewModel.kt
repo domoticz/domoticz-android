@@ -43,7 +43,6 @@ import nl.hnogames.domoticz.triggers.routine.LonePhrase
 import nl.hnogames.domoticz.triggers.routine.RoutinePhrases
 import nl.hnogames.domoticz.triggers.routine.RoutineSave
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import java.util.UUID
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.QueuedRun
@@ -191,24 +190,22 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     }
 
     private fun store(g: Int, offer: VoiceSaveOffer, entry: SpeechInfo, ctx: Context) {
-        if (RoutineStarters.OWN_STARTERS) {
-            val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
-            val routine = RoutinePhrases.routine(entry, normalize(entry.id), UUID.randomUUID().toString())
-            // the store checks under its own lock that no routine took the phrase meanwhile
-            val result = RoutineSideEffects.of(app).around {
-                runCatching {
-                    RoutineStore.of(app).saveEdited(routine, null, schema2 = true, shareStarters = true, normalize = normalize)
-                }.getOrNull()
+        val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
+        val routine = RoutinePhrases.routine(entry, normalize(entry.id), UUID.randomUUID().toString())
+        // the store checks under its own lock that no routine took the phrase meanwhile
+        val result = RoutineSideEffects.of(app).around {
+            runCatching {
+                RoutineStore.of(app).saveEdited(routine, null, schema2 = true, shareStarters = true, normalize = normalize)
+            }.getOrNull()
+        }
+        if (result !is RoutineSave.Saved) {
+            val note = when (result) {
+                RoutineSave.SourceUsed -> ctx.getString(R.string.speech_save_as_exists, entry.id)
+                RoutineSave.OldTrigger -> ctx.getString(R.string.routine_old_trigger)
+                else -> ctx.getString(R.string.speech_save_as_failed)
             }
-            if (result !is RoutineSave.Saved) {
-                val note = when (result) {
-                    RoutineSave.SourceUsed -> ctx.getString(R.string.speech_save_as_exists, entry.id)
-                    RoutineSave.OldTrigger -> ctx.getString(R.string.routine_old_trigger)
-                    else -> ctx.getString(R.string.speech_save_as_failed)
-                }
-                saveDone(g, offer, note, saved = false)
-                return
-            }
+            saveDone(g, offer, note, saved = false)
+            return
         }
         var note = ctx.getString(R.string.speech_save_as_done, entry.id, offer.word)
         var toast = note
@@ -244,8 +241,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val store = RoutineStore.of(app)
         if (store.cannotTell()) return@runCatching null
         val used = store.usedSources(TriggerKind.SPEECH)
-        // with phrases of their own, routines also answer to names no source holds
-        if (RoutineStarters.OWN_STARTERS) used + RoutinePhrases.all(routines()) else used
+        // routines also answer to names no source holds
+        used + RoutinePhrases.all(routines())
     }.getOrNull()
 
     private fun routines(): List<Routine> = runCatching {
@@ -650,11 +647,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val stored = (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>().map { it.routine }
         if (ids.isEmpty()) {
-            val own = RoutineStarters.OWN_STARTERS
-            val off = RoutineVoice.off(stored, source, own, SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize)
+            val off = RoutineVoice.off(stored, source, SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize)
             val message = when {
                 unknown -> ctx.getString(RoutineVoice.Status.UNKNOWN.text)
-                off.isEmpty() -> ctx.getString((if (own) RoutineVoice.Status.NONE else RoutineVoice.Status.HELD).text)
+                off.isEmpty() -> ctx.getString(RoutineVoice.Status.NONE.text)
                 else -> off.joinToString("\n") { ctx.getString(RoutineVoice.Status.OFF.text, it.name) }
             }
             post(SpeechEvent.Routine(message, RoutineTone.PROBLEM))

@@ -21,16 +21,6 @@ object RoutineEditorStrings {
     fun source(c: Context, r: RoutineSourceRules.Refusal): String = c.getString(
         when (r) {
             RoutineSourceRules.Refusal.NO_ID -> R.string.routine_source_no_id
-            RoutineSourceRules.Refusal.PASSWORD -> R.string.routine_no_password
-            RoutineSourceRules.Refusal.LOCK -> R.string.routine_no_lock
-            RoutineSourceRules.Refusal.PROTECTED -> R.string.routine_no_protected
-            RoutineSourceRules.Refusal.MEMBER_GUARDED -> R.string.routine_no_member
-            RoutineSourceRules.Refusal.MEMBERS_UNREADABLE -> R.string.routine_no_members_read
-            RoutineSourceRules.Refusal.SHARED -> R.string.routine_no_shared
-            RoutineSourceRules.Refusal.FOLLOWS_ACTIVE -> R.string.routine_no_follows_active
-            RoutineSourceRules.Refusal.USED -> R.string.routine_no_used
-            RoutineSourceRules.Refusal.CLAIMS_UNREADABLE -> R.string.routine_maybe_used
-            RoutineSourceRules.Refusal.CANNOT_CHECK -> R.string.routine_source_cannot_check
         }
     )
 
@@ -66,7 +56,6 @@ object RoutineEditorStrings {
         RoutineIssue.Problem.COMMAND_NOT_OFFERED -> c.getString(R.string.routine_issue_command)
         // the editor says which refusal
         RoutineIssue.Problem.REFUSED_TARGET -> c.getString(R.string.routine_refused_other)
-        RoutineIssue.Problem.NEEDS_CONFIRMATION -> c.getString(R.string.routine_needs_confirmation)
         RoutineIssue.Problem.VOICE_ONLY_LOCK -> c.getString(R.string.routine_issue_voice_only_lock)
     }
 

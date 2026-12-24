@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.WidgetUtils;
@@ -18,7 +17,7 @@ public class UpdateReceiver extends BroadcastReceiver {
             // Refresh your widgets here
             WidgetUtils.RefreshWidgets(context.getApplicationContext());
             // the places of routines are registered again, as at boot
-            if (RoutineStarters.OWN_STARTERS && new SharedPrefUtil(context).isGeofenceEnabled()) {
+            if (new SharedPrefUtil(context).isGeofenceEnabled()) {
                 GeoUtils.geofencesAlreadyRegistered = false;
                 new GeoUtils(context.getApplicationContext(), null).AddGeofences();
             }

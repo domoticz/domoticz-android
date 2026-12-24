@@ -109,8 +109,8 @@ class SettingsImportTest {
         "routine_register_places" to true, "remote_servers" to servers(), "darkTheme" to true,
     )
 
-    private fun plan(file: Map<String, Any?>, device: Map<String, Any?> = emptyMap(), ownStarters: Boolean = true) =
-        RoutineImport.plan(file, device, ownStarters) { { it.orEmpty() } }
+    private fun plan(file: Map<String, Any?>, device: Map<String, Any?> = emptyMap()) =
+        RoutineImport.plan(file, device) { { it.orEmpty() } }
 
     private fun written(file: Map<String, Any?>, device: Map<String, Any?> = emptyMap()) =
         (plan(file, device) as ImportPlan.Write).values
@@ -129,11 +129,6 @@ class SettingsImportTest {
         // the items of the conversion are this device's own, not the file's
         assertTrue(values["routine_repairs"] != "[]")
         assertEquals(true, values["darkTheme"])
-        // with the switch off a file is written as it is
-        val today = (plan(oldFile, ownStarters = false) as ImportPlan.Write).values
-        assertEquals(tags, today["nfc_tags"])
-        assertEquals("x", today["lastWifiConnection"])
-        assertEquals(true, today["triggers_server_scoped_migrated"])
     }
 
     @Test
@@ -142,7 +137,6 @@ class SettingsImportTest {
             val refused = plan(oldFile, mapOf(kind.prefKey to "[{}]"))
             assertEquals(ImportPlan.Refused(ImportRefusal.NOT_CONVERTED), refused)
         }
-        assertTrue(plan(oldFile, mapOf("nfc_tags" to "[{}]"), ownStarters = false) is ImportPlan.Write)
         // an empty list is nothing to convert
         assertTrue(plan(oldFile, mapOf("nfc_tags" to "[]")) is ImportPlan.Write)
     }

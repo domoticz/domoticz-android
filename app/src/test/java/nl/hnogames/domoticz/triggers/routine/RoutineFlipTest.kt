@@ -264,7 +264,7 @@ class RoutineFlipTest {
     }
 
     private fun imports(): ImportPlan =
-        RoutineImport.plan(mapOf("darkTheme" to true), device.all(), ownStarters = true) { normalize }
+        RoutineImport.plan(mapOf("darkTheme" to true), device.all()) { normalize }
 
     @Test
     fun anEmptyListNeverBlocksAnImport() {

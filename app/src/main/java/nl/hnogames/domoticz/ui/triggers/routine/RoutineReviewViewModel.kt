@@ -20,7 +20,6 @@ import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
-import nl.hnogames.domoticz.ui.triggers.TriggerKindUi
 import nl.hnogames.domoticz.ui.triggers.TriggerMasterPrefs
 import nl.hnogames.domoticz.ui.triggers.TriggerRepository
 
@@ -129,10 +128,6 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
         publish()
         return result
     }
-
-    fun triggerName(kind: TriggerKind, source: String): String? =
-        repo.rows(kind).firstOrNull { it.draft.runId == source }
-            ?.let { TriggerKindUi.shownName(kind, it.draft.name) }?.ifBlank { null }
 
     private fun ref(routine: Routine, action: RoutineAction) = Ref(
         routine.serverId.takeUnless { routine.activeServer }, routine.serverName.takeUnless { routine.activeServer },

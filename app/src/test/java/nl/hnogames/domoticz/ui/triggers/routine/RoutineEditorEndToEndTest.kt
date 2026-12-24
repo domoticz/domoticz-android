@@ -25,8 +25,8 @@ import java.util.Locale
 /** A routine made with the editor's edits, saved, read back and run. */
 class RoutineEditorEndToEndTest {
     private val draft = listOf(
-        RoutineEdit.AddSource(TriggerKind.NFC, "tag"),
-        RoutineEdit.AddSource(TriggerKind.WIFI, "home"),
+        addSource(TriggerKind.NFC, "tag"),
+        addSource(TriggerKind.WIFI, "home"),
         RoutineEdit.AddCheck(RoutineDefaults.window()),
         RoutineEdit.AddAction(1, "Lamp A", false),
         RoutineEdit.AddAction(2, "Lamp B", false),

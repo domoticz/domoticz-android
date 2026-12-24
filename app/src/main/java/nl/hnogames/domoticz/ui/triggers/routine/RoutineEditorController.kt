@@ -36,8 +36,6 @@ import nl.hnogames.domoticz.ui.triggers.AddTriggerState
 import nl.hnogames.domoticz.ui.triggers.TriggerAddNfc
 import nl.hnogames.domoticz.ui.triggers.TriggerAddQr
 import nl.hnogames.domoticz.ui.triggers.TriggerKindUi
-import nl.hnogames.domoticz.ui.triggers.TriggerRow
-import nl.hnogames.domoticz.ui.triggers.TriggerServerState
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import org.json.JSONObject
 import java.util.Locale
@@ -45,17 +43,6 @@ import java.util.UUID
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.routine.RoutineMigration
 import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
-import nl.hnogames.domoticz.triggers.routine.ClaimState
-import nl.hnogames.domoticz.ui.triggers.TriggerKey
-
-/** The editor's part in routines that have starters of their own. */
-internal object RoutineStarters {
-    /**
-     * On: routines have replaced the trigger lists, which are converted at start. Off, such a routine neither registers
-     * nor fires, so the editor neither opens nor makes one; the code for that stays until the old lists are removed.
-     */
-    const val OWN_STARTERS = true
-}
 
 /** A configured server, as the editor shows it. */
 data class EditorServer(val id: String?, val name: String?)
@@ -82,10 +69,6 @@ interface RoutineEditorEnv {
 
     /** A voice phrase as the matcher compares it. */
     fun normalize(phrase: String?): String = SpeechMatcher("", "", Locale.getDefault()).normalize(phrase)
-    fun triggers(kind: TriggerKind): List<TriggerRow>
-
-    /** The stored entry behind a row of [triggers], to read only. */
-    fun entry(kind: TriggerKind, key: TriggerKey): Any?
     fun kindName(kind: TriggerKind): String
     fun servers(): List<EditorServer>
     fun activeServer(): EditorServer?
@@ -111,7 +94,7 @@ interface EditorState {
 }
 
 /** The dialog the editor is waiting on. */
-enum class EditorStep { NONE, CLAIM, CHANGED, GONE, DISCARD, GUARD, CODE_LOST }
+enum class EditorStep { NONE, CHANGED, GONE, DISCARD, GUARD, CODE_LOST }
 
 /** Why there is nothing to edit. */
 enum class EditorClosed { GONE, DAMAGED, NEWER }
@@ -182,14 +165,12 @@ sealed class SourceNote {
 
     /** A converted starter with nothing left to start on. */
     object Lost : SourceNote()
-    object Checking : SourceNote()
-    data class Refused(val reason: RoutineSourceRules.Refusal) : SourceNote()
 }
 
 /** Why a trigger that is there will not start the routine. */
 enum class SourceOff { TRIGGER, KIND }
 
-/** [name] is null when no stored trigger has the source. */
+/** [name] is null for a starter that has nothing but its source. */
 /** [blocked]: the note is why the routine was not saved. */
 data class SourceItem(
     val key: Int, val kind: TriggerKind, val name: String?, val events: List<TriggerEvent>,
@@ -234,20 +215,12 @@ data class ActionItem(
         )
 }
 
-/** A trigger that can be added, or why not. */
+/** A starter of another routine that can be added. */
 data class SourceChoice(
-    val kind: TriggerKind, val source: String, val name: String, val checking: Boolean,
-    val refusal: RoutineSourceRules.Refusal?,
+    val kind: TriggerKind, val source: String, val name: String,
     val alsoUsedBy: List<String> = emptyList(),
     /** The routine a voice phrase belongs to, so it cannot be added. */
     val phraseUsedBy: String? = null,
-)
-
-/** A trigger named in the claim dialog; [name] is null when it no longer exists. */
-data class ClaimLine(val kind: TriggerKind, val name: String?)
-
-data class ClaimSummary(
-    val stops: List<ClaimLine>, val returns: List<ClaimLine>, val held: List<ClaimLine>, val disabled: Boolean,
 )
 
 data class ServerLine(val name: String?, val missing: Boolean, val error: Boolean, val active: Boolean = false)
@@ -282,7 +255,6 @@ data class CommandChoice(val commands: List<RoutineCommand>, val levels: List<De
 class RoutineEditorController(
     private val state: EditorState,
     private val env: RoutineEditorEnv,
-    val ownStarters: Boolean = RoutineStarters.OWN_STARTERS,
     private val changed: () -> Unit,
 ) {
     private data class Ref(val serverId: String?, val serverName: String?, val idx: Int, val scene: Boolean)
@@ -296,7 +268,6 @@ class RoutineEditorController(
 
     /** Devices whose last read got no answer: their earlier one is kept, but its value is old. */
     private val stale = HashSet<Ref>()
-    private var rows = HashMap<TriggerKind, List<TriggerRow>>()
     private var pick: Pick? = null
     private var cleared = false
 
@@ -314,7 +285,7 @@ class RoutineEditorController(
         private set
 
     /**
-     * The kinds this save gave the routine a starter of, when it has starters of its own: only their master switches are
+     * The kinds this save gave the routine a starter of: only their master switches are
      * the save's business. One that was switched off later stays off.
      */
     var startKinds: List<TriggerKind> = emptyList()
@@ -383,7 +354,6 @@ class RoutineEditorController(
                 }
                 when {
                     list.newer -> closed = EditorClosed.NEWER
-                    entry is RoutineEntry.Ready && entry.routine.usesSchema2 && !ownStarters -> closed = EditorClosed.NEWER
                     entry is RoutineEntry.Ready -> update(RoutineDraft.of(entry.routine))
                     entry is RoutineEntry.Blocked -> closed =
                         if (entry.problem == RoutineProblem.NEEDS_NEWER_VERSION) EditorClosed.NEWER else EditorClosed.DAMAGED
@@ -393,9 +363,8 @@ class RoutineEditorController(
         }
     }
 
-    /** Reads the triggers again and asks again for what could not be read. */
+    /** Asks again for what could not be read. */
     fun refresh() {
-        rows = HashMap()
         reads.entries.removeAll { it.value == DeviceRead.Offline || it.value == DeviceRead.NoServer }
         reads.filterValues { it is DeviceRead.Found }.keys.toList().forEach(::reread)
         readAll()
@@ -457,7 +426,7 @@ class RoutineEditorController(
         if (step != EditorStep.CODE_LOST) return
         step = EditorStep.NONE
         codeLossAccepted = true
-        attempt(confirmed = false)
+        attempt()
     }
 
     /** A code is dropped with its device or server; a removed row keeps it, for the undo. */
@@ -473,7 +442,6 @@ class RoutineEditorController(
     }
 
     private fun codeStatus(d: RoutineDraft, row: ActionRow): CodeStatus? {
-        if (!ownStarters) return null
         pendingCodes[row.key]?.let { return if (it.code == null) CodeStatus.REMOVING else CodeStatus.ENTERED }
         if (codeLost(row)) return CodeStatus.LOST
         if (env.store.hasCode(d.toRoutine(), row.action)) return CodeStatus.SAVED
@@ -498,7 +466,7 @@ class RoutineEditorController(
     /** The code for the action of row [key], to store with the routine; null removes the stored one. */
     fun setCode(key: Int, code: String?) {
         codeTyping = ""
-        if (!ownStarters || code?.isEmpty() == true) return
+        if (code?.isEmpty() == true) return
         var d = draft ?: return
         val row = d.actions.firstOrNull { it.key == key } ?: return
         val active = if (d.activeServer) env.activeServer() ?: return tell(EditorNotice.ServerMissing) else null
@@ -562,7 +530,7 @@ class RoutineEditorController(
             return null
         }
         // a test sends for real, so a lock or protected device is left to the saved routine
-        if (ownStarters && d.actions.any {
+        if (d.actions.any {
                 guardedDevice(d, it) == true || it.action.unconfirmed ||
                     RoutineConfirmation.wasAllowed(d.baselineRoutine(), it.action) && guardedDevice(d, it) != false
             }
@@ -593,25 +561,13 @@ class RoutineEditorController(
 
     // ---- triggers and devices ------------------------------------------------------------------------------------
 
-    private fun rows(kind: TriggerKind): List<TriggerRow> = rows.getOrPut(kind) { env.triggers(kind) }
-
-    private fun row(kind: TriggerKind, source: String) = rows(kind).firstOrNull { it.draft.runId == source }
-
     private fun ownRow(kind: TriggerKind, source: String) =
         draft?.sources?.firstOrNull { it.kind == kind && it.source == source && it.isOwn }
 
-    private fun shownName(kind: TriggerKind, source: String): String? =
-        ownRow(kind, source)?.let(::ownName) ?: storedName(kind, source)
+    private fun shownName(kind: TriggerKind, source: String): String? = ownRow(kind, source)?.let(::ownName)
 
     private fun ownName(row: SourceRow) =
         TriggerKindUi.shownName(row.kind, row.name.orEmpty()).ifBlank { env.kindName(row.kind) }
-
-    private fun storedName(kind: TriggerKind, source: String): String? = row(kind, source)?.let {
-        TriggerKindUi.shownName(kind, it.draft.name).ifBlank { env.kindName(kind) }
-    }
-
-    private fun ref(row: TriggerRow) =
-        Ref(row.draft.serverId, row.draft.serverName, row.draft.deviceIdx, row.draft.isSceneOrGroup)
 
     private fun ref(d: RoutineDraft, row: ActionRow) = Ref(d.serverId, d.serverName, row.action.idx, row.action.isSceneOrGroup)
 
@@ -644,12 +600,7 @@ class RoutineEditorController(
     }
 
     /** True while a device this draft depends on is read once more. */
-    private fun rereadingFor(d: RoutineDraft): Boolean {
-        val owned = owned(d)
-        return d.actions.any { ref(d, it) in rereading } || d.sources.filter { it.routineSource !in owned }.any { s ->
-            row(s.kind, s.source)?.let { ref(it) in rereading } == true
-        }
-    }
+    private fun rereadingFor(d: RoutineDraft): Boolean = d.actions.any { ref(d, it) in rereading }
 
     private fun ref(d: RoutineDraft, check: RoutineCheck.SensorRange) = Ref(d.serverId, d.serverName, check.idx, false)
 
@@ -659,77 +610,19 @@ class RoutineEditorController(
         d.checks.forEach { row -> (row.check as? RoutineCheck.SensorRange)?.let { request(ref(d, it)) } }
         // the device of a condition that is still being made, for its unit and value
         entry()?.takeIf { it.idx != 0 }?.let { request(Ref(it.serverId, it.serverName, it.idx, false)) }
-        val owned = owned(d)
-        d.sources.filter { it.routineSource !in owned }.forEach { s ->
-            row(s.kind, s.source)?.takeIf { it.draft.hasDevice }?.let { request(ref(it)) }
-        }
     }
 
     private fun owned(d: RoutineDraft): Set<RoutineSource> =
         d.baselineRoutine()?.triggers?.map { RoutineSource(it.kind.name, it.source) }.orEmpty().toSet()
 
-    private fun refusal(
-        kind: TriggerKind, row: TriggerRow, owned: Boolean, claims: nl.hnogames.domoticz.triggers.routine.RoutineSnapshot,
-    ): RoutineSourceRules.Refusal? {
-        val source = row.draft.runId.orEmpty()
-        val shared = ownStarters && kind != TriggerKind.SPEECH
-        // another routine has taken it over: its old action runs no more, so only the starter is copied
-        if (shared && !owned && claims.isClaimed(kind, source) == ClaimState.CLAIMED &&
-            RoutineStarterRules.copy(storedRoutines(), kind, source).isNotEmpty()
-        ) return null
-        val found = if (row.draft.hasDevice) reads[ref(row)] as? DeviceRead.Found else null
-        return RoutineSourceRules.refusal(
-            kind, row.draft, rows(kind).count { it.draft.runId == row.draft.runId }, claims.isClaimed(kind, source), owned,
-            found?.device, found?.members,
-            row.serverState == TriggerServerState.UnscopedFollowsActive && env.servers().size > 1, shared,
-        )
-    }
+    private fun sourceNote(row: SourceRow): SourceNote? =
+        if (row.isOwn) SourceNote.Lost.takeIf { RoutineNotes.isLost(row.source, row.data) } else SourceNote.Missing
 
-    /** True while the device of a trigger that is not yet the routine's is being read. */
-    private fun checking(row: TriggerRow) = row.draft.hasDevice && ref(row).let { it in reads && reads[it] == null }
-
-    private fun sourceNote(row: SourceRow, owned: Set<RoutineSource>, claims: nl.hnogames.domoticz.triggers.routine.RoutineSnapshot): SourceNote? {
-        if (row.isOwn) return SourceNote.Lost.takeIf { RoutineNotes.isLost(row.source, row.data) }
-        val trigger = row(row.kind, row.source) ?: return SourceNote.Missing
-        if (row.routineSource in owned) return null
-        if (checking(trigger)) return SourceNote.Checking
-        return refusal(row.kind, trigger, false, claims)?.let { SourceNote.Refused(it) }
-    }
-
-    /** The stored triggers that are not in the draft. Reads the devices they are linked to. */
+    /** The starters of the other routines that are not in the draft. */
     fun sourceChoices(): List<SourceChoice> {
         val d = draft ?: return emptyList()
-        val owned = owned(d)
-        val claims = env.store.snapshot()
-        val used = d.sources.map { it.routineSource }.toSet()
-        val routines = if (ownStarters) storedRoutines() else emptyList()
-        val listed = TriggerKind.values().flatMap { kind ->
-            rows(kind).filter { RoutineSource(kind.name, it.draft.runId.orEmpty()) !in used }.map { row ->
-                val source = row.draft.runId.orEmpty()
-                val mine = RoutineSource(kind.name, source) in owned
-                // only these need the device to be known
-                val first = refusal(kind, row, mine, claims)
-                if (first == RoutineSourceRules.Refusal.CANNOT_CHECK) request(ref(row))
-                val wait = !mine && first == RoutineSourceRules.Refusal.CANNOT_CHECK && checking(row)
-                SourceChoice(
-                    kind, source, TriggerKindUi.shownName(kind, row.draft.name).ifBlank { env.kindName(kind) }, wait,
-                    refusal(kind, row, mine, claims),
-                ).let { choice ->
-                    val starter = if (ownStarters) listStarters(kind, row, routines).firstOrNull() else null
-                    if (starter == null) choice else {
-                        val names = RoutineStarterRules.alsoUsedBy(routines, d.id, starter, env::normalize)
-                        if (kind != TriggerKind.SPEECH) choice.copy(alsoUsedBy = names)
-                        else choice.copy(phraseUsedBy = names.firstOrNull())
-                    }
-                }
-            }
-        }
-        return if (ownStarters) listed + starterChoices(d, routines, listed) else listed
-    }
-
-    /** The starters of other routines that no list entry stands for. */
-    private fun starterChoices(d: RoutineDraft, routines: List<Routine>, listed: List<SourceChoice>): List<SourceChoice> {
-        val taken = (d.sources.map { it.routineSource } + listed.map { RoutineSource(it.kind.name, it.source) }).toSet()
+        val routines = storedRoutines()
+        val taken = d.sources.map { it.routineSource }.toSet()
         return routines.filter { it.id != d.id }.flatMap { it.triggers }
             .filter { (it.name != null || it.data != null) && !RoutineNotes.isLost(it.source, it.data) }
             .filter { RoutineSource(it.kind.name, it.source) !in taken }
@@ -738,7 +631,7 @@ class RoutineEditorController(
             .map { starter ->
                 val names = RoutineStarterRules.alsoUsedBy(routines, d.id, starter, env::normalize)
                 val choice = SourceChoice(
-                    starter.kind, starter.source, starter.name.orEmpty().ifBlank { env.kindName(starter.kind) }, false, null,
+                    starter.kind, starter.source, starter.name.orEmpty().ifBlank { env.kindName(starter.kind) },
                 )
                 if (starter.kind != TriggerKind.SPEECH) choice.copy(alsoUsedBy = names)
                 else choice.copy(phraseUsedBy = names.firstOrNull())
@@ -792,44 +685,19 @@ class RoutineEditorController(
         edit(RoutineEdit.SetServer(server.id, server.name))
     }
 
+    /** Gives the routine its own copy of a starter another routine has. */
     fun addSource(kind: TriggerKind, source: String) {
-        val choice = sourceChoices().firstOrNull { it.kind == kind && it.source == source && it.refusal == null }
-        if (choice != null) {
-            choice.phraseUsedBy?.let { return tell(EditorNotice.PhraseTaken(it)) }
-            if (ownStarters) return copyStarter(kind, source)
-            val replaced = replaced()
-            replacing = null
-            edit(
-                if (replaced == null) RoutineEdit.AddSource(kind, source)
-                else RoutineEdit.ReplaceSource(replaced, kind, source)
-            )
-        }
+        val choice = sourceChoices().firstOrNull { it.kind == kind && it.source == source } ?: return
+        choice.phraseUsedBy?.let { return tell(EditorNotice.PhraseTaken(it)) }
+        addStarter(RoutineStarterRules.copy(storedRoutines(), kind, source).filter { it.name != null || it.data != null })
     }
-
-    /** The stored trigger of [row] as starters, one per event. */
-    private fun listStarters(kind: TriggerKind, row: TriggerRow, routines: List<Routine>): List<RoutineTrigger> =
-        env.entry(kind, row.draft.key)?.let { RoutineMigration.starters(kind, it, sources(routines), env::normalize) }
-            .orEmpty().map { it.copy(source = row.draft.runId.orEmpty()) }
 
     private fun sources(routines: List<Routine>): Set<RoutineSource> =
         routines.flatMap { r -> r.triggers.map { RoutineSource(it.kind.name, it.source) } }.toSet()
 
-    /** Gives the routine its own copy of a stored trigger: as another routine has it, else as the list has it. */
-    private fun copyStarter(kind: TriggerKind, source: String) {
-        val routines = storedRoutines()
-        val kept = RoutineStarterRules.copy(routines, kind, source).filter { it.name != null || it.data != null }
-        val starters = kept.ifEmpty {
-            val row = row(kind, source) ?: return
-            listStarters(kind, row, routines).filter { it.event in RoutineDefaults.events(kind).map { e -> e.event } }
-        }
-        addStarter(starters)
-    }
-
-    /** What the add flow captured, without storing it in the lists. */
+    /** What the add flow captured. */
     fun starterCaptured(kind: TriggerKind, entry: Any) {
-        if (!ownStarters) return
         val d = draft ?: return
-        rows = HashMap()
         if (state[CHANGING] != null) return changeCaptured(d, kind, entry)
         val stored = storedRoutines()
         val all = stored + d.toRoutine()
@@ -840,15 +708,12 @@ class RoutineEditorController(
             return tell(EditorNotice.PhraseTaken(it))
         }
         if (kind == TriggerKind.GEOFENCE) {
-            val listed = rows(kind).mapNotNull { it.draft.runId?.toIntOrNull() }
-            val id = RoutineStarterRules.newPlaceId(all, listed, blockedRoutines()).toString()
+            val id = RoutineStarterRules.newPlaceId(all, blockedRoutines()).toString()
             starters = starters.map { it.copy(source = id) }
         }
         if (kind == TriggerKind.BEACON) {
             val wanted = first.data?.get("region")?.takeIf { it.isJsonPrimitive }?.asString ?: first.name.orEmpty()
-            val region = RoutineStarterRules.regionName(
-                wanted, first.source, all, rows(kind).map { it.draft.name to it.draft.runId.orEmpty() }, blockedRoutines(),
-            )
+            val region = RoutineStarterRules.regionName(wanted, first.source, all, blockedRoutines())
             starters = starters.map { t ->
                 t.copy(data = (t.data?.deepCopy() ?: JsonObject()).apply { addProperty("region", region) })
             }
@@ -858,7 +723,6 @@ class RoutineEditorController(
 
     /** The own starter [key] is going to be changed: what the add flow opens with, null when there is no such starter. */
     fun changeStarter(key: Int): AddTriggerState? {
-        if (!ownStarters) return null
         val row = draft?.sources?.firstOrNull { it.key == key && it.isOwn } ?: return null
         replacing = null
         state[CHANGING] = changeId(row)
@@ -886,18 +750,15 @@ class RoutineEditorController(
         var source = new.source
         var data = StarterChange.data(kind, row.data, new.data)
         if (kind == TriggerKind.GEOFENCE) {
-            val listed = rows(kind).mapNotNull { it.draft.runId?.toIntOrNull() }
             source = RoutineStarterRules.placeSourceAfterEdit(
-                stored + d.toRoutine(), d.id, new.copy(source = row.source, data = data), listed, blockedRoutines(),
+                stored + d.toRoutine(), d.id, new.copy(source = row.source, data = data), blockedRoutines(),
             )
         }
         if (kind == TriggerKind.BEACON) {
             // the region keeps its name, unless another beacon has it
             val wanted = row.data?.get("region")?.takeIf { it.isJsonPrimitive }?.asString
                 ?: row.name?.ifEmpty { null } ?: name
-            val region = RoutineStarterRules.regionName(
-                wanted, source, others, rows(kind).map { it.draft.name to it.draft.runId.orEmpty() }, blockedRoutines(),
-            )
+            val region = RoutineStarterRules.regionName(wanted, source, others, blockedRoutines())
             data = (data ?: JsonObject()).apply { addProperty("region", region) }
         }
         val changed = row.copy(source = source, name = name, data = data)
@@ -909,7 +770,7 @@ class RoutineEditorController(
 
     /** A tag or code that was scanned and is not known: it becomes a starter of this new routine, once. */
     fun captureScanned(kind: TriggerKind, source: String) {
-        if (!ownStarters || draft == null || state[SCANNED] != null) return
+        if (draft == null || state[SCANNED] != null) return
         state[SCANNED] = "1"
         val captured = AddTriggerState(kind = kind, captured = source)
         val entry: Any = when (kind) {
@@ -942,12 +803,11 @@ class RoutineEditorController(
     }
 
     fun setStarterEnabled(key: Int, enabled: Boolean) {
-        if (ownStarters) edit(RoutineEdit.SetStarterEnabled(key, enabled))
+        edit(RoutineEdit.SetStarterEnabled(key, enabled))
     }
 
     fun renameStarter(key: Int, name: String) {
         val d = draft ?: return
-        if (!ownStarters) return
         val rename = RoutineEdit.RenameStarter(key, name)
         val renamed = RoutineEditReducer.reduce(d, rename)
         StarterMatch.newPhraseTaken(d.toRoutine(), renamed.toRoutine(), storedRoutines(), env::normalize)
@@ -968,10 +828,10 @@ class RoutineEditorController(
         state[CHANGING] = null
     }
 
-    /** [replacing], as long as that row is still there and its trigger still missing. */
+    /** [replacing], as long as that row is still there and still missing its trigger. */
     private fun replaced(): Int? {
         val key = replacing ?: return null
-        return draft?.sources?.firstOrNull { it.key == key && row(it.kind, it.source) == null }?.key
+        return draft?.sources?.firstOrNull { it.key == key && !it.isOwn }?.key
     }
 
     /** Whether leaving loses anything. */
@@ -1229,7 +1089,7 @@ class RoutineEditorController(
                 }
             )
         if (p.sensor) return sensorRead(p, d, found)
-        val result = RoutineActionRules.commands(found.device, found.members, env.mapper, ownStarters)
+        val result = RoutineActionRules.commands(found.device, found.members, env.mapper, true)
         if (result !is RoutineActionRules.Result.Offered) {
             return tell(EditorNotice.Refused((result as RoutineActionRules.Result.Refused).reason))
         }
@@ -1260,7 +1120,7 @@ class RoutineEditorController(
         val d = draft ?: return null
         val row = d.actions.firstOrNull { it.key == key } ?: return null
         val found = reads[ref(d, row)] as? DeviceRead.Found ?: return null
-        return RoutineActionRules.commands(found.device, found.members, env.mapper, ownStarters)
+        return RoutineActionRules.commands(found.device, found.members, env.mapper, true)
             as? RoutineActionRules.Result.Offered
     }
 
@@ -1410,9 +1270,7 @@ class RoutineEditorController(
         if (row.action.unconfirmed) return true
         if (covered(d, row) || pending(d, row)) return false
         val allowed = RoutineConfirmation.wasAllowed(stored, row.action)
-        // without starters of its own a routine gets no new target through the guard
-        if (!ownStarters && !allowed) return false
-        if (ownStarters && neverAllowed(d, row)) return false
+        if (neverAllowed(d, row)) return false
         return guardedDevice(d, row)
             ?: (allowed && !RoutineConfirmation.unchanged(stored, row.action, d.toRoutine()))
     }
@@ -1471,19 +1329,10 @@ class RoutineEditorController(
     }
 
     private fun off(s: SourceRow): SourceOff? {
-        if (!s.isOwn) return off(s.kind, s.source)
+        if (!s.isOwn) return null
         return when {
             !env.kindEnabled(s.kind) -> SourceOff.KIND
             !s.enabled -> SourceOff.TRIGGER
-            else -> null
-        }
-    }
-
-    private fun off(kind: TriggerKind, source: String): SourceOff? {
-        val trigger = row(kind, source) ?: return null
-        return when {
-            !env.kindEnabled(kind) -> SourceOff.KIND
-            !trigger.draft.enabled -> SourceOff.TRIGGER
             else -> null
         }
     }
@@ -1503,8 +1352,8 @@ class RoutineEditorController(
         val found = RoutineValidation.check(
             d, { row -> setpointSpec(row.key)?.let { it.min..it.maxValue } }, { row -> offered(row.key)?.commands },
             { row -> guarded(d, row) }, { row -> offered(row.key)?.colour },
-            // with starters of its own the question is asked when saving, see [toConfirm]
-            { row -> !ownStarters && needsConfirmation(d, row) }, { row -> ownStarters && voiceOnly(d, row) },
+            // the question for a lock or protected device is asked when saving, see [toConfirm]
+            { row -> voiceOnly(d, row) },
         )
         return if (serverBlocks(d) && found.none { it.problem == RoutineIssue.Problem.NO_SERVER }) {
             found + RoutineIssue(RoutineIssue.Problem.NO_SERVER)
@@ -1523,8 +1372,8 @@ class RoutineEditorController(
 
     // ---- the confirmation for a lock or protected device ---------------------------------------------------------
 
-    /** The actions to confirm before the draft is saved. Only routines with starters of their own ask. */
-    private fun toConfirm(d: RoutineDraft) = if (ownStarters) d.actions.filter { needsConfirmation(d, it) } else emptyList()
+    /** The actions to confirm before the draft is saved. */
+    private fun toConfirm(d: RoutineDraft) = d.actions.filter { needsConfirmation(d, it) }
 
     /** Everything a yes is given for; any difference asks again. */
     private fun question(d: RoutineDraft, rows: List<ActionRow>): Any {
@@ -1551,7 +1400,7 @@ class RoutineEditorController(
         if (step != EditorStep.GUARD) return
         step = EditorStep.NONE
         agreed = shown ?: return changed()
-        attempt(confirmed = false)
+        attempt()
     }
 
     fun view(): EditorView? {
@@ -1559,11 +1408,10 @@ class RoutineEditorController(
         val issues = if (showIssues) issues(d) else emptyList()
         fun of(key: Int?) = issues.filter { it.key == key }.map { it.problem }
         val owned = owned(d)
-        val claims = env.store.snapshot()
         val missing = !env.hasServer(d.serverId, d.serverName)
         val serverError = issues.any { it.problem == RoutineIssue.Problem.NO_SERVER }
-        val routines = if (ownStarters) storedRoutines() else emptyList()
-        val starters = if (ownStarters) d.toRoutine().triggers else emptyList()
+        val routines = storedRoutines()
+        val starters = d.toRoutine().triggers
         val actions = d.actions.mapIndexed { index, row ->
             ActionItem(
                 row.key, row.action, actionNote(d, row), of(row.key), !missing && index > 0, !missing && index < d.actions.lastIndex, missing,
@@ -1575,12 +1423,12 @@ class RoutineEditorController(
             d.baseline == null, d.name,
             if (env.servers().size > 1 || missing || serverError) ServerLine(d.serverName, missing, serverError, d.activeServer) else null,
             d.sources.map { s ->
-                val note = sourceNote(s, owned, claims)
+                val note = sourceNote(s)
                 SourceItem(
-                    s.key, s.kind, if (s.isOwn) ownName(s) else storedName(s.kind, s.source), s.events.map { it.event },
+                    s.key, s.kind, if (s.isOwn) ownName(s) else null, s.events.map { it.event },
                     note, of(s.key),
-                    showIssues && s.routineSource !in owned && note != null && note != SourceNote.Checking,
-                    off(s), ownStarters && s.isOwn, s.enabled,
+                    showIssues && s.routineSource !in owned && note != null,
+                    off(s), s.isOwn, s.enabled,
                     starters.firstOrNull { it.kind == s.kind && it.source == s.source && s.isOwn }
                         ?.let { RoutineStarterRules.alsoUsedBy(routines, d.id, it, env::normalize) }.orEmpty(),
                 )
@@ -1609,28 +1457,25 @@ class RoutineEditorController(
 
     fun save() {
         if (finished || step != EditorStep.NONE) return
-        attempt(confirmed = false)
+        attempt()
     }
 
-    private fun attempt(confirmed: Boolean) {
+    private fun attempt() {
         val d = draft ?: return
         if (pick != null || state[CHOICE] != null || rereadingFor(d)) {
             step = EditorStep.NONE
             return tell(EditorNotice.StillReading)
         }
-        // the triggers may have changed while editing
-        rows = HashMap()
         readAll()
         val owned = owned(d)
-        val claims = env.store.snapshot()
-        val notes = d.sources.filter { it.routineSource !in owned }.mapNotNull { sourceNote(it, owned, claims) }
-        val wrong = issues(d).isNotEmpty() || notes.any { it != SourceNote.Checking }
+        val notes = d.sources.filter { it.routineSource !in owned }.mapNotNull { sourceNote(it) }
+        val wrong = issues(d).isNotEmpty() || notes.isNotEmpty()
         // whether it has to be confirmed is not known before the device is
         val waiting = d.actions.any {
             pending(d, it) && RoutineConfirmation.wasAllowed(d.baselineRoutine(), it.action) && !covered(d, it) &&
                 !RoutineConfirmation.unchanged(d.baselineRoutine(), it.action, d.toRoutine())
         }
-        if (wrong || notes.isNotEmpty() || waiting) {
+        if (wrong || waiting) {
             step = EditorStep.NONE
             if (!wrong) return tell(EditorNotice.StillReading)
             showIssues = true
@@ -1638,22 +1483,12 @@ class RoutineEditorController(
             changed()
             return
         }
-        // a starter of the routine's own stands for no stored trigger that would stop or return
-        val own = (d.sources.filter { it.isOwn }.map { it.routineSource } + d.baselineRoutine()?.triggers.orEmpty()
-            .filter { it.name != null || it.data != null }.map { RoutineSource(it.kind.name, it.source) }).toSet()
-        val diff = RoutineClaimDiff.of(d)
-        val told = (diff.added + diff.removed).any { s ->
-            s !in own || TriggerKind.values().any { it.name == s.kind && row(it, s.source) != null }
+        val phrase = StarterMatch.newPhraseTaken(d.baselineRoutine(), d.toRoutine(), storedRoutines(), env::normalize)
+        if (phrase != null) {
+            step = EditorStep.NONE
+            return tell(EditorNotice.PhraseTaken(phrase))
         }
-        if (ownStarters) {
-            val routines = storedRoutines()
-            val taken = StarterMatch.newPhraseTaken(d.baselineRoutine(), d.toRoutine(), routines, env::normalize)
-            if (taken != null) {
-                step = EditorStep.NONE
-                return tell(EditorNotice.PhraseTaken(taken))
-            }
-        }
-        if (ownStarters && !codeLossAccepted && d.actions.any(::codeLost)) {
+        if (!codeLossAccepted && d.actions.any(::codeLost)) {
             step = EditorStep.CODE_LOST
             changed()
             return
@@ -1668,11 +1503,6 @@ class RoutineEditorController(
                 return
             }
         }
-        if (!confirmed && told) {
-            step = EditorStep.CLAIM
-            changed()
-            return
-        }
         step = EditorStep.NONE
         val edited = withoutStale(d, d.toRoutine(savedName(d)), ask.map { it.key }.toSet())
         val routine = if (edited.note == null) edited else {
@@ -1683,7 +1513,7 @@ class RoutineEditorController(
         }
         val saved = env.around {
             env.store.saveEditedWithCodes(
-                routine, d.baseline, ownStarters, ownStarters, env::normalize, codesToSave(d),
+                routine, d.baseline, true, true, env::normalize, codesToSave(d),
             )
         }
         when (val result = saved) {
@@ -1692,7 +1522,7 @@ class RoutineEditorController(
                 // as stored: the switch of the hub may have changed it. One that was off started nothing before
                 val now = result.baseline.let { RoutineJson.readEntry(JsonParser.parseString(it)) as? RoutineEntry.Ready }
                     ?.routine ?: routine
-                startKinds = if (!ownStarters || !now.enabled) emptyList()
+                startKinds = if (!now.enabled) emptyList()
                 else startedKinds(now) - startedKinds(d.baselineRoutine()?.takeIf { it.enabled }).toSet()
                 forgetCodes()
                 finished = true
@@ -1715,28 +1545,6 @@ class RoutineEditorController(
         routine?.triggers.orEmpty().filter { it.enabled }.map { it.kind }.distinct()
 
     private fun savedName(d: RoutineDraft) = RoutineDefaults.name(d) { shownName(it.kind, it.source) }
-
-    /** What the claim dialog says, from the draft and the store as they are now. */
-    fun claimSummary(): ClaimSummary? {
-        val d = draft ?: return null
-        val diff = RoutineClaimDiff.of(d)
-        val held = if (diff.removed.isEmpty()) emptyList() else env.store.heldAfterSave(d.toRoutine(savedName(d)))
-        fun lines(sources: List<RoutineSource>) = sources.mapNotNull { s ->
-            val kind = TriggerKind.values().firstOrNull { it.name == s.kind } ?: return@mapNotNull null
-            ClaimLine(kind, shownName(kind, s.source))
-        }
-        val stored = (env.store.list() as? RoutineList.Ok)?.entries.orEmpty()
-            .filterIsInstance<RoutineEntry.Ready>().firstOrNull { it.routine.id == d.id }?.routine
-        return ClaimSummary(
-            lines(diff.added), lines(diff.removed - held.toSet()), lines(diff.removed.filter { it in held }),
-            !(stored?.enabled ?: d.enabled),
-        )
-    }
-
-    fun confirmClaim() {
-        if (step != EditorStep.CLAIM) return
-        attempt(confirmed = true)
-    }
 
     /** Drops the edit and takes the stored routine. */
     fun reload() {

@@ -9,7 +9,6 @@ import nl.hnogames.domoticz.triggers.TriggerJson
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerMigration
 import nl.hnogames.domoticz.triggers.TriggerRunLog
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.UsefulBits
 
 /** The default preferences as the upgrade needs them. */
@@ -361,7 +360,6 @@ internal class RoutineUpgrade(
          */
         @JvmStatic
         fun atStart(context: Context) {
-            if (!RoutineStarters.OWN_STARTERS) return
             val app = context.applicationContext
             tellUpgrade(ensure(app), RoutineRunLog.of(app)) { RoutineNotifications.upgrade(app, app.getString(it)) }
         }

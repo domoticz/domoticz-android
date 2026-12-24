@@ -26,7 +26,6 @@ object RoutineVoice {
         REPEATED(R.string.speech_routine_repeat, RoutineTone.PROBLEM),
         BUSY(R.string.speech_routine_busy, RoutineTone.PROBLEM),
         OFF(R.string.speech_routine_off, RoutineTone.PROBLEM),
-        HELD(R.string.speech_routine_held, RoutineTone.PROBLEM),
         NONE(R.string.speech_routine_none, RoutineTone.PROBLEM),
         UNKNOWN(R.string.speech_routine_unknown, RoutineTone.PROBLEM),
         DONE(R.string.speech_routine_done, RoutineTone.DONE),
@@ -39,15 +38,11 @@ object RoutineVoice {
     }
 
     /**
-     * The routines that hold the phrase [source] and are switched off, to say so when it started none. With
-     * [ownStarters] a phrase or alias counts too, and a starter that is switched off; else only the stored source of a
-     * routine that is off.
+     * The routines that hold the phrase or alias [source] and are switched off, or have that starter switched off, to
+     * say so when it started none.
      */
-    fun off(
-        routines: List<Routine>, source: String, ownStarters: Boolean, normalize: (String?) -> String,
-    ): List<Routine> {
+    fun off(routines: List<Routine>, source: String, normalize: (String?) -> String): List<Routine> {
         fun speech(r: Routine) = r.triggers.filter { it.kind == TriggerKind.SPEECH }
-        if (!ownStarters) return routines.filter { r -> !r.enabled && speech(r).any { it.source == source } }
         val heard = normalize(source)
         if (heard.isEmpty()) return emptyList()
         return routines.filter { r ->

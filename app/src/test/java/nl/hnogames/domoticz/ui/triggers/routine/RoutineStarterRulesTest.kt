@@ -94,16 +94,15 @@ class RoutineStarterRulesTest {
                 listOf(RoutineSource("BEACON", "b1"), RoutineSource("GEOFENCE", "40")), false,
             )
         )
-        assertEquals(41, RoutineStarterRules.newPlaceId(emptyList(), listOf(3), blocked))
-        assertEquals("Hall 2", RoutineStarterRules.regionName("Hall", "b2", emptyList(), emptyList(), blocked))
-        assertEquals("Hall", RoutineStarterRules.regionName("Other", "b1", emptyList(), emptyList(), blocked))
+        assertEquals(41, RoutineStarterRules.newPlaceId(emptyList(), blocked))
+        assertEquals("Hall 2", RoutineStarterRules.regionName("Hall", "b2", emptyList(), blocked))
+        assertEquals("Hall", RoutineStarterRules.regionName("Other", "b1", emptyList(), blocked))
     }
 
     @Test
-    fun newPlaceId_isAboveTheListsAndTheRoutines() {
+    fun newPlaceId_isAboveTheRoutines() {
         val routines = listOf(routine("a", starter(TriggerKind.GEOFENCE, "9")))
-        assertEquals(10, RoutineStarterRules.newPlaceId(routines, listOf(3)))
-        assertEquals(13, RoutineStarterRules.newPlaceId(routines, listOf(12)))
+        assertEquals(10, RoutineStarterRules.newPlaceId(routines))
     }
 
     @Test
@@ -111,19 +110,20 @@ class RoutineStarterRulesTest {
         val place = starter(TriggerKind.GEOFENCE, "4", "radius" to "100")
         val moved = starter(TriggerKind.GEOFENCE, "4", "radius" to "200")
         val both = listOf(routine("a", place), routine("b", place))
-        assertEquals("5", RoutineStarterRules.placeSourceAfterEdit(both, "a", moved, emptyList()))
-        assertEquals("4", RoutineStarterRules.placeSourceAfterEdit(both, "a", place, emptyList()))
-        assertEquals("4", RoutineStarterRules.placeSourceAfterEdit(both.take(1), "a", moved, emptyList()))
+        assertEquals("5", RoutineStarterRules.placeSourceAfterEdit(both, "a", moved))
+        assertEquals("4", RoutineStarterRules.placeSourceAfterEdit(both, "a", place))
+        assertEquals("4", RoutineStarterRules.placeSourceAfterEdit(both.take(1), "a", moved))
     }
 
     @Test
     fun regionNames_areNotSharedByTwoBeacons() {
-        val routines = listOf(routine("a", starter(TriggerKind.BEACON, "u|1|1", "region" to "Hall")))
-        fun name(source: String, list: List<Pair<String?, String?>> = emptyList()) =
-            RoutineStarterRules.regionName("Hall", source, routines, list)
+        val routines = listOf(
+            routine("a", starter(TriggerKind.BEACON, "u|1|1", "region" to "Hall")),
+        )
+        fun name(source: String, list: List<Routine> = routines) = RoutineStarterRules.regionName("Hall", source, list)
         assertEquals("Hall", name("u|1|1"))
         assertEquals("Hall 2", name("u|2|2"))
-        assertEquals("Hall 3", name("u|2|2", listOf("Hall 2" to "u|3|3")))
+        assertEquals("Hall 3", name("u|2|2", routines + routine("b", starter(TriggerKind.BEACON, "u|3|3", "region" to "Hall 2"))))
     }
 
     @Test

@@ -1556,7 +1556,6 @@
     <string name="speech_routine_repeat">Routine %1$s: ignored as a repeat</string>
     <string name="speech_routine_busy">Routine %1$s is already running and was not started again</string>
     <string name="speech_routine_off">Routine %1$s is switched off; nothing was run</string>
-    <string name="speech_routine_held">This phrase belongs to a routine; nothing was run</string>
     <string name="speech_routine_none">No routine uses this phrase; nothing was run</string>
     <string name="routine_qr_unreadable">Could not read your routines; nothing was run</string>
     <string name="speech_routine_unknown">Could not check whether a routine uses this phrase; nothing was run</string>
@@ -1616,14 +1615,9 @@
     <string name="routine_switch_gone">Not switched on: %1$s no longer exists on the server. Open the routine to check.</string>
     <string name="routine_not_saved">The change could not be saved.</string>
     <string name="routine_no_list">The stored routines cannot be read. See the message at the top of the triggers screen first.</string>
-    <string name="routine_no_password">Not possible: a routine cannot use a device password.</string>
-    <string name="routine_no_used">A routine already uses this trigger.</string>
-    <string name="routine_no_shared">Not possible: another trigger has the same source.</string>
-    <string name="routine_no_follows_active">Not possible: this trigger has no fixed server. Choose its device again first.</string>
     <string name="routine_no_lock">Not possible: a routine does not operate locks or security devices.</string>
     <string name="routine_no_protected">Not possible: a routine does not operate protected devices.</string>
     <string name="routine_no_member">Not possible: this scene or group contains a lock, a security or a protected device.</string>
-    <string name="routine_no_members_read">The devices of this scene or group could not be read, so no routine was made.</string>
     <string name="routine_claim_line">%1$s: %2$s</string>
     <string name="routine_master_needed">Turn on %1$s under Triggers, or this routine does not start.</string>
     <string name="routine_none_only">No routines yet.</string>
@@ -1774,7 +1768,6 @@
     <string name="routine_refused_unsupported">Blinds and some other devices cannot be used in a routine yet.</string>
     <string name="routine_refused_code_server">The saved code is for another server, or its server is not known. Enter the code again.</string>
     <string name="routine_refused_other">This device cannot be used like this in a routine.</string>
-    <string name="routine_source_cannot_check">The device of this trigger cannot be checked now.</string>
     <string name="routine_source_no_id">This trigger cannot be used in a routine yet. Save it again first.</string>
     <string name="routine_device_unread">The device could not be read. Try again.</string>
     <string name="routine_check_first">The device has not been checked yet.</string>
@@ -1789,11 +1782,6 @@
     <string name="routine_issue_setpoint">Choose a temperature the device accepts.</string>
     <string name="routine_issue_selector">Choose a level.</string>
     <string name="routine_issue_color">Choose a colour this light can show.</string>
-    <string name="routine_claim_title">Save routine?</string>
-    <string name="routine_claim_stops">These triggers stop doing their own action: %1$s</string>
-    <string name="routine_claim_returns">These triggers do their own action again: %1$s</string>
-    <string name="routine_claim_held">These triggers stay held by another routine: %1$s</string>
-    <string name="routine_claim_disabled">This also holds while the routine is off.</string>
     <string name="routine_changed_title">The routine was changed</string>
     <string name="routine_changed_message">It was changed elsewhere after you opened it.</string>
     <string name="routine_gone_title">The routine was deleted</string>
@@ -1812,7 +1800,6 @@
     <string name="trigger_change_voice">Current phrase: %1$s. Say or type the phrase that should start this trigger.</string>
     <string name="routine_discard_title">Discard changes?</string>
     <string name="routine_closed_gone">This routine no longer exists.</string>
-    <string name="routine_needs_confirmation">This may be a lock or protected device. It was only allowed for the command and starters it had.</string>
     <string name="routine_phrase_taken">Another routine that is on already uses this voice phrase.</string>
     <string name="routine_too_old">Not run: the trigger was handled too late.</string>
     <string name="routine_source_used">Another routine took one of these triggers.</string>
@@ -1901,7 +1888,6 @@
         <item quantity="other">%1$d imported routines are off until you review them. Open Triggers and choose Review. This needs Premium.</item>
     </plurals>
     <string name="routine_confirm_on_save_unread">The device could not be read, so it cannot be told whether it is a lock or protected device. You are asked to confirm when you save.</string>
-    <string name="routine_needs_confirmation_unread">The device could not be read. It was only allowed for the command and starters it had.</string>
     <string name="routine_confirm_on_save">This may be a lock or protected device. You are asked to confirm when you save.</string>
     <string name="routine_issue_voice_only_lock">Voice never operates a lock or alarm panel. Add another trigger.</string>
     <string name="routine_test_event">Pretend this happened</string>

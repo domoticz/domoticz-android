@@ -50,7 +50,6 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticz.speech.SpeechMatcher;
 import nl.hnogames.domoticz.triggers.TriggerKind;
-import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
 import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticz.triggers.routine.ImportOutcome;
@@ -61,7 +60,6 @@ import nl.hnogames.domoticz.triggers.routine.RoutineImport;
 import nl.hnogames.domoticz.triggers.routine.RoutineRepairs;
 import nl.hnogames.domoticz.triggers.routine.RoutineStore;
 import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade;
-import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
@@ -188,9 +186,6 @@ public class SharedPrefUtil {
         }, gson);
         migrateWizardRemoval();
         migrateEnergyNav();
-        // with routines owning their starters RoutineUpgrade binds the entries while it converts them
-        if (!RoutineStarters.OWN_STARTERS)
-            migrateTriggerServers();
     }
 
     public boolean addPlansToDashboard() {
@@ -575,42 +570,6 @@ public class SharedPrefUtil {
                 return true;
         }
         return false;
-    }
-
-    /** Serializes the trigger server migration across SharedPrefUtil instances. */
-    private static final Object TRIGGER_MIGRATION_LOCK = new Object();
-
-    /**
-     * One-time migration: trigger entries saved before triggers were scoped to a server get the active server
-     * stamped on them (serverId/serverName inside the existing lists). Without an active server nothing is
-     * written and the flag stays unset so it runs again later. Unreadable lists are never touched.
-     */
-    private void migrateTriggerServers() {
-        if (prefs.getBoolean(TriggerMigration.FLAG, false))
-            return;
-        synchronized (TRIGGER_MIGRATION_LOCK) {
-            // re-read inside the lock: a save between the first look and the commit must not be overwritten
-            if (prefs.getBoolean(TriggerMigration.FLAG, false))
-                return;
-            boolean pending = false;
-            for (TriggerKind kind : TriggerKind.values())
-                if (TriggerMigration.needsStamp(prefs.getString(kind.getPrefKey(), null)))
-                    pending = true;
-            if (!pending)
-                return; // nothing to stamp: keep the flag unset
-            // read the stored JSON only: ServerUtil's constructor writes the server list
-            TriggerMigration.Server server = TriggerMigration.activeServerFromPrefs(
-                    prefs.getString("active_server", null), prefs.getString("remote_servers", null));
-            if (server == null || !server.getUsable())
-                return;
-            SharedPreferences.Editor batch = prefs.edit();
-            for (TriggerKind kind : TriggerKind.values()) {
-                String stamped = TriggerMigration.stamp(prefs.getString(kind.getPrefKey(), null), server);
-                if (stamped != null)
-                    batch.putString(kind.getPrefKey(), stamped);
-            }
-            batch.putBoolean(TriggerMigration.FLAG, true).commit();
-        }
     }
 
     /**
@@ -1122,7 +1081,7 @@ public class SharedPrefUtil {
             for (Map.Entry<String, ?> entry : oAllPrefs.entrySet()) {
                 if (entry.getValue() != null) {
                     //Log.d("map values", entry.getKey() + ": " + entry.getValue().toString());
-                    if (!RoutineImport.exports(entry.getKey(), RoutineStarters.OWN_STARTERS))
+                    if (!RoutineImport.exports(entry.getKey()))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else {
                         Log.i("PREFS", "Exported: " + entry.getKey());
@@ -1256,7 +1215,7 @@ public class SharedPrefUtil {
             // lists that are still here are converted first, so they do not stand in the way
             RoutineUpgrade.atStart(mContext);
             res = RoutineSideEffects.of(mContext).around(() -> RoutineImport.apply(
-                    entries, prefs, RoutineStarters.OWN_STARTERS, this::voiceNormalizer, outcome));
+                    entries, prefs, this::voiceNormalizer, outcome));
             if (res) {
                 lostCodes.addAll(outcome.getLost());
                 importWaiting = outcome.getWaiting();

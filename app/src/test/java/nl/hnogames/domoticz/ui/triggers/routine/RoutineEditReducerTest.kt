@@ -8,6 +8,10 @@ import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** A starter with nothing but its source. */
+internal fun addSource(kind: TriggerKind, source: String) =
+    RoutineEdit.AddStarter(SourceRow(0, kind, source, RoutineDefaults.events(kind)))
+
 class RoutineEditReducerTest {
     private val empty = RoutineDraft.new("s1", "Home", "n1")
 
@@ -27,7 +31,7 @@ class RoutineEditReducerTest {
             TriggerKind.GEOFENCE to TriggerEvent.ENTER,
         )
         for ((kind, event) in events) {
-            val row = empty.edit(RoutineEdit.AddSource(kind, "a"), RoutineEdit.AddSource(kind, "a")).sources.single()
+            val row = empty.edit(addSource(kind, "a"), addSource(kind, "a")).sources.single()
             assertEquals(listOf(event), row.events.map { it.event })
         }
         assertEquals(true, empty.enabled)
@@ -40,7 +44,7 @@ class RoutineEditReducerTest {
     fun serverEventsAndLimits() {
         assertEquals("s2", empty.edit(RoutineEdit.SetServer("s2", "B")).serverId)
         assertEquals("s1", three.edit(RoutineEdit.SetServer("s2", "B")).serverId)
-        val wifi = empty.edit(RoutineEdit.AddSource(TriggerKind.WIFI, "a"))
+        val wifi = empty.edit(addSource(TriggerKind.WIFI, "a"))
         val both = wifi.edit(RoutineEdit.SetEvents(1, setOf(TriggerEvent.DISCONNECT, TriggerEvent.CONNECT, TriggerEvent.FIRE)))
         assertEquals(listOf(TriggerEvent.CONNECT, TriggerEvent.DISCONNECT), both.sources[0].events.map { it.event })
         var full = empty
@@ -136,29 +140,18 @@ class RoutineEditReducerTest {
         assertEquals(listOf(3, 2, 1), undone.targets())
         assertEquals(undone, undone.edit(RoutineEdit.UndoRemove))
         val source = empty.edit(
-            RoutineEdit.AddSource(TriggerKind.NFC, "a"), RoutineEdit.RemoveSource(1),
-            RoutineEdit.AddSource(TriggerKind.NFC, "a"), RoutineEdit.UndoRemove,
+            addSource(TriggerKind.NFC, "a"), RoutineEdit.RemoveSource(1),
+            addSource(TriggerKind.NFC, "a"), RoutineEdit.UndoRemove,
         )
         assertEquals(1, source.sources.size)
     }
 
-    @Test fun aReplacedTriggerKeepsItsPlace() {
-        val two = empty.edit(RoutineEdit.AddSource(TriggerKind.NFC, "a"), RoutineEdit.AddSource(TriggerKind.NFC, "b"))
+    @Test fun aReplacedStarterKeepsItsPlace() {
+        val two = empty.edit(addSource(TriggerKind.NFC, "a"), addSource(TriggerKind.NFC, "b"))
         val first = two.sources.first().key
-        val replaced = two.edit(RoutineEdit.ReplaceSource(first, TriggerKind.QR, "c"))
+        val replaced = two.edit(addSource(TriggerKind.QR, "c").copy(replaces = first))
         assertEquals(listOf("c", "b"), replaced.sources.map { it.source })
-        assertEquals(RoutineDefaults.events(TriggerKind.QR), replaced.sources.first().events)
         // one that is there already is not added twice
-        assertEquals(listOf("b"), two.edit(RoutineEdit.ReplaceSource(first, TriggerKind.NFC, "b")).sources.map { it.source })
-    }
-
-    @Test fun aReplacementOfTheSameKindKeepsTheEvents() {
-        val wifi = empty.edit(
-            RoutineEdit.AddSource(TriggerKind.WIFI, "a"), RoutineEdit.SetEvents(1, setOf(TriggerEvent.DISCONNECT)),
-        )
-        val same = wifi.edit(RoutineEdit.ReplaceSource(wifi.sources.single().key, TriggerKind.WIFI, "b"))
-        assertEquals(listOf(TriggerEvent.DISCONNECT), same.sources.single().events.map { it.event })
-        val other = wifi.edit(RoutineEdit.ReplaceSource(wifi.sources.single().key, TriggerKind.NFC, "c"))
-        assertEquals(RoutineDefaults.events(TriggerKind.NFC), other.sources.single().events)
+        assertEquals(two, two.edit(addSource(TriggerKind.NFC, "b").copy(replaces = first)))
     }
 }

@@ -250,7 +250,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         if (!editor.beginPick(key)) return
         // locks and protected devices can be chosen once saving asks to confirm them
         DevicePickerSingleFragment.show(
-            childFragmentManager, DEVICE_TAG, DEVICE_KEY, d.serverId, d.serverName, voice = !editor.ownStarters,
+            childFragmentManager, DEVICE_TAG, DEVICE_KEY, d.serverId, d.serverName,
         )
     }
 
@@ -377,12 +377,6 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 .setMessage(getString(R.string.routine_code_lost_message, editor.lostCodeNames().joinToString(", ")))
                 .setPositiveButton(R.string.routine_code_lost_save) { _, _ -> editor.confirmCodeLost() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
-            EditorStep.CLAIM -> {
-                val summary = editor.claimSummary() ?: return
-                builder.setTitle(R.string.routine_claim_title).setMessage(claimText(summary))
-                    .setPositiveButton(R.string.routine_save) { _, _ -> editor.confirmClaim() }
-                    .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
-            }
             EditorStep.CHANGED -> builder.setTitle(R.string.routine_changed_title).setMessage(R.string.routine_changed_message)
                 .setPositiveButton(R.string.routine_overwrite) { _, _ -> editor.overwrite() }
                 .setNeutralButton(R.string.routine_reload) { _, _ -> editor.reload() }
@@ -406,17 +400,6 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         }
     }
 
-    private fun claimText(summary: ClaimSummary): String {
-        fun names(lines: List<ClaimLine>) = lines.joinToString(", ") {
-            RoutineTexts.claim(requireContext(), it.kind, it.name ?: getString(R.string.routine_trigger_missing))
-        }
-        val parts = ArrayList<String>()
-        if (summary.stops.isNotEmpty()) parts.add(getString(R.string.routine_claim_stops, names(summary.stops)))
-        if (summary.returns.isNotEmpty()) parts.add(getString(R.string.routine_claim_returns, names(summary.returns)))
-        if (summary.held.isNotEmpty()) parts.add(getString(R.string.routine_claim_held, names(summary.held)))
-        if (summary.disabled && summary.stops.isNotEmpty()) parts.add(getString(R.string.routine_claim_disabled))
-        return parts.joinToString("\n\n")
-    }
 
     /**
      * Closes the saved editor. The master switches of the starters the save added are switched on; where that would also
@@ -524,10 +507,6 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
 
     /** A refused target is told as the error, in the words of its note. */
     private fun actionError(item: ActionItem): String? {
-        if (item.unread && RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues) {
-            val others = issues(item.issues - RoutineIssue.Problem.NEEDS_CONFIRMATION)
-            return listOfNotNull(getString(R.string.routine_needs_confirmation_unread), others).joinToString("\n")
-        }
         val reason = (item.note as? ActionNote.Refused)?.reason
         val refused = reason?.takeIf { RoutineIssue.Problem.REFUSED_TARGET in item.issues }
             ?: return issues(item.issues)
@@ -580,12 +559,10 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 menu.add(EditorMenu(getString(R.string.routine_replace_trigger)) { chooseSource(s.key) })
             }
             menu.add(EditorMenu(getString(R.string.routine_remove)) { editor.removeSource(s.key) })
-            val note = when (val n = s.note) {
+            val note = when (s.note) {
                 null -> null
                 SourceNote.Missing -> getString(R.string.routine_note_missing_trigger)
                 SourceNote.Lost -> getString(R.string.routine_note_starter_lost)
-                SourceNote.Checking -> getString(R.string.routine_reading_device)
-                is SourceNote.Refused -> RoutineEditorStrings.source(c, n.reason)
             }
             val off = when (s.off) {
                 null -> null
@@ -611,7 +588,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             issues(view.sourceIssues), rows,
             listOf(
                 EditorButton(
-                    getString(if (editor.ownStarters) R.string.routine_add_starter else R.string.routine_add_trigger),
+                    getString(R.string.routine_add_starter),
                 ) { chooseSource(null) },
             ),
         )
@@ -706,12 +683,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         ActionNote.NoValue -> getString(R.string.routine_note_no_value)
         ActionNote.LongOffsets -> getString(R.string.routine_note_long_offsets)
         ActionNote.NeedsConfirmation -> getString(
-            when {
-                unread && editor.ownStarters -> R.string.routine_confirm_on_save_unread
-                unread -> R.string.routine_needs_confirmation_unread
-                editor.ownStarters -> R.string.routine_confirm_on_save
-                else -> R.string.routine_needs_confirmation
-            }
+            if (unread) R.string.routine_confirm_on_save_unread else R.string.routine_confirm_on_save
         )
     }
 
@@ -740,8 +712,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 note = listOfNotNull(
                     item.note.takeUnless {
                         // told as the error
-                        RoutineIssue.Problem.REFUSED_TARGET in item.issues ||
-                            it == ActionNote.NeedsConfirmation && RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues
+                        RoutineIssue.Problem.REFUSED_TARGET in item.issues
                     }?.let { noteText(it, item.unread) },
                     when (item.code) {
                         CodeStatus.SAVED -> item.codeServer?.let { getString(R.string.routine_code_saved_other, it) }

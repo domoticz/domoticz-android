@@ -7,7 +7,6 @@ import nl.hnogames.domoticz.containers.NFCInfo
 import nl.hnogames.domoticz.containers.QRCodeInfo
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.containers.WifiInfo
-import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
@@ -16,15 +15,9 @@ import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
 import nl.hnogames.domoticz.triggers.routine.RoutineList
-import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
-import nl.hnogames.domoticz.triggers.routine.RoutineSave
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.ui.device.DeviceFixtures
-import nl.hnogames.domoticz.ui.triggers.TriggerDraft
-import nl.hnogames.domoticz.ui.triggers.TriggerKey
-import nl.hnogames.domoticz.ui.triggers.TriggerRow
-import nl.hnogames.domoticz.ui.triggers.TriggerServerState
 import com.google.android.gms.maps.model.LatLng
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,12 +48,9 @@ class RoutineEditorControllerTest {
     private class FakeEnv(val prefs: FakeRoutinePrefs = FakeRoutinePrefs()) : RoutineEditorEnv {
         override val store = RoutineStore(prefs)
         override val mapper = DeviceFixtures.mapper()
-        val tags = mutableListOf("tag-a", "tag-b")
         var servers = listOf(EditorServer("s1", "Home"))
-        var state: TriggerServerState = TriggerServerState.Active
         var serverThere = true
         var kindsOn = true
-        var enabled = true
         var effects: RoutineSideEffects? = null
 
         override fun <T> around(change: () -> T): T {
@@ -72,24 +62,6 @@ class RoutineEditorControllerTest {
 
         /** Answers at once when set; otherwise the test answers through [asked]. */
         var answer: ((Int) -> DeviceRead)? = { idx -> DeviceRead.Found(DeviceFixtures.device(idx = idx, name = "Lamp"), null) }
-
-        /** The device and scene flag the first tag switches directly. */
-        var linked: Pair<Int, Boolean>? = null
-
-        override fun triggers(kind: TriggerKind) = if (kind != TriggerKind.NFC) emptyList() else tags.map {
-            val link = linked.takeIf { _ -> it == tags.first() }
-            val draft = TriggerDraft(TriggerKey(it, 0), name = it, serverId = "s1", serverName = "Home", enabled = enabled)
-            TriggerRow(
-                if (link == null) draft else draft.copy(deviceIdx = link.first, isSceneOrGroup = link.second),
-                state,
-            )
-        }
-
-        override fun entry(kind: TriggerKind, key: TriggerKey): Any? =
-            if (kind != TriggerKind.NFC || key.id !in tags) null else NFCInfo().also {
-                it.id = key.id
-                it.name = key.id
-            }
 
         override fun kindName(kind: TriggerKind) = kind.name
         override fun servers() = servers
@@ -105,12 +77,14 @@ class RoutineEditorControllerTest {
 
     private val env = FakeEnv()
     private val state = MapState()
-    private fun editor(id: String? = null, s: MapState = state, ownStarters: Boolean = false) =
-        RoutineEditorController(s, env, ownStarters) {}.also { it.start(id) }
+    private fun editor(id: String? = null, s: MapState = state) = RoutineEditorController(s, env) {}.also { it.start(id) }
+
+    /** A tag captured as a starter of the routine, named as its id. */
+    private fun RoutineEditorController.addTag(id: String = "tag-a") = starterCaptured(TriggerKind.NFC, tag(id, id))
 
     /** A new routine with one trigger and one action. */
     private fun filled(): RoutineEditorController = editor().also {
-        it.addSource(TriggerKind.NFC, "tag-a")
+        it.addTag()
         assertTrue(it.beginPick(null))
         it.picked(5, "Lamp", false)
     }
@@ -121,30 +95,25 @@ class RoutineEditorControllerTest {
     private fun editing(): RoutineEditorController {
         val c = filled()
         c.save()
-        c.confirmClaim()
         val e = editor(stored().single().id, MapState())
         e.rename("Mine")
         return e
     }
 
-    @Test fun aNewRoutineNamesItsTriggersBeforeItIsSaved() {
+    @Test fun aNewRoutineIsNamedAfterItsStarter() {
         val c = filled()
         c.save()
-        assertEquals(EditorStep.CLAIM, c.step)
-        assertEquals(listOf(ClaimLine(TriggerKind.NFC, "tag-a")), c.claimSummary()!!.stops)
-        assertTrue(stored().isEmpty())
-        c.confirmClaim()
         assertTrue(c.finished)
         assertEquals("tag-a", stored().single().name)
     }
 
     @Test fun aSecondSaveWhileTheDialogIsOpenDoesNothing() {
-        val c = filled()
+        val c = newLock()
         c.save()
         c.save()
-        assertEquals(EditorStep.CLAIM, c.step)
-        c.confirmClaim()
-        c.confirmClaim()
+        assertEquals(EditorStep.GUARD, c.step)
+        c.confirmGuard()
+        c.confirmGuard()
         c.save()
         assertEquals(1, stored().size)
     }
@@ -161,9 +130,8 @@ class RoutineEditorControllerTest {
 
     @Test fun aFailedWriteKeepsTheDraft() {
         val c = filled()
-        c.save()
         env.prefs.fail = true
-        c.confirmClaim()
+        c.save()
         assertEquals(EditorNotice.NotSaved, c.notice)
         assertFalse(c.finished)
         assertEquals(1, c.view()!!.actions.size)
@@ -195,19 +163,17 @@ class RoutineEditorControllerTest {
         e.save()
         assertEquals(EditorStep.GONE, e.step)
         e.saveAsNew()
-        // its trigger is claimed anew, so that is asked like for any new routine
-        assertEquals(EditorStep.CLAIM, e.step)
-        e.confirmClaim()
         assertEquals("Mine", stored().single().name)
     }
 
     @Test fun theDraftAndTheOpenDialogSurviveARecreatedEditor() {
         val c = filled()
-        c.save()
+        c.back()
         val again = editor()
         assertEquals(c.draft, again.draft)
-        assertEquals(EditorStep.CLAIM, again.step)
-        again.confirmClaim()
+        assertEquals(EditorStep.DISCARD, again.step)
+        again.keepEditing()
+        again.save()
         assertEquals(1, stored().size)
     }
 
@@ -224,15 +190,6 @@ class RoutineEditorControllerTest {
         assertEquals(listOf(5), editor().draft!!.actions.map { it.action.idx })
     }
 
-    @Test fun aLockIsNotAdded() {
-        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, switchTypeVal = 19), null) }
-        val c = editor()
-        c.beginPick(null)
-        c.picked(5, "Door", false)
-        assertEquals(EditorNotice.Refused(RoutineRefusal.LOCK), c.notice)
-        assertTrue(c.draft!!.actions.isEmpty())
-    }
-
     @Test fun aDeviceThatCannotBeReadIsNotAdded() {
         env.answer = { DeviceRead.Offline }
         val c = editor()
@@ -247,7 +204,7 @@ class RoutineEditorControllerTest {
         clean.back()
         assertTrue(clean.finished)
         val dirty = editor(s = MapState())
-        dirty.addSource(TriggerKind.NFC, "tag-a")
+        dirty.addTag()
         dirty.back()
         assertEquals(EditorStep.DISCARD, dirty.step)
         assertFalse(dirty.finished)
@@ -275,43 +232,7 @@ class RoutineEditorControllerTest {
         assertTrue(c.view()!!.actions.none { it.canUp || it.canDown })
     }
 
-    /** tag-a switches [idx] directly. */
-    private fun link(idx: Int = 7, scene: Boolean = false) {
-        env.linked = idx to scene
-    }
-
     private fun RoutineEditorController.sourceRow() = view()!!.sources.single()
-
-    private fun RoutineEditorController.choice() = sourceChoices().first { it.source == "tag-a" }
-
-    @Test fun aTriggerOfAProtectedDeviceIsNotTakenOver() {
-        link()
-        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it) { put("Protected", true) }, null) }
-        val c = editor()
-        assertEquals(RoutineSourceRules.Refusal.PROTECTED, c.choice().refusal)
-        c.addSource(TriggerKind.NFC, "tag-a")
-        assertTrue(c.draft!!.sources.isEmpty())
-    }
-
-    @Test fun aTriggerOfASceneWithAGuardedMemberIsNotTakenOver() {
-        link(scene = true)
-        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, type = "Scene", subType = null), SceneBlock.GUARDED) }
-        val c = editor()
-        assertEquals(RoutineSourceRules.Refusal.MEMBER_GUARDED, c.choice().refusal)
-        c.addSource(TriggerKind.NFC, "tag-a")
-        assertTrue(c.draft!!.sources.isEmpty())
-    }
-
-    @Test fun aLinkedDeviceThatCannotBeReadIsNotTakenOver() {
-        link()
-        env.answer = null
-        val c = editor()
-        assertTrue(c.choice().checking)
-        c.addSource(TriggerKind.NFC, "tag-a")
-        env.asked.single().second(DeviceRead.Offline)
-        assertEquals(RoutineSourceRules.Refusal.CANNOT_CHECK, c.choice().refusal)
-        assertTrue(c.draft!!.sources.isEmpty())
-    }
 
     @Test fun savingWhileADeviceIsReadSaysWhy() {
         val c = filled()
@@ -323,23 +244,10 @@ class RoutineEditorControllerTest {
         assertEquals(EditorStep.NONE, c.step)
     }
 
-    @Test fun savingWhileATriggerIsCheckedSaysWhy() {
-        val c = filled()
-        link()
-        env.answer = null
-        c.save()
-        assertEquals(EditorNotice.StillReading, c.notice)
-        assertEquals(EditorStep.NONE, c.step)
-        assertFalse(c.pointAtError)
-    }
-
     @Test fun aFailedSavePointsAtTheErrorOnce() {
-        val c = filled()
-        link()
-        env.answer = { DeviceRead.Offline }
+        val c = editor()
         c.save()
         assertTrue(c.pointAtError)
-        assertTrue(c.sourceRow().blocked)
         c.errorShown()
         assertFalse(c.pointAtError)
     }
@@ -398,7 +306,7 @@ class RoutineEditorControllerTest {
 
     @Test fun aThermostatWhoseValueWasNeverChosenIsNotSaved() {
         val c = addOf(thermostat(5))
-        c.addSource(TriggerKind.NFC, "tag-a")
+        c.addTag()
         assertNotSaved(c)
         assertNotSaved(editor())
     }
@@ -410,27 +318,6 @@ class RoutineEditorControllerTest {
         c.picked(6, "Heating", false)
         assertEquals(RoutineCommand.SETPOINT, c.draft!!.actions.single().action.command)
         assertNotSaved(c)
-    }
-
-    @Test fun aTriggerWithoutAServerIsNotTakenOverWhenThereAreSeveral() {
-        env.state = TriggerServerState.UnscopedFollowsActive
-        env.linked = 5 to false
-        assertNull(editor().choice().refusal)
-        env.servers = env.servers + EditorServer("s2", "Cabin")
-        val c = editor(s = MapState())
-        assertEquals(RoutineSourceRules.Refusal.FOLLOWS_ACTIVE, c.choice().refusal)
-        c.addSource(TriggerKind.NFC, "tag-a")
-        assertTrue(c.draft!!.sources.isEmpty())
-    }
-
-    @Test fun aSourceTheRoutineOwnsStaysUsableWithoutAServer() {
-        env.store.save(RoutineFixtures.routine("r1", "tag-a"))
-        env.state = TriggerServerState.UnscopedFollowsActive
-        env.servers = env.servers + EditorServer("s2", "Cabin")
-        val c = editor("r1")
-        assertNull(c.sourceRow().note)
-        c.removeSource(c.draft!!.sources.single().key)
-        assertNull(c.choice().refusal)
     }
 
     /** An editor recreated after the process died: the draft is there, the device reads are not answered yet. */
@@ -531,28 +418,21 @@ class RoutineEditorControllerTest {
 
     private fun protected(idx: Int) = DeviceFixtures.device(idx = idx, name = "Lamp") { put("Protected", true) }
 
-    @Test fun aDeviceThatBecameProtectedIsSeenOnResumeAndNotSaved() {
+    @Test fun aDeviceThatBecameProtectedIsSeenOnResumeAndNotSavedWithoutAYes() {
         val c = filled()
         env.answer = { DeviceRead.Found(protected(it), null) }
         c.refresh()
-        assertEquals(ActionNote.Refused(RoutineRefusal.PROTECTED), c.view()!!.actions.single().note)
-        c.save()
-        assertEquals(EditorStep.NONE, c.step)
-        assertTrue(c.pointAtError)
-        assertEquals(listOf(RoutineIssue.Problem.REFUSED_TARGET), c.view()!!.actions.single().issues)
-        assertTrue(stored().isEmpty())
+        assertEquals(ActionNote.NeedsConfirmation, c.view()!!.actions.single().note)
+        assertNeedsConfirmation(c)
     }
 
-    @Test fun aProtectedDeviceStaysRefusedWhenTheServerStopsAnswering() {
+    @Test fun aProtectedDeviceStaysGuardedWhenTheServerStopsAnswering() {
         val c = filled()
         env.answer = { DeviceRead.Found(protected(it), null) }
         c.refresh()
         env.answer = { DeviceRead.Offline }
         c.refresh()
-        assertEquals(ActionNote.Refused(RoutineRefusal.PROTECTED), c.view()!!.actions.single().note)
-        c.save()
-        assertEquals(EditorStep.NONE, c.step)
-        assertTrue(stored().isEmpty())
+        assertNeedsConfirmation(c)
     }
 
     @Test fun aChoiceForARemovedRowDoesNotStayPendingAfterTheProcessDied() {
@@ -573,7 +453,7 @@ class RoutineEditorControllerTest {
         assertEquals(EditorNotice.StillReading, c.notice)
         answer(DeviceFixtures.device(idx = 5, name = "Lamp"))
         c.save()
-        assertEquals(EditorStep.CLAIM, c.step)
+        assertTrue(c.finished)
     }
 
     @Test fun aDraftDroppedByReloadDoesNotComeBackAfterTheProcessDied() {
@@ -818,8 +698,7 @@ class RoutineEditorControllerTest {
     @Test fun aSwitchedOffTriggerOrKindIsSaid() {
         val c = filled()
         assertNull(c.view()!!.sources.single().off)
-        env.enabled = false
-        c.refresh()
+        c.setStarterEnabled(c.view()!!.sources.single().key, false)
         assertEquals(SourceOff.TRIGGER, c.view()!!.sources.single().off)
         env.kindsOn = false
         assertEquals(SourceOff.KIND, c.view()!!.sources.single().off)
@@ -833,31 +712,15 @@ class RoutineEditorControllerTest {
 
     private fun RoutineEditorController.sourceNames() = view()!!.sources.map { it.name }
 
-    @Test fun aMissingTriggerIsReplacedInItsPlace() {
-        val c = filled()
+    @Test fun aStarterWithNothingButItsSourceIsMissing_andReplacedInItsPlace() {
+        val c = own(RoutineFixtures.routine("r1", "tag-a"))
         val key = c.view()!!.sources.single().key
-        env.tags.remove("tag-a")
-        c.refresh()
         assertEquals(SourceNote.Missing, c.view()!!.sources.single().note)
         // cancelled: nothing changes
         c.chooseSource(key)
         assertEquals(SourceNote.Missing, c.view()!!.sources.single().note)
-        c.addSource(TriggerKind.NFC, "tag-b")
+        c.addTag("tag-b")
         assertEquals(listOf("tag-b"), c.sourceNames())
-    }
-
-    @Test
-    fun aRoutineWithSchema2Fields_isNotOpened_andStaysAsStored() {
-        val plain = nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine("s2")
-        val routine = plain.copy(note = "n", actions = plain.actions.map { it.copy(exact = true, id = "a1") })
-        assertEquals(RoutineWrite.OK, env.store.save(routine))
-        val editor = editor("s2")
-        assertEquals(EditorClosed.NEWER, editor.closed)
-        assertNull(editor.draft)
-        // nor may a draft made before it changed overwrite it
-        val baseline = RoutineStore.baselineOf(routine)
-        assertEquals(RoutineSave.Newer, env.store.saveEdited(plain, baseline))
-        assertEquals(baseline, RoutineStore.baselineOf(stored().single()))
     }
 
     // ---- routines with starters of their own ---------------------------------------------------------------------
@@ -879,7 +742,7 @@ class RoutineEditorControllerTest {
 
     private fun own(routine: Routine, s: MapState = MapState()): RoutineEditorController {
         assertEquals(RoutineWrite.OK, env.store.save(routine))
-        return editor(routine.id, s, true)
+        return editor(routine.id, s)
     }
 
     @Test fun anOwnStarterIsShownWithItsName_notAsAMissingTrigger() {
@@ -892,7 +755,7 @@ class RoutineEditorControllerTest {
         val routine = converted()
         val saved = MapState()
         own(routine, saved).rename("Mine")
-        val c = editor(routine.id, saved, true)
+        val c = editor(routine.id, saved)
         c.save()
         assertTrue(c.finished)
         assertEquals(routine.copy(name = "Mine"), stored().single())
@@ -912,7 +775,7 @@ class RoutineEditorControllerTest {
         val saved = MapState()
         assertEquals(RoutineWrite.OK, env.store.save(routine))
         assertEquals(RoutineWrite.OK, env.store.setCode(routine, routine.actions[0], "90817263"))
-        val c = editor(routine.id, saved, true)
+        val c = editor(routine.id, saved)
         c.rename("Mine")
         assertTrue((saved.map.values.joinToString() + c.draft + c.view()).none90817263())
         c.save()
@@ -949,7 +812,7 @@ class RoutineEditorControllerTest {
         own(wifi, state)
         val draft = RoutineDraftJson.read(state["draft"])!!
         state["draft"] = RoutineDraftJson.write(draft.copy(sources = draft.sources.map { it.copy(enabled = true) }))
-        val e = editor("s3", state, true)
+        val e = editor("s3", state)
         e.save()
         assertFalse(e.finished)
         assertEquals(EditorStep.GUARD, e.step)
@@ -973,7 +836,7 @@ class RoutineEditorControllerTest {
         val s = MapState()
         own(routine, s)
         s["draft"] = RoutineDraftJson.write(change(RoutineDraftJson.read(s["draft"])!!))
-        return editor(routine.id, s, true)
+        return editor(routine.id, s)
     }
 
     private fun also(kind: TriggerKind, source: String, event: TriggerEvent): (RoutineDraft) -> RoutineDraft = { d ->
@@ -1066,8 +929,8 @@ class RoutineEditorControllerTest {
     /** A new routine with its own tag starter and a lock as action. */
     private fun newLock(): RoutineEditorController {
         env.answer = { door(it) }
-        return editor(ownStarters = true).also {
-            it.addSource(TriggerKind.NFC, "tag-a")
+        return editor().also {
+            it.addTag()
             assertTrue(it.beginPick(null))
             it.picked(5, "Front door", false)
         }
@@ -1086,33 +949,23 @@ class RoutineEditorControllerTest {
         c.save()
         assertEquals(EditorStep.GUARD, c.step)
         c.confirmGuard()
-        if (c.step == EditorStep.CLAIM) c.confirmClaim()
         assertTrue(c.finished)
         val routine = stored().single()
         assertTrue(routine.actions.single().allowGuarded)
         assertEquals(listOf("tag-a"), routine.triggers.map { it.source })
     }
 
-    @Test fun withoutStartersOfItsOwn_aLockIsRefusedAsBefore() {
-        env.answer = { door(it) }
-        val c = editor()
-        assertTrue(c.beginPick(null))
-        c.picked(5, "Front door", false)
-        assertTrue(c.view()!!.actions.isEmpty())
-        assertEquals(EditorNotice.Refused(RoutineRefusal.LOCK), c.notice)
-    }
-
     @Test fun anOpenQuestionIsNotAYesForANewEditor() {
         val s = MapState()
         env.answer = { door(it) }
-        val c = editor(null, s, true)
-        c.addSource(TriggerKind.NFC, "tag-a")
+        val c = editor(null, s)
+        c.addTag()
         c.beginPick(null)
         c.picked(5, "Front door", false)
         c.save()
         assertEquals(EditorStep.GUARD, c.step)
 
-        val again = editor(null, s, true)
+        val again = editor(null, s)
         assertEquals(EditorStep.NONE, again.step)
         again.confirmGuard()
         assertTrue(stored().isEmpty())
@@ -1151,7 +1004,7 @@ class RoutineEditorControllerTest {
 
     @Test fun aVoicePhraseAloneCannotStartALock() {
         env.answer = { door(it) }
-        val c = editor(ownStarters = true)
+        val c = editor()
         c.starterCaptured(TriggerKind.SPEECH, voice("open up", "Open"))
         c.beginPick(null)
         c.picked(5, "Front door", false)
@@ -1160,7 +1013,7 @@ class RoutineEditorControllerTest {
         assertTrue(RoutineIssue.Problem.VOICE_ONLY_LOCK in c.view()!!.actions.single().issues)
         assertTrue(stored().isEmpty())
 
-        c.addSource(TriggerKind.NFC, "tag-a")
+        c.addTag()
         c.save()
         assertEquals(EditorStep.GUARD, c.step)
     }
@@ -1188,8 +1041,8 @@ class RoutineEditorControllerTest {
     /** A new routine for a protected device, and the state it is kept in. */
     private fun newSafe(s: MapState = MapState()): RoutineEditorController {
         env.answer = { safe(it) }
-        return editor(null, s, true).also {
-            it.addSource(TriggerKind.NFC, "tag-a")
+        return editor(null, s).also {
+            it.addTag()
             assertTrue(it.beginPick(null))
             it.picked(5, "Safe", false)
         }
@@ -1202,7 +1055,6 @@ class RoutineEditorControllerTest {
     private fun RoutineEditorController.saveAndAllow() {
         save()
         if (step == EditorStep.GUARD) confirmGuard()
-        if (step == EditorStep.CLAIM) confirmClaim()
     }
 
     private fun codes() = env.prefs.map["routine_codes"].orEmpty()
@@ -1224,13 +1076,13 @@ class RoutineEditorControllerTest {
         assertTrue("90817263" in codes())
         assertTrue(stored().single().toString().none90817263())
 
-        val again = editor(stored().single().id, MapState(), true)
+        val again = editor(stored().single().id, MapState())
         assertEquals(CodeStatus.SAVED, again.status())
         again.code("1111")
         again.saveAndAllow()
         assertTrue("1111" in codes() && codes().none90817263())
 
-        val removing = editor(stored().single().id, MapState(), true)
+        val removing = editor(stored().single().id, MapState())
         removing.code(null)
         assertEquals(CodeStatus.REMOVING, removing.status())
         assertTrue("1111" in codes())
@@ -1247,9 +1099,9 @@ class RoutineEditorControllerTest {
 
         for (change in listOf("1111", null)) {
             val s = MapState()
-            editor(id, s, true).code(change)
+            editor(id, s).code(change)
             assertTrue(s.map.values.all { it.orEmpty().none90817263() && "1111" !in it.orEmpty() })
-            val back = editor(id, s, true)
+            val back = editor(id, s)
             assertEquals(CodeStatus.LOST, back.status())
             assertTrue(back.unsaved)
             back.save()
@@ -1267,12 +1119,11 @@ class RoutineEditorControllerTest {
     @Test fun aLostCodeChangeCanBeSavedWithoutAfterAYes() {
         val s = MapState()
         newSafe(s).code("90817263")
-        val back = editor(null, s, true)
+        val back = editor(null, s)
         assertEquals(CodeStatus.LOST, back.status())
         back.save()
         back.confirmCodeLost()
         if (back.step == EditorStep.GUARD) back.confirmGuard()
-        if (back.step == EditorStep.CLAIM) back.confirmClaim()
         assertTrue(back.finished)
         assertTrue(codes().none90817263())
     }
@@ -1284,12 +1135,12 @@ class RoutineEditorControllerTest {
         val routine = stored().single().copy(serverId = null, serverName = null, activeServer = true)
         assertEquals(RoutineWrite.OK, env.store.save(routine))
         assertEquals(RoutineWrite.OK, env.store.setCode(routine, routine.actions[0], "90817263", "s2", "Cabin"))
-        val other = editor(routine.id, MapState(), true)
+        val other = editor(routine.id, MapState())
         assertEquals(CodeStatus.SAVED, other.status())
         assertEquals("Cabin", other.view()!!.actions.single().codeServer)
 
         env.store.setCode(routine, routine.actions[0], "90817263", "s1", "Home")
-        assertNull(editor(routine.id, MapState(), true).view()!!.actions.single().codeServer)
+        assertNull(editor(routine.id, MapState()).view()!!.actions.single().codeServer)
     }
 
     @Test fun aCancelledOrFailedSaveStoresNoCode() {
@@ -1299,9 +1150,8 @@ class RoutineEditorControllerTest {
         assertEquals(EditorStep.DISCARD, c.step)
         c.keepEditing()
         c.save()
-        c.confirmGuard()
         env.prefs.fail = true
-        c.confirmClaim()
+        c.confirmGuard()
         assertFalse(c.finished)
         assertTrue(codes().isEmpty())
         assertEquals(CodeStatus.ENTERED, c.status())
@@ -1319,10 +1169,10 @@ class RoutineEditorControllerTest {
         c.saveAndAllow()
         assertTrue(codes().none90817263())
 
-        val d = editor(stored().single().id, MapState(), true)
+        val d = editor(stored().single().id, MapState())
         d.code("2222")
         d.saveAndAllow()
-        val e = editor(stored().single().id, MapState(), true)
+        val e = editor(stored().single().id, MapState())
         e.beginPick(e.draft!!.actions.single().key)
         e.picked(7, "Safe", false)
         e.saveAndAllow()
@@ -1346,15 +1196,6 @@ class RoutineEditorControllerTest {
         assertEquals(CodeStatus.NONE, c.status())
     }
 
-    @Test fun withoutStartersOfItsOwnThereIsNoCode() {
-        val c = filled()
-        c.code("90817263")
-        assertNull(c.status())
-        c.save()
-        c.confirmClaim()
-        assertTrue(codes().isEmpty())
-    }
-
     // ---- starters of the routine's own -----------------------------------------------------------------------------
 
     private fun tag(id: String, name: String = "Door") = NFCInfo().also {
@@ -1367,7 +1208,7 @@ class RoutineEditorControllerTest {
         it.name = name
     }
 
-    private fun starterEditor(s: MapState = state) = editor(null, s, true)
+    private fun starterEditor(s: MapState = state) = editor(null, s)
 
     private fun sources(s: MapState = state) = RoutineDraftJson.read(s["draft"])!!.sources
 
@@ -1394,7 +1235,6 @@ class RoutineEditorControllerTest {
     }
 
     @Test fun offersStartersOfOtherRoutines() {
-        env.tags.clear()
         otherRoutine(RoutineTrigger(TriggerKind.QR, "ab12", TriggerEvent.FIRE, name = "Code", data = JsonObject()))
         val c = starterEditor()
         assertEquals(listOf("Code"), c.sourceChoices().map { it.name })
@@ -1442,7 +1282,7 @@ class RoutineEditorControllerTest {
         first.saveAndAllow()
         val id = stored().single().id
         assertEquals(RoutineWrite.OK, env.store.setEnabled(id, false))
-        val c = editor(id, MapState(), true)
+        val c = editor(id, MapState())
         // the switch of the hub, while the editor is open
         assertEquals(RoutineWrite.OK, env.store.setEnabled(id, true))
         c.rename("Mine")
@@ -1466,7 +1306,7 @@ class RoutineEditorControllerTest {
         assertTrue(first.beginPick(null))
         first.picked(5, "Lamp", false)
         first.saveAndAllow()
-        val again = editor(stored().single().id, MapState(), true)
+        val again = editor(stored().single().id, MapState())
         again.rename("Another name")
         again.saveAndAllow()
         assertTrue(again.finished)
@@ -1487,13 +1327,6 @@ class RoutineEditorControllerTest {
         assertEquals(1, plan.others)
         assertTrue(plan.turnOn.isEmpty())
         assertTrue(c.masterPlan { true }.ask.isEmpty())
-    }
-
-    @Test fun nothingIsCapturedWhenTheStartersAreNotTheRoutinesOwn() {
-        val c = editor()
-        c.starterCaptured(TriggerKind.NFC, tag("t1"))
-        assertTrue(c.view()!!.sources.isEmpty())
-        assertFalse(c.unsaved)
     }
 
     @Test fun aStarterTheRoutineHasAlreadyIsToldNotAddedAgain() {
@@ -1536,7 +1369,6 @@ class RoutineEditorControllerTest {
         c.rename("Unsaved")
         c.change(TriggerKind.WIFI, wifi("work", "Mine"))
         c.save()
-        if (c.step == EditorStep.CLAIM) c.confirmClaim()
         assertTrue(c.finished)
         val saved = stored().single()
         assertEquals("Unsaved", saved.name)
@@ -1565,7 +1397,7 @@ class RoutineEditorControllerTest {
         val s = MapState()
         val c = own(door(), s)
         c.changeStarter(c.view()!!.sources.single().key)
-        val again = editor(stored().single().id, s, true)
+        val again = editor(stored().single().id, s)
         again.starterCaptured(TriggerKind.WIFI, wifi("work"))
         assertEquals(listOf("work"), sources(s).map { it.source })
         again.changeStarter(sources(s).single().key)
@@ -1598,11 +1430,10 @@ class RoutineEditorControllerTest {
     private fun savedWithEffects(c: RoutineEditorController, id: Int): Map<Int, GeofenceTransitionRule.State> {
         val states = HashMap(mapOf(id to GeofenceTransitionRule.State.INSIDE))
         env.effects = RoutineSideEffects(
-            true, { emptyList() }, {}, { RoutineRegistrations.placeEntries(env.store.list()) }, {},
+            { emptyList() }, {}, { RoutineRegistrations.placeEntries(env.store.list()) }, {},
             { ids -> ids.forEach { states.remove(it) } },
         )
         c.save()
-        if (c.step == EditorStep.CLAIM) c.confirmClaim()
         assertTrue(c.finished)
         return states
     }
@@ -1662,15 +1493,6 @@ class RoutineEditorControllerTest {
         assertFalse(StarterChange.generated("", listOf("")))
     }
 
-    @Test fun aMissingTriggerIsReplacedByANewOne() {
-        val c = own(converted().copy(triggers = listOf(RoutineTrigger(TriggerKind.NFC, "tag-a", TriggerEvent.FIRE))))
-        env.tags.remove("tag-a")
-        c.refresh()
-        c.chooseSource(c.view()!!.sources.single().key)
-        c.starterCaptured(TriggerKind.NFC, tag("t1"))
-        assertEquals(listOf("Door"), c.view()!!.sources.map { it.name })
-    }
-
     @Test fun aCancelledReplaceDoesNotMakeTheNextCaptureReplace() {
         val c = starterEditor()
         c.starterCaptured(TriggerKind.WIFI, WifiInfo().also { it.ssid = "Attic"; it.name = "Wifi" })
@@ -1691,7 +1513,6 @@ class RoutineEditorControllerTest {
         val routine = converted1()
         val c = changed(routine, also(TriggerKind.WIFI, "work", TriggerEvent.CONNECT))
         c.save()
-        if (c.step == EditorStep.CLAIM) c.confirmClaim()
         assertTrue(c.finished)
         assertFalse(stored().single().actions.single().exact)
     }
@@ -1748,7 +1569,6 @@ class RoutineEditorControllerTest {
         assertTrue(c.beginPick(null))
         c.picked(5, "Lamp", false)
         c.save()
-        if (c.step == EditorStep.CLAIM) c.confirmClaim()
         assertTrue(c.finished)
         val triggers = stored().single().triggers
         assertEquals(listOf(TriggerEvent.CONNECT, TriggerEvent.DISCONNECT), triggers.map { it.event })
@@ -1777,31 +1597,14 @@ class RoutineEditorControllerTest {
         assertTrue(sources().isEmpty())
     }
 
-    @Test fun pickingAStoredTriggerCopiesItsIdAndName() {
-        val c = starterEditor()
-        c.addSource(TriggerKind.NFC, "tag-a")
-        val row = sources().single()
-        assertEquals("tag-a", row.source)
-        assertEquals("tag-a", row.name)
-        assertTrue(row.isOwn)
-    }
-
     @Test fun aStarterOfAnotherRoutineIsCopiedAndSaysWhoElseUsesIt() {
         otherRoutine(RoutineTrigger(TriggerKind.NFC, "tag-a", TriggerEvent.FIRE, name = "Front door"))
         val c = starterEditor()
         val choice = c.sourceChoices().first { it.source == "tag-a" }
-        assertNull(choice.refusal)
         assertEquals(listOf("Other"), choice.alsoUsedBy)
         c.addSource(TriggerKind.NFC, "tag-a")
         assertEquals("Front door", sources().single().name)
         assertEquals(listOf("Other"), c.view()!!.sources.single().alsoUsedBy)
-    }
-
-    @Test fun aHeldTriggerStaysRefusedWithoutOwnStarters() {
-        otherRoutine(RoutineTrigger(TriggerKind.NFC, "tag-a", TriggerEvent.FIRE))
-        assertEquals(
-            RoutineSourceRules.Refusal.USED, editor().sourceChoices().first { it.source == "tag-a" }.refusal,
-        )
     }
 
     @Test fun aPhraseOfAnotherRoutineIsRefusedByName() {

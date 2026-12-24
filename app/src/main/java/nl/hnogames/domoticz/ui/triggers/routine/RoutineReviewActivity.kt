@@ -218,8 +218,7 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         val routine = item.routine
         val lines = ArrayList<String>()
         RoutineReviewModel.starters(routine).forEach { (trigger, events) ->
-            val name = review.triggerName(trigger.kind, trigger.source) ?: trigger.name.orEmpty()
-            lines.add(RoutineTexts.whenLine(this, RoutineTriggerLine(trigger.kind, name, events)))
+            lines.add(RoutineTexts.whenLine(this, RoutineTriggerLine(trigger.kind, trigger.name.orEmpty(), events)))
         }
         lines.addAll(RoutineGuardTexts.actions(this, routine.actions))
         lines.add(RoutineGuardTexts.conditions(this, routine.checks))
@@ -247,7 +246,7 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
     private fun ask(review: RoutineReviewViewModel, item: ReviewItem) {
         val routine = item.routine
         val summary = GuardSummary.of(
-            routine, routine.actions.filter { it.unconfirmed }.ifEmpty { routine.actions }, review::triggerName,
+            routine, routine.actions.filter { it.unconfirmed }.ifEmpty { routine.actions }, { _, _ -> null },
         ).copy(unchecked = !item.guarded)
         RoutineConfirmDialog.show(
             supportFragmentManager, ACTION_CONFIRM, routine.id + "\n" + item.baseline,
@@ -260,7 +259,7 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
     private fun switched(results: Map<String, RoutineWrite>) {
         told(results.values)
         val on = results.filterValues { it == RoutineWrite.OK }.keys
-        if (on.isEmpty() || !RoutineStarters.OWN_STARTERS) return
+        if (on.isEmpty()) return
         val review = model ?: return
         review.masterPending = review.masterPending + on
         askMasters()

@@ -5,7 +5,6 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
-import nl.hnogames.domoticz.triggers.routine.RoutineSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -38,7 +37,7 @@ class RoutineDraftTest {
     fun draftsSurviveTheRoundTrip() {
         val empty = RoutineDraft.new(null, null, "n1")
         val incomplete = empty.edit(
-            RoutineEdit.AddSource(TriggerKind.WIFI, "home"),
+            addSource(TriggerKind.WIFI, "home"),
             RoutineEdit.SetEvents(1, emptySet()),
             RoutineEdit.AddCheck(RoutineCheck.Weekdays(emptySet())),
             RoutineEdit.AddCheck(RoutineCheck.TimeWindow(5, 5)),
@@ -78,16 +77,6 @@ class RoutineDraftTest {
         assertTrue(stored.edit(RoutineEdit.Rename("x")).isDirty)
         assertFalse(stored.edit(RoutineEdit.Rename("x"), RoutineEdit.Rename(stored.name)).isDirty)
         assertFalse(stored.edit(RoutineEdit.RemoveSource(1), RoutineEdit.UndoRemove).isDirty)
-    }
-
-    @Test
-    fun claimDiff_namesWhatASaveTakesAndGivesUp() {
-        val draft = full().edit(RoutineEdit.RemoveSource(1), RoutineEdit.AddSource(TriggerKind.QR, "code"))
-        assertEquals(
-            RoutineClaimDiff(listOf(RoutineSource("QR", "code")), listOf(RoutineSource("NFC", "tag-a"))),
-            RoutineClaimDiff.of(draft),
-        )
-        assertEquals(RoutineClaimDiff(emptyList(), emptyList()), RoutineClaimDiff.of(full()))
     }
 
     @Test

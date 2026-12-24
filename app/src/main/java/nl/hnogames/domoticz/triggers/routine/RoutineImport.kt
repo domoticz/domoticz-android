@@ -103,8 +103,8 @@ class ImportOutcome {
 }
 
 /**
- * Which settings an export holds, and what an import of a file writes. With [ownStarters] the routines own what starts
- * them: no file then writes a trigger list, a claim or anything that belongs to this device alone.
+ * Which settings an export holds, and what an import of a file writes. The routines own what starts them: no file
+ * writes a trigger list, a claim or anything that belongs to this device alone.
  */
 object RoutineImport {
     private const val LAST_WIFI = "lastWifiConnection"
@@ -117,7 +117,7 @@ object RoutineImport {
         TriggerStore.isBackupKey(key) || RoutineRepairs.isPrivateKey(key)
 
     @JvmStatic
-    fun exports(key: String, ownStarters: Boolean): Boolean = !isLocal(key) && !(ownStarters && key == LAST_WIFI)
+    fun exports(key: String): Boolean = !isLocal(key) && key != LAST_WIFI
 
     private fun isList(key: String) = TriggerKind.values().any { it.prefKey == key }
 
@@ -125,7 +125,7 @@ object RoutineImport {
     internal fun holdsEntries(value: Any?) = value is String && value.isNotBlank() && value.trim() != "null" &&
         TriggerJson.parseArray(value)?.size() != 0
 
-    /** A file never brings these once routines own their starters. */
+    /** A file never brings these. */
     private fun isNeverWritten(key: String) =
         isList(key) || key == LAST_WIFI || key == TriggerMigration.FLAG || key == RoutineStore.CLAIMS_KEY
 
@@ -135,10 +135,10 @@ object RoutineImport {
      */
     @JvmStatic
     fun apply(
-        file: Map<String, Any?>, prefs: SharedPreferences, ownStarters: Boolean,
+        file: Map<String, Any?>, prefs: SharedPreferences,
         normalize: () -> (String?) -> String, outcome: ImportOutcome,
     ): Boolean = RoutineStore.locked {
-        when (val plan = plan(file, prefs.all, ownStarters, normalize)) {
+        when (val plan = plan(file, prefs.all, normalize)) {
             is ImportPlan.Refused -> {
                 outcome.refusal = plan.reason
                 val help = RefusalHelp.of(plan.reason, RoutineUpgrade.last)
@@ -171,32 +171,32 @@ object RoutineImport {
      * compared; it is only asked for a file with trigger lists.
      */
     internal fun plan(
-        file: Map<String, Any?>, device: Map<String, Any?>, ownStarters: Boolean, normalize: () -> (String?) -> String,
+        file: Map<String, Any?>, device: Map<String, Any?>, normalize: () -> (String?) -> String,
     ): ImportPlan {
         // entries on the device mean the conversion is still to come
-        if (ownStarters && TriggerKind.values().any { holdsEntries(device[it.prefKey]) }) {
+        if (TriggerKind.values().any { holdsEntries(device[it.prefKey]) }) {
             return ImportPlan.Refused(ImportRefusal.NOT_CONVERTED)
         }
         val values = LinkedHashMap<String, Any>()
         for ((key, value) in file) {
             if (value == null || key.isEmpty() || isLocal(key) || RoutineStore.isWrongTypeTriggerList(key, value) ||
-                RoutineStore.isRoutineKey(key) || ownStarters && isNeverWritten(key)
+                RoutineStore.isRoutineKey(key) || isNeverWritten(key)
             ) continue
             if (value is Boolean || value is Float || value is Int || value is Long || value is String || value is Set<*>) {
                 values[key] = value
             }
         }
         val lists = LinkedHashMap<TriggerKind, String>()
-        if (ownStarters) TriggerKind.values().forEach { kind -> (file[kind.prefKey] as? String)?.let { lists[kind] = it } }
+        TriggerKind.values().forEach { kind -> (file[kind.prefKey] as? String)?.let { lists[kind] = it } }
 
-        if (ownStarters) stored(file, device, lists.isEmpty())?.let { return ImportPlan.Refused(it) }
+        stored(file, device, lists.isEmpty())?.let { return ImportPlan.Refused(it) }
 
         val lost = LinkedHashSet<LostCodes>()
-        val (refused, routineValues) = if (lists.isEmpty()) null to replaced(file, device, ownStarters, lost)
+        val (refused, routineValues) = if (lists.isEmpty()) null to replaced(file, device, lost)
         else merged(file, lists, device, normalize(), lost)
         if (refused != null) return ImportPlan.Refused(refused)
         values.putAll(routineValues)
-        return ImportPlan.Write(values, lost, if (ownStarters) waiting(device, routineValues) else 0)
+        return ImportPlan.Write(values, lost, waiting(device, routineValues))
     }
 
     /**
@@ -222,13 +222,13 @@ object RoutineImport {
         (list as? RoutineList.Ok)?.newer == true || (list as? RoutineList.Unreadable)?.newer == true
 
     private fun replaced(
-        file: Map<String, Any?>, device: Map<String, Any?>, ownStarters: Boolean, lost: MutableSet<LostCodes>,
+        file: Map<String, Any?>, device: Map<String, Any?>, lost: MutableSet<LostCodes>,
     ): Map<String, String> {
         fun mine(key: String) = device[key] as? String
         val codes = mine(RoutineStore.CODES_KEY)
         val values = RoutineStore.importValues(
             file, mine(RoutineStore.KEY), mine(RoutineStore.CLAIMS_KEY), codes, mine(SERVERS),
-            mine(ACTIVE), ownStarters, mine(WifiMemories.CODES_KEY), mine(WifiMemories.KEY),
+            mine(ACTIVE), true, mine(WifiMemories.CODES_KEY), mine(WifiMemories.KEY),
         ) { lost.add(it) }
         // the routines of the file come in next to codes that cannot be read
         if (RoutineStore.KEY !in values || RoutineCodes.read(codes) != null || RoutineCodes.isNewer(codes)) return values
