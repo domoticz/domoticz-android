@@ -61,6 +61,35 @@ class VoiceHelpTest {
         assertEquals(VoiceHelpLine.More(3), l[VoiceHelp.MAX_PHRASES + 1])
     }
 
+    @Test fun aPhraseOfARoutineNamesTheRoutine() {
+        val starter = nl.hnogames.domoticz.triggers.routine.RoutineTrigger(
+            nl.hnogames.domoticz.triggers.TriggerKind.SPEECH, "a", nl.hnogames.domoticz.triggers.TriggerEvent.FIRE,
+        )
+        val routine = nl.hnogames.domoticz.triggers.routine.Routine(
+            name = "Evening", serverId = null, serverName = "S", triggers = listOf(starter), checks = emptyList(),
+            actions = emptyList(), enabled = true, id = "r1",
+        )
+        val list = nl.hnogames.domoticz.triggers.routine.RoutineList.Ok(
+            listOf(nl.hnogames.domoticz.triggers.routine.RoutineEntry.Ready(routine)), false, com.google.gson.JsonObject(),
+        )
+        assertEquals(
+            listOf(VoiceHelpPhrase("a", listOf("Evening")), VoiceHelpPhrase("b", emptyList())),
+            VoiceHelp.phrases(list, listOf(entry("a"), entry("b")), en),
+        )
+    }
+
+    @Test fun exactlyTheCapHasNoMoreLine() {
+        val l = lines((1..VoiceHelp.MAX_PHRASES).map { phrase("p$it") })
+        assertTrue(l.none { it is VoiceHelpLine.More })
+        assertEquals(VoiceHelpLine.More(1), lines((1..3).map { phrase("p$it") }, max = 2).single { it is VoiceHelpLine.More })
+    }
+
+    @Test fun aPhraseIsMadeSafeToShow() {
+        assertEquals(listOf("x⟨U+202E⟩y"), listed(entry("x\u202Ey")))
+        // the name fallback is made safe too
+        assertEquals(listOf("x⟨U+202E⟩y"), listed(entry("   ", "x\u202Ey")))
+    }
+
     @Test fun aLongPhraseIsCutForDisplay() {
         val shown = listed(entry("a".repeat(150))).single()
         assertEquals(TriggerDisplayText.MAX, shown.length)

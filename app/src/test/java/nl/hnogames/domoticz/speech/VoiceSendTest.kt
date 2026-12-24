@@ -30,7 +30,6 @@ class VoiceSendTest {
         assertEquals(7, t.idx)
         assertNull(t.password)
         assertNull(t.value)
-        assertNull(t.entryId)
         assertTrue(t.isSceneOrGroup)
         assertEquals("srv", t.serverId)
         assertEquals("Home", t.serverName)

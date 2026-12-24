@@ -32,8 +32,6 @@ data class TriggerTarget(
     /** The server the entry is scoped to; both null for an entry saved before scoping (it follows the active server). */
     val serverId: String?,
     val serverName: String?,
-    /** The id of the stored entry (its [TriggerKind.idField] value), used to record the last run; null records nothing. */
-    val entryId: String? = null,
 ) {
     /** Without the passcode, and without ids and names. */
     override fun toString() = "TriggerTarget(idx=$idx, scene=$isSceneOrGroup)"
@@ -169,7 +167,6 @@ object TriggerExecutor {
         fun done(outcome: TriggerOutcome, reason: String? = null) {
             if (once.compareAndSet(false, true)) {
                 main.removeCallbacks(timeout)
-                record(app, kind, event, target, outcome)
                 onDone(outcome, reason)
             }
         }
@@ -181,16 +178,6 @@ object TriggerExecutor {
                 Log.e(TAG, "$kind trigger for idx ${target.idx} failed to start", e)
                 done(TriggerOutcome.FAILED)
             }
-        }
-    }
-
-    /** Every firing path ends in [run]'s done step, so the last run is recorded here once. Never throws into the caller. */
-    private fun record(app: Context, kind: TriggerKind, event: TriggerEvent, target: TriggerTarget, outcome: TriggerOutcome) {
-        try {
-            if (target.entryId != null)
-                TriggerRunLog.of(app).record(kind, target.entryId, TriggerLastRun(System.currentTimeMillis(), event, outcome))
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not record the $kind run: ${e.javaClass.simpleName}")
         }
     }
 

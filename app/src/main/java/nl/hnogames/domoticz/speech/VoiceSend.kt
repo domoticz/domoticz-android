@@ -54,7 +54,7 @@ object VoiceSend {
     /** The server of the catalog the target came from; no passcode is ever sent. */
     @JvmStatic
     fun target(key: VoiceKey, serverId: String?, serverName: String?): TriggerTarget = TriggerTarget(
-        key.idx, null, null, key.kind == VoiceTargetKind.SCENE || key.kind == VoiceTargetKind.GROUP, serverId, serverName, null,
+        key.idx, null, null, key.kind == VoiceTargetKind.SCENE || key.kind == VoiceTargetKind.GROUP, serverId, serverName,
     )
 
     /**

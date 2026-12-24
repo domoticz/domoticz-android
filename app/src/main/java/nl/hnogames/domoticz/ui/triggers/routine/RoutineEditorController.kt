@@ -1093,7 +1093,7 @@ class RoutineEditorController(
                 }
             )
         if (p.sensor) return sensorRead(p, d, found)
-        val result = RoutineActionRules.commands(found.device, found.members, env.mapper, true)
+        val result = RoutineActionRules.commands(found.device, found.members, env.mapper, guarded = true)
         if (result !is RoutineActionRules.Result.Offered) {
             return tell(EditorNotice.Refused((result as RoutineActionRules.Result.Refused).reason))
         }
@@ -1124,7 +1124,7 @@ class RoutineEditorController(
         val d = draft ?: return null
         val row = d.actions.firstOrNull { it.key == key } ?: return null
         val found = reads[ref(d, row)] as? DeviceRead.Found ?: return null
-        return RoutineActionRules.commands(found.device, found.members, env.mapper, true)
+        return RoutineActionRules.commands(found.device, found.members, env.mapper, guarded = true)
             as? RoutineActionRules.Result.Offered
     }
 

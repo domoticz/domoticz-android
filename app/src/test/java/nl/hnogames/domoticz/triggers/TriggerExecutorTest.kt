@@ -86,7 +86,7 @@ class TriggerExecutorTest {
 
     @Test
     fun theTextOfATargetHoldsNoPasscode() {
-        val text = TriggerTarget(7, "s3cr3t", "Level", false, "server-1", "Home", "tag").toString()
-        for (hidden in listOf("s3cr3t", "server-1", "Home", "tag")) assertFalse(hidden, hidden in text)
+        val text = TriggerTarget(7, "s3cr3t", "Level", false, "server-1", "Home").toString()
+        for (hidden in listOf("s3cr3t", "server-1", "Home")) assertFalse(hidden, hidden in text)
     }
 }
