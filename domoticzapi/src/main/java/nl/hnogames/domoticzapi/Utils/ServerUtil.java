@@ -13,8 +13,14 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
@@ -42,10 +48,21 @@ public class ServerUtil {
     private boolean pinned = false;
 
     /**
-     * True when the last load of the persisted server list hit a parse error, so the in-memory
-     * list may be truncated. A pinned save must not write such a list back.
+     * True when the last load of the persisted server list could not read all of it. A pinned save
+     * must not write then.
      */
     private boolean serverListLoadFailed = false;
+
+    /**
+     * True when nothing of the persisted server list could be read. The list in memory is then only
+     * a stand-in and nothing is ever written, see {@link #replaceDamagedList()}.
+     */
+    private boolean serverListDamaged = false;
+
+    /**
+     * Stored entries that could not be read, as raw JSON. Every save writes them back.
+     */
+    private final List<String> unreadableEntries = new ArrayList<>();
 
     /**
      * Constructor ServerUtils
@@ -59,13 +76,28 @@ public class ServerUtil {
             gson = gsonBuilder.create();
 
             prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
-            loadDomoticzServers();
+            loadOrRecover();
+        }
+    }
 
-            if (mServerList == null || mServerList.size() <= 0) {
-                //try to recover from previous settings framework:
-                Log.i(this.getClass().getSimpleName(), "Recovering old settings to new Object model");
-                loadPreviousSettingsToServerInfo();
-            }
+    /**
+     * Same as {@link #ServerUtil(Context)} reading from the given preferences directly (no
+     * Context); for JVM tests.
+     */
+    public ServerUtil(SharedPreferences prefs) {
+        this.gson = new GsonBuilder().excludeFieldsWithoutExposeAnnotation().create();
+        this.prefs = prefs;
+        if (prefs != null)
+            loadOrRecover();
+    }
+
+    private void loadOrRecover() {
+        loadDomoticzServers();
+        // an empty list here means nothing is stored; a damaged one has a stand-in entry
+        if (mServerList.isEmpty()) {
+            //try to recover from previous settings framework:
+            Log.i(this.getClass().getSimpleName(), "Recovering old settings to new Object model");
+            loadPreviousSettingsToServerInfo();
         }
     }
 
@@ -125,139 +157,217 @@ public class ServerUtil {
     }
 
     /**
-     * Load settings from sharedprefs
+     * Load settings from sharedprefs. Every stored entry is read on its own, so one bad entry never
+     * costs the others.
      */
     private void loadDomoticzServers() {
-        serverListLoadFailed = false;
-        String serverSettings = prefs.getString(SERVER_PREFS, "");
+        serverListDamaged = false;
+        unreadableEntries.clear();
+        mServerList = new ArrayList<>();
 
+        String serverSettings = prefs.getString(SERVER_PREFS, "");
         if (!UsefulBits.isEmpty(serverSettings)) {
-            mServerList = new ArrayList<>();
-            String JSON_VALUE_PAIRS = "nameValuePairs";
-            String JSON_CONFIG_INFO = "configInfo";
-            String JSON_OBJECT = "jsonObject";
-            String serverUpdateInfoJSON_SERVER_UPDATE_INFO = "serverUpdateInfo";
+            List<ServerInfo> readable = new ArrayList<>();
             try {
                 JSONArray jsonSettingsArray = new JSONArray(serverSettings);
                 for (int i = 0; i < jsonSettingsArray.length(); i++) {
-                    JSONObject jsonServer = jsonSettingsArray.getJSONObject(i);
-                    ServerInfo oPrefServer = new ServerInfo();
-                    oPrefServer.setServerName(jsonServer.getString("SERVER_NAME"));
-                    if (jsonServer.has("SERVER_UNIQUE_ID"))
-                        oPrefServer.setServerUniqueId(jsonServer.getString("SERVER_UNIQUE_ID"));
-                    oPrefServer.setRemoteServerUsername(jsonServer.getString("REMOTE_SERVER_USERNAME"));
-                    oPrefServer.setRemoteServerPassword(jsonServer.getString("REMOTE_SERVER_PASSWORD"));
-                    oPrefServer.setRemoteServerUrl(jsonServer.getString("REMOTE_SERVER_URL"));
-                    oPrefServer.setRemoteServerDirectory(jsonServer.getString("REMOTE_SERVER_DIRECTORY"));
-                    oPrefServer.setRemoteServerPort(jsonServer.getString("REMOTE_SERVER_PORT"));
-                    oPrefServer.setRemoteServerSecure(jsonServer.getBoolean("REMOTE_SERVER_SECURE"));
-                    oPrefServer.setRemoteServerAuthentication(jsonServer.getBoolean("REMOTE_SERVER_AUTHENTICATION_METHOD"));
-                    oPrefServer.setIsLocalServerAddressDifferent(jsonServer.getBoolean("IS_LOCAL_SERVER_ADDRESS_DIFFERENT"));
-                    oPrefServer.setUseOnlyLocal(jsonServer.getBoolean("USE_ONLY_LOCAL"));
-                    oPrefServer.setLocalServerUsername(jsonServer.getString("LOCAL_SERVER_USERNAME"));
-                    oPrefServer.setLocalServerPassword(jsonServer.getString("LOCAL_SERVER_PASSWORD"));
-                    oPrefServer.setLocalServerUrl(jsonServer.getString("LOCAL_SERVER_URL"));
-                    oPrefServer.setLocalServerPort(jsonServer.getString("LOCAL_SERVER_PORT"));
-                    oPrefServer.setLocalServerDirectory(jsonServer.getString("LOCAL_SERVER_DIRECTORY"));
-                    oPrefServer.setLocalServerSecure(jsonServer.getBoolean("LOCAL_SERVER_SECURE"));
-                    oPrefServer.setLocalServerAuthentication(jsonServer.getBoolean("LOCAL_SERVER_AUTHENTICATION_METHOD"));
-                    if (jsonServer.has("LOCAL_SERVER_SSID")) {
-                        JSONArray jsonSSIDList = jsonServer.getJSONArray("LOCAL_SERVER_SSID");
-                        List<String> ssidList = new ArrayList<>();
-                        for (int j = 0; j < jsonSSIDList.length(); j++)
-                            ssidList.add(jsonSSIDList.getString(j));
-                        oPrefServer.setLocalServerSsid(ssidList);
-                    }
-                    oPrefServer.setEnabled(jsonServer.getBoolean("ENABLED"));
-
-                    if (jsonServer.has(serverUpdateInfoJSON_SERVER_UPDATE_INFO)) {
-                        JSONObject serverUpdateInfoJson = jsonServer.getJSONObject(serverUpdateInfoJSON_SERVER_UPDATE_INFO);
-                        JSONObject jsonUpdate = serverUpdateInfoJson.getJSONObject(JSON_OBJECT).getJSONObject(JSON_VALUE_PAIRS);
-                        oPrefServer.setServerUpdateInfo(mContext, new ServerUpdateInfo(jsonUpdate));
-                    }
-
-                    if (jsonServer.has(JSON_CONFIG_INFO)) {
-                        JSONObject configInfoJson = jsonServer.getJSONObject(JSON_CONFIG_INFO);
-                        long dateOfConfig = configInfoJson.getLong("dateOfConfig");
-                        JSONObject jsonUpdate = configInfoJson.getJSONObject(JSON_OBJECT).getJSONObject(JSON_VALUE_PAIRS);
-                        ConfigInfo loadedConfigInfo = new ConfigInfo(jsonUpdate);
-                        loadedConfigInfo.setDateOfConfig(dateOfConfig);
-                        oPrefServer.setConfigInfo(mContext, loadedConfigInfo);
-                    }
-
-                    boolean alreadyContains = false;
-                    for (ServerInfo s : mServerList) {
-                        if (s.getServerName().equals(oPrefServer.getServerName()))
-                            alreadyContains = true;
-                    }
-
-                    if (!alreadyContains)
-                        mServerList.add(oPrefServer);
+                    Object entry = jsonSettingsArray.opt(i);
+                    ServerInfo server = entry instanceof JSONObject ? parseServer((JSONObject) entry) : null;
+                    if (server != null)
+                        readable.add(server);
+                    else
+                        unreadableEntries.add(toRawJson(entry));
                 }
             } catch (JSONException e) {
-                serverListLoadFailed = true;
-                e.printStackTrace();
+                // never log the exception: its message can quote the stored text and passwords
+                serverListDamaged = true;
             }
+            addWithUniqueNames(readable);
+            if (mServerList.isEmpty() && !unreadableEntries.isEmpty())
+                serverListDamaged = true;
+        }
+        serverListLoadFailed = serverListDamaged || !unreadableEntries.isEmpty();
+        if (serverListLoadFailed)
+            Log.w("ServerUtil", "Stored server list is not fully readable");
 
-            if (mServerList.size() > 0) {
-                mActiveServer = mServerList.get(0);         //set default
-                String activeServerSettings = prefs.getString(SERVER_PREFS_ACTIVE, "");
-                if (!UsefulBits.isEmpty(activeServerSettings)) {
-                    JSONObject jsonServer;
-                    try {
-                        jsonServer = new JSONObject(activeServerSettings);
-                        ServerInfo oPrefServer = new ServerInfo();
-                        oPrefServer.setServerName(jsonServer.getString("SERVER_NAME"));
-                        if (jsonServer.has("SERVER_UNIQUE_ID"))
-                            oPrefServer.setServerUniqueId(jsonServer.getString("SERVER_UNIQUE_ID"));
-                        oPrefServer.setRemoteServerUsername(jsonServer.getString("REMOTE_SERVER_USERNAME"));
-                        oPrefServer.setRemoteServerPassword(jsonServer.getString("REMOTE_SERVER_PASSWORD"));
-                        oPrefServer.setRemoteServerUrl(jsonServer.getString("REMOTE_SERVER_URL"));
-                        oPrefServer.setRemoteServerDirectory(jsonServer.getString("REMOTE_SERVER_DIRECTORY"));
-                        oPrefServer.setRemoteServerPort(jsonServer.getString("REMOTE_SERVER_PORT"));
-                        oPrefServer.setRemoteServerSecure(jsonServer.getBoolean("REMOTE_SERVER_SECURE"));
-                        oPrefServer.setRemoteServerAuthentication(jsonServer.getBoolean("REMOTE_SERVER_AUTHENTICATION_METHOD"));
-                        oPrefServer.setIsLocalServerAddressDifferent(jsonServer.getBoolean("IS_LOCAL_SERVER_ADDRESS_DIFFERENT"));
-                        oPrefServer.setUseOnlyLocal(jsonServer.getBoolean("USE_ONLY_LOCAL"));
-                        oPrefServer.setLocalServerUsername(jsonServer.getString("LOCAL_SERVER_USERNAME"));
-                        oPrefServer.setLocalServerPassword(jsonServer.getString("LOCAL_SERVER_PASSWORD"));
-                        oPrefServer.setLocalServerUrl(jsonServer.getString("LOCAL_SERVER_URL"));
-                        oPrefServer.setLocalServerPort(jsonServer.getString("LOCAL_SERVER_PORT"));
-                        oPrefServer.setLocalServerDirectory(jsonServer.getString("LOCAL_SERVER_DIRECTORY"));
-                        oPrefServer.setLocalServerSecure(jsonServer.getBoolean("LOCAL_SERVER_SECURE"));
-                        oPrefServer.setEnabled(jsonServer.getBoolean("ENABLED"));
+        if (!mServerList.isEmpty()) {
+            mActiveServer = mServerList.get(0);         //set default
+            ServerInfo active = readStoredActiveServer();
+            if (active != null)
+                mActiveServer = active;
+        } else if (serverListDamaged) {
+            ServerInfo standIn = readStoredActiveServer();
+            if (standIn == null)
+                standIn = readPreviousSettings();
+            mActiveServer = standIn;
+            mServerList.add(standIn);
+        }
+    }
 
-                        if (jsonServer.has("LOCAL_SERVER_SSID")) {
-                            JSONArray jsonSSIDList = jsonServer.getJSONArray("LOCAL_SERVER_SSID");
-                            List<String> ssidList = new ArrayList<>();
-                            for (int j = 0; j < jsonSSIDList.length(); j++)
-                                ssidList.add(jsonSSIDList.getString(j));
-                            oPrefServer.setLocalServerSsid(ssidList);
-                        }
+    private ServerInfo readStoredActiveServer() {
+        String stored = prefs.getString(SERVER_PREFS_ACTIVE, "");
+        if (UsefulBits.isEmpty(stored))
+            return null;
+        try {
+            return parseServer(new JSONObject(stored));
+        } catch (JSONException e) {
+            return null;
+        }
+    }
 
-                        if (jsonServer.has(serverUpdateInfoJSON_SERVER_UPDATE_INFO)) {
-                            JSONObject serverUpdateInfoJson = jsonServer.getJSONObject(serverUpdateInfoJSON_SERVER_UPDATE_INFO);
-                            JSONObject jsonUpdate = serverUpdateInfoJson.getJSONObject(JSON_OBJECT).getJSONObject(JSON_VALUE_PAIRS);
-                            oPrefServer.setServerUpdateInfo(mContext, new ServerUpdateInfo(jsonUpdate));
-                        }
+    /**
+     * Reads one stored server, or null when it is unreadable. A name is required; any other missing
+     * or null value gets the default of {@link ServerInfo}.
+     */
+    private ServerInfo parseServer(JSONObject json) {
+        try {
+            if (json.isNull("SERVER_NAME"))
+                return null;
+            ServerInfo server = new ServerInfo();
+            server.setServerName(json.getString("SERVER_NAME"));
+            if (!json.isNull("SERVER_UNIQUE_ID"))
+                server.setServerUniqueId(json.getString("SERVER_UNIQUE_ID"));
+            server.setRemoteServerUsername(string(json, "REMOTE_SERVER_USERNAME"));
+            server.setRemoteServerPassword(string(json, "REMOTE_SERVER_PASSWORD"));
+            server.setRemoteServerUrl(string(json, "REMOTE_SERVER_URL"));
+            server.setRemoteServerDirectory(string(json, "REMOTE_SERVER_DIRECTORY"));
+            server.setRemoteServerPort(string(json, "REMOTE_SERVER_PORT"));
+            server.setRemoteServerSecure(bool(json, "REMOTE_SERVER_SECURE", server.getRemoteServerSecure()));
+            server.setRemoteServerAuthentication(bool(json, "REMOTE_SERVER_AUTHENTICATION_METHOD", false));
+            server.setIsLocalServerAddressDifferent(bool(json, "IS_LOCAL_SERVER_ADDRESS_DIFFERENT", false));
+            server.setUseOnlyLocal(bool(json, "USE_ONLY_LOCAL", false));
+            server.setLocalServerUsername(string(json, "LOCAL_SERVER_USERNAME"));
+            server.setLocalServerPassword(string(json, "LOCAL_SERVER_PASSWORD"));
+            server.setLocalServerUrl(string(json, "LOCAL_SERVER_URL"));
+            server.setLocalServerPort(string(json, "LOCAL_SERVER_PORT"));
+            server.setLocalServerDirectory(string(json, "LOCAL_SERVER_DIRECTORY"));
+            server.setLocalServerSecure(bool(json, "LOCAL_SERVER_SECURE", false));
+            server.setLocalServerAuthentication(bool(json, "LOCAL_SERVER_AUTHENTICATION_METHOD", false));
+            if (!json.isNull("LOCAL_SERVER_SSID")) {
+                JSONArray jsonSSIDList = json.getJSONArray("LOCAL_SERVER_SSID");
+                List<String> ssidList = new ArrayList<>();
+                for (int j = 0; j < jsonSSIDList.length(); j++)
+                    ssidList.add(jsonSSIDList.getString(j));
+                server.setLocalServerSsid(ssidList);
+            }
+            server.setEnabled(bool(json, "ENABLED", true));
+            readCachedInfo(json, server);
+            return server;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
 
-                        if (jsonServer.has(JSON_CONFIG_INFO)) {
-                            JSONObject configInfoJson = jsonServer.getJSONObject(JSON_CONFIG_INFO);
-                            long dateOfConfig = configInfoJson.getLong("dateOfConfig");
-                            JSONObject jsonUpdate = configInfoJson.getJSONObject(JSON_OBJECT).getJSONObject(JSON_VALUE_PAIRS);
-                            ConfigInfo loadedConfigInfo = new ConfigInfo(jsonUpdate);
-                            loadedConfigInfo.setDateOfConfig(dateOfConfig);
-                            oPrefServer.setConfigInfo(mContext, loadedConfigInfo);
-                        }
+    /**
+     * Config and update info are only a cache (kept in their own files); a broken one is ignored.
+     */
+    private void readCachedInfo(JSONObject json, ServerInfo server) {
+        if (mContext == null)
+            return;
+        String JSON_VALUE_PAIRS = "nameValuePairs";
+        String JSON_OBJECT = "jsonObject";
+        try {
+            if (json.has("serverUpdateInfo")) {
+                JSONObject jsonUpdate = json.getJSONObject("serverUpdateInfo")
+                        .getJSONObject(JSON_OBJECT).getJSONObject(JSON_VALUE_PAIRS);
+                server.setServerUpdateInfo(mContext, new ServerUpdateInfo(jsonUpdate));
+            }
+            if (json.has("configInfo")) {
+                JSONObject configInfoJson = json.getJSONObject("configInfo");
+                long dateOfConfig = configInfoJson.getLong("dateOfConfig");
+                JSONObject jsonConfig = configInfoJson.getJSONObject(JSON_OBJECT).getJSONObject(JSON_VALUE_PAIRS);
+                ConfigInfo loadedConfigInfo = new ConfigInfo(jsonConfig);
+                loadedConfigInfo.setDateOfConfig(dateOfConfig);
+                server.setConfigInfo(mContext, loadedConfigInfo);
+            }
+        } catch (Exception e) {
+            Log.w("ServerUtil", "Ignoring unreadable cached server info");
+        }
+    }
 
-                        oPrefServer.setLocalServerAuthentication(jsonServer.getBoolean("LOCAL_SERVER_AUTHENTICATION_METHOD"));
-                        mActiveServer = oPrefServer;
-                    } catch (JSONException e) {
-                        e.printStackTrace();
-                    }
+    private static String string(JSONObject json, String key) throws JSONException {
+        return json.isNull(key) ? "" : json.getString(key);
+    }
+
+    private static boolean bool(JSONObject json, String key, boolean fallback) throws JSONException {
+        return json.isNull(key) ? fallback : json.getBoolean(key);
+    }
+
+    private static String toRawJson(Object entry) {
+        if (entry == null)
+            return "null";
+        return entry instanceof String ? JSONObject.quote((String) entry) : entry.toString();
+    }
+
+    /**
+     * The same name with the same id is one server stored twice. With another id it is another
+     * server, which keeps its place under a suffixed name.
+     */
+    private void addWithUniqueNames(List<ServerInfo> readable) {
+        Set<String> taken = new HashSet<>();
+        for (ServerInfo s : readable)
+            taken.add(s.getServerName());
+        List<String> storedNames = new ArrayList<>();
+        for (ServerInfo server : readable) {
+            String name = server.getServerName();
+            boolean sameName = false;
+            boolean duplicate = false;
+            for (int i = 0; i < mServerList.size(); i++) {
+                if (storedNames.get(i).equals(name)) {
+                    sameName = true;
+                    duplicate |= mServerList.get(i).getServerUniqueId().equals(server.getServerUniqueId());
                 }
             }
+            if (duplicate)
+                continue;
+            if (sameName) {
+                int n = 2;
+                while (taken.contains(name + " (" + n + ")"))
+                    n++;
+                server.setServerName(name + " (" + n + ")");
+                taken.add(server.getServerName());
+            }
+            storedNames.add(name);
+            mServerList.add(server);
         }
+    }
+
+    /**
+     * True when nothing of the stored server list could be read. It is then never written over.
+     */
+    public boolean isServerListDamaged() {
+        return serverListDamaged;
+    }
+
+    /**
+     * Replaces a damaged stored list with the servers in memory. Only for an explicit user choice.
+     * The stored text is first copied to the no-backup folder; that copy holds passwords and must
+     * never be exported, logged or backed up.
+     *
+     * @return false when the list is not damaged or the copy could not be written
+     */
+    public boolean replaceDamagedList() {
+        return mContext != null && replaceDamagedList(mContext.getNoBackupFilesDir());
+    }
+
+    /**
+     * {@link #replaceDamagedList()} with the folder for the copy; for JVM tests.
+     */
+    public boolean replaceDamagedList(File backupDir) {
+        if (pinned || !serverListDamaged || backupDir == null)
+            return false;
+        File copy = new File(backupDir, "damaged_servers_" + System.currentTimeMillis() + ".json");
+        try (FileOutputStream out = new FileOutputStream(copy)) {
+            out.write(prefs.getString(SERVER_PREFS, "").getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        } catch (IOException e) {
+            return false;
+        }
+        serverListDamaged = false;
+        serverListLoadFailed = false;
+        unreadableEntries.clear();
+        saveDomoticzServers(false);
+        return true;
     }
 
     /**
@@ -273,14 +383,28 @@ public class ServerUtil {
         if (saveActiveServer)
             putServerInList(mActiveServer.getServerName(), mActiveServer);
 
-        String activeServer = gson.toJson(mActiveServer);
-        String serversSettings = gson.toJson(mServerList);
+        if (serverListDamaged)
+            return;
 
         if (editor == null)
             editor = prefs.edit();
 
-        editor.putString(SERVER_PREFS_ACTIVE, activeServer).apply();
-        editor.putString(SERVER_PREFS, serversSettings).apply();
+        editor.putString(SERVER_PREFS_ACTIVE, gson.toJson(mActiveServer))
+                .putString(SERVER_PREFS, serializedList())
+                .apply();
+    }
+
+    private String serializedList() {
+        String json = gson.toJson(mServerList);
+        if (unreadableEntries.isEmpty())
+            return json;
+        StringBuilder result = new StringBuilder(json.substring(0, json.length() - 1));
+        for (String entry : unreadableEntries) {
+            if (result.length() > 1)
+                result.append(',');
+            result.append(entry);
+        }
+        return result.append(']').toString();
     }
 
     private void savePinned(boolean saveActiveServer) {
@@ -292,7 +416,7 @@ public class ServerUtil {
         loadDomoticzServers();
         mActiveServer = pin;
         if (serverListLoadFailed)
-            return; // the list may be truncated; writing it would lose servers
+            return; // part of the list is unreadable; leave it to the app's own saves
         ArrayList<ServerInfo> updated = replacePinnedInList(mServerList, pin);
         if (updated == null)
             return;
@@ -444,6 +568,15 @@ public class ServerUtil {
      * this method is to parse the previous settings from shared preferences into the new structure
      */
     public void loadPreviousSettingsToServerInfo() {
+        ServerInfo oPrefServer = readPreviousSettings();
+
+        if (mServerList == null)
+            mServerList = new ArrayList<>();
+        mServerList.add(oPrefServer);
+        setActiveServer(oPrefServer);
+    }
+
+    private ServerInfo readPreviousSettings() {
         String REMOTE_SERVER_USERNAME = "remote_server_username";
         String REMOTE_SERVER_PASSWORD = "remote_server_password";
         String REMOTE_SERVER_URL = "remote_server_url";
@@ -487,13 +620,7 @@ public class ServerUtil {
         oPrefServer.setLocalServerAuthentication(prefs.getBoolean(LOCAL_SERVER_AUTHENTICATION_METHOD, false));
         oPrefServer.setLocalServerSsid(prefs.getStringSet(LOCAL_SERVER_SSID, null));
         oPrefServer.setEnabled(true);
-
-        setActiveServer(oPrefServer);
-        if (mServerList == null || mServerList.size() <= 0)
-            mServerList = new ArrayList<>();
-        mServerList.add(oPrefServer);
-
-        saveDomoticzServers(false);
+        return oPrefServer;
     }
 
     /**
