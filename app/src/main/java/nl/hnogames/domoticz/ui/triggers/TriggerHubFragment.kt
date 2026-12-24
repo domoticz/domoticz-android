@@ -58,6 +58,18 @@ import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 import nl.hnogames.domoticz.ui.triggers.routine.GuardSummary
+import nl.hnogames.domoticz.ui.triggers.routine.GuardedYes
+import nl.hnogames.domoticz.ui.triggers.routine.DeviceRead
+import nl.hnogames.domoticz.ui.triggers.routine.ReviewRead
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineActionRules
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineDeviceReader
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewModel
+import nl.hnogames.domoticz.triggers.TriggerExecutor
+import nl.hnogames.domoticz.triggers.TriggerServer
+import nl.hnogames.domoticz.triggers.routine.RoutineAction
+import nl.hnogames.domoticz.ui.device.AndroidLabelSource
+import nl.hnogames.domoticz.ui.device.DeviceUiMapper
+import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewActivity
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineGuardTexts
@@ -93,6 +105,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     private var filter: TriggerKind? = null
     private var renameTarget: String? = null
     private var passwordTarget: String? = null
+    private var readingDevices = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -543,14 +556,43 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         }
     }
 
+    /** Reads the devices first: a yes allows more than the guard does only for one that was read as guarded. */
     private fun confirmRoutine(routine: Routine) {
-        val summary = GuardSummary.of(routine, routine.actions.filter { it.unconfirmed }) { kind, source ->
+        if (readingDevices) return
+        readingDevices = true
+        val actions = routine.actions.filter { it.unconfirmed }
+        val server = (TriggerExecutor.resolveServer(
+            repo.serverList(), routine.serverId.takeUnless { routine.activeServer },
+            routine.serverName.takeUnless { routine.activeServer }, repo.activeServer(),
+        ) as? TriggerServer.Found)?.server
+        val mapper = DeviceUiMapper(MapperConfig(), AndroidLabelSource)
+        val reads = arrayOfNulls<ReviewRead>(actions.size)
+        var waiting = actions.size
+        fun done() {
+            readingDevices = false
+            if (isAdded && view != null) ask(routine, actions, reads.toList())
+        }
+        if (actions.isEmpty()) return done()
+        actions.forEachIndexed { i, action ->
+            RoutineDeviceReader.read(requireContext().applicationContext, server, action.idx, action.isSceneOrGroup) { read ->
+                reads[i] = (read as? DeviceRead.Found)?.let {
+                    RoutineReviewModel.read(RoutineActionRules.commands(it.device, it.members, mapper))
+                } ?: ReviewRead.UNREADABLE
+                if (--waiting == 0) done()
+            }
+        }
+    }
+
+    private fun ask(routine: Routine, actions: List<RoutineAction>, reads: List<ReviewRead?>) {
+        val guarded = actions.filterIndexed { i, _ -> reads[i] == ReviewRead.GUARDED }.mapNotNull { it.id }.toSet()
+        val unread = actions.filterIndexed { i, _ -> reads[i] == ReviewRead.UNREADABLE }.map { it.name }
+        val summary = GuardSummary.of(routine, actions) { kind, source ->
             repo.rows(kind).firstOrNull { it.draft.runId == source }
                 ?.let { TriggerKindUi.shownName(kind, it.draft.name) }?.ifBlank { null }
-        }.copy(unchecked = true)
-        // the id, then the routine as it is asked about
+        }.copy(unread = unread, unchecked = guarded.isEmpty() && unread.size < actions.size)
         RoutineConfirmDialog.show(
-            childFragmentManager, ACTION_ENABLE_ROUTINE, routine.id + "\n" + RoutineStore.baselineOf(routine),
+            childFragmentManager, ACTION_ENABLE_ROUTINE,
+            GuardedYes(routine.id, guarded, RoutineStore.baselineOf(routine)).encode(),
             getString(RoutineGuardTexts.title(summary)), RoutineGuardTexts.message(requireContext(), summary),
             getString(R.string.routine_guard_allow), freshOnly = true,
         )
@@ -586,8 +628,9 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             ACTION_DELETE_TRIGGER -> TriggerLinkTarget.decode(payload)?.let { (kind, key) -> deleteTrigger(kind, key) }
             ACTION_DELETE_ROUTINE -> deleteRoutine(payload)
             ACTION_ENABLE_ROUTINE -> {
+                val yes = GuardedYes.decode(payload) ?: return
                 val result = effects.around {
-                    routines.confirmAndEnable(payload.substringBefore('\n'), payload.substringAfter('\n'))
+                    routines.confirmAndEnable(yes.id, yes.shown, { it.id != null && it.id in yes.guarded })
                 }
                 if (result != RoutineWrite.OK) {
                     val why = when (result) {
@@ -597,11 +640,11 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                     }
                     message(getString(why), null, null)
                 } else {
-                    askMasters(payload.substringBefore('\n'))
+                    askMasters(yes.id)
                 }
                 reload()
             }
-            ACTION_MASTER_ON -> RoutineMasterAsk.kinds(payload).forEach { if (!master.isOn(it)) master.toggle(it, true) }
+            ACTION_MASTER_ON -> master.turnOnInTurn(RoutineMasterAsk.kinds(payload))
             // after the list has closed, so the confirmation can use the same dialog tag
             ACTION_PICK_CLAIM -> view?.post { if (isAdded) confirmRelease(payload) }
             ACTION_RESOLVE -> repaired(routines.resolveUnknown())

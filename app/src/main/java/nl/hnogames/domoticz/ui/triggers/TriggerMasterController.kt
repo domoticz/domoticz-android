@@ -1,10 +1,15 @@
 package nl.hnogames.domoticz.ui.triggers
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.billing.EntitlementRepository
+import nl.hnogames.domoticz.permissions.BasePermissionSheet
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
@@ -64,12 +69,40 @@ class TriggerMasterController(
      */
     private val pending = HashSet<TriggerKind>()
 
+    private var queue = TurnOnQueue()
+    private val handler = Handler(Looper.getMainLooper())
+
     init {
         fragment.savedStateRegistry.consumeRestoredStateForKey(STATE_KEY)?.let {
             pending.addAll(TriggerMasterRules.pendingFromNames(it.getStringArrayList(STATE_PENDING)))
+            queue = TurnOnQueue(it.getStringArrayList(STATE_QUEUE))
         }
         fragment.savedStateRegistry.registerSavedStateProvider(STATE_KEY) {
-            bundleOf(STATE_PENDING to ArrayList(TriggerMasterRules.pendingToNames(pending.map { k -> k.name })))
+            bundleOf(
+                STATE_PENDING to ArrayList(TriggerMasterRules.pendingToNames(pending.map { k -> k.name })),
+                STATE_QUEUE to ArrayList(queue.names()),
+            )
+        }
+        fragment.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) = turnOnNext()
+        })
+    }
+
+    /** Turns [kinds] on as the switches do, the next one only when the permission question before it is answered. */
+    fun turnOnInTurn(kinds: List<TriggerKind>) {
+        queue.add(kinds)
+        turnOnNext()
+    }
+
+    private fun turnOnNext() {
+        handler.post {
+            if (!fragment.isResumed) return@post
+            // the sheet that was just answered is still on its way out, and no other is shown next to it
+            if (manager.isIdle() && fragment.childFragmentManager.findFragmentByTag(BasePermissionSheet.TAG) != null) {
+                turnOnNext()
+                return@post
+            }
+            queue.run(manager::isIdle) { if (!isOn(it)) toggle(it, true) }
         }
     }
 
@@ -80,6 +113,7 @@ class TriggerMasterController(
 
     /** True when the switch of [kind] now is [on]; false when it was refused or waits for a permission. */
     fun toggle(kind: TriggerKind, on: Boolean): Boolean {
+        if (!on) queue.remove(kind)
         val feature = TriggerSwitchRules.featureOf(kind)
         val verdict = TriggerSwitchRules.verdict(
             kind, EntitlementRepository.isPremium(), on,
@@ -123,6 +157,7 @@ class TriggerMasterController(
     }
 
     private fun onPermission(feature: Feature, granted: Boolean) {
+        turnOnNext()
         val kind = TriggerKind.values().firstOrNull { TriggerSwitchRules.featureOf(it) == feature }
         if (kind != null) {
             val wasPending = pending.remove(kind)
@@ -152,6 +187,7 @@ class TriggerMasterController(
     private companion object {
         const val STATE_KEY = "trigger_master"
         const val STATE_PENDING = "pending"
+        const val STATE_QUEUE = "queue"
     }
 
     private fun openPremium() {

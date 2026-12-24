@@ -3,6 +3,30 @@ package nl.hnogames.domoticz.ui.triggers
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules
 
+/** Pure: master switches to turn on one after another, as only one permission can be asked for at a time. */
+class TurnOnQueue(names: Collection<String>? = null) {
+    private val waiting = LinkedHashSet(names.orEmpty().mapNotNull { n -> TriggerKind.values().firstOrNull { it.name == n } })
+
+    fun names(): List<String> = waiting.map { it.name }
+
+    fun add(kinds: Collection<TriggerKind>) {
+        waiting.addAll(kinds)
+    }
+
+    fun remove(kind: TriggerKind) {
+        waiting.remove(kind)
+    }
+
+    /** Turns on what waits for as long as [idle]: [turnOn] ends that by asking for a permission. */
+    fun run(idle: () -> Boolean, turnOn: (TriggerKind) -> Unit) {
+        while (waiting.isNotEmpty() && idle()) {
+            val kind = waiting.first()
+            waiting.remove(kind)
+            turnOn(kind)
+        }
+    }
+}
+
 /** Pure rule for what a permission result does to the master switch of a kind. */
 object TriggerMasterRules {
     enum class AfterPermission {

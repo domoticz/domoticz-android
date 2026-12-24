@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.ui.triggers.routine.GuardedYes
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -172,6 +173,20 @@ class RoutineReviewSafetyTest {
     }
 
     @Test
+    fun routineCodesOfANewerVersion_sendNothingOnLeavingAndSaySo() {
+        val leaving = WifiLeaving(5, false, null, "s1", "Home")
+        val prefs = FakeRoutinePrefs().apply {
+            map.putAll(WifiMemories.write(Remembered(WifiMemory("home", true, "Home", listOf(leaving)))).first)
+            map[RoutineStore.CODES_KEY] = """{"version":99,"routines":{}}"""
+        }
+        val update = RoutineStore(prefs, claimFree = true).changeWifi("work", "s1", "Home")
+        assertTrue((update as WifiUpdate.Changed).change.off.isEmpty())
+        assertEquals(
+            RepairProblem.LEAVING_NOT_SENT, RoutineRepairs.read(prefs.map[RoutineRepairs.KEY]).single().problem,
+        )
+    }
+
+    @Test
     fun wifiCodesOfANewerVersionStay_andNothingIsSentWithoutThem() {
         val leaving = WifiLeaving(5, false, null, "s1", "Home")
         val newer = """{"version":99,"routines":{}}"""
@@ -206,6 +221,56 @@ class RoutineReviewSafetyTest {
         assertEquals(ImportRefusal.DEVICE_UNREADABLE, refusal(other, mapOf(RoutineStore.KEY to "broken{")))
         assertEquals(ImportRefusal.NEWER, refusal(good, mapOf(RoutineStore.CODES_KEY to """{"version":99}""")))
         assertTrue(plan(good) is ImportPlan.Write)
+    }
+
+    @Test
+    fun anOldEntryThatWasOff_stillWarnsWhenItsStarterIsInUse() {
+        val device = input(emptyMap(), routines = list(routine("mine", "tag-a")))
+        val off = entry("tag-a", "Old").replace("\"enabled\":true", "\"enabled\":false")
+        val result = RoutineMigration.importOld(input(mapOf(TriggerKind.NFC to "[$off]")), device) as MigrationResult.Done
+        val added = ready(result.values[RoutineStore.KEY]).single { it.name == "Old" }
+        assertFalse(added.enabled)
+        assertEquals(RoutineMigration.NOTE_OFF_IN_USE, added.note)
+        assertEquals(ReviewGroup.WAS_OFF, items(listOf(added)).single().group)
+        // switching it on does not answer the note while the other one still has the tag
+        val others = listOf(routine("mine", "tag-a"))
+        assertEquals(added.note, RoutineNotes.after(added.copy(enabled = true), added, others))
+        val moved = added.copy(triggers = added.triggers.map { it.copy(source = "tag-b") })
+        assertNull(RoutineNotes.after(moved, added, others))
+    }
+
+    @Test
+    fun aDuplicateIdCopyIsNotOfferedWhateverNoteItHad() {
+        val off = lamp.copy(name = "Copy", enabled = false, note = RoutineMigration.NOTE_WAS_OFF)
+        val copy = RoutineStore.distinctIds((RoutineJson.read(file(json(lamp), json(off))) as RoutineList.Ok).entries)
+            .filterIsInstance<RoutineEntry.Ready>().map { it.routine }.single { it.name == "Copy" }
+        assertEquals(RoutineMigration.NOTE_DUPLICATE, copy.note)
+        assertTrue(items(listOf(copy)).isEmpty())
+    }
+
+    @Test
+    fun deviceCodesThatCannotBeReadAreReportedAndKept() {
+        for (theirs in listOf(null, RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(5, false, "s1", "Home", "1")))))) {
+            val file = listOfNotNull(
+                RoutineStore.KEY to list(lamp), theirs?.let { RoutineStore.CODES_KEY to it }, "remote_servers" to servers(),
+            ).toMap()
+            val values = (plan(file, mapOf(RoutineStore.CODES_KEY to "broken{", "remote_servers" to servers())) as ImportPlan.Write).values
+            val repair = RoutineRepairs.read(values[RoutineRepairs.KEY] as String?).single()
+            assertEquals(RepairProblem.CODES_UNREADABLE, repair.problem)
+            assertEquals("broken{", values[RoutineStore.backupKey(RoutineStore.CODES_KEY)])
+        }
+    }
+
+    @Test
+    fun aYesWithoutADeviceReadAsGuardedAllowsNoMore() {
+        val on = RoutineMigration.unconfirmed(lamp)
+        val yes = GuardedYes.decode(GuardedYes("r1", emptySet(), RoutineStore.baselineOf(on)).encode())!!
+        val prefs = FakeRoutinePrefs().apply { map[RoutineStore.KEY] = list(on) }
+        val result = RoutineStore(prefs, claimFree = true)
+            .confirmAndEnable(yes.id, yes.shown, { it.id != null && it.id in yes.guarded }, normalize)
+        assertEquals(RoutineWrite.OK, result)
+        assertFalse(ready(prefs.map[RoutineStore.KEY]).single().actions.single().allowGuarded)
+        assertEquals(setOf("a1", "a2"), GuardedYes.decode(GuardedYes("r1", setOf("a1", "a2"), "x\ny").encode())!!.guarded)
     }
 
     @Test

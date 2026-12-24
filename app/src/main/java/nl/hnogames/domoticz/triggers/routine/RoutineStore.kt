@@ -158,7 +158,9 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         var repair = emptyMap<String, String>()
         // codes of a newer version are left as they are, and it cannot be told which action needs one of them
         val newerCodes = RoutineCodes.isNewer(prefs.getString(WifiMemories.CODES_KEY))
-        if (newerCodes || (list as? RoutineList.Ok)?.entries?.any { it is RoutineEntry.Blocked } == true) {
+        // nor can it when those of the routines are newer: what would be remembered then has no code
+        val unreadCodes = newerCodes || RoutineCodes.isNewer(prefs.getString(CODES_KEY))
+        if (unreadCodes || (list as? RoutineList.Ok)?.entries?.any { it is RoutineEntry.Blocked } == true) {
             if (change.off.isNotEmpty()) {
                 val skipped = MigrationRepair(TriggerKind.WIFI, -1, RepairProblem.LEAVING_NOT_SENT)
                 repair = RoutineRepairs.add(prefs.getString(RoutineRepairs.KEY), listOf(skipped), RepairOrigin.RUN)
@@ -366,7 +368,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
      * guard lets through.
      */
     fun confirmAndEnable(
-        id: String, shown: String, guarded: (RoutineAction) -> Boolean = { true },
+        id: String, shown: String, guarded: (RoutineAction) -> Boolean,
         normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
     ): RoutineWrite = change { entries ->
         val at = entries.indexOfFirst { idOf(it) == id }
@@ -899,9 +901,12 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                 } while (!seen.add(new))
                 when (entry) {
                     is RoutineEntry.Ready -> {
-                        val note = entry.routine.note?.takeUnless { it == RoutineMigration.NOTE_IMPORTED }
+                        val note = entry.routine.note
+                        // only a note that says another routine does this is kept, as such a copy is never offered
                         val routine = entry.routine.copy(
-                            id = new, enabled = false, note = note ?: RoutineMigration.NOTE_DUPLICATE,
+                            id = new, enabled = false,
+                            note = note?.takeIf { it.substringBefore(':') in RoutineReview.NOT_OFFERED }
+                                ?: RoutineMigration.NOTE_DUPLICATE,
                         )
                         RoutineEntry.Ready(
                             if (RoutineMigration.needsConfirmation(routine)) RoutineMigration.unconfirmed(routine) else routine,
@@ -1042,7 +1047,10 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             if (RoutineCodes.isNewer(current)) return none
             val theirs = RoutineCodes.read(imported).orEmpty() - refused
             val mine = RoutineCodes.read(current)
-            if (mine == null && theirs.isEmpty()) return none
+            if (mine == null && theirs.isEmpty()) {
+                backUp(values, CODES_KEY, current, null)
+                return none
+            }
             val ids = incoming.entries.mapNotNull {
                 when (it) {
                     is RoutineEntry.Ready -> it.routine.id

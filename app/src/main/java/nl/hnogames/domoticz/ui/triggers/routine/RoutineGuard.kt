@@ -1,10 +1,29 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import com.google.gson.Gson
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineAction
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+
+/** The yes to the question about a routine, as the payload of its dialog. */
+data class GuardedYes(
+    val id: String,
+    /** The ids of the actions that were read as a lock or protected device; only those may be allowed to do more. */
+    val guarded: Set<String>,
+    /** The baseline of the routine as it was asked about. */
+    val shown: String,
+) {
+    fun encode(): String = Gson().toJson(listOf(id, shown) + guarded)
+
+    companion object {
+        fun decode(payload: String): GuardedYes? = runCatching {
+            val parts = Gson().fromJson(payload, Array<String>::class.java)
+            GuardedYes(parts[0], parts.drop(2).toSet(), parts[1])
+        }.getOrNull()
+    }
+}
 
 data class GuardStarter(val kind: TriggerKind, val name: String, val event: TriggerEvent)
 

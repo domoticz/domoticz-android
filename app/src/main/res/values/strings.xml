@@ -2018,6 +2018,7 @@
     <string name="routine_reason_damaged_list">Left off: part of the old trigger list was damaged. Check the routine before you turn it on.</string>
     <string name="routine_reason_unknown">Left off: it could not be checked whether another routine uses this starter.</string>
     <string name="routine_reason_starter_in_use">Left off: another routine already uses this starter. Change the starter here or there.</string>
+    <string name="routine_reason_off_starter_in_use">Left off: this routine was switched off before the import, and another routine already uses this starter. If you turn it on, both run.</string>
     <string name="routine_reason_replaced_by">Left off: \"%1$s\" took over this starter. Give this routine another starter, or delete it.</string>
     <string name="routine_reason_replaced">Left off: another routine took over this starter. Give this routine another starter, or delete it.</string>
     <string name="routine_reason_imported">Left off: this routine came from an import. Turn it on to confirm what it does.</string>

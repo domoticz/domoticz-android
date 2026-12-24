@@ -27,6 +27,23 @@ class TriggerMasterRulesTest {
 
     @Test fun lapsedPremiumWithoutPendingStaysQuiet() = assertEquals(AfterPermission.NOTHING, r(pending = false, verdict = Verdict.PREMIUM_REQUIRED))
 
+    @Test fun mastersThatAskForPermissionsGoOneAfterTheOther() {
+        val queue = TurnOnQueue()
+        var asking = false
+        val asked = ArrayList<TriggerKind>()
+        val turnOn = { kind: TriggerKind -> asked.add(kind); asking = true }
+        queue.add(listOf(TriggerKind.WIFI, TriggerKind.BLUETOOTH))
+        queue.run({ !asking }, turnOn)
+        queue.run({ !asking }, turnOn)
+        assertEquals(listOf(TriggerKind.WIFI), asked)
+        // what waits survives a new process
+        val restored = TurnOnQueue(queue.names())
+        asking = false
+        restored.run({ !asking }, turnOn)
+        assertEquals(listOf(TriggerKind.WIFI, TriggerKind.BLUETOOTH), asked)
+        assertEquals(emptyList<String>(), restored.names())
+    }
+
     @Test fun pendingSurvivesTheSavedForm() {
         val names = TriggerMasterRules.pendingToNames(listOf("WIFI", "QR", "WIFI"))
         assertEquals(listOf("QR", "WIFI"), names)

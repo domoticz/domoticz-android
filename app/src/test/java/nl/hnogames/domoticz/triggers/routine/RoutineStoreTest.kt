@@ -644,8 +644,8 @@ class RoutineStoreTest {
         assertEquals(RoutineWrite.OK, store.save(routine))
         assertEquals(RoutineWrite.UNCONFIRMED, store.setEnabled("u1", true))
         val shown = RoutineStore.baselineOf(routine)
-        assertEquals(RoutineWrite.INVALID, store.confirmAndEnable("u1", RoutineStore.baselineOf(plain)))
-        assertEquals(RoutineWrite.OK, store.confirmAndEnable("u1", shown))
+        assertEquals(RoutineWrite.INVALID, store.confirmAndEnable("u1", RoutineStore.baselineOf(plain), { true }))
+        assertEquals(RoutineWrite.OK, store.confirmAndEnable("u1", shown, { true }))
         val now = (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single().routine
         assertTrue(now.enabled)
         assertNull(now.note)
@@ -661,7 +661,7 @@ class RoutineStoreTest {
         )
         val store = RoutineStore(FakeRoutinePrefs())
         assertEquals(RoutineWrite.OK, store.save(routine))
-        assertEquals(RoutineWrite.OK, store.confirmAndEnable("u1", RoutineStore.baselineOf(routine)))
+        assertEquals(RoutineWrite.OK, store.confirmAndEnable("u1", RoutineStore.baselineOf(routine), { true }))
         val now = (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single().routine
         assertEquals(listOf(false, true, true), now.actions.map { it.allowGuarded })
         assertTrue(now.actions.none { it.unconfirmed })

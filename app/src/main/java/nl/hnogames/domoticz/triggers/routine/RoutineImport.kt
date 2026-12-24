@@ -225,10 +225,15 @@ object RoutineImport {
         file: Map<String, Any?>, device: Map<String, Any?>, ownStarters: Boolean, lost: MutableSet<LostCodes>,
     ): Map<String, String> {
         fun mine(key: String) = device[key] as? String
-        return RoutineStore.importValues(
-            file, mine(RoutineStore.KEY), mine(RoutineStore.CLAIMS_KEY), mine(RoutineStore.CODES_KEY), mine(SERVERS),
+        val codes = mine(RoutineStore.CODES_KEY)
+        val values = RoutineStore.importValues(
+            file, mine(RoutineStore.KEY), mine(RoutineStore.CLAIMS_KEY), codes, mine(SERVERS),
             mine(ACTIVE), ownStarters, mine(WifiMemories.CODES_KEY), mine(WifiMemories.KEY),
         ) { lost.add(it) }
+        // the routines of the file come in next to codes that cannot be read
+        if (RoutineStore.KEY !in values || RoutineCodes.read(codes) != null || RoutineCodes.isNewer(codes)) return values
+        val repair = MigrationRepair(null, -1, RepairProblem.CODES_UNREADABLE)
+        return values + RoutineRepairs.add(mine(RoutineRepairs.KEY), listOf(repair), RepairOrigin.IMPORT)
     }
 
     /** A file from before routines owned their starters: its lists are converted and added to what is here. */

@@ -70,7 +70,8 @@ internal object RoutineReviewModel {
             !routine.enabled && StarterMatch.sharesPhrase(routine, others, normalize) -> ReviewGroup.PHRASE
             ReviewRead.UNREADABLE in reads -> ReviewGroup.UNREADABLE
             null in reads -> ReviewGroup.READING
-            routine.note == RoutineMigration.NOTE_WAS_OFF -> ReviewGroup.WAS_OFF
+            routine.note == RoutineMigration.NOTE_WAS_OFF || routine.note == RoutineMigration.NOTE_OFF_IN_USE ->
+                ReviewGroup.WAS_OFF
             guarded || routine.actions.any { it.allowGuarded } || hasCode(routine) ||
                 routine.note != null && routine.note != RoutineMigration.NOTE_IMPORTED -> ReviewGroup.SINGLE
             else -> ReviewGroup.ORDINARY

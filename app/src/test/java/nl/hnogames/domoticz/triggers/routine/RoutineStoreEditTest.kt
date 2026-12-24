@@ -248,7 +248,7 @@ class RoutineStoreEditTest {
         store.save(voice("1", "movie", enabled = true))
         store.save(voice("2", "movie", unconfirmed = true))
         val two = stored(store).last()
-        assertEquals(RoutineWrite.PHRASE_TAKEN, store.confirmAndEnable("2", RoutineStore.baselineOf(two)))
+        assertEquals(RoutineWrite.PHRASE_TAKEN, store.confirmAndEnable("2", RoutineStore.baselineOf(two), { true }))
         assertEquals(listOf(RoutineWrite.PHRASE_TAKEN), store.confirmAndEnableAll(listOf(yes(two))))
         assertFalse(stored(store).last().enabled)
     }

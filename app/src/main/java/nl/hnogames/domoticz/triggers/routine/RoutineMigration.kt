@@ -134,6 +134,12 @@ internal object RoutineMigration {
     /** An import brought or left it switched off because the user had switched it off. */
     const val NOTE_WAS_OFF = "was_off"
 
+    /** [NOTE_WAS_OFF] and [NOTE_STARTER_IN_USE] at once. */
+    const val NOTE_OFF_IN_USE = "off_starter_in_use"
+
+    private val OFF_NOTES = setOf(null, NOTE_WAS_OFF, NOTE_BEACON_OFF)
+    private val LOOK_NOTES = setOf(NOTE_IMPORTED, NOTE_DAMAGED_LIST, NOTE_UNKNOWN)
+
     private const val BACKUP = "_before_routines"
     private const val MIGRATED_RUN = "migrated"
     private val SECRET = Regex("pass|pwd|pin|secret", RegexOption.IGNORE_CASE)
@@ -239,7 +245,10 @@ internal object RoutineMigration {
                 val place = if (kind == TriggerKind.GEOFENCE && e.lost == null) {
                     list.lastOrNull { it.source == e.source && it.enabled && hasPosition(it.raw) }?.raw
                 } else null
-                val routine = routine(e, free, if (e.damaged) NOTE_DAMAGED_LIST else claimNote ?: e.lost, place)
+                // that another one does what it does counts for more than the damage: such a routine is not offered
+                val note = claimNote ?: e.lost?.takeIf { it == NOTE_DUPLICATE }
+                    ?: if (e.damaged) NOTE_DAMAGED_LIST else e.lost
+                val routine = routine(e, free, note, place)
                 if (RoutineJson.readEntry(RoutineJson.toJson(routine)) !is RoutineEntry.Ready) {
                     repairs += MigrationRepair(kind, e.position, RepairProblem.ENTRY_UNUSABLE, e.name)
                     continue
@@ -328,11 +337,14 @@ internal object RoutineMigration {
         val unknownStarters = starters.any { it == null }
         val arriving = added.map { entry ->
             val r = entry.routine
-            val inUse = r.enabled && r.triggers.any { t ->
+            // also for one that is off: a single yes would switch it on next to the one that has the starter
+            val inUse = r.triggers.any { t ->
                 t.enabled && used.any { StarterMatch.collides(t, it, file.normalize) }
             }
+            val wasOff = !r.enabled && r.note in OFF_NOTES
             val off = when {
-                inUse -> r.copy(enabled = false, note = NOTE_STARTER_IN_USE)
+                inUse && wasOff -> r.copy(note = NOTE_OFF_IN_USE)
+                inUse && (r.enabled || r.note in LOOK_NOTES) -> r.copy(enabled = false, note = NOTE_STARTER_IN_USE)
                 r.enabled && unknownStarters -> r.copy(enabled = false, note = NOTE_UNKNOWN)
                 else -> r
             }

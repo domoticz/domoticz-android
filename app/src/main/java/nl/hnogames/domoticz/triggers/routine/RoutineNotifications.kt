@@ -14,7 +14,6 @@ import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
-import nl.hnogames.domoticz.ui.triggers.TriggersActivity
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** The routine notifications, on their own channel. */
@@ -52,16 +51,19 @@ object RoutineNotifications {
     /** False when it could not be shown. It opens the trigger screen, where this can be resolved. */
     fun unknown(context: Context): Boolean = post(
         context, UNKNOWN_ID, context.getString(R.string.routine_unknown_title),
-        context.getString(R.string.routine_unknown_text), TriggersActivity.intent(context),
+        context.getString(R.string.routine_unknown_text), triggerScreen(context),
     )
 
+    /** The trigger screen by way of the app, which runs its startup lock first. */
+    private fun triggerScreen(context: Context) =
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_TRIGGERS, true)
+
     /**
-     * The trigger lists are not converted. False when it could not be shown. It opens the app, which runs its startup
-     * lock and goes on to the trigger screen.
+     * The trigger lists are not converted. False when it could not be shown.
      */
     fun upgrade(context: Context, text: String): Boolean = post(
         context, UPGRADE_ID, context.getString(R.string.routine_upgrade_notice_title), text,
-        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_TRIGGERS, true), UPGRADE_ID,
+        triggerScreen(context), UPGRADE_ID,
     )
 
     fun foreground(context: Context): ForegroundInfo {

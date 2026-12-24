@@ -62,7 +62,7 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
         busy = true
         try {
             val domoticz = WidgetDomoticz.forServer(getApplication(), server)
-            domoticz.getDevice(object : DevicesReceiver {
+            domoticz.getDeviceFresh(object : DevicesReceiver {
                 override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) {}
                 override fun onReceiveDevice(mDevicesInfo: DevicesInfo?) {
                     if (mDevicesInfo == null) unreadable()

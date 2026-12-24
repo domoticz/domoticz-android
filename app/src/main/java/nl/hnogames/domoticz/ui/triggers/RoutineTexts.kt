@@ -94,6 +94,7 @@ object RoutineTexts {
         RoutineMigration.NOTE_STARTER_IN_USE -> c.getString(R.string.routine_reason_starter_in_use)
         RoutineMigration.NOTE_IMPORTED -> c.getString(R.string.routine_reason_imported)
         RoutineMigration.NOTE_WAS_OFF -> c.getString(R.string.routine_reason_was_off)
+        RoutineMigration.NOTE_OFF_IN_USE -> c.getString(R.string.routine_reason_off_starter_in_use)
         RoutineMigration.NOTE_REPLACED, RoutineMigration.NOTE_REPLACED_BY ->
             r.other?.takeIf { it.isNotBlank() }?.let { c.getString(R.string.routine_reason_replaced_by, it) }
                 ?: c.getString(R.string.routine_reason_replaced)

@@ -53,7 +53,8 @@ object RoutineNotes {
             RoutineMigration.NOTE_IMPORTED -> routine.actions.none { it.unconfirmed }
             RoutineMigration.NOTE_NO_ID -> changed
             RoutineMigration.NOTE_DUPLICATE, RoutineMigration.NOTE_REPLACED, RoutineMigration.NOTE_REPLACED_BY,
-            RoutineMigration.NOTE_STARTER_IN_USE -> (changed || otherGone) && on.none(::held)
+            RoutineMigration.NOTE_STARTER_IN_USE, RoutineMigration.NOTE_OFF_IN_USE ->
+                (changed || otherGone) && on.none(::held)
             else -> false
         }
         return if (solved) null else note

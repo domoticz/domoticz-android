@@ -9,11 +9,11 @@ internal object RoutineReview {
         return routine.actions.any { it.unconfirmed } || !routine.enabled && code in OFFERED
     }
 
-    private val NOT_OFFERED = setOf(
+    val NOT_OFFERED = setOf(
         RoutineMigration.NOTE_DUPLICATE, RoutineMigration.NOTE_REPLACED, RoutineMigration.NOTE_REPLACED_BY,
     )
     private val OFFERED = setOf(
         RoutineMigration.NOTE_IMPORTED, RoutineMigration.NOTE_WAS_OFF, RoutineMigration.NOTE_STARTER_IN_USE,
-        RoutineMigration.NOTE_UNKNOWN,
+        RoutineMigration.NOTE_UNKNOWN, RoutineMigration.NOTE_OFF_IN_USE,
     )
 }

@@ -321,6 +321,18 @@ class RoutineMigrationTest {
     }
 
     @Test
+    fun inADamagedList_thatAnotherDoesItCountsForMoreThanTheDamage() {
+        // the 5 damages the list
+        val replaced = done(input(mapOf(TriggerKind.NFC to "[${entry("")}, 5]"), claims = """{"version":1,"claims":[{"kind":"NFC","source":"tag"}]}"""))
+        assertEquals(RoutineMigration.NOTE_REPLACED, routines(replaced).single().note)
+        val twice = done(input(mapOf(TriggerKind.NFC to "[${entry("")}, ${entry("")}, 5]")))
+        assertEquals(
+            listOf(RoutineMigration.NOTE_DUPLICATE, RoutineMigration.NOTE_DAMAGED_LIST),
+            listOf(of(twice, TriggerKind.NFC, 0).note, of(twice, TriggerKind.NFC, 1).note),
+        )
+    }
+
+    @Test
     fun claims_decideWhetherAnEntryStillActs() {
         val lists = nfc(entry(""","serverId":"s1","serverName":"Home""""))
         fun claimsOf(source: String) = """{"version":1,"claims":[{"kind":"NFC","source":"$source"}]}"""
