@@ -114,7 +114,7 @@ object RoutineRuns {
                 planned = true
                 val plan = RoutineActionPlanner.plan(
                     action, request.kind, request.event, device, DeviceUiMapper(MapperConfig()),
-                    bounds(app, routine), Locale.getDefault(), serverId = routine.serverId.orEmpty(),
+                    bounds(app, routine), Locale.getDefault(), serverId = routine.serverId.orEmpty(), spoken = request.spoken,
                 )
                 when (plan) {
                     is RoutinePlan.Step -> plan.step

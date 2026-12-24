@@ -8,6 +8,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.google.common.util.concurrent.ListenableFuture
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 
@@ -40,12 +41,13 @@ object RoutineDispatcher {
     }
 
 
-    /** Never throws. */
+    /** Never throws. [spoken] is the "on" or "off" said after a voice phrase, [SpeechAction.TOGGLE] for neither. */
     @JvmStatic
     @JvmOverloads
     fun dispatch(
         context: Context, kind: TriggerKind, sourceId: String?, event: TriggerEvent,
         time: Long = System.currentTimeMillis(),
+        spoken: SpeechAction = SpeechAction.TOGGLE,
     ): Dispatched {
         val app = context.applicationContext
         val decision = try {
@@ -63,7 +65,7 @@ object RoutineDispatcher {
             notStarted(app, id)
         }
         val pending = queueAll(decision.routineIds, { id ->
-            val result = enqueue(app, RunRequest(id, kind, event, time, ""))
+            val result = enqueue(app, RunRequest(id, kind, event, time, "", spoken = spoken))
             result.addListener({
                 try {
                     result.get()
@@ -89,7 +91,7 @@ object RoutineDispatcher {
 
     private fun enqueue(app: Context, request: RunRequest): ListenableFuture<*> = synchronized(queueLock) {
         val log = RoutineRunLog.of(app)
-        val plan = QueuePlan.next(log.queued(request.routineId), RunDirection.of(request.event), request.eventTime)
+        val plan = QueuePlan.next(log.queued(request.routineId), RunDirection.of(request.event), request.eventTime, request.spoken)
         val work = OneTimeWorkRequestBuilder<RoutineWorker>()
             .setInputData(
                 workDataOf(
@@ -98,6 +100,7 @@ object RoutineDispatcher {
                     RoutineWorker.EVENT to request.event.name,
                     RoutineWorker.TIME to request.eventTime,
                     RoutineWorker.GENERATION to plan.queued.generation,
+                    RoutineWorker.SPOKEN to request.spoken.name,
                 )
             )
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)

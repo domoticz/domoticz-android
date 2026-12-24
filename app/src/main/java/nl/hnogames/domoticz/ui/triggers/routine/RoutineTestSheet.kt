@@ -169,7 +169,7 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
                 events.addView(MaterialRadioButton(c).apply {
                     id = View.generateViewId()
                     tag = i
-                    text = RoutineEditorStrings.event(c, choice.kind, choice.event)
+                    text = RoutineEditorStrings.event(c, choice.kind, choice.event, choice.spoken)
                     minHeight = (48 * resources.displayMetrics.density).toInt()
                 })
             }

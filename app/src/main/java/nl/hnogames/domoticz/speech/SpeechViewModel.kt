@@ -254,10 +254,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
         val time = System.currentTimeMillis()
-        val routines = RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, info.id, TriggerEvent.FIRE, time)
+        val routines = RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, info.id, TriggerEvent.FIRE, time, action)
         // a phrase a routine took over, or may have, never does what it did before
         if (!routines.ownMayFire) {
-            followRoutines(info.id.orEmpty(), routines.routineIds, routines.unknown, time)
+            followRoutines(info.id.orEmpty(), routines.routineIds, routines.unknown, time, action)
             return
         }
         val ctx = localized()
@@ -275,7 +275,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     }
 
     /** Says what becomes of the routines the phrase asked for, until they are done or [RoutineVoice.WAIT_MS] passed. */
-    private fun followRoutines(source: String, ids: List<String>, unknown: Boolean, time: Long) {
+    private fun followRoutines(source: String, ids: List<String>, unknown: Boolean, time: Long, spoken: SpeechAction) {
         val token = ++routineToken
         val ctx = localized()
         val stored = (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
@@ -293,7 +293,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val log = RoutineRunLog.of(app)
         val routines = stored.associateBy { it.id }
         // the runs are started on this thread, so none of them has begun yet
-        val statuses = ids.associateWith { RoutineVoice.atStart(time, log.accepted(it), log.last(it)) }.toMutableMap()
+        val statuses = ids.associateWith { RoutineVoice.atStart(time, log.accepted(it), log.last(it), spoken) }.toMutableMap()
         val until = SystemClock.elapsedRealtime() + RoutineVoice.WAIT_MS
         fun show() {
             val message = ids.joinToString("\n") { routineText(ctx, routines[it], statuses.getValue(it), log.last(it)) }

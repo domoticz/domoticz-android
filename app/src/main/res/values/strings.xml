@@ -1408,7 +1408,7 @@
     <string name="trigger_voice_help_phrase">“%1$s”: %2$s</string>
     <string name="trigger_voice_help_more">+%1$d more</string>
     <string name="trigger_voice_help_grammar">Say “&lt;phrase&gt; %1$s” or “&lt;phrase&gt; %2$s” to switch a device on or off. The bare phrase toggles it.</string>
-    <string name="trigger_voice_help_routine">A phrase of a routine starts the routine; “on” or “off” after it is not passed on.</string>
+    <string name="trigger_voice_help_routine">A phrase of a routine starts the routine. “On” or “off” after it applies to the actions that do what the trigger says; other actions ignore it.</string>
     <string name="trigger_voice_help_tip">The name of a command works as a phrase too.</string>
     <string name="speech_tpl_name">name</string>
     <string name="trigger_voice_help_builtin">Without a saved phrase, say “%1$s” or “%2$s” with the name of a device, group or scene.</string>
@@ -1486,6 +1486,8 @@
     <string name="speech_undo_failed">Could not undo</string>
     <string name="speech_undo_changed">The device changed since; nothing was undone</string>
     <string name="routine_event_said">said</string>
+    <string name="routine_event_said_on">said with “on”</string>
+    <string name="routine_event_said_off">said with “off”</string>
     <string name="speech_routine_started">Routine %1$s started</string>
     <string name="speech_routine_done">Routine %1$s done</string>
     <string name="speech_routine_not_met">Routine %1$s did not run. Conditions not met: %2$s</string>
@@ -1723,6 +1725,7 @@
     <string name="routine_use_trigger">Use</string>
     <string name="routine_replace_trigger">Replace</string>
     <string name="routine_discard_title">Discard changes?</string>
+    <string name="routine_leave_title">Close this routine?</string>
     <string name="routine_closed_gone">This routine no longer exists.</string>
     <string name="routine_source_used">Another routine took one of these triggers.</string>
     <string name="routine_close">Close</string>

@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.triggers.routine.AcceptedRun
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
 import nl.hnogames.domoticz.triggers.routine.RoutineExecution
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
@@ -33,11 +34,14 @@ object RoutineVoice {
     }
 
     /** What an event at [time] meets, read before its run can have begun: the same rules drop it there. */
-    fun atStart(time: Long, accepted: Pair<RunDirection, Long>?, last: RoutineRunRecord?): Status = when {
-        accepted != null && accepted.first == RunDirection.SCAN &&
-            time - accepted.second in 0 until RoutineExecution.SCAN_DEBOUNCE_MS -> Status.REPEATED
-        // a run of the same direction keeps its place, so this event is not queued behind it
-        last != null && last.state == RunState.RUNNING && time - last.eventTime in 0 until RoutineExecution.MAX_AGE_MS -> Status.BUSY
+    fun atStart(
+        time: Long, accepted: AcceptedRun?, last: RoutineRunRecord?, spoken: SpeechAction = SpeechAction.TOGGLE,
+    ): Status = when {
+        accepted != null && accepted.direction == RunDirection.SCAN && accepted.spoken == spoken &&
+            time - accepted.eventTime in 0 until RoutineExecution.SCAN_DEBOUNCE_MS -> Status.REPEATED
+        // a run of the same direction and word keeps its place, so this event is not queued behind it
+        last != null && last.state == RunState.RUNNING && last.spoken == spoken &&
+            time - last.eventTime in 0 until RoutineExecution.MAX_AGE_MS -> Status.BUSY
         else -> Status.STARTED
     }
 

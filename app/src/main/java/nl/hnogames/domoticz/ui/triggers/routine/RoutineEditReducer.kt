@@ -129,7 +129,10 @@ object RoutineEditReducer {
         if (d.sources.any { it.key != edit.key && it.kind == edit.kind && it.source == edit.source }) {
             return reduce(d, RoutineEdit.RemoveSource(edit.key))
         }
-        val row = SourceRow(d.nextKey, edit.kind, edit.source, RoutineDefaults.events(edit.kind))
+        // the same kind keeps what was chosen to start on
+        val old = d.sources[at]
+        val events = if (old.kind == edit.kind) old.events else RoutineDefaults.events(edit.kind)
+        val row = SourceRow(d.nextKey, edit.kind, edit.source, events)
         return d.copy(
             sources = d.sources.toMutableList().also { it[at] = row },
             nextKey = d.nextKey + 1,

@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerOutcome
@@ -45,6 +46,8 @@ data class RunRequest(
     val eventTime: Long,
     val workId: String,
     val mode: RunMode = RunMode.EVENT,
+    /** The "on" or "off" said with a voice phrase, [SpeechAction.TOGGLE] for neither. */
+    val spoken: SpeechAction = SpeechAction.TOGGLE,
 )
 
 /** What came of the lookup and send of one action. */
@@ -136,7 +139,10 @@ class RoutineExecution(
         val direction = RunDirection.of(request.event)
         val last = log.accepted(request.routineId)
         val window = if (direction == RunDirection.SCAN) SCAN_DEBOUNCE_MS else PRESENCE_DEBOUNCE_MS
-        if (last != null && last.first == direction && request.eventTime - last.second in 0 until window) {
+        // "off" right after "on" is another command, not a repeat
+        if (last != null && last.direction == direction && last.spoken == request.spoken &&
+            request.eventTime - last.eventTime in 0 until window
+        ) {
             return done(skip("repeated event"))
         }
         // the marker must be on disk before anything is sent, or a restart would send again
@@ -144,7 +150,7 @@ class RoutineExecution(
             notify(RoutineNotice.NotStarted(routine))
             return done(null)
         }
-        log.accept(request.routineId, direction, request.eventTime)
+        log.accept(request.routineId, direction, request.eventTime, request.spoken)
 
         readFacts(routine, request.eventTime) { done(judge(routine, request)) }
     }
@@ -289,7 +295,7 @@ class RoutineExecution(
     )
 
     private fun record(request: RunRequest, state: RunState, actions: List<ActionRecord> = emptyList()) =
-        RoutineRunRecord(request.workId, request.eventTime, request.event, state, actions)
+        RoutineRunRecord(request.workId, request.eventTime, request.event, state, actions, spoken = request.spoken)
 
     private fun skip(why: String): Routine? {
         trace("Routine not run: $why")

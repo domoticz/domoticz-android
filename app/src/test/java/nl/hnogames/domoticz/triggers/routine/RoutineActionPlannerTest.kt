@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.speech.SpeechAction
+import nl.hnogames.domoticz.speech.SpeechSend
 import nl.hnogames.domoticz.speech.VoiceSetpointBounds
 import nl.hnogames.domoticz.triggers.TriggerCommandPlan
 import nl.hnogames.domoticz.triggers.TriggerDevice
@@ -322,5 +324,23 @@ class RoutineActionPlannerTest {
         )
         assertEquals(TriggerOutcome.values().toSet(), expected.keys)
         for ((outcome, result) in expected) assertEquals(result, RoutineActionPlanner.memberResult(outcome, "why"))
+    }
+
+    @Test fun aSpokenPhraseFollowsAsThePhrasesOwnActionDoes() {
+        fun spoken(a: RoutineAction, d: DevicesInfo, word: SpeechAction) = RoutineActionPlanner.plan(
+            a, TriggerKind.SPEECH, TriggerEvent.FIRE, d, mapper, bounds, Locale.ENGLISH, DeviceFixtures.FakeLabels, spoken = word,
+        )
+        val follow = action(RoutineCommand.FOLLOW_TRIGGER)
+        val cases = listOf(
+            follow to device(status = "Off"), follow to device(status = "On"),
+            follow to device(3, "Open"), follow to device(3, "Closed"),
+            action(RoutineCommand.FOLLOW_TRIGGER, scene = true) to scene("Group", "On"),
+            action(RoutineCommand.FOLLOW_TRIGGER, scene = true) to scene(),
+        )
+        for ((a, d) in cases) for (word in SpeechAction.values()) {
+            assertEquals("$word", RoutinePlan.Step(SpeechSend.plan(d, word, a.levelName, a.isSceneOrGroup)), spoken(a, d, word))
+        }
+        assertEquals(send(sw, OFF), spoken(follow, device(status = "Off"), SpeechAction.OFF))
+        for (word in SpeechAction.values()) assertEquals(send(sw, ON), spoken(action(RoutineCommand.ON), device(), word))
     }
 }

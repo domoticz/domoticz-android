@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerOutcome
@@ -411,5 +412,19 @@ class RoutineExecutionTest {
         assertEquals(true, log.takeUnknownNotice(time) { true })
         assertEquals(false, log.takeUnknownNotice(time + RoutineRunLog.UNKNOWN_NOTICE_EVERY_MS - 1) { true })
         assertEquals(true, log.takeUnknownNotice(time + RoutineRunLog.UNKNOWN_NOTICE_EVERY_MS) { true })
+    }
+
+    @Test
+    fun offRightAfterOn_isNotARepeat() {
+        add()
+        fun say(word: SpeechAction) =
+            execution.start(RunRequest("r1", TriggerKind.SPEECH, TriggerEvent.FIRE, time, "w${works++}", spoken = word)) { finished++ }
+        say(SpeechAction.ON)
+        say(SpeechAction.ON)
+        assertEquals(1, sent.size)
+        say(SpeechAction.OFF)
+        assertEquals(2, sent.size)
+        say(SpeechAction.OFF)
+        assertEquals(2, sent.size)
     }
 }

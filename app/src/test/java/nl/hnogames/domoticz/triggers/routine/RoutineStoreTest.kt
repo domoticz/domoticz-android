@@ -538,4 +538,16 @@ class RoutineStoreTest {
         assertEquals(setOf("tag-a"), store.usedSources(TriggerKind.NFC))
         assertTrue(store.usedSources(TriggerKind.QR).isEmpty())
     }
+
+    @Test
+    fun claimedBy_isTrueOnlyForASureClaim() {
+        store.save(routine("r1", "tag-a"))
+        val claimedBy = RoutineStore.claimedBy { store }
+        assertTrue(claimedBy(TriggerKind.NFC, "tag-a"))
+        assertFalse(claimedBy(TriggerKind.NFC, "tag-b"))
+        prefs.map[key] = "{broken"
+        prefs.map[claimsKey] = "{broken"
+        assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
+        assertFalse(claimedBy(TriggerKind.NFC, "tag-a"))
+    }
 }

@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.triggers.routine
 import android.content.Context
 import android.text.format.DateFormat
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
@@ -64,6 +65,12 @@ object RoutineEditorStrings {
         RoutineIssue.Problem.COMMAND_NOT_OFFERED -> c.getString(R.string.routine_issue_command)
         // the editor says which refusal
         RoutineIssue.Problem.REFUSED_TARGET -> c.getString(R.string.routine_refused_other)
+    }
+
+    fun event(c: Context, kind: TriggerKind, e: TriggerEvent, spoken: SpeechAction): String = when (spoken) {
+        SpeechAction.ON -> c.getString(R.string.routine_event_said_on)
+        SpeechAction.OFF -> c.getString(R.string.routine_event_said_off)
+        SpeechAction.TOGGLE -> event(c, kind, e)
     }
 
     fun event(c: Context, kind: TriggerKind, e: TriggerEvent): String = c.getString(

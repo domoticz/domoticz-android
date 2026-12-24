@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.work.ForegroundInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import java.util.concurrent.CountDownLatch
@@ -67,7 +68,9 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
                 RoutineRunLog.of(applicationContext).queued(routine),
             )
         }
-        return RunRequest(routine, kind, event, time, id.toString())
+        // work queued before the word was carried has none
+        val spoken = SpeechAction.values().firstOrNull { it.name == inputData.getString(SPOKEN) } ?: SpeechAction.TOGGLE
+        return RunRequest(routine, kind, event, time, id.toString(), spoken = spoken)
     }
 
     companion object {
@@ -76,6 +79,7 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
         const val EVENT = "event"
         const val TIME = "time"
         const val GENERATION = "generation"
+        const val SPOKEN = "spoken"
         private const val TAG = "RoutineWorker"
 
         /** Past the runner's own total limit. */

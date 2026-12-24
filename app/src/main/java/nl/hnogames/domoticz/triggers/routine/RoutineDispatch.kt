@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import androidx.work.ExistingWorkPolicy
@@ -37,20 +38,31 @@ data class DispatchDecision(
 }
 
 /** The run of one routine queued last; [generation] goes up each time the direction turns. */
-data class QueuedRun(val direction: RunDirection, val generation: Long, val eventTime: Long)
+data class QueuedRun(
+    val direction: RunDirection,
+    val generation: Long,
+    val eventTime: Long,
+    /** The "on" or "off" said with a voice phrase. */
+    val spoken: SpeechAction = SpeechAction.TOGGLE,
+)
 
 /**
  * How a run is queued behind the one queued before it. Same direction: KEEP, so a run that has started is never
  * cancelled, and the event time of the newest event is handed to the run still waiting, which would otherwise be skipped
- * as too old. Opposite direction (leaving while the arrive run is still there): appended, so it is not lost.
+ * as too old. Opposite direction (leaving while the arrive run is still there), or another spoken word ("off" while the
+ * "on" run is still there): appended, so it is not lost.
  */
 data class QueuePlan(val policy: ExistingWorkPolicy, val queued: QueuedRun) {
     companion object {
-        fun next(last: QueuedRun?, direction: RunDirection, eventTime: Long): QueuePlan = when {
-            last == null -> QueuePlan(ExistingWorkPolicy.KEEP, QueuedRun(direction, 0, eventTime))
-            last.direction == direction ->
+        fun next(
+            last: QueuedRun?, direction: RunDirection, eventTime: Long, spoken: SpeechAction = SpeechAction.TOGGLE,
+        ): QueuePlan = when {
+            last == null -> QueuePlan(ExistingWorkPolicy.KEEP, QueuedRun(direction, 0, eventTime, spoken))
+            last.direction == direction && last.spoken == spoken ->
                 QueuePlan(ExistingWorkPolicy.KEEP, last.copy(eventTime = eventTime))
-            else -> QueuePlan(ExistingWorkPolicy.APPEND_OR_REPLACE, QueuedRun(direction, last.generation + 1, eventTime))
+            else -> QueuePlan(
+                ExistingWorkPolicy.APPEND_OR_REPLACE, QueuedRun(direction, last.generation + 1, eventTime, spoken),
+            )
         }
 
         /** The event time a run that starts now goes by: that of the latest event of its own [generation]. */

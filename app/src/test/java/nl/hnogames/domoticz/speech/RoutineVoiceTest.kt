@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.speech.RoutineVoice.Status
 import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.routine.AcceptedRun
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
@@ -17,8 +18,8 @@ class RoutineVoiceTest {
 
     @Test fun anEventThatTheRunWillDropIsSaidAtOnce() {
         assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, null, null))
-        assertEquals(Status.REPEATED, RoutineVoice.atStart(100_000L, RunDirection.SCAN to 98_000L, null))
-        assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, RunDirection.SCAN to 97_000L, null))
+        assertEquals(Status.REPEATED, RoutineVoice.atStart(100_000L, AcceptedRun(RunDirection.SCAN, 98_000L), null))
+        assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, AcceptedRun(RunDirection.SCAN, 97_000L), null))
         assertEquals(Status.BUSY, RoutineVoice.atStart(100_000L, null, record(RunState.RUNNING, 90_000L)))
         // a run that died long ago does not hold the next event
         assertEquals(Status.STARTED, RoutineVoice.atStart(1_000_000L, null, record(RunState.RUNNING, 90_000L)))
@@ -46,5 +47,14 @@ class RoutineVoiceTest {
         assertEquals(RoutineTone.BUSY, RoutineVoice.tone(listOf(Status.DONE, Status.STARTED)))
         assertEquals(RoutineTone.DONE, RoutineVoice.tone(listOf(Status.DONE, Status.STILL_RUNNING)))
         assertEquals(RoutineTone.PROBLEM, RoutineVoice.tone(listOf(Status.DONE, Status.FAILED)))
+    }
+
+    @Test fun anotherSpokenWordIsNotARepeat() {
+        val on = AcceptedRun(RunDirection.SCAN, 98_000L, SpeechAction.ON)
+        assertEquals(Status.REPEATED, RoutineVoice.atStart(100_000L, on, null, SpeechAction.ON))
+        assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, on, null, SpeechAction.OFF))
+        val running = record(RunState.RUNNING, 99_000L).copy(spoken = SpeechAction.ON)
+        assertEquals(Status.BUSY, RoutineVoice.atStart(100_000L, null, running, SpeechAction.ON))
+        assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, null, running, SpeechAction.OFF))
     }
 }

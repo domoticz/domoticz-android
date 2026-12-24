@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
@@ -10,6 +11,7 @@ import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineAction
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineChecks
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RunMode
 import nl.hnogames.domoticz.triggers.routine.RunRequest
@@ -27,8 +29,10 @@ enum class CheckStatus { PASSES, BLOCKS, UNREADABLE, NOT_CHECKED, READING }
 /** [reading] is the value a sensor check was judged on, when that sensor was read. */
 data class CheckLine(val check: RoutineCheck, val status: CheckStatus, val reading: SensorReading? = null)
 
-/** A trigger event a test can pretend happened. */
-data class EventChoice(val kind: TriggerKind, val event: TriggerEvent)
+/** A trigger event a test can pretend happened; [spoken] is the word said with a voice phrase. */
+data class EventChoice(val kind: TriggerKind, val event: TriggerEvent, val spoken: SpeechAction = SpeechAction.TOGGLE) {
+    val key: String get() = "$kind|$event|$spoken"
+}
 
 data class ActionLine(val action: RoutineAction, val result: ActionRecord? = null)
 
@@ -92,12 +96,26 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
         val phase = view?.phase
         if (phase == TestPhase.RUNNING || phase == TestPhase.INTERRUPTED) return
         routine = draft
-        val choices = draft.triggers.distinctBy { it.event }.map { EventChoice(it.kind, it.event) }
-        val chosen = choices.indexOfFirst { it.event.name == state[CHOSEN] }.coerceAtLeast(0)
+        val choices = choices(draft)
+        val chosen = choices.indexOfFirst { it.key == state[CHOSEN] }.coerceAtLeast(0)
         view = TestView(
             TestPhase.READY, choices, chosen = chosen, actions = draft.actions.map { ActionLine(it) }, busy = busy(draft),
         )
         readChecks(draft)
+    }
+
+    /**
+     * One per event. Where an action follows the trigger, a voice phrase does three things: it is said alone, with "on"
+     * or with "off".
+     */
+    private fun choices(draft: Routine): List<EventChoice> {
+        val follows = draft.actions.any { it.command == RoutineCommand.FOLLOW_TRIGGER }
+        fun worded(kind: TriggerKind) = follows && kind == TriggerKind.SPEECH
+        return draft.triggers.flatMap { t ->
+            val words = if (worded(t.kind)) listOf(SpeechAction.TOGGLE, SpeechAction.ON, SpeechAction.OFF)
+            else listOf(SpeechAction.TOGGLE)
+            words.map { EventChoice(t.kind, t.event, it) }
+        }.distinctBy { Triple(it.event, it.spoken, worded(it.kind)) }
     }
 
     private fun readChecks(routine: Routine) {
@@ -118,7 +136,7 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
     fun choose(index: Int) {
         val v = view ?: return
         if (v.phase != TestPhase.READY || index == v.chosen || index !in v.choices.indices) return
-        state[CHOSEN] = v.choices[index].event.name
+        state[CHOSEN] = v.choices[index].key
         view = v.copy(chosen = index)
         changed()
     }
@@ -141,7 +159,9 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
         var blocked = false
         var sending = false
         var finished = false
-        val request = RunRequest(id, choice.kind, choice.event, env.now(), "test-" + UUID.randomUUID(), mode)
+        val request = RunRequest(
+            id, choice.kind, choice.event, env.now(), "test-" + UUID.randomUUID(), mode, spoken = choice.spoken,
+        )
         stop = env.start(routine, request, { update ->
             when (update) {
                 is RunUpdate.Action -> {

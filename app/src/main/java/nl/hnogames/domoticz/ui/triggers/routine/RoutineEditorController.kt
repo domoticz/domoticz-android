@@ -559,6 +559,9 @@ class RoutineEditorController(
         return draft?.sources?.firstOrNull { it.key == key && row(it.kind, it.source) == null }?.key
     }
 
+    /** Whether leaving loses anything. */
+    val unsaved: Boolean get() = draft?.isDirty == true
+
     /** True once a trigger was made from here: it stays stored when the routine is discarded. */
     val madeTrigger: Boolean get() = state[MADE] == "1"
 
@@ -566,6 +569,14 @@ class RoutineEditorController(
     fun triggerAdded(kind: TriggerKind, source: String?) {
         state[MADE] = "1"
         if (source != null) useTrigger(kind, source) else refresh()
+    }
+
+    /** The add flow found this trigger already stored; one without a run id cannot start a routine. */
+    fun openExisting(kind: TriggerKind, source: String?) {
+        if (source.isNullOrEmpty()) {
+            notice = EditorNotice.SourceRefused(RoutineSourceRules.Refusal.NO_ID)
+            changed()
+        } else useTrigger(kind, source)
     }
 
     /** Adds the trigger the add flow ended on, once the device it may be linked to is read. */
@@ -1218,7 +1229,8 @@ class RoutineEditorController(
     }
 
     fun back() {
-        if (draft?.isDirty != true) finished = true else step = EditorStep.DISCARD
+        // a new trigger stays stored, which the user has to be told before leaving
+        if (draft?.isDirty != true && !madeTrigger) finished = true else step = EditorStep.DISCARD
         changed()
     }
 

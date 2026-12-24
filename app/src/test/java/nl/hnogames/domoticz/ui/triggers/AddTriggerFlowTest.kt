@@ -351,4 +351,13 @@ class AddTriggerFlowTest {
         assertEquals(captured, AddTriggerState.fromMap(captured.toMap()))
         assertFalse(AddTriggerState.fromMap(f.start().toMap()).forRoutine)
     }
+
+    @Test fun aSecondFinishStoresNothingForARoutine() {
+        val routine = FinishOnce()
+        assertTrue(routine.take(forRoutine = true))
+        assertFalse(routine.take(forRoutine = true))
+        val plain = FinishOnce()
+        assertTrue(plain.take(forRoutine = false))
+        assertTrue(plain.take(forRoutine = false))
+    }
 }

@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.triggers.routine
 
 import androidx.work.ExistingWorkPolicy
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.file
@@ -175,5 +176,31 @@ class RoutineDispatchTest {
         two.done()
         two.done()
         assertEquals(2, ended)
+    }
+
+    @Test
+    fun offRightAfterOnIsAppended_theSameWordAgainIsKept() {
+        val on = QueuePlan.next(null, RunDirection.SCAN, 1_000, SpeechAction.ON)
+        assertEquals(ExistingWorkPolicy.KEEP, QueuePlan.next(on.queued, RunDirection.SCAN, 2_000, SpeechAction.ON).policy)
+        val off = QueuePlan.next(on.queued, RunDirection.SCAN, 2_000, SpeechAction.OFF)
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, off.policy)
+        assertEquals(QueuedRun(RunDirection.SCAN, 1, 2_000, SpeechAction.OFF), off.queued)
+        assertEquals(1_000, QueuePlan.eventTime(1_000, on.queued.generation, off.queued))
+    }
+
+    @Test
+    fun theQueuedWordIsStored_andAnEntryWithoutOneStillReads() {
+        val map = HashMap<String, String>()
+        val log = RoutineRunLog(object : RoutineRunStore {
+            override fun get(key: String) = map[key]
+            override fun put(key: String, value: String): Boolean {
+                map[key] = value
+                return true
+            }
+        })
+        log.queue("r1", QueuedRun(RunDirection.SCAN, 2, 42, SpeechAction.OFF))
+        assertEquals(SpeechAction.OFF, log.queued("r1")!!.spoken)
+        map["queued|r1"] = """{"direction":"SCAN","generation":0,"time":1}"""
+        assertEquals(QueuedRun(RunDirection.SCAN, 0, 1, SpeechAction.TOGGLE), log.queued("r1"))
     }
 }

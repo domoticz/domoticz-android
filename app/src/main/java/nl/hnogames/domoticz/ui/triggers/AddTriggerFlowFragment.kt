@@ -91,6 +91,17 @@ class AddTriggerViewModel(private val handle: SavedStateHandle) : ViewModel() {
     }
 }
 
+/** The flow stores one trigger for a routine, however often Finish is tapped while it closes. */
+internal class FinishOnce {
+    private var taken = false
+
+    fun take(forRoutine: Boolean): Boolean {
+        if (forRoutine && taken) return false
+        taken = true
+        return true
+    }
+}
+
 /**
  * Full-screen add flow: Source, Capture, Action, Name. QR, NFC, Wi-Fi, Bluetooth, beacons, places and voice are wired (QR scans with the camera, NFC reads a tag in reader mode while the capture step is visible, Wi-Fi offers the connected and nearby networks or a typed name, Bluetooth lists the paired devices, a beacon is scanned for on a tap or typed, a voice phrase is spoken or typed). Back goes one step back and leaves the flow at the
  * first step; nothing is stored until the last step finishes, and then only through [TriggerRepository].
@@ -1013,7 +1024,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         chain.start(null, active?.serverUniqueId, active?.serverName, model.state.kind == TriggerKind.SPEECH)
     }
 
-    private var stored = false
+    private val finishOnce = FinishOnce()
 
     private fun finish(duplicateConfirmed: Boolean = false) {
         val s = model.state
@@ -1074,9 +1085,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         }
         val active = repo.activeServer()
         val turnOn = model.turnOn && s.enabledOnSave
-        // the flow stores one trigger for a routine, however often Finish is tapped while it closes
-        if (s.forRoutine && stored) return
-        stored = true
+        if (!finishOnce.take(s.forRoutine)) return
         val source = repo.add(
             kind,
             when (kind) {

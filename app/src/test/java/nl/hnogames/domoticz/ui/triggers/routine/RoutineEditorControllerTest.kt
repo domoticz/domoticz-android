@@ -859,4 +859,37 @@ class RoutineEditorControllerTest {
         c.triggerAdded(TriggerKind.NFC, "tag-c")
         assertEquals(listOf("tag-c"), c.sourceNames())
     }
+
+    @Test fun backSaysThatANewTriggerStays_afterItWasRemovedAgain() {
+        val c = editor()
+        c.sourceChoices()
+        env.tags.add("tag-c")
+        c.triggerAdded(TriggerKind.NFC, "tag-c")
+        c.removeSource(c.view()!!.sources.single().key)
+        c.back()
+        assertEquals(EditorStep.DISCARD, c.step)
+        assertFalse(c.finished)
+    }
+
+    @Test fun backSaysThatARefusedNewTriggerStays_withNothingElseChanged() {
+        filled().run { save(); confirmClaim() }
+        env.tags.add(0, "tag-c")
+        env.linked = 7 to false
+        env.answer = { DeviceRead.Found(DeviceFixtures.device(idx = it, switchTypeVal = if (it == 7) 19 else 0), null) }
+        val c = editor(stored().single().id, MapState())
+        c.sourceChoices()
+        c.triggerAdded(TriggerKind.NFC, "tag-c")
+        assertTrue(c.notice is EditorNotice.SourceRefused)
+        assertFalse(c.unsaved)
+        c.back()
+        assertEquals(EditorStep.DISCARD, c.step)
+        assertFalse(c.finished)
+    }
+
+    @Test fun anExistingTriggerWithoutAnIdIsExplained() {
+        val c = editor()
+        c.openExisting(TriggerKind.NFC, null)
+        assertEquals(EditorNotice.SourceRefused(RoutineSourceRules.Refusal.NO_ID), c.notice)
+        assertTrue(c.draft!!.sources.isEmpty())
+    }
 }

@@ -151,4 +151,14 @@ class RoutineEditReducerTest {
         // one that is there already is not added twice
         assertEquals(listOf("b"), two.edit(RoutineEdit.ReplaceSource(first, TriggerKind.NFC, "b")).sources.map { it.source })
     }
+
+    @Test fun aReplacementOfTheSameKindKeepsTheEvents() {
+        val wifi = empty.edit(
+            RoutineEdit.AddSource(TriggerKind.WIFI, "a"), RoutineEdit.SetEvents(1, setOf(TriggerEvent.DISCONNECT)),
+        )
+        val same = wifi.edit(RoutineEdit.ReplaceSource(wifi.sources.single().key, TriggerKind.WIFI, "b"))
+        assertEquals(listOf(TriggerEvent.DISCONNECT), same.sources.single().events.map { it.event })
+        val other = wifi.edit(RoutineEdit.ReplaceSource(wifi.sources.single().key, TriggerKind.NFC, "c"))
+        assertEquals(RoutineDefaults.events(TriggerKind.NFC), other.sources.single().events)
+    }
 }

@@ -131,9 +131,8 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
     }
 
     override fun onOpenExisting(kind: TriggerKind, key: TriggerKey) {
-        val source = TriggerRepository.create(requireContext()).rows(kind)
-            .firstOrNull { it.draft.key == key }?.draft?.runId ?: return
-        editor.useTrigger(kind, source)
+        val row = TriggerRepository.create(requireContext()).rows(kind).firstOrNull { it.draft.key == key } ?: return
+        editor.openExisting(kind, row.draft.runId)
     }
 
     private fun message(text: String, actionLabel: String?, action: (() -> Unit)?) {
@@ -376,9 +375,11 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 .setPositiveButton(R.string.routine_save_new) { _, _ -> editor.saveAsNew() }
                 .setNeutralButton(R.string.routine_discard) { _, _ -> editor.discard() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
-            EditorStep.DISCARD -> builder.setTitle(R.string.routine_discard_title)
+            // without changes there is nothing to discard, only the new trigger to tell about
+            EditorStep.DISCARD -> builder
+                .setTitle(if (editor.unsaved) R.string.routine_discard_title else R.string.routine_leave_title)
                 .setMessage(if (editor.madeTrigger) getString(R.string.routine_new_trigger_stays) else null)
-                .setPositiveButton(R.string.routine_discard) { _, _ -> editor.discard() }
+                .setPositiveButton(if (editor.unsaved) R.string.routine_discard else R.string.routine_close) { _, _ -> editor.discard() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
         }
         dialog = builder.show()

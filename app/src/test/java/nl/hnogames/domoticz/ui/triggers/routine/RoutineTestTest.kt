@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
@@ -7,6 +8,7 @@ import nl.hnogames.domoticz.triggers.routine.ActionStatus
 import nl.hnogames.domoticz.triggers.routine.CheckFacts
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
@@ -243,5 +245,22 @@ class RoutineTestTest {
             listOf(CheckStatus.BLOCKS, CheckStatus.NOT_CHECKED, CheckStatus.NOT_CHECKED),
             statuses(window, sensor, RoutineCheck.Night(0, 0)),
         )
+    }
+
+    @Test
+    fun aVoicePhraseIsTriedWithOnOffAndNoWord_whenAnActionFollowsIt() {
+        val said = listOf(RoutineTrigger(TriggerKind.SPEECH, "lamp", TriggerEvent.FIRE))
+        test.open(routine.copy(triggers = said))
+        assertEquals(1, test.view!!.choices.size)
+        test.close()
+        val follow = routine.actions[0].copy(command = RoutineCommand.FOLLOW_TRIGGER)
+        test.open(routine.copy(triggers = said, actions = listOf(follow)))
+        assertEquals(
+            listOf(SpeechAction.TOGGLE, SpeechAction.ON, SpeechAction.OFF),
+            test.view!!.choices.map { it.spoken },
+        )
+        test.choose(2)
+        test.run()
+        assertEquals(SpeechAction.OFF, env.started.single().spoken)
     }
 }

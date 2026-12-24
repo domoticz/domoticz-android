@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.triggers.routine
 
 import android.content.Context
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,7 +43,12 @@ data class RoutineRunRecord(
     val actions: List<ActionRecord> = emptyList(),
     /** The places of the checks that stopped the run; for unreadable checks only the unreadable ones. */
     val blocked: List<Int> = emptyList(),
+    /** The "on" or "off" said with a voice phrase. */
+    val spoken: SpeechAction = SpeechAction.TOGGLE,
 )
+
+/** The last run of a routine that passed the debounce. */
+data class AcceptedRun(val direction: RunDirection, val eventTime: Long, val spoken: SpeechAction = SpeechAction.TOGGLE)
 
 /** The slice of SharedPreferences the log needs; lets tests run without Android. */
 interface RoutineRunStore {
@@ -70,6 +76,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
                     ActionRecord(ActionStatus.valueOf(a.getString("status")), a.optString("reason").ifEmpty { null })
                 },
                 o.optJSONArray("blocked")?.let { b -> (0 until b.length()).map { b.getInt(it) } }.orEmpty(),
+                spoken(o),
             )
         }
     } catch (e: Exception) {
@@ -80,24 +87,30 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         val actions = JSONArray()
         for (a in run.actions) actions.put(JSONObject().put("status", a.status.name).putOpt("reason", a.reason))
         JSONObject().put("work", run.workId).put("time", run.eventTime).put("event", run.event.name)
-            .put("state", run.state.name).put("actions", actions).put("blocked", JSONArray(run.blocked)).toString()
+            .put("state", run.state.name).put("actions", actions).put("blocked", JSONArray(run.blocked)).putSpoken(run.spoken).toString()
     }
 
-    /** The direction and event time of the last run of the routine that passed the debounce. */
-    fun accepted(routineId: String): Pair<RunDirection, Long>? = try {
-        read(ACCEPTED + routineId)?.let { RunDirection.valueOf(it.getString("direction")) to it.getLong("time") }
+    /** The last run of the routine that passed the debounce. */
+    fun accepted(routineId: String): AcceptedRun? = try {
+        read(ACCEPTED + routineId)?.let {
+            AcceptedRun(RunDirection.valueOf(it.getString("direction")), it.getLong("time"), spoken(it))
+        }
     } catch (e: Exception) {
         null
     }
 
-    fun accept(routineId: String, direction: RunDirection, eventTime: Long): Boolean = write(ACCEPTED + routineId) {
-        JSONObject().put("direction", direction.name).put("time", eventTime).toString()
+    fun accept(
+        routineId: String, direction: RunDirection, eventTime: Long, spoken: SpeechAction = SpeechAction.TOGGLE,
+    ): Boolean = write(ACCEPTED + routineId) {
+        JSONObject().put("direction", direction.name).put("time", eventTime).putSpoken(spoken).toString()
     }
 
     /** The run of the routine that was queued last. */
     fun queued(routineId: String): QueuedRun? = try {
         read(QUEUED + routineId)?.let {
-            QueuedRun(RunDirection.valueOf(it.getString("direction")), it.getLong("generation"), it.getLong("time"))
+            QueuedRun(
+                RunDirection.valueOf(it.getString("direction")), it.getLong("generation"), it.getLong("time"), spoken(it),
+            )
         }
     } catch (e: Exception) {
         null
@@ -105,7 +118,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
 
     fun queue(routineId: String, run: QueuedRun): Boolean = write(QUEUED + routineId) {
         JSONObject().put("direction", run.direction.name).put("generation", run.generation).put("time", run.eventTime)
-            .toString()
+            .putSpoken(run.spoken).toString()
     }
 
     fun unqueue(routineId: String): Boolean = write(QUEUED + routineId) { "" }
@@ -126,6 +139,13 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         write(UNKNOWN_NOTICE) { now.toString() }
         return true
     }
+
+    /** Entries written without a spoken word, and ones with a word this version does not know, have none. */
+    private fun spoken(o: JSONObject) =
+        SpeechAction.values().firstOrNull { it.name == o.optString("spoken") } ?: SpeechAction.TOGGLE
+
+    private fun JSONObject.putSpoken(spoken: SpeechAction) =
+        apply { if (spoken != SpeechAction.TOGGLE) put("spoken", spoken.name) }
 
     private fun read(key: String): JSONObject? = store.get(key)?.let { JSONObject(it) }
 

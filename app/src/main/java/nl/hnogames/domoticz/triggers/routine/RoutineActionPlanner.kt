@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.speech.SwitchCommandPlan
 import nl.hnogames.domoticz.speech.VoiceAction
 import nl.hnogames.domoticz.speech.VoiceDeviceFacts
@@ -85,6 +86,7 @@ object RoutineActionPlanner {
      * @param bounds the setpoint range of a device that reports none
      * @param labels the selector level names, for a [RoutineCommand.FOLLOW_TRIGGER] with a level
      * @param serverId the server [device] was fetched from, for what it is known to take of a colour
+     * @param spoken the "on" or "off" said with a voice phrase; only [RoutineCommand.FOLLOW_TRIGGER] uses it
      */
     fun plan(
         action: RoutineAction,
@@ -96,6 +98,7 @@ object RoutineActionPlanner {
         locale: Locale,
         labels: LabelSource = AndroidLabelSource,
         serverId: String = "",
+        spoken: SpeechAction = SpeechAction.TOGGLE,
     ): RoutinePlan {
         if (device == null || device.idx != action.idx) return refused(RoutineRefusal.MISSING)
         val type = device.type
@@ -107,7 +110,7 @@ object RoutineActionPlanner {
 
         val command = action.command
         if (command == RoutineCommand.COLOR) return colour(action, device, sceneOrGroup, mapper, serverId)
-        if (command == RoutineCommand.FOLLOW_TRIGGER) return follow(action, kind, event, device, sceneOrGroup, labels)
+        if (command == RoutineCommand.FOLLOW_TRIGGER) return follow(action, kind, event, spoken, device, sceneOrGroup, labels)
 
         val group = type == DomoticzValues.Scene.Type.GROUP
         if (sceneOrGroup && !(command == RoutineCommand.ON || (group && command == RoutineCommand.OFF))) {
@@ -231,13 +234,14 @@ object RoutineActionPlanner {
     }
 
     /**
-     * Exactly what the trigger itself would send for this device, see [TriggerCommandPlan]. So neither an unknown state nor
+     * Exactly what the trigger itself would send for this device, see [TriggerCommandPlan]; a voice phrase sends what
+     * [SwitchCommandPlan] makes of the [spoken] word, as a saved phrase with its own action does. So neither an unknown state nor
      * the family ([VoicePolicy.controllable]) refuses here: a simple trigger sends on or off to any device that is not a
      * lock or protected, sensors and inverted blinds included.
      */
     private fun follow(
-        action: RoutineAction, kind: TriggerKind, event: TriggerEvent, device: DevicesInfo, sceneOrGroup: Boolean,
-        labels: LabelSource,
+        action: RoutineAction, kind: TriggerKind, event: TriggerEvent, spoken: SpeechAction, device: DevicesInfo,
+        sceneOrGroup: Boolean, labels: LabelSource,
     ): RoutinePlan {
         // a stored value has no meaning here; ignoring it could switch a selector on or off instead of setting a level
         if (action.value != null) return refused(RoutineRefusal.BAD_VALUE)
@@ -247,11 +251,16 @@ object RoutineActionPlanner {
         val levelNames = levelName?.let { labels.levelNames(device) }
         // the trigger's own plan would send a level past the last one for a name that is gone
         if (levelName != null && levelNames?.contains(levelName) != true) return refused(RoutineRefusal.NO_SUCH_LEVEL)
-        val facts = TriggerDevice(
-            device.switchTypeVal, device.statusBoolean, device.status, levelNames, if (sceneOrGroup) device.type else null,
-        )
-        val command = TriggerCommandPlan.plan(kind, event, facts, sceneOrGroup, levelName)
-            ?: return RoutinePlan.Step(PlannedStep.NoOp)
+        val sceneType = if (sceneOrGroup) device.type else null
+        val command = if (kind == TriggerKind.SPEECH && event == TriggerEvent.FIRE) {
+            SwitchCommandPlan.plan(
+                device.switchTypeVal, device.statusBoolean, sceneOrGroup, sceneType, levelNames, spoken.jsonAction, levelName,
+            )
+        } else {
+            val facts = TriggerDevice(device.switchTypeVal, device.statusBoolean, device.status, levelNames, sceneType)
+            TriggerCommandPlan.plan(kind, event, facts, sceneOrGroup, levelName)
+                ?: return RoutinePlan.Step(PlannedStep.NoOp)
+        }
         return RoutinePlan.Step(PlannedStep.Send(command.jsonUrl, command.jsonAction, command.jsonValue))
     }
 }
