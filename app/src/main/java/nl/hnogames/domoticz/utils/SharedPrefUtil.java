@@ -16,7 +16,6 @@ import android.widget.Toast;
 
 import com.google.android.gms.location.Geofence;
 import com.google.gson.Gson;
-import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 
 import kotlin.jvm.functions.Function1;
@@ -51,10 +50,8 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
 import nl.hnogames.domoticz.speech.SpeechMatcher;
 import nl.hnogames.domoticz.triggers.TriggerKind;
-import nl.hnogames.domoticz.triggers.ServerScoped;
 import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
-import nl.hnogames.domoticz.triggers.TriggerStamp;
 import nl.hnogames.domoticz.triggers.TriggerStore;
 import nl.hnogames.domoticz.triggers.routine.ImportOutcome;
 import nl.hnogames.domoticz.triggers.routine.ImportRefusal;
@@ -187,12 +184,6 @@ public class SharedPrefUtil {
             @Override
             public String getString(String key) {
                 return prefs.getString(key, null);
-            }
-
-            @Override
-            public void putString(String key, String value) {
-                editor.putString(key, value);
-                editor.commit();
             }
         }, gson);
         migrateWizardRemoval();
@@ -1080,102 +1071,31 @@ public class SharedPrefUtil {
         editor.putBoolean(PREF_SPEECH_TEMPLATES, enabled).apply();
     }
 
-    /**
-     * A trigger saved from a settings screen belongs to the server that is active now: entries without a server stamp
-     * get it here (entries that already name a server keep it). Reads the stored server JSON only, like the
-     * migration, because ServerUtil's constructor writes.
-     */
-    private void stampNewTriggers(List<? extends ServerScoped> items) {
-        if (items == null)
-            return;
-        TriggerStamp.stampUnstamped(new ArrayList<ServerScoped>(items), TriggerMigration.activeServerFromPrefs(
-                prefs.getString("active_server", null), prefs.getString("remote_servers", null)));
-    }
-
-    // Trigger lists live under their original keys; parsing and saving is done by TriggerStore (tolerant,
-    // never writes on read). A missing key still reads as null, as callers expect; unreadable data reads as empty.
-
-    public void saveNFCList(List<NFCInfo> list) {
-        stampNewTriggers(list);
-        triggerStore.save(TriggerKind.NFC, list);
-    }
+    // Trigger lists live under their original keys; TriggerStore reads them (tolerant) and nothing writes them any more.
+    // A missing key still reads as null, as callers expect; unreadable data reads as empty.
 
     public ArrayList<NFCInfo> getNFCList() {
         return loadTriggers(TriggerKind.NFC);
-    }
-
-    public void saveWifiList(List<WifiInfo> list) {
-        stampNewTriggers(list);
-        triggerStore.save(TriggerKind.WIFI, list);
     }
 
     public ArrayList<WifiInfo> getWifiList() {
         return loadTriggers(TriggerKind.WIFI);
     }
 
-    public void saveBluetoothList(List<BluetoothInfo> list) {
-        stampNewTriggers(list);
-        triggerStore.save(TriggerKind.BLUETOOTH, list);
-    }
-
     public ArrayList<BluetoothInfo> getBluetoothList() {
         return loadTriggers(TriggerKind.BLUETOOTH);
-    }
-
-    public void saveBeaconList(List<BeaconInfo> list) {
-        stampNewTriggers(list);
-        triggerStore.save(TriggerKind.BEACON, list);
     }
 
     public ArrayList<BeaconInfo> getBeaconList() {
         return loadTriggers(TriggerKind.BEACON);
     }
 
-    public void saveQRCodeList(List<QRCodeInfo> list) {
-        stampNewTriggers(list);
-        triggerStore.save(TriggerKind.QR, list);
-    }
-
     public ArrayList<QRCodeInfo> getQRCodeList() {
         return loadTriggers(TriggerKind.QR);
     }
 
-    public void saveSpeechList(List<SpeechInfo> list) {
-        stampNewTriggers(list);
-        triggerStore.save(TriggerKind.SPEECH, list);
-    }
-
     public ArrayList<SpeechInfo> getSpeechList() {
         return loadTriggers(TriggerKind.SPEECH);
-    }
-
-    /**
-     * Saves a list of any kind like the save*List methods (entries without a server get the active one).
-     * {@code carried}: raw entries removed meanwhile whose unknown fields must survive (undo of a delete).
-     */
-    public <T extends ServerScoped> void saveTriggerList(TriggerKind kind, List<T> list, List<JsonObject> carried) {
-        ArrayList<LocationInfo> oldLocations = kind == TriggerKind.GEOFENCE ? getLocations() : null;
-        stampNewTriggers(list);
-        triggerStore.save(kind, list, carried);
-        if (kind == TriggerKind.GEOFENCE)
-            forgetGeofenceStates(oldLocations, getLocations());
-    }
-
-    /** The stored entries of {@code kind} as raw JSON objects, in stored order. */
-    public List<JsonObject> getTriggerRawEntries(TriggerKind kind) {
-        return triggerStore.rawEntries(kind);
-    }
-
-    public void saveLocations(List<LocationInfo> locations) {
-        ArrayList<LocationInfo> old = getLocations();
-        stampNewTriggers(locations);
-        triggerStore.save(TriggerKind.GEOFENCE, locations);
-        forgetGeofenceStates(old, getLocations());
-    }
-
-    /** A place that was deleted, moved, resized or switched has no known inside/outside state any more. */
-    private void forgetGeofenceStates(List<LocationInfo> before, List<LocationInfo> after) {
-        GeofenceStateForget.forget(new GeofenceStateStore.Prefs(mContext), before, after);
     }
 
     /**
@@ -1190,43 +1110,6 @@ public class SharedPrefUtil {
         if (!triggerStore.contains(kind))
             return null;
         return new ArrayList<T>(triggerStore.<T>load(kind));
-    }
-
-    public void addLocation(LocationInfo location) {
-        List<LocationInfo> locations = getLocations();
-        if (locations == null)
-            locations = new ArrayList<>();
-        locations.add(location);
-        saveLocations(locations);
-    }
-
-    public void updateLocation(LocationInfo location) {
-        List<LocationInfo> locations = getLocations();
-        if (locations == null)
-            locations = new ArrayList<>();
-        int i = 0;
-        for (LocationInfo l : locations) {
-            if (l.getID() == location.getID()) {
-                locations.set(i, location);
-            }
-            i++;
-        }
-        saveLocations(locations);
-    }
-
-    public void removeLocation(LocationInfo location) {
-        ArrayList<LocationInfo> locations = getLocations();
-        ArrayList<LocationInfo> removeLocations = new ArrayList<>();
-        if (locations != null) {
-            for (LocationInfo l : locations) {
-                if (l.getID() == location.getID())
-                    removeLocations.add(l);
-            }
-            for (LocationInfo l : removeLocations) {
-                locations.remove(l);
-            }
-            saveLocations(locations);
-        }
     }
 
     public boolean saveSharedPreferencesToFile(Uri file) {

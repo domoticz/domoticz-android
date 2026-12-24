@@ -34,8 +34,6 @@ class TriggerAddVoiceTest {
         Locale.setDefault(Locale.ENGLISH)
         assertEquals("ılık", TriggerAddVoice.phrase("ILIK", tr))
         assertEquals("ilik", TriggerAddVoice.phrase("ILIK", en))
-        assertTrue(TriggerAddVoice.nameTaken(listOf(row("ılık")), "ILIK", null, tr))
-        assertFalse(TriggerAddVoice.nameTaken(listOf(row("ılık")), "ILIK", null, en))
     }
 
     @Test fun suggestionIsTheWholePhraseWithoutCut() {
@@ -76,19 +74,4 @@ class TriggerAddVoiceTest {
         val raw = "Lights\u202E on"
         assertEquals("Lights⟨U+202E⟩ on", TriggerKindUi.shownName(nl.hnogames.domoticz.triggers.TriggerKind.SPEECH, raw))
         assertEquals(raw, TriggerKindUi.shownName(nl.hnogames.domoticz.triggers.TriggerKind.NFC, raw))
-    }
-    @Test fun nameTakenChecksPhraseAndNameOfOtherEntriesOnly() {
-        val rows = listOf(row("lights on", "Living room"), row("good night", "Sleep"))
-        assertTrue(TriggerAddVoice.nameTaken(rows, " Lights  On ", null, en))
-        assertTrue(TriggerAddVoice.nameTaken(rows, "sleep", null, en))
-        assertFalse(TriggerAddVoice.nameTaken(rows, "Something else", null, en))
-        assertFalse(TriggerAddVoice.nameTaken(rows, "   ", null, en))
-        // an entry may keep its own phrase and name
-        assertFalse(TriggerAddVoice.nameTaken(rows, "good night", TriggerKey("good night"), en))
-        assertFalse(TriggerAddVoice.nameTaken(rows, "Sleep", TriggerKey("good night"), en))
-        assertTrue(TriggerAddVoice.nameTaken(rows, "Sleep", TriggerKey("lights on"), en))
-    }
-
-    private fun row(id: String, name: String = id, occ: Int = 0) =
-        TriggerRow(TriggerDraft(TriggerKey(id, occ), name = name), TriggerServerState.Active)
-}
+    }}

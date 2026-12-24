@@ -8,8 +8,7 @@ import java.lang.reflect.Modifier
 
 /**
  * Tolerant JSON handling for the stored trigger lists. Nothing here throws on bad input and nothing
- * here writes anything: a list that cannot be read is reported as [Parsed.Invalid] so callers never
- * save an empty replacement over it.
+ * here writes anything: a list that cannot be read is reported as [Parsed.Invalid].
  */
 object TriggerJson {
     sealed class Parsed<out T> {
@@ -61,60 +60,7 @@ object TriggerJson {
         }
     }
 
-    /**
-     * Serialize [items]; fields present in the previously stored JSON that the DTO does not know
-     * (written by a newer version) are copied over, matched by the kind's id field.
-     * [carried] are raw entries that are no longer in [previousRaw] but whose unknown fields must survive anyway
-     * (an entry that was deleted and is put back by undo); they are used after the entries of [previousRaw].
-     */
-    fun <T : Any> serialize(gson: Gson, items: List<T>, previousRaw: String?, kind: TriggerKind, carried: List<JsonObject> = emptyList()): String {
-        val known = knownFields(kind.dtoClass)
-        val leftovers = HashMap<String, MutableList<Stored>>()
-        val raws = ArrayList<JsonObject>()
-        parseArray(previousRaw)?.forEach { e -> if (e != null && e.isJsonObject) raws.add(e.asJsonObject) }
-        raws.addAll(carried)
-        for (obj in raws) {
-            val extra = JsonObject()
-            for ((k, v) in obj.entrySet()) if (k !in known) extra.add(k, v)
-            // queued even when empty: of entries with the same id, each keeps its own place
-            val id = idOf(obj, kind)
-            if (id != null) {
-                // as the DTO reads it, so that it compares with an item that was not changed
-                val read = runCatching { gson.toJsonTree(gson.fromJson(obj, kind.dtoClass)) }.getOrNull()
-                leftovers.getOrPut(id) { ArrayList() }.add(Stored(read, extra))
-            }
-        }
-        val trees = items.map { gson.toJsonTree(it) }
-        val extras = arrayOfNulls<JsonObject>(trees.size)
-        // of entries with the same id first those that did not change, so that deleting one does not move another's
-        // unknown fields; then the others by order
-        for (unchanged in booleanArrayOf(true, false)) {
-            for ((index, tree) in trees.withIndex()) {
-                if (extras[index] != null || !tree.isJsonObject) continue
-                val candidates = idOf(tree.asJsonObject, kind)?.let { leftovers[it] } ?: continue
-                val at = candidates.indexOfFirst { !unchanged || it.read == tree }
-                if (at >= 0) extras[index] = candidates.removeAt(at).extra
-            }
-        }
-        val out = JsonArray()
-        for ((index, tree) in trees.withIndex()) {
-            val extra = extras[index]
-            if (extra != null) {
-                val obj = tree.asJsonObject
-                for ((k, v) in extra.entrySet()) if (!obj.has(k)) obj.add(k, v)
-            }
-            out.add(tree)
-        }
-        return gson.toJson(out)
-    }
-
-    private class Stored(val read: JsonElement?, val extra: JsonObject)
-
-    private fun idOf(obj: JsonObject, kind: TriggerKind): String? {
-        val v = obj.get(kind.idField) ?: return null
-        return if (v.isJsonNull) null else v.toString()
-    }
-
+    /** The names of the fields an entry of [cls] is stored with. */
     internal fun knownFields(cls: Class<*>): Set<String> {
         val names = HashSet<String>()
         var c: Class<*>? = cls

@@ -170,10 +170,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val g = gen
         post(SpeechEvent.SaveStarted)
         fun refuse(text: Int, vararg args: Any) = saveDone(g, offer, ctx.getString(text, *args), saved = false)
-        val repo = TriggerRepository.create(app)
-        val rows = runCatching { repo.rows(TriggerKind.SPEECH) }.getOrNull() ?: return refuse(R.string.speech_save_as_failed)
         val claimed = routinePhrases() ?: return refuse(R.string.speech_save_as_no_routines)
-        withSaveRules(ctx, offer.serverId, { it to it.check(raw, offer, rows, claimed) }) { checked ->
+        withSaveRules(ctx, offer.serverId, { it to it.check(raw, offer, claimed) }) { checked ->
             val (rules, result) = checked ?: return@withSaveRules refuse(R.string.speech_save_as_unchecked)
             when (result) {
                 is VoiceSaveCheck.Exists -> refuse(R.string.speech_save_as_exists, result.phrase)
@@ -184,16 +182,15 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 is VoiceSaveCheck.Ok -> {
                     // another save or a routine may have taken the phrase while it was checked
                     val now = routinePhrases() ?: return@withSaveRules refuse(R.string.speech_save_as_no_routines)
-                    val taken = runCatching { rules.taken(result.entry.id, repo.rows(TriggerKind.SPEECH), now) }
-                        .getOrElse { return@withSaveRules refuse(R.string.speech_save_as_failed) }
+                    val taken = rules.taken(result.entry.id, now)
                     if (taken != null) refuse(R.string.speech_save_as_exists, taken)
-                    else store(g, offer, result.entry, repo, ctx)
+                    else store(g, offer, result.entry, ctx)
                 }
             }
         }
     }
 
-    private fun store(g: Int, offer: VoiceSaveOffer, entry: SpeechInfo, repo: TriggerRepository, ctx: Context) {
+    private fun store(g: Int, offer: VoiceSaveOffer, entry: SpeechInfo, ctx: Context) {
         if (RoutineStarters.OWN_STARTERS) {
             val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
             val routine = RoutinePhrases.routine(entry, normalize(entry.id), UUID.randomUUID().toString())
@@ -212,9 +209,6 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 saveDone(g, offer, note, saved = false)
                 return
             }
-        } else if (runCatching { repo.add(TriggerKind.SPEECH, entry) }.isFailure) {
-            saveDone(g, offer, ctx.getString(R.string.speech_save_as_failed), saved = false)
-            return
         }
         var note = ctx.getString(R.string.speech_save_as_done, entry.id, offer.word)
         var toast = note
@@ -226,7 +220,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             )
             if (verdict == TriggerSwitchRules.Verdict.ALLOW) {
                 TriggerMasterPrefs.set(app, TriggerKind.SPEECH, true)
-                repo.masterChanged(TriggerKind.SPEECH, true)
+                TriggerRepository.create(app).masterChanged(TriggerKind.SPEECH, true)
             } else {
                 note += " " + ctx.getString(R.string.speech_save_as_off)
                 toast = ctx.getString(R.string.speech_save_as_off_toast)

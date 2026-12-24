@@ -1,10 +1,6 @@
 package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.ui.device.DeviceFamily
-import nl.hnogames.domoticz.ui.triggers.TriggerDraft
-import nl.hnogames.domoticz.ui.triggers.TriggerKey
-import nl.hnogames.domoticz.ui.triggers.TriggerRow
-import nl.hnogames.domoticz.ui.triggers.TriggerServerState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,18 +32,15 @@ class VoiceSaveAsTest {
     private fun offer(heard: String, action: VoiceAction = VoiceAction.On, key: VoiceKey = lamp) =
         saver.offer(heard, step(action, key), "srv", "Home")
 
-    private fun row(phrase: String) =
-        TriggerRow(TriggerDraft(TriggerKey(phrase, 0), name = phrase, deviceIdx = 9), TriggerServerState.Active)
-
-    private fun check(raw: String, rows: List<TriggerRow> = emptyList(), claimed: Set<String> = emptySet()) =
-        saver.check(raw, offer("lamp on")!!, rows, claimed)
+    private fun check(raw: String, claimed: Set<String> = emptySet()) =
+        saver.check(raw, offer("lamp on")!!, claimed)
 
     @Test fun theSavedPhraseDoesTheSameAgain() {
         for ((heard, action) in listOf(
             "Lamp on" to VoiceAction.On, "turn on the lamp" to VoiceAction.On, "turn the lamp off" to VoiceAction.Off,
         )) {
             val offer = offer(heard, action)!!
-            val entry = (saver.check(offer.phrase, offer, emptyList(), emptySet()) as VoiceSaveCheck.Ok).entry
+            val entry = (saver.check(offer.phrase, offer, emptySet()) as VoiceSaveCheck.Ok).entry
             val match = matcher.match(listOf("${offer.phrase} ${offer.word}"), listOf(entry)) as SpeechMatch.Matched
             assertEquals(if (action == VoiceAction.On) SpeechAction.ON else SpeechAction.OFF, match.action)
         }
@@ -74,9 +67,9 @@ class VoiceSaveAsTest {
     }
 
     @Test fun takenAndShadowingPhrasesAreRefused() {
-        assertEquals(VoiceSaveCheck.Exists("movie"), check("Movie", listOf(row("movie"))))
-        assertEquals(VoiceSaveCheck.Exists("movie off"), check("movie", listOf(row("movie off"))))
-        assertEquals(VoiceSaveCheck.Exists("movie on"), check("movie", claimed = setOf("movie on")))
+        assertEquals(VoiceSaveCheck.Exists("movie"), check("Movie", setOf("Movie")))
+        assertEquals(VoiceSaveCheck.Exists("movie off"), check("movie", setOf("movie off")))
+        assertEquals(VoiceSaveCheck.Exists("movie on"), check("movie", setOf("movie on")))
         assertTrue(check("turn on lamp") is VoiceSaveCheck.Unusable)
         assertTrue(check("lamp off") is VoiceSaveCheck.Unusable)
         assertTrue(check("...") is VoiceSaveCheck.Unusable)

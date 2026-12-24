@@ -21,16 +21,6 @@ object TriggerAddVoice {
     fun suggestion(s: AddTriggerState): String = s.captured.orEmpty()
 
     /**
-     * True when [name] is already the phrase or the name of another entry (not the one with [exceptKey]). Blank never counts.
-     * Two entries answering to one spoken text would be ambiguous.
-     */
-    fun nameTaken(rows: List<TriggerRow>, name: String?, exceptKey: TriggerKey?, normalize: (String?) -> String): Boolean {
-        val n = normalize(name)
-        if (n.isEmpty()) return false
-        return rows.any { it.draft.key != exceptKey && (normalize(it.draft.key.id) == n || normalize(it.draft.name) == n) }
-    }
-
-    /**
      * The entry for [s]: the id is the phrase, the name as typed (trimmed). It is enabled only when [turnOn] is set and a device
      * is linked. [password] is the device password from the link chain (null or blank: none); only kept with a device.
      */

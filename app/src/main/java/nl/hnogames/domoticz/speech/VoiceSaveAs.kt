@@ -2,7 +2,6 @@ package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.ui.triggers.TriggerAddVoice
-import nl.hnogames.domoticz.ui.triggers.TriggerRow
 import org.json.JSONObject
 import java.util.Locale
 
@@ -17,7 +16,7 @@ data class VoiceSaveOffer(
 sealed class VoiceSaveCheck {
     data class Ok(val entry: SpeechInfo) : VoiceSaveCheck()
 
-    /** [phrase], or the phrase with its on or off word, is a saved phrase or a routine's already. */
+    /** [phrase], or the phrase with its on or off word, is a routine's already. */
     data class Exists(val phrase: String) : VoiceSaveCheck()
 
     /** Empty, too long, or it would change what something that can be said today means. */
@@ -92,10 +91,10 @@ class VoiceSaveAs(
     }
 
     /** [raw] is what the user confirmed; [claimed] are the phrases routines use. */
-    fun check(raw: String, offer: VoiceSaveOffer, rows: List<TriggerRow>, claimed: Set<String>): VoiceSaveCheck {
+    fun check(raw: String, offer: VoiceSaveOffer, claimed: Set<String>): VoiceSaveCheck {
         val phrase = TriggerAddVoice.phrase(raw, normalize) ?: return VoiceSaveCheck.Unusable(raw)
         if (TriggerAddVoice.tooLong(raw) || !usable(phrase, offer.key)) return VoiceSaveCheck.Unusable(phrase)
-        taken(phrase, rows, claimed)?.let { return VoiceSaveCheck.Exists(it) }
+        taken(phrase, claimed)?.let { return VoiceSaveCheck.Exists(it) }
         return VoiceSaveCheck.Ok(
             SpeechInfo().apply {
                 id = phrase
@@ -112,11 +111,11 @@ class VoiceSaveAs(
         )
     }
 
-    /** What of [phrase], alone or with its on or off word, is a saved phrase or a routine's already; null when free. */
-    fun taken(phrase: String, rows: List<TriggerRow>, claimed: Set<String>): String? {
+    /** What of [phrase], alone or with its on or off word, is a routine's already; null when free. */
+    fun taken(phrase: String, claimed: Set<String>): String? {
         val routine = claimed.map(normalize).toSet()
         return listOf(phrase, "$phrase ${normalize(onWord)}", "$phrase ${normalize(offWord)}")
-            .firstOrNull { it in routine || TriggerAddVoice.nameTaken(rows, it, null, normalize) }
+            .firstOrNull { it in routine }
     }
 
     companion object {

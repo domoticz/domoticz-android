@@ -1,7 +1,5 @@
 package nl.hnogames.domoticz.ui.triggers
 
-import com.google.android.gms.maps.model.LatLng
-import com.google.gson.Gson
 import nl.hnogames.domoticz.containers.BeaconInfo
 import nl.hnogames.domoticz.containers.BluetoothInfo
 import nl.hnogames.domoticz.containers.LocationInfo
@@ -16,7 +14,7 @@ import nl.hnogames.domoticz.triggers.TriggerRunId
 import java.util.Locale
 
 /**
- * Maps one kind of stored entry to the [TriggerDraft] of the edit screen and back.
+ * Maps one kind of stored entry to a [TriggerDraft].
  * [id] is the identifying text of an entry (null allowed); [detail] the read-only line under its name.
  * The key of an entry is its id plus which occurrence of that id it is in the list, because old saves may hold duplicate ids.
  */
@@ -25,8 +23,6 @@ class TriggerAccess<T : Any> internal constructor(
     private val id: (T) -> String?,
     private val detail: (T) -> String,
     private val read: (T, TriggerDraft) -> TriggerDraft,
-    private val write: (T, TriggerDraft) -> Unit,
-    private val copyOf: (T) -> T,
     /** Applied to an id to build its key; speech compares normalized phrases. */
     val normalizeKey: (String?) -> String? = { it },
     /** The id the last run of an entry is stored under; the key id unless the kind needs more (beacons: UUID, major, minor). */
@@ -60,15 +56,7 @@ class TriggerAccess<T : Any> internal constructor(
     /** The index of the entry with [key] in [list], or -1. */
     fun indexOf(list: List<T>, key: TriggerKey): Int = keys(list).indexOf(key)
 
-    /** A copy of [dto] with the fields of [draft] this screen owns written into it; everything else (id, beacon major/minor, address, ...) is kept. */
-    fun apply(dto: T, draft: TriggerDraft): T = copyOf(dto).also { write(it, draft) }
-
     companion object {
-        private val gson = Gson()
-
-        @Suppress("UNCHECKED_CAST")
-        private fun <T : Any> copy(dto: T): T = gson.fromJson(gson.toJson(dto), dto.javaClass) as T
-
         private fun device(d: TriggerDraft, name: String?, idx: Int, pw: String?, value: String?, scene: Boolean, enabled: Boolean, sid: String?, sname: String?) =
             d.copy(
                 name = name.orEmpty(), deviceIdx = idx, deviceName = "", password = pw.orEmpty(), value = value, isSceneOrGroup = scene,
@@ -78,51 +66,26 @@ class TriggerAccess<T : Any> internal constructor(
         val nfc = TriggerAccess<NFCInfo>(
             TriggerKind.NFC, { it.id }, { it.id.orEmpty() },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
-            { o, d ->
-                o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password
-                o.value = d.value; o.isSceneOrGroup = d.isSceneOrGroup; o.isEnabled = d.enabled; o.serverId = d.serverId; o.serverName = d.serverName
-            },
-            ::copy,
         )
 
         val qr = TriggerAccess<QRCodeInfo>(
             TriggerKind.QR, { it.id }, { it.id.orEmpty() },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
-            { o, d ->
-                o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password
-                o.value = d.value; o.isSceneOrGroup = d.isSceneOrGroup; o.isEnabled = d.enabled; o.serverId = d.serverId; o.serverName = d.serverName
-            },
-            ::copy,
         )
 
         val wifi = TriggerAccess<WifiInfo>(
             TriggerKind.WIFI, { it.ssid }, { TriggerDisplayText.of(it.ssid) },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
-            { o, d ->
-                o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password
-                o.value = d.value; o.isSceneOrGroup = d.isSceneOrGroup; o.isEnabled = d.enabled; o.serverId = d.serverId; o.serverName = d.serverName
-            },
-            ::copy,
         )
 
         val bluetooth = TriggerAccess<BluetoothInfo>(
             TriggerKind.BLUETOOTH, { it.id }, { TriggerAddBluetooth.displayText(it.id).orEmpty() },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
-            { o, d ->
-                o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password
-                o.value = d.value; o.isSceneOrGroup = d.isSceneOrGroup; o.isEnabled = d.enabled; o.serverId = d.serverId; o.serverName = d.serverName
-            },
-            ::copy,
         )
 
         val beacon = TriggerAccess<BeaconInfo>(
             TriggerKind.BEACON, { it.id }, { TriggerAddBeacon.label(it.id, it.major, it.minor) },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
-            { o, d ->
-                o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password
-                o.value = d.value; o.isSceneOrGroup = d.isSceneOrGroup; o.isEnabled = d.enabled; o.serverId = d.serverId; o.serverName = d.serverName
-            },
-            ::copy,
             runIdOf = { TriggerRunId.beacon(it.id, it.major, it.minor) },
         )
 
@@ -132,17 +95,6 @@ class TriggerAccess<T : Any> internal constructor(
                 device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.enabled, o.serverId, o.serverName)
                     .copy(deviceName = o.switchName.orEmpty(), radius = o.radius, latLng = o.location)
             },
-            { o, d ->
-                o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password
-                o.value = d.value; o.isSceneOrGroup = d.isSceneOrGroup; o.enabled = d.enabled; o.serverId = d.serverId; o.serverName = d.serverName
-                d.radius?.let { o.radius = it }
-                d.latLng?.let { p ->
-                    // the stored address belongs to the old spot
-                    if (!sameSpot(o.location, p)) o.address = null
-                    o.location = p
-                }
-            },
-            ::copy,
         )
 
         /**
@@ -155,16 +107,9 @@ class TriggerAccess<T : Any> internal constructor(
         ) = TriggerAccess<SpeechInfo>(
             TriggerKind.SPEECH, { it.id }, { TriggerDisplayText.of(it.id) },
             { o, d -> device(d, o.name, o.switchIdx, o.switchPassword, o.value, o.isSceneOrGroup, o.isEnabled, o.serverId, o.serverName).copy(deviceName = o.switchName.orEmpty()) },
-            { o, d ->
-                o.name = d.name; o.switchIdx = d.deviceIdx; o.switchName = d.deviceName; o.switchPassword = d.password
-                o.value = d.value; o.isSceneOrGroup = d.isSceneOrGroup; o.isEnabled = d.enabled; o.serverId = d.serverId; o.serverName = d.serverName
-            },
-            ::copy,
             normalizeKey = { if (it == null) null else normalize(it) },
             runIdOf = { SpeechClaimKey.of(it.id, normalize, claimed) },
         )
-
-        private fun sameSpot(a: LatLng?, b: LatLng) = a != null && a.latitude == b.latitude && a.longitude == b.longitude
 
         private fun addressText(o: LocationInfo): String? = try {
             o.address?.getAddressLine(0)
