@@ -398,7 +398,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val view = view ?: return
         val s = model.state
         val kind = s.kind ?: return
-        val show = s.enabledOnSave && model.turnOn && !TriggerMasterPrefs.isOn(requireContext(), kind)
+        val show = AddTriggerFlow.showsMasterNote(s, model.turnOn, TriggerMasterPrefs.isOn(requireContext(), kind))
         view.findViewById<TextView>(R.id.name_master_note).apply {
             visibility = if (show) View.VISIBLE else View.GONE
             text = getString(R.string.trigger_add_master_off, TriggerTexts.kindName(requireContext(), kind))
@@ -1102,16 +1102,16 @@ class AddTriggerFlowFragment : DialogFragment() {
                 )
                 else -> TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
             }
-        if (s.returnEntry) {
-            model.password = null
-            (parentFragment as? TriggerAddHost)?.onStarterCaptured(kind, entry)
+        val host = parentFragment as? TriggerAddHost
+        val finished = AddTriggerFlow.finish(s, { repo.add(kind, entry) }, { host?.onStarterCaptured(kind, entry) })
+        model.password = null
+        if (finished !is AddFinished.Stored) {
             dismissAllowingStateLoss()
             return
         }
-        val source = repo.add(kind, entry)
-        model.password = null
+        val source = finished.source
         val masterOff = !TriggerMasterPrefs.isOn(requireContext(), kind)
-        (parentFragment as? TriggerAddHost)?.onTriggerAdded(kind, source, s.name.trim(), turnOn && masterOff)
+        host?.onTriggerAdded(kind, source, s.name.trim(), turnOn && masterOff)
         dismissAllowingStateLoss()
     }
 

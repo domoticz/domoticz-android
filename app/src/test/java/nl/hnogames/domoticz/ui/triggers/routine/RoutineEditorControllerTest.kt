@@ -1255,6 +1255,14 @@ class RoutineEditorControllerTest {
         assertEquals(EditorStep.GUARD, c.step)
     }
 
+    @Test fun aYesForOnlyAVoiceStarterIsExplained() {
+        fun summary(vararg kinds: TriggerKind) =
+            GuardSummary(emptyList(), kinds.map { GuardStarter(it, "x", TriggerEvent.FIRE) })
+        assertTrue(summary(TriggerKind.SPEECH).voiceOnly)
+        assertFalse(summary(TriggerKind.SPEECH, TriggerKind.NFC).voiceOnly)
+        assertFalse(summary().voiceOnly)
+    }
+
     @Test fun aRoutineForALockIsNotTested() {
         val c = newLock()
         assertNull(c.testRoutine())
@@ -1429,12 +1437,74 @@ class RoutineEditorControllerTest {
         assertFalse(c.unsaved)
     }
 
-    @Test fun aCancelledCaptureLeavesTheDraftAsItWas() {
+    @Test fun aCancelledReplaceDoesNotMakeTheNextCaptureReplace() {
         val c = starterEditor()
+        c.starterCaptured(TriggerKind.WIFI, WifiInfo().also { it.ssid = "Attic"; it.name = "Wifi" })
+        // a capture that is cancelled reports nothing back; the next one is started as an addition
+        c.chooseSource(sources().single().key)
         c.chooseSource(null)
-        c.refresh()
-        assertTrue(c.view()!!.sources.isEmpty())
-        assertFalse(c.unsaved)
+        c.starterCaptured(TriggerKind.NFC, tag("t1"))
+        assertEquals(listOf(TriggerKind.WIFI, TriggerKind.NFC), sources().map { it.kind })
+    }
+
+    private fun lamp(idx: Int) = DeviceRead.Found(DeviceFixtures.device(idx = idx, name = "Lamp"), null)
+
+    /** A converted routine as a trigger left it: exact, repeating its starter. */
+    private fun converted1(): Routine = door(exact = true, command = RoutineCommand.FOLLOW_TRIGGER)
+
+    @Test fun aStarterAddedToAnUnguardedExactTargetDropsExact() {
+        env.answer = { lamp(it) }
+        val routine = converted1()
+        val c = changed(routine, also(TriggerKind.WIFI, "work", TriggerEvent.CONNECT))
+        c.save()
+        if (c.step == EditorStep.CLAIM) c.confirmClaim()
+        assertTrue(c.finished)
+        assertFalse(stored().single().actions.single().exact)
+    }
+
+    @Test fun aRenameKeepsExact() {
+        env.answer = { lamp(it) }
+        val c = own(converted1())
+        c.rename("Mine")
+        c.save()
+        assertTrue(stored().single().actions.single().exact)
+    }
+
+    @Test fun overwritingOfflineDoesNotBringBackARevokedConfirmation() {
+        env.answer = { DeviceRead.Offline }
+        for (routine in listOf(door(), converted1().copy(id = "s9"))) {
+            val e = own(routine)
+            e.rename("Mine")
+            env.store.save(routine.copy(actions = routine.actions.map { it.copy(allowGuarded = false, exact = false) }))
+            e.save()
+            assertEquals(EditorStep.CHANGED, e.step)
+            e.overwrite()
+            val action = stored().first { it.id == routine.id }.actions.single()
+            assertFalse(action.allowGuarded)
+            assertFalse(action.exact)
+        }
+    }
+
+    @Test fun anUnreadDeviceIsNotCalledALock() {
+        env.answer = { DeviceRead.Offline }
+        val c = changed(converted1(), also(TriggerKind.WIFI, "work", TriggerEvent.CONNECT))
+        assertTrue(c.view()!!.actions.single().unread)
+        c.save()
+        assertEquals(EditorStep.GUARD, c.step)
+        assertTrue(c.guardSummary()!!.allUnread)
+    }
+
+    @Test fun renamingAVoiceStarterMovesItsAlias_andRefusesATakenOne() {
+        otherRoutine(RoutineTrigger(TriggerKind.SPEECH, "good night", TriggerEvent.FIRE, name = "good night"))
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.SPEECH, voice("movie time", "Cinema"))
+        val key = sources().single().key
+        c.renameStarter(key, "Film")
+        assertEquals("Film", sources().single().data!!.get("alias").asString)
+        assertEquals("movie time", sources().single().data!!.get("phrase").asString)
+        c.renameStarter(key, "Good Night")
+        assertEquals(EditorNotice.PhraseTaken("Other"), c.notice)
+        assertEquals("Film", sources().single().name)
     }
 
     @Test fun aCapturedStarterSurvivesTheEditorBeingMadeAgain_andIsSaved() {

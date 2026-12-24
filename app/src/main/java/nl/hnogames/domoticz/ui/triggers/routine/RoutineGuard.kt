@@ -8,7 +8,17 @@ import nl.hnogames.domoticz.triggers.routine.RoutineAction
 data class GuardStarter(val kind: TriggerKind, val name: String, val event: TriggerEvent)
 
 /** What a confirmation for a lock or protected device shows: the commands, and everything that then sends them. */
-data class GuardSummary(val actions: List<RoutineAction>, val starters: List<GuardStarter>) {
+data class GuardSummary(
+    val actions: List<RoutineAction>, val starters: List<GuardStarter>,
+    /** The names of the devices among [actions] that could not be read. */
+    val unread: List<String> = emptyList(),
+) {
+    /** Only voice starts it, and voice never operates a lock or alarm panel: for one, the yes would do nothing. */
+    val voiceOnly: Boolean get() = starters.isNotEmpty() && starters.all { it.kind == TriggerKind.SPEECH }
+
+    /** None of the devices is known to be a lock or protected. */
+    val allUnread: Boolean get() = actions.isNotEmpty() && unread.size == actions.size
+
     companion object {
         fun of(routine: Routine, actions: List<RoutineAction>, name: (TriggerKind, String) -> String?) = GuardSummary(
             actions,

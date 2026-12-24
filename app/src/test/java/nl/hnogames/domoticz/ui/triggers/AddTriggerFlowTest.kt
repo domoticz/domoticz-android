@@ -367,4 +367,18 @@ class AddTriggerFlowTest {
         val captured = s.copy(step = AddStep.NAME_REVIEW, kind = TriggerKind.NFC, captured = "tag", name = "Door")
         assertEquals(captured, AddTriggerState.fromMap(captured.toMap()))
     }
+
+    @Test fun aReturnedEntryIsNotStoredAndAnnouncesNoMasterSwitch() {
+        val s = AddTriggerState(forRoutine = true, returnEntry = true)
+        var stored = 0
+        var given = 0
+        assertEquals(AddFinished.Returned, f.finish(s, { stored++; "x" }, { given++ }))
+        assertEquals(0, stored)
+        assertEquals(1, given)
+        assertEquals(AddFinished.Stored("x"), f.finish(s.copy(returnEntry = false), { stored++; "x" }, { given++ }))
+        assertEquals(1, stored)
+        assertEquals(1, given)
+        assertFalse(f.showsMasterNote(s, turnOn = true, kindOn = false))
+        assertTrue(f.showsMasterNote(s.copy(returnEntry = false), turnOn = true, kindOn = false))
+    }
 }

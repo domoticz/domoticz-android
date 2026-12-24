@@ -84,6 +84,13 @@ class NotificationPolicyTest {
         assertTrue(!NotificationPolicy.isSilent(0))
     }
 
+    @Test fun aDeviceAnswerReplacesOnlyANotificationThatIsStillShown() {
+        assertTrue(NotificationPolicy.mayReplace(intArrayOf(3, 7), 7))
+        assertFalse(NotificationPolicy.mayReplace(intArrayOf(3), 7))
+        assertFalse(NotificationPolicy.mayReplace(IntArray(0), 7))
+        assertFalse(NotificationPolicy.mayReplace(null, 7))
+    }
+
     private companion object {
         const val APP = "Domoticz"
     }

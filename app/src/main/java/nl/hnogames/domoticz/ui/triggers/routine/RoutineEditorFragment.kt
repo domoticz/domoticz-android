@@ -377,7 +377,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             EditorStep.NONE -> return
             EditorStep.GUARD -> {
                 val summary = editor.guardSummary() ?: return
-                builder.setTitle(R.string.routine_guard_title)
+                builder.setTitle(RoutineGuardTexts.title(summary))
                     .setMessage(RoutineGuardTexts.message(requireContext(), summary))
                     .setPositiveButton(R.string.routine_guard_allow) { _, _ -> editor.confirmGuard() }
                     .setNegativeButton(android.R.string.cancel) { _, _ -> editor.keepEditing() }
@@ -501,6 +501,10 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
 
     /** A refused target is told as the error, in the words of its note. */
     private fun actionError(item: ActionItem): String? {
+        if (item.unread && RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues) {
+            val others = issues(item.issues - RoutineIssue.Problem.NEEDS_CONFIRMATION)
+            return listOfNotNull(getString(R.string.routine_needs_confirmation_unread), others).joinToString("\n")
+        }
         val reason = (item.note as? ActionNote.Refused)?.reason
         val refused = reason?.takeIf { RoutineIssue.Problem.REFUSED_TARGET in item.issues }
             ?: return issues(item.issues)
@@ -663,7 +667,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         )
     }
 
-    private fun noteText(note: ActionNote): String = when (note) {
+    private fun noteText(note: ActionNote, unread: Boolean = false): String = when (note) {
         ActionNote.Checking -> getString(R.string.routine_reading_device)
         ActionNote.NotChecked -> getString(R.string.routine_note_not_checked)
         ActionNote.Missing -> getString(R.string.routine_note_device_missing)
@@ -673,7 +677,12 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         ActionNote.NoValue -> getString(R.string.routine_note_no_value)
         ActionNote.LongOffsets -> getString(R.string.routine_note_long_offsets)
         ActionNote.NeedsConfirmation -> getString(
-            if (editor.ownStarters) R.string.routine_confirm_on_save else R.string.routine_needs_confirmation
+            when {
+                unread && editor.ownStarters -> R.string.routine_confirm_on_save_unread
+                unread -> R.string.routine_needs_confirmation_unread
+                editor.ownStarters -> R.string.routine_confirm_on_save
+                else -> R.string.routine_needs_confirmation
+            }
         )
     }
 
@@ -704,7 +713,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                         // told as the error
                         RoutineIssue.Problem.REFUSED_TARGET in item.issues ||
                             it == ActionNote.NeedsConfirmation && RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues
-                    }?.let(::noteText),
+                    }?.let { noteText(it, item.unread) },
                     when (item.code) {
                         CodeStatus.SAVED -> getString(R.string.routine_code_saved)
                         CodeStatus.ENTERED -> getString(R.string.routine_code_entered)

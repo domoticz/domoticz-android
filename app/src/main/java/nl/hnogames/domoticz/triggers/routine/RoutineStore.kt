@@ -246,11 +246,9 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         // a phrase or alias belongs to one routine; the claim above only sees the phrase a starter is stored under
         val others = (stored.list as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Ready>()
             .map { it.routine }.filter { it.id != draft.id }
-        val phraseUsed = shareStarters && draft.triggers.any { t ->
-            t.kind == TriggerKind.SPEECH && RoutineSource(t.kind.name, t.source) !in owned &&
-                others.any { r -> r.triggers.any { StarterMatch.collides(it, t, normalize) } }
+        if (shareStarters && StarterMatch.newPhraseTaken(before, draft, others, normalize) != null) {
+            return@synchronized RoutineSave.SourceUsed
         }
-        if (phraseUsed) return@synchronized RoutineSave.SourceUsed
         val next = if (before == null) draft else draft.copy(
             enabled = before.enabled,
             note = draft.note.takeUnless { before.enabled && RoutineNotes.lookOnly(it) },

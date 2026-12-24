@@ -115,8 +115,26 @@ data class AddTriggerState(
     }
 }
 
+/** Where the entry of a finished flow went. */
+sealed class AddFinished {
+    /** Handed back to the routine that asked for it; nothing was stored. */
+    object Returned : AddFinished()
+    data class Stored(val source: String?) : AddFinished()
+}
+
 /** Pure steps of the add-trigger flow: SOURCE, CAPTURE, ACTION, NAME_REVIEW. */
 object AddTriggerFlow {
+    /** [store] adds the entry to the trigger lists; [giveBack] hands it to the routine, which owns it then. */
+    fun finish(s: AddTriggerState, store: () -> String?, giveBack: () -> Unit): AddFinished =
+        if (s.returnEntry) {
+            giveBack()
+            AddFinished.Returned
+        } else AddFinished.Stored(store())
+
+    /** The note that finishing turns the kind on. A returned entry turns nothing on. */
+    fun showsMasterNote(s: AddTriggerState, turnOn: Boolean, kindOn: Boolean): Boolean =
+        !s.returnEntry && s.enabledOnSave && turnOn && !kindOn
+
     fun start(): AddTriggerState = AddTriggerState()
 
     /**

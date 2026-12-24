@@ -133,9 +133,16 @@ object RoutineEditReducer {
     private fun own(d: RoutineDraft, key: Int, change: (SourceRow) -> SourceRow) =
         d.copy(sources = d.sources.map { if (it.key == key && it.isOwn) change(it) else it })
 
-    /** A Bluetooth device without an address and a beacon without a region are matched by the name, which stays in the data. */
+    /**
+     * A Bluetooth device without an address and a beacon without a region are matched by the name, which stays in the data.
+     * The name of a voice starter is also said: its alias follows, and the phrase stays.
+     */
     private fun rename(row: SourceRow, name: String): SourceRow {
         if (name.isEmpty() || name == row.name) return row
+        if (row.kind == TriggerKind.SPEECH) {
+            val data = row.data?.deepCopy() ?: JsonObject()
+            return row.copy(name = name, data = data.apply { addProperty("alias", name) })
+        }
         val pinned = when (row.kind) {
             TriggerKind.BLUETOOTH -> "name".takeIf { row.data?.has("address") != true }
             TriggerKind.BEACON -> "region"

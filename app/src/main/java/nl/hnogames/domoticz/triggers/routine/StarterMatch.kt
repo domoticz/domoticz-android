@@ -54,6 +54,24 @@ internal object StarterMatch {
         listOfNotNull(text(t, "phrase"), text(t, "alias"), t.source)
             .map { normalize(it) }.filter { it.isNotEmpty() }.toSet()
 
+    /**
+     * The name of the first of [others] that has a phrase or alias which [edited] has and [before] did not: a phrase
+     * belongs to one routine, also when a stored starter gets another name.
+     */
+    fun newPhraseTaken(
+        before: Routine?, edited: Routine, others: List<Routine>, normalize: (String?) -> String,
+    ): String? {
+        fun speech(r: Routine?) = r?.triggers.orEmpty().filter { it.kind == TriggerKind.SPEECH }
+        val added = speech(edited).flatMap { t ->
+            val had = speech(before).filter { it.source == t.source }.flatMap { phrases(it, normalize) }
+            phrases(t, normalize) - had.toSet()
+        }.toSet()
+        if (added.isEmpty()) return null
+        return others.firstOrNull { other ->
+            other.id != edited.id && speech(other).any { t -> phrases(t, normalize).any { it in added } }
+        }?.name
+    }
+
     /** Whether one event of the phone can be meant by both. */
     fun collides(a: RoutineTrigger, b: RoutineTrigger, normalize: (String?) -> String): Boolean {
         if (a.kind != b.kind) return false

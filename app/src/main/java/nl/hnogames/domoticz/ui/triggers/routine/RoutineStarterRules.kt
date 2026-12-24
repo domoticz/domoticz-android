@@ -2,6 +2,9 @@ package nl.hnogames.domoticz.ui.triggers.routine
 
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineMigration
+import nl.hnogames.domoticz.triggers.routine.RoutineSource
 import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
 import nl.hnogames.domoticz.triggers.routine.StarterMatch
 import nl.hnogames.domoticz.ui.triggers.TriggerAddPlace
@@ -36,12 +39,14 @@ internal object RoutineStarterRules {
     ): String? = if (starter.kind != TriggerKind.SPEECH) null
     else alsoUsedBy(routines, routineId, starter, normalize).firstOrNull()
 
-    private fun placeSources(routines: List<Routine>) =
-        routines.flatMap { it.triggers }.filter { it.kind == TriggerKind.GEOFENCE }.map { it.source }
+    private fun placeSources(routines: List<Routine>, blocked: List<RoutineEntry.Blocked>) =
+        routines.flatMap { it.triggers }.filter { it.kind == TriggerKind.GEOFENCE }.map { it.source } +
+            blocked.flatMap { it.sources }.filter { it.kind == TriggerKind.GEOFENCE.name }.map { it.source }
 
-    /** An id no stored place and no routine has, the switched off ones included. */
-    fun newPlaceId(routines: List<Routine>, listIds: Collection<Int>): Int =
-        TriggerAddPlace.nextId(listIds, placeSources(routines))
+    /** An id no stored place and no routine has, the switched off and the unreadable ones included. */
+    fun newPlaceId(
+        routines: List<Routine>, listIds: Collection<Int>, blocked: List<RoutineEntry.Blocked> = emptyList(),
+    ): Int = TriggerAddPlace.nextId(listIds, placeSources(routines, blocked))
 
     /**
      * The source for a place of the routine [routineId] after its position or size was changed to what [edited] holds.
@@ -49,11 +54,13 @@ internal object RoutineStarterRules {
      */
     fun placeSourceAfterEdit(
         routines: List<Routine>, routineId: String, edited: RoutineTrigger, listIds: Collection<Int>,
+        blocked: List<RoutineEntry.Blocked> = emptyList(),
     ): String {
+        // one that cannot be read may have it differently
         val differs = others(routines, routineId).flatMap { it.triggers }.any {
             it.kind == TriggerKind.GEOFENCE && it.source == edited.source && it.data != edited.data
-        }
-        return if (differs) newPlaceId(routines, listIds).toString() else edited.source
+        } || blocked.any { RoutineSource(TriggerKind.GEOFENCE.name, edited.source) in it.sources }
+        return if (differs) newPlaceId(routines, listIds, blocked).toString() else edited.source
     }
 
     /**
@@ -62,13 +69,16 @@ internal object RoutineStarterRules {
      */
     fun regionName(
         wanted: String, source: String, routines: List<Routine>, listBeacons: List<Pair<String?, String?>>,
+        blocked: List<RoutineEntry.Blocked> = emptyList(),
     ): String {
-        val used = routines.flatMap { it.triggers }
+        val starters = routines.flatMap { it.triggers } +
+            blocked.flatMap { RoutineMigration.startersOf(it).orEmpty() }
+        val used = starters
             .filter { it.kind == TriggerKind.BEACON && it.source != source }
             .map { it.data?.get("region")?.takeIf { v -> v.isJsonPrimitive }?.asString ?: it.name } +
             listBeacons.filter { it.second != source }.map { it.first }
         // a beacon that has a name already keeps it, so both routines register one region
-        routines.flatMap { it.triggers }.firstOrNull { it.kind == TriggerKind.BEACON && it.source == source }
+        starters.firstOrNull { it.kind == TriggerKind.BEACON && it.source == source }
             ?.data?.get("region")?.takeIf { it.isJsonPrimitive }?.asString?.let { return it }
         var name = wanted
         var n = 2

@@ -150,7 +150,8 @@ public class NotificationUtil {
                 // Replace the plain notification, which already made itself heard
                 builder.setOnlyAlertOnce(true);
                 builder.setSilent(true);
-                if (mNotificationManager != null)
+                if (mNotificationManager != null
+                        && NotificationPolicy.mayReplace(shownIds(mNotificationManager), notificationId))
                     mNotificationManager.notify(notificationId, builder.build());
             }
 
@@ -166,6 +167,19 @@ public class NotificationUtil {
                         + (error == null ? "unknown" : error.getClass().getSimpleName()));
             }
         }, notification.getIdx(), false);
+    }
+
+    /** The ids of the notifications of the app that are shown; null when that cannot be read. */
+    private static int[] shownIds(NotificationManager manager) {
+        try {
+            StatusBarNotification[] shown = manager.getActiveNotifications();
+            if (shown == null) return null;
+            int[] ids = new int[shown.length];
+            for (int i = 0; i < shown.length; i++) ids[i] = shown[i].getId();
+            return ids;
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     /**

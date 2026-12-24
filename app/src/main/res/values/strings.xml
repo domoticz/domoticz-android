@@ -1879,6 +1879,11 @@
     <string name="routine_guard_voice">Anyone who says this phrase to your phone can operate %1$s. Voice never operates a lock or alarm panel.</string>
     <string name="routine_guard_no_starter">No trigger is turned on.</string>
     <string name="routine_guard_again">You are asked again when a trigger, a condition or the command changes.</string>
+    <string name="routine_guard_title_unread">Allow this routine for a device that could not be read?</string>
+    <string name="routine_guard_unread">%1$s could not be read, so it cannot be told whether it is a lock or protected device.</string>
+    <string name="routine_guard_voice_only">Only a voice phrase starts this routine, and voice never operates a lock or alarm panel. For one, add another trigger in the routine editor.</string>
+    <string name="routine_confirm_on_save_unread">The device could not be read, so it cannot be told whether it is a lock or protected device. You are asked to confirm when you save.</string>
+    <string name="routine_needs_confirmation_unread">The device could not be read. It was only allowed for the command and starters it had.</string>
     <string name="routine_confirm_on_save">This may be a lock or protected device. You are asked to confirm when you save.</string>
     <string name="routine_issue_voice_only_lock">Voice never operates a lock or alarm panel. Add another trigger.</string>
     <string name="routine_test_event">Pretend this happened</string>

@@ -8,10 +8,16 @@ import nl.hnogames.domoticz.ui.triggers.RoutineTexts
 
 /** The words of the confirmation for a lock or protected device. */
 object RoutineGuardTexts {
+    fun title(summary: GuardSummary): Int =
+        if (summary.allUnread) R.string.routine_guard_title_unread else R.string.routine_guard_title
+
     fun message(c: Context, summary: GuardSummary): String {
         val devices = summary.actions.joinToString(", ") { it.name }
         val parts = ArrayList<String>()
         parts.add(summary.actions.joinToString("\n") { c.getString(R.string.routine_guard_command, it.name, command(c, it)) })
+        if (summary.unread.isNotEmpty()) {
+            parts.add(c.getString(R.string.routine_guard_unread, summary.unread.joinToString(", ")))
+        }
         summary.starters.groupBy { it.kind to it.name }.forEach { (key, starters) ->
             val (kind, name) = key
             parts.add(
@@ -21,6 +27,7 @@ object RoutineGuardTexts {
             )
         }
         if (summary.starters.isEmpty()) parts.add(c.getString(R.string.routine_guard_no_starter))
+        if (summary.voiceOnly) parts.add(c.getString(R.string.routine_guard_voice_only))
         parts.add(c.getString(R.string.routine_guard_again))
         return parts.joinToString("\n\n")
     }

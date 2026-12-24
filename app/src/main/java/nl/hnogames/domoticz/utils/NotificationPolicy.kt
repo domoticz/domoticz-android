@@ -34,6 +34,13 @@ object NotificationPolicy {
     fun isSilent(priority: Int): Boolean = priority < 0
 
     /**
+     * Whether the answer of the server may still replace the plain notification [id]: only while it is shown, or a
+     * notification the user stopped or swiped away would come back. [shown] is null when that cannot be told.
+     */
+    @JvmStatic
+    fun mayReplace(shown: IntArray?, id: Int): Boolean = shown != null && id in shown
+
+    /**
      * [sound] comes first and on the calling thread. [showPlain] follows at once, so an alarm can be stopped while the
      * server has not answered; [withDevice] then asks for the device and replaces it. A sound that fails does not lose
      * the notification: the class name of what it threw is returned, to be logged.

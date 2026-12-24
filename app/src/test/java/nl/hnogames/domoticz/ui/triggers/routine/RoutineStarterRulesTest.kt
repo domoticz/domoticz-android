@@ -19,6 +19,9 @@ import nl.hnogames.domoticz.triggers.routine.RoutineMigration
 import nl.hnogames.domoticz.triggers.routine.RoutineSave
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineProblem
+import nl.hnogames.domoticz.triggers.routine.RoutineSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -80,6 +83,20 @@ class RoutineStarterRulesTest {
         copy.data!!.addProperty("ssid", "changed")
         assertEquals("Home", off.data!!.get("ssid").asString)
         assertTrue(RoutineStarterRules.copy(emptyList(), TriggerKind.WIFI, "Home").isEmpty())
+    }
+
+    @Test
+    fun unreadableRoutinesKeepTheirPlaceIdsAndRegionNames() {
+        val blocked = listOf(
+            RoutineEntry.Blocked(
+                """{"when":[{"kind":"BEACON","source":"b1","name":"Hall","data":{"region":"Hall"}},{"kind":"GEOFENCE","source":"40"}]}""",
+                RoutineProblem.NEEDS_NEWER_VERSION, "x", "X",
+                listOf(RoutineSource("BEACON", "b1"), RoutineSource("GEOFENCE", "40")), false,
+            )
+        )
+        assertEquals(41, RoutineStarterRules.newPlaceId(emptyList(), listOf(3), blocked))
+        assertEquals("Hall 2", RoutineStarterRules.regionName("Hall", "b2", emptyList(), emptyList(), blocked))
+        assertEquals("Hall", RoutineStarterRules.regionName("Other", "b1", emptyList(), emptyList(), blocked))
     }
 
     @Test

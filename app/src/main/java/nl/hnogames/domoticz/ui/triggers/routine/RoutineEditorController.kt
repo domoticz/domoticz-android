@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineConfirmation
 import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.StarterMatch
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineNotes
 import nl.hnogames.domoticz.triggers.routine.RoutineReason
@@ -203,6 +204,8 @@ data class ActionItem(
     val issues: List<RoutineIssue.Problem>, val canUp: Boolean, val canDown: Boolean, val readOnly: Boolean,
     /** Null when the target takes no code. */
     val code: CodeStatus? = null,
+    /** The device was not read, so it cannot be told whether it is a lock or protected. */
+    val unread: Boolean = false,
 ) {
     /** [readOnly] takes what needs the server; removing does not, and without it the server could not be changed. */
     val ops: List<ActionOp>
@@ -741,13 +744,13 @@ class RoutineEditorController(
         }
         if (kind == TriggerKind.GEOFENCE) {
             val listed = rows(kind).mapNotNull { it.draft.runId?.toIntOrNull() }
-            val id = RoutineStarterRules.newPlaceId(all, listed).toString()
+            val id = RoutineStarterRules.newPlaceId(all, listed, blockedRoutines()).toString()
             starters = starters.map { it.copy(source = id) }
         }
         if (kind == TriggerKind.BEACON) {
             val wanted = first.data?.get("region")?.takeIf { it.isJsonPrimitive }?.asString ?: first.name.orEmpty()
             val region = RoutineStarterRules.regionName(
-                wanted, first.source, all, rows(kind).map { it.draft.name to it.draft.runId.orEmpty() },
+                wanted, first.source, all, rows(kind).map { it.draft.name to it.draft.runId.orEmpty() }, blockedRoutines(),
             )
             starters = starters.map { t ->
                 t.copy(data = (t.data?.deepCopy() ?: JsonObject()).apply { addProperty("region", region) })
@@ -772,7 +775,13 @@ class RoutineEditorController(
     }
 
     fun renameStarter(key: Int, name: String) {
-        if (ownStarters) edit(RoutineEdit.RenameStarter(key, name))
+        val d = draft ?: return
+        if (!ownStarters) return
+        val rename = RoutineEdit.RenameStarter(key, name)
+        val renamed = RoutineEditReducer.reduce(d, rename)
+        StarterMatch.newPhraseTaken(d.toRoutine(), renamed.toRoutine(), storedRoutines(), env::normalize)
+            ?.let { return tell(EditorNotice.PhraseTaken(it)) }
+        edit(rename)
     }
 
     /** The row whose missing trigger the next added one takes the place of; null to add one. */
@@ -1273,6 +1282,8 @@ class RoutineEditorController(
         return (result as? RoutineActionRules.Result.Refused)?.reason in GUARDS
     }
 
+    private fun unread(d: RoutineDraft, row: ActionRow) = reads[ref(d, row)] !is DeviceRead.Found
+
     /** True while the first read of the device is on its way. */
     private fun pending(d: RoutineDraft, row: ActionRow) = ref(d, row).let { it in reads && reads[it] == null }
 
@@ -1299,13 +1310,21 @@ class RoutineEditorController(
         return read.members == SceneBlock.GUARDED
     }
 
-    /** A confirmation that no longer holds is not kept for a target that needs none: it could become a lock again. */
+    /**
+     * A confirmation that no longer holds is not kept: the target could become a lock again, or the yes was taken back
+     * since. Only a device read as guarded keeps it, and then the question is asked. An exact action that repeats its
+     * trigger is such a confirmation too, as the guard lets it through.
+     */
     private fun withoutStale(d: RoutineDraft, routine: Routine, agreedTo: Set<Int> = emptySet()): Routine = routine.copy(
         actions = d.actions.map { row ->
             if (row.key in agreedTo) {
                 row.action.copy(unconfirmed = false, allowGuarded = guardedDevice(d, row) != false)
-            } else if (row.action.allowGuarded && !covered(d, row) && guardedDevice(d, row) == false) {
-                row.action.copy(allowGuarded = false)
+            } else if ((row.action.allowGuarded || row.action.exact) && !covered(d, row)) {
+                val guarded = guardedDevice(d, row)
+                // exact does nothing for any other command
+                val exactGoes = !row.action.unconfirmed && row.action.command == RoutineCommand.FOLLOW_TRIGGER
+                if (guarded == true) row.action
+                else row.action.copy(allowGuarded = false, exact = row.action.exact && !exactGoes)
             } else row.action
         },
     )
@@ -1409,7 +1428,9 @@ class RoutineEditorController(
 
     fun guardSummary(): GuardSummary? {
         val d = draft ?: return null
-        return GuardSummary.of(d.toRoutine(), toConfirm(d).map { it.action }, ::shownName)
+        val ask = toConfirm(d)
+        return GuardSummary.of(d.toRoutine(), ask.map { it.action }, ::shownName)
+            .copy(unread = ask.filter { unread(d, it) }.map { it.action.name })
     }
 
     fun confirmGuard() {
@@ -1432,7 +1453,7 @@ class RoutineEditorController(
         val actions = d.actions.mapIndexed { index, row ->
             ActionItem(
                 row.key, row.action, actionNote(d, row), of(row.key), !missing && index > 0, !missing && index < d.actions.lastIndex, missing,
-                codeStatus(d, row),
+                codeStatus(d, row), unread(d, row),
             )
         }
         val free = of(null)
@@ -1463,6 +1484,9 @@ class RoutineEditorController(
             d.note?.let { RoutineReason.of(d.toRoutine(), storedRoutines()) },
         )
     }
+
+    private fun blockedRoutines(): List<RoutineEntry.Blocked> =
+        (env.store.list() as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Blocked>()
 
     private fun storedRoutines(): List<Routine> =
         (env.store.list() as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Ready>().map { it.routine }
@@ -1509,8 +1533,7 @@ class RoutineEditorController(
         }
         if (ownStarters) {
             val routines = storedRoutines()
-            val taken = d.toRoutine().triggers.filter { RoutineSource(it.kind.name, it.source) !in owned }
-                .firstNotNullOfOrNull { RoutineStarterRules.phraseTaken(routines, d.id, it, env::normalize) }
+            val taken = StarterMatch.newPhraseTaken(d.baselineRoutine(), d.toRoutine(), routines, env::normalize)
             if (taken != null) {
                 step = EditorStep.NONE
                 return tell(EditorNotice.PhraseTaken(taken))

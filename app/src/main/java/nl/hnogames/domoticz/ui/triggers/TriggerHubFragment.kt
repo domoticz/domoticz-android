@@ -498,7 +498,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         // the id, then the routine as it is asked about
         RoutineConfirmDialog.show(
             childFragmentManager, ACTION_ENABLE_ROUTINE, routine.id + "\n" + RoutineStore.baselineOf(routine),
-            getString(R.string.routine_guard_title), RoutineGuardTexts.message(requireContext(), summary),
+            getString(RoutineGuardTexts.title(summary)), RoutineGuardTexts.message(requireContext(), summary),
             getString(R.string.routine_guard_allow),
         )
     }

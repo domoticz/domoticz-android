@@ -358,7 +358,7 @@ internal object RoutineMigration {
     )
 
     /** What a stored routine that cannot be read starts on, as far as it can be compared; null when it cannot. */
-    private fun startersOf(entry: RoutineEntry.Blocked): List<RoutineTrigger>? {
+    fun startersOf(entry: RoutineEntry.Blocked): List<RoutineTrigger>? {
         val root = RoutineJson.parseObject(entry.raw)
         // something that is no object never becomes a routine
             ?: return emptyList<RoutineTrigger>().takeIf { !entry.raw.trimStart().startsWith("{") }
