@@ -23,21 +23,21 @@
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.fragment.app.FragmentContainerView
-        android:id="@+id/trigger_container"
+        android:id="@+id/routines_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
     <!-- Without premium: only why the triggers are not moved to routines yet, and the way out -->
     <androidx.core.widget.NestedScrollView
-        android:id="@+id/trigger_status"
+        android:id="@+id/routines_status"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="gone"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
-            android:id="@+id/trigger_status_area"
+            android:id="@+id/routines_status_area"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -45,7 +45,7 @@
     </androidx.core.widget.NestedScrollView>
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
-        android:id="@+id/trigger_loading"
+        android:id="@+id/routines_loading"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"

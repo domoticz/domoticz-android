@@ -28,7 +28,7 @@ object RoutineTexts {
 
     fun whenLine(c: Context, t: RoutineStarterLine): String {
         val kind = StarterTexts.kindName(c, t.kind)
-        val name = t.name?.let { StarterKindUi.shownName(t.kind, it).ifBlank { kind } } ?: c.getString(R.string.routine_trigger_missing)
+        val name = t.name?.let { StarterKindUi.shownName(t.kind, it).ifBlank { kind } } ?: c.getString(R.string.routine_starter_missing)
         val events = t.events.joinToString(", ") { event(c, t.kind, it) }
         return c.getString(R.string.routine_when_line, kind, name, events)
     }
@@ -72,10 +72,10 @@ object RoutineTexts {
             RoutineNote.MASTER_KINDS_OFF -> R.string.routine_note_kinds_off
             RoutineNote.DAMAGED -> R.string.routine_note_damaged
             RoutineNote.NEEDS_NEWER -> R.string.routine_note_newer
-            RoutineNote.MISSING_STARTER -> R.string.routine_note_missing_trigger
+            RoutineNote.MISSING_STARTER -> R.string.routine_note_missing_starter
             RoutineNote.MISSING_SERVER -> R.string.routine_note_missing_server
             RoutineNote.MASTER_OFF -> R.string.routine_note_master_off
-            RoutineNote.STARTER_OFF -> R.string.routine_note_trigger_off
+            RoutineNote.STARTER_OFF -> R.string.routine_note_starter_off
             RoutineNote.OFF -> R.string.routine_note_off
         }
     )
@@ -111,9 +111,9 @@ object RoutineTexts {
             }
         )
         val age = StarterTexts.age(c, run.age, run.amount)
-        return c.getString(R.string.trigger_last_run, text, age)
+        return c.getString(R.string.starter_last_run, text, age)
     }
 
     /** A starter as "kind: name"; [kind] is a [StarterKind]. */
-    fun usedBy(c: Context, kind: StarterKind, name: String): String = c.getString(R.string.routine_claim_line, StarterTexts.kindName(c, kind), name)
+    fun starterLine(c: Context, kind: StarterKind, name: String): String = c.getString(R.string.routine_starter_line, StarterTexts.kindName(c, kind), name)
 }

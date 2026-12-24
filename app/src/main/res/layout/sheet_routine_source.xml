@@ -18,7 +18,7 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:paddingBottom="8dp"
-            android:text="@string/routine_add_trigger"
+            android:text="@string/routine_add_starter"
             android:textAppearance="?attr/textAppearanceTitleLarge"
             android:textColor="?attr/colorOnSurface" />
 
@@ -28,7 +28,7 @@
             android:layout_height="wrap_content"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:text="@string/routine_no_more_triggers"
+            android:text="@string/routine_no_more_starters"
             android:textAppearance="?attr/textAppearanceBodyMedium"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -45,7 +45,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:minHeight="48dp"
-            android:text="@string/routine_new_trigger"
+            android:text="@string/routine_new_starter"
             app:icon="@drawable/add_24px" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

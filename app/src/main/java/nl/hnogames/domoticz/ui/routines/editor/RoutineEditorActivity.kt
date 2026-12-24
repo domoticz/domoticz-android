@@ -49,7 +49,7 @@ class RoutineEditorActivity : AppCompatAssistActivity() {
                 showEditor()
             },
             reject = {
-                Toast.makeText(this, getString(R.string.triggers_title) + " " + getString(R.string.premium_feature), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.routines_title) + " " + getString(R.string.premium_feature), Toast.LENGTH_LONG).show()
                 finish()
             },
         )

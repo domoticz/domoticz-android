@@ -33,7 +33,7 @@ class StarterPlaceRadiusView(
     private var touching = false
 
     init {
-        slider.setLabelFormatter { context.getString(R.string.trigger_place_metres, StarterAddPlace.metresAt(it.toInt())) }
+        slider.setLabelFormatter { context.getString(R.string.starter_place_metres, StarterAddPlace.metresAt(it.toInt())) }
         slider.addOnChangeListener { _, v, fromUser ->
             if (rendering || !fromUser) return@addOnChangeListener
             onSlide(v.toInt())
@@ -54,7 +54,7 @@ class StarterPlaceRadiusView(
 
     /** Shows the place ([lat], [lng]; null: none) with [metres] on the text and the circle, and the slider at [position]. */
     fun render(lat: Double?, lng: Double?, metres: Int, position: Int) {
-        value.text = context.getString(R.string.trigger_place_metres, metres)
+        value.text = context.getString(R.string.starter_place_metres, metres)
         val p = position.coerceIn(0, StarterAddPlace.SLIDER_MAX)
         // a slide in progress already shows the new position
         if (!touching && slider.value.toInt() != p) {
@@ -64,10 +64,10 @@ class StarterPlaceRadiusView(
         }
         val text = if (lat != null && lng != null) {
             context.getString(
-                R.string.trigger_place_coordinates, String.format(Locale.ROOT, "%.5f", lat), String.format(Locale.ROOT, "%.5f", lng)
-            ) + "\n" + context.getString(R.string.trigger_place_metres, metres) +
-                (if (map.available) "" else "\n" + context.getString(R.string.trigger_place_map_unavailable))
-        } else context.getString(R.string.trigger_place_none)
+                R.string.starter_place_coordinates, String.format(Locale.ROOT, "%.5f", lat), String.format(Locale.ROOT, "%.5f", lng)
+            ) + "\n" + context.getString(R.string.starter_place_metres, metres) +
+                (if (map.available) "" else "\n" + context.getString(R.string.starter_place_map_unavailable))
+        } else context.getString(R.string.starter_place_none)
         map.show(lat, lng, metres, text)
     }
 }

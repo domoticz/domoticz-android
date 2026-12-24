@@ -42,7 +42,7 @@ enum class ImportWayOut {
         get() = when (this) {
             NONE -> 0
             SERVERS -> R.string.routine_import_add_server
-            ROUTINES -> R.string.routine_import_open_triggers
+            ROUTINES -> R.string.routine_import_open_routines
         }
 
     fun intent(context: Context): Intent? = when (this) {

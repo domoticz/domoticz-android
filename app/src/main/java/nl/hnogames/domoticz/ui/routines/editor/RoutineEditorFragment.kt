@@ -319,7 +319,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
 
     private fun askStarterName(key: Int, name: String) {
         TextInputDialogFragment.show(
-            childFragmentManager, "$STARTER_NAME_KEY|$key", STARTER_NAME_KEY, getString(R.string.trigger_action_rename), null,
+            childFragmentManager, "$STARTER_NAME_KEY|$key", STARTER_NAME_KEY, getString(R.string.starter_action_rename), null,
             getString(R.string.routine_name), name, requireNonBlank = true,
         )
     }
@@ -544,33 +544,33 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
     private fun whenCard(view: EditorView): EditorCard {
         val c = requireContext()
         val rows = view.sources.map { s ->
-            val name = s.name ?: getString(R.string.routine_trigger_missing)
+            val name = s.name ?: getString(R.string.routine_starter_missing)
             val menu = ArrayList<EditorMenu>()
             if (s.name != null && RoutineConversion.events(s.kind).size > 1) {
                 menu.add(EditorMenu(getString(R.string.routine_events)) { chooseEvents(s.key) })
             }
             if (s.own) {
                 menu.add(EditorMenu(getString(R.string.routine_starter_change), accessible = true) { changeStarter(s.key) })
-                menu.add(EditorMenu(getString(R.string.trigger_action_rename)) { askStarterName(s.key, s.name.orEmpty()) })
+                menu.add(EditorMenu(getString(R.string.starter_action_rename)) { askStarterName(s.key, s.name.orEmpty()) })
                 val toggle = if (s.enabled) R.string.routine_starter_turn_off else R.string.routine_starter_turn_on
                 menu.add(EditorMenu(getString(toggle)) { editor.setStarterEnabled(s.key, !s.enabled) })
             }
             if (s.note == SourceNote.Missing) {
-                menu.add(EditorMenu(getString(R.string.routine_replace_trigger)) { chooseSource(s.key) })
+                menu.add(EditorMenu(getString(R.string.routine_replace_starter)) { chooseSource(s.key) })
             }
             menu.add(EditorMenu(getString(R.string.routine_remove)) { editor.removeSource(s.key) })
             val note = when (s.note) {
                 null -> null
-                SourceNote.Missing -> getString(R.string.routine_note_missing_trigger)
+                SourceNote.Missing -> getString(R.string.routine_note_missing_starter)
                 SourceNote.Lost -> getString(R.string.routine_note_starter_lost)
             }
             val off = when (s.off) {
                 null -> null
-                SourceOff.STARTER -> getString(R.string.routine_note_trigger_off)
+                SourceOff.STARTER -> getString(R.string.routine_note_starter_off)
                 SourceOff.KIND -> getString(R.string.routine_note_master_off)
             }
             EditorRow(
-                s.key, RoutineTexts.usedBy(c, s.kind, name),
+                s.key, RoutineTexts.starterLine(c, s.kind, name),
                 s.events.joinToString(", ") { RoutineEditorStrings.event(c, s.kind, it) },
                 note = listOfNotNull(
                     note.takeUnless { s.blocked }, off,
@@ -794,7 +794,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
         val old = notice == EditorNotice.OldTrigger
         val bar = Snackbar.make(view, text, if (old) Snackbar.LENGTH_INDEFINITE else Snackbar.LENGTH_LONG)
         if (notice == EditorNotice.Removed) bar.setAction(R.string.undo) { editor.undo() }
-        if (old) bar.setAction(R.string.routine_import_open_triggers) { startActivity(RoutinesActivity.intent(requireContext())) }
+        if (old) bar.setAction(R.string.routine_import_open_routines) { startActivity(RoutinesActivity.intent(requireContext())) }
         bar.show()
     }
 

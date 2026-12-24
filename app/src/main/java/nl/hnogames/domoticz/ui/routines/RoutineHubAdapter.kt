@@ -46,8 +46,8 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
-            TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_trigger_header, parent, false))
-            TYPE_SETTING -> SettingHolder(inflater.inflate(R.layout.item_trigger_setting, parent, false))
+            TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_starter_header, parent, false))
+            TYPE_SETTING -> SettingHolder(inflater.inflate(R.layout.item_starter_setting, parent, false))
             TYPE_ROUTINE_HEADER -> CreateHolder(inflater.inflate(R.layout.item_routine_header, parent, false))
             TYPE_NO_ROUTINES -> CreateHolder(inflater.inflate(R.layout.item_routine_none, parent, false))
             else -> RoutineHolder(inflater.inflate(R.layout.item_routine_card, parent, false))
@@ -137,14 +137,14 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
             val kindName = StarterTexts.kindName(c, h.kind)
             icon.setImageResource(StarterKindUi.icon(h.kind))
             name.text = kindName
-            val n = c.resources.getQuantityString(R.plurals.trigger_section_count, h.count, h.count)
-            count.text = if (h.masterOn) n else c.getString(R.string.trigger_section_count_off, n)
+            val n = c.resources.getQuantityString(R.plurals.starter_section_count, h.count, h.count)
+            count.text = if (h.masterOn) n else c.getString(R.string.starter_section_count_off, n)
             master.contentDescription = kindName
             // clear the listener, set the state, then listen again, so binding never counts as a tap
             master.setOnCheckedChangeListener(null)
             master.isChecked = h.masterOn
             master.setOnCheckedChangeListener { _, on -> actions.onMasterSwitch(h.kind, on) }
-            gear.contentDescription = c.getString(R.string.trigger_settings_desc, kindName)
+            gear.contentDescription = c.getString(R.string.starter_settings_desc, kindName)
             gear.setOnClickListener { actions.onKindSettings(h.kind) }
         }
     }
@@ -161,7 +161,7 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
             when (item.setting) {
                 HubSetting.VOICE_HELP -> {
                     icon.setImageResource(R.drawable.info_24px)
-                    title.setText(R.string.trigger_voice_help_row)
+                    title.setText(R.string.voice_help_row)
                 }
                 HubSetting.VOICE_TEMPLATES -> {
                     icon.setImageResource(R.drawable.mic_24px)

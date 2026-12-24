@@ -77,7 +77,7 @@ class RoutineHubViewModel : ViewModel() {
  * The routine hub: hint banners, filter chips, the routines, a section per starter kind (header with master switch and
  * settings) and the empty state. It reloads on resume.
  */
-class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubActions, StarterKindHost {
+class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubActions, StarterKindHost {
     private val model: RoutineHubViewModel by viewModels()
     private val asks: RoutineAskViewModel by viewModels()
     private lateinit var routines: RoutineStore
@@ -111,17 +111,17 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         adapter = RoutineHubAdapter(this)
-        view.findViewById<RecyclerView>(R.id.trigger_list).apply {
+        view.findViewById<RecyclerView>(R.id.routine_list).apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@RoutineHubFragment.adapter
             itemAnimator = null
         }
         buildChips(view)
         val add = View.OnClickListener { onRoutineCreate() }
-        view.findViewById<View>(R.id.trigger_fab).setOnClickListener(add)
+        view.findViewById<View>(R.id.routine_fab).setOnClickListener(add)
         view.findViewById<View>(R.id.empty_add).setOnClickListener(add)
         requireActivity().addMenuProvider(object : MenuProvider {
-            override fun onCreateMenu(menu: Menu, inflater: MenuInflater) = inflater.inflate(R.menu.menu_triggers, menu)
+            override fun onCreateMenu(menu: Menu, inflater: MenuInflater) = inflater.inflate(R.menu.menu_routines, menu)
 
             override fun onPrepareMenu(menu: Menu) {
                 menu.findItem(R.id.action_delete_backups)?.isVisible = RoutineUpgrade.hasBackups(requireContext())
@@ -177,7 +177,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
         for (chip in HubKinds.chips()) {
             val c = LayoutInflater.from(group.context).inflate(R.layout.chip_filter_item, group, false) as Chip
             c.id = View.generateViewId()
-            c.text = chip.kind?.let { StarterTexts.kindName(requireContext(), it) } ?: getString(R.string.trigger_filter_all)
+            c.text = chip.kind?.let { StarterTexts.kindName(requireContext(), it) } ?: getString(R.string.starter_filter_all)
             c.isChecked = chip.kind == filter
             c.setOnClickListener {
                 filter = chip.kind
@@ -204,7 +204,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
     }
 
     private fun showEmpty(view: View, empty: HubEmpty) {
-        val list = view.findViewById<View>(R.id.trigger_list)
+        val list = view.findViewById<View>(R.id.routine_list)
         val state = view.findViewById<View>(R.id.empty_state)
         list.visibility = if (empty == HubEmpty.None) View.VISIBLE else View.GONE
         state.visibility = if (empty == HubEmpty.None) View.GONE else View.VISIBLE
@@ -224,7 +224,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
             })
         }
         view.findViewById<TextView>(R.id.empty_text).setText(
-            (empty as? HubEmpty.Filtered)?.let { StarterKindUi.emptyText(it.kind) } ?: R.string.trigger_empty_text
+            (empty as? HubEmpty.Filtered)?.let { StarterKindUi.emptyText(it.kind) } ?: R.string.starter_empty_text
         )
     }
 
@@ -259,7 +259,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
         if (repair != null) addRepairBanner(area, repair)
         notices.forEach { addNotice(area, it) }
         for (b in banners) {
-            val item = LayoutInflater.from(ctx).inflate(R.layout.item_trigger_banner, area, false)
+            val item = LayoutInflater.from(ctx).inflate(R.layout.item_starter_banner, area, false)
             item.findViewById<TextView>(R.id.banner_text).text = bannerText(b)
             val fix = BannerFix.of(b)
             item.findViewById<MaterialButton>(R.id.banner_fix).apply {
@@ -275,11 +275,11 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
 
     private fun bannerText(b: StarterBanner): String = when (b.type) {
         StarterBannerType.PERMISSION_MISSING ->
-            getString(R.string.trigger_banner_permission, b.kinds.joinToString(", ") { StarterTexts.kindName(requireContext(), it) })
-        StarterBannerType.NFC_OFF -> getString(R.string.trigger_banner_nfc_off)
-        StarterBannerType.BLUETOOTH_OFF -> getString(R.string.trigger_banner_bluetooth_off)
-        StarterBannerType.LOCATION_OFF -> getString(R.string.trigger_banner_location_off)
-        StarterBannerType.NOTIFICATIONS_DENIED -> getString(R.string.trigger_banner_notifications)
+            getString(R.string.starter_banner_permission, b.kinds.joinToString(", ") { StarterTexts.kindName(requireContext(), it) })
+        StarterBannerType.NFC_OFF -> getString(R.string.starter_banner_nfc_off)
+        StarterBannerType.BLUETOOTH_OFF -> getString(R.string.starter_banner_bluetooth_off)
+        StarterBannerType.LOCATION_OFF -> getString(R.string.starter_banner_location_off)
+        StarterBannerType.NOTIFICATIONS_DENIED -> getString(R.string.starter_banner_notifications)
     }
 
     private fun fix(fix: BannerFix) {
@@ -450,7 +450,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
 
     override fun onRoutineDelete(card: HubItem.RoutineCard) {
         val message =
-            if (RoutineNote.MISSING_STARTER in card.notes) R.string.routine_delete_no_trigger
+            if (RoutineNote.MISSING_STARTER in card.notes) R.string.routine_delete_no_starter
             else R.string.routine_delete_message
         RoutineConfirmDialog.show(
             childFragmentManager, ACTION_DELETE_ROUTINE, identity(card.entry),
@@ -527,7 +527,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
 
     private fun showRoutineUndo(pending: RoutineHubViewModel.PendingRoutine) {
         val view = view ?: return
-        Snackbar.make(view, getString(R.string.trigger_deleted, pending.name), Snackbar.LENGTH_LONG)
+        Snackbar.make(view, getString(R.string.starter_deleted, pending.name), Snackbar.LENGTH_LONG)
             .setAction(R.string.undo) {
                 val written = effects.around { routines.restore(pending.removed, repo.speechNormalize) }
                 when (written) {
@@ -551,7 +551,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
     }
 
     private fun addRepairBanner(area: LinearLayout, repair: RoutineRepair) {
-        val item = LayoutInflater.from(area.context).inflate(R.layout.item_trigger_banner, area, false)
+        val item = LayoutInflater.from(area.context).inflate(R.layout.item_starter_banner, area, false)
         item.findViewById<TextView>(R.id.banner_text).text = when (repair) {
             RoutineRepair.Newer -> getString(R.string.routine_repair_newer)
             RoutineRepair.Damaged -> getString(R.string.routine_repair_damaged)
@@ -571,7 +571,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
     }
 
     private fun addNotice(area: LinearLayout, notice: RoutineNotice) {
-        val item = LayoutInflater.from(area.context).inflate(R.layout.item_trigger_banner, area, false)
+        val item = LayoutInflater.from(area.context).inflate(R.layout.item_starter_banner, area, false)
         val text = item.findViewById<TextView>(R.id.banner_text)
         val button = item.findViewById<MaterialButton>(R.id.banner_fix)
         fun action(label: Int, run: () -> Unit) {

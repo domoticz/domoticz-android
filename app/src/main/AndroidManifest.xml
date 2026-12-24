@@ -110,7 +110,7 @@
         <activity
             android:name="nl.hnogames.domoticz.ui.routines.RoutinesActivity"
             android:exported="false"
-            android:label="@string/triggers_title"
+            android:label="@string/routines_title"
             android:parentActivityName="nl.hnogames.domoticz.SettingsActivity">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"

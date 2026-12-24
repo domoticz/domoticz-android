@@ -71,7 +71,7 @@ class StarterPlaceFix(context: Context, private val onFix: (Double, Double) -> U
 
 /** What the place step says about the current-location button; [text] is 0 when there is nothing to say. */
 enum class PlaceFixStatus(@StringRes val text: Int) {
-    IDLE(0), LOCATING(R.string.trigger_place_locating), NO_FIX(R.string.trigger_place_no_fix), LOCATION_OFF(R.string.trigger_place_location_off);
+    IDLE(0), LOCATING(R.string.starter_place_locating), NO_FIX(R.string.starter_place_no_fix), LOCATION_OFF(R.string.starter_place_location_off);
 
     companion object {
         /** True unless the system location switch is off. */

@@ -16,7 +16,7 @@
         android:paddingStart="24dp"
         android:paddingEnd="24dp"
         android:paddingBottom="8dp"
-        android:text="@string/trigger_voice_help_title"
+        android:text="@string/voice_help_title"
         android:textAppearance="?attr/textAppearanceHeadlineSmall"
         android:textColor="?attr/colorOnSurface" />
 

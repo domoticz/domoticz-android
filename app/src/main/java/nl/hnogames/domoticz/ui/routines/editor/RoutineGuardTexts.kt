@@ -31,7 +31,7 @@ object RoutineGuardTexts {
         summary.starters.groupBy { it.kind to it.name }.forEach { (key, starters) ->
             val (kind, name) = key
             parts.add(
-                RoutineTexts.usedBy(c, kind, name) + " (" +
+                RoutineTexts.starterLine(c, kind, name) + " (" +
                     starters.joinToString(", ") { RoutineEditorStrings.event(c, kind, it.event) } + ")\n" +
                     c.getString(warning(kind), devices)
             )

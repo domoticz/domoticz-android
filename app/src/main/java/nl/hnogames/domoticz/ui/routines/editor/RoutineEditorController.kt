@@ -1289,7 +1289,7 @@ class RoutineEditorController(
     /**
      * A confirmation that no longer holds is not kept: the target could become a lock again, or the yes was taken back
      * since. Only a device read as guarded keeps it, and then the question is asked. An exact action that repeats its
-     * trigger is such a confirmation too, as the guard lets it through.
+     * starter is such a confirmation too, as the guard lets it through.
      */
     private fun withoutStale(d: RoutineDraft, routine: Routine, agreedTo: Set<Int> = emptySet()): Routine = routine.copy(
         actions = d.actions.map { row ->

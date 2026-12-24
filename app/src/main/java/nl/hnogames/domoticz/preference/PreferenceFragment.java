@@ -407,7 +407,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
             RoutinesPreference.setOnPreferenceClickListener(preference -> {
                 // triggers that are not moved yet are said without premium too, on a screen with nothing else
                 if (!EntitlementRepository.isPremium() && !RoutineUpgrade.isStuck()) {
-                    showPremiumSnackbar(getString(R.string.triggers_title));
+                    showPremiumSnackbar(getString(R.string.routines_title));
                     return false;
                 }
                 startActivity(RoutinesActivity.intent(mContext));

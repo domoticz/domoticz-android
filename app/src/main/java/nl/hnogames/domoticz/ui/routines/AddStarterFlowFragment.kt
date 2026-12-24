@@ -191,7 +191,7 @@ class AddStarterFlowFragment : DialogFragment() {
     }
 
     override fun onCreateView(inflater: android.view.LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
-        inflater.inflate(R.layout.fragment_add_trigger, container, false)
+        inflater.inflate(R.layout.fragment_add_starter, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -201,7 +201,7 @@ class AddStarterFlowFragment : DialogFragment() {
             insets
         }
         val toolbar = view.findViewById<androidx.appcompat.widget.Toolbar>(R.id.add_toolbar)
-        if (original != null) toolbar.setTitle(R.string.trigger_change)
+        if (original != null) toolbar.setTitle(R.string.starter_change)
         toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
         toolbar.setNavigationContentDescription(R.string.back)
         toolbar.setNavigationOnClickListener { goBack() }
@@ -281,7 +281,7 @@ class AddStarterFlowFragment : DialogFragment() {
                 isFocusable = tile.enabled
                 isEnabled = tile.enabled
                 alpha = if (tile.enabled) 1f else 0.38f
-                contentDescription = if (tile.enabled) name else ctx.getString(R.string.trigger_add_source_soon, name)
+                contentDescription = if (tile.enabled) name else ctx.getString(R.string.starter_add_source_soon, name)
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     .apply { bottomMargin = (8 * density).toInt() }
                 if (tile.enabled) setOnClickListener {
@@ -323,7 +323,7 @@ class AddStarterFlowFragment : DialogFragment() {
             val at = s.step.ordinal + 1
             max = count
             setProgressCompat(at, true)
-            contentDescription = getString(R.string.trigger_add_progress, at, count)
+            contentDescription = getString(R.string.starter_add_progress, at, count)
         }
         view.findViewById<View>(R.id.add_finish).visibility = if (s.step == AddStep.NAME_REVIEW) View.VISIBLE else View.GONE
         if (s.step == AddStep.NAME_REVIEW) renderName(view)
@@ -344,7 +344,7 @@ class AddStarterFlowFragment : DialogFragment() {
             StarterKind.BLUETOOTH -> StarterAddBluetooth.suggestion(s)
             StarterKind.BEACON -> StarterAddBeacon.suggestion(s, taken)
             StarterKind.GEOFENCE ->
-                StarterAddPlace.suggestion(s, taken, getString(R.string.trigger_place_fallback_name))
+                StarterAddPlace.suggestion(s, taken, getString(R.string.starter_place_fallback_name))
             else -> StarterAddQr.suggestion(s)
     }
 
@@ -416,8 +416,8 @@ class AddStarterFlowFragment : DialogFragment() {
     /** "Type the phrase": the text dialog lives in the child fragment manager, so it survives a rotation. */
     private fun askPhrase() {
         TextInputDialogFragment.show(
-            childFragmentManager, "add:phrase_dialog", KEY_PHRASE, getString(R.string.trigger_add_voice_type_title), null,
-            getString(R.string.trigger_add_voice_type_hint), model.state.takeIf { it.changing }?.captured,
+            childFragmentManager, "add:phrase_dialog", KEY_PHRASE, getString(R.string.starter_add_voice_type_title), null,
+            getString(R.string.starter_add_voice_type_hint), model.state.takeIf { it.changing }?.captured,
             requireNonBlank = true, phraseRule = true,
         )
     }
@@ -429,7 +429,7 @@ class AddStarterFlowFragment : DialogFragment() {
         val phrase = StarterAddVoice.phrase(raw, repo.speechNormalize) ?: return
         // the typed dialog refuses a long phrase on the field; this is the backstop and the only check of a spoken one
         if (StarterAddVoice.tooLong(phrase)) {
-            snackbar(getString(R.string.trigger_add_voice_error_long, StarterAddVoice.MAX_PHRASE_CHARS), null, null)
+            snackbar(getString(R.string.starter_add_voice_error_long, StarterAddVoice.MAX_PHRASE_CHARS), null, null)
             return
         }
         model.state = AddStarterFlow.next(AddStarterFlow.capture(s, phrase))
@@ -487,7 +487,7 @@ class AddStarterFlowFragment : DialogFragment() {
         val ssid = StarterAddWifi.normalize(raw)
         val s = model.state
         if (ssid == null) {
-            snackbar(getString(R.string.trigger_add_wifi_invalid), null, null)
+            snackbar(getString(R.string.starter_add_wifi_invalid), null, null)
             return
         }
         if (s.kind != StarterKind.WIFI || s.step != AddStep.CAPTURE) return
@@ -497,15 +497,15 @@ class AddStarterFlowFragment : DialogFragment() {
     /** "Hidden network / enter name": the text dialog lives in the child fragment manager, so it survives a rotation. */
     private fun askSsid() {
         TextInputDialogFragment.show(
-            childFragmentManager, "add:ssid_dialog", KEY_SSID, getString(R.string.trigger_add_wifi_name_title), null,
-            getString(R.string.trigger_add_wifi_name_hint), null, requireNonBlank = true, ssidRule = true,
+            childFragmentManager, "add:ssid_dialog", KEY_SSID, getString(R.string.starter_add_wifi_name_title), null,
+            getString(R.string.starter_add_wifi_name_hint), null, requireNonBlank = true, ssidRule = true,
         )
     }
 
     private fun onSsidTyped(text: String) {
         // the dialog already refuses these; this is the backstop. Scanned names are not checked (see StarterAddWifi.validateTyped)
         if (StarterAddWifi.validateTyped(text) != null) {
-            snackbar(getString(R.string.trigger_add_wifi_invalid), null, null)
+            snackbar(getString(R.string.starter_add_wifi_invalid), null, null)
             return
         }
         onNetworkChosen(text)
@@ -544,15 +544,15 @@ class AddStarterFlowFragment : DialogFragment() {
         val action = view.findViewById<MaterialButton>(R.id.bt_action)
         val text = when (readiness) {
             StarterAddBluetooth.Readiness.NO_HARDWARE -> R.string.bluetooth_not_supported
-            StarterAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.trigger_add_bt_permission
-            StarterAddBluetooth.Readiness.OFF -> R.string.trigger_add_bt_off
-            StarterAddBluetooth.Readiness.READY -> if (devices.isEmpty()) R.string.trigger_add_bt_none else 0
+            StarterAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.starter_add_bt_permission
+            StarterAddBluetooth.Readiness.OFF -> R.string.starter_add_bt_off
+            StarterAddBluetooth.Readiness.READY -> if (devices.isEmpty()) R.string.starter_add_bt_none else 0
         }
         status.visibility = if (text == 0) View.GONE else View.VISIBLE
         if (text != 0) status.setText(text)
         val actionText = when (readiness) {
-            StarterAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.trigger_add_bt_permission_button
-            StarterAddBluetooth.Readiness.OFF -> R.string.trigger_add_bt_on_button
+            StarterAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.starter_add_bt_permission_button
+            StarterAddBluetooth.Readiness.OFF -> R.string.starter_add_bt_on_button
             else -> 0
         }
         action.visibility = if (actionText == 0) View.GONE else View.VISIBLE
@@ -616,11 +616,11 @@ class AddStarterFlowFragment : DialogFragment() {
         for (b in seen) list.addView(beaconButton(b))
         val text = when {
             snap.readiness == StarterAddBluetooth.Readiness.NO_HARDWARE -> R.string.beacon_not_supported
-            snap.readiness == StarterAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.trigger_add_beacon_permission
-            snap.readiness == StarterAddBluetooth.Readiness.OFF -> R.string.trigger_add_beacon_off
-            scanning -> R.string.trigger_add_beacon_scanning
-            beaconScanned && seen.isEmpty() -> R.string.trigger_add_beacon_none
-            !snap.locationServicesOn -> R.string.trigger_add_beacon_services
+            snap.readiness == StarterAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.starter_add_beacon_permission
+            snap.readiness == StarterAddBluetooth.Readiness.OFF -> R.string.starter_add_beacon_off
+            scanning -> R.string.starter_add_beacon_scanning
+            beaconScanned && seen.isEmpty() -> R.string.starter_add_beacon_none
+            !snap.locationServicesOn -> R.string.starter_add_beacon_services
             else -> 0
         }
         val status = view.findViewById<TextView>(R.id.beacon_status)
@@ -628,9 +628,9 @@ class AddStarterFlowFragment : DialogFragment() {
         if (text != 0) status.setText(text)
         val button = view.findViewById<MaterialButton>(R.id.beacon_scan)
         val buttonText = when {
-            snap.readiness == StarterAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.trigger_add_beacon_permission_button
-            scanning -> R.string.trigger_add_beacon_stop
-            ready -> R.string.trigger_add_beacon_scan
+            snap.readiness == StarterAddBluetooth.Readiness.PERMISSION_NEEDED -> R.string.starter_add_beacon_permission_button
+            scanning -> R.string.starter_add_beacon_stop
+            ready -> R.string.starter_add_beacon_scan
             else -> 0
         }
         button.visibility = if (buttonText == 0) View.GONE else View.VISIBLE
@@ -660,7 +660,7 @@ class AddStarterFlowFragment : DialogFragment() {
     /** The choice the starter has now: a check mark, and said by a screen reader. */
     private fun markCurrent(button: MaterialButton) {
         button.setIconResource(R.drawable.check_24px)
-        button.contentDescription = getString(R.string.trigger_change_current, button.text)
+        button.contentDescription = getString(R.string.starter_change_current, button.text)
     }
 
     /** The scan button, only on a user tap: ask for the permission, start the scan, or stop it. */
@@ -684,7 +684,7 @@ class AddStarterFlowFragment : DialogFragment() {
         beaconsFound.clear()
         beaconScanned = true
         if (!scanner.start()) {
-            snackbar(getString(R.string.trigger_add_beacon_failed), null, null)
+            snackbar(getString(R.string.starter_add_beacon_failed), null, null)
         }
         renderCapture()
     }
@@ -765,7 +765,7 @@ class AddStarterFlowFragment : DialogFragment() {
     private fun askRadius() {
         if (!placeStep()) return
         NumberInputDialogFragment.show(
-            childFragmentManager, TAG_RADIUS, getString(R.string.trigger_place_enter_exact), null, getString(R.string.radius),
+            childFragmentManager, TAG_RADIUS, getString(R.string.starter_place_enter_exact), null, getString(R.string.radius),
             model.state.radius.toString(), StarterRadius.MIN, StarterRadius.MAX,
         )
     }
@@ -858,30 +858,30 @@ class AddStarterFlowFragment : DialogFragment() {
         val voice = kind == StarterKind.SPEECH
         view.findViewById<TextView>(R.id.capture_title).setText(
             when (kind) {
-                StarterKind.NFC -> R.string.trigger_add_capture_nfc_title
-                StarterKind.WIFI -> R.string.trigger_add_wifi_title
-                StarterKind.BLUETOOTH -> R.string.trigger_add_bt_title
-                StarterKind.BEACON -> R.string.trigger_add_beacon_title
-                StarterKind.GEOFENCE -> R.string.trigger_add_place_title
-                StarterKind.SPEECH -> R.string.trigger_add_voice_title
-                else -> R.string.trigger_add_capture_title
+                StarterKind.NFC -> R.string.starter_add_capture_nfc_title
+                StarterKind.WIFI -> R.string.starter_add_wifi_title
+                StarterKind.BLUETOOTH -> R.string.starter_add_bt_title
+                StarterKind.BEACON -> R.string.starter_add_beacon_title
+                StarterKind.GEOFENCE -> R.string.starter_add_place_title
+                StarterKind.SPEECH -> R.string.starter_add_voice_title
+                else -> R.string.starter_add_capture_title
             }
         )
         view.findViewById<TextView>(R.id.capture_text).setText(
             when (kind) {
-                StarterKind.NFC -> R.string.trigger_add_capture_nfc_text
-                StarterKind.WIFI -> R.string.trigger_add_wifi_text
-                StarterKind.BLUETOOTH -> R.string.trigger_add_bt_text
-                StarterKind.BEACON -> R.string.trigger_add_beacon_text
-                StarterKind.GEOFENCE -> R.string.trigger_add_place_text
-                StarterKind.SPEECH -> R.string.trigger_add_voice_text
-                else -> R.string.trigger_add_capture_text
+                StarterKind.NFC -> R.string.starter_add_capture_nfc_text
+                StarterKind.WIFI -> R.string.starter_add_wifi_text
+                StarterKind.BLUETOOTH -> R.string.starter_add_bt_text
+                StarterKind.BEACON -> R.string.starter_add_beacon_text
+                StarterKind.GEOFENCE -> R.string.starter_add_place_text
+                StarterKind.SPEECH -> R.string.starter_add_voice_text
+                else -> R.string.starter_add_capture_text
             }
         )
         val phrase = model.state.takeIf { voice && it.changing }?.captured
         if (phrase != null) {
             view.findViewById<TextView>(R.id.capture_text).text =
-                getString(R.string.trigger_change_voice, StarterDisplayText.of(phrase))
+                getString(R.string.starter_change_voice, StarterDisplayText.of(phrase))
         }
         view.findViewById<View>(R.id.capture_scan).visibility = if (nfc || wifi || bluetooth || beacon || place || voice) View.GONE else View.VISIBLE
         view.findViewById<View>(R.id.capture_wifi).visibility = if (wifi) View.VISIBLE else View.GONE
@@ -907,8 +907,8 @@ class AddStarterFlowFragment : DialogFragment() {
         status.visibility = View.VISIBLE
         status.setText(
             when (readiness) {
-                StarterAddNfc.Readiness.READY -> R.string.trigger_add_nfc_waiting
-                StarterAddNfc.Readiness.OFF -> R.string.trigger_add_nfc_off
+                StarterAddNfc.Readiness.READY -> R.string.starter_add_nfc_waiting
+                StarterAddNfc.Readiness.OFF -> R.string.starter_add_nfc_off
                 StarterAddNfc.Readiness.NO_HARDWARE -> R.string.nfc_not_supported
             }
         )

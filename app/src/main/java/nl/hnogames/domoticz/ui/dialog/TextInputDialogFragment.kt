@@ -39,12 +39,12 @@ class TextInputDialogFragment : AppCompatDialogFragment() {
         }
         // the reason is said on the field; nothing for an empty text (the button stays disabled)
         val errorFor: ((android.content.Context, CharSequence) -> String?)? = if (phraseRule) { ctx, text ->
-            if (StarterAddVoice.tooLong(text.toString())) ctx.getString(R.string.trigger_add_voice_error_long, StarterAddVoice.MAX_PHRASE_CHARS) else null
+            if (StarterAddVoice.tooLong(text.toString())) ctx.getString(R.string.starter_add_voice_error_long, StarterAddVoice.MAX_PHRASE_CHARS) else null
         } else if (!ssidRule) null else { ctx, text ->
             if (text.isBlank()) null else when (StarterAddWifi.validateTyped(text.toString())) {
-                StarterAddWifi.TypedError.CONTROL_CHARACTER -> ctx.getString(R.string.trigger_add_wifi_error_control)
-                StarterAddWifi.TypedError.TOO_LONG -> ctx.getString(R.string.trigger_add_wifi_error_long, StarterAddWifi.MAX_SSID_BYTES)
-                StarterAddWifi.TypedError.UNUSABLE -> ctx.getString(R.string.trigger_add_wifi_invalid)
+                StarterAddWifi.TypedError.CONTROL_CHARACTER -> ctx.getString(R.string.starter_add_wifi_error_control)
+                StarterAddWifi.TypedError.TOO_LONG -> ctx.getString(R.string.starter_add_wifi_error_long, StarterAddWifi.MAX_SSID_BYTES)
+                StarterAddWifi.TypedError.UNUSABLE -> ctx.getString(R.string.starter_add_wifi_invalid)
                 null -> null
             }
         }

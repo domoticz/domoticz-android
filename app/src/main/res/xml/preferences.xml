@@ -150,11 +150,11 @@
     <PreferenceCategory
         android:icon="@drawable/my_location_24px"
         android:key="triggers_category"
-        android:title="@string/triggers_title">
+        android:title="@string/routines_title">
         <Preference
             android:key="triggers_settings"
-            android:summary="@string/triggers_settings_summary"
-            android:title="@string/triggers_title" />
+            android:summary="@string/routines_settings_summary"
+            android:title="@string/routines_title" />
     </PreferenceCategory>
 
     <PreferenceCategory

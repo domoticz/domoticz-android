@@ -470,7 +470,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
         var explain = getString(R.string.speech_save_as_explain, offer.name, offer.word)
         // as the add flow of the hub says
         if (!KindMasterPrefs.isOn(requireContext(), StarterKind.SPEECH)) explain += "\n\n" +
-            getString(R.string.trigger_add_master_off, StarterTexts.kindName(requireContext(), StarterKind.SPEECH))
+            getString(R.string.starter_add_master_off, StarterTexts.kindName(requireContext(), StarterKind.SPEECH))
         TextInputDialogFragment.show(
             childFragmentManager, TAG_SAVE, KEY_SAVE, getString(R.string.speech_save_as),
             explain, getString(R.string.speech_save_as_hint),

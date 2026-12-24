@@ -76,7 +76,7 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
                 showReview()
             },
             reject = {
-                Toast.makeText(this, getString(R.string.triggers_title) + " " + getString(R.string.premium_feature), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.routines_title) + " " + getString(R.string.premium_feature), Toast.LENGTH_LONG).show()
                 finish()
             },
         )
@@ -275,7 +275,7 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         }
         val bar = Snackbar.make(findViewById(R.id.coordinatorLayout), why, Snackbar.LENGTH_LONG)
         if (failed == RoutineWrite.OLD_TRIGGER) {
-            bar.setAction(R.string.routine_import_open_triggers) { startActivity(RoutinesActivity.intent(this)) }
+            bar.setAction(R.string.routine_import_open_routines) { startActivity(RoutinesActivity.intent(this)) }
         }
         bar.show()
     }

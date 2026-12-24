@@ -1421,7 +1421,7 @@ public class MainActivity extends AppCompatAssistActivity {
         Snackbar.make(frameLayout, getString(R.string.qrcode_new_found_add, shown), Snackbar.LENGTH_LONG)
                 .setAction(R.string.add, view1 -> {
                     if (!EntitlementRepository.isPremium()) {
-                        Snackbar.make(frameLayout, getString(R.string.triggers_title) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
+                        Snackbar.make(frameLayout, getString(R.string.routines_title) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
                                 .setAction(R.string.upgrade, view2 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch()))
                                 .show();
                     } else if (StarterAddQr.INSTANCE.isValidId(hex)) {

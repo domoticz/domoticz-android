@@ -12,7 +12,7 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/toolbarBackground"
         android:theme="?attr/appToolbarOverlay"
-        app:title="@string/trigger_add" />
+        app:title="@string/starter_add" />
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/add_progress"
@@ -40,7 +40,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/trigger_add_source_title"
+                    android:text="@string/starter_add_source_title"
                     android:textAppearance="?attr/textAppearanceHeadlineSmall"
                     android:textColor="?attr/colorOnSurface" />
 
@@ -63,7 +63,7 @@
                     android:id="@+id/capture_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/trigger_add_capture_title"
+                    android:text="@string/starter_add_capture_title"
                     android:textAppearance="?attr/textAppearanceHeadlineSmall"
                     android:textColor="?attr/colorOnSurface" />
 
@@ -72,7 +72,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="@string/trigger_add_capture_text"
+                    android:text="@string/starter_add_capture_text"
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -82,7 +82,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
                     android:minHeight="48dp"
-                    android:text="@string/trigger_add_scan" />
+                    android:text="@string/starter_add_scan" />
 
                 <TextView
                     android:id="@+id/capture_nfc_status"
@@ -100,7 +100,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:minHeight="48dp"
-                    android:text="@string/trigger_add_nfc_settings"
+                    android:text="@string/starter_add_nfc_settings"
                     android:visibility="gone" />
 
                 <LinearLayout
@@ -115,7 +115,7 @@
                         android:id="@+id/wifi_connected_label"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/trigger_add_wifi_connected"
+                        android:text="@string/starter_add_wifi_connected"
                         android:textAppearance="?attr/textAppearanceTitleSmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -130,7 +130,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:text="@string/trigger_add_wifi_nearby"
+                        android:text="@string/starter_add_wifi_nearby"
                         android:textAppearance="?attr/textAppearanceTitleSmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -144,7 +144,7 @@
                         android:id="@+id/wifi_none"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/trigger_add_wifi_none"
+                        android:text="@string/starter_add_wifi_none"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -152,7 +152,7 @@
                         android:id="@+id/wifi_off_text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/trigger_add_wifi_off"
+                        android:text="@string/starter_add_wifi_off"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurface" />
 
@@ -163,14 +163,14 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add_wifi_off_button" />
+                        android:text="@string/starter_add_wifi_off_button" />
 
                     <TextView
                         android:id="@+id/wifi_location_text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="@string/trigger_add_wifi_location"
+                        android:text="@string/starter_add_wifi_location"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurface" />
 
@@ -181,14 +181,14 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add_wifi_location_button" />
+                        android:text="@string/starter_add_wifi_location_button" />
 
                     <TextView
                         android:id="@+id/wifi_services_text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="@string/trigger_add_wifi_services"
+                        android:text="@string/starter_add_wifi_services"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurface"
                         android:visibility="gone" />
@@ -200,7 +200,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add_wifi_hidden" />
+                        android:text="@string/starter_add_wifi_hidden" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -216,7 +216,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add_voice_speak" />
+                        android:text="@string/starter_add_voice_speak" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/voice_type"
@@ -225,7 +225,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add_voice_type" />
+                        android:text="@string/starter_add_voice_type" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -265,7 +265,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add_bt_settings_button" />
+                        android:text="@string/starter_add_bt_settings_button" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -313,14 +313,14 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add_bt_settings_button"
+                        android:text="@string/starter_add_bt_settings_button"
                         android:visibility="gone" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="24dp"
-                        android:text="@string/trigger_add_beacon_manual_title"
+                        android:text="@string/starter_add_beacon_manual_title"
                         android:textAppearance="?attr/textAppearanceTitleSmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -384,7 +384,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:minHeight="48dp"
-                        android:text="@string/trigger_add_beacon_use" />
+                        android:text="@string/starter_add_beacon_use" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -416,7 +416,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:minHeight="48dp"
-                            android:text="@string/trigger_place_current" />
+                            android:text="@string/starter_place_current" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/place_pick"
@@ -425,7 +425,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:minHeight="48dp"
-                            android:text="@string/trigger_place_pick" />
+                            android:text="@string/starter_place_pick" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/place_location_settings"
@@ -434,7 +434,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:minHeight="48dp"
-                            android:text="@string/trigger_place_location_settings"
+                            android:text="@string/starter_place_location_settings"
                             android:visibility="gone" />
                     </LinearLayout>
 
@@ -448,14 +448,14 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/trigger_place_radius_title"
+                            android:text="@string/starter_place_radius_title"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textColor="?attr/colorOnSurface" />
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/trigger_place_radius_text"
+                            android:text="@string/starter_place_radius_text"
                             android:textAppearance="?attr/textAppearanceBodyMedium"
                             android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -469,7 +469,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="16dp"
                             android:minHeight="48dp"
-                            android:text="@string/trigger_place_use" />
+                            android:text="@string/starter_place_use" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/place_other"
@@ -477,7 +477,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
-                            android:text="@string/trigger_place_choose_other" />
+                            android:text="@string/starter_place_choose_other" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
@@ -492,7 +492,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/trigger_add_name_title"
+                    android:text="@string/starter_add_name_title"
                     android:textAppearance="?attr/textAppearanceHeadlineSmall"
                     android:textColor="?attr/colorOnSurface" />
 
@@ -501,7 +501,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:hint="@string/trigger_name_hint">
+                    android:hint="@string/starter_name_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/name_input"
@@ -521,5 +521,5 @@
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
         android:minHeight="48dp"
-        android:text="@string/trigger_add" />
+        android:text="@string/starter_add" />
 </LinearLayout>

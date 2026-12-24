@@ -88,10 +88,10 @@ class RoutinesActivity : AppCompatAssistActivity() {
         val prefs = SharedPrefUtil(this)
         if (!UsefulBits.isEmpty(prefs.displayLanguage)) UsefulBits.setDisplayLanguage(this, prefs.displayLanguage)
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_triggers)
+        setContentView(R.layout.activity_routines)
         setSupportActionBar(findViewById<Toolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        setTitle(R.string.triggers_title)
+        setTitle(R.string.routines_title)
         wasStatus = savedInstanceState?.getBoolean(STATE_STATUS) == true
         RoutineConfirmDialog.listen(supportFragmentManager, this) { action, _ ->
             when (action) {
@@ -99,7 +99,7 @@ class RoutinesActivity : AppCompatAssistActivity() {
                 ACTION_DISCARD_OLD -> discardOld()
             }
         }
-        val loading = findViewById<View>(R.id.trigger_loading)
+        val loading = findViewById<View>(R.id.routines_loading)
         RoutinesEntry.open(
             premium = EntitlementRepository::isPremium,
             restored = savedInstanceState != null && !savedInstanceState.getBoolean(STATE_CHECKING),
@@ -121,7 +121,7 @@ class RoutinesActivity : AppCompatAssistActivity() {
                     status = true
                     showStatus()
                 } else {
-                    Toast.makeText(this, getString(R.string.triggers_title) + " " + getString(R.string.premium_feature), Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, getString(R.string.routines_title) + " " + getString(R.string.premium_feature), Toast.LENGTH_LONG).show()
                     finish()
                 }
             },
@@ -141,11 +141,11 @@ class RoutinesActivity : AppCompatAssistActivity() {
     private fun showStatus() {
         val notice = upgradeNotice()
         val routines = RoutineStore.of(this)
-        val area = findViewById<LinearLayout>(R.id.trigger_status_area)
-        findViewById<View>(R.id.trigger_status).visibility = View.VISIBLE
+        val area = findViewById<LinearLayout>(R.id.routines_status_area)
+        findViewById<View>(R.id.routines_status).visibility = View.VISIBLE
         area.removeAllViews()
         fun add(message: CharSequence, label: Int? = null, run: () -> Unit = {}) {
-            val item = layoutInflater.inflate(R.layout.item_trigger_banner, area, false)
+            val item = layoutInflater.inflate(R.layout.item_starter_banner, area, false)
             item.findViewById<TextView>(R.id.banner_text).text = message
             item.findViewById<MaterialButton>(R.id.banner_fix).apply {
                 if (label == null) visibility = View.GONE
@@ -212,10 +212,10 @@ class RoutinesActivity : AppCompatAssistActivity() {
 
     /** Adds the hub unless the fragment manager already restored it. */
     private fun showHub() {
-        if (supportFragmentManager.findFragmentById(R.id.trigger_container) != null) return
+        if (supportFragmentManager.findFragmentById(R.id.routines_container) != null) return
         supportFragmentManager.beginTransaction()
             .replace(
-                R.id.trigger_container,
+                R.id.routines_container,
                 RoutineHubFragment.newInstance(intent.getStringExtra(EXTRA_FILTER)),
             )
             // the answer may come while stopped; a recreated activity then asks again

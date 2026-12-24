@@ -32,7 +32,7 @@
         android:id="@+id/place_slider"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:contentDescription="@string/trigger_place_radius_title"
+        android:contentDescription="@string/starter_place_radius_title"
         android:stepSize="1"
         android:valueFrom="0"
         android:valueTo="1000" />
@@ -43,5 +43,5 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:minHeight="48dp"
-        android:text="@string/trigger_place_enter_exact" />
+        android:text="@string/starter_place_enter_exact" />
 </LinearLayout>

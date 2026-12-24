@@ -42,7 +42,7 @@ class StarterKindSheet : BottomSheetDialogFragment() {
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
-        inflater.inflate(R.layout.sheet_trigger_kind, container, false)
+        inflater.inflate(R.layout.sheet_starter_kind, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -62,7 +62,7 @@ class StarterKindSheet : BottomSheetDialogFragment() {
     fun refresh() {
         val view = view ?: return
         val master = view.findViewById<MaterialSwitch>(R.id.kind_master)
-        master.contentDescription = getString(R.string.trigger_kind_master) + ", " + StarterTexts.kindName(requireContext(), kind)
+        master.contentDescription = getString(R.string.starter_kind_master) + ", " + StarterTexts.kindName(requireContext(), kind)
         master.setOnCheckedChangeListener(null)
         master.isChecked = host()?.isMasterOn(kind) == true
         master.setOnCheckedChangeListener { _, on -> host()?.requestMaster(kind, on) }

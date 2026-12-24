@@ -74,33 +74,33 @@ class VoiceHelpSheet : BottomSheetDialogFragment() {
         for (line in VoiceHelp.lines(phrases, on, off, matcher::normalize, builtin = builtin, valueExample = valueExample)) {
             val tv = LayoutInflater.from(ctx).inflate(R.layout.item_voice_help_line, box, false) as TextView
             when (line) {
-                VoiceHelpLine.Empty -> tv.setText(R.string.trigger_voice_help_empty)
+                VoiceHelpLine.Empty -> tv.setText(R.string.voice_help_empty)
                 is VoiceHelpLine.Phrase ->
-                    tv.text = getString(R.string.trigger_voice_help_phrase, line.phrase, RoutineTexts.usedBy(ctx, line.routines))
+                    tv.text = getString(R.string.voice_help_phrase, line.phrase, RoutineTexts.usedBy(ctx, line.routines))
                 VoiceHelpLine.RoutineNote -> {
-                    tv.setText(R.string.trigger_voice_help_routine)
+                    tv.setText(R.string.voice_help_routine)
                     tv.setTextColor(subtle)
                 }
                 is VoiceHelpLine.More -> {
-                    tv.text = getString(R.string.trigger_voice_help_more, line.count)
+                    tv.text = getString(R.string.voice_help_more, line.count)
                     tv.setTextColor(subtle)
                 }
-                is VoiceHelpLine.Grammar -> tv.text = getString(R.string.trigger_voice_help_grammar, line.on, line.off)
-                is VoiceHelpLine.Builtin -> tv.text = getString(R.string.trigger_voice_help_builtin, line.on, line.off)
-                is VoiceHelpLine.BuiltinValue -> tv.text = getString(R.string.trigger_voice_help_builtin_value, line.example)
-                is VoiceHelpLine.SaveAs -> tv.text = getString(R.string.trigger_voice_help_save_as, line.on)
+                is VoiceHelpLine.Grammar -> tv.text = getString(R.string.voice_help_grammar, line.on, line.off)
+                is VoiceHelpLine.Builtin -> tv.text = getString(R.string.voice_help_builtin, line.on, line.off)
+                is VoiceHelpLine.BuiltinValue -> tv.text = getString(R.string.voice_help_builtin_value, line.example)
+                is VoiceHelpLine.SaveAs -> tv.text = getString(R.string.voice_help_save_as, line.on)
                 is VoiceHelpLine.Several -> tv.text = getString(
-                    R.string.trigger_voice_help_several, VoiceSplit.MAX_PARTS,
+                    R.string.voice_help_several, VoiceSplit.MAX_PARTS,
                     "${line.first} ${getString(R.string.speech_tpl_and).substringBefore('|')} ${line.second}",
                 )
                 is VoiceHelpLine.Rooms -> {} // added once the rooms are known
                 is VoiceHelpLine.Questions -> {} // added once the devices are known
                 VoiceHelpLine.Safety -> {
-                    tv.setText(R.string.trigger_voice_help_safety)
+                    tv.setText(R.string.voice_help_safety)
                     tv.setTextColor(subtle)
                 }
                 VoiceHelpLine.Tip -> {
-                    tv.setText(R.string.trigger_voice_help_tip)
+                    tv.setText(R.string.voice_help_tip)
                     tv.setTextColor(subtle)
                 }
             }
@@ -126,11 +126,11 @@ class VoiceHelpSheet : BottomSheetDialogFragment() {
             VoiceHelp.roomLine(
                 names, localized.getString(R.string.speech_tpl_room_lights), localized.getString(R.string.speech_tpl_room_all),
                 localized.getString(R.string.speech_tpl_on), localized.getString(R.string.speech_tpl_off),
-            )?.let { add(getString(R.string.trigger_voice_help_rooms, it.lights, it.all)) }
+            )?.let { add(getString(R.string.voice_help_rooms, it.lights, it.all)) }
             VoiceHelp.questionLine(
                 catalog, localized.getString(R.string.speech_ask_state), localized.getString(R.string.speech_ask_temperature),
                 localized.getString(R.string.speech_ask_setpoint), localized.getString(R.string.speech_ask_power),
-            )?.let { line -> add(getString(R.string.trigger_voice_help_questions, line.examples.joinToString { "\u201C$it?\u201D" })) }
+            )?.let { line -> add(getString(R.string.voice_help_questions, line.examples.joinToString { "\u201C$it?\u201D" })) }
         }
     }
 
