@@ -1,12 +1,13 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RoutineEditorRowsTest {
     private fun card(error: String? = null, vararg rows: String?) =
-        EditorCard(1, "c", error = error, rows = rows.map { EditorRow("r", error = it) })
+        EditorCard(1, "c", error = error, rows = rows.map { EditorRow(null, "r", error = it) })
 
     @Test
     fun aMoveOfOneCardIsToldAsAMove() {
@@ -17,6 +18,12 @@ class RoutineEditorRowsTest {
         for (other in listOf(old, listOf(1L, 2L, 3L), listOf(2L, 1L, 4L, 3L), listOf(1L, 2L, 3L, 5L))) {
             assertNull(singleMove(old, other))
         }
+    }
+
+    @Test
+    fun aRowThatOnlyChangedItsKeyIsBoundAgain() {
+        fun drawn(key: Int) = EditorCard(2, rows = listOf(EditorRow(key, "Tag", "Scan"))).drawn
+        assertNotEquals(drawn(1), drawn(2))
     }
 
     @Test

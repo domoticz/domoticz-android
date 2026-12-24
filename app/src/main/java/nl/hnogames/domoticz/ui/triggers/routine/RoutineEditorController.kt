@@ -110,10 +110,20 @@ data class SourceItem(
 
 data class CheckItem(val key: Int, val check: RoutineCheck, val issues: List<RoutineIssue.Problem>)
 
+/** What the menu of an action can offer. */
+enum class ActionOp { COMMAND, REPLACE, UP, DOWN, REMOVE }
+
 data class ActionItem(
     val key: Int, val action: nl.hnogames.domoticz.triggers.routine.RoutineAction, val note: ActionNote?,
     val issues: List<RoutineIssue.Problem>, val canUp: Boolean, val canDown: Boolean, val readOnly: Boolean,
-)
+) {
+    /** [readOnly] takes what needs the server; removing does not, and without it the server could not be changed. */
+    val ops: List<ActionOp>
+        get() = listOfNotNull(
+            ActionOp.COMMAND.takeUnless { readOnly }, ActionOp.REPLACE.takeUnless { readOnly },
+            ActionOp.UP.takeIf { canUp }, ActionOp.DOWN.takeIf { canDown }, ActionOp.REMOVE,
+        )
+}
 
 /** A trigger that can be added, or why not. */
 data class SourceChoice(

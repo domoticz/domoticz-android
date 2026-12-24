@@ -348,7 +348,7 @@ class RoutineEditorFragment : Fragment() {
         val rows = ArrayList<EditorRow>()
         rows.add(
             EditorRow(
-                getString(R.string.routine_name), view.name.ifEmpty { getString(R.string.routine_name_empty) },
+                null, getString(R.string.routine_name), view.name.ifEmpty { getString(R.string.routine_name_empty) },
                 onClick = {
                     TextInputDialogFragment.show(
                         childFragmentManager, NAME_TAG, NAME_KEY, getString(R.string.routine_name), null,
@@ -360,7 +360,7 @@ class RoutineEditorFragment : Fragment() {
         view.server?.let { server ->
             rows.add(
                 EditorRow(
-                    getString(R.string.routine_server), server.name,
+                    null, getString(R.string.routine_server), server.name,
                     note = if (server.missing) getString(R.string.routine_server_missing) else null,
                     error = if (server.error) getString(R.string.routine_server_needed) else null,
                     onClick = ::chooseServer,
@@ -386,7 +386,7 @@ class RoutineEditorFragment : Fragment() {
                 is SourceNote.Refused -> RoutineEditorStrings.source(c, n.reason)
             }
             EditorRow(
-                RoutineTexts.claim(c, s.kind, name),
+                s.key, RoutineTexts.claim(c, s.kind, name),
                 s.events.joinToString(", ") { RoutineEditorStrings.event(c, it) },
                 note = note.takeUnless { s.blocked },
                 error = listOfNotNull(note.takeIf { s.blocked }, issues(s.issues)).joinToString("\n").ifEmpty { null },
@@ -412,7 +412,7 @@ class RoutineEditorFragment : Fragment() {
             val title = RoutineEditorStrings.check(c, item.check, texts, locale)
             when (val check = item.check) {
                 is RoutineCheck.TimeWindow -> EditorRow(
-                    title, error = issues(item.issues),
+                    item.key, title, error = issues(item.issues),
                     menu = listOf(
                         EditorMenu(getString(R.string.routine_time_start)) { chooseTime(item.key, true, check.startMinute) },
                         EditorMenu(getString(R.string.routine_time_end)) { chooseTime(item.key, false, check.endMinute) },
@@ -420,12 +420,12 @@ class RoutineEditorFragment : Fragment() {
                     ),
                 )
                 is RoutineCheck.Weekdays -> EditorRow(
-                    title, error = issues(item.issues),
+                    item.key, title, error = issues(item.issues),
                     onClick = { chooseDays(item.key, check.days) },
                     menu = listOf(EditorMenu(getString(R.string.routine_change_days)) { chooseDays(item.key, check.days) }, remove),
                 )
                 is RoutineCheck.Night, is RoutineCheck.SensorRange ->
-                    EditorRow(title, error = issues(item.issues), menu = listOf(remove))
+                    EditorRow(item.key, title, error = issues(item.issues), menu = listOf(remove))
             }
         }
         val buttons = ArrayList<EditorButton>()
@@ -442,16 +442,17 @@ class RoutineEditorFragment : Fragment() {
         val c = requireContext()
         val texts = RoutineEditorStrings.texts(c, locale)
         val actions = view.actions.map { item ->
-            val menu = ArrayList<EditorMenu>()
-            if (!item.readOnly) {
-                menu.add(EditorMenu(getString(R.string.routine_change_command)) { chooseCommand(item.key) })
-                menu.add(EditorMenu(getString(R.string.routine_replace_device)) { pickDevice(item.key) })
+            val menu = item.ops.map { op ->
+                when (op) {
+                    ActionOp.COMMAND -> EditorMenu(getString(R.string.routine_change_command)) { chooseCommand(item.key) }
+                    ActionOp.REPLACE -> EditorMenu(getString(R.string.routine_replace_device)) { pickDevice(item.key) }
+                    ActionOp.UP -> EditorMenu(getString(R.string.routine_move_up), true) { editor.move(item.key, -1) }
+                    ActionOp.DOWN -> EditorMenu(getString(R.string.routine_move_down), true) { editor.move(item.key, 1) }
+                    ActionOp.REMOVE -> EditorMenu(getString(R.string.routine_remove)) { editor.removeAction(item.key) }
+                }
             }
-            if (item.canUp) menu.add(EditorMenu(getString(R.string.routine_move_up), true) { editor.move(item.key, -1) })
-            if (item.canDown) menu.add(EditorMenu(getString(R.string.routine_move_down), true) { editor.move(item.key, 1) })
-            if (!item.readOnly) menu.add(EditorMenu(getString(R.string.routine_remove)) { editor.removeAction(item.key) })
             val row = EditorRow(
-                texts.action(item.action),
+                item.key, texts.action(item.action),
                 note = when (val n = item.note) {
                     null -> null
                     ActionNote.Checking -> getString(R.string.routine_reading_device)

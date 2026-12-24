@@ -331,6 +331,49 @@ class RoutineEditorControllerTest {
         assertEquals(action.key, c.open!!.key)
     }
 
+    @Test fun actionsAndSensorChecksOfAMissingServerCanBeRemovedAndTheServerChanged() {
+        val routine = RoutineFixtures.routine("r1", "tag-a")
+        env.store.save(routine.copy(checks = listOf(RoutineCheck.SensorRange(3, "Hall", "Temp", null, 20.0))))
+        env.serverThere = false
+        val c = editor("r1")
+        c.view()!!.actions.forEach { assertEquals(listOf(ActionOp.REMOVE), it.ops) }
+        c.view()!!.actions.forEach { c.removeAction(it.key) }
+        assertEquals(EditorNotice.Removed, c.notice)
+        c.undo()
+        assertEquals(routine.actions.size, c.view()!!.actions.size)
+        c.view()!!.actions.forEach { c.removeAction(it.key) }
+        c.view()!!.checks.forEach { c.removeCheck(it.key) }
+        assertTrue(c.chooseServer())
+    }
+
+    private fun thermostat(idx: Int) =
+        DeviceFixtures.sensor(type = "Thermostat", subType = "SetPoint", data = "20", idx = idx) { put("SetPoint", "20") }
+
+    /** The command dialog that follows is left without a choice. */
+    private fun assertNotSaved(c: RoutineEditorController) {
+        c.openShown()
+        c.save()
+        assertEquals(EditorStep.NONE, c.step)
+        assertTrue(c.pointAtError)
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test fun aThermostatWhoseValueWasNeverChosenIsNotSaved() {
+        val c = addOf(thermostat(5))
+        c.addSource(TriggerKind.NFC, "tag-a")
+        assertNotSaved(c)
+        assertNotSaved(editor())
+    }
+
+    @Test fun aTargetReplacedByAThermostatDoesNotKeepOn() {
+        val c = filled()
+        env.answer = { DeviceRead.Found(thermostat(it), null) }
+        assertTrue(c.beginPick(c.draft!!.actions.single().key))
+        c.picked(6, "Heating", false)
+        assertEquals(RoutineCommand.SETPOINT, c.draft!!.actions.single().action.command)
+        assertNotSaved(c)
+    }
+
     @Test fun anUnknownRoutineIsClosed() {
         assertEquals(EditorClosed.GONE, editor("nothing").closed)
     }

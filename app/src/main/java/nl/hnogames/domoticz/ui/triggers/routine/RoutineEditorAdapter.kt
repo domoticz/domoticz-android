@@ -18,6 +18,8 @@ import nl.hnogames.domoticz.R
 data class EditorMenu(val label: String, val accessible: Boolean = false, val run: () -> Unit)
 
 data class EditorRow(
+    /** The draft row the callbacks act on, null when they act on none. Keys are renumbered by a reload. */
+    val key: Int?,
     val title: String,
     val sub: String? = null,
     val note: String? = null,
@@ -47,7 +49,7 @@ data class EditorCard(
     val drawn: List<Any?>
         get() = listOf(
             id, title, hint, error, buttons.map { it.label },
-            rows.map { r -> listOf(r.title, r.sub, r.note, r.error, r.onClick != null, r.menu.map { it.label }, r.draggable) },
+            rows.map { r -> listOf(r.key, r.title, r.sub, r.note, r.error, r.onClick != null, r.menu.map { it.label }, r.draggable) },
         )
 }
 
