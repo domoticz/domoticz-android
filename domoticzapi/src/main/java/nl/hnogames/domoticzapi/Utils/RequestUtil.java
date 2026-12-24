@@ -14,8 +14,7 @@ import com.android.volley.RequestQueue;
 import com.android.volley.Response;
 import com.android.volley.RetryPolicy;
 import com.android.volley.VolleyError;
-import com.android.volley.toolbox.JsonObjectRequest;
-import com.android.volley.toolbox.StringRequest;
+import com.android.volley.VolleyLog;
 
 import org.json.JSONObject;
 
@@ -28,6 +27,11 @@ import nl.hnogames.domoticzapi.Interfaces.VolleyErrorListener;
 
 public class RequestUtil {
     private static final String TAG = RequestUtil.class.getSimpleName();
+
+    static {
+        // Volley's verbose logging writes cache keys, which are URLs. Set before the first request is made.
+        VolleyLog.DEBUG = false;
+    }
 
     public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
                                           final String url,
@@ -66,9 +70,9 @@ public class RequestUtil {
                                           final boolean setCommand,
                                           final boolean noCache) {
 
-        JsonObjectRequest jsonObjReq =
-                new JsonObjectRequest(Request.Method.GET,
-                        url, null, response -> {
+        SafeJsonRequest jsonObjReq =
+                new SafeJsonRequest(Request.Method.GET,
+                        url, response -> {
                     if (useBasicAuth)
                         Domoticz.BasicAuthDetected = useBasicAuth;
                     if (listener != null)
@@ -138,9 +142,9 @@ public class RequestUtil {
                                                 final RequestQueue queue,
                                                 final boolean noCache) {
 
-        JsonObjectRequest jsonObjReq =
-                new JsonObjectRequest(Request.Method.GET,
-                        url, null, response -> {
+        SafeJsonRequest jsonObjReq =
+                new SafeJsonRequest(Request.Method.GET,
+                        url, response -> {
                     if (useBasicAuth)
                         Domoticz.BasicAuthDetected = useBasicAuth;
                     if (listener != null)
@@ -214,14 +218,15 @@ public class RequestUtil {
                                            final RequestQueue queue,
                                            final boolean noCache) {
 
-        StringRequest jsonObjReq =
-                new StringRequest(Request.Method.POST, url,
+        SafeStringRequest jsonObjReq =
+                new SafeStringRequest(Request.Method.POST, url,
                         jsonObject -> {
                             if (useBasicAuth)
                                 Domoticz.BasicAuthDetected = useBasicAuth;
                             Exception error = RequestRules.deliverReply(jsonObject, listener);
-                            if (error != null && error.getMessage() != null)
-                                Log.e(TAG, error.getMessage());
+                            // the message is text from the server: not logged
+                            if (error != null)
+                                Log.e(TAG, "The server answered with an error");
                         }, volleyError -> {
                     if (useBasicAuth) {
                         errorHandling(volleyError);
@@ -298,8 +303,7 @@ public class RequestUtil {
      * @param volleyError Volley error holding the error
      */
     private static void errorHandling(VolleyError volleyError) {
-        Log.e(TAG, "RequestUtil volley error");
-        if (volleyError.getMessage() != null) Log.e(TAG, volleyError.getMessage());
+        Log.e(TAG, "RequestUtil volley error: " + RequestRules.describeForLog(volleyError));
     }
 
 

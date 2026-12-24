@@ -47,9 +47,10 @@ public class NotificationUtil {
     private static final int LATEST_ONLY_ID = 12345;
     private static int NOTIFICATION_ID = LATEST_ONLY_ID;
 
-    public static void sendSimpleNotification(NotificationInfo notification, final Context context) {
+    /** @return whether an alarm sound follows the notification */
+    public static boolean sendSimpleNotification(NotificationInfo notification, final Context context) {
         if (notification == null || UsefulBits.isEmpty(notification.getTitle()) || UsefulBits.isEmpty(notification.getText()) || context == null)
-            return;
+            return false;
 
         SharedPrefUtil prefUtil = new SharedPrefUtil(context);
         String loggedNotification = notification.getTitle();
@@ -83,10 +84,16 @@ public class NotificationUtil {
                     // No device idx - show standard notification immediately
                     showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, NOTIFICATION_ID);
                 }
+                return soundsAlarm(prefUtil, loggedNotification, alarmNot);
             }
         } catch (Exception ex) {
             Log.i("NOTIFY", "Notification not shown: " + ex.getClass().getSimpleName());
         }
+        return false;
+    }
+
+    private static boolean soundsAlarm(SharedPrefUtil prefUtil, String loggedNotification, List<String> alarmNot) {
+        return prefUtil.isNotificationsEnabled() && alarmNot != null && alarmNot.contains(loggedNotification);
     }
 
     /**
@@ -511,7 +518,7 @@ public class NotificationUtil {
 
     private static void HandleAlarmSounds(Context context, String loggedNotification, List<String> alarmNot) {
         SharedPrefUtil prefUtil = new SharedPrefUtil(context);
-        if (prefUtil.isNotificationsEnabled() && alarmNot != null && alarmNot.contains(loggedNotification)) {
+        if (soundsAlarm(prefUtil, loggedNotification, alarmNot)) {
             Uri alert = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
             if (alert == null) {
                 alert = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
@@ -525,10 +532,14 @@ public class NotificationUtil {
                 ringtoneServiceStartIntent.putExtra(RingtonePlayingService.EXTRA_SECONDS, prefUtil.getAlarmTimer());
                 try {
                     context.startService(ringtoneServiceStartIntent);
+                    RingtonePlayingService.alarmSettled();
                 } catch (IllegalStateException e) {
                     // API 26+: background service start not allowed (also BackgroundServiceStartNotAllowedException on 31+)
                     Log.w("NotificationUtil", "Ringtone service not allowed to start, playing directly");
                     RingtonePlayingService.playDirect(context, alert, prefUtil.getAlarmTimer());
+                    // without a timer there is nothing to wait for
+                    if (prefUtil.getAlarmTimer() <= 0)
+                        RingtonePlayingService.alarmSettled();
                 }
             }
         }

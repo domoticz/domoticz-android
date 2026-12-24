@@ -41,7 +41,8 @@ public class WearMessageListenerService extends WearableListenerService implemen
     private int currentSwitch = 1;
 
     public static void sendMessage(final String path, final String text) {
-        Log.d(TAG, "Send: " + text);
+        // not the text: it holds the devices
+        Log.d(TAG, "Send: " + path);
         if (mApiClient != null) {
             new Thread(() -> {
                 NodeApi.GetConnectedNodesResult nodes = Wearable.NodeApi.getConnectedNodes(mApiClient).await();
@@ -196,7 +197,7 @@ public class WearMessageListenerService extends WearableListenerService implemen
                 sendData[i] = supportedSwitches.get(i).getJsonObject();
             }
             String parsedData = new Gson().toJson(sendData);
-            Log.v(TAG, "Sending data: " + parsedData);
+            Log.v(TAG, "Sending data of " + supportedSwitches.size() + " switches");
             sendMessage(SEND_DATA, parsedData);
         } else {
             Log.v(TAG, "Sending error to wearable: no switches on dashboard");

@@ -14,6 +14,20 @@ class AlarmTimerTest {
         timer.start(seconds, sounding, { plays++ }, { stops++ })
 
     @Test
+    fun aHeldAlarmIsStoppedWhenItsTimerDidNotComeInTime() {
+        val hold = AlarmHold()
+        var stopped = 0
+        hold.await(hold.expect(), 10) { stopped++ }
+        assertEquals(1, stopped)
+
+        // already stopped, before anyone waits for it
+        val alarm = hold.expect()
+        hold.settled()
+        hold.await(alarm, 60_000) { stopped++ }
+        assertEquals(1, stopped)
+    }
+
+    @Test
     fun stopsAfterItsDurationWithoutWaiting() {
         alarm(60)
         assertEquals(1, plays)

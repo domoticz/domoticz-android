@@ -11,6 +11,8 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 
+import java.util.concurrent.CountDownLatch;
+
 import kotlin.Unit;
 
 public class RingtonePlayingService extends Service {
@@ -28,6 +30,10 @@ public class RingtonePlayingService extends Service {
                 return Unit.INSTANCE;
             });
 
+    private static final AlarmHold hold = new AlarmHold();
+    // within the time Firebase gives a message callback
+    private static final long HOLD_MILLIS = 9000;
+
     private Ringtone ringtone;
     // used when the service cannot be started (app in background, API 26+)
     private static Ringtone directRingtone;
@@ -41,7 +47,26 @@ public class RingtonePlayingService extends Service {
         }, () -> stop(app));
     }
 
+    /** To call before a notification that may sound an alarm. */
+    public static CountDownLatch expectAlarm() {
+        return hold.expect();
+    }
+
+    /** The alarm does not need the caller of [expectAlarm] to wait. */
+    public static void alarmSettled() {
+        hold.settled();
+    }
+
+    /**
+     * For a background thread: waits until a directly played alarm has stopped, and stops it after [HOLD_MILLIS],
+     * also when it was set to sound longer.
+     */
+    public static void awaitAlarm(CountDownLatch alarm) {
+        hold.await(alarm, HOLD_MILLIS, RingtonePlayingService::stopDirect);
+    }
+
     public static synchronized void stopDirect() {
+        hold.settled();
         timer.cancel();
         if (directRingtone != null) {
             directRingtone.stop();

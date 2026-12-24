@@ -25,6 +25,13 @@ public class ColorRangesUrlTest {
     }
 
     @Test
+    public void setUsedEncodesNameAndDescription() {
+        assertEquals("3&name=A%26B+%231&description=x%26y&setpoint=20.5&used=true",
+                Domoticz.deviceUsedQuery(3, "A&B #1", "x&y", "&setpoint=20.5"));
+        assertEquals("3&name=&description=&used=true", Domoticz.deviceUsedQuery(3, null, null, null));
+    }
+
+    @Test
     public void nullsBecomeEmpty() {
         assertEquals("7&name=&description=&color=&used=true", Domoticz.colorRangesQuery(7, null, null, null));
     }

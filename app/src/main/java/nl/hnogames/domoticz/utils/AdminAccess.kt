@@ -34,3 +34,25 @@ object AdminAccess {
         !"OK".equals(JSONObject(reply!!).optString("status"), ignoreCase = true)
     }.getOrDefault(true)
 }
+
+/**
+ * Starts [load] once: after the rights answer, or after [TIMEOUT_MILLIS] without one. Asking for the rights can log in
+ * again, which drops the session that requests running next to it use.
+ */
+class AfterRights(post: (Runnable, Long) -> Unit, private val load: Runnable) {
+    private var started = false
+
+    init {
+        post(Runnable { start() }, TIMEOUT_MILLIS)
+    }
+
+    fun start() {
+        if (started) return
+        started = true
+        load.run()
+    }
+
+    companion object {
+        const val TIMEOUT_MILLIS = 30_000L
+    }
+}

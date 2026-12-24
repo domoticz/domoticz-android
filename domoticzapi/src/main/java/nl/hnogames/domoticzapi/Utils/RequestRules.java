@@ -1,6 +1,7 @@
 package nl.hnogames.domoticzapi.Utils;
 
 import com.android.volley.AuthFailureError;
+import com.android.volley.VolleyError;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -20,6 +21,17 @@ public final class RequestRules {
      */
     public static boolean mayResend(boolean setCommand, Throwable error) {
         return !setCommand || isAuthFailure(error);
+    }
+
+    /**
+     * A failed request for the log: the kinds of error and the response code. Not the messages, a parse error quotes the
+     * reply.
+     */
+    static String describeForLog(VolleyError error) {
+        StringBuilder text = new StringBuilder(error.getClass().getSimpleName());
+        if (error.getCause() != null) text.append(" (").append(error.getCause().getClass().getSimpleName()).append(')');
+        if (error.networkResponse != null) text.append(' ').append(error.networkResponse.statusCode);
+        return text.toString();
     }
 
     /**

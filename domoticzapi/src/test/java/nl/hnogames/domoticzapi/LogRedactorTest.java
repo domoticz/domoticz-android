@@ -39,6 +39,22 @@ public class LogRedactorTest {
     }
 
     @Test
+    public void onlyTheCommandIsLoggedForOthers() {
+        assertEquals("https://***@h:8080/json.htm?type=command&param=updateuservariable&idx=3&***",
+                LogRedactor.forLog("https://u:p@h:8080/json.htm?type=command&param=updateuservariable&idx=3&vname=a&vvalue=s3cret#x"));
+        assertEquals("http://h/json.htm?type=command&***",
+                LogRedactor.forLog("http://h/json.htm?type=command&senderid=token&passcode=1"));
+        assertEquals("http://h/json.htm?type=devices", LogRedactor.forLog("http://h/json.htm?type=devices"));
+        assertEquals("http://h/json.htm", LogRedactor.forLog("http://h/json.htm"));
+        assertNull(LogRedactor.forLog(null));
+    }
+
+    @Test
+    public void tokenAndVariableValueAreRedacted() {
+        assertEquals("http://h/j?senderid=***&vvalue=***", LogRedactor.redactUrl("http://h/j?senderid=abc&vvalue=s3cret"));
+    }
+
+    @Test
     public void nullIsKept() {
         assertNull(LogRedactor.redactUrl(null));
     }

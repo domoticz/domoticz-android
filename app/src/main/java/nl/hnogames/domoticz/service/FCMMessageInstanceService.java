@@ -10,6 +10,7 @@ import com.google.firebase.messaging.RemoteMessage;
 import java.net.URLDecoder;
 import java.util.Date;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.containers.NotificationInfo;
@@ -86,7 +87,9 @@ public class FCMMessageInstanceService extends FirebaseMessagingService {
         Log.d(TAG, "Final device ID: " + deviceIdInt);
 
             // Send notification
-            NotificationUtil.sendSimpleNotification(new NotificationInfo(deviceIdInt, subject, body, prio, new Date()), this);
+            CountDownLatch alarm = RingtonePlayingService.expectAlarm();
+            if (NotificationUtil.sendSimpleNotification(new NotificationInfo(deviceIdInt, subject, body, prio, new Date()), this))
+                RingtonePlayingService.awaitAlarm(alarm);
         }
     }
 

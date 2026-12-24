@@ -10,6 +10,23 @@ import org.junit.Test
 
 class AdminAccessTest {
     @Test
+    fun theLoadStartsOnceAfterTheAnswerOrAfterTheTimeout() {
+        var loads = 0
+        val timeouts = mutableListOf<Runnable>()
+        val answered = AfterRights({ task, _ -> timeouts.add(task) }) { loads++ }
+        assertEquals(0, loads)
+        answered.start()
+        timeouts.single().run()
+        assertEquals(1, loads)
+
+        timeouts.clear()
+        val silent = AfterRights({ task, _ -> timeouts.add(task) }) { loads++ }
+        timeouts.single().run()
+        silent.start()
+        assertEquals(2, loads)
+    }
+
+    @Test
     fun withoutLoginEverythingIsAllowed() {
         assertFalse(AdminAccess.usesLogin("", ""))
         assertFalse(AdminAccess.usesLogin("someone", null))

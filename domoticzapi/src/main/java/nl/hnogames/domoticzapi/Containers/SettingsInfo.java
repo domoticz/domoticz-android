@@ -1,8 +1,6 @@
 
 package nl.hnogames.domoticzapi.Containers;
 
-import com.google.gson.Gson;
-
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -21,9 +19,8 @@ public class SettingsInfo {
 
     @Override
     public String toString() {
-        return this.getClass().getSimpleName() + "{" +
-                new Gson().toJson(this) +
-                '}';
+        // not the reply or the security password: this text ends up in logcat
+        return "SettingsInfo{secOnDelay=" + secOnDelay + '}';
     }
 
     public String getSecPassword() {

@@ -666,6 +666,14 @@ public class Domoticz {
     }
 
     /** The query that follows the setused path for saving the colour ranges of a device; the device always stays in use (used=true). */
+    /** Query of setDeviceUsed. [extraParams] is already a piece of query. */
+    static String deviceUsedQuery(int idx, String name, String description, String extraParams) {
+        return idx + "&name=" + encodeQueryValue(name == null ? "" : name)
+                + "&description=" + encodeQueryValue(description == null ? "" : description)
+                + (extraParams == null ? "" : extraParams)
+                + "&used=true";
+    }
+
     static String colorRangesQuery(int idx, String name, String description, String color) {
         return idx + "&name=" + encodeQueryValue(name == null ? "" : name)
                 + "&description=" + encodeQueryValue(description == null ? "" : description)
@@ -852,13 +860,7 @@ public class Domoticz {
                               setCommandReceiver receiver) {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SET_DEVICE_USED);
-        url += id;
-        url += "&name=" + name;
-        url += "&description=" + description;
-        if (extraParams != null) {
-            url += extraParams;
-        }
-        url += "&used=true";
+        url += deviceUsedQuery(id, name, description, extraParams);
 
         Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
         CommandRequest(parser, url);
@@ -1031,7 +1033,7 @@ public class Domoticz {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.LOG) + logLevel;
         Log.i("Logs", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser,
-                url, true);
+                url, true, true);
     }
 
     public void getUserVariables(UserVariablesReceiver receiver) {
@@ -1039,7 +1041,7 @@ public class Domoticz {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.USERVARIABLES);
         Log.i("USERVARIABLES", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser,
-                url, true);
+                url, true, true);
     }
 
     public void getUsers(UsersReceiver receiver) {
@@ -1061,7 +1063,7 @@ public class Domoticz {
         EventsParser parser = new EventsParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.EVENTS);
         Log.i("EVENTS", "url: " + LogRedactor.redactUrl(url));
-        GetResultRequest(parser, url, true);
+        GetResultRequest(parser, url, true, true);
     }
 
     public void getGraphData(int idx, String range, String type, GraphDataReceiver receiver) {

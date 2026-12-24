@@ -3,6 +3,8 @@ package nl.hnogames.domoticz.fragments;
 
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Bundle;
 import android.view.View;
 
@@ -21,11 +23,13 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.interfaces.UserVariablesClickListener;
 import nl.hnogames.domoticz.utils.AdminAccess;
+import nl.hnogames.domoticz.utils.AfterRights;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.UserVariableInfo;
 import nl.hnogames.domoticzapi.Interfaces.UserVariablesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
+import kotlin.Unit;
 
 public class UserVariables extends DomoticzRecyclerFragment implements DomoticzFragmentListener, UserVariablesClickListener {
     private ArrayList<UserVariableInfo> mUserVariableInfos;
@@ -92,12 +96,20 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
 
     private void processUserVariables() {
         startSwipeRefreshing();
-        checkRights();
-        GetVars();
+        // after the rights: asking for them can log in again, which drops the session of requests next to it
+        AfterRights load = new AfterRights((task, millis) -> {
+            new Handler(Looper.getMainLooper()).postDelayed(task, millis);
+            return Unit.INSTANCE;
+        }, () -> {
+            if (isAdded() && getView() != null)
+                GetVars();
+        });
+        checkRights(load);
     }
 
-    private void checkRights() {
+    private void checkRights(AfterRights load) {
         AdminRightsCheck.run(mContext, state -> {
+            load.start();
             if (!isAdded() || getView() == null)
                 return;
             access = state;

@@ -2,6 +2,8 @@
 package nl.hnogames.domoticz.fragments;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Bundle;
 import android.view.View;
 
@@ -17,12 +19,14 @@ import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.utils.AdminAccess;
+import nl.hnogames.domoticz.utils.AfterRights;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.EventInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.EventReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
+import kotlin.Unit;
 
 public class Events extends DomoticzRecyclerFragment implements DomoticzFragmentListener {
 
@@ -90,8 +94,15 @@ public class Events extends DomoticzRecyclerFragment implements DomoticzFragment
     private void processEvents() {
         try {
             startSwipeRefreshing();
-            checkRights();
-            GetEvents();
+            // after the rights: asking for them can log in again, which drops the session of requests next to it
+            AfterRights load = new AfterRights((task, millis) -> {
+                new Handler(Looper.getMainLooper()).postDelayed(task, millis);
+                return Unit.INSTANCE;
+            }, () -> {
+                if (isAdded() && getView() != null)
+                    GetEvents();
+            });
+            checkRights(load);
         } catch (Exception ex) {
         }
     }
@@ -118,8 +129,9 @@ public class Events extends DomoticzRecyclerFragment implements DomoticzFragment
         }
     }
 
-    private void checkRights() {
+    private void checkRights(AfterRights load) {
         AdminRightsCheck.run(mContext, state -> {
+            load.start();
             if (!isAdded() || getView() == null)
                 return;
             access = state;

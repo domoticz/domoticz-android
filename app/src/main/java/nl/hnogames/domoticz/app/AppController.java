@@ -73,6 +73,7 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.widgets.WidgetDeadline;
+import nl.hnogames.domoticzapi.Utils.LogSafeHttpStack;
 
 public class AppController extends MultiDexApplication implements BootstrapNotifier, BeaconConsumer {
     public static final String TAG = AppController.class.getSimpleName();
@@ -293,7 +294,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             } catch (KeyManagementException | NoSuchAlgorithmException e) {
                 e.printStackTrace();
             }
-            mRequestQueue = Volley.newRequestQueue(context);
+            mRequestQueue = Volley.newRequestQueue(context, new LogSafeHttpStack());
         }
         return mRequestQueue;
     }

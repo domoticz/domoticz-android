@@ -85,20 +85,15 @@ public class EventsAdapter extends RecyclerView.Adapter<EventsAdapter.DataObject
             if (holder.buttonON != null) {
                 holder.buttonON.setId(mEventInfo.getId());
                 holder.buttonON.setEnabled(canEdit);
-                holder.buttonON.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        for (EventInfo e : data) {
-                            if (e.getId() == v.getId()) {
-                                // Stay on the server's state until it has answered
-                                ((SwitchMaterial) v).setChecked(e.getStatusBoolean());
-                                listener.onEventClick(e.getId(), !e.getStatusBoolean());
-                            }
-                        }
-                    }
-                });
-
+                holder.buttonON.setOnCheckedChangeListener(null);
                 holder.buttonON.setChecked(mEventInfo.getStatusBoolean());
+                // a tap and a drag of the thumb both end up here
+                holder.buttonON.setOnCheckedChangeListener((v, checked) -> {
+                    if (checked == mEventInfo.getStatusBoolean()) return;
+                    // Stay on the server's state until it has answered
+                    v.setChecked(mEventInfo.getStatusBoolean());
+                    listener.onEventClick(mEventInfo.getId(), checked);
+                });
             }
 
             if (holder.name != null)
