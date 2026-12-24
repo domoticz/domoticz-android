@@ -9,6 +9,17 @@ class RoutineEditorRowsTest {
         EditorCard(1, "c", error = error, rows = rows.map { EditorRow("r", error = it) })
 
     @Test
+    fun aMoveOfOneCardIsToldAsAMove() {
+        val old = listOf(1L, 2L, 3L, 4L)
+        assertEquals(1 to 2, singleMove(old, listOf(1L, 3L, 2L, 4L)))
+        assertEquals(0 to 3, singleMove(old, listOf(2L, 3L, 4L, 1L)))
+        assertEquals(3 to 1, singleMove(old, listOf(1L, 4L, 2L, 3L)))
+        for (other in listOf(old, listOf(1L, 2L, 3L), listOf(2L, 1L, 4L, 3L), listOf(1L, 2L, 3L, 5L))) {
+            assertNull(singleMove(old, other))
+        }
+    }
+
+    @Test
     fun theFirstWrongRowIsFound() {
         assertNull(listOf(card(null, null), card()).firstWrong())
         assertEquals(1 to 1, listOf(card(null, null), card(null, null, "x"), card("y")).firstWrong())

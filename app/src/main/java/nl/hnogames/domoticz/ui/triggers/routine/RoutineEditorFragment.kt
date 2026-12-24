@@ -18,6 +18,7 @@ import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -60,6 +61,10 @@ class RoutineEditorFragment : Fragment() {
             it.itemAnimator = null
             it.adapter = adapter
         }
+        val drag = ItemTouchHelper(RoutineDragCallback(adapter) { key, by -> editor.move(key, by) })
+        drag.attachToRecyclerView(list)
+        adapter.onHandle = { drag.startDrag(it) }
+        adapter.dragging = false
         editor.start(requireArguments().getString(ARG_ID))
         listen()
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
@@ -92,6 +97,7 @@ class RoutineEditorFragment : Fragment() {
         dialog = null
         dialogStep = EditorStep.NONE
         list?.adapter = null
+        adapter.onHandle = {}
         list = null
         super.onDestroyView()
     }
@@ -309,7 +315,7 @@ class RoutineEditorFragment : Fragment() {
         }
         val view = editor.view() ?: return
         requireActivity().setTitle(if (view.isNew) R.string.routine_new else R.string.routine_edit_title)
-        val cards = listOf(head(view), whenCard(view), onlyIfCard(view), doCard(view), testCard())
+        val cards = listOf(head(view), whenCard(view), onlyIfCard(view)) + doCards(view) + testCard()
         adapter.submit(cards)
         if (editor.pointAtError) {
             editor.errorShown()
@@ -431,10 +437,11 @@ class RoutineEditorFragment : Fragment() {
         )
     }
 
-    private fun doCard(view: EditorView): EditorCard {
+    /** The heading, one card per action so that it can be dragged, and the button. */
+    private fun doCards(view: EditorView): List<EditorCard> {
         val c = requireContext()
         val texts = RoutineEditorStrings.texts(c, locale)
-        val rows = view.actions.map { item ->
+        val actions = view.actions.map { item ->
             val menu = ArrayList<EditorMenu>()
             if (!item.readOnly) {
                 menu.add(EditorMenu(getString(R.string.routine_change_command)) { chooseCommand(item.key) })
@@ -443,7 +450,7 @@ class RoutineEditorFragment : Fragment() {
             if (item.canUp) menu.add(EditorMenu(getString(R.string.routine_move_up), true) { editor.move(item.key, -1) })
             if (item.canDown) menu.add(EditorMenu(getString(R.string.routine_move_down), true) { editor.move(item.key, 1) })
             if (!item.readOnly) menu.add(EditorMenu(getString(R.string.routine_remove)) { editor.removeAction(item.key) })
-            EditorRow(
+            val row = EditorRow(
                 texts.action(item.action),
                 note = when (val n = item.note) {
                     null -> null
@@ -457,18 +464,20 @@ class RoutineEditorFragment : Fragment() {
                 error = issues(item.issues),
                 onClick = if (item.readOnly) null else ({ chooseCommand(item.key) }),
                 menu = menu,
+                draggable = item.canUp || item.canDown,
             )
+            // the other cards have small ids
+            EditorCard(ACTION_IDS + item.key, rows = listOf(row), dragKey = item.key)
         }
         val hint = when {
             view.reading -> getString(R.string.routine_reading_device)
-            rows.isEmpty() -> getString(R.string.routine_do_hint)
+            actions.isEmpty() -> getString(R.string.routine_do_hint)
             else -> null
         }
-        return EditorCard(
-            4, getString(R.string.routine_card_do), hint, issues(view.actionIssues), rows,
-            if (view.canAddAction) listOf(EditorButton(getString(R.string.routine_add_action)) { pickDevice(null) })
-            else emptyList(),
-        )
+        val heading = EditorCard(4, getString(R.string.routine_card_do), hint, issues(view.actionIssues))
+        if (!view.canAddAction) return listOf(heading) + actions
+        val add = EditorButton(getString(R.string.routine_add_action)) { pickDevice(null) }
+        return listOf(heading) + actions + EditorCard(6, buttons = listOf(add))
     }
 
     private fun testCard() = EditorCard(
@@ -508,6 +517,7 @@ class RoutineEditorFragment : Fragment() {
     companion object {
         private const val ARG_ID = "id"
         private const val MENU_SAVE = 1
+        private const val ACTION_IDS = 100L
         private const val NAME_KEY = "routine_name"
         private const val NAME_TAG = "routine_name_dialog"
         private const val DEVICE_KEY = "routine_device"

@@ -74,6 +74,19 @@ class RoutineTestTest {
     }
 
     @Test
+    fun aReorderedDraft_neverShowsTheResultsOfTheOldOrder() {
+        val two = routine.copy(actions = listOf(routine.actions[0], routine.actions[0].copy(idx = 6, name = "Fan")))
+        test.open(two)
+        test.run()
+        env.update(RunUpdate.Finished(listOf(sent, sent)))
+        env.done()
+        // closing is not needed for the next open to start afresh
+        test.open(two.copy(actions = two.actions.reversed()))
+        assertEquals(listOf(6, 5), test.view!!.actions.map { it.action.idx })
+        assertTrue(test.view!!.actions.all { it.result == null })
+    }
+
+    @Test
     fun blockingChecks_meanRunAnyway() {
         env.lines = listOf(CheckLine(window, CheckStatus.UNREADABLE))
         test.open(routine)

@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import android.annotation.SuppressLint
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
@@ -22,6 +24,8 @@ data class EditorRow(
     val error: String? = null,
     val onClick: (() -> Unit)? = null,
     val menu: List<EditorMenu> = emptyList(),
+    /** Shows a handle to drag the row's card with. */
+    val draggable: Boolean = false,
 )
 
 data class EditorButton(val label: String, val run: () -> Unit)
@@ -34,6 +38,8 @@ data class EditorCard(
     val error: String? = null,
     val rows: List<EditorRow> = emptyList(),
     val buttons: List<EditorButton> = emptyList(),
+    /** The action this card is, when it is one; such cards follow each other and can change places. */
+    val dragKey: Int? = null,
 ) {
     val hasError: Boolean get() = error != null || rows.any { it.error != null }
 
@@ -41,8 +47,21 @@ data class EditorCard(
     val drawn: List<Any?>
         get() = listOf(
             id, title, hint, error, buttons.map { it.label },
-            rows.map { r -> listOf(r.title, r.sub, r.note, r.error, r.onClick != null, r.menu.map { it.label }) },
+            rows.map { r -> listOf(r.title, r.sub, r.note, r.error, r.onClick != null, r.menu.map { it.label }, r.draggable) },
         )
+}
+
+/** Where one item went when [next] is [old] with just that item elsewhere, else null. */
+fun singleMove(old: List<Long>, next: List<Long>): Pair<Int, Int>? {
+    if (old.size != next.size || old == next) return null
+    val first = old.indices.first { old[it] != next[it] }
+    val last = old.indices.last { old[it] != next[it] }
+    fun moved(from: Int, to: Int) = old.toMutableList().apply { add(to, removeAt(from)) } == next
+    return when {
+        moved(first, last) -> first to last
+        moved(last, first) -> last to first
+        else -> null
+    }
 }
 
 /** The card with the first error, and the row in it; a null row for an error of the card itself. */
@@ -56,6 +75,12 @@ fun List<EditorCard>.firstWrong(): Pair<Int, Int?>? {
 class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>() {
     private var cards: List<EditorCard> = emptyList()
 
+    /** Starts dragging the card of a holder. */
+    var onHandle: (RecyclerView.ViewHolder) -> Unit = {}
+
+    /** While a card is dragged nothing is bound again, which could take the card from under the finger. */
+    var dragging = false
+
     init {
         setHasStableIds(true)
     }
@@ -63,9 +88,23 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
     fun submit(next: List<EditorCard>) {
         val old = cards
         cards = next
-        if (old.map { it.id } != next.map { it.id }) notifyDataSetChanged()
+        val before = old.map { it.id }
+        val after = next.map { it.id }
+        val move = singleMove(before, after)
+        if (move != null) notifyItemMoved(move.first, move.second)
+        else if (before != after) return notifyDataSetChanged()
+        if (dragging) return
         // binding again would move the accessibility focus and repeat the errors
-        else next.indices.filter { old[it].drawn != next[it].drawn }.forEach { notifyItemChanged(it) }
+        val drawn = old.associate { it.id to it.drawn }
+        next.indices.filter { drawn[next[it].id] != next[it].drawn }.forEach { notifyItemChanged(it) }
+    }
+
+    fun dragKey(position: Int): Int? = cards.getOrNull(position)?.dragKey
+
+    /** Draws what [submit] held back during a drag. */
+    fun dropped() {
+        dragging = false
+        cards.indices.filter { cards[it].dragKey != null }.forEach { notifyItemChanged(it) }
     }
 
     override fun getItemCount() = cards.size
@@ -73,11 +112,11 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
     override fun getItemId(position: Int) = cards[position].id
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_routine_editor_card, parent, false))
+        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_routine_editor_card, parent, false)) { onHandle(it) }
 
     override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(cards[position])
 
-    class Holder(view: View) : RecyclerView.ViewHolder(view) {
+    class Holder(view: View, private val handle: (Holder) -> Unit) : RecyclerView.ViewHolder(view) {
         private val title = view.findViewById<TextView>(R.id.card_title)
         private val hint = view.findViewById<TextView>(R.id.card_hint)
         private val error = view.findViewById<TextView>(R.id.card_error)
@@ -109,6 +148,8 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
             view.visibility = if (value == null) View.GONE else View.VISIBLE
         }
 
+        // dragging is by touch only; the move actions of the row do the same for everyone else
+        @SuppressLint("ClickableViewAccessibility")
         private fun row(inflater: LayoutInflater, row: EditorRow): View {
             val view = inflater.inflate(R.layout.item_routine_editor_row, rows, false)
             val body = view.findViewById<View>(R.id.row_text)
@@ -116,6 +157,12 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
             text(view.findViewById(R.id.row_sub), row.sub)
             text(view.findViewById(R.id.row_note), row.note)
             text(view.findViewById(R.id.row_error), row.error)
+            val drag = view.findViewById<View>(R.id.row_drag)
+            drag.visibility = if (row.draggable) View.VISIBLE else View.GONE
+            if (row.draggable) drag.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) handle(this)
+                false
+            }
             val more = view.findViewById<ImageButton>(R.id.row_more)
             more.visibility = if (row.menu.isEmpty()) View.GONE else View.VISIBLE
             more.contentDescription = view.context.getString(R.string.routine_more_desc, row.title)

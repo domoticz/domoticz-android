@@ -9,6 +9,17 @@
     android:orientation="horizontal"
     android:paddingEnd="4dp">
 
+    <ImageView
+        android:id="@+id/row_drag"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:importantForAccessibility="no"
+        android:scaleType="center"
+        android:src="@drawable/drag_handle_24px"
+        android:visibility="gone"
+        app:tint="?attr/colorOnSurfaceVariant"
+        tools:ignore="ContentDescription" />
+
     <LinearLayout
         android:id="@+id/row_text"
         android:layout_width="0dp"
