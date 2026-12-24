@@ -1,7 +1,18 @@
 package nl.hnogames.domoticz.utils
 
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.ImportPlan
+import nl.hnogames.domoticz.triggers.routine.ImportRefusal
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.servers
+import nl.hnogames.domoticz.triggers.routine.RoutineImport
+import nl.hnogames.domoticz.triggers.routine.RoutineJson
+import nl.hnogames.domoticz.triggers.routine.RoutineList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -87,5 +98,79 @@ class SettingsImportTest {
         val whole = export(hashMapOf("enableSecurity" to true))
         assertThrows(IOException::class.java) { read(whole.copyOf(whole.size - 3)) }
         assertThrows(IOException::class.java) { read("not an export".toByteArray()) }
+    }
+
+    // what an import writes once routines own their starters
+
+    private val tags = """[{"id":"04AB","name":"Door","switchIdx":7,"enabled":true}]"""
+    private val oldFile: Map<String, Any?> = mapOf(
+        "nfc_tags" to tags, "routine_claims" to "{\"version\":1,\"claims\":[]}", "lastWifiConnection" to "x",
+        "triggers_server_scoped_migrated" to true, "routine_wifi_last" to "x", "routine_repairs" to "[]",
+        "routine_register_places" to true, "remote_servers" to servers(), "darkTheme" to true,
+    )
+
+    private fun plan(file: Map<String, Any?>, device: Map<String, Any?> = emptyMap(), ownStarters: Boolean = true) =
+        RoutineImport.plan(file, device, ownStarters) { { it.orEmpty() } }
+
+    private fun written(file: Map<String, Any?>, device: Map<String, Any?> = emptyMap()) =
+        (plan(file, device) as ImportPlan.Write).values
+
+    private fun routines(values: Map<String, Any?>) =
+        (RoutineJson.read(values["routines"] as String) as RoutineList.Ok).entries
+
+    @Test
+    fun listKeysNeverWritten() {
+        val values = written(oldFile)
+        assertEquals(1, routines(values).size)
+        for (key in TriggerKind.values().map { it.prefKey } + listOf(
+            "routine_claims", "lastWifiConnection", "triggers_server_scoped_migrated", "routine_wifi_last",
+            "routine_register_places",
+        )) assertFalse(key, key in values)
+        // the items of the conversion are this device's own, not the file's
+        assertTrue(values["routine_repairs"] != "[]")
+        assertEquals(true, values["darkTheme"])
+        // with the switch off a file is written as it is
+        val today = (plan(oldFile, ownStarters = false) as ImportPlan.Write).values
+        assertEquals(tags, today["nfc_tags"])
+        assertEquals("x", today["lastWifiConnection"])
+        assertEquals(true, today["triggers_server_scoped_migrated"])
+    }
+
+    @Test
+    fun refusedWhileMigrationWaits() {
+        for (kind in TriggerKind.values()) {
+            val refused = plan(oldFile, mapOf(kind.prefKey to "[]"))
+            assertEquals(ImportPlan.Refused(ImportRefusal.NOT_CONVERTED), refused)
+        }
+        assertTrue(plan(oldFile, mapOf("nfc_tags" to "[]"), ownStarters = false) is ImportPlan.Write)
+    }
+
+    @Test
+    fun aFileOfANewerVersionIsRefusedWhole() {
+        val newer = oldFile + ("routines" to "{\"version\":99,\"routines\":[]}")
+        assertEquals(ImportPlan.Refused(ImportRefusal.NEWER), plan(newer))
+        assertEquals(ImportPlan.Refused(ImportRefusal.UNREADABLE), plan(oldFile, mapOf("routines" to "broken{")))
+    }
+
+    @Test
+    fun oldFileTwiceAddsNothing() {
+        val first = written(oldFile)
+        val second = written(oldFile, first)
+        assertEquals(first["routines"], second["routines"] ?: first["routines"])
+    }
+
+    @Test
+    fun claimsInFileIgnored() {
+        val routine = RoutineFixtures.routine("r1")
+        val list = RoutineJson.write(listOf(RoutineEntry.Ready(routine)))
+        val claims = "{\"version\":1,\"claims\":[{\"kind\":\"NFC\",\"source\":\"04AB\"}]}"
+        val values = written(mapOf("routines" to list, "routine_claims" to claims))
+        assertEquals(list, values["routines"])
+        assertFalse("routine_claims" in values)
+    }
+
+    @Test
+    fun lastWifiIgnored() {
+        assertFalse("lastWifiConnection" in written(mapOf("lastWifiConnection" to "x")))
     }
 }

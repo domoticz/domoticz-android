@@ -706,23 +706,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                     tell(why)
                 }
             }
-            val wifi = currentWifiCodes?.let { RoutineCodes.read(it) }.orEmpty()
-            val wifiLeft = wifi.mapValues { (_, actions) -> actions.filterValues(stays) }
-            if (wifiLeft != wifi) {
-                values[WifiMemories.CODES_KEY] = RoutineCodes.write(wifiLeft)
-                tell(why)
-            }
-            val memory = if (settingsSame) null else WifiMemories.read(currentWifi, null)?.let { last ->
-                val codesByPlace = wifiLeft[WifiMemories.SLOT].orEmpty()
-                WifiMemories.without(last.copy(codes = codesByPlace)) {
-                    before != null && after != null && before.same(it.serverId, it.serverName, after)
-                }
-            }
-            if (memory != null) {
-                values.putAll(WifiMemories.write(memory).first)
-                // no codes left: the stored ones are by the old places
-                if (memory.codes.isEmpty()) values[WifiMemories.CODES_KEY] = RoutineCodes.write(emptyMap())
-            }
+            if (moveWifi(values, currentWifiCodes, currentWifi, settingsSame, before, after)) tell(why)
             if (newer) {
                 values[backupKey(NEWER_CODES)] = currentCodes!!
                 if (CODES_KEY !in values) values[CODES_KEY] = RoutineCodes.write(emptyMap())
@@ -750,6 +734,33 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             // the other reasons ask to turn routines on again, which were never off here
             if (notSwitched) loss.lost(LostCodes.ROUTINES_NOT_CHANGED) else told.forEach { loss.lost(it) }
             return values
+        }
+
+        /**
+         * The Wi-Fi memory, which no file brings, after an import: a code and a leaving action whose server moves are
+         * added to [values] as removed. True when a code was.
+         */
+        internal fun moveWifi(
+            values: MutableMap<String, String>, currentWifiCodes: String?, currentWifi: String?, settingsSame: Boolean,
+            before: RoutineServerAddresses?, after: RoutineServerAddresses?,
+        ): Boolean {
+            val wifi = currentWifiCodes?.let { RoutineCodes.read(it) }.orEmpty()
+            val wifiLeft = wifi.mapValues { (_, actions) ->
+                actions.filterValues { before != null && after != null && before.sameFor(it, after) }
+            }
+            if (wifiLeft != wifi) values[WifiMemories.CODES_KEY] = RoutineCodes.write(wifiLeft)
+            val memory = if (settingsSame) null else WifiMemories.read(currentWifi, null)?.let { last ->
+                val codesByPlace = wifiLeft[WifiMemories.SLOT].orEmpty()
+                WifiMemories.without(last.copy(codes = codesByPlace)) {
+                    before != null && after != null && before.same(it.serverId, it.serverName, after)
+                }
+            }
+            if (memory != null) {
+                values.putAll(WifiMemories.write(memory).first)
+                // no codes left: the stored ones are by the old places
+                if (memory.codes.isEmpty()) values[WifiMemories.CODES_KEY] = RoutineCodes.write(emptyMap())
+            }
+            return wifiLeft != wifi
         }
 
         /**

@@ -19,6 +19,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 
+import kotlin.jvm.functions.Function1;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,6 +51,7 @@ import nl.hnogames.domoticz.containers.SpeechInfo;
 import nl.hnogames.domoticz.containers.WifiInfo;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.navigation.NavSelectionMigration;
+import nl.hnogames.domoticz.speech.SpeechMatcher;
 import nl.hnogames.domoticz.triggers.TriggerJson;
 import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.triggers.ServerScoped;
@@ -57,7 +59,10 @@ import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
 import nl.hnogames.domoticz.triggers.TriggerStamp;
 import nl.hnogames.domoticz.triggers.TriggerStore;
+import nl.hnogames.domoticz.triggers.routine.ImportOutcome;
+import nl.hnogames.domoticz.triggers.routine.ImportRefusal;
 import nl.hnogames.domoticz.triggers.routine.LostCodes;
+import nl.hnogames.domoticz.triggers.routine.RoutineImport;
 import nl.hnogames.domoticz.triggers.routine.RoutineRepairs;
 import nl.hnogames.domoticz.triggers.routine.RoutineStore;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
@@ -70,6 +75,8 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
 public class SharedPrefUtil {
 
     private final EnumSet<LostCodes> lostCodes = EnumSet.noneOf(LostCodes.class);
+    private int importWaiting;
+    private ImportRefusal importRefusal;
     private static final String PREF_ADS_COUNTER = "adsCounter";
 
     private static final int NR_OF_HISTORY = 100;
@@ -1239,13 +1246,7 @@ public class SharedPrefUtil {
             for (Map.Entry<String, ?> entry : oAllPrefs.entrySet()) {
                 if (entry.getValue() != null) {
                     //Log.d("map values", entry.getKey() + ": " + entry.getValue().toString());
-                    if (entry.getKey().startsWith("WIDGET") || entry.getKey().startsWith("SMALLWIDGET") || entry.getKey().startsWith("SMALLTEMPWIDGET") || entry.getKey().startsWith("WIDGETSECURITY"))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (SettingsExport.isMessageHistory(entry.getKey()))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (TriggerStore.isBackupKey(entry.getKey()))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (RoutineRepairs.isPrivateKey(entry.getKey()))
+                    if (!RoutineImport.exports(entry.getKey(), RoutineStarters.OWN_STARTERS))
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else {
                         Log.i("PREFS", "Exported: " + entry.getKey());
@@ -1303,6 +1304,30 @@ public class SharedPrefUtil {
         }
     }
 
+    /** How many imported routines the last import left for a review. */
+    public int getImportWaiting() {
+        return importWaiting;
+    }
+
+    /** Why the last import wrote nothing; null when there is no more to say than that it failed. */
+    public String getImportRefusal() {
+        if (importRefusal == null)
+            return null;
+        switch (importRefusal) {
+            case NOT_CONVERTED:
+                return mContext.getString(R.string.routine_import_refused_waiting);
+            case NEWER:
+                return mContext.getString(R.string.routine_import_refused_newer);
+            default:
+                return mContext.getString(R.string.routine_import_refused_unreadable);
+        }
+    }
+
+    private Function1<String, String> voiceNormalizer() {
+        SpeechMatcher matcher = new SpeechMatcher("", "", UsefulBits.getDisplayLocale(mContext, getDisplayLanguage()));
+        return matcher::normalize;
+    }
+
     /**
      * What the user has to be told after an import that removed codes of routines or switched some off; null when
      * there is nothing.
@@ -1335,6 +1360,12 @@ public class SharedPrefUtil {
                 notice.append("\n\n");
             notice.append(mContext.getString(text));
         }
+        if (importWaiting > 0) {
+            if (notice.length() > 0)
+                notice.append("\n\n");
+            notice.append(mContext.getResources().getQuantityString(
+                    R.plurals.routine_import_waiting, importWaiting, importWaiting));
+        }
         return notice.length() == 0 ? null : notice.toString();
     }
 
@@ -1342,59 +1373,21 @@ public class SharedPrefUtil {
     public boolean loadSharedPreferencesFromFile(Uri src) {
         boolean res = false;
         lostCodes.clear();
+        importWaiting = 0;
+        importRefusal = null;
+        ImportOutcome outcome = new ImportOutcome();
         //noinspection TryWithIdenticalCatches
         try (InputStream inputStream = mContext.getContentResolver().openInputStream(src)) {
             // the whole file is read and checked before the first key is written
             Map<String, ?> entries = SettingsImport.read(inputStream);
-            // an editor of its own, so a failed import leaves nothing pending
-            SharedPreferences.Editor editor = prefs.edit();
-            for (Map.Entry<String, ?> entry : entries.entrySet()) {
-                Object v = entry.getValue();
-                String key = entry.getKey();
-                if (v != null && !UsefulBits.isEmpty(key)) {
-                    if (entry.getKey().startsWith("WIDGET") || entry.getKey().startsWith("SMALLWIDGET") || entry.getKey().startsWith("SMALLTEMPWIDGET") || entry.getKey().startsWith("WIDGETSECURITY"))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (SettingsExport.isMessageHistory(entry.getKey()))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (TriggerStore.isBackupKey(entry.getKey()))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (RoutineRepairs.isPrivateKey(entry.getKey()))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (RoutineStore.isWrongTypeTriggerList(key, v))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else if (!RoutineStore.isRoutineKey(key)) {
-                        try {
-                            if (v instanceof Boolean)
-                                editor.putBoolean(key, ((Boolean) v).booleanValue());
-                            else if (v instanceof Float)
-                                editor.putFloat(key, ((Float) v).floatValue());
-                            else if (v instanceof Integer)
-                                editor.putInt(key, ((Integer) v).intValue());
-                            else if (v instanceof Long)
-                                editor.putLong(key, ((Long) v).longValue());
-                            else if (v instanceof String)
-                                editor.putString(key, ((String) v));
-                            else if (v instanceof Set)
-                                editor.putStringSet(key, ((Set<String>) v));
-                            else
-                                Log.v(TAG, "Could not load pref: " + key + " | " + v.getClass());
-                        } catch (Exception ex) {
-                        }
-                    }
-                }
+            res = RoutineSideEffects.of(mContext).around(() -> RoutineImport.apply(
+                    entries, prefs, RoutineStarters.OWN_STARTERS, this::voiceNormalizer, outcome));
+            if (res) {
+                lostCodes.addAll(outcome.getLost());
+                importWaiting = outcome.getWaiting();
+            } else {
+                importRefusal = outcome.getRefusal();
             }
-            // routines, their claims and their codes only go in together
-            EnumSet<LostCodes> lost = EnumSet.noneOf(LostCodes.class);
-            for (Map.Entry<String, String> entry : RoutineStore.importValues(entries,
-                    prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null),
-                    prefs.getString(RoutineStore.CODES_KEY, null), prefs.getString("remote_servers", null),
-                    prefs.getString("active_server", null), RoutineStarters.OWN_STARTERS,
-                    prefs.getString("routine_wifi_last_codes", null),
-                    prefs.getString("routine_wifi_last", null), lost::add).entrySet())
-                editor.putString(entry.getKey(), entry.getValue());
-            res = RoutineSideEffects.of(mContext).around(editor::commit);
-            if (res)
-                lostCodes.addAll(lost);
         } catch (FileNotFoundException e) {
             e.printStackTrace();
         } catch (IOException e) {

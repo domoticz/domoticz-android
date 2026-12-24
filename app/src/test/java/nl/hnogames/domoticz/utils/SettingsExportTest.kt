@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.utils
 
+import nl.hnogames.domoticz.triggers.routine.RoutineImport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -86,5 +87,20 @@ class SettingsExportTest {
         assertEquals(0, removed)
         SettingsExport.removeIfEmpty({ 0L }, { removed++ })
         assertEquals(1, removed)
+    }
+
+    @Test
+    fun noRepairsNoWifiMemory() {
+        for (ownStarters in listOf(false, true)) {
+            for (key in listOf(
+                "routine_repairs", "routine_wifi_last", "routine_wifi_last_codes", "routine_register_places",
+                "nfc_tags_unparsed_backup", "WIDGET1", "receivedNotifications",
+            )) assertFalse(key, RoutineImport.exports(key, ownStarters))
+            for (key in listOf("routines", "routine_codes", "nfc_tags", "triggers_server_scoped_migrated")) {
+                assertTrue(key, RoutineImport.exports(key, ownStarters))
+            }
+        }
+        assertTrue(RoutineImport.exports("lastWifiConnection", false))
+        assertFalse(RoutineImport.exports("lastWifiConnection", true))
     }
 }

@@ -480,4 +480,27 @@ class RoutineImportSafetyTest {
             assertEquals(RoutineMigration.NOTE_IMPORTED, added(device).note)
         }
     }
+
+    private fun planned(file: Routine, device: String?) = RoutineImport.plan(
+        mapOf("routines" to list(file), "remote_servers" to servers()),
+        mapOfNotNull(device?.let { "routines" to it }, "remote_servers" to servers()), true,
+    ) { { it.orEmpty() } } as ImportPlan.Write
+
+    private fun mapOfNotNull(vararg pairs: Pair<String, String>?) = pairs.filterNotNull().toMap()
+
+    @Test
+    fun importedLockStaysOff() {
+        val plan = planned(allowed, null)
+        val after = ready(mapOf("routines" to plan.values["routines"] as String))
+        assertFalse(after.enabled)
+        assertTrue(after.actions.single().unconfirmed)
+        assertEquals(1, plan.waiting)
+    }
+
+    @Test
+    fun identicalEnabledOneStaysOn() {
+        val plan = planned(allowed, list(allowed))
+        assertEquals(list(allowed), plan.values["routines"])
+        assertEquals(0, plan.waiting)
+    }
 }
