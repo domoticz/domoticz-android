@@ -21,7 +21,7 @@ import nl.hnogames.domoticz.ui.BeaconInput
 import org.altbeacon.beacon.Identifier
 
 /**
- * The pure parts of adding a beacon trigger: reading a beacon from an advertisement, the list of beacons seen by a scan, the check
+ * The pure parts of adding a beacon starter: reading a beacon from an advertisement, the list of beacons seen by a scan, the check
  * of a typed beacon (with [BeaconInput]), the "already added" check, the suggested name and the entry to store.
  *
  * Everything a scan returns comes from other devices and is untrusted: an advertisement is only read when it has the exact shape

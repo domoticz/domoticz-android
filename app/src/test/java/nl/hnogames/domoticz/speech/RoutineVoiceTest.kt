@@ -42,7 +42,7 @@ class RoutineVoiceTest {
     private fun spoken(id: String, enabled: Boolean, phrase: String, alias: String, starterOn: Boolean = true) =
         RoutineFixtures.routine(id).copy(
             enabled = enabled,
-            triggers = listOf(
+            starters = listOf(
                 RoutineStarter(
                     StarterKind.SPEECH, phrase, StarterEvent.FIRE, enabled = starterOn, name = id,
                     data = JsonObject().apply {
@@ -114,7 +114,7 @@ class RoutineVoiceTest {
     @Test fun severalRunOnlyWhileTheStoredRoutinesStillSayTheSame() {
         val store = RoutineStore(FakeRoutinePrefs())
         val routine = RoutineFixtures.routine("r1").copy(
-            triggers = listOf(RoutineStarter(StarterKind.SPEECH, "movie time", StarterEvent.FIRE)),
+            starters = listOf(RoutineStarter(StarterKind.SPEECH, "movie time", StarterEvent.FIRE)),
         )
         store.save(routine)
         val lone = RoutinePhrases.lone(store, Locale.ROOT).single()

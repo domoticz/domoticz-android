@@ -430,7 +430,7 @@ class RoutineImportSafetyTest {
     fun anExactRoutineThatTheFileChanges_losesItsConfirmationAndCode() {
         val checked = exact.copy(checks = listOf(RoutineCheck.Night()))
         for (changed in listOf(
-            checked.copy(triggers = checked.triggers + RoutineStarter(StarterKind.NFC, "attacker", StarterEvent.FIRE)),
+            checked.copy(starters = checked.starters + RoutineStarter(StarterKind.NFC, "attacker", StarterEvent.FIRE)),
             checked.copy(checks = emptyList()),
             checked.copy(checks = listOf(RoutineCheck.Night(60, 0))),
         )) {
@@ -476,7 +476,7 @@ class RoutineImportSafetyTest {
     @Test
     fun anOldImport_comparesAnUnreadableDeviceEntryByItsNameAndData() {
         val incoming = plain.copy(
-            triggers = listOf(
+            starters = listOf(
                 RoutineStarter(
                     StarterKind.BEACON, "new|1|2", StarterEvent.ENTER,
                     data = JsonParser.parseString("""{"region":"Hall"}""").asJsonObject,

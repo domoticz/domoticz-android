@@ -90,11 +90,11 @@ class VoiceSaveAs(
         }
     }
 
-    /** [raw] is what the user confirmed; [claimed] are the phrases routines use. */
-    fun check(raw: String, offer: VoiceSaveOffer, claimed: Set<String>): VoiceSaveCheck {
+    /** [raw] is what the user confirmed; [used] are the phrases routines use. */
+    fun check(raw: String, offer: VoiceSaveOffer, used: Set<String>): VoiceSaveCheck {
         val phrase = StarterAddVoice.phrase(raw, normalize) ?: return VoiceSaveCheck.Unusable(raw)
         if (StarterAddVoice.tooLong(raw) || !usable(phrase, offer.key)) return VoiceSaveCheck.Unusable(phrase)
-        taken(phrase, claimed)?.let { return VoiceSaveCheck.Exists(it) }
+        taken(phrase, used)?.let { return VoiceSaveCheck.Exists(it) }
         return VoiceSaveCheck.Ok(
             SpeechInfo().apply {
                 id = phrase
@@ -112,8 +112,8 @@ class VoiceSaveAs(
     }
 
     /** What of [phrase], alone or with its on or off word, is a routine's already; null when free. */
-    fun taken(phrase: String, claimed: Set<String>): String? {
-        val routine = claimed.map(normalize).toSet()
+    fun taken(phrase: String, used: Set<String>): String? {
+        val routine = used.map(normalize).toSet()
         return listOf(phrase, "$phrase ${normalize(onWord)}", "$phrase ${normalize(offWord)}")
             .firstOrNull { it in routine }
     }

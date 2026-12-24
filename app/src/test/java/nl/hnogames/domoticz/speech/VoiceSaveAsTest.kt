@@ -32,8 +32,8 @@ class VoiceSaveAsTest {
     private fun offer(heard: String, action: VoiceAction = VoiceAction.On, key: VoiceKey = lamp) =
         saver.offer(heard, step(action, key), "srv", "Home")
 
-    private fun check(raw: String, claimed: Set<String> = emptySet()) =
-        saver.check(raw, offer("lamp on")!!, claimed)
+    private fun check(raw: String, used: Set<String> = emptySet()) =
+        saver.check(raw, offer("lamp on")!!, used)
 
     @Test fun theSavedPhraseDoesTheSameAgain() {
         for ((heard, action) in listOf(

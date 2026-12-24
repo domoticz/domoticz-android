@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 
 /**
- * Checks the Wi-Fi about every {@link #INTERVAL_SECONDS} s while the Wi-Fi triggers are on. Each run hands the check to
+ * Checks the Wi-Fi about every {@link #INTERVAL_SECONDS} s while the Wi-Fi starters are on. Each run hands the check to
  * {@link WifiReceiver} and queues the next run with an initial delay; it never sleeps, so no worker thread is held.
  * Everything runs under one unique work name, so a restart replaces the chain and never adds one.
  */

@@ -157,7 +157,7 @@ internal object WifiMemories {
         return values to emptySet()
     }
 
-    private fun starts(routine: Routine, ssid: String, event: StarterEvent? = null) = routine.triggers.filter {
+    private fun starts(routine: Routine, ssid: String, event: StarterEvent? = null) = routine.starters.filter {
         it.kind == StarterKind.WIFI && it.source == ssid && (event == null || it.event == event)
     }
 
@@ -169,7 +169,7 @@ internal object WifiMemories {
 
     /**
      * What is remembered on joining [ssid]: only actions that are switched off on leaving today, which are the ones taken
-     * over from a trigger, of a routine that is on, has no checks and starts on leaving this network.
+     * over from an old trigger, of a routine that is on, has no checks and starts on leaving this network.
      */
     fun remember(routines: List<Routine>, codes: RoutineCodeMap, ssid: String): Remembered {
         var name: String? = null

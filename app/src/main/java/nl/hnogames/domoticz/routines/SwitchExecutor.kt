@@ -23,7 +23,7 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.util.ArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** One stored trigger entry, reduced to what running it needs. */
+/** One switch target, reduced to what running it needs. */
 data class SwitchTarget(
     val idx: Int,
     val password: String?,
@@ -37,7 +37,7 @@ data class SwitchTarget(
     override fun toString() = "SwitchTarget(idx=$idx, scene=$isSceneOrGroup)"
 }
 
-/** What came of running a trigger. Reported once. */
+/** What came of a switch run. Reported once. */
 enum class RunOutcome {
     /** The server answered OK. */
     SENT,
@@ -61,14 +61,14 @@ enum class RunOutcome {
     REFUSED,
 }
 
-/** Pure server decision for a trigger: the widget rules ([WidgetServers.resolve]), without a session side. */
+/** Pure server decision for a switch run: the widget rules ([WidgetServers.resolve]), without a session side. */
 sealed class TargetServer {
     data class Found(val server: ServerInfo, val followsActive: Boolean) : TargetServer()
     object Missing : TargetServer()
 }
 
 /**
- * Runs a trigger on the server it belongs to, through the pinned per-server [WidgetDomoticz] instance (its session
+ * Runs a switch command on the server it belongs to, through the pinned per-server [WidgetDomoticz] instance (its session
  * cookie is scoped by [WidgetServers.sessionScope]), so it never switches the app's active server or its session.
  * Callback based, so a receiver can goAsync() and finish in the callback. Nothing sensitive is logged.
  */
@@ -175,7 +175,7 @@ object SwitchExecutor {
             try {
                 start(app, main, kind, target, timeoutMs, planner, onNoDevice, onBlockedMember, ::done, once, timeout)
             } catch (e: Exception) {
-                Log.e(TAG, "$kind trigger for idx ${target.idx} failed to start", e)
+                Log.e(TAG, "$kind starter for idx ${target.idx} failed to start", e)
                 done(RunOutcome.FAILED)
             }
         }
@@ -192,7 +192,7 @@ object SwitchExecutor {
         val resolved = resolveServer(util.serverList, target.serverId, target.serverName, util.activeServer)
         val server = (resolved as? TargetServer.Found)?.server
         if (server == null) {
-            Log.w(TAG, "Skipping $kind trigger for idx ${target.idx}: server \"${target.serverName.orEmpty()}\" is not configured")
+            Log.w(TAG, "Skipping $kind starter for idx ${target.idx}: server \"${target.serverName.orEmpty()}\" is not configured")
             done(RunOutcome.SERVER_MISSING, null)
             return
         }
@@ -202,7 +202,7 @@ object SwitchExecutor {
             try {
                 planner(d)
             } catch (e: Exception) {
-                Log.w(TAG, "$kind trigger for idx ${target.idx}: planning failed: ${e.javaClass.simpleName}")
+                Log.w(TAG, "$kind starter for idx ${target.idx}: planning failed: ${e.javaClass.simpleName}")
                 throw e
             }
         }, send = { step ->
@@ -213,7 +213,7 @@ object SwitchExecutor {
                 readDevices = { ids, result -> readDevices(domoticz, ids, result) },
                 send = { sendStep(domoticz, kind, target, step, once::get, done) },
                 blocked = { block ->
-                    Log.w(TAG, "$kind trigger for idx ${target.idx}: scene not switched: $block")
+                    Log.w(TAG, "$kind starter for idx ${target.idx}: scene not switched: $block")
                     onBlockedMember(block)
                     done(RunOutcome.REFUSED, null)
                 },
@@ -225,7 +225,7 @@ object SwitchExecutor {
             override fun onReceiveDevice(device: DevicesInfo?) = run.onDevice(device)
 
             override fun onError(error: Exception?) {
-                Log.w(TAG, "$kind trigger for idx ${target.idx}: device lookup failed: ${error?.javaClass?.simpleName}")
+                Log.w(TAG, "$kind starter for idx ${target.idx}: device lookup failed: ${error?.javaClass?.simpleName}")
                 // a reply without a result: the server has no device with this idx
                 if (!once.get() && error != null && Domoticz.isMissingResult(error)) onNoDevice()
                 done(RunOutcome.FAILED, null)
@@ -298,7 +298,7 @@ object SwitchExecutor {
             override fun onReceiveResult(result: String?) = reply(Reply(false, result))
 
             override fun onError(error: Exception?) {
-                Log.w(TAG, "$kind trigger for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
+                Log.w(TAG, "$kind starter for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
                 reply(Reply(true, null))
             }
         }
@@ -313,7 +313,7 @@ object SwitchExecutor {
             },
             jsonFailed = { ColorJsonSupport.markFailed(target.serverId.orEmpty(), target.idx) },
             done = { outcome, reason ->
-                Log.d(TAG, "$kind trigger for idx ${target.idx}: $outcome")
+                Log.d(TAG, "$kind starter for idx ${target.idx}: $outcome")
                 done(outcome, reason)
             },
         )
@@ -328,13 +328,13 @@ object SwitchExecutor {
         val receiver = object : setCommandReceiver {
             override fun onReceiveResult(result: String?) {
                 val outcome = outcomeOf(result)
-                Log.d(TAG, "$kind trigger for idx ${target.idx}: $outcome")
+                Log.d(TAG, "$kind starter for idx ${target.idx}: $outcome")
                 val reason = if (outcome == RunOutcome.SENT) null else SwitchResponse.reason(result).takeIf { it.isNotEmpty() }
                 done(outcome, reason)
             }
 
             override fun onError(error: Exception?) {
-                Log.w(TAG, "$kind trigger for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
+                Log.w(TAG, "$kind starter for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
                 done(RunOutcome.FAILED, null)
             }
         }

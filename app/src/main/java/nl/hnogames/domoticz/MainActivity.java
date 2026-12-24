@@ -241,8 +241,8 @@ public class MainActivity extends AppCompatAssistActivity {
         // a listen request survives a rotation or recreate until it was handled
         listenPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LISTEN_PENDING, false);
         listenRequestedAt = savedInstanceState != null ? savedInstanceState.getLong(STATE_LISTEN_AT, 0L) : 0L;
-        triggersPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_TRIGGERS_PENDING, false);
-        triggersFromNotice = savedInstanceState != null && savedInstanceState.getBoolean(STATE_TRIGGERS_FROM_NOTICE, false);
+        routinesPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_ROUTINES_PENDING, false);
+        routinesFromNotice = savedInstanceState != null && savedInstanceState.getBoolean(STATE_ROUTINES_FROM_NOTICE, false);
         // Order matters: initScreen() above sets authPending before handleShortcutAction() runs, and the
         // app lock gate in maybeStartListen() depends on it.
         if (savedInstanceState == null)
@@ -513,20 +513,20 @@ public class MainActivity extends AppCompatAssistActivity {
         }
     }
 
-    /** Set by the notification about triggers that are not moved yet: open the trigger screen once unlocked. */
-    public static final String EXTRA_OPEN_TRIGGERS = "EXTRA_OPEN_TRIGGERS";
-    private static final String STATE_TRIGGERS_PENDING = "triggersPending";
-    private boolean triggersPending;
-    private static final String STATE_TRIGGERS_FROM_NOTICE = "triggersFromNotice";
-    private boolean triggersFromNotice;
+    /** Set by the notification about triggers that are not moved yet: open the Routines screen once unlocked. */
+    public static final String EXTRA_OPEN_ROUTINES = "EXTRA_OPEN_TRIGGERS";
+    private static final String STATE_ROUTINES_PENDING = "triggersPending";
+    private boolean routinesPending;
+    private static final String STATE_ROUTINES_FROM_NOTICE = "triggersFromNotice";
+    private boolean routinesFromNotice;
 
     /** Never while the app lock is pending. */
-    private void maybeOpenTriggers() {
-        if (!RoutinesOpenGate.open(triggersPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
+    private void maybeOpenRoutines() {
+        if (!RoutinesOpenGate.open(routinesPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
             return;
-        triggersPending = false;
+        routinesPending = false;
         startActivity(RoutinesActivity.intent(this)
-                .putExtra(RoutinesActivity.EXTRA_FROM_NOTICE, triggersFromNotice));
+                .putExtra(RoutinesActivity.EXTRA_FROM_NOTICE, routinesFromNotice));
     }
 
     /** Set by the widget upsell: show the premium Snackbar. */
@@ -560,13 +560,13 @@ public class MainActivity extends AppCompatAssistActivity {
             maybeStartListen();
             return;
         }
-        if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_TRIGGERS, false)) {
+        if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_ROUTINES, false)) {
             // one-shot: not again on recreate, nor when started again from the recents
-            intent.removeExtra(EXTRA_OPEN_TRIGGERS);
+            intent.removeExtra(EXTRA_OPEN_ROUTINES);
             if (RoutinesOpenGate.fromIntent(true, intent.getFlags())) {
-                triggersPending = true;
-                triggersFromNotice = intent.getBooleanExtra(RoutinesActivity.EXTRA_FROM_NOTICE, false);
-                maybeOpenTriggers();
+                routinesPending = true;
+                routinesFromNotice = intent.getBooleanExtra(RoutinesActivity.EXTRA_FROM_NOTICE, false);
+                maybeOpenRoutines();
                 return;
             }
         }
@@ -740,7 +740,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 mainState.setAuthPending(false);
                 runOnUiThread(() -> {
                     maybeStartListen();
-                    maybeOpenTriggers();
+                    maybeOpenRoutines();
                 });
             }
 
@@ -774,7 +774,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     if (password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
                         mainState.setAuthPending(false);
                         maybeStartListen();
-                        maybeOpenTriggers();
+                        maybeOpenRoutines();
                         return;
                     }
                     else {
@@ -875,8 +875,8 @@ public class MainActivity extends AppCompatAssistActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean(STATE_LISTEN_PENDING, listenPending);
-        outState.putBoolean(STATE_TRIGGERS_PENDING, triggersPending);
-        outState.putBoolean(STATE_TRIGGERS_FROM_NOTICE, triggersFromNotice);
+        outState.putBoolean(STATE_ROUTINES_PENDING, routinesPending);
+        outState.putBoolean(STATE_ROUTINES_FROM_NOTICE, routinesFromNotice);
         outState.putLong(STATE_LISTEN_AT, listenRequestedAt);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
         outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);
@@ -1411,7 +1411,7 @@ public class MainActivity extends AppCompatAssistActivity {
         };
     }
 
-    /** An unknown QR code was scanned: say so and offer to add it as a trigger (premium). [hex] is shown only through StarterDisplayText. */
+    /** An unknown QR code was scanned: say so and offer to add it as a starter (premium). [hex] is shown only through StarterDisplayText. */
     private void showUnknownQrCode(String hex) {
         if (frameLayout == null) {
             Toast.makeText(MainActivity.this, getString(R.string.qrcode_new_found), Toast.LENGTH_SHORT).show();
@@ -1801,7 +1801,7 @@ public class MainActivity extends AppCompatAssistActivity {
         final Context appContext = getApplicationContext();
         VoiceWork.INSTANCE.getExecutor().execute(() -> SpeechShortcut.sync(appContext, false));
         maybeStartListen();
-        maybeOpenTriggers();
+        maybeOpenRoutines();
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.

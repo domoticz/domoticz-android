@@ -14,7 +14,7 @@ import org.junit.Test
 
 class RoutineJsonTest {
     private val full = routine().copy(
-        triggers = listOf(
+        starters = listOf(
             RoutineStarter(StarterKind.NFC, "tag", StarterEvent.FIRE),
             RoutineStarter(StarterKind.BEACON, "uuid|1|2", StarterEvent.ENTER),
             RoutineStarter(StarterKind.WIFI, "home", StarterEvent.DISCONNECT),
@@ -131,7 +131,7 @@ class RoutineJsonTest {
         serverName = null,
         activeServer = true,
         note = "Replaced by Evening",
-        triggers = listOf(
+        starters = listOf(
             RoutineStarter(StarterKind.GEOFENCE, "7", StarterEvent.ENTER, name = "Door", data = place()),
             RoutineStarter(StarterKind.GEOFENCE, "7", StarterEvent.EXIT, name = "Door", data = place()),
             RoutineStarter(StarterKind.NFC, "tag", StarterEvent.FIRE, enabled = false),
@@ -151,15 +151,15 @@ class RoutineJsonTest {
     @Test
     fun anySingleNewField_needsSchema2() {
         val plain = routine()
-        val trigger = plain.triggers.single()
+        val starter = plain.starters.single()
         for (changed in listOf(
             plain.copy(note = "n"),
             plain.copy(serverId = null, serverName = null, activeServer = true),
             plain.copy(actions = emptyList()),
             plain.copy(actions = plain.actions.map { it.copy(exact = true) }),
-            plain.copy(triggers = listOf(trigger.copy(name = "n"))),
-            plain.copy(triggers = listOf(trigger.copy(enabled = false))),
-            plain.copy(triggers = listOf(trigger.copy(data = place()))),
+            plain.copy(starters = listOf(starter.copy(name = "n"))),
+            plain.copy(starters = listOf(starter.copy(enabled = false))),
+            plain.copy(starters = listOf(starter.copy(data = place()))),
         )) {
             val written = RoutineJson.write(listOf(RoutineEntry.Ready(changed)))
             assertEquals(2, versionOf(written))
@@ -178,7 +178,7 @@ class RoutineJsonTest {
         o.first("actions").addProperty("new4", 4)
         val read = RoutineJson.parseSchema2(o)!!
         assertEquals(o, RoutineJson.toJson(read))
-        assertEquals(3, read.triggers.size)
+        assertEquals(3, read.starters.size)
     }
 
     @Test
@@ -219,7 +219,7 @@ class RoutineJsonTest {
         val blocked = RoutineJson.readEntry(o) as RoutineEntry.Blocked
         assertEquals(RoutineProblem.NEEDS_NEWER_VERSION, blocked.problem)
         assertFalse(blocked.sourcesComplete)
-        assertEquals(v2.triggers.map { RoutineSource(it.kind.name, it.source) }.distinct(), blocked.sources.distinct())
+        assertEquals(v2.starters.map { RoutineSource(it.kind.name, it.source) }.distinct(), blocked.sources.distinct())
     }
 
     @Test
@@ -310,7 +310,7 @@ class RoutineJsonTest {
 
     @Test
     fun toString_leavesDeviceDataOut() {
-        val text = full.toString() + full.triggers + full.checks + full.actions + entries(file(json(full))) +
+        val text = full.toString() + full.starters + full.checks + full.actions + entries(file(json(full))) +
             RoutineJson.read(file(json(full)))
         for (secret in listOf("Evening", "Hall", "uuid", "home", "s1")) assertFalse(secret, text.contains(secret))
     }

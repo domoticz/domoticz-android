@@ -10,7 +10,7 @@ object GeofenceTransitionRule {
     enum class State { INSIDE, OUTSIDE }
     enum class Transition(val state: State) { ENTER(State.INSIDE), EXIT(State.OUTSIDE) }
 
-    /** [fire]: run the trigger. [state]: what to remember afterwards. */
+    /** [fire]: run the starter. [state]: what to remember afterwards. */
     data class Decision(val fire: Boolean, val state: State)
 
     /** [remembered] is null when the state of the place is unknown. */
@@ -49,7 +49,7 @@ interface GeofenceStateStore {
     }
 }
 
-/** What the transitions service asks for each triggering geofence: true when the trigger must run. Remembers the new state. */
+/** What the transitions service asks for each triggering geofence: true when the starter must run. Remembers the new state. */
 class GeofenceTransitionGate(private val store: GeofenceStateStore) {
     fun shouldFire(id: Int, reported: GeofenceTransitionRule.Transition): Boolean {
         val decision = GeofenceTransitionRule.decide(store.get(id), reported)

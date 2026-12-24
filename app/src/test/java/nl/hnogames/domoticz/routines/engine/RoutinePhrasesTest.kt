@@ -46,8 +46,8 @@ class RoutinePhrasesTest {
     private fun action(command: RoutineCommand = RoutineCommand.FOLLOW_TRIGGER) =
         RoutineAction(1, "Kitchen", false, command, id = "a")
 
-    private fun spoken(id: String, trigger: RoutineStarter, action: RoutineAction = action()) =
-        routine(id).copy(triggers = listOf(trigger), checks = emptyList(), actions = listOf(action))
+    private fun spoken(id: String, starter: RoutineStarter, action: RoutineAction = action()) =
+        routine(id).copy(starters = listOf(starter), checks = emptyList(), actions = listOf(action))
 
     private fun entry(phrase: String, on: Boolean = true) = SpeechInfo().apply {
         id = phrase
@@ -106,9 +106,9 @@ class RoutinePhrasesTest {
         val tag = RoutineStarter(StarterKind.NFC, "t", StarterEvent.FIRE)
         val more = listOf(
             base.copy(enabled = false),
-            base.copy(triggers = listOf(voice("movie", on = false))),
-            base.copy(triggers = listOf(voice("movie"), tag)),
-            base.copy(triggers = listOf(voice("movie"), voice("film"))),
+            base.copy(starters = listOf(voice("movie", on = false))),
+            base.copy(starters = listOf(voice("movie"), tag)),
+            base.copy(starters = listOf(voice("movie"), voice("film"))),
             base.copy(checks = listOf(RoutineCheck.Weekdays(setOf(1)))),
             base.copy(actions = listOf(action(), action().copy(idx = 2, id = "b"))),
             base.copy(actions = listOf(action(RoutineCommand.TOGGLE))),
@@ -142,7 +142,7 @@ class RoutinePhrasesTest {
     fun savingAPhraseMakesOneRoutineThatAnswersToIt() {
         assertTrue(save("movie time", "r1") is RoutineSave.Saved)
         val routine = (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single().routine
-        assertEquals(StarterKind.SPEECH, routine.triggers.single().kind)
+        assertEquals(StarterKind.SPEECH, routine.starters.single().kind)
         assertEquals(RoutineCommand.FOLLOW_TRIGGER, routine.actions.single().command)
         assertTrue(routine.activeServer)
         assertEquals(listOf("r1"), StartDecision.of(store, Observed.Speech("movie time"), StarterEvent.FIRE, normalize).hits.map { it.routineId })
@@ -167,7 +167,7 @@ class RoutinePhrasesTest {
                 emptyList(), emptyList(), emptySet(), emptySet(), emptySet(), emptySet(), emptySet(),
             ),
         )
-        val claimed = routines.flatMap { r -> r.triggers.map { it.source } }.toSet() + RoutinePhrases.all(routines)
+        val claimed = routines.flatMap { r -> r.starters.map { it.source } }.toSet() + RoutinePhrases.all(routines)
         return VoiceSplit(
             grammar, VoiceIndex(catalog, en), "and", matcher, index.phrases().orEmpty(), claimed, { false },
             RoutinePhrases.lone(routines, { _, _ -> false }, en),

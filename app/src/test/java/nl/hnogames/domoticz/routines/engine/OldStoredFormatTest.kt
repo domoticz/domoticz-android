@@ -52,9 +52,9 @@ class OldStoredFormatTest {
         val routines = routines(written)
         assertEquals(expected.size, routines.size)
         for ((kind, wanted) in expected) {
-            val routine = routines.single { r -> r.triggers.any { it.kind == kind } }
+            val routine = routines.single { r -> r.starters.any { it.kind == kind } }
             assertEquals(kind.name, wanted.first, routine.actions.single().idx)
-            assertEquals(kind.name, wanted.second, routine.triggers.first().source)
+            assertEquals(kind.name, wanted.second, routine.starters.first().source)
             val action = routine.actions.single()
             assertEquals(kind.name, "Entry ${wanted.first}", routine.name)
             assertEquals(kind.name, "Device ${wanted.first}", action.name)
@@ -103,7 +103,7 @@ class OldStoredFormatTest {
             """"enabled":true,"isSceneOrGroup":false}]"""
         val routine = routines(migrate(mapOf("bluetooth" to list))[RoutineStore.KEY]).single()
         assertEquals("My car", routine.name)
-        assertEquals("My car", routine.triggers.first().name)
+        assertEquals("My car", routine.starters.first().name)
         assertEquals(true, routine.enabled)
         assertEquals(4, routine.actions.single().idx)
     }

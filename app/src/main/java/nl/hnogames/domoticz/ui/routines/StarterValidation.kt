@@ -1,6 +1,6 @@
 package nl.hnogames.domoticz.ui.routines
 
-/** Pure checks of a new or edited trigger entry. */
+/** Pure checks of a new or edited starter entry. */
 object StarterValidation {
     /**
      * True when [name] is already the name of another beacon in [existingNames]. The name is the id of the beacon region the

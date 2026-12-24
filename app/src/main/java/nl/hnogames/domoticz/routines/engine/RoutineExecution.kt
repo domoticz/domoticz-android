@@ -17,8 +17,8 @@ import java.time.ZoneId
 import java.util.Locale
 
 /**
- * EVENT is a trigger that fired. The test modes are started by the user: they skip whether the routine and its kind of
- * trigger are on, the age of the event and the debounce, write no run log or debounce entry and notify nobody. What may
+ * EVENT is a starter that fired. The test modes are started by the user: they skip whether the routine and its kind of
+ * starter are on, the age of the event and the debounce, write no run log or debounce entry and notify nobody. What may
  * be sent to a device is the same in every mode.
  */
 enum class RunMode { EVENT, TEST, TEST_WITHOUT_CHECKS }
@@ -109,7 +109,7 @@ class RoutineExecution(
     private val locale: Locale,
     private val trace: (String) -> Unit = {},
     private val progress: (RunUpdate) -> Unit = {},
-    /** Asked once after a Wi-Fi run that may have changed a device, as after a Wi-Fi trigger. */
+    /** Asked once after a Wi-Fi run that may have changed a device, as after a Wi-Fi starter. */
     private val reloadWidgets: () -> Unit = {},
 ) {
     private var runner: SequentialRunner<IndexedValue<RoutineAction>>? = null
@@ -132,7 +132,7 @@ class RoutineExecution(
 
     /** A starter switched off after the event was dispatched no longer runs the routine. */
     private fun starterOn(routine: Routine, request: RunRequest) = request.starters.isEmpty() || request.starters.any { from ->
-        routine.triggers.any { it.enabled && it.kind == from.kind && it.source == from.source && it.event == from.event }
+        routine.starters.any { it.enabled && it.kind == from.kind && it.source == from.source && it.event == from.event }
     }
 
     /** [done] gets the routine to run; null when it must not run (recorded and told as needed). */
@@ -147,7 +147,7 @@ class RoutineExecution(
         }
         val routine = find(request.routineId)
         if (routine == null || !routine.enabled) return done(skip("routine is gone or off"))
-        if (!kindEnabled(request.kind)) return done(skip("${request.kind} triggers are off"))
+        if (!kindEnabled(request.kind)) return done(skip("${request.kind} starters are off"))
         if (!starterOn(routine, request)) return done(skip("starter is off or gone"))
         val direction = RunDirection.of(request.event)
         val window = if (direction == RunDirection.SCAN) SCAN_DEBOUNCE_MS else PRESENCE_DEBOUNCE_MS

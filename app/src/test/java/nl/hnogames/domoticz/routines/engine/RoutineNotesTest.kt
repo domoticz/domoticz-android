@@ -9,7 +9,7 @@ import org.junit.Test
 class RoutineNotesTest {
     private fun noted(note: String, source: String, on: Boolean = true, enabled: Boolean = false) =
         RoutineFixtures.routine("r1", source).let { r ->
-            r.copy(note = note, enabled = enabled, triggers = r.triggers.map { it.copy(enabled = on, name = "n") })
+            r.copy(note = note, enabled = enabled, starters = r.starters.map { it.copy(enabled = on, name = "n") })
         }
 
     private val other = RoutineFixtures.routine("r2", "tag-b")
@@ -27,7 +27,7 @@ class RoutineNotesTest {
         val wifi = RoutineStarter(StarterKind.WIFI, "home", StarterEvent.CONNECT, name = "Home")
         for ((note, source) in listOf("no_id" to "legacy:r1", "duplicate" to "tag-b", "replaced_by:r2" to "tag-b")) {
             val before = noted(note, source, on = false)
-            assertNull(RoutineNotes.after(before.copy(triggers = listOf(wifi)), before, listOf(other)))
+            assertNull(RoutineNotes.after(before.copy(starters = listOf(wifi)), before, listOf(other)))
         }
     }
 

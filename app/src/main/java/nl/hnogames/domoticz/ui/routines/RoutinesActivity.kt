@@ -28,7 +28,7 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetEntitlement
 
-/** When a tap on a trigger notification may open the trigger screen: once, and never past the app lock. */
+/** When a tap on a routine notification may open the Routines screen: once, and never past the app lock. */
 object RoutinesOpenGate {
     /** [asked] by the notification's intent; one that is started again from the recents does not count. */
     @JvmStatic

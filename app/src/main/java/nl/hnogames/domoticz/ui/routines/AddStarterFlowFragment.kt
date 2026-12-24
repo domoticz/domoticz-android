@@ -73,7 +73,7 @@ class AddStarterViewModel(private val handle: SavedStateHandle) : ViewModel() {
     }
 }
 
-/** The flow hands back one trigger, however often Finish is tapped while it closes. */
+/** The flow hands back one starter, however often Finish is tapped while it closes. */
 internal class FinishOnce {
     private var taken = false
 
@@ -131,7 +131,7 @@ class AddStarterFlowFragment : DialogFragment() {
         if (savedInstanceState == null) original?.let { model.state = prefilled(it) }
         permissions = PermissionManager.forFragment(this) { feature, granted -> onPermission(feature, granted) }
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_SSID) { text -> onSsidTyped(text) }
-        // the phrase of a voice trigger, typed or spoken (the capture sheet); a result that comes late is ignored (see onVoicePhrase)
+        // the phrase of a voice starter, typed or spoken (the capture sheet); a result that comes late is ignored (see onVoicePhrase)
         TextInputDialogFragment.listen(childFragmentManager, this, KEY_PHRASE) { text -> onVoicePhrase(text) }
         SpeechSheet.listenCapture(childFragmentManager, this) { text -> onVoicePhrase(text) }
         NumberInputDialogFragment.listen(childFragmentManager, this) { tag, value -> if (tag == TAG_RADIUS) onRadiusTyped(value) }
@@ -335,7 +335,7 @@ class AddStarterFlowFragment : DialogFragment() {
 
     /** The names a suggestion has to avoid: those of the routines' starters. */
     private fun namesOf(kind: StarterKind): List<String> =
-        RoutineStore.of(requireContext()).ready().flatMap { it.triggers }.filter { it.kind == kind }.mapNotNull { it.name }
+        RoutineStore.of(requireContext()).ready().flatMap { it.starters }.filter { it.kind == kind }.mapNotNull { it.name }
 
     private fun suggestion(s: AddStarterState, taken: List<String>): String = when (s.kind) {
             StarterKind.NFC -> StarterAddNfc.suggestion(s)
@@ -351,7 +351,7 @@ class AddStarterFlowFragment : DialogFragment() {
     private fun renderName(view: View) {
         var s = model.state
         val old = original
-        // the starter being changed does not count against itself, and keeps its name while its trigger stays
+        // the starter being changed does not count against itself, and keeps its name while its source stays
         val made = if (old != null && s.sameChoice(old)) old.name
         else suggestion(s, s.kind?.let { namesOf(it) }.orEmpty().toMutableList().also { names -> old?.let { names.remove(it.name) } })
         s = AddStarterFlow.suggestName(s, made)

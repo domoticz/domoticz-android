@@ -118,12 +118,12 @@ class RoutineTestTest {
     }
 
     @Test
-    fun theEventIsAskedOnlyWhenTheTriggersDiffer() {
+    fun theEventIsAskedOnlyWhenTheStartersDiffer() {
         test.open(routine)
         assertEquals(1, test.view!!.choices.size)
         test.close()
         val wifi = listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT).map { RoutineStarter(StarterKind.WIFI, "home", it) }
-        test.open(routine.copy(triggers = wifi))
+        test.open(routine.copy(starters = wifi))
         test.choose(1)
         test.run()
         assertEquals(StarterEvent.DISCONNECT, env.started.single().event)
@@ -185,7 +185,7 @@ class RoutineTestTest {
     @Test
     fun theChosenEventSurvivesTheProcessAndIsForgottenOnClose() {
         val two = routine.copy(
-            triggers = listOf(
+            starters = listOf(
                 RoutineStarter(StarterKind.WIFI, "home", StarterEvent.CONNECT),
                 RoutineStarter(StarterKind.WIFI, "home", StarterEvent.DISCONNECT),
             ),
@@ -250,11 +250,11 @@ class RoutineTestTest {
     @Test
     fun aVoicePhraseIsTriedWithOnOffAndNoWord_whenAnActionFollowsIt() {
         val said = listOf(RoutineStarter(StarterKind.SPEECH, "lamp", StarterEvent.FIRE))
-        test.open(routine.copy(triggers = said))
+        test.open(routine.copy(starters = said))
         assertEquals(1, test.view!!.choices.size)
         test.close()
         val follow = routine.actions[0].copy(command = RoutineCommand.FOLLOW_TRIGGER)
-        test.open(routine.copy(triggers = said, actions = listOf(follow)))
+        test.open(routine.copy(starters = said, actions = listOf(follow)))
         assertEquals(
             listOf(SpeechAction.TOGGLE, SpeechAction.ON, SpeechAction.OFF),
             test.view!!.choices.map { it.spoken },

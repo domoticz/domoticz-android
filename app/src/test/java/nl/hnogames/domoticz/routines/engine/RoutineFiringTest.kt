@@ -14,7 +14,7 @@ class RoutineFiringTest {
     private val lamp = RoutineAction(5, "Lamp", false, RoutineCommand.FOLLOW_TRIGGER, exact = true, id = "a1")
 
     private val home = RoutineFixtures.routine("r1").copy(
-        triggers = listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT)
+        starters = listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT)
             .map { RoutineStarter(StarterKind.WIFI, "home", it, name = "Home net") },
         actions = listOf(lamp),
     )

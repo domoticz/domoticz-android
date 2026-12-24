@@ -6,7 +6,7 @@ import nl.hnogames.domoticz.routines.StarterKind
 /** One tile of the source step. A tile of a kind that is not wired yet is shown but cannot be chosen. */
 data class AddSourceTile(val kind: StarterKind, val enabled: Boolean)
 
-/** The pure parts of adding a QR trigger: tiles, the "already added" check, the suggested name and the entry to store. */
+/** The pure parts of adding a QR starter: tiles, the "already added" check, the suggested name and the entry to store. */
 object StarterAddQr {
     /** All kinds in display order; only [wired] ones can be chosen. */
     fun tiles(wired: Set<StarterKind> = HubKinds.WIRED): List<AddSourceTile> =
@@ -25,7 +25,7 @@ object StarterAddQr {
         StarterNameSuggestion.suggest(StarterKind.QR, StarterQr.text(s.captured), null)
 
     /**
-     * The entry for [s]. It is enabled only when [turnOn] is set and a device is linked: a trigger without a device is
+     * The entry for [s]. It is enabled only when [turnOn] is set and a device is linked: an entry without a device is
      * never saved enabled. [password] is the device password from the link chain (null or blank: none).
      */
     fun entry(s: AddStarterState): QRCodeInfo =

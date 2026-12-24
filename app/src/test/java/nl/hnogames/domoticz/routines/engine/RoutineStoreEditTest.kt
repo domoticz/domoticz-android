@@ -126,7 +126,7 @@ class RoutineStoreEditTest {
         val removed = store.deleteForUndo(RoutineEntry.Ready(routine("r1", "tag-a"))).second!!
         store.save(routine("r3", "tag-c"))
         assertEquals(RoutineWrite.OK, store.restore(removed))
-        assertEquals("tag-a", stored("r1").triggers.single().source)
+        assertEquals("tag-a", stored("r1").starters.single().source)
     }
 
     private fun waiting(id: String) = RoutineFixtures.routine(id, "tag-$id").copy(
@@ -178,7 +178,7 @@ class RoutineStoreEditTest {
         RoutineFixtures.routine(id).let { r ->
             r.copy(
                 enabled = enabled,
-                triggers = listOf(
+                starters = listOf(
                     RoutineStarter(
                         StarterKind.SPEECH, "phrase $id", StarterEvent.FIRE,
                         data = JsonObject().apply { addProperty("alias", alias) },
@@ -228,7 +228,7 @@ class RoutineStoreEditTest {
         assertEquals("RoutineYes(guarded=1)", RoutineYes("1", "tag-secret", setOf("a-1")).toString())
     }
 
-    @Test fun confirmAllIsRefusedAsAWholeWhileATriggerListHoldsEntries() {
+    @Test fun confirmAllIsRefusedAsAWholeWhileAStarterListHoldsEntries() {
         val prefs = FakeRoutinePrefs()
         RoutineStore(prefs).save(waiting("1"))
         RoutineStore(prefs).save(waiting("2"))

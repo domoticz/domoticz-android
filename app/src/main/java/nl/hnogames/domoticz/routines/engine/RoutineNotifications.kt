@@ -50,15 +50,15 @@ object RoutineNotifications {
         post(context, id, name, text)
     }
 
-    /** False when it could not be shown. It opens the trigger screen, where this can be resolved. */
+    /** False when it could not be shown. It opens the Routines screen, where this can be resolved. */
     fun unknown(context: Context): Boolean = post(
         context, UNKNOWN_ID, context.getString(R.string.routine_unknown_title),
-        context.getString(R.string.routine_unknown_text), triggerScreen(context),
+        context.getString(R.string.routine_unknown_text), routinesScreen(context),
     )
 
-    /** The trigger screen by way of the app, which runs its startup lock first. */
-    private fun triggerScreen(context: Context) =
-        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_TRIGGERS, true)
+    /** The Routines screen by way of the app, which runs its startup lock first. */
+    private fun routinesScreen(context: Context) =
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_ROUTINES, true)
 
     /**
      * The trigger lists are not converted. False when it could not be shown.
@@ -68,15 +68,15 @@ object RoutineNotifications {
         conversionScreen(context), UPGRADE_ID,
     )
 
-    /** What the trigger screen holds and cannot be reached without premium. False when it could not be shown. */
+    /** What the Routines screen holds and cannot be reached without premium. False when it could not be shown. */
     fun lapsed(context: Context, text: String): Boolean = post(
         context, LAPSED_ID, context.getString(R.string.routine_upgrade_notice_title), text,
         conversionScreen(context), LAPSED_ID,
     )
 
-    /** [triggerScreen], which then tells how the conversion went to who may not see more. */
+    /** [routinesScreen], which then tells how the conversion went to who may not see more. */
     private fun conversionScreen(context: Context) =
-        triggerScreen(context).putExtra(RoutinesActivity.EXTRA_FROM_NOTICE, true)
+        routinesScreen(context).putExtra(RoutinesActivity.EXTRA_FROM_NOTICE, true)
 
     fun foreground(context: Context): ForegroundInfo {
         channel(context, PROGRESS_CHANNEL, R.string.routine_progress_channel, NotificationManagerCompat.IMPORTANCE_LOW)

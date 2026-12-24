@@ -34,21 +34,21 @@ enum class ImportWayOut {
     /** A server has to be added or repaired. */
     SERVERS,
 
-    /** The trigger hub tells what is wrong. */
-    TRIGGERS;
+    /** The routine hub tells what is wrong. */
+    ROUTINES;
 
     /** What the button that leads there says; 0 without one. */
     val label: Int
         get() = when (this) {
             NONE -> 0
             SERVERS -> R.string.routine_import_add_server
-            TRIGGERS -> R.string.routine_import_open_triggers
+            ROUTINES -> R.string.routine_import_open_triggers
         }
 
     fun intent(context: Context): Intent? = when (this) {
         NONE -> null
         SERVERS -> Intent(context, ServerListSettingsActivity::class.java)
-        TRIGGERS -> Intent(context, RoutinesActivity::class.java)
+        ROUTINES -> Intent(context, RoutinesActivity::class.java)
     }
 }
 
@@ -62,14 +62,14 @@ internal data class RefusalHelp(val text: Int, val way: ImportWayOut = ImportWay
                 UpgradeWait.SERVERS_UNREADABLE ->
                     RefusalHelp(R.string.routine_import_refused_servers, ImportWayOut.SERVERS)
                 UpgradeWait.ROUTINES_UNREADABLE ->
-                    RefusalHelp(R.string.routine_import_refused_damaged, ImportWayOut.TRIGGERS)
+                    RefusalHelp(R.string.routine_import_refused_damaged, ImportWayOut.ROUTINES)
                 UpgradeWait.NEWER -> RefusalHelp(R.string.routine_import_refused_newer)
-                null -> RefusalHelp(R.string.routine_import_refused_waiting, ImportWayOut.TRIGGERS)
+                null -> RefusalHelp(R.string.routine_import_refused_waiting, ImportWayOut.ROUTINES)
             }
             ImportRefusal.NEWER -> RefusalHelp(R.string.routine_import_refused_newer)
             ImportRefusal.UNREADABLE -> RefusalHelp(R.string.routine_import_refused_unreadable)
             ImportRefusal.DEVICE_UNREADABLE ->
-                RefusalHelp(R.string.routine_import_refused_damaged, ImportWayOut.TRIGGERS)
+                RefusalHelp(R.string.routine_import_refused_damaged, ImportWayOut.ROUTINES)
         }
     }
 }

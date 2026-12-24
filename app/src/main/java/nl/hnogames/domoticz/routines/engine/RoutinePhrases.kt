@@ -32,7 +32,7 @@ data class LonePhrase(
 
 /** Pure: the voice phrases of routines. */
 object RoutinePhrases {
-    private fun starters(routine: Routine) = routine.triggers.filter { it.kind == StarterKind.SPEECH }
+    private fun starters(routine: Routine) = routine.starters.filter { it.kind == StarterKind.SPEECH }
 
     /** What a starter answers to: the key it is stored under, its phrase and its alias. */
     fun names(t: RoutineStarter): List<String> = listOfNotNull(
@@ -91,7 +91,7 @@ object RoutinePhrases {
             for (name in starters(r).flatMap(::names).map(::fold).toSet()) holders[name] = (holders[name] ?: 0) + 1
         }
         return routines.mapNotNull { r ->
-            val t = r.triggers.singleOrNull() ?: return@mapNotNull null
+            val t = r.starters.singleOrNull() ?: return@mapNotNull null
             val a = r.actions.singleOrNull() ?: return@mapNotNull null
             if (!r.enabled || !t.enabled || t.kind != StarterKind.SPEECH || t.event != StarterEvent.FIRE) return@mapNotNull null
             if (r.checks.isNotEmpty() || a.command !in ON_OFF) return@mapNotNull null

@@ -12,7 +12,7 @@ class WifiRescheduleRuleTest {
     fun stopsWhenWorkIsStopped() = assertFalse(WifiRescheduleRule.shouldReschedule(stopped = true, wifiEnabled = true))
 
     @Test
-    fun stopsWhenWifiTriggersAreOff() {
+    fun stopsWhenWifiStartersAreOff() {
         assertFalse(WifiRescheduleRule.shouldReschedule(stopped = false, wifiEnabled = false))
         assertFalse(WifiRescheduleRule.shouldReschedule(stopped = true, wifiEnabled = false))
     }

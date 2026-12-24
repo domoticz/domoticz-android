@@ -14,7 +14,7 @@ data class DevicePickerPick(val devices: List<DevicePickerResult>, val skipped: 
 /** Pure choice of the devices of [DevicePickerSingleFragment]. */
 object DevicePickerPickable {
     /**
-     * Devices a trigger can switch ([DeviceUtils.isAutomatedToggableDevice]) whose name does not start with [Domoticz.HIDDEN_CHARACTER].
+     * Devices an action can switch ([DeviceUtils.isAutomatedToggableDevice]) whose name does not start with [Domoticz.HIDDEN_CHARACTER].
      * With [voice] set, locks, security devices (see [VoiceTargets]) and protected devices are left out and counted in
      * [DevicePickerPick.skipped].
      */

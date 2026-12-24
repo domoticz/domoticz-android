@@ -49,7 +49,7 @@ class FiringKeyTest {
         )
         val written = (RoutineMigration.migrate(input) as MigrationResult.Done).values[RoutineStore.KEY]
         val stored = (RoutineJson.read(written) as RoutineList.Ok).entries
-            .flatMap { (it as RoutineEntry.Ready).routine.triggers }.associate { it.kind to it.source }
+            .flatMap { (it as RoutineEntry.Ready).routine.starters }.associate { it.kind to it.source }
 
         assertEquals(StarterKind.values().toSet(), fired.keys)
         assertEquals(fired, stored)

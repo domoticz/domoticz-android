@@ -160,7 +160,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     }
 
     /**
-     * The phrase the user confirmed in the dialog. Stores a voice trigger as the add flow does; sends nothing. The phrase
+     * The phrase the user confirmed in the dialog. Stores a voice starter as the add flow does; sends nothing. The phrase
      * is checked against the catalog off the main thread; it is also stored when the sheet was closed meanwhile.
      */
     fun saveAs(raw: String) {
@@ -169,8 +169,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val g = gen
         post(SpeechEvent.SaveStarted)
         fun refuse(text: Int, vararg args: Any) = saveDone(g, offer, ctx.getString(text, *args), saved = false)
-        val claimed = routinePhrases() ?: return refuse(R.string.speech_save_as_no_routines)
-        withSaveRules(ctx, offer.serverId, { it to it.check(raw, offer, claimed) }) { checked ->
+        val used = routinePhrases() ?: return refuse(R.string.speech_save_as_no_routines)
+        withSaveRules(ctx, offer.serverId, { it to it.check(raw, offer, used) }) { checked ->
             val (rules, result) = checked ?: return@withSaveRules refuse(R.string.speech_save_as_unchecked)
             when (result) {
                 is VoiceSaveCheck.Exists -> refuse(R.string.speech_save_as_exists, result.phrase)
@@ -814,7 +814,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val matcher = SpeechMatcher(ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), locale)
         val saved = phrases().orEmpty()
         // null when it cannot be told which phrases routines use
-        val claimed = routinePhrases()
+        val phrases = routinePhrases()
         val lone = lonePhrases()
         val questions = questions(ctx, locale)
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
@@ -827,7 +827,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 val plan = try {
                     val idx = indexOf(catalog, locale)
                     val whole = VoiceInterpreter.interpret(matches.orEmpty(), grammar, idx)
-                    VoiceSplit(grammar, idx, andWords, matcher, saved, claimed, { questions.read(listOf(it)) != null }, lone)
+                    VoiceSplit(grammar, idx, andWords, matcher, saved, phrases, { questions.read(listOf(it)) != null }, lone)
                         .plan(matches.orEmpty(), whole)
                 } catch (e: Exception) {
                     VoicePlan.None(match.heard)

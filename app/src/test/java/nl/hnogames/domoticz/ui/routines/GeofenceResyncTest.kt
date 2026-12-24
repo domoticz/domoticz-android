@@ -120,7 +120,7 @@ class GeofenceResyncTest {
     }
 
     private fun placed(id: String, place: String, radius: Int) = RoutineFixtures.routine(id).copy(
-        triggers = listOf(
+        starters = listOf(
             RoutineStarter(
                 StarterKind.GEOFENCE, place, StarterEvent.ENTER,
                 data = JsonObject().apply {

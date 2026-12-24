@@ -51,6 +51,6 @@ internal sealed class RoutineNotice {
 
         /** Whether a routine that is on has a starter of [kind] that is on. */
         fun starts(routines: List<Routine>, kind: StarterKind): Boolean =
-            routines.any { r -> r.enabled && r.triggers.any { it.enabled && it.kind == kind } }
+            routines.any { r -> r.enabled && r.starters.any { it.enabled && it.kind == kind } }
     }
 }

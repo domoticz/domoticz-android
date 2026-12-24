@@ -35,7 +35,7 @@ interface StarterRunStore {
 }
 
 /**
- * When each trigger entry last ran and what came of it, in its own preferences file ([FILE]), so the settings export
+ * When each starter entry last ran and what came of it, in its own preferences file ([FILE]), so the settings export
  * (which only reads the default preferences) never carries it. Reads and writes never throw.
  */
 class StarterRunLog(private val store: StarterRunStore) {

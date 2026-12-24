@@ -11,13 +11,13 @@ object SpeechPhraseKey {
     /** Every way lower casing differs between languages: the default rules, Turkish (and Azeri) and Lithuanian. */
     private val others by lazy { listOf(Locale.ROOT, Locale("tr"), Locale("lt")).map { SpeechMatcher("", "", it)::normalize } }
 
-    /** [claimed] gives the keys routines use; it is only asked when the languages disagree on [id]. */
-    fun of(id: String?, normalize: (String?) -> String, claimed: () -> Set<String>): String? {
+    /** [routineKeys] gives the keys routines use; it is only asked when the languages disagree on [id]. */
+    fun of(id: String?, normalize: (String?) -> String, routineKeys: () -> Set<String>): String? {
         if (id == null) return null
         val own = normalize(id)
         val variants = others.map { it(id) }.filter { it != own }
         if (variants.isEmpty()) return own
-        val used = claimed()
+        val used = routineKeys()
         return if (own in used) own else variants.firstOrNull { it in used } ?: own
     }
 }

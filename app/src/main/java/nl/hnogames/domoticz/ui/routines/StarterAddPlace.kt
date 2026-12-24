@@ -11,7 +11,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The pure parts of adding a place (geofence) trigger: the check of coordinates, the place picker result, the radius slider,
+ * The pure parts of adding a place (geofence) starter: the check of coordinates, the place picker result, the radius slider,
  * the map bounds of a place, the "already added" check, the suggested name and the entry to store.
  *
  * The address of a picked place comes from outside and is untrusted: it is only used for the suggested name, through [StarterDisplayText].

@@ -29,7 +29,7 @@ enum class CheckStatus { PASSES, BLOCKS, UNREADABLE, NOT_CHECKED, READING }
 /** [reading] is the value a sensor check was judged on, when that sensor was read. */
 data class CheckLine(val check: RoutineCheck, val status: CheckStatus, val reading: SensorReading? = null)
 
-/** A trigger event a test can pretend happened; [spoken] is the word said with a voice phrase. */
+/** A starter event a test can pretend happened; [spoken] is the word said with a voice phrase. */
 data class EventChoice(val kind: StarterKind, val event: StarterEvent, val spoken: SpeechAction = SpeechAction.TOGGLE) {
     val key: String get() = "$kind|$event|$spoken"
 }
@@ -105,13 +105,13 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
     }
 
     /**
-     * One per event. Where an action follows the trigger, a voice phrase does three things: it is said alone, with "on"
+     * One per event. Where an action follows the starter, a voice phrase does three things: it is said alone, with "on"
      * or with "off".
      */
     private fun choices(draft: Routine): List<EventChoice> {
         val follows = draft.actions.any { it.command == RoutineCommand.FOLLOW_TRIGGER }
         fun worded(kind: StarterKind) = follows && kind == StarterKind.SPEECH
-        return draft.triggers.flatMap { t ->
+        return draft.starters.flatMap { t ->
             val words = if (worded(t.kind)) listOf(SpeechAction.TOGGLE, SpeechAction.ON, SpeechAction.OFF)
             else listOf(SpeechAction.TOGGLE)
             words.map { EventChoice(t.kind, t.event, it) }

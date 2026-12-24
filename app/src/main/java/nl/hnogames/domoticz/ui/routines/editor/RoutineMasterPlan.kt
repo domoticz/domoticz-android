@@ -15,7 +15,7 @@ internal data class RoutineMasterPlan(val turnOn: List<StarterKind>, val ask: Li
         /** What is off of the kinds that the routines [ids], now switched on, start by. */
         fun switchedOn(ids: Set<String>, routines: List<Routine>, masterOn: (StarterKind) -> Boolean): RoutineMasterPlan {
             val (switched, others) = routines.partition { it.id in ids }
-            val kinds = switched.filter { it.enabled }.flatMap { r -> r.triggers.filter { it.enabled }.map { it.kind } }
+            val kinds = switched.filter { it.enabled }.flatMap { r -> r.starters.filter { it.enabled }.map { it.kind } }
             return of(kinds.distinct().filterNot(masterOn), others)
         }
 
@@ -34,7 +34,7 @@ internal data class RoutineMasterPlan(val turnOn: List<StarterKind>, val ask: Li
 
         fun of(off: List<StarterKind>, others: List<Routine>): RoutineMasterPlan {
             fun waiting(kind: StarterKind) =
-                others.filter { r -> r.enabled && r.triggers.any { it.enabled && it.kind == kind } }.map { it.id }
+                others.filter { r -> r.enabled && r.starters.any { it.enabled && it.kind == kind } }.map { it.id }
             val (ask, turnOn) = off.partition { waiting(it).isNotEmpty() }
             return RoutineMasterPlan(turnOn, ask, ask.flatMap { waiting(it) }.distinct().size)
         }

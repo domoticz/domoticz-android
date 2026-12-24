@@ -30,7 +30,7 @@ data class SourceRow(
 ) {
     val routineSource get() = RoutineSource(kind.name, source)
 
-    /** True when the starter does not stand for a stored trigger of the lists. */
+    /** True when the starter does not stand for a stored old trigger of the lists. */
     val isOwn get() = name != null || data != null || !enabled
     override fun toString() = "SourceRow($kind)"
 }
@@ -99,11 +99,11 @@ data class RoutineDraft(
         fun of(routine: Routine): RoutineDraft {
             var key = 1
             // by all a starter holds, so two that differ in more than the event stay two
-            val sources = routine.triggers.groupBy { listOf(it.kind, it.source, it.name, it.enabled, it.data) }.values
-                .map { triggers ->
-                    val t = triggers.first()
+            val sources = routine.starters.groupBy { listOf(it.kind, it.source, it.name, it.enabled, it.data) }.values
+                .map { starters ->
+                    val t = starters.first()
                     SourceRow(
-                        key++, t.kind, t.source, triggers.map { EventRow(it.event, it.extra) }, t.name, t.enabled, t.data,
+                        key++, t.kind, t.source, starters.map { EventRow(it.event, it.extra) }, t.name, t.enabled, t.data,
                     )
                 }
             val checks = routine.checks.map { CheckRow(key++, it) }
@@ -117,7 +117,7 @@ data class RoutineDraft(
     }
 }
 
-/** What a new routine, trigger, check or action starts with. */
+/** What a new routine, starter, check or action starts with. */
 object RoutineDefaults {
     fun events(kind: StarterKind): List<EventRow> = listOf(EventRow(RoutineConversion.events(kind).first()))
 
@@ -131,7 +131,7 @@ object RoutineDefaults {
     fun command(offered: List<RoutineCommand>): RoutineCommand =
         if (COMMAND in offered) COMMAND else offered.firstOrNull() ?: COMMAND
 
-    /** The name to save: an empty one becomes the name of the first trigger. */
-    fun name(draft: RoutineDraft, triggerName: (SourceRow) -> String?): String =
-        draft.name.trim().ifEmpty { draft.sources.firstOrNull()?.let(triggerName).orEmpty() }
+    /** The name to save: an empty one becomes the name of the first starter. */
+    fun name(draft: RoutineDraft, starterName: (SourceRow) -> String?): String =
+        draft.name.trim().ifEmpty { draft.sources.firstOrNull()?.let(starterName).orEmpty() }
 }

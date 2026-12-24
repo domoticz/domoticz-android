@@ -30,7 +30,7 @@ class RoutineFreshTest {
     )
 
     private fun routine(id: String, vararg starters: RoutineStarter, enabled: Boolean = true) =
-        RoutineFixtures.routine(id).copy(triggers = starters.toList(), enabled = enabled)
+        RoutineFixtures.routine(id).copy(starters = starters.toList(), enabled = enabled)
 
     private fun write(routines: Array<out Routine>) {
         prefs.map[RoutineStore.KEY] = RoutineJson.write(routines.map { RoutineEntry.Ready(it) })

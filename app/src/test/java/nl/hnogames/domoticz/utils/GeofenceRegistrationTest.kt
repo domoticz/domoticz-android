@@ -27,8 +27,8 @@ class GeofenceRegistrationTest {
         },
     )
 
-    private fun list(vararg triggers: RoutineStarter, enabled: Boolean = true) = RoutineList.Ok(
-        listOf(RoutineEntry.Ready(RoutineFixtures.routine().copy(triggers = triggers.toList(), enabled = enabled))),
+    private fun list(vararg starters: RoutineStarter, enabled: Boolean = true) = RoutineList.Ok(
+        listOf(RoutineEntry.Ready(RoutineFixtures.routine().copy(starters = starters.toList(), enabled = enabled))),
         false, JsonObject(),
     )
 

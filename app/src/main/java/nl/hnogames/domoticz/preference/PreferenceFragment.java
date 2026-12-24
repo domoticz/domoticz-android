@@ -222,7 +222,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         Preference ServerSettings = findPreference("server_settings");
         Preference fetchServerConfig = findPreference("server_force_fetch_config");
 
-        // Triggers
+        // Routines
         Preference RoutinesPreference = findPreference("triggers_settings");
 
         // Security settings

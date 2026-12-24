@@ -12,11 +12,11 @@ import org.junit.Test
 class WifiMemoryTest {
     private val lamp = RoutineAction(5, "Lamp", false, RoutineCommand.FOLLOW_TRIGGER, exact = true, id = "a1")
 
-    /** As converted from a trigger: on at joining, off at leaving. */
+    /** As converted from an old trigger: on at joining, off at leaving. */
     private fun wifi(
         id: String = "r1", ssid: String = "home", enabled: Boolean = true, action: RoutineAction = lamp,
     ) = RoutineFixtures.routine(id).copy(
-        triggers = listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT)
+        starters = listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT)
             .map { RoutineStarter(StarterKind.WIFI, ssid, it, name = "Home net") },
         actions = listOf(action),
         enabled = enabled,
@@ -128,7 +128,7 @@ class WifiMemoryTest {
         val last = joined()
         for (edited in listOf(
             wifi(action = lamp.copy(idx = 9)),
-            wifi().copy(triggers = wifi().triggers.filter { it.event == StarterEvent.CONNECT }),
+            wifi().copy(starters = wifi().starters.filter { it.event == StarterEvent.CONNECT }),
         )) {
             assertEquals(emptyList<WifiSend>(), change(listOf(edited), "x", last).off)
         }

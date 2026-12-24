@@ -20,7 +20,7 @@ enum class WifiPrimary {
  */
 data class WifiPlan(val turnOffPrevious: Boolean, val primary: WifiPrimary, val forgetPrevious: Boolean = false)
 
-/** Pure decisions of the wifi trigger worker. Keeps the order of rules the worker always had. */
+/** Pure decisions of the Wi-Fi starter worker. Keeps the order of rules the worker always had. */
 object WifiTransition {
     /**
      * The SSID to act on, or null when nothing can be decided: no SSID, or a connected device whose SSID the system

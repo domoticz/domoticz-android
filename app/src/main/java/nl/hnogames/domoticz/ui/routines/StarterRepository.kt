@@ -22,7 +22,7 @@ class StarterRepository(
      */
     val speechNormalize: (String?) -> String = { SpeechMatcher("", "", Locale.getDefault()).normalize(it) },
 ) {
-    /** All configured servers; the hub lists the triggers of all of them. */
+    /** All configured servers; the hub lists the routines of all of them. */
     fun serverList(): List<ServerInfo> = servers().orEmpty()
 
     fun activeServer(): ServerInfo? = active()

@@ -35,12 +35,12 @@ class VoiceSplitTest {
     )
 
     private fun plan(
-        vararg heard: String, commands: List<SpeechInfo> = emptyList(), claimed: Set<String>? = emptySet(),
+        vararg heard: String, commands: List<SpeechInfo> = emptyList(), routinePhrases: Set<String>? = emptySet(),
         catalog: List<VoiceCandidate> = candidates, question: (String) -> Boolean = { it.startsWith("is ") },
     ): VoicePlan {
         val index = VoiceIndex(VoiceCatalog(null, catalog, 0L), en)
         val whole = VoiceInterpreter.interpret(heard.toList(), grammar, index)
-        return VoiceSplit(grammar, index, "and", SpeechMatcher("on", "off", en), commands, claimed, question)
+        return VoiceSplit(grammar, index, "and", SpeechMatcher("on", "off", en), commands, routinePhrases, question)
             .plan(heard.toList(), whole)
     }
 
@@ -145,9 +145,9 @@ class VoiceSplitTest {
         )
         // the bare phrase toggles, and a routine's phrase runs its checks: both are said alone
         assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie light and kitchen off", commands = movie)))
-        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie light on and kitchen off", commands = movie, claimed = setOf("movie light"))))
-        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("kitchen off and bed time", claimed = setOf("bed time"))))
-        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie light on and kitchen off", commands = movie, claimed = null)))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie light on and kitchen off", commands = movie, routinePhrases = setOf("movie light"))))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("kitchen off and bed time", routinePhrases = setOf("bed time"))))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie light on and kitchen off", commands = movie, routinePhrases = null)))
         assertEquals(
             VoiceSplitProblem.PHRASE,
             problem(plan("movie light on and kitchen off", commands = listOf(saved("movie light", 2, "50")))),
@@ -155,7 +155,7 @@ class VoiceSplitTest {
     }
 
     @Test fun aRoutinePhraseWithAndIsNotTakenApart() {
-        assertTrue(plan("kitchen off and hall off", claimed = setOf("kitchen off and hall off")) !is VoicePlan.Several)
+        assertTrue(plan("kitchen off and hall off", routinePhrases = setOf("kitchen off and hall off")) !is VoicePlan.Several)
     }
 
     private val sets = candidates + listOf(
@@ -185,7 +185,7 @@ class VoiceSplitTest {
         val named = candidates + cand(9, "Cafe light")
         assertEquals(
             VoiceSplitProblem.PHRASE,
-            problem(plan("turn on hall and caf\u00e9 light", claimed = setOf("caf\u00e9 light"), catalog = named)),
+            problem(plan("turn on hall and caf\u00e9 light", routinePhrases = setOf("caf\u00e9 light"), catalog = named)),
         )
     }
 
@@ -209,8 +209,8 @@ class VoiceSplitTest {
         val index = VoiceIndex(VoiceCatalog(null, candidates, 0L), tr)
         // "\u0131" is the dotless i, what Turkish lower case makes of "I"
         val heard = "\u0131s\u0131 on and kitchen off"
-        fun read(claimed: Set<String>) = VoiceSplit(
-            grammar, index, "and", SpeechMatcher("on", "off", tr), commands, claimed, { false },
+        fun read(routinePhrases: Set<String>) = VoiceSplit(
+            grammar, index, "and", SpeechMatcher("on", "off", tr), commands, routinePhrases, { false },
         ).plan(listOf(heard), VoicePlan.None(heard))
 
         assertEquals(VoiceSplitProblem.PHRASE, problem(read(setOf("isi"))))
@@ -264,7 +264,7 @@ class VoiceSplitTest {
         assertEquals(VoiceSplitProblem.LOCK, refused("movie on and kitchen off", lonePhrase("movie", 5)))
         assertEquals(VoiceSplitProblem.PROTECTED, refused("movie on and kitchen off", lonePhrase("movie", 6)))
         // held by a routine that is not a plain one
-        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie on and kitchen off", claimed = setOf("movie"))))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie on and kitchen off", routinePhrases = setOf("movie"))))
     }
 
     @Test fun aLaterAlternativeWithoutAndNamingALockRefusesAll() {

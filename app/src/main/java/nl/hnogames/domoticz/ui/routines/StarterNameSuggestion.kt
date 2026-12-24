@@ -2,7 +2,7 @@ package nl.hnogames.domoticz.ui.routines
 
 import nl.hnogames.domoticz.routines.StarterKind
 
-/** Suggests a name for a new trigger. Pure; an empty result means "use the localized default of the kind". */
+/** Suggests a name for a new starter. Pure; an empty result means "use the localized default of the kind". */
 object StarterNameSuggestion {
     const val MAX_PART = 24
 

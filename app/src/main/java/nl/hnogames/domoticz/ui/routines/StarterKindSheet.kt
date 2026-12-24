@@ -106,7 +106,7 @@ class StarterKindSheet : BottomSheetDialogFragment() {
     companion object {
         private const val ARG_KIND = "kind"
 
-        /** The kinds that can notify when a trigger runs. */
+        /** The kinds that can notify when a starter runs. */
         fun hasNotify(kind: StarterKind): Boolean = kind == StarterKind.WIFI || kind == StarterKind.BLUETOOTH || kind == StarterKind.BEACON || kind == StarterKind.GEOFENCE
 
         const val TAG = "trigger_kind_sheet"

@@ -93,7 +93,7 @@ class RoutineUpgradeTest {
         prefs.map["lastWifiConnection"] = lastWifi
         assertTrue(run() is UpgradeResult.Migrated)
         assertFalse(hasList())
-        assertEquals(StarterKind.values().toSet(), routines().flatMap { r -> r.triggers.map { it.kind } }.toSet())
+        assertEquals(StarterKind.values().toSet(), routines().flatMap { r -> r.starters.map { it.kind } }.toSet())
         assertEquals(true, prefs.map[TriggerMigration.FLAG])
         assertEquals(true, prefs.map[RoutineUpgrade.MARKER])
         assertFalse("lastWifiConnection" in prefs.map)
@@ -125,7 +125,7 @@ class RoutineUpgradeTest {
         prefs.map["remote_servers"] = servers
         prefs.map["lastWifiConnection"] = "[7"
         run()
-        assertTrue(routines().single().let { r -> r.enabled && r.triggers.any { it.source == "HomeNet" && it.enabled } })
+        assertTrue(routines().single().let { r -> r.enabled && r.starters.any { it.source == "HomeNet" && it.enabled } })
         assertEquals(emptyList<String>(), joined("HomeNet"))
     }
 
@@ -134,7 +134,7 @@ class RoutineUpgradeTest {
         prefs.map["remote_servers"] = servers
         run()
         val beacon = routines().single()
-        val region = RoutineRegistrations.beacon(beacon.triggers.first { it.kind == StarterKind.BEACON })!!.region
+        val region = RoutineRegistrations.beacon(beacon.starters.first { it.kind == StarterKind.BEACON })!!.region
         val raw = RoutineFresh.registered(prefs.map[RoutineFresh.KEY] as String?, region, 0)
         assertTrue(beacon.id in RoutineFresh.beacon(raw, region, StarterEvent.ENTER, 1000)!!.first)
     }
@@ -162,7 +162,7 @@ class RoutineUpgradeTest {
         prefs.map["remote_servers"] = servers
         stored(
             RoutineFixtures.routine("r1")
-                .copy(triggers = listOf(RoutineStarter(StarterKind.WIFI, "net", StarterEvent.CONNECT))),
+                .copy(starters = listOf(RoutineStarter(StarterKind.WIFI, "net", StarterEvent.CONNECT))),
         )
         run()
         assertEquals(Remembered(WifiMemory("net", true, "", emptyList())), memory())
@@ -375,7 +375,7 @@ class RoutineUpgradeTest {
 
     private fun lock() = nfc(entry(password = "1234"))
 
-    @Test fun withoutClaimsKeyATriggerBesideStoredRoutinesStaysOn() {
+    @Test fun withoutClaimsKeyAStarterBesideStoredRoutinesStaysOn() {
         lock()
         stored(RoutineFixtures.routine("r1", "elsewhere"))
         assertTrue(run() is UpgradeResult.Migrated)
@@ -385,7 +385,7 @@ class RoutineUpgradeTest {
         assertTrue(routines().single { it.id == "r1" }.enabled)
     }
 
-    @Test fun withoutClaimsKeyAndAnEmptyRoutineListTheTriggerStaysOn() {
+    @Test fun withoutClaimsKeyAndAnEmptyRoutineListTheStarterStaysOn() {
         lock()
         stored()
         run()
@@ -520,7 +520,7 @@ class RoutineUpgradeTest {
     }
 
     /** Unlike an import: what worked before goes on working, locks and codes included. */
-    @Test fun guardedTriggerThatWorkedKeepsWorking_andOffStaysOff() {
+    @Test fun guardedStarterThatWorkedKeepsWorking_andOffStaysOff() {
         nfc(entry(password = "1234"), entry(id = "other", enabled = false))
         run()
         val (on, off) = routines()

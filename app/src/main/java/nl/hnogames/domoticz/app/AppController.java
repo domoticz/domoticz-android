@@ -157,8 +157,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         HandleSubscriptions();
         RoutineLapsed.atStart(this);
 
-        // open the last-run file once off the main thread, so the first trigger run does not read the disk there
-        new Thread(() -> StarterRunLog.of(this), "trigger-run-log-warmup").start();
+        // open the last-run file once off the main thread, so the first starter run does not read the disk there
+        new Thread(() -> StarterRunLog.of(this), "starter-run-log-warmup").start();
         new Thread(() -> VolleyCacheCleanup.clearOnce(getCacheDir(), new File(getNoBackupFilesDir(), "volley_cache_cleared")),
                 "volley-cache-cleanup").start();
     }

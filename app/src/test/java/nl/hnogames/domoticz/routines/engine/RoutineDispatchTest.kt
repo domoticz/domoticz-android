@@ -88,7 +88,7 @@ class RoutineDispatchTest {
     @Test
     fun aRoutineOnJoiningAWifi_doesNotStartOnLeaving() {
         store.save(
-            routine("w").copy(triggers = listOf(RoutineStarter(StarterKind.WIFI, "Home", StarterEvent.CONNECT)))
+            routine("w").copy(starters = listOf(RoutineStarter(StarterKind.WIFI, "Home", StarterEvent.CONNECT)))
         )
         assertEquals(listOf("w"), ids("Home", StarterKind.WIFI, StarterEvent.CONNECT))
         assertEquals(emptyList<String>(), ids("Home", StarterKind.WIFI, StarterEvent.DISCONNECT))
@@ -230,7 +230,7 @@ class RoutineDispatchTest {
     @Test
     fun aStarterThatIsOff_doesNotStart() {
         val r = routine("r1", "tag-a")
-        assertEquals(RoutineWrite.OK, store.save(r.copy(triggers = r.triggers.map { it.copy(enabled = false) })))
+        assertEquals(RoutineWrite.OK, store.save(r.copy(starters = r.starters.map { it.copy(enabled = false) })))
         assertEquals(emptyList<String>(), ids())
     }
 }

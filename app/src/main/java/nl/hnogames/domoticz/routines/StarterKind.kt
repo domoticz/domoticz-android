@@ -9,7 +9,7 @@ import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.containers.WifiInfo
 
 /**
- * The seven trigger kinds that store a list of switch bindings in SharedPreferences.
+ * The seven starter kinds that store a list of switch bindings in SharedPreferences.
  * [prefKey] is the stored key and must never change; [idField] is the JSON field that identifies an entry.
  */
 enum class StarterKind(val prefKey: String, val idField: String, val dtoClass: Class<*>) {

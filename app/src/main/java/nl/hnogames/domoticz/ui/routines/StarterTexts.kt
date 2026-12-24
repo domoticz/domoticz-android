@@ -59,7 +59,7 @@ object StarterKindUi {
     }
 }
 
-/** Turns the pure facts of the trigger screens into localized text. */
+/** Turns the pure facts of the routine screens into localized text. */
 object StarterTexts {
     fun kindName(c: Context, kind: StarterKind): String = c.getString(StarterKindUi.name(kind))
 

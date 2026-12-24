@@ -95,7 +95,7 @@ class RoutineFlipTest {
 
     private fun store() = RoutineStore(device)
 
-    /** A routine per kind, with a check, that took the trigger number 3 over; saved as today. */
+    /** A routine per kind, with a check, that took the old trigger number 3 over; saved as today. */
     private fun takeOver(): List<Routine> {
         val scratch = Device()
         scratch.map.putAll(lists(3))
@@ -104,9 +104,9 @@ class RoutineFlipTest {
         val converted = RoutineStore(scratch).ready()
         val today = RoutineStore(device)
         return kinds.map { kind ->
-            val triggers = converted.flatMap { it.triggers }.filter { it.kind == kind }
+            val starters = converted.flatMap { it.starters }.filter { it.kind == kind }
             val mine = RoutineFixtures.routine("mine-${kind.name}").copy(
-                name = "Mine ${kind.name}", triggers = triggers, checks = listOf(RoutineCheck.TimeWindow(60, 120)),
+                name = "Mine ${kind.name}", starters = starters, checks = listOf(RoutineCheck.TimeWindow(60, 120)),
             )
             assertTrue(today.saveEdited(mine, null, schema2 = true, normalize = normalize) is RoutineSave.Saved)
             mine

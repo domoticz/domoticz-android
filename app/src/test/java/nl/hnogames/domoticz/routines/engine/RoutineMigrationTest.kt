@@ -72,14 +72,14 @@ class RoutineMigrationTest {
         assertEquals("Low", action.levelName)
         assertEquals("Door", action.name)
         assertTrue(action.isSceneOrGroup)
-        assertEquals(listOf(StarterEvent.FIRE), r.triggers.map { it.event })
-        assertEquals("N", r.triggers.single().name)
+        assertEquals(listOf(StarterEvent.FIRE), r.starters.map { it.event })
+        assertEquals("N", r.starters.single().name)
     }
 
     @Test
     fun eachKind_hasItsEventsAndData() {
         val result = done()
-        fun starter(kind: StarterKind, position: Int) = of(result, kind, position).triggers
+        fun starter(kind: StarterKind, position: Int) = of(result, kind, position).starters
         val arriveAndLeave = listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT)
         val inAndOut = listOf(StarterEvent.ENTER, StarterEvent.EXIT)
 
@@ -96,7 +96,7 @@ class RoutineMigrationTest {
         assertEquals(52.0, starter(StarterKind.GEOFENCE, 0)[0].data!!.get("latitude").asDouble, 0.0)
         assertEquals("Yard", starter(StarterKind.SPEECH, 2).single().data!!.get("alias").asString)
         assertEquals("garden", starter(StarterKind.SPEECH, 2).single().data!!.get("phrase").asString)
-        assertEquals("kept", of(result, StarterKind.NFC, 4).triggers[0].data!!.getAsJsonObject("legacy").get("futureField").asString)
+        assertEquals("kept", of(result, StarterKind.NFC, 4).starters[0].data!!.getAsJsonObject("legacy").get("futureField").asString)
         // no device, no action
         assertTrue(of(result, StarterKind.WIFI, 2).actions.isEmpty())
         // without a server it follows the active one
@@ -202,7 +202,7 @@ class RoutineMigrationTest {
         val networks = mapOf(StarterKind.WIFI to lists.getValue(StarterKind.WIFI), StarterKind.NFC to lists.getValue(StarterKind.NFC))
         fun routine(id: String, kind: StarterKind, source: String, idx: Int, vararg events: StarterEvent) =
             RoutineFixtures.routine(id, "x").copy(
-                triggers = events.map { RoutineStarter(kind, source, it) }, checks = emptyList(),
+                starters = events.map { RoutineStarter(kind, source, it) }, checks = emptyList(),
                 actions = listOf(RoutineAction(idx, "Lamp", false, RoutineCommand.ON)),
             )
         val existing = listOf(
@@ -229,7 +229,7 @@ class RoutineMigrationTest {
     @Test
     fun bluetooth_theAddressBeatsTheName_alsoWhenItIsOff() {
         fun starter(id: String, source: String, on: Boolean, data: String) = RoutineFixtures.routine(id, "x").copy(
-            triggers = listOf(RoutineStarter(
+            starters = listOf(RoutineStarter(
                 StarterKind.BLUETOOTH, source, StarterEvent.CONNECT, name = "Car", enabled = on,
                 data = JsonParser.parseString(data).asJsonObject,
             )),
@@ -258,13 +258,13 @@ class RoutineMigrationTest {
         fun place(extra: String) = """{"enabled":true,"id":7,"name":"P","switchIdx":1,"radius":100$extra}"""
         val entries = mapOf(StarterKind.GEOFENCE to "[${place(""","latLng":{"latitude":1.0,"longitude":2.0}""")}, ${place("")}]")
         val result = done(input(entries))
-        assertEquals(1.0, of(result, StarterKind.GEOFENCE, 0).triggers[0].data!!.get("latitude").asDouble, 0.0)
+        assertEquals(1.0, of(result, StarterKind.GEOFENCE, 0).starters[0].data!!.get("latitude").asDouble, 0.0)
 
         val stored = RoutineFixtures.routine("r1", "tag").copy(
-            triggers = listOf(RoutineStarter(StarterKind.GEOFENCE, "7", StarterEvent.ENTER)),
+            starters = listOf(RoutineStarter(StarterKind.GEOFENCE, "7", StarterEvent.ENTER)),
         )
         val described = done(input(entries, routines = RoutineFixtures.file(RoutineFixtures.json(stored))))
-        assertEquals(1.0, routines(described).first().triggers.single().data!!.get("latitude").asDouble, 0.0)
+        assertEquals(1.0, routines(described).first().starters.single().data!!.get("latitude").asDouble, 0.0)
     }
 
     @Test
@@ -361,8 +361,8 @@ class RoutineMigrationTest {
         val inside = done(input(lists, claims = claimsOf("tag"), routines = RoutineFixtures.file(RoutineFixtures.json(same))))
         assertEquals(PlacedAs.EXISTING, inside.placements.single().how)
         val kept = routines(inside).single()
-        assertEquals("N", kept.triggers.single().name)
-        assertTrue(kept.triggers.single().enabled)
+        assertEquals("N", kept.starters.single().name)
+        assertTrue(kept.starters.single().enabled)
     }
 
     @Test
@@ -374,14 +374,14 @@ class RoutineMigrationTest {
         val before = (RoutineJson.read(v1) as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().first().routine
         assertEquals(before.checks, evening.checks)
         assertEquals(before.actions, evening.actions)
-        val starters = evening.triggers.associateBy { it.kind }
+        val starters = evening.starters.associateBy { it.kind }
         assertTrue(starters.getValue(StarterKind.NFC).enabled)
         // the first place with the id is off, so it blocks today
         assertFalse(starters.getValue(StarterKind.GEOFENCE).enabled)
         assertFalse(starters.getValue(StarterKind.WIFI).enabled)
 
         val missing = done(input(nfc(entry("")), routines = v1))
-        val without = routines(missing).first { it.id == "r-1" }.triggers.single { it.kind == StarterKind.WIFI }
+        val without = routines(missing).first { it.id == "r-1" }.starters.single { it.kind == StarterKind.WIFI }
         assertFalse(without.enabled)
         assertTrue(without.data!!.get("missing").asBoolean)
     }
@@ -392,7 +392,7 @@ class RoutineMigrationTest {
         val result = done(
             input(emptyMap(), claims = """{"version":1,"claims":[{"kind":"NFC","source":"tag"}]}""", routines = RoutineFixtures.file(RoutineFixtures.json(mine))),
         )
-        assertTrue(routines(result).single().triggers.single().enabled)
+        assertTrue(routines(result).single().starters.single().enabled)
     }
 
     @Test
@@ -524,7 +524,7 @@ class RoutineMigrationTest {
     @Test
     fun anOldExport_arrivesOffForAStarterTheDeviceUses_byThatKindsRule() {
         fun device(t: RoutineStarter, on: Boolean) = input(emptyMap(), routines = RoutineJson.write(listOf(
-            RoutineEntry.Ready(RoutineFixtures.routine("r1", "x").copy(triggers = listOf(t), enabled = on)),
+            RoutineEntry.Ready(RoutineFixtures.routine("r1", "x").copy(starters = listOf(t), enabled = on)),
         )))
         fun arrivesOff(kind: StarterKind, fileEntry: String, mine: RoutineStarter) {
             for (on in listOf(true, false)) {
@@ -562,7 +562,7 @@ class RoutineMigrationTest {
         val device = input(emptyMap(), routines = imported(file(lock)).values.getValue(RoutineStore.KEY), codes = codes)
         // the device keeps its routine and its code, whatever the file holds under the same id
         for (incoming in listOf(
-            lock, lock.copy(triggers = lock.triggers + RoutineStarter(StarterKind.NFC, "attacker", StarterEvent.FIRE)),
+            lock, lock.copy(starters = lock.starters + RoutineStarter(StarterKind.NFC, "attacker", StarterEvent.FIRE)),
         )) {
             val result = imported(file(incoming), device)
             assertFalse(RoutineStore.CODES_KEY in result.values)

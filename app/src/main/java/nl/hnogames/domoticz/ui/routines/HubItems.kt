@@ -71,7 +71,7 @@ sealed class HubItem {
     data class RoutineCard(
         val index: Int,
         val entry: RoutineEntry,
-        val triggers: List<RoutineStarterLine>,
+        val starters: List<RoutineStarterLine>,
         val notes: List<RoutineNote>,
         val run: RoutineRun?,
         val serverLabel: String?,

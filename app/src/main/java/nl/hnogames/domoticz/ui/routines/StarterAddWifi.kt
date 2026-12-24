@@ -10,7 +10,7 @@ import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.routines.WifiTransition
 
 /**
- * The pure parts of adding a Wi-Fi trigger: the SSID the worker will match, what the "Choose a network" step offers, the
+ * The pure parts of adding a Wi-Fi starter: the SSID the worker will match, what the "Choose a network" step offers, the
  * "already added" check, the suggested name and the entry to store. The id of a Wi-Fi entry is the plain SSID (no quotes), as
  * the old screen stored it.
  */

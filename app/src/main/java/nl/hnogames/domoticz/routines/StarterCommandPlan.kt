@@ -5,7 +5,7 @@ import nl.hnogames.domoticz.speech.SwitchCommandPlan
 import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.DomoticzValues.Device.Type.Value as T
 
-/** What happened to make a trigger run. */
+/** What happened to make a starter run. */
 enum class StarterEvent {
     /** NFC tag scanned, QR code scanned, speech command spoken: flips the device. */
     FIRE,
@@ -18,7 +18,7 @@ enum class StarterEvent {
     val isOn: Boolean get() = this == ENTER || this == CONNECT
 }
 
-/** The device facts the plan needs, read from the device the trigger points at. */
+/** The device facts the plan needs, read from the device the action points at. */
 data class SwitchDevice(
     val switchTypeVal: Int,
     /** The device's current on/off state. */
@@ -31,8 +31,8 @@ data class SwitchDevice(
 )
 
 /**
- * Pure decision of the command a trigger sends. One plan for every kind. [kind] only decides which
- * device types are inverted (see below), which keeps what each trigger did before.
+ * Pure decision of the command a starter sends. One plan for every kind. [kind] only decides which
+ * device types are inverted (see below), which keeps what each old trigger did before.
  *
  * - [StarterEvent.FIRE] toggles on the current state.
  * - Enter/connect sends on, exit/disconnect sends off. With a selector value: on selects the level, off sets
@@ -104,7 +104,7 @@ object StarterCommandPlan {
             action = DomoticzValues.Device.Switch.Action.OFF
             if (hasValue) {
                 action = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL
-                // only switch off while the device still shows the level this trigger set
+                // only switch off while the device still shows the level this starter set
                 if (device.status != value) return null
             }
         }

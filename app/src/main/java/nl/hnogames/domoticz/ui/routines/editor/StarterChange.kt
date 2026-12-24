@@ -82,7 +82,7 @@ internal object StarterChange {
     /** [old] with the known fields of [new] in place of its own. */
     fun data(kind: StarterKind, old: JsonObject?, new: JsonObject?): JsonObject? {
         val out = old?.deepCopy() ?: JsonObject()
-        // "missing" marks a starter whose stored trigger was not found
+        // "missing" marks a starter whose stored source was not found
         (known(kind) + "missing").forEach { out.remove(it) }
         new?.entrySet()?.forEach { (key, value) -> out.add(key, value.deepCopy()) }
         return out.takeIf { it.size() > 0 }

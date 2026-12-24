@@ -66,7 +66,7 @@ class VoiceHelpTest {
             nl.hnogames.domoticz.routines.StarterKind.SPEECH, "a", nl.hnogames.domoticz.routines.StarterEvent.FIRE,
         )
         val routine = nl.hnogames.domoticz.routines.engine.Routine(
-            name = "Evening", serverId = null, serverName = "S", triggers = listOf(starter), checks = emptyList(),
+            name = "Evening", serverId = null, serverName = "S", starters = listOf(starter), checks = emptyList(),
             actions = emptyList(), enabled = true, id = "r1",
         )
         val list = nl.hnogames.domoticz.routines.engine.RoutineList.Ok(

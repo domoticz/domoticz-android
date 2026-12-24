@@ -3,7 +3,7 @@ package nl.hnogames.domoticz.ui.routines
 import nl.hnogames.domoticz.containers.SpeechInfo
 
 /**
- * The pure parts of adding a voice trigger. The id of an entry is the normalized phrase and its name starts as the same text;
+ * The pure parts of adding a voice starter. The id of an entry is the normalized phrase and its name starts as the same text;
  * at runtime the matcher compares each heard alternative with both the normalized id and the normalized name, so the name is
  * a phrase people can say too. [normalize] is the matcher's own (display locale), never the device default.
  */

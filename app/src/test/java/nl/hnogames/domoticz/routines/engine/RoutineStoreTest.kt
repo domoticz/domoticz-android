@@ -137,7 +137,7 @@ class RoutineStoreTest {
     }
 
     @Test
-    fun aTriggerListOfAnotherType_isNotImported() {
+    fun aStarterListOfAnotherType_isNotImported() {
         assertTrue(RoutineStore.isWrongTypeTriggerList("wifi", 5))
         assertFalse(RoutineStore.isWrongTypeTriggerList("wifi", "[]"))
         assertFalse(RoutineStore.isWrongTypeTriggerList("other", 5))
@@ -236,7 +236,7 @@ class RoutineStoreTest {
         assertTrue(imported(confirmed, confirmed))
         assertFalse(imported(confirmed, null))
         assertFalse(imported(confirmed, plain.copy(actions = plain.actions.map { it.copy(id = "a1") })))
-        val wider = confirmed.copy(triggers = confirmed.triggers + confirmed.triggers[0].copy(source = "tag-new"))
+        val wider = confirmed.copy(starters = confirmed.starters + confirmed.starters[0].copy(source = "tag-new"))
         assertFalse(imported(wider, confirmed))
         assertFalse(imported(confirmed.copy(serverId = "other"), confirmed))
     }
@@ -256,7 +256,7 @@ class RoutineStoreTest {
 
     @Test fun aNewVoiceStarterMayNotTakeTheAliasOfAnotherRoutine() {
         fun voice(id: String, phrase: String, alias: String) = RoutineFixtures.routine(id).copy(
-            triggers = listOf(
+            starters = listOf(
                 RoutineStarter(
                     StarterKind.SPEECH, phrase, StarterEvent.FIRE, name = alias,
                     data = JsonObject().apply { addProperty("alias", alias) },
@@ -287,7 +287,7 @@ class RoutineStoreTest {
         assertTrue(now.actions.all { it.allowGuarded && !it.unconfirmed })
     }
 
-    @Test fun aYesGivesAnExactActionThatFollowsItsTriggerNothingMore() {
+    @Test fun aYesGivesAnExactActionThatFollowsItsStarterNothingMore() {
         val plain = RoutineFixtures.routine("u1")
         val follow = plain.actions.single().copy(command = RoutineCommand.FOLLOW_TRIGGER, exact = true, unconfirmed = true)
         val routine = plain.copy(
@@ -332,7 +332,7 @@ class RoutineStoreTest {
     }
 
     private fun spoken(id: String) = RoutineFixtures.routine(id)
-        .copy(triggers = listOf(RoutineStarter(StarterKind.SPEECH, "movie time", StarterEvent.FIRE)))
+        .copy(starters = listOf(RoutineStarter(StarterKind.SPEECH, "movie time", StarterEvent.FIRE)))
 
     @Test fun aTakenPhraseIsRefused() {
         val store = RoutineStore(FakeRoutinePrefs())

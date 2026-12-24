@@ -366,7 +366,7 @@ class RoutineActionPlannerTest {
     private val exact = follow.copy(exact = true)
 
     /** What [nl.hnogames.domoticz.routines.SwitchExecutor.run] sends for this device. */
-    private fun asTrigger(d: DevicesInfo, kind: StarterKind, event: StarterEvent, value: String? = null): RoutinePlan {
+    private fun asStarter(d: DevicesInfo, kind: StarterKind, event: StarterEvent, value: String? = null): RoutinePlan {
         val facts = SwitchDevice(d.switchTypeVal, d.statusBoolean, d.status, d.levelNames, null)
         val c = StarterCommandPlan.plan(kind, event, facts, false, value) ?: return RoutinePlan.Step(PlannedStep.NoOp)
         return send(c.jsonUrl, c.jsonAction, c.jsonValue)
@@ -381,24 +381,24 @@ class RoutineActionPlannerTest {
         }
     }
 
-    @Test fun exact_sendsWhatTheTriggerSent() {
+    @Test fun exact_sendsWhatTheStarterSent() {
         val devices = listOf(lock(), lock(protected = true), alarm(), protectedSwitch(), device(), device(status = "On"))
         for (d in devices) for (kind in StarterKind.values().filter { it != StarterKind.SPEECH }) for (event in StarterEvent.values()) {
-            assertEquals(asTrigger(d, kind, event), plan(exact, d, kind, event))
+            assertEquals(asStarter(d, kind, event), plan(exact, d, kind, event))
         }
     }
 
     @Test fun exact_skipsTheRenameAndMissingLevelRefusals() {
         val renamed = exact.copy(name = "Old name")
-        assertEquals(asTrigger(device(), StarterKind.NFC, StarterEvent.FIRE), plan(renamed, device()))
+        assertEquals(asStarter(device(), StarterKind.NFC, StarterEvent.FIRE), plan(renamed, device()))
         assertEquals(refused(RoutineRefusal.CHANGED), plan(follow.copy(name = "Old name"), device()))
         val selector = DeviceFixtures.device(switchTypeVal = DomoticzValues.Device.Type.Value.SELECTOR, status = "Off")
         assertEquals(
-            asTrigger(selector, StarterKind.NFC, StarterEvent.FIRE, "Gone"),
+            asStarter(selector, StarterKind.NFC, StarterEvent.FIRE, "Gone"),
             plan(exact.copy(levelName = "Gone"), selector),
         )
         assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(follow.copy(levelName = "Gone"), selector))
-        // a changed command is no longer the trigger's own
+        // a changed command is no longer the starter's own
         assertEquals(refused(RoutineRefusal.LOCK), plan(action(RoutineCommand.ON).copy(exact = true), lock()))
     }
 

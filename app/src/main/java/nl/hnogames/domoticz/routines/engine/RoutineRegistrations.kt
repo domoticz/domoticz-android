@@ -32,7 +32,7 @@ internal object RoutineRegistrations {
         val ok = list as? RoutineList.Ok ?: return emptyList()
         if (ok.newer) return null
         return ok.entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }.filter { it.enabled }
-            .flatMap { it.triggers }.filter { it.enabled && it.kind == kind }
+            .flatMap { it.starters }.filter { it.enabled && it.kind == kind }
     }
 
     /** Nothing to register next to a routine that cannot be read says nothing about what that one needs. */
@@ -75,7 +75,7 @@ internal object RoutineRegistrations {
     }
 
     /**
-     * Registers the places of the routines, reading nothing else of the triggers. [done] is told true once Play Services
+     * Registers the places of the routines, reading nothing else of the routines. [done] is told true once Play Services
      * has taken them, or when there is nothing to do as places are switched off. It may be called later, on the main
      * thread.
      */

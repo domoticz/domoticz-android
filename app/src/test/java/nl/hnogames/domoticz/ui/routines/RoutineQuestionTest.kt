@@ -91,7 +91,7 @@ class RoutineQuestionTest {
         assertEquals(UnreadCause.NO_SERVER to listOf(1), told(gone, ReviewRead.UNREADABLE to UnreadCause.NO_SERVER))
     }
 
-    @Test fun theNotificationOpensTheTriggersOnlyPastTheLock() {
+    @Test fun theNotificationOpensTheStartersOnlyPastTheLock() {
         assertTrue(RoutinesOpenGate.fromIntent(true, Intent.FLAG_ACTIVITY_NEW_TASK))
         assertFalse(RoutinesOpenGate.fromIntent(true, Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
         assertFalse(RoutinesOpenGate.fromIntent(false, 0))
@@ -102,7 +102,7 @@ class RoutineQuestionTest {
         assertFalse(RoutinesOpenGate.open(pending = true, finishing = false, destroyed = true, authPending = false))
     }
 
-    @Test fun whoCameFromTheNoticeSeesTheStateAlsoAfterTheTriggersWereConverted() {
+    @Test fun whoCameFromTheNoticeSeesTheStateAlsoAfterTheStartersWereConverted() {
         assertTrue(RoutinesEntry.statusInstead(fromNotice = true, wasStatus = false) { false })
         assertTrue(RoutinesEntry.statusInstead(fromNotice = false, wasStatus = true) { false })
         assertTrue(RoutinesEntry.statusInstead(fromNotice = false, wasStatus = false) { true })

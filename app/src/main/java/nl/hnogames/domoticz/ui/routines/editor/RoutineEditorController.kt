@@ -80,7 +80,7 @@ interface RoutineEditorEnv {
     /** The signs of the units of a server. */
     fun sensorUnits(serverId: String?, serverName: String?): SensorValues.Units = SensorValues.Units()
 
-    /** The master switch of a kind of trigger. */
+    /** The master switch of a kind of starter. */
     fun kindEnabled(kind: StarterKind): Boolean = true
 
     /** [done] is called once, on the main thread. */
@@ -115,16 +115,16 @@ sealed class EditorNotice {
     object ServerWaitsForDevice : EditorNotice()
     object SourceUsed : EditorNotice()
 
-    /** A trigger that is not converted yet uses a starter; the draft stays. */
+    /** An old trigger that is not converted yet uses a starter; the draft stays. */
     object OldTrigger : EditorNotice()
 
     /** The routine [routine] already answers to this phrase. */
     data class PhraseTaken(val routine: String) : EditorNotice()
 
-    /** The routine has the trigger that a starter was changed to already. */
+    /** The routine has the starter that a starter was changed to already. */
     object StarterTwice : EditorNotice()
 
-    /** A trigger that was to be added from the add flow cannot start a routine. */
+    /** A starter that was to be added from the add flow cannot start a routine. */
     data class SourceRefused(val reason: RoutineSourceRules.Refusal) : EditorNotice()
     object StoreUnreadable : EditorNotice()
     object StoreNewer : EditorNotice()
@@ -170,8 +170,8 @@ sealed class SourceNote {
     object Lost : SourceNote()
 }
 
-/** Why a trigger that is there will not start the routine. */
-enum class SourceOff { TRIGGER, KIND }
+/** Why a starter that is there will not start the routine. */
+enum class SourceOff { STARTER, KIND }
 
 /** [name] is null for a starter that has nothing but its source. */
 /** [blocked]: the note is why the routine was not saved. */
@@ -562,7 +562,7 @@ class RoutineEditorController(
         changed()
     }
 
-    // ---- triggers and devices ------------------------------------------------------------------------------------
+    // ---- starters and devices ------------------------------------------------------------------------------------
 
     private fun ownRow(kind: StarterKind, source: String) =
         draft?.sources?.firstOrNull { it.kind == kind && it.source == source && it.isOwn }
@@ -616,7 +616,7 @@ class RoutineEditorController(
     }
 
     private fun owned(d: RoutineDraft): Set<RoutineSource> =
-        d.baselineRoutine()?.triggers?.map { RoutineSource(it.kind.name, it.source) }.orEmpty().toSet()
+        d.baselineRoutine()?.starters?.map { RoutineSource(it.kind.name, it.source) }.orEmpty().toSet()
 
     private fun sourceNote(row: SourceRow): SourceNote? =
         if (row.isOwn) SourceNote.Lost.takeIf { RoutineNotes.isLost(row.source, row.data) } else SourceNote.Missing
@@ -626,7 +626,7 @@ class RoutineEditorController(
         val d = draft ?: return emptyList()
         val routines = storedRoutines()
         val taken = d.sources.map { it.routineSource }.toSet()
-        return routines.filter { it.id != d.id }.flatMap { it.triggers }
+        return routines.filter { it.id != d.id }.flatMap { it.starters }
             .filter { (it.name != null || it.data != null) && !RoutineNotes.isLost(it.source, it.data) }
             .filter { RoutineSource(it.kind.name, it.source) !in taken }
             .distinctBy { it.kind to it.source }
@@ -696,7 +696,7 @@ class RoutineEditorController(
     }
 
     private fun sources(routines: List<Routine>): Set<RoutineSource> =
-        routines.flatMap { r -> r.triggers.map { RoutineSource(it.kind.name, it.source) } }.toSet()
+        routines.flatMap { r -> r.starters.map { RoutineSource(it.kind.name, it.source) } }.toSet()
 
     /** What the add flow captured. */
     fun starterCaptured(kind: StarterKind, entry: Any) {
@@ -746,7 +746,7 @@ class RoutineEditorController(
         val new = RoutineMigration.starters(kind, entry, sources(others), env::normalize).firstOrNull()
             ?: return tell(EditorNotice.SourceRefused(RoutineSourceRules.Refusal.NO_ID))
         val name = new.name.orEmpty()
-        // the trigger stays: only another name is a change
+        // the starter stays: only another name is a change
         if (StarterChange.sameValue(row, new, env::normalize)) return renameStarter(row.key, name)
         RoutineStarterRules.phraseTaken(stored, d.id, new, env::normalize)?.let {
             return tell(EditorNotice.PhraseTaken(it))
@@ -819,20 +819,20 @@ class RoutineEditorController(
         edit(rename)
     }
 
-    /** The row whose missing trigger the next added one takes the place of; null to add one. */
+    /** The row whose missing starter the next added one takes the place of; null to add one. */
     private var replacing: Int?
         get() = state[REPLACING]?.toIntOrNull()
         set(value) {
             state[REPLACING] = value?.toString()
         }
 
-    /** A trigger is about to be chosen, to add it or, with [key], to replace a missing one. */
+    /** A starter is about to be chosen, to add it or, with [key], to replace a missing one. */
     fun chooseSource(key: Int?) {
         replacing = key
         state[CHANGING] = null
     }
 
-    /** [replacing], as long as that row is still there and still missing its trigger. */
+    /** [replacing], as long as that row is still there and still missing its starter. */
     private fun replaced(): Int? {
         val key = replacing ?: return null
         return draft?.sources?.firstOrNull { it.key == key && !it.isOwn }?.key
@@ -1336,7 +1336,7 @@ class RoutineEditorController(
         if (!s.isOwn) return null
         return when {
             !env.kindEnabled(s.kind) -> SourceOff.KIND
-            !s.enabled -> SourceOff.TRIGGER
+            !s.enabled -> SourceOff.STARTER
             else -> null
         }
     }
@@ -1369,8 +1369,8 @@ class RoutineEditorController(
         val read = reads[ref(d, row)] as? DeviceRead.Found ?: return false
         val result = RoutineActionRules.commands(read.device, read.members, env.mapper)
         if ((result as? RoutineActionRules.Result.Refused)?.reason != RoutineRefusal.LOCK) return false
-        val triggers = d.toRoutine().triggers
-        val on = triggers.filter { it.enabled }.ifEmpty { triggers }
+        val starters = d.toRoutine().starters
+        val on = starters.filter { it.enabled }.ifEmpty { starters }
         return on.isNotEmpty() && on.all { it.kind == StarterKind.SPEECH }
     }
 
@@ -1383,7 +1383,7 @@ class RoutineEditorController(
     private fun question(d: RoutineDraft, rows: List<ActionRow>): Any {
         val routine = d.toRoutine()
         return listOf(
-            RoutineConfirmation.starters(routine.triggers), routine.checks,
+            RoutineConfirmation.starters(routine.starters), routine.checks,
             rows.map { it.key to RoutineConfirmation.what(it.action) },
             routine.activeServer, routine.serverId, routine.serverName,
         )
@@ -1415,7 +1415,7 @@ class RoutineEditorController(
         val missing = !env.hasServer(d.serverId, d.serverName)
         val serverError = issues.any { it.problem == RoutineIssue.Problem.NO_SERVER }
         val routines = storedRoutines()
-        val starters = d.toRoutine().triggers
+        val starters = d.toRoutine().starters
         val actions = d.actions.mapIndexed { index, row ->
             ActionItem(
                 row.key, row.action, actionNote(d, row), of(row.key), !missing && index > 0, !missing && index < d.actions.lastIndex, missing,
@@ -1546,7 +1546,7 @@ class RoutineEditorController(
     }
 
     private fun startedKinds(routine: Routine?) =
-        routine?.triggers.orEmpty().filter { it.enabled }.map { it.kind }.distinct()
+        routine?.starters.orEmpty().filter { it.enabled }.map { it.kind }.distinct()
 
     private fun savedName(d: RoutineDraft) = RoutineDefaults.name(d) { shownName(it.kind, it.source) }
 

@@ -16,7 +16,7 @@ class DevicePickerPickableTest {
     @Test fun nonVoicePickerKeepsLocksAndProtectedDevices() {
         val p = DevicePickerPickable.pickable(all)
         assertEquals(0, p.skipped)
-        // today's rule: locks and protected devices are offered; hidden ones and an inverted lock (not switchable by a trigger) are not
+        // today's rule: locks and protected devices are offered; hidden ones and an inverted lock (not switchable by a starter) are not
         assertEquals(listOf(1, 2, 4, 5), p.devices.map { it.idx })
     }
 

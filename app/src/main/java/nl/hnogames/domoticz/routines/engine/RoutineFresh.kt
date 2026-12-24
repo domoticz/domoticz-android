@@ -39,7 +39,7 @@ internal object RoutineFresh {
         val routines = (list as? RoutineList.Ok)?.entries.orEmpty()
             .filterIsInstance<RoutineEntry.Ready>().map { it.routine }.filter { it.enabled }
         val keys = LinkedHashSet<StarterKey>()
-        for (routine in routines) for (t in routine.triggers) {
+        for (routine in routines) for (t in routine.starters) {
             if (!t.enabled || !on(t.kind)) continue
             var source = t.source
             var beacon: BeaconRegistration? = null

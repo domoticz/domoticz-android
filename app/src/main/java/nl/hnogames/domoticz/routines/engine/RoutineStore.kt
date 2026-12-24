@@ -402,7 +402,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         enabled = true,
         note = routine.note.takeUnless { RoutineNotes.lookOnly(it) },
         actions = routine.actions.map {
-            // an exact action that repeats its trigger passes the guard as it is, so it is given no more
+            // an exact action that repeats its starter passes the guard as it is, so it is given no more
             val asConverted = it.exact && it.command == RoutineCommand.FOLLOW_TRIGGER
             when {
                 !it.unconfirmed -> it
@@ -901,14 +901,14 @@ class RoutineStore(private val prefs: RoutinePrefs) {
                 }
                 val after = (entry as RoutineEntry.Ready).routine
                 val old = before[after.id]
-                val triggers = if (old == null) after.triggers else after.triggers.map { t ->
-                    val same = old.triggers.filter { it.kind == t.kind && it.source == t.source }
+                val starters = if (old == null) after.starters else after.starters.map { t ->
+                    val same = old.starters.filter { it.kind == t.kind && it.source == t.source }
                     val wasOff = same.any { it.event == t.event && !it.enabled } ||
                         same.isNotEmpty() && same.none { it.enabled }
                     if (t.enabled && wasOff) t.copy(enabled = false) else t
                 }
                 val enabled = after.enabled && old?.enabled != false && after.id !in offHere
-                var result = after.copy(enabled = enabled, triggers = triggers)
+                var result = after.copy(enabled = enabled, starters = starters)
                 if (RoutineMigration.needsConfirmation(result)) {
                     val confirmedHere = old != null && old.enabled && old.actions.none { it.unconfirmed } &&
                         sameRun(old, result)

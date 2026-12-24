@@ -334,14 +334,14 @@ internal object RoutineMigration {
         val unreadable = unknown.filterIsInstance<RoutineEntry.Blocked>()
             .map { MigrationRepair(null, -1, RepairProblem.ROUTINE_UNREADABLE, it.name) }
         val skipped = theirs.mapNotNull { idOf(it) }.filter { it in there }.toSet()
-        val starters = mine.map { if (it is RoutineEntry.Ready) it.routine.triggers else startersOf(it as RoutineEntry.Blocked) }
+        val starters = mine.map { if (it is RoutineEntry.Ready) it.routine.starters else startersOf(it as RoutineEntry.Blocked) }
         val used = starters.flatMap { it.orEmpty() }
         // one that cannot be compared may use any starter
         val unknownStarters = starters.any { it == null }
         val arriving = added.map { entry ->
             val r = entry.routine
             // also for one that is off: a single yes would switch it on next to the one that has the starter
-            val inUse = r.triggers.any { t ->
+            val inUse = r.starters.any { t ->
                 t.enabled && used.any { StarterMatch.collides(t, it, file.normalize) }
             }
             val wasOff = !r.enabled && r.note in OFF_NOTES
@@ -600,11 +600,11 @@ internal object RoutineMigration {
             )
         )
         val data = data(e, place)
-        val triggers = events(e.kind).map {
+        val starters = events(e.kind).map {
             RoutineStarter(e.kind, source ?: "legacy:$id", it, name = e.name.orEmpty(), enabled = source != null, data = data)
         }
         return Routine(
-            e.name.orEmpty(), e.serverId, e.serverName, triggers, emptyList(), actions, on && e.enabled, id,
+            e.name.orEmpty(), e.serverId, e.serverName, starters, emptyList(), actions, on && e.enabled, id,
             note = note, activeServer = e.follows,
         )
     }
@@ -677,7 +677,7 @@ internal object RoutineMigration {
      * without an entry is switched off, unless no list is stored at all: then the lists say nothing about it.
      */
     private fun describe(routine: Routine, entries: Map<StarterKind, List<Entry>>, anyList: Boolean): Routine = routine.copy(
-        triggers = routine.triggers.map { t ->
+        starters = routine.starters.map { t ->
             if (t.data != null || t.name != null) return@map t
             val list = entries.getValue(t.kind).filter { it.source == t.source }
             val winner = list.firstOrNull { it.lost == null && it.enabled } ?: list.firstOrNull { it.lost == null }

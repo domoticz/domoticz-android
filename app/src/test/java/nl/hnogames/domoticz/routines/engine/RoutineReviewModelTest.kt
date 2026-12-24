@@ -57,7 +57,7 @@ class RoutineReviewModelTest {
     @Test
     fun eachStarterNamesAllItsEvents() {
         val r = waiting("r1").copy(
-            triggers = listOf(StarterEvent.ENTER, StarterEvent.EXIT).map { RoutineStarter(StarterKind.GEOFENCE, "1", it, name = "Home") },
+            starters = listOf(StarterEvent.ENTER, StarterEvent.EXIT).map { RoutineStarter(StarterKind.GEOFENCE, "1", it, name = "Home") },
         )
         assertEquals(listOf(StarterEvent.ENTER, StarterEvent.EXIT), RoutineReviewModel.starters(r).single().second)
     }

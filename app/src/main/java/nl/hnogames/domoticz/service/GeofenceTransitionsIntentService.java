@@ -56,7 +56,7 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
     }
 
     private void awaitAll(List<CountDownLatch> pending) {
-        // This is the job's worker thread: keep the job alive until the triggers are done (they time out on their own).
+        // This is the job's worker thread: keep the job alive until the starters are done (they time out on their own).
         try {
             for (CountDownLatch latch : pending)
                 latch.await(WidgetDeadline.TOTAL_MS + 2000L, TimeUnit.MILLISECONDS);

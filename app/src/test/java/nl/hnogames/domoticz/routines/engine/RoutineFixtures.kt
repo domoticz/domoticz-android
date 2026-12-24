@@ -27,7 +27,7 @@ object RoutineFixtures {
         name = "Evening",
         serverId = "s1",
         serverName = "Home",
-        triggers = sources.map { RoutineStarter(StarterKind.NFC, it, StarterEvent.FIRE) },
+        starters = sources.map { RoutineStarter(StarterKind.NFC, it, StarterEvent.FIRE) },
         checks = emptyList(),
         actions = listOf(RoutineAction(5, "Lamp", false, RoutineCommand.ON)),
         id = id,

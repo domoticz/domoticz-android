@@ -16,7 +16,7 @@ import java.util.ArrayList
 /**
  * Holds the state of [DevicePickerSingleFragment] over a rotation. It resolves the entry's server (an unscoped entry uses the active one)
  * and loads that server's devices through [WidgetDomoticz.forServer], so the app's active server and session are never touched. Only
- * devices a trigger can switch are offered (see [DevicePickerPickable]; [voice] narrows that for voice triggers). Create it and call [start] / [retry] on the main thread.
+ * devices an action can switch are offered (see [DevicePickerPickable]; [voice] narrows that for voice starters). Create it and call [start] / [retry] on the main thread.
  */
 class DevicePickerSingleViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableLiveData<DevicePickerSingleState>()

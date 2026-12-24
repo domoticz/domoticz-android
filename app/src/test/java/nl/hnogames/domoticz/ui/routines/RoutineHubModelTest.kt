@@ -30,7 +30,7 @@ class RoutineHubModelTest {
         source: String, enabled: Boolean = true, kind: StarterKind = StarterKind.NFC, name: String? = source, starter: Boolean = true,
     ) = Routine(
         name = "Evening", serverId = null, serverName = "S",
-        triggers = listOf(RoutineStarter(kind, source, StarterEvent.FIRE, name = name, enabled = starter)),
+        starters = listOf(RoutineStarter(kind, source, StarterEvent.FIRE, name = name, enabled = starter)),
         checks = emptyList(),
         actions = listOf(RoutineAction(1, "Lamp", false, RoutineCommand.FOLLOW_TRIGGER)),
         enabled = enabled, id = "r1",
@@ -93,7 +93,7 @@ class RoutineHubModelTest {
         val items = build(input(ready(routine("tag"))))
         assertEquals(HubItem.RoutineHeader(1, true), items[0])
         val card = items[1] as HubItem.RoutineCard
-        assertEquals(listOf(RoutineStarterLine(StarterKind.NFC, "tag", listOf(StarterEvent.FIRE))), card.triggers)
+        assertEquals(listOf(RoutineStarterLine(StarterKind.NFC, "tag", listOf(StarterEvent.FIRE))), card.starters)
         assertEquals(emptyList<RoutineNote>(), card.notes)
         assertNull(card.run)
         assertEquals(HubEmpty.None, HubSections.emptyState(build(input(ready(routine("tag"))), masterOn = false), null))
@@ -117,7 +117,7 @@ class RoutineHubModelTest {
     }
 
     @Test fun withSeveralKinds_onlyTheKindsThatAreOffAreNamed() {
-        val two = routine("tag").let { it.copy(triggers = it.triggers + RoutineStarter(StarterKind.WIFI, "home", StarterEvent.CONNECT, name = "home")) }
+        val two = routine("tag").let { it.copy(starters = it.starters + RoutineStarter(StarterKind.WIFI, "home", StarterEvent.CONNECT, name = "home")) }
         fun card(on: Set<StarterKind>) =
             routineCard(HubSections.build(null, { it in on }, 1, 0L, routines = input(ready(two))))
         card(setOf(StarterKind.NFC)).let {
@@ -137,10 +137,10 @@ class RoutineHubModelTest {
         fun notes(r: Routine = routine("tag"), master: Boolean = true, serverMissing: Boolean = false) =
             routineCard(build(input(ready(r), serverMissing = serverMissing), masterOn = master)).notes
 
-        assertEquals(listOf(RoutineNote.MISSING_TRIGGER), notes(r = routine("tag", name = null)))
+        assertEquals(listOf(RoutineNote.MISSING_STARTER), notes(r = routine("tag", name = null)))
         assertEquals(listOf(RoutineNote.MISSING_SERVER), notes(serverMissing = true))
         assertEquals(listOf(RoutineNote.MASTER_OFF), notes(master = false))
-        assertEquals(listOf(RoutineNote.TRIGGER_OFF), notes(r = routine("tag", starter = false)))
+        assertEquals(listOf(RoutineNote.STARTER_OFF), notes(r = routine("tag", starter = false)))
         assertEquals(listOf(RoutineNote.OFF), notes(r = routine("tag", enabled = false)))
     }
 
@@ -175,10 +175,10 @@ class RoutineHubModelTest {
     @Test fun aStarterOfItsOwnIsNamedByTheRoutine_andItsNoteIsTold() {
         val plain = routine("tag-z")
         val card = routineCard(
-            build(input(ready(plain.copy(note = "no_id", triggers = plain.triggers.map { it.copy(name = "Door tag") })))),
+            build(input(ready(plain.copy(note = "no_id", starters = plain.starters.map { it.copy(name = "Door tag") })))),
         )
-        assertEquals("Door tag", card.triggers.single().name)
+        assertEquals("Door tag", card.starters.single().name)
         assertEquals(RoutineReason("no_id"), card.reason)
-        assertTrue(RoutineNote.MISSING_TRIGGER !in card.notes)
+        assertTrue(RoutineNote.MISSING_STARTER !in card.notes)
     }
 }

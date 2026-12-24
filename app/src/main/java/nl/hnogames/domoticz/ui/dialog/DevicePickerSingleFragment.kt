@@ -29,7 +29,7 @@ import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
 
 /**
- * Single-select device picker for one trigger entry: searchable list of the devices of the entry's server (see
+ * Single-select device picker for one starter entry: searchable list of the devices of the entry's server (see
  * [DevicePickerSingleViewModel]). While the list loads there is a progress indicator, when it fails an offline message with Retry, and when
  * the server is no longer configured a "server not found" message. A tap on a device reports it under the request key given to [show] (see
  * [listen]) and closes the dialog; Cancel and Back report nothing. It never asks for a password: [DevicePickerResult.isProtected] tells
@@ -208,7 +208,7 @@ class DevicePickerSingleFragment : AppCompatDialogFragment() {
         /**
          * Shows the picker in [fm] under [tag] for the devices of the server [serverId] / [serverName] (both null: the active server);
          * the picked device goes to the listener of [requestKey]. Returns false when it could not be shown now (the state is saved);
-         * true when it is shown or one with this tag is open already. [voice]: the picker is for a voice trigger, so locks, security
+         * true when it is shown or one with this tag is open already. [voice]: the picker is for a voice starter, so locks, security
          * devices and protected devices are not offered (see [DevicePickerPickable]) and a hint line says some were left out.
          * [sensors]: the devices with a number to read are offered instead of the ones that can be switched.
          */

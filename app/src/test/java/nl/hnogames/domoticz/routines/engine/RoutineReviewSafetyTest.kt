@@ -48,7 +48,7 @@ class RoutineReviewSafetyTest {
         )
 
     @Test
-    fun selectAll_leavesOutDuplicatesAndTriggersThatWereOff() {
+    fun selectAll_leavesOutDuplicatesAndStartersThatWereOff() {
         val all = importOld(
             entry("tag-a", "First"), entry("tag-a", "Second"),
             entry("tag-b", "Off").replace("\"enabled\":true", "\"enabled\":false"),
@@ -248,7 +248,7 @@ class RoutineReviewSafetyTest {
         // switching it on does not answer the note while the other one still has the tag
         val others = listOf(routine("mine", "tag-a"))
         assertEquals(added.note, RoutineNotes.after(added.copy(enabled = true), added, others))
-        val moved = added.copy(triggers = added.triggers.map { it.copy(source = "tag-b") })
+        val moved = added.copy(starters = added.starters.map { it.copy(source = "tag-b") })
         assertNull(RoutineNotes.after(moved, added, others))
     }
 
@@ -305,9 +305,9 @@ class RoutineReviewSafetyTest {
             RefusalHelp(R.string.routine_import_refused_no_server, ImportWayOut.SERVERS), help(UpgradeWait.NO_SERVER),
         )
         assertEquals(ImportWayOut.SERVERS, help(UpgradeWait.SERVERS_UNREADABLE).way)
-        assertEquals(ImportWayOut.TRIGGERS, help(UpgradeWait.ROUTINES_UNREADABLE).way)
+        assertEquals(ImportWayOut.ROUTINES, help(UpgradeWait.ROUTINES_UNREADABLE).way)
         assertEquals(ImportWayOut.NONE, help(UpgradeWait.NEWER).way)
-        assertEquals(ImportWayOut.TRIGGERS, help(null).way)
-        assertEquals(ImportWayOut.TRIGGERS, RefusalHelp.of(ImportRefusal.DEVICE_UNREADABLE, null).way)
+        assertEquals(ImportWayOut.ROUTINES, help(null).way)
+        assertEquals(ImportWayOut.ROUTINES, RefusalHelp.of(ImportRefusal.DEVICE_UNREADABLE, null).way)
     }
 }

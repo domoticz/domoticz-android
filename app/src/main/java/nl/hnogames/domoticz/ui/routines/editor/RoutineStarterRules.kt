@@ -17,7 +17,7 @@ import nl.hnogames.domoticz.ui.routines.StarterAddPlace
 internal object RoutineStarterRules {
     /** The starter of [kind] and [source] as a routine has it, to add to another one: same id, name and data, switched on. */
     fun copy(routines: List<Routine>, kind: StarterKind, source: String): List<RoutineStarter> =
-        routines.firstNotNullOfOrNull { r -> r.triggers.filter { it.kind == kind && it.source == source }.ifEmpty { null } }
+        routines.firstNotNullOfOrNull { r -> r.starters.filter { it.kind == kind && it.source == source }.ifEmpty { null } }
             .orEmpty()
             .map { it.copy(enabled = true, data = it.data?.deepCopy(), extra = it.extra.deepCopy()) }
 
@@ -27,7 +27,7 @@ internal object RoutineStarterRules {
     fun alsoUsedBy(
         routines: List<Routine>, routineId: String, starter: RoutineStarter, normalize: (String?) -> String,
     ): List<String> = others(routines, routineId)
-        .filter { r -> r.triggers.any { StarterMatch.collides(it, starter, normalize) } }
+        .filter { r -> r.starters.any { StarterMatch.collides(it, starter, normalize) } }
         .map { it.name }
 
     /**
@@ -40,7 +40,7 @@ internal object RoutineStarterRules {
     else alsoUsedBy(routines, routineId, starter, normalize).firstOrNull()
 
     private fun placeSources(routines: List<Routine>, blocked: List<RoutineEntry.Blocked>) =
-        routines.flatMap { it.triggers }.filter { it.kind == StarterKind.GEOFENCE }.map { it.source } +
+        routines.flatMap { it.starters }.filter { it.kind == StarterKind.GEOFENCE }.map { it.source } +
             blocked.flatMap { it.sources }.filter { it.kind == StarterKind.GEOFENCE.name }.map { it.source }
 
     /** An id no routine has for a place, the switched off and the unreadable ones included. */
@@ -56,7 +56,7 @@ internal object RoutineStarterRules {
         blocked: List<RoutineEntry.Blocked> = emptyList(),
     ): String {
         // one that cannot be read may have it differently
-        val differs = others(routines, routineId).flatMap { it.triggers }.any {
+        val differs = others(routines, routineId).flatMap { it.starters }.any {
             it.kind == StarterKind.GEOFENCE && it.source == edited.source && it.data != edited.data
         } || blocked.any { RoutineSource(StarterKind.GEOFENCE.name, edited.source) in it.sources }
         return if (differs) newPlaceId(routines, blocked).toString() else edited.source
@@ -70,7 +70,7 @@ internal object RoutineStarterRules {
         wanted: String, source: String, routines: List<Routine>,
         blocked: List<RoutineEntry.Blocked> = emptyList(),
     ): String {
-        val starters = routines.flatMap { it.triggers } +
+        val starters = routines.flatMap { it.starters } +
             blocked.flatMap { RoutineMigration.startersOf(it).orEmpty() }
         val used = starters
             .filter { it.kind == StarterKind.BEACON && it.source != source }

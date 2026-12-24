@@ -9,7 +9,7 @@ import nl.hnogames.domoticz.service.WifiReceiverManager
 import nl.hnogames.domoticz.routines.engine.RoutineSideEffects
 
 /**
- * The pure rules for turning a trigger kind on, shared by the settings screen and the Quick Settings tiles.
+ * The pure rules for turning a starter kind on, shared by the settings screen and the Quick Settings tiles.
  * Kept free of Android classes so it runs in plain JVM tests.
  */
 object KindSwitchRules {
@@ -47,7 +47,7 @@ object KindSwitchRules {
         StarterKind.SPEECH -> Feature.SPEECH
     }
 
-    /** The pref key a permission result switches on; null for features without a trigger switch. */
+    /** The pref key a permission result switches on; null for features without a starter switch. */
     @JvmStatic
     fun prefKeyOf(feature: Feature): String? = when (feature) {
         Feature.WIFI_TRIGGER -> KEY_WIFI
@@ -72,14 +72,14 @@ object KindSwitchRules {
 }
 
 /**
- * What switching a trigger kind on or off does besides storing the pref. The settings screen and the tiles call this
+ * What switching a starter kind on or off does besides storing the pref. The settings screen and the tiles call this
  * instead of each keeping its own copy.
  */
 object KindFeatureSwitch {
     @JvmStatic
     fun isNfcSupported(context: Context): Boolean = NfcAdapter.getDefaultAdapter(context) != null
 
-    /** Wi-Fi trigger: stop the workers, and start the manager again when [enabled]. */
+    /** Wi-Fi starter: stop the workers, and start the manager again when [enabled]. */
     @JvmStatic
     fun applyWifi(context: Context, enabled: Boolean) {
         // before the first check: being on a network already is not joining it

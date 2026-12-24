@@ -18,7 +18,7 @@ import nl.hnogames.domoticz.widgets.WidgetEntitlement
 
 /**
  * Hosts [RoutineEditorFragment]. The optional extra [EXTRA_ID] edits that routine; without it a new one is made.
- * Premium only, gated as the trigger hub ([RoutinesEntry]).
+ * Premium only, gated as the routine hub ([RoutinesEntry]).
  */
 class RoutineEditorActivity : AppCompatAssistActivity() {
     /** The premium answer is awaited, so a recreated activity is not one that was already let in. */

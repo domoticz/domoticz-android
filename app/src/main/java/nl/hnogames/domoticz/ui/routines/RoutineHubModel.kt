@@ -20,11 +20,11 @@ class RoutineHubInput(
     val serverMissing: (Routine) -> Boolean,
 )
 
-/** One trigger of a routine; [name] is null when the routine has no starter for its source. */
+/** One starter of a routine; [name] is null when the routine has no starter for its source. */
 data class RoutineStarterLine(val kind: StarterKind, val name: String?, val events: List<StarterEvent>)
 
 /** A state of a routine card, each shown as a sentence. */
-enum class RoutineNote { DAMAGED, NEEDS_NEWER, MISSING_TRIGGER, MISSING_SERVER, MASTER_OFF, MASTER_KINDS_OFF, TRIGGER_OFF, OFF }
+enum class RoutineNote { DAMAGED, NEEDS_NEWER, MISSING_STARTER, MISSING_SERVER, MASTER_OFF, MASTER_KINDS_OFF, STARTER_OFF, OFF }
 
 enum class RoutineRunText { RUNNING, DONE, FAILED, NO_MATCH, UNREADABLE, INTERRUPTED }
 
@@ -96,7 +96,7 @@ object RoutineHubSection {
         }
         // a list that cannot be read is told by the repair banner, not as "none yet"
         val none = filter == null && cards.isEmpty() && input.list !is RoutineList.Unreadable
-        // the editor can make the first trigger, so a routine can always be started
+        // the editor can make the first starter, so a routine can always be started
         return when {
             cards.isNotEmpty() -> listOf(HubItem.RoutineHeader(cards.size, true)) + cards
             // the button is under the text that says there are none
@@ -117,7 +117,7 @@ object RoutineHubSection {
         val routine = entry.routine
         var missing = false
         var starterOff = false
-        val triggers = routine.triggers.groupBy { it.kind to it.source }.map { (key, list) ->
+        val starters = routine.starters.groupBy { it.kind to it.source }.map { (key, list) ->
             val (kind, source) = key
             val events = list.map { it.event }
             // a starter of the routine's own says itself what it is called and whether it is on
@@ -133,16 +133,16 @@ object RoutineHubSection {
             RoutineStarterLine(kind, null, events)
         }
         val notes = ArrayList<RoutineNote>()
-        if (missing) notes.add(RoutineNote.MISSING_TRIGGER)
+        if (missing) notes.add(RoutineNote.MISSING_STARTER)
         if (input.serverMissing(routine)) notes.add(RoutineNote.MISSING_SERVER)
-        val kinds = routine.triggers.map { it.kind }.distinct()
+        val kinds = routine.starters.map { it.kind }.distinct()
         val offKinds = kinds.filterNot(masterOn)
         // with several kinds the others still start it, so name the ones that are off
         if (offKinds.isNotEmpty()) notes.add(if (kinds.size > 1) RoutineNote.MASTER_KINDS_OFF else RoutineNote.MASTER_OFF)
-        if (starterOff) notes.add(RoutineNote.TRIGGER_OFF)
+        if (starterOff) notes.add(RoutineNote.STARTER_OFF)
         if (!routine.enabled) notes.add(RoutineNote.OFF)
         return HubItem.RoutineCard(
-            index, entry, triggers, notes, run(input.lastRun(routine.id), now),
+            index, entry, starters, notes, run(input.lastRun(routine.id), now),
             StarterRowUi.serverLabel(routine.serverName, serverCount), offKinds,
             RoutineReason.of(routine, ready),
         )

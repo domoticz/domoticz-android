@@ -82,7 +82,7 @@ class RoutineEditorControllerTest {
     /** A tag captured as a starter of the routine, named as its id. */
     private fun RoutineEditorController.addTag(id: String = "tag-a") = starterCaptured(StarterKind.NFC, tag(id, id))
 
-    /** A new routine with one trigger and one action. */
+    /** A new routine with one starter and one action. */
     private fun filled(): RoutineEditorController = editor().also {
         it.addTag()
         assertTrue(it.beginPick(null))
@@ -695,11 +695,11 @@ class RoutineEditorControllerTest {
         assertTrue(stored().isEmpty())
     }
 
-    @Test fun aSwitchedOffTriggerOrKindIsSaid() {
+    @Test fun aSwitchedOffStarterOrKindIsSaid() {
         val c = filled()
         assertNull(c.view()!!.sources.single().off)
         c.setStarterEnabled(c.view()!!.sources.single().key, false)
-        assertEquals(SourceOff.TRIGGER, c.view()!!.sources.single().off)
+        assertEquals(SourceOff.STARTER, c.view()!!.sources.single().off)
         env.kindsOn = false
         assertEquals(SourceOff.KIND, c.view()!!.sources.single().off)
     }
@@ -708,7 +708,7 @@ class RoutineEditorControllerTest {
         assertEquals(EditorClosed.GONE, editor("nothing").closed)
     }
 
-    // ---- the triggers of the routine ------------------------------------------------------------------------------
+    // ---- the starters of the routine ------------------------------------------------------------------------------
 
     private fun RoutineEditorController.sourceNames() = view()!!.sources.map { it.name }
 
@@ -732,7 +732,7 @@ class RoutineEditorControllerTest {
         val plain = RoutineFixtures.routine("s2")
         val data = JsonObject().apply { addProperty("ssid", "Attic") }
         return plain.copy(
-            triggers = listOf(
+            starters = listOf(
                 RoutineStarter(StarterKind.NFC, source, StarterEvent.FIRE, extra(), "Door tag", on, data),
             ),
             actions = plain.actions.map { it.copy(exact = true, id = "a1", extra = extra()) },
@@ -745,7 +745,7 @@ class RoutineEditorControllerTest {
         return editor(routine.id, s)
     }
 
-    @Test fun anOwnStarterIsShownWithItsName_notAsAMissingTrigger() {
+    @Test fun anOwnStarterIsShownWithItsName_notAsAMissingStarter() {
         val item = own(converted()).view()!!.sources.single()
         assertEquals("Door tag", item.name)
         assertNull(item.note)
@@ -804,7 +804,7 @@ class RoutineEditorControllerTest {
         assertTrue(c.finished)
 
         val wifi = routine.copy(
-            id = "s3", triggers = routine.triggers + routine.triggers[0].copy(
+            id = "s3", starters = routine.starters + routine.starters[0].copy(
                 kind = StarterKind.WIFI, source = "home", event = StarterEvent.CONNECT, enabled = false,
             ),
         )
@@ -826,7 +826,7 @@ class RoutineEditorControllerTest {
     private fun door(exact: Boolean = false, command: RoutineCommand = RoutineCommand.OFF): Routine {
         val plain = converted()
         return plain.copy(
-            triggers = listOf(RoutineStarter(StarterKind.WIFI, "home", StarterEvent.CONNECT, name = "Home")),
+            starters = listOf(RoutineStarter(StarterKind.WIFI, "home", StarterEvent.CONNECT, name = "Home")),
             actions = plain.actions.map { it.copy(command = command, exact = exact, allowGuarded = !exact) },
         )
     }
@@ -952,7 +952,7 @@ class RoutineEditorControllerTest {
         assertTrue(c.finished)
         val routine = stored().single()
         assertTrue(routine.actions.single().allowGuarded)
-        assertEquals(listOf("tag-a"), routine.triggers.map { it.source })
+        assertEquals(listOf("tag-a"), routine.starters.map { it.source })
     }
 
     @Test fun anOpenQuestionIsNotAYesForANewEditor() {
@@ -1212,8 +1212,8 @@ class RoutineEditorControllerTest {
 
     private fun sources(s: MapState = state) = RoutineDraftJson.read(s["draft"])!!.sources
 
-    private fun otherRoutine(vararg triggers: RoutineStarter) {
-        val other = RoutineFixtures.routine("other").copy(name = "Other", triggers = triggers.toList())
+    private fun otherRoutine(vararg starters: RoutineStarter) {
+        val other = RoutineFixtures.routine("other").copy(name = "Other", starters = starters.toList())
         assertEquals(RoutineWrite.OK, env.store.save(other))
     }
 
@@ -1365,22 +1365,22 @@ class RoutineEditorControllerTest {
             JsonObject().apply { addProperty("ssid", "home"); addProperty("kept", "yes") },
         )
         val tagged = RoutineStarter(StarterKind.NFC, "t1", StarterEvent.FIRE, name = "Door", data = JsonObject())
-        val c = own(converted().copy(triggers = listOf(starter, tagged)))
+        val c = own(converted().copy(starters = listOf(starter, tagged)))
         c.rename("Unsaved")
         c.change(StarterKind.WIFI, wifi("work", "Mine"))
         c.save()
         assertTrue(c.finished)
         val saved = stored().single()
         assertEquals("Unsaved", saved.name)
-        assertEquals(listOf("work", "t1"), saved.triggers.map { it.source })
-        val changed = saved.triggers.first()
+        assertEquals(listOf("work", "t1"), saved.starters.map { it.source })
+        val changed = saved.starters.first()
         assertEquals(listOf("Mine", false, StarterEvent.DISCONNECT), listOf(changed.name, changed.enabled, changed.event))
         assertEquals(extra, changed.extra)
         assertEquals("work", changed.data!!.get("ssid").asString)
         assertEquals("yes", changed.data!!.get("kept").asString)
     }
 
-    @Test fun theSameTriggerChangesNothing() {
+    @Test fun theSameStarterChangesNothing() {
         val c = own(door())
         c.change(StarterKind.WIFI, wifi("home", "Home"))
         assertFalse(c.unsaved)
@@ -1407,7 +1407,7 @@ class RoutineEditorControllerTest {
         assertEquals(EditorNotice.StarterGone, again.notice)
     }
 
-    @Test fun aTriggerTheRoutineHasAlreadyIsNotTakenTwice() {
+    @Test fun aStarterTheRoutineHasAlreadyIsNotTakenTwice() {
         val c = starterEditor()
         c.starterCaptured(StarterKind.WIFI, wifi("home"))
         c.starterCaptured(StarterKind.WIFI, wifi("work"))
@@ -1448,11 +1448,11 @@ class RoutineEditorControllerTest {
 
     @Test fun aMovedPlaceForgetsWhereThePhoneWas() {
         val starter = placeRoutine()
-        val c = own(converted().copy(triggers = listOf(starter)))
+        val c = own(converted().copy(starters = listOf(starter)))
         c.change(StarterKind.GEOFENCE, place(300))
         val id = starter.source.toInt()
         val states = savedWithEffects(c, id)
-        assertEquals(starter.source, stored().single().triggers.single().source)
+        assertEquals(starter.source, stored().single().starters.single().source)
         // an unknown state never fires, whatever is reported first
         assertNull(states[id])
         assertFalse(GeofenceTransitionRule.decide(states[id], GeofenceTransitionRule.Transition.EXIT).fire)
@@ -1461,10 +1461,10 @@ class RoutineEditorControllerTest {
     @Test fun aMovedPlaceThatAnotherRoutineHasGetsAnIdOfItsOwn() {
         val starter = placeRoutine()
         otherRoutine(starter)
-        val c = own(converted().copy(triggers = listOf(starter)))
+        val c = own(converted().copy(starters = listOf(starter)))
         c.change(StarterKind.GEOFENCE, place(100, lat = 53.0))
         val states = savedWithEffects(c, starter.source.toInt())
-        val saved = stored().first { it.id != "other" }.triggers.single()
+        val saved = stored().first { it.id != "other" }.starters.single()
         assertNotEquals(starter.source, saved.source)
         assertEquals(53.0, saved.data!!.get("latitude").asDouble, 0.0)
         // the other routine's place is as it was, and so is what is known of it
@@ -1506,7 +1506,7 @@ class RoutineEditorControllerTest {
 
     private fun lamp(idx: Int) = DeviceRead.Found(DeviceFixtures.device(idx = idx, name = "Lamp"), null)
 
-    /** A converted routine as a trigger left it: exact, repeating its starter. */
+    /** A converted routine as an old trigger left it: exact, repeating its starter. */
     private fun converted1(): Routine = door(exact = true, command = RoutineCommand.FOLLOW_TRIGGER)
 
     @Test fun aStarterAddedToAnUnguardedExactTargetDropsExact() {
@@ -1571,9 +1571,9 @@ class RoutineEditorControllerTest {
         c.picked(5, "Lamp", false)
         c.save()
         assertTrue(c.finished)
-        val triggers = stored().single().triggers
-        assertEquals(listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT), triggers.map { it.event })
-        assertEquals("Attic", triggers.first().data!!.get("ssid").asString)
+        val starters = stored().single().starters
+        assertEquals(listOf(StarterEvent.CONNECT, StarterEvent.DISCONNECT), starters.map { it.event })
+        assertEquals("Attic", starters.first().data!!.get("ssid").asString)
     }
 
     @Test fun theLastEventOfAStarterStays() {

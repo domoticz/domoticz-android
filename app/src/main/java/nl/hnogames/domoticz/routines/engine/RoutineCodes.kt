@@ -93,7 +93,7 @@ internal class Pinned<T : Any> {
 internal typealias RoutineCodeMap = Map<String, Map<String, RoutineCode>>
 
 /**
- * The passcodes of routine actions, plain text as trigger passwords are, under their own key so that a routine, its
+ * The passcodes of routine actions, plain text as the old trigger passwords were, under their own key so that a routine, its
  * baseline, a draft or a log never holds one.
  */
 internal object RoutineCodes {

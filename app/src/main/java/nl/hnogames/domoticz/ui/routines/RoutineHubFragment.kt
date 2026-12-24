@@ -74,7 +74,7 @@ class RoutineHubViewModel : ViewModel() {
 }
 
 /**
- * The trigger hub: hint banners, filter chips, the routines, a section per trigger kind (header with master switch and
+ * The routine hub: hint banners, filter chips, the routines, a section per starter kind (header with master switch and
  * settings) and the empty state. It reloads on resume.
  */
 class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubActions, StarterKindHost {
@@ -450,7 +450,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_trigger_hub), RoutineHubAc
 
     override fun onRoutineDelete(card: HubItem.RoutineCard) {
         val message =
-            if (RoutineNote.MISSING_TRIGGER in card.notes) R.string.routine_delete_no_trigger
+            if (RoutineNote.MISSING_STARTER in card.notes) R.string.routine_delete_no_trigger
             else R.string.routine_delete_message
         RoutineConfirmDialog.show(
             childFragmentManager, ACTION_DELETE_ROUTINE, identity(card.entry),

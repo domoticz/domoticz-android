@@ -35,7 +35,7 @@ class RoutineStarterRulesTest {
     private fun captured(kind: StarterKind, entry: Any) = RoutineMigration.starters(kind, entry, emptySet(), normalize)
 
     private fun routine(id: String, vararg starters: RoutineStarter) =
-        RoutineFixtures.routine(id, "x").copy(name = "Name $id", triggers = starters.toList())
+        RoutineFixtures.routine(id, "x").copy(name = "Name $id", starters = starters.toList())
 
     private fun starter(kind: StarterKind, source: String, data: Pair<String, String>? = null) = RoutineStarter(
         kind, source, StarterEvent.FIRE, name = "S",

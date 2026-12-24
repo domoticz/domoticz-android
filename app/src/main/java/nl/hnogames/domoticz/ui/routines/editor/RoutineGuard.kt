@@ -45,7 +45,7 @@ data class GuardSummary(
     companion object {
         fun of(routine: Routine, actions: List<RoutineAction>, name: (StarterKind, String) -> String?) = GuardSummary(
             actions,
-            routine.triggers.filter { it.enabled }
+            routine.starters.filter { it.enabled }
                 .map { GuardStarter(it.kind, name(it.kind, it.source) ?: it.name.orEmpty(), it.event) },
             checks = routine.checks, activeServer = routine.activeServer, serverName = routine.serverName,
         )

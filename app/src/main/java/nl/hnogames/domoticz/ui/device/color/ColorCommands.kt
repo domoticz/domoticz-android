@@ -260,7 +260,7 @@ class ColorCommands(
     }
 }
 
-/** The server call that sends [plan] to the device [idx]; the colour sheets and the triggers share it. */
+/** The server call that sends [plan] to the device [idx]; the colour sheets and the routines share it. */
 internal fun Domoticz.sendColourPlan(idx: Int, plan: ColorSendPlan, password: String?, receiver: setCommandReceiver) {
     when (plan) {
         is ColorSendPlan.Kelvin -> setAction(

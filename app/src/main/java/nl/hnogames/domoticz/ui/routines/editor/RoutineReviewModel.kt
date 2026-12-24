@@ -86,7 +86,7 @@ internal object RoutineReviewModel {
 
     /** The starters that are on, one line each with all the events it starts on, as (kind, source) to events. */
     fun starters(routine: Routine): List<Pair<RoutineStarter, List<StarterEvent>>> =
-        routine.triggers.filter { it.enabled }.groupBy { it.kind to it.source }.values
+        routine.starters.filter { it.enabled }.groupBy { it.kind to it.source }.values
             .map { list -> (list.firstOrNull { it.name != null } ?: list.first()) to list.map { it.event }.distinct() }
 
     /** What "select all" chooses: ids with what was shown of them. */

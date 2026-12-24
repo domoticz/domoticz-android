@@ -94,7 +94,7 @@ class RoutineExecutionTest {
         fun start(vararg starters: StarterRef) = execution.start(
             RunRequest("r1", StarterKind.NFC, StarterEvent.FIRE, time, "w${works++}", starters = starters.toList()),
         ) { finished++ }
-        add { it.copy(triggers = listOf(it.triggers.single().copy(enabled = false),
+        add { it.copy(starters = listOf(it.starters.single().copy(enabled = false),
             RoutineStarter(StarterKind.NFC, "tag-b", StarterEvent.FIRE))) }
         start(from)
         assertEquals(emptyList<Int>(), sent)

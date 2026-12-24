@@ -35,13 +35,13 @@ object RoutineNotes {
         routine: Routine, before: Routine?, others: List<Routine>, blocked: List<RoutineEntry.Blocked> = emptyList(),
     ): String? {
         val note = routine.note ?: return null
-        val on = routine.triggers.filter { it.enabled }
+        val on = routine.starters.filter { it.enabled }
         if (on.isEmpty() || on.any { isLost(it.source, it.data) }) return note
-        fun starters(r: Routine?) = r?.triggers.orEmpty().map { listOf(it.kind, it.source, it.enabled, it.data) }.toSet()
+        fun starters(r: Routine?) = r?.starters.orEmpty().map { listOf(it.kind, it.source, it.enabled, it.data) }.toSet()
         val changed = before != null && starters(before) != starters(routine)
         // one that cannot be read in full may use any starter
         fun held(mine: RoutineStarter) =
-            others.any { other -> other.triggers.any { it.kind == mine.kind && it.source == mine.source } } ||
+            others.any { other -> other.starters.any { it.kind == mine.kind && it.source == mine.source } } ||
                 blocked.any { !it.sourcesComplete || RoutineSource(mine.kind.name, mine.source) in it.sources }
         val named = note.substringAfter(':', "")
         val otherGone = named.isNotEmpty() && others.none { it.id == named } && blocked.none { it.id == named }

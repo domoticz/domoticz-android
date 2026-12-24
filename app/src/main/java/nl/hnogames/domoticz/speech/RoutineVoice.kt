@@ -42,7 +42,7 @@ object RoutineVoice {
      * say so when it started none.
      */
     fun off(routines: List<Routine>, source: String, normalize: (String?) -> String): List<Routine> {
-        fun speech(r: Routine) = r.triggers.filter { it.kind == StarterKind.SPEECH }
+        fun speech(r: Routine) = r.starters.filter { it.kind == StarterKind.SPEECH }
         val heard = normalize(source)
         if (heard.isEmpty()) return emptyList()
         return routines.filter { r ->

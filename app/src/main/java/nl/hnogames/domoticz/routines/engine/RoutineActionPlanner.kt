@@ -86,7 +86,7 @@ sealed class RoutinePlan {
 object RoutineActionPlanner {
     /**
      * @param device the device, scene or group just fetched for [action], null when there is none
-     * @param kind the kind and [event] of the trigger that started the run; only [RoutineCommand.FOLLOW_TRIGGER] uses them
+     * @param kind the kind and [event] of the starter that started the run; only [RoutineCommand.FOLLOW_TRIGGER] uses them
      * @param bounds the setpoint range of a device that reports none
      * @param labels the selector level names, for a [RoutineCommand.FOLLOW_TRIGGER] with a level
      * @param serverId the server [device] was fetched from, for what it is known to take of a colour
@@ -254,9 +254,9 @@ object RoutineActionPlanner {
     }
 
     /**
-     * Exactly what the trigger itself would send for this device, see [StarterCommandPlan]; a voice phrase sends what
+     * Exactly what the starter itself would send for this device, see [StarterCommandPlan]; a voice phrase sends what
      * [SwitchCommandPlan] makes of the [spoken] word, as a saved phrase with its own action does. So neither an unknown state nor
-     * the family ([VoicePolicy.controllable]) refuses here: a simple trigger sends on or off to any device that is not a
+     * the family ([VoicePolicy.controllable]) refuses here: a plain starter plan sends on or off to any device that is not a
      * lock or protected, sensors and inverted blinds included.
      */
     private fun follow(
@@ -270,7 +270,7 @@ object RoutineActionPlanner {
         val exact = isExact(action)
         if (!exact && levelName != null && sceneOrGroup) return refused(RoutineRefusal.BAD_VALUE)
         val levelNames = if (exact || levelName != null) labels.levelNames(device) else null
-        // the trigger's own plan would send a level past the last one for a name that is gone; an exact action keeps that
+        // the starter's own plan would send a level past the last one for a name that is gone; an exact action keeps that
         if (!exact && levelName != null && levelNames?.contains(levelName) != true) return refused(RoutineRefusal.NO_SUCH_LEVEL)
         val sceneType = if (sceneOrGroup) device.type else null
         val command = if (kind == StarterKind.SPEECH && event == StarterEvent.FIRE) {

@@ -22,7 +22,7 @@ class RoutineDraftTest {
         val r = RoutineFixtures.routine("r1", "tag-a", "tag-b")
         return RoutineDraft.of(
             r.copy(
-                triggers = r.triggers.map { it.copy(extra = extra("t")) },
+                starters = r.starters.map { it.copy(extra = extra("t")) },
                 checks = listOf(
                     RoutineCheck.TimeWindow(60, 120, extra("c")), RoutineCheck.Weekdays(setOf(1, 7)),
                     RoutineCheck.Night(-10, 10), RoutineCheck.SensorRange(3, "Hall", "Temp", null, 20.5),
@@ -80,7 +80,7 @@ class RoutineDraftTest {
     }
 
     @Test
-    fun anEmptyName_becomesTheNameOfTheFirstTrigger() {
+    fun anEmptyName_becomesTheNameOfTheFirstStarter() {
         assertEquals("tag-a!", RoutineDefaults.name(full().copy(name = "  ")) { it.source + "!" })
         assertEquals("Evening", RoutineDefaults.name(full()) { null })
         assertEquals("", RoutineDefaults.name(RoutineDraft.new(null, null)) { "x" })
@@ -119,9 +119,9 @@ class RoutineDraftTest {
     fun everySchema2FieldSurvivesTheDraft_andAnotherCommandIsNoLongerExact() {
         val plain = RoutineFixtures.routine("r1", "tag-a")
         val data = extra("d")
-        val starter = plain.triggers[0].copy(extra = extra("t"), name = "Door", data = data)
+        val starter = plain.starters[0].copy(extra = extra("t"), name = "Door", data = data)
         val routine = plain.copy(
-            triggers = listOf(starter, starter.copy(name = "Back door", enabled = false, data = null)),
+            starters = listOf(starter, starter.copy(name = "Back door", enabled = false, data = null)),
             actions = listOf(plain.actions[0].copy(exact = true, id = "a1", allowGuarded = true, unconfirmed = true)),
             note = "duplicate", serverId = null, serverName = null, activeServer = true,
         )

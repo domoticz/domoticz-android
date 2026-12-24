@@ -31,7 +31,7 @@ import nl.hnogames.domoticz.widgets.WidgetEntitlement
 
 /**
  * The routines that are off until the user looked at them. Ordinary ones are chosen and switched on together; the others
- * one by one. Premium only, gated as the trigger hub ([RoutinesEntry]).
+ * one by one. Premium only, gated as the routine hub ([RoutinesEntry]).
  */
 class RoutineReviewActivity : AppCompatAssistActivity() {
     /** The premium answer is awaited, so a recreated activity is not one that was already let in. */
@@ -217,8 +217,8 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
     private fun body(review: RoutineReviewViewModel, item: ReviewItem): String {
         val routine = item.routine
         val lines = ArrayList<String>()
-        RoutineReviewModel.starters(routine).forEach { (trigger, events) ->
-            lines.add(RoutineTexts.whenLine(this, RoutineStarterLine(trigger.kind, trigger.name.orEmpty(), events)))
+        RoutineReviewModel.starters(routine).forEach { (starter, events) ->
+            lines.add(RoutineTexts.whenLine(this, RoutineStarterLine(starter.kind, starter.name.orEmpty(), events)))
         }
         lines.addAll(RoutineGuardTexts.actions(this, routine.actions))
         lines.add(RoutineGuardTexts.conditions(this, routine.checks))

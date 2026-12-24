@@ -4,7 +4,7 @@ import nl.hnogames.domoticz.containers.NFCInfo
 import nl.hnogames.domoticz.routines.NfcTagIntent
 import nl.hnogames.domoticz.routines.StarterKind
 
-/** The pure parts of adding an NFC trigger: reading the tag, the capture step rules, the suggested name and the entry to store. */
+/** The pure parts of adding an NFC starter: reading the tag, the capture step rules, the suggested name and the entry to store. */
 object StarterAddNfc {
     /** Whether the phone can read a tag now. */
     enum class Readiness { READY, OFF, NO_HARDWARE }
@@ -21,7 +21,7 @@ object StarterAddNfc {
     /** The id of a tag read in reader mode: the same text [NfcTagIntent] gives at runtime, so a stored entry matches its tag. Null: no id. */
     fun tagId(bytes: ByteArray?): String? = NfcTagIntent.hex(bytes)
 
-    /** True when reader mode should be on: the screen is in front, the capture step of an NFC trigger shows, and the phone can read. */
+    /** True when reader mode should be on: the screen is in front, the capture step of an NFC starter shows, and the phone can read. */
     fun readerWanted(s: AddStarterState, resumed: Boolean, readiness: Readiness): Boolean =
         resumed && s.kind == StarterKind.NFC && s.step == AddStep.CAPTURE && readiness == Readiness.READY
 

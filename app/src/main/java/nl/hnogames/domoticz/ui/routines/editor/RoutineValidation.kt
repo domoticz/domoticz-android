@@ -90,7 +90,7 @@ object RoutineValidation {
                 ) add(RoutineIssue.Problem.BAD_SENSOR_RANGE, row.key)
             }
         }
-        // a routine stored without actions, a converted trigger without a device, may stay so
+        // a routine stored without actions, a converted old trigger without a device, may stay so
         if (d.actions.isEmpty() && d.baselineRoutine()?.actions?.isEmpty() != true) add(RoutineIssue.Problem.NO_ACTION)
         if (d.actions.size > Routine.MAX_ACTIONS) add(RoutineIssue.Problem.TOO_MANY_ACTIONS)
         // a stored action that was not touched must not block saving something else; the run still refuses it

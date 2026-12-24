@@ -31,7 +31,7 @@ class PermissionRegistryTest {
     }
 
     @Test
-    fun bluetoothTrigger_needsConnectOnlyFrom31() {
+    fun bluetoothStarter_needsConnectOnlyFrom31() {
         for (sdk in listOf(26, 29, 30)) {
             assertTrue(spec(Feature.BLUETOOTH_TRIGGER, sdk).foreground.isEmpty())
             assertEquals(FeatureStatus.NOT_APPLICABLE, eval(Feature.BLUETOOTH_TRIGGER, sdk, emptySet()))

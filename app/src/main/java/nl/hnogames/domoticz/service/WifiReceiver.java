@@ -78,7 +78,7 @@ public class WifiReceiver extends Worker {
 
         // Permission revoked while the feature is on: paused, resumes once granted again
         if (!PermissionGate.isUsable(context, Feature.WIFI_TRIGGER)) {
-            Log.i("WiseFyReceiver", "Wi-Fi trigger paused: location permission missing");
+            Log.i("WiseFyReceiver", "Wi-Fi starter paused: location permission missing");
             return Result.success();
         }
 
@@ -144,9 +144,9 @@ public class WifiReceiver extends Worker {
         SwitchFire.run(context, StarterKind.WIFI, event, idx, password,
                 value, isSceneOrGroup, serverId, serverName,
                 WidgetDeadline.TOTAL_MS, outcome -> {
-                    Log.i("WiseFyReceiver", "Wifi trigger " + event + ": " + outcome);
+                    Log.i("WiseFyReceiver", "Wifi starter " + event + ": " + outcome);
                     if (outcome != RunOutcome.NOTHING_TO_SEND && outcome != RunOutcome.SERVER_MISSING) {
-                        // Request a widget reload so widgets reflect the changed device state after a Wifi-triggered toggle
+                        // Request a widget reload so widgets reflect the changed device state after a toggle started by Wi-Fi
                         try {
                             WidgetUpdateHelper.requestImmediateReload(context);
                         } catch (Exception e) {

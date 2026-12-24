@@ -90,7 +90,7 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
             last.visibility = body.visibility
             if (routine != null) {
                 val lines = ArrayList<String>()
-                lines.add(c.getString(R.string.routine_when, item.triggers.joinToString("; ") { RoutineTexts.whenLine(c, it) }))
+                lines.add(c.getString(R.string.routine_when, item.starters.joinToString("; ") { RoutineTexts.whenLine(c, it) }))
                 lines.add(c.getString(R.string.routine_only_if, RoutineTexts.onlyIf(c, routine.checks)))
                 lines.add(c.getString(R.string.routine_do, routine.actions.joinToString("; ") { RoutineTexts.action(c, it) }))
                 item.serverLabel?.let { lines.add(it) }

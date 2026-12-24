@@ -9,7 +9,7 @@ import nl.hnogames.domoticz.utils.GeofenceStateForget
 import nl.hnogames.domoticz.utils.GeofenceStateStore
 import nl.hnogames.domoticz.utils.GeoUtils
 
-/** What a change to a trigger master switch must set in motion besides the stored data. */
+/** What a change to a starter kind master switch must set in motion besides the stored data. */
 interface StarterSideEffects {
     /**
      * The master switch of [kind] was stored as [on]. No permission checks are done here: callers must run

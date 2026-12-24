@@ -10,7 +10,7 @@ import nl.hnogames.domoticz.routines.BluetoothMatch
 import nl.hnogames.domoticz.routines.StarterKind
 
 /**
- * The pure parts of adding a Bluetooth trigger: what the "Choose a device" step offers (the paired devices only, nothing is
+ * The pure parts of adding a Bluetooth starter: what the "Choose a device" step offers (the paired devices only, nothing is
  * scanned), the "already added" check, the suggested name and the entry to store. A new entry has the device address as its
  * id (see [BluetoothMatch]); device names come from other devices and are made safe by [StarterDisplayText] before they are shown.
  */

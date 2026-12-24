@@ -105,7 +105,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
 
     override fun onResume() {
         super.onResume()
-        // the first resume follows the load; later ones may find other triggers or a server that answers again
+        // the first resume follows the load; later ones may find other starters or a server that answers again
         editor.refresh()
     }
 
@@ -122,10 +122,10 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
         super.onDestroyView()
     }
 
-    // ---- a new trigger -------------------------------------------------------------------------------------------
+    // ---- a new starter -------------------------------------------------------------------------------------------
 
-    /** The add flow of the trigger screen, without the device step. */
-    fun newTrigger() {
+    /** The add flow of the Routines screen, without the device step. */
+    fun newStarter() {
         AddStarterFlowFragment.show(childFragmentManager)
     }
 
@@ -566,11 +566,11 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
             }
             val off = when (s.off) {
                 null -> null
-                SourceOff.TRIGGER -> getString(R.string.routine_note_trigger_off)
+                SourceOff.STARTER -> getString(R.string.routine_note_trigger_off)
                 SourceOff.KIND -> getString(R.string.routine_note_master_off)
             }
             EditorRow(
-                s.key, RoutineTexts.claim(c, s.kind, name),
+                s.key, RoutineTexts.usedBy(c, s.kind, name),
                 s.events.joinToString(", ") { RoutineEditorStrings.event(c, s.kind, it) },
                 note = listOfNotNull(
                     note.takeUnless { s.blocked }, off,

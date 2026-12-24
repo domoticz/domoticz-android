@@ -11,8 +11,8 @@ import org.junit.Test
 class StarterMatchTest {
     private val normalize: (String?) -> String = { it.orEmpty().lowercase() }
 
-    private fun routine(id: String, vararg triggers: RoutineStarter) =
-        RoutineFixtures.routine(id).copy(triggers = triggers.toList())
+    private fun routine(id: String, vararg starters: RoutineStarter) =
+        RoutineFixtures.routine(id).copy(starters = starters.toList())
 
     private fun starter(
         kind: StarterKind, source: String, name: String? = null, enabled: Boolean = true,

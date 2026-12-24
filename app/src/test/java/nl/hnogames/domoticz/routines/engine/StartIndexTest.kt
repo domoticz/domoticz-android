@@ -15,7 +15,7 @@ class StartIndexTest {
             override fun routines() = routines
         })
         assertEquals(0, index.qrCount())
-        val coded = RoutineFixtures.routine("r").copy(triggers = listOf(RoutineStarter(StarterKind.QR, "ab12", StarterEvent.FIRE)))
+        val coded = RoutineFixtures.routine("r").copy(starters = listOf(RoutineStarter(StarterKind.QR, "ab12", StarterEvent.FIRE)))
         routines = listOf(coded, coded.copy(id = "s"))
         assertEquals(1, index.qrCount())
         assertTrue(StarterMatch.holds(routines, StarterKind.QR, "ab12"))

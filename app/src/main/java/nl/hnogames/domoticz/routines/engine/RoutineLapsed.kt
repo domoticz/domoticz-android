@@ -6,7 +6,7 @@ import nl.hnogames.domoticz.widgets.WidgetEntitlement
 import nl.hnogames.domoticz.widgets.WidgetPremium
 
 /**
- * Without premium the trigger screen cannot be opened, so routines that were converted as off and repair notices cannot
+ * Without premium the Routines screen cannot be opened, so routines that were converted as off and repair notices cannot
  * be reached. Tells once how many there are. It only asks whether the user has premium.
  */
 object RoutineLapsed {

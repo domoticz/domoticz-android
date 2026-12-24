@@ -15,22 +15,22 @@ internal object RoutineConfirmation {
         override fun toString() = "Starter($kind, $event)"
     }
 
-    fun starters(triggers: List<RoutineStarter>): Set<Starter> =
-        triggers.filter { it.enabled }.map { Starter(it.kind, it.source, it.event, it.data) }.toSet()
+    fun starters(starters: List<RoutineStarter>): Set<Starter> =
+        starters.filter { it.enabled }.map { Starter(it.kind, it.source, it.event, it.data) }.toSet()
 
     fun what(a: RoutineAction) = listOf(a.idx, a.isSceneOrGroup, a.command, a.value, a.color, a.levelName)
 
-    /** Allowed by the user, or converted from a trigger that did exactly this. */
+    /** Allowed by the user, or converted from an old trigger that did exactly this. */
     private fun carries(a: RoutineAction) =
         !a.unconfirmed && (a.allowGuarded || a.exact && a.command == RoutineCommand.FOLLOW_TRIGGER)
 
     /** The starters [action] was confirmed for in [stored]; null when it never was. */
     fun confirmed(stored: Routine?, action: RoutineAction): Set<Starter>? =
-        stored?.takeIf { r -> r.actions.any { carries(it) && what(it) == what(action) } }?.let { starters(it.triggers) }
+        stored?.takeIf { r -> r.actions.any { carries(it) && what(it) == what(action) } }?.let { starters(it.starters) }
 
     /** A check that is gone or changed lets the routine run at more times than what was allowed. */
     private fun noWider(stored: Routine, edited: Routine) =
-        starters(stored.triggers).containsAll(starters(edited.triggers)) && edited.checks.containsAll(stored.checks) &&
+        starters(stored.starters).containsAll(starters(edited.starters)) && edited.checks.containsAll(stored.checks) &&
             stored.activeServer == edited.activeServer && stored.serverId == edited.serverId &&
             stored.serverName == edited.serverName
 

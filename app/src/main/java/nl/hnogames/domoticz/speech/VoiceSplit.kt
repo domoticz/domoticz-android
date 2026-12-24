@@ -49,12 +49,12 @@ class VoiceSplit(
     private val matcher: SpeechMatcher,
     private val commands: List<SpeechInfo>,
     /** The phrases routines use; null when that cannot be told, and then no saved phrase can be a part. */
-    private val claimed: Set<String>?,
+    private val routinePhrases: Set<String>?,
     private val isQuestion: (String) -> Boolean,
     private val lone: List<LonePhrase> = emptyList(),
 ) {
     private val ands = andWords.split('|').map { VoiceText.fold(it, index.locale) }.filter { it.isNotEmpty() }.toSet()
-    private val claimedFolded = claimed.orEmpty().map(::fold).toSet()
+    private val routinePhrasesFolded = routinePhrases.orEmpty().map(::fold).toSet()
     private val onWord = fold(matcher.on)
     private val offWord = fold(matcher.off)
     private val targetNames by lazy {
@@ -247,7 +247,7 @@ class VoiceSplit(
             val hits = commands.filter { text == fold(it.id) || text == fold(it.name) }
             if (hits.isNotEmpty()) return Saved(text, act, hits)
             // the full phrase of a routine comes before a shorter phrase with an on or off word behind it
-            if (text in claimedFolded) return Saved(text, act, emptyList())
+            if (text in routinePhrasesFolded) return Saved(text, act, emptyList())
         }
         return null
     }
@@ -264,9 +264,9 @@ class VoiceSplit(
 
     private fun phrase(saved: Saved, part: String): Part {
         val no = Part.No(VoiceSplitProblem.PHRASE)
-        val held = claimed ?: return no
+        val held = routinePhrases ?: return no
         val keys = saved.infos.map { info -> SpeechPhraseKey.of(info.id, matcher::normalize) { held } }
-        if (part in claimedFolded || saved.text in claimedFolded || keys.any { it in held }) return routine(saved, keys)
+        if (part in routinePhrasesFolded || saved.text in routinePhrasesFolded || keys.any { it in held }) return routine(saved, keys)
         if (saved.action == SpeechAction.TOGGLE) return no
         val enabled = saved.infos.filter { it.isEnabled }
         // two phrases that fold to the same words for different things cannot be told apart

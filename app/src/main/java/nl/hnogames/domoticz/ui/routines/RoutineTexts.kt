@@ -72,10 +72,10 @@ object RoutineTexts {
             RoutineNote.MASTER_KINDS_OFF -> R.string.routine_note_kinds_off
             RoutineNote.DAMAGED -> R.string.routine_note_damaged
             RoutineNote.NEEDS_NEWER -> R.string.routine_note_newer
-            RoutineNote.MISSING_TRIGGER -> R.string.routine_note_missing_trigger
+            RoutineNote.MISSING_STARTER -> R.string.routine_note_missing_trigger
             RoutineNote.MISSING_SERVER -> R.string.routine_note_missing_server
             RoutineNote.MASTER_OFF -> R.string.routine_note_master_off
-            RoutineNote.TRIGGER_OFF -> R.string.routine_note_trigger_off
+            RoutineNote.STARTER_OFF -> R.string.routine_note_trigger_off
             RoutineNote.OFF -> R.string.routine_note_off
         }
     )
@@ -115,5 +115,5 @@ object RoutineTexts {
     }
 
     /** A starter as "kind: name"; [kind] is a [StarterKind]. */
-    fun claim(c: Context, kind: StarterKind, name: String): String = c.getString(R.string.routine_claim_line, StarterTexts.kindName(c, kind), name)
+    fun usedBy(c: Context, kind: StarterKind, name: String): String = c.getString(R.string.routine_claim_line, StarterTexts.kindName(c, kind), name)
 }

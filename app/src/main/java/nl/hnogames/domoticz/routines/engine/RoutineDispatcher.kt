@@ -59,7 +59,7 @@ object RoutineDispatcher {
         }
         val starts = decision.hits.map { it.routineId to it.source }
         val names = decision.hits.map { it.name }
-        return queue(app, observed.triggerKind, event, time, spoken, announced, starts, decision.unreadable, names)
+        return queue(app, observed.starterKind, event, time, spoken, announced, starts, decision.unreadable, names)
     }
 
     /** [starts]: each routine with the source of the starter that matched. */

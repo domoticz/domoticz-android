@@ -85,7 +85,7 @@ object RoutineEditReducer {
             else RoutineAction(edit.idx, edit.name, edit.isSceneOrGroup, edit.command, extra = it.extra)
         }
         is RoutineEdit.SetCommand -> action(d, edit.key) {
-            // follow-trigger is kept when stored, never newly chosen; colour comes with its value (SetColor)
+            // follow-starter is kept when stored, never newly chosen; colour comes with its value (SetColor)
             if (edit.command == it.command || edit.command == RoutineCommand.FOLLOW_TRIGGER ||
                 edit.command == RoutineCommand.COLOR
             ) it
@@ -150,7 +150,7 @@ object RoutineEditReducer {
         d.copy(actions = d.actions.map { if (it.key == key) it.copy(action = changed(it.action, change(it.action))) else it })
 
     /**
-     * An exact action repeats what its trigger did, and a confirmed one is what the user allowed; once its target or
+     * An exact action repeats what its old trigger did, and a confirmed one is what the user allowed; once its target or
      * command is chosen again it is neither.
      */
     private fun changed(old: RoutineAction, new: RoutineAction): RoutineAction {

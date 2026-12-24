@@ -23,7 +23,7 @@ sealed class RoutineEntry {
     abstract val sourcesComplete: Boolean
 
     data class Ready(val routine: Routine) : RoutineEntry() {
-        override val sources get() = routine.triggers.map { RoutineSource(it.kind.name, it.source) }
+        override val sources get() = routine.starters.map { RoutineSource(it.kind.name, it.source) }
         override val sourcesComplete get() = true
         override fun toString() = "Ready($routine)"
     }
@@ -80,12 +80,12 @@ object RoutineJson {
 
     private val routineKeys = setOf(SCHEMA, "id", "name", "enabled", "server", "when", "checks", "actions")
     private val serverKeys = setOf("id", "name")
-    private val triggerKeys = setOf("kind", "source", "event")
+    private val starterKeys = setOf("kind", "source", "event")
     private val actionKeys = setOf("idx", "name", "scene", "command", "value", "color", "levelName")
 
     private val routineKeys2 = routineKeys + "note"
     private val serverKeys2 = serverKeys + "active"
-    private val starterKeys = setOf("kind", "source", "events", "name", "enabled", "data")
+    private val starterKeys2 = setOf("kind", "source", "events", "name", "enabled", "data")
     private val actionKeys2 = actionKeys + setOf("exact", "id", "allowGuarded", "unconfirmed")
 
     private class Damaged : Exception()
@@ -158,7 +158,7 @@ object RoutineJson {
         val serverName = optionalString(server, "name")
         val named = !serverId.isNullOrEmpty() || !serverName.isNullOrEmpty()
         if (active == named) throw Damaged()
-        val starters = array(o, "when").flatMap { readStarter(obj(it)) }
+        val starters = array(o, "when").flatMap { readStarters2(obj(it)) }
         val checks = array(o, "checks").map { readCheck(obj(it)) }
         val actions = array(o, "actions").map { element ->
             val action = obj(element)
@@ -178,14 +178,14 @@ object RoutineJson {
         )
     }
 
-    /** One stored starter lists its events; each becomes a trigger. */
-    private fun readStarter(o: JsonObject): List<RoutineStarter> {
+    /** One stored starter lists its events; each becomes a RoutineStarter. */
+    private fun readStarters2(o: JsonObject): List<RoutineStarter> {
         val kind = known(StarterKind.values(), string(o, "kind"))
         val source = nonEmpty(o, "source")
         val name = optionalString(o, "name")
         val enabled = boolean(o, "enabled")
         val data = if (o.has("data")) obj(o.get("data")) else null
-        val extra = without(o, starterKeys)
+        val extra = without(o, starterKeys2)
         val events = array(o, "events")
         if (events.isEmpty()) throw Damaged()
         return events.map {
@@ -204,9 +204,9 @@ object RoutineJson {
     /** [readSources]: false when the entry's layout is not known to be ours, so its sources may be incomplete. */
     private fun blocked(element: JsonElement, problem: RoutineProblem, readSources: Boolean): RoutineEntry.Blocked {
         val obj = if (element.isJsonObject) element.asJsonObject else null
-        val triggers = obj?.get("when")?.takeIf { it.isJsonArray }?.asJsonArray
-        val sources = triggers?.mapNotNull { sourceOf(it) }.orEmpty()
-        val complete = readSources && triggers != null && sources.isNotEmpty() && sources.size == triggers.size()
+        val starters = obj?.get("when")?.takeIf { it.isJsonArray }?.asJsonArray
+        val sources = starters?.mapNotNull { sourceOf(it) }.orEmpty()
+        val complete = readSources && starters != null && sources.isNotEmpty() && sources.size == starters.size()
         return RoutineEntry.Blocked(
             element.toString(), problem, stringOrNull(obj?.get("id")), stringOrNull(obj?.get("name")), sources, complete
         )
@@ -224,23 +224,23 @@ object RoutineJson {
         val serverId = optionalString(server, "id")
         val serverName = optionalString(server, "name")
         if (serverId.isNullOrEmpty() && serverName.isNullOrEmpty()) throw Damaged()
-        val triggers = array(o, "when").map { readTrigger(obj(it)) }
+        val starters = array(o, "when").map { readStarter(obj(it)) }
         val checks = array(o, "checks").map { readCheck(obj(it)) }
         val actions = array(o, "actions").map { readAction(obj(it)) }
-        if (triggers.isEmpty() || actions.isEmpty() || actions.size > Routine.MAX_ACTIONS) throw Damaged()
+        if (starters.isEmpty() || actions.isEmpty() || actions.size > Routine.MAX_ACTIONS) throw Damaged()
         val enabled = o.get("enabled")
         if (enabled == null || !enabled.isJsonPrimitive || !enabled.asJsonPrimitive.isBoolean) throw Damaged()
         return Routine(
-            string(o, "name"), serverId, serverName, triggers, checks, actions, enabled.asBoolean, nonEmpty(o, "id"),
+            string(o, "name"), serverId, serverName, starters, checks, actions, enabled.asBoolean, nonEmpty(o, "id"),
             without(o, routineKeys), without(server, serverKeys)
         )
     }
 
-    private fun readTrigger(o: JsonObject): RoutineStarter {
+    private fun readStarter(o: JsonObject): RoutineStarter {
         val kind = known(StarterKind.values(), string(o, "kind"))
         val event = known(StarterEvent.values(), string(o, "event"))
         if (!fits(kind, event)) throw Damaged()
-        return RoutineStarter(kind, nonEmpty(o, "source"), event, without(o, triggerKeys))
+        return RoutineStarter(kind, nonEmpty(o, "source"), event, without(o, starterKeys))
     }
 
     private fun readCheck(o: JsonObject): RoutineCheck = when (string(o, "type")) {
@@ -302,7 +302,7 @@ object RoutineJson {
             r.serverId?.let { addProperty("id", it) }
             r.serverName?.let { addProperty("name", it) }
         })
-        add("when", arrayOf(r.triggers) { t ->
+        add("when", arrayOf(r.starters) { t ->
             t.extra.deepCopy().apply {
                 addProperty("kind", t.kind.name)
                 addProperty("source", t.source)
@@ -324,15 +324,15 @@ object RoutineJson {
             r.serverId?.let { addProperty("id", it) }
             r.serverName?.let { addProperty("name", it) }
         })
-        // neighbouring triggers that differ in the event only are one starter
+        // neighbouring starters that differ in the event only are one starter
         val starters = ArrayList<MutableList<RoutineStarter>>()
-        for (t in r.triggers) {
+        for (t in r.starters) {
             val last = starters.lastOrNull()
             if (last != null && last[0].copy(event = t.event) == t) last.add(t) else starters.add(mutableListOf(t))
         }
         add("when", arrayOf(starters) { events ->
             val t = events[0]
-            without(t.extra, starterKeys).apply {
+            without(t.extra, starterKeys2).apply {
                 addProperty("kind", t.kind.name)
                 addProperty("source", t.source)
                 add("events", arrayOf(events) { JsonPrimitive(it.event.name) })

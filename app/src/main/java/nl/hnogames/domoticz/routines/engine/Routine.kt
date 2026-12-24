@@ -6,7 +6,7 @@ import nl.hnogames.domoticz.routines.StarterKind
 import java.util.UUID
 
 /*
- * A routine: WHEN any of its triggers, ONLY IF all of its checks pass, DO its actions in order.
+ * A routine: WHEN any of its starters, ONLY IF all of its checks pass, DO its actions in order.
  * No passcode is ever part of it (see [RoutineCodes]). `extra` holds the stored fields this version does not know, so a save keeps them.
  * The toString of each class leaves out ids, names and device data, so nothing is logged by accident.
  */
@@ -15,7 +15,7 @@ data class Routine(
     val serverId: String?,
     val serverName: String?,
     /** Any of these starts the routine. */
-    val triggers: List<RoutineStarter>,
+    val starters: List<RoutineStarter>,
     /** All of these must pass. */
     val checks: List<RoutineCheck>,
     val actions: List<RoutineAction>,
@@ -31,17 +31,17 @@ data class Routine(
     val usesSchema2: Boolean
         get() = note != null || activeServer || actions.isEmpty() ||
             actions.any { it.exact || it.allowGuarded || it.unconfirmed || it.id != null } ||
-            triggers.any { it.name != null || !it.enabled || it.data != null }
+            starters.any { it.name != null || !it.enabled || it.data != null }
 
     override fun toString() =
-        "Routine(enabled=$enabled, triggers=${triggers.size}, checks=${checks.size}, actions=${actions.size})"
+        "Routine(enabled=$enabled, starters=${starters.size}, checks=${checks.size}, actions=${actions.size})"
 
     companion object {
         const val MAX_ACTIONS = 30
     }
 }
 
-/** [source] is the id a firing point reports the trigger under (beacons: StarterRunId.beacon, voice: SpeechPhraseKey). */
+/** [source] is the id a firing point reports the starter under (beacons: StarterRunId.beacon, voice: SpeechPhraseKey). */
 data class RoutineStarter(
     val kind: StarterKind,
     val source: String,
@@ -108,7 +108,7 @@ enum class RoutineCommand {
     /** color: the colour; value: the brightness, if any. */
     COLOR,
 
-    /** On or off as the trigger says. */
+    /** On or off as the starter says. */
     FOLLOW_TRIGGER,
 }
 
@@ -122,7 +122,7 @@ data class RoutineAction(
     /** The selector level by name, for [RoutineCommand.SELECTOR_LEVEL] and [RoutineCommand.FOLLOW_TRIGGER]. */
     val levelName: String? = null,
     val extra: JsonObject = JsonObject(),
-    /** Send exactly what the trigger this came from sent. */
+    /** Send exactly what the old trigger this came from sent. */
     val exact: Boolean = false,
     /** Names this action within its routine; a passcode is stored under it. */
     val id: String? = null,

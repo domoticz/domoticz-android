@@ -14,7 +14,7 @@ enum class SceneBlock {
 
 /**
  * Switching a scene or group operates its members, so voice and routines hold each member to the rules of a single
- * device ([VoiceSendGuard.refusal]). Simple triggers run the scene the user configured and do not ask.
+ * device ([VoiceSendGuard.refusal]). The old trigger actions ran the scene the user configured and do not ask.
  */
 object SceneMemberGuard {
     /** [devices] is what the server gave for [memberIds]; null for either means it could not be read. */

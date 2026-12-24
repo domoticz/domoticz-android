@@ -16,7 +16,7 @@ class SpeechPhraseKeyTest {
     private val store = RoutineStore(FakeRoutinePrefs())
 
     private fun save(source: String) = store.save(
-        routine("r1").copy(triggers = listOf(RoutineStarter(StarterKind.SPEECH, source, StarterEvent.FIRE))),
+        routine("r1").copy(starters = listOf(RoutineStarter(StarterKind.SPEECH, source, StarterEvent.FIRE))),
     )
 
     /** The routines a stored phrase starts when it is sent under [locale]. */

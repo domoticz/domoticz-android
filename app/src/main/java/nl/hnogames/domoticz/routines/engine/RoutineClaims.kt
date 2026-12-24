@@ -3,7 +3,7 @@ package nl.hnogames.domoticz.routines.engine
 import com.google.gson.JsonObject
 import nl.hnogames.domoticz.routines.StarterKind
 
-/** A trigger source. [kind] is a [StarterKind] name, or one this version does not know. */
+/** A starter source. [kind] is a [StarterKind] name, or one this version does not know. */
 data class RoutineSource(val kind: String, val source: String) {
     override fun toString() = "RoutineSource($kind)"
 }

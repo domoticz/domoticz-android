@@ -225,14 +225,14 @@ class RoutineCodesTest {
         ))
         assertEquals(secret, sent(RoutineStore(target), r, door))
 
-        val starterOff = r.copy(triggers = r.triggers.map { it.copy(enabled = false) })
+        val starterOff = r.copy(starters = r.starters.map { it.copy(enabled = false) })
         val stored = RoutineJson.write(listOf(RoutineEntry.Ready(starterOff)))
-        assertTrue(after(r, stored).triggers.none { it.enabled })
+        assertTrue(after(r, stored).starters.none { it.enabled })
         // a new event of a starter that is off is off too
         fun wifi(event: StarterEvent, on: Boolean) = RoutineStarter(StarterKind.WIFI, "home", event, enabled = on)
-        val joined = r.copy(triggers = listOf(wifi(StarterEvent.CONNECT, false)))
-        val both = r.copy(triggers = listOf(wifi(StarterEvent.CONNECT, true), wifi(StarterEvent.DISCONNECT, true)))
-        assertTrue(after(both, RoutineJson.write(listOf(RoutineEntry.Ready(joined)))).triggers.none { it.enabled })
+        val joined = r.copy(starters = listOf(wifi(StarterEvent.CONNECT, false)))
+        val both = r.copy(starters = listOf(wifi(StarterEvent.CONNECT, true), wifi(StarterEvent.DISCONNECT, true)))
+        assertTrue(after(both, RoutineJson.write(listOf(RoutineEntry.Ready(joined)))).starters.none { it.enabled })
         // switching off by import still works
         assertFalse(after(r.copy(enabled = false), RoutineJson.write(listOf(RoutineEntry.Ready(r)))).enabled)
     }
@@ -337,7 +337,7 @@ class RoutineCodesTest {
         assertEquals(CodeLookup.Send(secret), after(r))
         assertEquals(CodeLookup.Send(secret), after(r.copy(name = "Other name")))
         for (changed in listOf(
-            r.copy(triggers = r.triggers + RoutineStarter(StarterKind.NFC, "attacker", StarterEvent.FIRE)),
+            r.copy(starters = r.starters + RoutineStarter(StarterKind.NFC, "attacker", StarterEvent.FIRE)),
             r.copy(checks = emptyList()),
             r.copy(actions = listOf(door, RoutineAction(3, "Lamp", false, RoutineCommand.ON))),
             r.copy(serverId = "s2"),

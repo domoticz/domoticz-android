@@ -7,7 +7,7 @@ import nl.hnogames.domoticz.routines.StarterKind
 
 /** What the phone saw, for [StarterMatch.routinesFor]. */
 internal sealed class Observed {
-    val triggerKind: StarterKind
+    val starterKind: StarterKind
         get() = when (this) {
             is Source -> kind
             is Bluetooth -> StarterKind.BLUETOOTH
@@ -74,7 +74,7 @@ internal object StarterMatch {
     fun newPhraseTaken(
         before: Routine?, edited: Routine, others: List<Routine>, normalize: (String?) -> String,
     ): String? {
-        fun speech(r: Routine?) = r?.triggers.orEmpty().filter { it.kind == StarterKind.SPEECH }
+        fun speech(r: Routine?) = r?.starters.orEmpty().filter { it.kind == StarterKind.SPEECH }
         val added = speech(edited).flatMap { t ->
             val had = speech(before).filter { it.source == t.source }.flatMap { phrases(it, normalize) }
             phrases(t, normalize) - had.toSet()
@@ -87,7 +87,7 @@ internal object StarterMatch {
 
     /** Whether a starter that is on of [routine] and one of [others] answer to the same phrase or alias. */
     fun sharesPhrase(routine: Routine, others: List<Routine>, normalize: (String?) -> String): Boolean {
-        fun heard(r: Routine) = r.triggers.filter { it.kind == StarterKind.SPEECH && it.enabled }
+        fun heard(r: Routine) = r.starters.filter { it.kind == StarterKind.SPEECH && it.enabled }
             .flatMap { phrases(it, normalize) }
         val mine = heard(routine).toSet()
         return mine.isNotEmpty() && others.any { other -> heard(other).any { it in mine } }
@@ -130,7 +130,7 @@ internal object StarterMatch {
         routines: List<Routine>, observed: Observed, event: StarterEvent, normalize: (String?) -> String,
     ): List<StarterHit> {
         fun starting(matches: (RoutineStarter) -> Boolean) = routines.filter { it.enabled }.mapNotNull { routine ->
-            routine.triggers.firstOrNull { it.enabled && it.event == event && matches(it) }
+            routine.starters.firstOrNull { it.enabled && it.event == event && matches(it) }
                 ?.let { StarterHit(routine.id, it.source, it.name.orEmpty()) }
         }
 
@@ -140,7 +140,7 @@ internal object StarterMatch {
             is Observed.Beacon -> starting { it.kind == StarterKind.BEACON && region(it) != null && region(it) == observed.region }
             is Observed.Bluetooth -> {
                 // the address beats the name, also when the starter with the address is switched off
-                val all = routines.flatMap { it.triggers }.filter { it.kind == StarterKind.BLUETOOTH }
+                val all = routines.flatMap { it.starters }.filter { it.kind == StarterKind.BLUETOOTH }
                 val entries = all.map { bluetoothEntry(it) }
                 // an empty name is no name: it must not match a starter stored without one
                 val hit = BluetoothMatch.find(
@@ -159,13 +159,13 @@ internal object StarterMatch {
 
     /** Whether a routine has the source as a starter, on or off. */
     fun holds(routines: List<Routine>, kind: StarterKind, source: String): Boolean =
-        routines.any { r -> r.triggers.any { it.kind == kind && it.source == source } }
+        routines.any { r -> r.starters.any { it.kind == kind && it.source == source } }
 
     /** A routine holds the scanned [code], but none runs for it: it or its starter is switched off. */
     fun qrKnownButOff(routines: List<Routine>, code: String): Boolean {
-        val holding = routines.filter { r -> r.triggers.any { it.kind == StarterKind.QR && it.source == code } }
+        val holding = routines.filter { r -> r.starters.any { it.kind == StarterKind.QR && it.source == code } }
         return holding.isNotEmpty() && holding.none { r ->
-            r.enabled && r.triggers.any { it.enabled && it.kind == StarterKind.QR && it.source == code }
+            r.enabled && r.starters.any { it.enabled && it.kind == StarterKind.QR && it.source == code }
         }
     }
 

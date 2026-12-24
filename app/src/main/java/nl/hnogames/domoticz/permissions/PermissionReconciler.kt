@@ -77,7 +77,7 @@ object PermissionReconciler {
 
     /**
      * Call when an activity is resumed (the user may have changed permissions in the system settings).
-     * Features that became usable again are restarted: geofences are registered again, the Wi-Fi trigger is
+     * Features that became usable again are restarted: geofences are registered again, the Wi-Fi starter is
      * scheduled again. Beacon scanning restarts from the lifecycle callback of the application class.
      */
     @JvmStatic

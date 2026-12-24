@@ -18,7 +18,7 @@ class StartIndex(
     private val normalize: (String?) -> String = { it.orEmpty() },
 ) {
     fun qrCount(): Int =
-        sources.routines().flatMap { it.triggers }.filter { it.kind == StarterKind.QR }.distinctBy { it.source }.size
+        sources.routines().flatMap { it.starters }.filter { it.kind == StarterKind.QR }.distinctBy { it.source }.size
 
     /** What can be said, switched on or not: every phrase and alias. Null when there is none. */
     fun phrases(): List<SpeechInfo>? = entries(aliases = true)

@@ -13,7 +13,7 @@ object StarterRadius {
 enum class AddStep { SOURCE, CAPTURE, NAME_REVIEW }
 
 /**
- * Where the add-trigger flow stands. [captured] is the identifying text of the chosen source (SSID, tag id, address, phrase, ...).
+ * Where the add-starter flow stands. [captured] is the identifying text of the chosen source (SSID, tag id, address, phrase, ...).
  */
 data class AddStarterState(
     val step: AddStep = AddStep.SOURCE,
@@ -34,7 +34,7 @@ data class AddStarterState(
     /** True when the flow changes a starter that exists: it opens at the capture step and cannot go back to another kind. */
     val changing: Boolean = false,
 ) {
-    /** True when the same trigger is chosen as in [other]; the name is not part of it. */
+    /** True when the same starter is chosen as in [other]; the name is not part of it. */
     fun sameChoice(other: AddStarterState): Boolean = captured == other.captured && major == other.major &&
         minor == other.minor && latitude == other.latitude && longitude == other.longitude && radius == other.radius
 
@@ -89,7 +89,7 @@ data class AddStarterState(
     }
 }
 
-/** Pure steps of the add-trigger flow: SOURCE, CAPTURE, NAME_REVIEW. */
+/** Pure steps of the add-starter flow: SOURCE, CAPTURE, NAME_REVIEW. */
 object AddStarterFlow {
     fun start(): AddStarterState = AddStarterState()
 
