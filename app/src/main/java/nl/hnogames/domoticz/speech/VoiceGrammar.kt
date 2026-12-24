@@ -102,6 +102,9 @@ class VoiceGrammar(
     private val tensWords: Set<String> = this.words.tens.filter { it.isNotBlank() }.toSet() + this.words.hundred
     private val DASH_WORD = Regex("(\\p{L}*)(\\s*)-(\\s*)(\\p{L}+)")
 
+    /** True for a folded word that is, or holds, a number. */
+    fun isNumber(token: String): Boolean = token.any { it.isDigit() } || token in numberWords
+
     /**
      * True when the sign of a number in the raw [text] may have been lost: a dash before a digit that folding drops
      * (see [VoiceText.signLost]), or a dash before a spelled number word ("to -eighteen"). A compound such as

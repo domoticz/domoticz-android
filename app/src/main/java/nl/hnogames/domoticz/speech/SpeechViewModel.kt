@@ -102,7 +102,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     var spoken: String? = null
 
     /** The room run in progress. */
-    private var roomRun: SequentialRunner<VoiceStep>? = null
+    private var roomRun: SequentialRunner<VoiceMultiStep>? = null
 
     fun consumeSent() {
         _sent.value = false
@@ -423,20 +423,32 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             }
             val plan = if (catalog != null && room != null) VoiceRooms.plan(catalog, room, scope, on) else null
             post(SpeechEvent.RoomChosen(choice.name, plan, on))
-            if (plan is VoiceRoomPlan.Ready && current is SpeechUiState.SendingMany) startRoom(plan, asking.serverId, asking.serverName)
+            if (plan is VoiceRoomPlan.Ready && current is SpeechUiState.SendingMany) startSteps(roomSteps(plan), plan.skipped, asking.serverId, asking.serverName)
         }
     }
 
+    /** Runs the commands of the sentence that the sheet shows. A second tap finds another state and does nothing. */
+    fun runSeveral() {
+        val several = current as? SpeechUiState.Several ?: return
+        bump()
+        destroy()
+        post(SpeechEvent.RunSeveral)
+        startSteps(several.steps, several.skipped, several.serverId, several.serverName)
+    }
+
+    private fun roomSteps(plan: VoiceRoomPlan.Ready) = plan.steps.map { VoiceMultiStep(it, plan.room.idx, plan.scope) }
+
     /**
-     * Switches the members one after another on the server of the catalog, whatever server is active by then. The run
-     * belongs to this model, so it goes on over a rotation; it is not stored, so a killed process never sends again.
+     * Switches one after another on the server of the catalog, whatever server is active by then. The run belongs to this
+     * model, so it goes on over a rotation; it is not stored, so a killed process never sends again.
      */
-    private fun startRoom(plan: VoiceRoomPlan.Ready, serverId: String?, serverName: String?) {
+    private fun startSteps(steps: List<VoiceMultiStep>, skippedBefore: Int, serverId: String?, serverName: String?) {
         spoken = null
         val locale = UsefulBits.getDisplayLocale(app)
+        val bounds = setpointBounds(serverId, serverName)
         var changed = false
-        val runner = SequentialRunner<VoiceStep>(
-            plan.steps,
+        val runner = SequentialRunner<VoiceMultiStep>(
+            steps,
             SystemClock::elapsedRealtime,
             { delay, task ->
                 val timer = Runnable(task)
@@ -444,7 +456,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 val cancel = { VoiceWork.main.removeCallbacks(timer) }
                 cancel
             },
-            { step, timeoutMs, callback ->
+            { planned, timeoutMs, callback ->
+                val step = planned.step
                 var decision: VoiceSendDecision? = null
                 var alreadySo = false
                 var found = true
@@ -452,10 +465,14 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                     app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), timeoutMs,
                     { device ->
                         val model = mapper.fromDevice(device)
-                        alreadySo = device.statusBoolean == (step.action == VoiceAction.On)
-                        VoiceRooms.decideMember(
-                            device, step, plan.room.idx, plan.scope, VoiceDeviceFacts.of(model),
-                            model.category == DeviceCategory.LIGHT, locale,
+                        alreadySo = step.action !is VoiceAction.Value && device.statusBoolean == (step.action == VoiceAction.On)
+                        val facts = VoiceDeviceFacts.of(model)
+                        val room = planned.roomIdx
+                        val scope = planned.scope
+                        // a member of a room is also checked to still be one
+                        (if (room != null && scope != null)
+                            VoiceRooms.decideMember(device, step, room, scope, facts, model.category == DeviceCategory.LIGHT, locale)
+                        else VoiceSend.decide(device, step.key, step.name, step.action, facts, bounds, locale)
                         ).also { decision = it }.let(VoiceSend::stepOf)
                     },
                     onNoDevice = { found = false },
@@ -467,12 +484,13 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             VoiceRoomRun.LIMITS,
         )
         roomRun = runner
-        runner.start(object : RunListener<VoiceStep> {
-            override fun onProgress(report: MemberReport<VoiceStep>, done: Int, total: Int) = post(SpeechEvent.RoomProgress(done))
+        runner.start(object : RunListener<VoiceMultiStep> {
+            override fun onProgress(report: MemberReport<VoiceMultiStep>, done: Int, total: Int) = post(SpeechEvent.RoomProgress(done))
 
-            override fun onFinished(report: RunReport<VoiceStep>) {
+            override fun onFinished(report: RunReport<VoiceMultiStep>) {
                 roomRun = null
-                val result = VoiceRoomRun.result(report, plan.skipped)
+                val members = report.members.map { MemberReport(it.member.step, it.result) }
+                val result = VoiceRoomRun.result(RunReport(members, report.end), skippedBefore)
                 if (changed) VoiceCatalogLoader.invalidate()
                 post(SpeechEvent.RoomDone(result))
                 if (result.mayHaveChanged) _sent.value = true
@@ -696,6 +714,12 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     private fun interpret(matches: List<String>?, match: SpeechMatch.NotFound, ctx: Context, locale: Locale) {
         val g = gen
         val grammar = grammar(ctx, locale)
+        // what a sentence with several commands needs, read on this thread
+        val andWords = ctx.getString(R.string.speech_tpl_and)
+        val matcher = SpeechMatcher(ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), locale)
+        val saved = SharedPrefUtil(app).speechList.orEmpty()
+        val claimed = runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrNull()
+        val questions = questions(ctx, locale)
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared) return@get
             if (catalog == null) {
@@ -704,7 +728,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             }
             VoiceWork.executor.execute {
                 val plan = try {
-                    interpret(matches.orEmpty(), grammar, catalog, locale)
+                    val idx = indexOf(catalog, locale)
+                    val whole = VoiceInterpreter.interpret(matches.orEmpty(), grammar, idx)
+                    VoiceSplit(grammar, idx, andWords, matcher, saved, claimed) { questions.read(listOf(it)) != null }
+                        .plan(matches.orEmpty(), whole)
                 } catch (e: Exception) {
                     VoicePlan.None(match.heard)
                 }
@@ -717,7 +744,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                     val room = (plan as? VoicePlan.Room)?.result as? VoiceRoomPlan.Ready
                     if (room != null && current is SpeechUiState.SendingMany) {
                         spoken = null
-                        startRoom(room, catalog.serverId, catalog.serverName)
+                        startSteps(roomSteps(room), room.skipped, catalog.serverId, catalog.serverName)
                     }
                     (current as? SpeechUiState.Sending)?.let {
                         val step = (plan as? VoicePlan.Run)?.steps?.firstOrNull() ?: return@post
@@ -728,11 +755,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         }
     }
 
-    private fun interpret(alternatives: List<String>, grammar: VoiceGrammar, catalog: VoiceCatalog, locale: Locale): VoicePlan {
+    private fun indexOf(catalog: VoiceCatalog, locale: Locale): VoiceIndex {
         val cached = index
-        val idx = if (cached != null && cached.catalog === catalog && cached.locale == locale) cached
+        return if (cached != null && cached.catalog === catalog && cached.locale == locale) cached
         else VoiceIndex(catalog, locale).also { index = it }
-        return VoiceInterpreter.interpret(alternatives, grammar, idx)
     }
 
     private fun onResults(results: Bundle?) {

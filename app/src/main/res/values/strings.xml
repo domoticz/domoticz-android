@@ -1500,6 +1500,22 @@
     <string name="speech_room_no_value">A room is only switched: say “on” or “off” for %1$s</string>
     <string name="speech_room_unchecked">%1$s could not be checked. Say it again</string>
     <string name="speech_tpl_value">value</string>
+    <!-- The word between two commands in one sentence; alternatives split by | -->
+    <string name="speech_tpl_and">and</string>
+    <string name="speech_multi_check">Run these commands?</string>
+    <string name="speech_multi_run">Run all</string>
+    <string name="speech_multi_line">%1$s: %2$s</string>
+    <string name="speech_multi_sending">Running the commands</string>
+    <string name="speech_multi_done">All commands done</string>
+    <string name="speech_multi_refused">Nothing was switched. “%1$s”: %2$s</string>
+    <string name="speech_multi_unclear">this part is not clear</string>
+    <string name="speech_multi_question">ask a question on its own</string>
+    <string name="speech_multi_everything">say “everything” in a room on its own</string>
+    <string name="speech_multi_phrase">say this phrase on its own, or add “on” or “off”</string>
+    <string name="speech_multi_conflict">the same device is asked to do two things</string>
+    <string name="speech_multi_number">the number is in doubt</string>
+    <string name="speech_multi_too_many_parts">Nothing was switched. Say at most %1$d commands at once</string>
+    <string name="speech_multi_too_many">Nothing was switched. At most %1$d devices can be switched at once</string>
     <!-- Spoken questions. Translator: patterns separated by |, {name} is the device or room. A question only reads. -->
     <string name="speech_ask_state">is {name} on|is {name} off|is {name} on or off|is {name} open|is {name} closed|are {name} on|are {name} off|what is state of {name}|what is status of {name}</string>
     <string name="speech_ask_temperature">how warm is {name}|how warm is it in {name}|how cold is {name}|how cold is it in {name}|what is temperature {name}|what is temperature in {name}|what is temperature of {name}|what s temperature {name}|what s temperature in {name}|what s temperature of {name}|what is {name} temperature|what s {name} temperature</string>
@@ -1579,6 +1595,7 @@
     <string name="speech_routine_unknown">Could not check whether a routine uses this phrase; nothing was run</string>
     <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->
     <string name="trigger_voice_help_builtin_value">Set a dimmer or thermostat, for example “%1$s”.</string>
+    <string name="trigger_voice_help_several">Say up to %1$d commands at once, for example “%2$s”. Every part must be clear, or nothing is switched. You see them all before they run.</string>
     <string name="trigger_voice_help_save_as">After such a command, tap Save as phrase to use your own words. Save “movie light” for a lamp you switched on, then say “movie light %1$s”.</string>
     <string name="routine_section">Routines</string>
     <string name="routine_none">No routines yet. Create one, or open the menu of a trigger and choose “Make this a routine”.</string>

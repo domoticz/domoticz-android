@@ -48,7 +48,8 @@ sealed interface SpeechUiState {
     /** A room is being switched, one device after another; [done] of [total] were tried. */
     data class SendingMany(
         val name: String,
-        val scope: VoiceRoomScope,
+        /** Null for several commands of one sentence; [name] and [action] are not used then. */
+        val scope: VoiceRoomScope?,
         val action: SpeechAction,
         val done: Int,
         val total: Int,
@@ -57,7 +58,16 @@ sealed interface SpeechUiState {
     ) : SpeechUiState
 
     /** A room run is over. There is no undo. */
-    data class SentMany(val name: String, val scope: VoiceRoomScope, val action: SpeechAction, val result: VoiceRoomResult) : SpeechUiState
+    data class SentMany(val name: String, val scope: VoiceRoomScope?, val action: SpeechAction, val result: VoiceRoomResult) : SpeechUiState
+
+    /** Several commands were heard: they are shown, and run only on a tap. */
+    data class Several(
+        val heard: String, val lines: List<VoicePartLine>, val steps: List<VoiceMultiStep>, val skipped: Int,
+        val serverId: String?, val serverName: String?,
+    ) : SpeechUiState
+
+    /** Several commands of which [part] cannot be run; nothing was sent. */
+    data class NotAll(val part: String, val problem: VoiceSplitProblem) : SpeechUiState
 
     /** A room was named and nothing was sent; [count] is how many devices it has when that is too many. */
     data class RoomIssue(val name: String, val problem: RoomProblem, val count: Int = 0) : SpeechUiState
@@ -146,6 +156,9 @@ sealed interface SpeechEvent {
         /** For a [VoicePlan.Ask] with rooms: what switching each of them comes to, in the same order. */
         val roomPlans: List<VoiceRoomPlan> = emptyList(),
     ) : SpeechEvent
+
+    /** The commands shown are confirmed. */
+    object RunSeveral : SpeechEvent
 
     /** A room was chosen from what was asked and is being read again. */
     object RoomChecking : SpeechEvent
@@ -243,6 +256,10 @@ object SpeechReducer {
                 else -> offeredAgain(state, event.plan) ?: room(event.plan, event.on)
             }
             is SpeechEvent.RoomProgress, SpeechEvent.RoomStop, is SpeechEvent.RoomDone -> state
+            SpeechEvent.RunSeveral ->
+                if (state is SpeechUiState.Several)
+                    SpeechUiState.SendingMany("", null, SpeechAction.TOGGLE, 0, state.steps.size, state.skipped)
+                else state
         }
     }
 
@@ -294,6 +311,10 @@ object SpeechReducer {
             is VoicePlan.Rejected -> SpeechUiState.Rejected(plan.name, plan.value, plan.problem)
             is VoicePlan.Room -> room(plan.result, plan.on)
             is VoicePlan.None -> fallback
+            is VoicePlan.Several -> SpeechUiState.Several(
+                event.fallback.heard, plan.lines, plan.steps, plan.skipped, event.serverId, event.serverName,
+            )
+            is VoicePlan.NotAll -> SpeechUiState.NotAll(plan.part, plan.problem)
         }
     }
 

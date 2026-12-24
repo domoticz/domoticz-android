@@ -29,6 +29,12 @@ sealed class VoicePlan {
     data class Rejected(val name: String, val value: VoiceValue, val problem: VoiceValueProblem) : VoicePlan()
     data class Refused(val name: String, val reason: VoiceRefusal) : VoicePlan()
     data class None(val heard: String) : VoicePlan()
+
+    /** Several commands in one sentence, each of them clear; [skipped] are the room members left out. */
+    data class Several(val lines: List<VoicePartLine>, val steps: List<VoiceMultiStep>, val skipped: Int) : VoicePlan()
+
+    /** Several commands of which [part] cannot be run: none of them is. */
+    data class NotAll(val part: String, val problem: VoiceSplitProblem) : VoicePlan()
 }
 
 /** Pure: from the recognizer's alternatives and the catalog of a server to a plan. Nothing is sent from here. */

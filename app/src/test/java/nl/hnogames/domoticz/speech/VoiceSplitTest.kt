@@ -1,0 +1,158 @@
+package nl.hnogames.domoticz.speech
+
+import nl.hnogames.domoticz.containers.SpeechInfo
+import nl.hnogames.domoticz.ui.device.DeviceFamily
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+
+class VoiceSplitTest {
+    private val en = Locale.ENGLISH
+    private val grammar = VoiceGrammar(
+        mapOf(
+            VoiceIntent.ON to listOf("turn on {name}", "turn {name} on"),
+            VoiceIntent.OFF to listOf("turn off {name}", "turn {name} off"),
+            VoiceIntent.SET to listOf("set {name} to {value}"),
+        ),
+        setOf("the", "a"), "on", "off", en,
+        VoiceNumberWords(
+            ones = listOf("one", "two", "three"), tens = listOf("twenty"), hundred = setOf("hundred"), point = setOf("point"),
+            half = setOf("half"), and = setOf("and"), minus = setOf("minus"),
+        ),
+    )
+
+    private fun cand(
+        idx: Int, name: String, family: DeviceFamily = DeviceFamily.TOGGLE, refused: VoiceRefusal? = null,
+    ) = VoiceCandidate(VoiceKey(VoiceTargetKind.DEVICE, idx), name, family, refused, null)
+
+    private val candidates = listOf(
+        cand(1, "Kitchen"), cand(2, "Hall"), cand(3, "Bedroom"), cand(4, "Black and white lamp"),
+        cand(5, "Front door", refused = VoiceRefusal.LOCK), cand(6, "Garage", refused = VoiceRefusal.PROTECTED),
+        cand(7, "Study", DeviceFamily.DIMMER), cand(8, "Porch"),
+    )
+
+    private fun plan(
+        vararg heard: String, commands: List<SpeechInfo> = emptyList(), claimed: Set<String>? = emptySet(),
+        catalog: List<VoiceCandidate> = candidates, question: (String) -> Boolean = { it.startsWith("is ") },
+    ): VoicePlan {
+        val index = VoiceIndex(VoiceCatalog(null, catalog, 0L), en)
+        val whole = VoiceInterpreter.interpret(heard.toList(), grammar, index)
+        return VoiceSplit(grammar, index, "and", SpeechMatcher("on", "off", en), commands, claimed, question)
+            .plan(heard.toList(), whole)
+    }
+
+    private fun sends(p: VoicePlan) = (p as VoicePlan.Several).steps.map { it.step.key.idx to it.step.action }
+
+    private fun problem(p: VoicePlan) = (p as VoicePlan.NotAll).problem
+
+    @Test fun eachPartWithItsOwnWord() {
+        assertEquals(listOf(1 to VoiceAction.Off, 3 to VoiceAction.On), sends(plan("kitchen off and bedroom on")))
+    }
+
+    @Test fun nameWithAndNotSplit() {
+        val p = plan("turn on black and white lamp") as VoicePlan.Run
+        assertEquals(4, p.steps.single().key.idx)
+    }
+
+    @Test fun verbInFrontIsShared() {
+        assertEquals(
+            listOf(1 to VoiceAction.On, 2 to VoiceAction.On, 3 to VoiceAction.On),
+            sends(plan("turn on kitchen and hall and bedroom")),
+        )
+    }
+
+    @Test fun wordBehindIsNotShared() {
+        // "kitchen and hall off": what to do with the kitchen is not said
+        assertTrue(plan("kitchen and hall off") !is VoicePlan.Several)
+        assertEquals(VoiceSplitProblem.UNCLEAR, problem(plan("kitchen off and hall")))
+    }
+
+    @Test fun oneUnclearPartRunsNothing() {
+        val p = plan("turn on kitchen and turn on the moon") as VoicePlan.NotAll
+        assertEquals(VoiceSplitProblem.UNCLEAR, p.problem)
+        assertEquals("turn on the moon", p.part)
+    }
+
+    @Test fun refusedPartsRefuseAll() {
+        assertEquals(VoiceSplitProblem.LOCK, problem(plan("turn on kitchen and turn on front door")))
+        assertEquals(VoiceSplitProblem.PROTECTED, problem(plan("turn on kitchen and garage")))
+        assertEquals(VoiceSplitProblem.QUESTION, problem(plan("turn on kitchen and is hall on")))
+    }
+
+    @Test fun maxFourParts() {
+        assertEquals(4, sends(plan("turn on kitchen and hall and bedroom and porch")).size)
+        assertEquals(VoiceSplitProblem.TOO_MANY_PARTS, problem(plan("turn on kitchen and hall and bedroom and porch and study")))
+    }
+
+    @Test fun andInANumberDoesNotSplit() {
+        val split = VoiceSplit(
+            grammar, VoiceIndex(VoiceCatalog(null, candidates, 0L), en), "and", SpeechMatcher("on", "off", en), emptyList(),
+            emptySet(), { false },
+        )
+        assertEquals(listOf("set study to twenty and a half"), split.split("set study to twenty and a half"))
+        assertEquals(listOf("set study to 20", "hall off"), split.split("set study to 20 and hall off"))
+    }
+
+    @Test fun valueRunsOnlyWithoutDoubt() {
+        assertEquals(2, sends(plan("set study to 20 and turn on hall")).size)
+        assertEquals(VoiceSplitProblem.NUMBER, problem(plan("set study to 20 and turn on hall", "set study to - 20 and turn on hall")))
+        assertEquals(VoiceSplitProblem.NUMBER, problem(plan("set study to 20 and turn on hall", "set study to minus 20 and turn on hall")))
+    }
+
+    @Test fun sameDeviceTwoWaysIsRefused() {
+        assertEquals(VoiceSplitProblem.CONFLICT, problem(plan("kitchen on and kitchen off")))
+        assertEquals(1, sends(plan("kitchen on and kitchen on")).size)
+    }
+
+    private fun lamps(room: Int, ids: IntRange) =
+        ids.map { cand(it, "Lamp $it").copy(rooms = listOf(room), light = true) }
+
+    @Test fun roomLightsAreAPartWithinTheLimit() {
+        val rooms = listOf(VoiceRoom(1, "Attic"), VoiceRoom(2, "Cellar"))
+        val all = candidates + lamps(1, 100..101) + lamps(2, 200..228)
+        val index = VoiceIndex(VoiceCatalog(null, all, 0L, rooms = rooms), en)
+        val withRooms = VoiceGrammar(
+            mapOf(VoiceIntent.ON to listOf("turn on {name}")), setOf("the"), "on", "off", en,
+            roomPatterns = mapOf(VoiceRoomScope.LIGHTS to listOf("{name} lights"), VoiceRoomScope.ALL to listOf("everything in {name}")),
+        )
+        fun read(heard: String) = VoiceSplit(
+            withRooms, index, "and", SpeechMatcher("on", "off", en), emptyList(), emptySet(), { false },
+        ).plan(listOf(heard), VoicePlan.None(heard))
+
+        val p = read("turn on attic lights and hall") as VoicePlan.Several
+        assertEquals(listOf(100, 101, 2), p.steps.map { it.step.key.idx })
+        assertEquals(listOf(1, 1, null), p.steps.map { it.roomIdx })
+        assertEquals(VoiceSplitProblem.TOO_MANY, problem(read("turn on cellar lights and attic lights")))
+        assertEquals(VoiceSplitProblem.EVERYTHING, problem(read("turn on hall and everything in attic")))
+    }
+
+    private fun saved(phrase: String, idx: Int, value: String? = null) = SpeechInfo().apply {
+        id = phrase
+        name = phrase
+        switchIdx = idx
+        isEnabled = true
+        this.value = value
+    }
+
+    @Test fun savedPhraseWithOnOrOffCanBeAPart() {
+        val movie = listOf(saved("movie light", 2))
+        assertEquals(
+            listOf(2 to VoiceAction.On, 1 to VoiceAction.Off),
+            sends(plan("movie light on and kitchen off", commands = movie)),
+        )
+        // the bare phrase toggles, and a routine's phrase runs its checks: both are said alone
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie light and kitchen off", commands = movie)))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie light on and kitchen off", commands = movie, claimed = setOf("movie light"))))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("kitchen off and bed time", claimed = setOf("bed time"))))
+        assertEquals(VoiceSplitProblem.PHRASE, problem(plan("movie light on and kitchen off", commands = movie, claimed = null)))
+        assertEquals(
+            VoiceSplitProblem.PHRASE,
+            problem(plan("movie light on and kitchen off", commands = listOf(saved("movie light", 2, "50")))),
+        )
+    }
+
+    @Test fun aRoutinePhraseWithAndIsNotTakenApart() {
+        assertTrue(plan("kitchen off and hall off", claimed = setOf("kitchen off and hall off")) !is VoicePlan.Several)
+    }
+}

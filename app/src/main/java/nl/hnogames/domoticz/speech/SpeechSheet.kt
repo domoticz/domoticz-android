@@ -120,6 +120,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
         val roomProgress = view.findViewById<TextView>(R.id.speech_room_progress)
         val stopRoom = view.findViewById<MaterialButton>(R.id.speech_room_stop)
         stopRoom.setOnClickListener { model.stopRoom() }
+        val runAll = view.findViewById<MaterialButton>(R.id.speech_run_all)
+        runAll.setOnClickListener { model.runSeveral() }
         undoButton.setOnClickListener {
             undoButton.isEnabled = false // a second tap must not undo twice
             model.undo()
@@ -211,18 +213,22 @@ class SpeechSheet : BottomSheetDialogFragment() {
                         else -> R.string.speech_tpl_choose
                     }
                 )
-                is SpeechUiState.SendingMany -> getString(
-                    if (state.scope == VoiceRoomScope.LIGHTS) R.string.speech_room_sending_lights else R.string.speech_room_sending_all,
-                    state.name,
-                )
+                is SpeechUiState.SendingMany -> when (state.scope) {
+                    null -> getString(R.string.speech_multi_sending)
+                    VoiceRoomScope.LIGHTS -> getString(R.string.speech_room_sending_lights, state.name)
+                    VoiceRoomScope.ALL -> getString(R.string.speech_room_sending_all, state.name)
+                }
                 is SpeechUiState.SentMany -> getString(
                     when {
-                        state.result.complete -> R.string.speech_room_done
+                        state.result.complete ->
+                            if (state.scope == null) R.string.speech_multi_done else R.string.speech_room_done
                         state.result.stopped -> R.string.speech_room_stopped
                         else -> R.string.speech_room_partly
                     }
                 )
                 is SpeechUiState.RoomIssue -> roomIssueText(state)
+                is SpeechUiState.Several -> getString(R.string.speech_multi_check)
+                is SpeechUiState.NotAll -> notAllText(state)
                 is SpeechUiState.Rejected -> SpeechValueTexts.of(model.textContext(), state.problem)
                 is SpeechUiState.Refused -> getString(
                     if (state.reason == VoiceRefusal.PROTECTED) R.string.speech_refused_protected else R.string.speech_refused_lock
@@ -252,6 +258,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Rejected -> state.name + " " + state.value.display()
                 is SpeechUiState.Captured -> state.text
                 is SpeechUiState.SentMany -> roomResultText(state.result)
+                is SpeechUiState.Several -> severalText(state)
                 is SpeechUiState.Reading -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Which -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Answer -> listOfNotNull(state.age, getString(R.string.speech_heard, state.heard)).joinToString("\n")
@@ -271,12 +278,13 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.UndoSending -> { name = state.name; action = null; value = state.value }
                 is SpeechUiState.Undone -> { name = state.name; action = null; value = null }
                 is SpeechUiState.UndoFailed -> { name = state.name; action = null; value = null }
-                is SpeechUiState.SendingMany -> { name = state.name; action = state.action; value = null }
-                is SpeechUiState.SentMany -> { name = state.name; action = state.action; value = null }
+                is SpeechUiState.SendingMany -> { name = state.name; action = state.action.takeIf { state.scope != null }; value = null }
+                is SpeechUiState.SentMany -> { name = state.name; action = state.action.takeIf { state.scope != null }; value = null }
                 else -> { name = null; action = null; value = null }
             }
             val checking = (state as? SpeechUiState.Asking)?.checking == true
-            val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected || issue != null
+            val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected || issue != null ||
+                state is SpeechUiState.NotAll
             resultRow.visibility = if (name != null || refused || routine != null || checking) View.VISIBLE else View.GONE
             // a screen reader says the result in one phrase ("Kitchen light set to 40 %")
             resultRow.contentDescription = if (state is SpeechUiState.Sent && name != null && value != null)
@@ -322,7 +330,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                     if (ok && !SharedPrefUtil(requireContext()).isTalkBackEnabled) handler.postDelayed(closeAfterSent, CLOSE_AFTER_SENT_MS)
                 }
                 is SpeechUiState.Failed, is SpeechUiState.UndoFailed, is SpeechUiState.Refused, is SpeechUiState.Rejected,
-                is SpeechUiState.RoomIssue -> {
+                is SpeechUiState.RoomIssue, is SpeechUiState.NotAll -> {
                     icon.setImageResource(R.drawable.error_outline_24px)
                     icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorError))
                     icon.visibility = View.VISIBLE
@@ -342,7 +350,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
             }
             if (routine != null) speak(routine.message)
             if (done != null) speak("$statusText. $partialText")
-            if (issue != null) speak(statusText.toString())
+            if (issue != null || state is SpeechUiState.NotAll) speak(statusText.toString())
+            if (state is SpeechUiState.Several) speak("$statusText $partialText")
+            runAll.visibility = if (state is SpeechUiState.Several) View.VISIBLE else View.GONE
             (state as? SpeechUiState.Sent)?.note?.let { if (partial.tag != it) speak(it) }
             partial.tag = (state as? SpeechUiState.Sent)?.note
             saveButton.visibility = if ((state as? SpeechUiState.Sent)?.save != null) View.VISIBLE else View.GONE
@@ -354,7 +364,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
             undoButton.visibility = if (undoOffered) View.VISIBLE else View.GONE
             if (undoOffered) undoButton.isEnabled = true
             if (state !is SpeechUiState.Failed && state !is SpeechUiState.UndoFailed && state !is SpeechUiState.Refused &&
-                state !is SpeechUiState.Rejected && issue == null && done?.result?.complete != false
+                state !is SpeechUiState.Rejected && state !is SpeechUiState.NotAll && issue == null && done?.result?.complete != false
             ) {
                 icon.contentDescription = null
                 icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -364,7 +374,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 state is SpeechUiState.UndoFailed ||
                 state is SpeechUiState.Captured || state is SpeechUiState.Asking || state.question && state !is SpeechUiState.Reading ||
                 state is SpeechUiState.Refused || state is SpeechUiState.Rejected ||
-                issue != null || done?.result?.complete == false)
+                issue != null || done?.result?.complete == false || state is SpeechUiState.Several || state is SpeechUiState.NotAll)
                 View.VISIBLE else View.GONE
             askAgain.visibility = if ((state as? SpeechUiState.Answer)?.again != null) View.VISIBLE else View.GONE
             when (state) {
@@ -441,6 +451,39 @@ class SpeechSheet : BottomSheetDialogFragment() {
             getString(R.string.speech_save_as_explain, offer.name, offer.word), getString(R.string.speech_save_as_hint),
             offer.phrase, requireNonBlank = true, phraseRule = true,
         )
+    }
+
+    /** One line for each part, then what was heard. */
+    private fun severalText(state: SpeechUiState.Several): String {
+        val lines = state.lines.map { line ->
+            val action = when (val a = line.action) {
+                VoiceAction.On -> getString(R.string.button_state_on)
+                VoiceAction.Off -> getString(R.string.button_state_off)
+                is VoiceAction.Value -> a.value.display()
+            }
+            val name = if (line.room) getString(
+                R.string.speech_room_chip_count, getString(R.string.speech_room_chip_lights, line.name), line.count,
+            ) else line.name
+            getString(R.string.speech_multi_line, name, action)
+        }
+        val skipped = if (state.skipped > 0) getString(R.string.speech_room_skipped, state.skipped) else null
+        return (lines + listOfNotNull(skipped, getString(R.string.speech_heard, state.heard))).joinToString("\n")
+    }
+
+    private fun notAllText(state: SpeechUiState.NotAll): String {
+        val reason = when (state.problem) {
+            VoiceSplitProblem.UNCLEAR -> R.string.speech_multi_unclear
+            VoiceSplitProblem.QUESTION -> R.string.speech_multi_question
+            VoiceSplitProblem.EVERYTHING -> R.string.speech_multi_everything
+            VoiceSplitProblem.PHRASE -> R.string.speech_multi_phrase
+            VoiceSplitProblem.LOCK -> R.string.speech_refused_lock
+            VoiceSplitProblem.PROTECTED -> R.string.speech_refused_protected
+            VoiceSplitProblem.CONFLICT -> R.string.speech_multi_conflict
+            VoiceSplitProblem.NUMBER -> R.string.speech_multi_number
+            VoiceSplitProblem.TOO_MANY_PARTS -> return getString(R.string.speech_multi_too_many_parts, VoiceSplit.MAX_PARTS)
+            VoiceSplitProblem.TOO_MANY -> return getString(R.string.speech_multi_too_many, VoiceRooms.MAX_STEPS)
+        }
+        return getString(R.string.speech_multi_refused, state.part, getString(reason))
     }
 
     private fun roomChipText(label: String, scope: VoiceRoomScope, choice: VoiceChoice): String {

@@ -110,7 +110,8 @@ class VoiceHelpTest {
 
     private val builtin = "turn on ‹name›" to "turn off ‹name›"
     private val builtinLines = listOf(
-        VoiceHelpLine.Builtin("turn on ‹name›", "turn off ‹name›"), VoiceHelpLine.SaveAs("on"), VoiceHelpLine.Safety,
+        VoiceHelpLine.Builtin("turn on ‹name›", "turn off ‹name›"), VoiceHelpLine.SaveAs("on"),
+        VoiceHelpLine.Several("turn off ‹name›", "turn on ‹name›"), VoiceHelpLine.Safety,
     )
 
     @Test fun builtinWithNoRowsLeavesOutEmpty() {

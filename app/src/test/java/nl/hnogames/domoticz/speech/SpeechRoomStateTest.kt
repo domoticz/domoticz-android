@@ -2,6 +2,8 @@ package nl.hnogames.domoticz.speech
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class SpeechRoomStateTest {
@@ -94,5 +96,16 @@ class SpeechRoomStateTest {
         assertEquals(state, SpeechSaved.decode(saved))
         // without a scope it could be switched wider than offered
         assertEquals(SpeechUiState.Idle, SpeechSaved.decode(saved.replace("\"scope\":\"ALL\",", "")))
+    }
+
+    @Test fun severalCommandsRunOnlyOnceAndOnlyWhenConfirmed() {
+        val step = VoiceMultiStep(VoiceStep(VoiceKey(VoiceTargetKind.DEVICE, 1), "Hall", VoiceAction.On))
+        val shown = SpeechUiState.Several("hall on and porch on", emptyList(), listOf(step, step), 1, null, null)
+        val sending = SpeechReducer.reduce(shown, SpeechEvent.RunSeveral)
+        assertEquals(SpeechUiState.SendingMany("", null, SpeechAction.TOGGLE, 0, 2, 1), sending)
+        assertTrue(sending.busy)
+        // a second tap finds the run going
+        assertSame(sending, SpeechReducer.reduce(sending, SpeechEvent.RunSeveral))
+        assertNull(SpeechSaved.encode(shown))
     }
 }

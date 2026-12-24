@@ -39,6 +39,9 @@ sealed class VoiceHelpLine {
     /** A built-in command can be kept as a phrase; [on] is the word said after it. */
     data class SaveAs(val on: String) : VoiceHelpLine()
 
+    /** Several commands in one sentence; [first] and [second] are examples of two of them. */
+    data class Several(val first: String, val second: String) : VoiceHelpLine()
+
     /** Examples of switching a room, with the names of the user's own rooms. */
     data class Rooms(val lights: String, val all: String) : VoiceHelpLine()
 
@@ -134,6 +137,7 @@ object VoiceHelp {
         out.add(VoiceHelpLine.Builtin(TriggerDisplayText.of(builtin.first), TriggerDisplayText.of(builtin.second)))
         valueExample?.let { TriggerDisplayText.of(it) }?.takeIf { it.isNotBlank() }?.let { out.add(VoiceHelpLine.BuiltinValue(it)) }
         if (on.isNotBlank()) out.add(VoiceHelpLine.SaveAs(on))
+        out.add(VoiceHelpLine.Several(TriggerDisplayText.of(builtin.second), TriggerDisplayText.of(builtin.first)))
         out.add(VoiceHelpLine.Safety)
         return out
     }

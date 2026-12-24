@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.triggers
 
+import nl.hnogames.domoticz.speech.VoiceSplit
 import nl.hnogames.domoticz.speech.VoiceCatalogLoader
 import nl.hnogames.domoticz.speech.VoiceRoomPlan
 import nl.hnogames.domoticz.speech.VoiceRoomScope
@@ -95,6 +96,10 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                 is VoiceHelpLine.Builtin -> tv.text = getString(R.string.trigger_voice_help_builtin, line.on, line.off)
                 is VoiceHelpLine.BuiltinValue -> tv.text = getString(R.string.trigger_voice_help_builtin_value, line.example)
                 is VoiceHelpLine.SaveAs -> tv.text = getString(R.string.trigger_voice_help_save_as, line.on)
+                is VoiceHelpLine.Several -> tv.text = getString(
+                    R.string.trigger_voice_help_several, VoiceSplit.MAX_PARTS,
+                    "${line.first} ${getString(R.string.speech_tpl_and).substringBefore('|')} ${line.second}",
+                )
                 is VoiceHelpLine.Rooms -> {} // added once the rooms are known
                 is VoiceHelpLine.Questions -> {} // added once the devices are known
                 VoiceHelpLine.Safety -> {
