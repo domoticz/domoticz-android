@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
 import android.content.Context
+import android.text.format.DateFormat
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.Routine
@@ -24,6 +25,7 @@ object RoutineEditorStrings {
             RoutineSourceRules.Refusal.MEMBER_GUARDED -> R.string.routine_no_member
             RoutineSourceRules.Refusal.MEMBERS_UNREADABLE -> R.string.routine_no_members_read
             RoutineSourceRules.Refusal.SHARED -> R.string.routine_no_shared
+            RoutineSourceRules.Refusal.FOLLOWS_ACTIVE -> R.string.routine_no_follows_active
             RoutineSourceRules.Refusal.USED -> R.string.routine_no_used
             RoutineSourceRules.Refusal.CLAIMS_UNREADABLE -> R.string.routine_maybe_used
             RoutineSourceRules.Refusal.CANNOT_CHECK -> R.string.routine_source_cannot_check
@@ -58,6 +60,8 @@ object RoutineEditorStrings {
         RoutineIssue.Problem.BAD_SENSOR_RANGE -> c.getString(R.string.routine_issue_sensor_range)
         RoutineIssue.Problem.BAD_NIGHT_OFFSET -> c.getString(R.string.routine_issue_night_offset)
         RoutineIssue.Problem.COMMAND_NOT_OFFERED -> c.getString(R.string.routine_issue_command)
+        // the editor says which refusal
+        RoutineIssue.Problem.REFUSED_TARGET -> c.getString(R.string.routine_refused_other)
     }
 
     fun event(c: Context, e: TriggerEvent): String = c.getString(
@@ -116,6 +120,7 @@ object RoutineEditorStrings {
                 noValue = raw(R.string.routine_no_value),
             ),
             locale,
+            DateFormat.is24HourFormat(c),
         )
     }
 }

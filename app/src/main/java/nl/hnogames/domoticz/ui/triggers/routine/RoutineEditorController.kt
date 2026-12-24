@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -19,6 +22,7 @@ import nl.hnogames.domoticz.ui.device.detail.SetpointMath
 import nl.hnogames.domoticz.ui.device.detail.SetpointSpec
 import nl.hnogames.domoticz.ui.triggers.TriggerKindUi
 import nl.hnogames.domoticz.ui.triggers.TriggerRow
+import nl.hnogames.domoticz.ui.triggers.TriggerServerState
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 
 /** A configured server, as the editor shows it. */
@@ -83,8 +87,8 @@ sealed class EditorNotice {
     object CheckFirst : EditorNotice()
 }
 
-/** A choice to open right away, after a device was added. */
-data class OpenCommand(val key: Int)
+/** A choice to open right away: after a device was added, or the value of a chosen [command]. */
+data class OpenCommand(val key: Int, val command: RoutineCommand? = null)
 
 sealed class ActionNote {
     object Checking : ActionNote()
@@ -173,6 +177,9 @@ class RoutineEditorController(
 
     /** A read device; no entry: never asked; null value: asked, no answer yet. */
     private val reads = HashMap<Ref, DeviceRead?>()
+
+    /** Devices that are read once more; the earlier answer stands until the new one is there. */
+    private val rereading = HashSet<Ref>()
     private var rows = HashMap<TriggerKind, List<TriggerRow>>()
     private var pick: Pick? = null
     private var cleared = false
@@ -251,6 +258,7 @@ class RoutineEditorController(
     fun refresh() {
         rows = HashMap()
         reads.entries.removeAll { it.value == DeviceRead.Offline || it.value == DeviceRead.NoServer }
+        reads.filterValues { it is DeviceRead.Found }.keys.toList().forEach(::reread)
         readAll()
         changed()
     }
@@ -275,7 +283,7 @@ class RoutineEditorController(
     /** The draft as a routine to test, without saving it. Null, with the reason shown, when it is not valid. */
     fun testRoutine(): Routine? {
         val d = draft ?: return null
-        if (pick != null) {
+        if (pick != null || state[CHOICE] != null) {
             tell(EditorNotice.StillReading)
             return null
         }
@@ -324,10 +332,32 @@ class RoutineEditorController(
         if (ref in reads) return
         reads[ref] = null
         env.readDevice(ref.serverId, ref.serverName, ref.idx, ref.scene) { answer ->
+            if (!cleared) answered(ref, answer)
+        }
+    }
+
+    /** A device may have become protected since it was read. */
+    private fun reread(ref: Ref) {
+        if (!rereading.add(ref)) return
+        env.readDevice(ref.serverId, ref.serverName, ref.idx, ref.scene) { answer ->
             if (!cleared) {
-                reads[ref] = answer
-                changed()
+                rereading.remove(ref)
+                answered(ref, answer)
             }
+        }
+    }
+
+    private fun answered(ref: Ref, answer: DeviceRead) {
+        reads[ref] = answer
+        applyChoice()
+        changed()
+    }
+
+    /** True while a device this draft depends on is read once more. */
+    private fun rereadingFor(d: RoutineDraft): Boolean {
+        val owned = owned(d)
+        return d.actions.any { ref(d, it) in rereading } || d.sources.filter { it.routineSource !in owned }.any { s ->
+            row(s.kind, s.source)?.let { ref(it) in rereading } == true
         }
     }
 
@@ -351,6 +381,7 @@ class RoutineEditorController(
         return RoutineSourceRules.refusal(
             kind, row.draft, rows(kind).count { it.draft.runId == row.draft.runId }, claims.isClaimed(kind, source), owned,
             found?.device, found?.members,
+            row.serverState == TriggerServerState.UnscopedFollowsActive && env.servers().size > 1,
         )
     }
 
@@ -393,21 +424,37 @@ class RoutineEditorController(
     /** The configured servers, for the choice of the server row. */
     fun servers(): List<EditorServer> = env.servers()
 
-    fun chooseServer(): Boolean {
-        val d = draft ?: return false
+    /** The servers to choose from; null, with the reason shown, when the server cannot be changed. */
+    fun chooseServer(): List<EditorServer>? {
+        val d = draft ?: return null
         if (d.actions.isNotEmpty()) {
             tell(EditorNotice.ServerLocked)
-            return false
+            return null
         }
         if (d.checks.any { it.check is RoutineCheck.SensorRange }) {
             tell(EditorNotice.SensorServerLocked)
-            return false
+            return null
         }
-        return true
+        val servers = env.servers()
+        state[OFFERED] = JsonArray().also { list ->
+            servers.forEach { s ->
+                list.add(JsonObject().apply {
+                    addProperty("id", s.id)
+                    addProperty("name", s.name)
+                })
+            }
+        }.toString()
+        return servers
     }
 
+    /** [index] is into what [chooseServer] offered; the configured servers may have changed since. */
     fun setServer(index: Int) {
-        val server = env.servers().getOrNull(index) ?: return
+        val offered = state[OFFERED] ?: return
+        val chosen = JsonParser.parseString(offered).asJsonArray.map { it.asJsonObject }.getOrNull(index) ?: return
+        val id = chosen.get("id")?.takeUnless { it.isJsonNull }?.asString
+        val name = chosen.get("name")?.takeUnless { it.isJsonNull }?.asString
+        val server = env.servers().firstOrNull { if (id.isNullOrEmpty()) it.name == name else it.id == id }
+            ?: return tell(EditorNotice.ServerMissing)
         edit(RoutineEdit.SetServer(server.id, server.name))
     }
 
@@ -555,6 +602,44 @@ class RoutineEditorController(
         if (command in offered(key)?.commands.orEmpty()) edit(RoutineEdit.SetCommand(key, command))
     }
 
+    /** A command picked in the dialog. It waits when the device is still being read, as after the process died. */
+    fun commandPicked(key: Int, command: RoutineCommand) = choose(key, command, null)
+
+    /** A selector level picked in the dialog; waits like [commandPicked]. */
+    fun levelPicked(key: Int, level: Int) = choose(key, RoutineCommand.SELECTOR_LEVEL, level)
+
+    private fun choose(key: Int, command: RoutineCommand, level: Int?) {
+        val action = draft?.actions?.firstOrNull { it.key == key }?.action ?: return
+        state[CHOICE] = listOf(key, action.idx, action.isSceneOrGroup, command.name, level ?: "").joinToString("|")
+        applyChoice()
+    }
+
+    private fun applyChoice() {
+        val choice = state[CHOICE]?.split('|') ?: return
+        val d = draft ?: return
+        val key = choice[0].toInt()
+        // the action it was made for, not one that took its place
+        val row = d.actions.firstOrNull {
+            it.key == key && it.action.idx == choice[1].toInt() && it.action.isSceneOrGroup == choice[2].toBoolean()
+        }
+        if (row != null && reads[ref(d, row)] == null) return
+        state[CHOICE] = null
+        if (row == null) return
+        val offered = commandChoice(key) ?: return
+        val command = RoutineCommand.valueOf(choice[3])
+        val level = choice[4].toIntOrNull()
+        when {
+            command !in offered.commands -> tell(EditorNotice.CheckFirst)
+            level != null -> setSelectorLevel(key, level)
+            command == RoutineCommand.LEVEL || command == RoutineCommand.SETPOINT ||
+                command == RoutineCommand.SELECTOR_LEVEL -> {
+                open = OpenCommand(key, command)
+                changed()
+            }
+            else -> setCommand(key, command)
+        }
+    }
+
     /** A level or setpoint; command and value change together, so the draft is never left without one. */
     fun setValue(key: Int, command: RoutineCommand, value: Double) {
         val d = draft ?: return
@@ -598,9 +683,14 @@ class RoutineEditorController(
         return stored.serverId != d.serverId || stored.serverName != d.serverName
     }
 
+    /** A target that was read and is known to take nothing from a routine. */
+    private fun guarded(d: RoutineDraft, row: ActionRow): Boolean =
+        (actionNote(d, row) as? ActionNote.Refused)?.reason in GUARDS
+
     private fun issues(d: RoutineDraft): List<RoutineIssue> {
         val found = RoutineValidation.check(
             d, { row -> setpointSpec(row.key)?.let { it.min..it.maxValue } }, { row -> offered(row.key)?.commands },
+            { row -> guarded(d, row) },
         )
         return if (serverBlocks(d) && found.none { it.problem == RoutineIssue.Problem.NO_SERVER }) {
             found + RoutineIssue(RoutineIssue.Problem.NO_SERVER)
@@ -651,7 +741,10 @@ class RoutineEditorController(
 
     private fun attempt(confirmed: Boolean) {
         val d = draft ?: return
-        if (pick != null) return tell(EditorNotice.StillReading)
+        if (pick != null || state[CHOICE] != null || rereadingFor(d)) {
+            step = EditorStep.NONE
+            return tell(EditorNotice.StillReading)
+        }
         // the triggers may have changed while editing
         rows = HashMap()
         readAll()
@@ -720,7 +813,10 @@ class RoutineEditorController(
         val id = draft?.id ?: return
         step = EditorStep.NONE
         showIssues = false
+        // the dropped edit must not come back, also not when there is nothing to load and the process dies
         draft = null
+        pick = null
+        listOf(DRAFT, PICK, PENDING, CHOICE, CURRENT).forEach { state[it] = null }
         load(id)
         refresh()
     }
@@ -764,5 +860,8 @@ class RoutineEditorController(
         const val CURRENT = "current"
         const val SHOW_ISSUES = "show_issues"
         const val DEFAULT_LEVEL = 50.0
+        const val CHOICE = "choice"
+        const val OFFERED = "servers"
+        val GUARDS = setOf(RoutineRefusal.LOCK, RoutineRefusal.PROTECTED, RoutineRefusal.MEMBER_GUARDED)
     }
 }

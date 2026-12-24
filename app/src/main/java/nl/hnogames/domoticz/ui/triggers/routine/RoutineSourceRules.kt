@@ -25,6 +25,9 @@ object RoutineSourceRules {
         /** Another entry has the same source; the routine would take over both. */
         SHARED,
 
+        /** An old entry without a server, while there are several: a routine is bound to one. */
+        FOLLOWS_ACTIVE,
+
         /** Another routine holds the source. */
         USED,
         CLAIMS_UNREADABLE,
@@ -38,10 +41,11 @@ object RoutineSourceRules {
      * @param owned true when the routine being edited already has the source
      * @param device the device linked to [trigger] as just read, null when there is none or it could not be read
      * @param members what SceneMemberGuard said when that device is a scene or group
+     * @param followsActive true when [trigger] has no server of its own and there are several
      */
     fun refusal(
         kind: TriggerKind, trigger: TriggerDraft, sameSource: Int, claim: ClaimState, owned: Boolean, device: DevicesInfo?,
-        members: SceneBlock?,
+        members: SceneBlock?, followsActive: Boolean = false,
     ): Refusal? {
         if (owned) return null
         return when {
@@ -51,6 +55,7 @@ object RoutineSourceRules {
             claim == ClaimState.UNKNOWN -> Refusal.CLAIMS_UNREADABLE
             trigger.password.isNotEmpty() -> Refusal.PASSWORD
             sameSource > 1 -> Refusal.SHARED
+            followsActive -> Refusal.FOLLOWS_ACTIVE
             !trigger.hasDevice -> null
             device == null || device.idx != trigger.deviceIdx -> Refusal.CANNOT_CHECK
             else -> target(device, members, trigger.isSceneOrGroup)

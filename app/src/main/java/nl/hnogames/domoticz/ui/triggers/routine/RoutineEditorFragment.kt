@@ -121,8 +121,11 @@ class RoutineEditorFragment : Fragment() {
     }
 
     private fun chosen(tag: String, indices: IntArray) {
-        val what = tag.substringBefore('|')
-        val key = tag.substringAfter('|', "").toIntOrNull()
+        // what|key, followed by what the choices stand for when that has to be read from the server
+        val parts = tag.split('|')
+        val what = parts[0]
+        val key = parts.getOrNull(1)?.toIntOrNull()
+        val listed = parts.getOrNull(2)?.split(',').orEmpty()
         val first = indices.firstOrNull()
         when (what) {
             CHOOSE_SERVER -> first?.let { editor.setServer(it) }
@@ -136,12 +139,12 @@ class RoutineEditorFragment : Fragment() {
                 editor.setWeekdays(key ?: return, indices.toList().mapNotNull { days.getOrNull(it)?.value }.toSet())
             }
             CHOOSE_COMMAND -> {
-                val choice = editor.commandChoice(key ?: return) ?: return
-                choice.commands.getOrNull(first ?: return)?.let { command(key, it, choice) }
+                val name = listed.getOrNull(first ?: return)
+                RoutineCommand.values().firstOrNull { it.name == name }?.let { editor.commandPicked(key ?: return, it) }
             }
             CHOOSE_LEVEL -> {
-                val choice = editor.commandChoice(key ?: return) ?: return
-                choice.levels.getOrNull(first ?: return)?.let { editor.setSelectorLevel(key, it.level) }
+                val level = listed.getOrNull(first ?: return)?.toIntOrNull() ?: return
+                editor.levelPicked(key ?: return, level)
             }
         }
     }
@@ -157,7 +160,7 @@ class RoutineEditorFragment : Fragment() {
         }
         val current = editor.draft?.actions?.firstOrNull { it.key == key }?.action?.command
         ChoiceDialogFragment.show(
-            childFragmentManager, "$CHOOSE_COMMAND|$key", getString(R.string.routine_change_command),
+            childFragmentManager, "$CHOOSE_COMMAND|$key|${choice.commands.joinToString(",") { it.name }}", getString(R.string.routine_change_command),
             choice.commands.map { RoutineEditorStrings.command(requireContext(), it) },
             intArrayOf(choice.commands.indexOf(current)), false,
         )
@@ -178,7 +181,7 @@ class RoutineEditorFragment : Fragment() {
                 )
             }
             RoutineCommand.SELECTOR_LEVEL -> ChoiceDialogFragment.show(
-                childFragmentManager, "$CHOOSE_LEVEL|$key", title, choice.levels.map { it.label },
+                childFragmentManager, "$CHOOSE_LEVEL|$key|${choice.levels.joinToString(",") { it.level.toString() }}", title, choice.levels.map { it.label },
                 intArrayOf(choice.levels.indexOfFirst { it.level.toDouble() == action.value }), false,
             )
             else -> editor.setCommand(key, command)
@@ -193,8 +196,7 @@ class RoutineEditorFragment : Fragment() {
 
     private fun chooseServer() {
         val d = editor.draft ?: return
-        if (!editor.chooseServer()) return
-        val servers = editor.servers()
+        val servers = editor.chooseServer() ?: return
         ChoiceDialogFragment.show(
             childFragmentManager, CHOOSE_SERVER, getString(R.string.routine_server), servers.map { it.name.orEmpty() },
             intArrayOf(servers.indexOfFirst { it.id == d.serverId && it.name == d.serverName }), false,
@@ -325,7 +327,9 @@ class RoutineEditorFragment : Fragment() {
         notice()
         editor.open?.takeIf { !childFragmentManager.isStateSaved }?.let {
             editor.openShown()
-            chooseCommand(it.key)
+            val command = it.command
+            if (command == null) chooseCommand(it.key)
+            else editor.commandChoice(it.key)?.let { choice -> command(it.key, command, choice) }
         }
     }
 
@@ -343,6 +347,15 @@ class RoutineEditorFragment : Fragment() {
 
     private fun issues(problems: List<RoutineIssue.Problem>): String? = problems.distinct()
         .joinToString("\n") { RoutineEditorStrings.issue(requireContext(), it) }.ifEmpty { null }
+
+    /** A refused target is told as the error, in the words of its note. */
+    private fun actionError(item: ActionItem): String? {
+        val reason = (item.note as? ActionNote.Refused)?.reason
+        val refused = reason?.takeIf { RoutineIssue.Problem.REFUSED_TARGET in item.issues }
+            ?: return issues(item.issues)
+        val others = issues(item.issues - RoutineIssue.Problem.REFUSED_TARGET)
+        return listOfNotNull(RoutineEditorStrings.refusal(requireContext(), refused), others).joinToString("\n")
+    }
 
     private fun head(view: EditorView): EditorCard {
         val rows = ArrayList<EditorRow>()
@@ -453,7 +466,7 @@ class RoutineEditorFragment : Fragment() {
             }
             val row = EditorRow(
                 item.key, texts.action(item.action),
-                note = when (val n = item.note) {
+                note = when (val n = item.note.takeUnless { RoutineIssue.Problem.REFUSED_TARGET in item.issues }) {
                     null -> null
                     ActionNote.Checking -> getString(R.string.routine_reading_device)
                     ActionNote.NotChecked -> getString(R.string.routine_note_not_checked)
@@ -462,7 +475,7 @@ class RoutineEditorFragment : Fragment() {
                     is ActionNote.Renamed -> getString(R.string.routine_note_device_renamed, n.now)
                     is ActionNote.Refused -> RoutineEditorStrings.refusal(c, n.reason)
                 },
-                error = issues(item.issues),
+                error = actionError(item),
                 onClick = if (item.readOnly) null else ({ chooseCommand(item.key) }),
                 menu = menu,
                 draggable = item.canUp || item.canDown,

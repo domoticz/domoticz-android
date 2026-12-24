@@ -28,16 +28,22 @@ data class RoutineIssue(val problem: Problem, val key: Int? = null) {
 
         /** The target does not take the command of the action. */
         COMMAND_NOT_OFFERED,
+
+        /** The target is a lock, protected or a guarded scene: nothing would ever be sent to it. */
+        REFUSED_TARGET,
     }
 }
 
 object RoutineValidation {
     private const val DAY_MINUTES = 24 * 60
 
-    /** [setpointRange] and [offered] are what the device of a row takes, null when that is not known. */
+    /**
+     * [setpointRange] and [offered] are what the device of a row takes, null when that is not known. [refused] is true
+     * for a row whose target is known to be refused.
+     */
     fun check(
         d: RoutineDraft, setpointRange: (ActionRow) -> ClosedRange<Double>? = { null },
-        offered: (ActionRow) -> List<RoutineCommand>? = { null },
+        offered: (ActionRow) -> List<RoutineCommand>? = { null }, refused: (ActionRow) -> Boolean = { false },
     ): List<RoutineIssue> {
         val issues = ArrayList<RoutineIssue>()
         fun add(problem: RoutineIssue.Problem, key: Int? = null) = issues.add(RoutineIssue(problem, key))
@@ -87,6 +93,7 @@ object RoutineValidation {
             if (a.command != RoutineCommand.FOLLOW_TRIGGER && a.command != RoutineCommand.COLOR &&
                 offered(row)?.contains(a.command) == false
             ) add(RoutineIssue.Problem.COMMAND_NOT_OFFERED, row.key)
+            if (refused(row)) add(RoutineIssue.Problem.REFUSED_TARGET, row.key)
         }
         return issues
     }

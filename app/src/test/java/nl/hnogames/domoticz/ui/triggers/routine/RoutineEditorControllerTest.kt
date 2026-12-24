@@ -36,6 +36,8 @@ class RoutineEditorControllerTest {
         override val store = RoutineStore(prefs)
         override val mapper = DeviceFixtures.mapper()
         val tags = mutableListOf("tag-a", "tag-b")
+        var servers = listOf(EditorServer("s1", "Home"))
+        var state: TriggerServerState = TriggerServerState.Active
         var serverThere = true
         val asked = mutableListOf<Pair<Int, (DeviceRead) -> Unit>>()
 
@@ -50,12 +52,12 @@ class RoutineEditorControllerTest {
             val draft = TriggerDraft(TriggerKey(it, 0), name = it, serverId = "s1", serverName = "Home")
             TriggerRow(
                 if (link == null) draft else draft.copy(deviceIdx = link.first, isSceneOrGroup = link.second),
-                TriggerServerState.Active,
+                state,
             )
         }
 
         override fun kindName(kind: TriggerKind) = kind.name
-        override fun servers() = listOf(EditorServer("s1", "Home"))
+        override fun servers() = servers
         override fun activeServer() = EditorServer("s1", "Home")
         override fun hasServer(id: String?, name: String?) = serverThere
         override fun setpointBounds(serverId: String?, serverName: String?) = 5.0 to 30.0
@@ -311,7 +313,7 @@ class RoutineEditorControllerTest {
         env.store.save(routine.copy(checks = listOf(RoutineCheck.SensorRange(3, "Hall", "Temp", null, 20.0))))
         val c = editor("r1")
         c.draft!!.actions.forEach { c.removeAction(it.key) }
-        assertFalse(c.chooseServer())
+        assertNull(c.chooseServer())
         assertEquals(EditorNotice.SensorServerLocked, c.notice)
     }
 
@@ -343,7 +345,7 @@ class RoutineEditorControllerTest {
         assertEquals(routine.actions.size, c.view()!!.actions.size)
         c.view()!!.actions.forEach { c.removeAction(it.key) }
         c.view()!!.checks.forEach { c.removeCheck(it.key) }
-        assertTrue(c.chooseServer())
+        assertNotNull(c.chooseServer())
     }
 
     private fun thermostat(idx: Int) =
@@ -372,6 +374,126 @@ class RoutineEditorControllerTest {
         c.picked(6, "Heating", false)
         assertEquals(RoutineCommand.SETPOINT, c.draft!!.actions.single().action.command)
         assertNotSaved(c)
+    }
+
+    @Test fun aTriggerWithoutAServerIsNotTakenOverWhenThereAreSeveral() {
+        env.state = TriggerServerState.UnscopedFollowsActive
+        assertNull(editor().choice().refusal)
+        env.servers = env.servers + EditorServer("s2", "Cabin")
+        val c = editor(s = MapState())
+        assertEquals(RoutineSourceRules.Refusal.FOLLOWS_ACTIVE, c.choice().refusal)
+        c.addSource(TriggerKind.NFC, "tag-a")
+        assertTrue(c.draft!!.sources.isEmpty())
+    }
+
+    @Test fun aSourceTheRoutineOwnsStaysUsableWithoutAServer() {
+        env.store.save(RoutineFixtures.routine("r1", "tag-a"))
+        env.state = TriggerServerState.UnscopedFollowsActive
+        env.servers = env.servers + EditorServer("s2", "Cabin")
+        val c = editor("r1")
+        assertNull(c.sourceRow().note)
+        c.removeSource(c.draft!!.sources.single().key)
+        assertNull(c.choice().refusal)
+    }
+
+    /** An editor recreated after the process died: the draft is there, the device reads are not answered yet. */
+    private fun recreatedWhileReading(): RoutineEditorController {
+        filled()
+        env.answer = null
+        return editor()
+    }
+
+    private fun answer(device: DevicesInfo) = env.asked.toList().forEach { it.second(DeviceRead.Found(device, null)) }
+
+    private fun RoutineEditorController.action() = draft!!.actions.single()
+
+    @Test fun aCommandPickedWhileTheDeviceIsReadIsAppliedLater() {
+        val c = recreatedWhileReading()
+        c.commandPicked(c.action().key, RoutineCommand.OFF)
+        c.save()
+        assertEquals(EditorNotice.StillReading, c.notice)
+        answer(DeviceFixtures.device(idx = 5, name = "Lamp"))
+        assertEquals(RoutineCommand.OFF, c.action().action.command)
+    }
+
+    @Test fun aValueCommandPickedWhileTheDeviceIsReadOpensItsChoiceLater() {
+        val c = recreatedWhileReading()
+        c.commandPicked(c.action().key, RoutineCommand.LEVEL)
+        assertNull(c.open)
+        answer(DeviceFixtures.device(idx = 5, name = "Lamp", switchTypeVal = 7))
+        assertEquals(OpenCommand(c.action().key, RoutineCommand.LEVEL), c.open)
+    }
+
+    @Test fun aLevelPickedWhileTheDeviceIsReadIsAppliedLater() {
+        val selector = DeviceFixtures.device(idx = 5, name = "Lamp", switchTypeVal = 18) {
+            put("LevelNames", "Off|Low|High")
+        }
+        env.answer = { DeviceRead.Found(selector, null) }
+        filled()
+        env.answer = null
+        val c = editor()
+        c.levelPicked(c.action().key, 20)
+        answer(selector)
+        assertEquals(20.0, c.action().action.value!!, 0.0)
+        assertEquals("High", c.action().action.levelName)
+    }
+
+    @Test fun theChosenServerIsTheOneThatWasShownWhenTheListChanged() {
+        env.servers = listOf(EditorServer("s1", "Home"), EditorServer("s2", "Cabin"))
+        val c = editor()
+        assertNotNull(c.chooseServer())
+        env.servers = listOf(EditorServer("s3", "Boat"), EditorServer("s2", "Cabin"), EditorServer("s1", "Home"))
+        // a recreated editor has only the saved state
+        val again = editor()
+        again.setServer(1)
+        assertEquals("s2", again.draft!!.serverId)
+        env.servers = listOf(EditorServer("s1", "Home"))
+        again.setServer(1)
+        assertEquals(EditorNotice.ServerMissing, again.notice)
+        assertEquals("s2", again.draft!!.serverId)
+    }
+
+    private fun protected(idx: Int) = DeviceFixtures.device(idx = idx, name = "Lamp") { put("Protected", true) }
+
+    @Test fun aDeviceThatBecameProtectedIsSeenOnResumeAndNotSaved() {
+        val c = filled()
+        env.answer = { DeviceRead.Found(protected(it), null) }
+        c.refresh()
+        assertEquals(ActionNote.Refused(RoutineRefusal.PROTECTED), c.view()!!.actions.single().note)
+        c.save()
+        assertEquals(EditorStep.NONE, c.step)
+        assertTrue(c.pointAtError)
+        assertEquals(listOf(RoutineIssue.Problem.REFUSED_TARGET), c.view()!!.actions.single().issues)
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test fun savingWhileADeviceIsReadAgainSaysWhy() {
+        val c = filled()
+        env.answer = null
+        c.refresh()
+        assertNull(c.view()!!.actions.single().note)
+        c.save()
+        assertEquals(EditorNotice.StillReading, c.notice)
+        answer(DeviceFixtures.device(idx = 5, name = "Lamp"))
+        c.save()
+        assertEquals(EditorStep.CLAIM, c.step)
+    }
+
+    @Test fun aDraftDroppedByReloadDoesNotComeBackAfterTheProcessDied() {
+        editing()
+        val id = stored().single().id
+        val s = MapState()
+        val c = editor(id, s)
+        c.rename("Mine")
+        env.store.save(stored().single().copy(name = "Elsewhere"))
+        c.save()
+        assertEquals(EditorStep.CHANGED, c.step)
+        env.store.delete((env.store.list() as RoutineList.Ok).entries.single())
+        c.reload()
+        assertEquals(EditorClosed.GONE, c.closed)
+        val again = editor(id, s)
+        assertNull(again.draft)
+        assertEquals(EditorClosed.GONE, again.closed)
     }
 
     @Test fun anUnknownRoutineIsClosed() {

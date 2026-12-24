@@ -102,7 +102,7 @@ class RoutineDraftTest {
             RoutineEditorTexts.Strings(
                 "%1\$s-%2\$s", "%s, next day", "%1\$s: %2\$s", "%s%%", "%s\u00b0", "on", "off", "toggle", "follow", "colour", "?",
             ),
-            Locale.US,
+            Locale.US, true,
         )
         assertEquals("22:00-06:00, next day", texts.window(RoutineDefaults.window()))
         assertEquals("01:05-02:00", texts.window(RoutineCheck.TimeWindow(65, 120)))
@@ -111,5 +111,13 @@ class RoutineDraftTest {
         assertEquals("Lamp B: 21.5\u00b0", texts.action(lamp.copy(command = RoutineCommand.SETPOINT, value = 21.5)))
         assertEquals("Lamp B: ?", texts.action(lamp.copy(command = RoutineCommand.LEVEL)))
         assertEquals("Lamp B: on", texts.action(lamp))
+    }
+
+    @Test
+    fun texts_showTimesAsTheSystemSettingSays() {
+        val strings = RoutineEditorTexts.Strings("%1\$s-%2\$s", "%s", "", "", "", "", "", "", "", "", "")
+        val half = RoutineCheck.TimeWindow(0, 13 * 60 + 5)
+        assertEquals("00:00-13:05", RoutineEditorTexts(strings, Locale.US, true).window(half))
+        assertEquals("12:00 AM-1:05 PM", RoutineEditorTexts(strings, Locale.US, false).window(half))
     }
 }
