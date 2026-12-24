@@ -65,6 +65,24 @@ class SettingsImportTest {
     }
 
     @Test
+    fun tooLargeAFileIsRefused() {
+        refused(hashMapOf("key" to "x".repeat(10 * 1024 * 1024)))
+    }
+
+    @Test
+    fun tooDeeplyNestedAFileIsRefused() {
+        var nested = hashMapOf<String, Any>()
+        repeat(100_000) { nested = hashMapOf("k" to nested) }
+        // writing it needs far more stack than a test thread has
+        var bytes = ByteArray(0)
+        Thread(null, { bytes = export(nested) }, "deep", 1L shl 29).apply {
+            start()
+            join()
+        }
+        assertThrows(IOException::class.java) { read(bytes) }
+    }
+
+    @Test
     fun cutOffAndForeignFilesAreRefused() {
         val whole = export(hashMapOf("enableSecurity" to true))
         assertThrows(IOException::class.java) { read(whole.copyOf(whole.size - 3)) }

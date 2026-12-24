@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.content.res.TypedArray;
 import android.net.Uri;
 import android.preference.PreferenceManager;
+import android.provider.DocumentsContract;
 import android.text.TextUtils;
 import android.util.Log;
 import android.widget.Toast;
@@ -19,7 +20,6 @@ import com.google.gson.reflect.TypeToken;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1260,27 +1260,36 @@ public class SharedPrefUtil {
                 }
             }
 
-            OutputStream outputStream;
-            ObjectOutputStream output = null;
-            try {
-                outputStream = mContext.getContentResolver().openOutputStream(file);
-                output = new ObjectOutputStream(outputStream);
-                output.writeObject(oSavePrefs);
-                output.flush();
-                output.close();
-                outputStream.flush();
-                outputStream.close();
-            } catch (IOException e) {
-                e.printStackTrace();
+            boolean written = SettingsExport.write(oSavePrefs,
+                    () -> mContext.getContentResolver().openOutputStream(file),
+                    () -> removeExport(file));
+            if (!written)
                 return false;
-            }
 
             // Write original settings to preferences
             if (isServerUpdateAvailableValue)
                 mServerUpdateInfo.setUpdateAvailable(true);
             return true;
         } catch (Exception ex) {
+            removeExport(file);
             return false;
+        }
+    }
+
+    /**
+     * Takes away a file which holds only a part of an export; when that is refused it is emptied.
+     */
+    private void removeExport(Uri file) {
+        try {
+            if (DocumentsContract.deleteDocument(mContext.getContentResolver(), file))
+                return;
+        } catch (Exception ex) {
+            Log.w(TAG, "Could not remove the unfinished export");
+        }
+        try (OutputStream empty = mContext.getContentResolver().openOutputStream(file, "wt")) {
+            Log.i(TAG, "Emptied the unfinished export");
+        } catch (Exception ex) {
+            Log.w(TAG, "Could not empty the unfinished export");
         }
     }
 
@@ -1338,6 +1347,9 @@ public class SharedPrefUtil {
         } catch (ClassNotFoundException e) {
             e.printStackTrace();
         } catch (Exception ex) {
+        } catch (OutOfMemoryError | StackOverflowError e) {
+            // a refused file: nothing was committed
+            Log.w(TAG, "The settings file is too much to read");
         }
         if (res) {
             try {

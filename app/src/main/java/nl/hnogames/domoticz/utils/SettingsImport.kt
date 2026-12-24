@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.utils
 
 import nl.hnogames.domoticzapi.Utils.ServerUtil
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InvalidClassException
@@ -10,6 +12,9 @@ import java.io.ObjectStreamClass
 
 /** Reads a settings export and checks all of it, so that nothing is written from a bad file. */
 object SettingsImport {
+    // far above any real export, which is some kilobytes
+    private const val MAX_BYTES = 10 * 1024 * 1024
+
     // what SharedPreferences.getAll() can hold, besides strings, which need no class
     private val exportClasses = listOf(
         java.util.HashMap::class.java,
@@ -32,10 +37,32 @@ object SettingsImport {
             throw InvalidClassException("Not part of a settings export")
     }
 
-    /** The settings in [input]. Throws when it is no export or its server list cannot be read. */
+    /**
+     * The settings in [input]. Throws when it is no export, is too large or nested too deeply, or its
+     * server list cannot be read.
+     */
     @JvmStatic
     @Throws(IOException::class, ClassNotFoundException::class)
-    fun read(input: InputStream): Map<String, Any?> {
+    fun read(input: InputStream): Map<String, Any?> = try {
+        check(ByteArrayInputStream(readLimited(input)))
+    } catch (e: StackOverflowError) {
+        throw InvalidObjectException("Not a settings export")
+    } catch (e: OutOfMemoryError) {
+        throw InvalidObjectException("Not a settings export")
+    }
+
+    private fun readLimited(input: InputStream): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) return bytes.toByteArray()
+            if (bytes.size() + count > MAX_BYTES) throw InvalidObjectException("Too large for a settings export")
+            bytes.write(buffer, 0, count)
+        }
+    }
+
+    private fun check(input: InputStream): Map<String, Any?> {
         val content = ExportStream(input).use { it.readObject() } as? Map<*, *>
             ?: throw InvalidObjectException("Not a settings export")
         val entries = LinkedHashMap<String, Any?>()

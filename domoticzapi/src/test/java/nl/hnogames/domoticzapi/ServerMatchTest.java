@@ -74,6 +74,9 @@ public class ServerMatchTest {
     public void replacePinnedReturnsNullWhenNotInList() {
         List<ServerInfo> list = Arrays.asList(server("a", "Home"));
         assertNull(ServerUtil.replacePinnedInList(list, server("x", "Nope")));
+        // the id alone or the name alone is another server
+        assertNull(ServerUtil.replacePinnedInList(list, server("a", "Nope")));
+        assertNull(ServerUtil.replacePinnedInList(list, server("x", "Home")));
         assertNull(ServerUtil.replacePinnedInList(null, server("x", "Nope")));
     }
 }

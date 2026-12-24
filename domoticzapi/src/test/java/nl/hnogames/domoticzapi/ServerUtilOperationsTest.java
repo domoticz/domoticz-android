@@ -239,6 +239,130 @@ public class ServerUtilOperationsTest {
         assertEquals("nonsense", prefs.map.get("remote_servers"));
     }
 
+    /** "Old" is in use but not in the list, which holds another server at the same address. */
+    private static FakePrefs missingActiveAtTheSameAddress() {
+        FakePrefs prefs = FakePrefs.with(server("Home", "same", "home-user"));
+        ServerInfo old = server("Old", "same", "old-user");
+        prefs.map.put("active_server", FakePrefs.with(old).map.get("remote_servers").toString()
+                .replaceAll("^\\[|\\]$", ""));
+        return prefs;
+    }
+
+    private static String user(FakePrefs prefs, int index) throws Exception {
+        return new JSONArray((String) prefs.map.get("remote_servers")).getJSONObject(index)
+                .getString("REMOTE_SERVER_USERNAME");
+    }
+
+    @Test
+    public void aMissingActiveServerNeverOverwritesOneWithTheSameId() throws Exception {
+        FakePrefs prefs = missingActiveAtTheSameAddress();
+        ServerUtil util = new ServerUtil(prefs);
+        assertEquals("Old", util.getActiveServer().getServerName());
+
+        util.saveDomoticzServers(true);
+        assertEquals("home-user", user(prefs, 0));
+        assertEquals("Old", storedActive(prefs).getString("SERVER_NAME"));
+
+        assertEquals(Result.OK, util.updateServer("same", "Old", ServerUtil.copyOf(util.getActiveServer())));
+        assertEquals("home-user", user(prefs, 0));
+        assertEquals("old-user", user(prefs, 1));
+    }
+
+    private JSONObject storedActive(FakePrefs from) throws Exception {
+        return new JSONObject((String) from.map.get("active_server"));
+    }
+
+    @Test
+    public void aMissingActiveServerIsNotAddedUnderATakenName() throws Exception {
+        prefs.map.put("active_server", new JSONObject().put("SERVER_NAME", "B")
+                .put("SERVER_UNIQUE_ID", "id-gone").toString());
+        ServerUtil util = new ServerUtil(prefs);
+
+        assertEquals(Result.DUPLICATE_NAME,
+                util.updateServer("id-gone", "B", ServerUtil.copyOf(util.getActiveServer())));
+        assertEquals(0, prefs.writes);
+    }
+
+    @Test
+    public void deletingOrDisablingNeedsTheNameAndTheId() {
+        ServerUtil util = new ServerUtil(prefs);
+
+        assertEquals(Result.NOT_FOUND, util.deleteServer("id-b", "Old"));
+        assertEquals(Result.NOT_FOUND, util.setServerEnabled("id-b", "Old", false));
+        assertEquals(Result.NOT_FOUND, util.updateServer("id-b", "Old", edit(util, "B")));
+        assertEquals(0, prefs.writes);
+    }
+
+    @Test
+    public void theActiveCopyTakesTheSuffixedNameOfItsEntry() throws Exception {
+        FakePrefs twice = FakePrefs.with(server("A", "id-1", "one"), server("A", "id-2", "two"));
+        JSONArray list = new JSONArray((String) twice.map.get("remote_servers"));
+        twice.map.put("active_server", list.getJSONObject(1).toString());
+
+        ServerUtil util = new ServerUtil(twice);
+        assertEquals("A (2)", util.getActiveServer().getServerName());
+        assertEquals(0, twice.writes);
+        assertEquals(Result.ACTIVE_SERVER, util.setServerEnabled("id-2", "A (2)", false));
+
+        util.getActiveServer().setRemoteServerUsername("changed");
+        util.saveDomoticzServers(true);
+
+        assertEquals("one", user(twice, 0));
+        assertEquals("changed", user(twice, 1));
+        assertEquals("A (2)", storedActive(twice).getString("SERVER_NAME"));
+    }
+
+    @Test
+    public void oldInstanceNeverWritesBackItsOldActiveServer() throws Exception {
+        for (boolean changed : new boolean[]{false, true}) {
+            FakePrefs prefs = FakePrefs.with(server("A", "id-a", "ua"), server("B", "id-b", "ub"));
+            ServerUtil old = new ServerUtil(prefs);
+            ServerUtil app = new ServerUtil(prefs);
+            app.setActiveServer(app.getServerInfo("B")); // the list stays as it was
+            if (changed)
+                old.getActiveServer().setRemoteServerUsername("stale");
+
+            old.saveDomoticzServers(true);
+            old.saveDomoticzServers(false);
+
+            assertEquals("B", storedActive(prefs).getString("SERVER_NAME"));
+            assertEquals("ua", user(prefs, 0));
+            assertEquals("B", old.getActiveServer().getServerName());
+        }
+    }
+
+    @Test
+    public void oldInstanceCanStillSwitchAfterTheAppSwitched() throws Exception {
+        ServerUtil old = new ServerUtil(prefs);
+        ServerUtil app = new ServerUtil(prefs);
+        app.setActiveServer(app.getServerInfo("B"));
+
+        old.setActiveServer(old.getServerInfo("C"));
+
+        assertEquals("C", storedActive().getString("SERVER_NAME"));
+    }
+
+    @Test
+    public void aSecondChangeWaitsForTheFirst() throws Exception {
+        ServerUtil first = new ServerUtil(prefs);
+        ServerUtil second = new ServerUtil(prefs);
+        Thread other = new Thread(() -> second.addServer(server("E", "id-e", "x")));
+        // between the read and the write of the first change
+        prefs.onListRead = () -> {
+            other.start();
+            try {
+                other.join(500);
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+        };
+
+        first.addServer(server("D", "id-d", "x"));
+        other.join();
+
+        assertEquals(Arrays.asList("A", "B", "C", "D", "E"), storedNames());
+    }
+
     @Test
     public void untouchedFieldsKeepTheirSpaces() {
         assertEquals(" pw ", ServerUtil.typedValue(" pw ", " pw "));

@@ -15,6 +15,8 @@ import nl.hnogames.domoticzapi.Containers.ServerInfo;
 /** Minimal in-memory SharedPreferences; only strings are written. */
 class FakePrefs implements SharedPreferences {
     final Map<String, Object> map = new HashMap<>();
+    /** Runs once, right after the next read of the server list. */
+    Runnable onListRead;
     /** Number of editor apply() and commit() calls. */
     int writes;
 
@@ -38,7 +40,13 @@ class FakePrefs implements SharedPreferences {
     }
 
     @Override public String getString(String k, String d) {
-        return map.containsKey(k) ? (String) map.get(k) : d;
+        String value = map.containsKey(k) ? (String) map.get(k) : d;
+        if (onListRead != null && "remote_servers".equals(k)) {
+            Runnable run = onListRead;
+            onListRead = null;
+            run.run();
+        }
+        return value;
     }
     @Override public boolean getBoolean(String k, boolean d) {
         return map.containsKey(k) ? (Boolean) map.get(k) : d;
