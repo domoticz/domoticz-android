@@ -67,6 +67,7 @@ object RoutineEditorStrings {
         // the editor says which refusal
         RoutineIssue.Problem.REFUSED_TARGET -> c.getString(R.string.routine_refused_other)
         RoutineIssue.Problem.NEEDS_CONFIRMATION -> c.getString(R.string.routine_needs_confirmation)
+        RoutineIssue.Problem.VOICE_ONLY_LOCK -> c.getString(R.string.routine_issue_voice_only_lock)
     }
 
     fun event(c: Context, kind: TriggerKind, e: TriggerEvent, spoken: SpeechAction): String = when (spoken) {

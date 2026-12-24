@@ -257,7 +257,10 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
     private fun pickDevice(key: Int?) {
         val d = editor.draft ?: return
         if (!editor.beginPick(key)) return
-        DevicePickerSingleFragment.show(childFragmentManager, DEVICE_TAG, DEVICE_KEY, d.serverId, d.serverName, true)
+        // locks and protected devices can be chosen once saving asks to confirm them
+        DevicePickerSingleFragment.show(
+            childFragmentManager, DEVICE_TAG, DEVICE_KEY, d.serverId, d.serverName, voice = !editor.ownStarters,
+        )
     }
 
     private fun pickSensor() {
@@ -372,6 +375,13 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             .setOnCancelListener { editor.keepEditing() }
         when (step) {
             EditorStep.NONE -> return
+            EditorStep.GUARD -> {
+                val summary = editor.guardSummary() ?: return
+                builder.setTitle(R.string.routine_guard_title)
+                    .setMessage(RoutineGuardTexts.message(requireContext(), summary))
+                    .setPositiveButton(R.string.routine_guard_allow) { _, _ -> editor.confirmGuard() }
+                    .setNegativeButton(android.R.string.cancel) { _, _ -> editor.keepEditing() }
+            }
             EditorStep.CLAIM -> {
                 val summary = editor.claimSummary() ?: return
                 builder.setTitle(R.string.routine_claim_title).setMessage(claimText(summary))
@@ -398,6 +408,13 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
         }
         dialog = builder.show()
+        // the answer a key press gives is "cancel"
+        if (step == EditorStep.GUARD) {
+            dialog?.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
+        }
     }
 
     private fun claimText(summary: ClaimSummary): String {
@@ -655,7 +672,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         is ActionNote.Refused -> RoutineEditorStrings.refusal(requireContext(), note.reason)
         ActionNote.NoValue -> getString(R.string.routine_note_no_value)
         ActionNote.LongOffsets -> getString(R.string.routine_note_long_offsets)
-        ActionNote.NeedsConfirmation -> getString(R.string.routine_needs_confirmation)
+        ActionNote.NeedsConfirmation -> getString(
+            if (editor.ownStarters) R.string.routine_confirm_on_save else R.string.routine_needs_confirmation
+        )
     }
 
     /** The heading, one card per action so that it can be dragged, and the button. */
@@ -721,6 +740,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             EditorNotice.ServerLocked -> getString(R.string.routine_server_locked)
             EditorNotice.SensorServerLocked -> getString(R.string.routine_server_locked_sensor)
             EditorNotice.StillReading -> getString(R.string.routine_still_reading)
+            EditorNotice.NoTest -> getString(R.string.routine_no_test_guarded)
             EditorNotice.ServerWaitsForDevice -> getString(R.string.routine_server_still_reading)
             EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
             is EditorNotice.PhraseTaken -> getString(R.string.routine_phrase_used_by, notice.routine)

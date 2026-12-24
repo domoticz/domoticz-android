@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.json
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -615,5 +616,23 @@ class RoutineStoreTest {
         val second = voice("b", "lights out", "Cinema")
         assertEquals(RoutineSave.SourceUsed, store.saveEdited(second, null, true, true))
         assertTrue(store.saveEdited(voice("b", "lights out", "night"), null, true, true) is RoutineSave.Saved)
+    }
+
+    @Test fun aYesSwitchesAnUnconfirmedRoutineOn_onlyAsItWasShown() {
+        val plain = RoutineFixtures.routine("u1")
+        val routine = plain.copy(
+            enabled = false, note = RoutineMigration.NOTE_IMPORTED,
+            actions = plain.actions.map { it.copy(exact = true, unconfirmed = true) },
+        )
+        val store = RoutineStore(FakeRoutinePrefs())
+        assertEquals(RoutineWrite.OK, store.save(routine))
+        assertEquals(RoutineWrite.UNCONFIRMED, store.setEnabled("u1", true))
+        val shown = RoutineStore.baselineOf(routine)
+        assertEquals(RoutineWrite.INVALID, store.confirmAndEnable("u1", RoutineStore.baselineOf(plain)))
+        assertEquals(RoutineWrite.OK, store.confirmAndEnable("u1", shown))
+        val now = (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single().routine
+        assertTrue(now.enabled)
+        assertNull(now.note)
+        assertTrue(now.actions.all { it.allowGuarded && !it.unconfirmed })
     }
 }

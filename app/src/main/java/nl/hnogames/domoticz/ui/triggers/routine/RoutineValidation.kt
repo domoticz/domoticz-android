@@ -39,6 +39,9 @@ data class RoutineIssue(val problem: Problem, val key: Int? = null) {
 
         /** The target may be a lock or protected, and was not confirmed for what now reaches it. */
         NEEDS_CONFIRMATION,
+
+        /** A lock or alarm panel that only a voice phrase starts: it would never run. */
+        VOICE_ONLY_LOCK,
     }
 }
 
@@ -61,6 +64,7 @@ object RoutineValidation {
         d: RoutineDraft, setpointRange: (ActionRow) -> ClosedRange<Double>? = { null },
         offered: (ActionRow) -> List<RoutineCommand>? = { null }, refused: (ActionRow) -> Boolean = { false },
         colourMode: (ActionRow) -> ColorLightMode? = { null }, unconfirmed: (ActionRow) -> Boolean = { false },
+        voiceOnly: (ActionRow) -> Boolean = { false },
     ): List<RoutineIssue> {
         val issues = ArrayList<RoutineIssue>()
         fun add(problem: RoutineIssue.Problem, key: Int? = null) = issues.add(RoutineIssue(problem, key))
@@ -123,6 +127,7 @@ object RoutineValidation {
             ) add(RoutineIssue.Problem.COMMAND_NOT_OFFERED, row.key)
             if (refused(row)) add(RoutineIssue.Problem.REFUSED_TARGET, row.key)
             if (unconfirmed(row)) add(RoutineIssue.Problem.NEEDS_CONFIRMATION, row.key)
+            if (voiceOnly(row)) add(RoutineIssue.Problem.VOICE_ONLY_LOCK, row.key)
         }
         return issues
     }

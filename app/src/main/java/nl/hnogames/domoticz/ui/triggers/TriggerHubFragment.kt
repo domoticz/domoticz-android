@@ -39,6 +39,7 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.triggers.TriggerSwitchRules
+import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineRemoved
@@ -48,7 +49,9 @@ import nl.hnogames.domoticz.triggers.routine.RoutineSource
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
+import nl.hnogames.domoticz.ui.triggers.routine.GuardSummary
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineGuardTexts
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** What outlives a rotation of the hub: the entry that was just deleted and can still be brought back. */
@@ -478,9 +481,26 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     override fun onRoutineSwitch(card: HubItem.RoutineCard, on: Boolean) {
         val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
-        if (routines.setEnabled(routine.id, on) != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+        when (routines.setEnabled(routine.id, on)) {
+            RoutineWrite.OK -> Unit
+            RoutineWrite.UNCONFIRMED -> confirmRoutine(routine)
+            else -> message(getString(R.string.routine_not_saved), null, null)
+        }
         reload()
         adapter.rebind(card.key)
+    }
+
+    private fun confirmRoutine(routine: Routine) {
+        val summary = GuardSummary.of(routine, routine.actions.filter { it.unconfirmed }) { kind, source ->
+            repo.rows(kind).firstOrNull { it.draft.runId == source }
+                ?.let { TriggerKindUi.shownName(kind, it.draft.name) }?.ifBlank { null }
+        }
+        // the id, then the routine as it is asked about
+        RoutineConfirmDialog.show(
+            childFragmentManager, ACTION_ENABLE_ROUTINE, routine.id + "\n" + RoutineStore.baselineOf(routine),
+            getString(R.string.routine_guard_title), RoutineGuardTexts.message(requireContext(), summary),
+            getString(R.string.routine_guard_allow),
+        )
     }
 
     override fun onRoutineOpen(card: HubItem.RoutineCard) {
@@ -512,6 +532,11 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         when (action) {
             ACTION_DELETE_TRIGGER -> TriggerLinkTarget.decode(payload)?.let { (kind, key) -> deleteTrigger(kind, key) }
             ACTION_DELETE_ROUTINE -> deleteRoutine(payload)
+            ACTION_ENABLE_ROUTINE -> {
+                val result = routines.confirmAndEnable(payload.substringBefore('\n'), payload.substringAfter('\n'))
+                if (result != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+                reload()
+            }
             // after the list has closed, so the confirmation can use the same dialog tag
             ACTION_PICK_CLAIM -> view?.post { if (isAdded) confirmRelease(payload) }
             ACTION_RESOLVE -> repaired(routines.resolveUnknown())
@@ -676,6 +701,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         private const val ACTION_PICK_CLAIM = "pick_claim"
         private const val ACTION_DELETE_TRIGGER = "delete_trigger"
         private const val ACTION_DELETE_ROUTINE = "delete_routine"
+        private const val ACTION_ENABLE_ROUTINE = "enable_routine"
         private const val ACTION_RESOLVE = "resolve"
         private const val ACTION_DISCARD = "discard"
         private const val ACTION_RELEASE = "release"

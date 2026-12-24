@@ -1042,7 +1042,7 @@ class RoutineEditorControllerTest {
         val e = editor("s3", state, true)
         e.save()
         assertFalse(e.finished)
-        assertTrue(RoutineIssue.Problem.NEEDS_CONFIRMATION in e.view()!!.actions.single().issues)
+        assertEquals(EditorStep.GUARD, e.step)
     }
 
     // ---- what a confirmation for a lock covers --------------------------------------------------------------------
@@ -1074,10 +1074,11 @@ class RoutineEditorControllerTest {
         val before = stored()
         c.save()
         assertFalse(c.finished)
+        assertEquals(EditorStep.GUARD, c.step)
+        c.keepEditing()
         assertEquals(before, stored())
         val item = c.view()!!.actions.single()
         assertEquals(ActionNote.NeedsConfirmation, item.note)
-        assertTrue(RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues)
         assertFalse(RoutineIssue.Problem.REFUSED_TARGET in item.issues)
     }
 
@@ -1144,6 +1145,120 @@ class RoutineEditorControllerTest {
         c.save()
         assertTrue(c.finished)
         assertFalse(stored().single().actions.single().allowGuarded)
+    }
+
+    // ---- the confirmation of a lock or protected device ------------------------------------------------------------
+
+    private fun door(idx: Int, name: String = "Front door") = DeviceRead.Found(
+        DeviceFixtures.device(idx = idx, name = name, switchTypeVal = 19, switchType = "Door Lock"), null,
+    )
+
+    /** A new routine with its own tag starter and a lock as action. */
+    private fun newLock(): RoutineEditorController {
+        env.answer = { door(it) }
+        return editor(ownStarters = true).also {
+            it.addSource(TriggerKind.NFC, "tag-a")
+            assertTrue(it.beginPick(null))
+            it.picked(5, "Front door", false)
+        }
+    }
+
+    @Test fun aLockIsChosen_andSavedOnlyAfterAYes() {
+        val c = newLock()
+        c.save()
+        assertEquals(EditorStep.GUARD, c.step)
+        val summary = c.guardSummary()!!
+        assertEquals(listOf("Front door"), summary.actions.map { it.name })
+        assertEquals(listOf(GuardStarter(TriggerKind.NFC, "tag-a", TriggerEvent.FIRE)), summary.starters)
+        c.keepEditing()
+        assertTrue(stored().isEmpty())
+
+        c.save()
+        assertEquals(EditorStep.GUARD, c.step)
+        c.confirmGuard()
+        if (c.step == EditorStep.CLAIM) c.confirmClaim()
+        assertTrue(c.finished)
+        val routine = stored().single()
+        assertTrue(routine.actions.single().allowGuarded)
+        assertEquals(listOf("tag-a"), routine.triggers.map { it.source })
+    }
+
+    @Test fun withoutStartersOfItsOwn_aLockIsRefusedAsBefore() {
+        env.answer = { door(it) }
+        val c = editor()
+        assertTrue(c.beginPick(null))
+        c.picked(5, "Front door", false)
+        assertTrue(c.view()!!.actions.isEmpty())
+        assertEquals(EditorNotice.Refused(RoutineRefusal.LOCK), c.notice)
+    }
+
+    @Test fun anOpenQuestionIsNotAYesForANewEditor() {
+        val s = MapState()
+        env.answer = { door(it) }
+        val c = editor(null, s, true)
+        c.addSource(TriggerKind.NFC, "tag-a")
+        c.beginPick(null)
+        c.picked(5, "Front door", false)
+        c.save()
+        assertEquals(EditorStep.GUARD, c.step)
+
+        val again = editor(null, s, true)
+        assertEquals(EditorStep.NONE, again.step)
+        again.confirmGuard()
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test fun aChangeAfterTheQuestionAsksAgain() {
+        val c = newLock()
+        c.save()
+        c.setCommand(c.draft!!.actions.single().key, RoutineCommand.OFF)
+        c.confirmGuard()
+        assertEquals(EditorStep.GUARD, c.step)
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test fun removingOrChangingACheckAsksAgain_addingOneDoesNot() {
+        env.answer = { door(it) }
+        val plain = door()
+        val checked = plain.copy(checks = listOf(RoutineCheck.TimeWindow(60, 120)))
+
+        val changed = own(checked)
+        changed.setTime(changed.draft!!.checks.single().key, false, 180)
+        changed.save()
+        assertEquals(EditorStep.GUARD, changed.step)
+
+        val removed = own(checked.copy(id = "s6"))
+        removed.removeCheck(removed.draft!!.checks.single().key)
+        removed.save()
+        assertEquals(EditorStep.GUARD, removed.step)
+
+        val added = own(plain.copy(id = "s7"))
+        added.addWindow()
+        added.save()
+        assertEquals(EditorStep.NONE, added.step)
+        assertTrue(added.finished)
+    }
+
+    @Test fun aVoicePhraseAloneCannotStartALock() {
+        env.answer = { door(it) }
+        val c = editor(ownStarters = true)
+        c.starterCaptured(TriggerKind.SPEECH, voice("open up", "Open"))
+        c.beginPick(null)
+        c.picked(5, "Front door", false)
+        c.save()
+        assertEquals(EditorStep.NONE, c.step)
+        assertTrue(RoutineIssue.Problem.VOICE_ONLY_LOCK in c.view()!!.actions.single().issues)
+        assertTrue(stored().isEmpty())
+
+        c.addSource(TriggerKind.NFC, "tag-a")
+        c.save()
+        assertEquals(EditorStep.GUARD, c.step)
+    }
+
+    @Test fun aRoutineForALockIsNotTested() {
+        val c = newLock()
+        assertNull(c.testRoutine())
+        assertEquals(EditorNotice.NoTest, c.notice)
     }
 
     // ---- starters of the routine's own -----------------------------------------------------------------------------

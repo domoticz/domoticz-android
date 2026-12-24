@@ -99,7 +99,7 @@ interface EditorState {
 }
 
 /** The dialog the editor is waiting on. */
-enum class EditorStep { NONE, CLAIM, CHANGED, GONE, DISCARD }
+enum class EditorStep { NONE, CLAIM, CHANGED, GONE, DISCARD, GUARD }
 
 /** Why there is nothing to edit. */
 enum class EditorClosed { GONE, DAMAGED, NEWER }
@@ -114,6 +114,9 @@ sealed class EditorNotice {
 
     /** Nothing was saved, because a device is still being read. */
     object StillReading : EditorNotice()
+
+    /** A routine for a lock or protected device is not tested: a test sends for real. */
+    object NoTest : EditorNotice()
     object ServerWaitsForDevice : EditorNotice()
     object SourceUsed : EditorNotice()
 
@@ -314,6 +317,8 @@ class RoutineEditorController(
 
     fun start(routineId: String?) {
         if (draft != null || closed != null) return
+        // the process died with the question open: nothing was agreed to, so saving asks again
+        if (step == EditorStep.GUARD) step = EditorStep.NONE
         draft = RoutineDraftJson.read(state[DRAFT])
         if (draft == null) {
             if (routineId == null) {
@@ -395,6 +400,15 @@ class RoutineEditorController(
             showIssues = true
             pointAtError = true
             changed()
+            return null
+        }
+        // a test sends for real, so a lock or protected device is left to the saved routine
+        if (ownStarters && d.actions.any {
+                guardedDevice(d, it) == true || it.action.unconfirmed ||
+                    RoutineConfirmation.wasAllowed(d.baselineRoutine(), it.action) && guardedDevice(d, it) != false
+            }
+        ) {
+            tell(EditorNotice.NoTest)
             return null
         }
         return d.toRoutine()
@@ -1013,7 +1027,7 @@ class RoutineEditorController(
                 }
             )
         if (p.sensor) return sensorRead(p, d, found)
-        val result = RoutineActionRules.commands(found.device, found.members, env.mapper)
+        val result = RoutineActionRules.commands(found.device, found.members, env.mapper, ownStarters)
         if (result !is RoutineActionRules.Result.Offered) {
             return tell(EditorNotice.Refused((result as RoutineActionRules.Result.Refused).reason))
         }
@@ -1044,7 +1058,8 @@ class RoutineEditorController(
         val d = draft ?: return null
         val row = d.actions.firstOrNull { it.key == key } ?: return null
         val found = reads[ref(d, row)] as? DeviceRead.Found ?: return null
-        return RoutineActionRules.commands(found.device, found.members, env.mapper) as? RoutineActionRules.Result.Offered
+        return RoutineActionRules.commands(found.device, found.members, env.mapper, ownStarters)
+            as? RoutineActionRules.Result.Offered
     }
 
     /** What can be chosen for an action; null, with a notice, when its device was not read or cannot be used. */
@@ -1170,7 +1185,7 @@ class RoutineEditorController(
     }
 
     private fun covered(d: RoutineDraft, row: ActionRow) =
-        RoutineConfirmation.covered(d.baselineRoutine(), row.action, d.toRoutine().triggers)
+        RoutineConfirmation.covered(d.baselineRoutine(), row.action, d.toRoutine())
 
     /** True when the device, as last read, is a lock, protected or a guarded scene; null when it was not read. */
     private fun guardedDevice(d: RoutineDraft, row: ActionRow): Boolean? {
@@ -1188,15 +1203,29 @@ class RoutineEditorController(
      */
     private fun needsConfirmation(d: RoutineDraft, row: ActionRow): Boolean {
         val stored = d.baselineRoutine()
-        if (!RoutineConfirmation.wasAllowed(stored, row.action) || covered(d, row) || pending(d, row)) return false
+        if (row.action.unconfirmed) return true
+        if (covered(d, row) || pending(d, row)) return false
+        val allowed = RoutineConfirmation.wasAllowed(stored, row.action)
+        // without starters of its own a routine gets no new target through the guard
+        if (!ownStarters && !allowed) return false
+        if (ownStarters && neverAllowed(d, row)) return false
         return guardedDevice(d, row)
-            ?: !RoutineConfirmation.unchanged(stored, row.action, d.toRoutine().triggers)
+            ?: (allowed && !RoutineConfirmation.unchanged(stored, row.action, d.toRoutine()))
+    }
+
+    /** A scene or group with a lock or protected member: only an old trigger's own action switches it. */
+    private fun neverAllowed(d: RoutineDraft, row: ActionRow): Boolean {
+        if (row.action.exact && row.action.command == RoutineCommand.FOLLOW_TRIGGER) return false
+        val read = reads[ref(d, row)] as? DeviceRead.Found ?: return false
+        return read.members == SceneBlock.GUARDED
     }
 
     /** A confirmation that no longer holds is not kept for a target that needs none: it could become a lock again. */
-    private fun withoutStale(d: RoutineDraft, routine: Routine): Routine = routine.copy(
+    private fun withoutStale(d: RoutineDraft, routine: Routine, agreedTo: Set<Int> = emptySet()): Routine = routine.copy(
         actions = d.actions.map { row ->
-            if (row.action.allowGuarded && !covered(d, row) && guardedDevice(d, row) == false) {
+            if (row.key in agreedTo) {
+                row.action.copy(unconfirmed = false, allowGuarded = guardedDevice(d, row) != false)
+            } else if (row.action.allowGuarded && !covered(d, row) && guardedDevice(d, row) == false) {
                 row.action.copy(allowGuarded = false)
             } else row.action
         },
@@ -1261,11 +1290,54 @@ class RoutineEditorController(
     private fun issues(d: RoutineDraft): List<RoutineIssue> {
         val found = RoutineValidation.check(
             d, { row -> setpointSpec(row.key)?.let { it.min..it.maxValue } }, { row -> offered(row.key)?.commands },
-            { row -> guarded(d, row) }, { row -> offered(row.key)?.colour }, { row -> needsConfirmation(d, row) },
+            { row -> guarded(d, row) }, { row -> offered(row.key)?.colour },
+            // with starters of its own the question is asked when saving, see [toConfirm]
+            { row -> !ownStarters && needsConfirmation(d, row) }, { row -> ownStarters && voiceOnly(d, row) },
         )
         return if (serverBlocks(d) && found.none { it.problem == RoutineIssue.Problem.NO_SERVER }) {
             found + RoutineIssue(RoutineIssue.Problem.NO_SERVER)
         } else found
+    }
+
+    /** A lock or alarm panel is never operated by voice, so a voice phrase alone does nothing with it. */
+    private fun voiceOnly(d: RoutineDraft, row: ActionRow): Boolean {
+        val read = reads[ref(d, row)] as? DeviceRead.Found ?: return false
+        val result = RoutineActionRules.commands(read.device, read.members, env.mapper)
+        if ((result as? RoutineActionRules.Result.Refused)?.reason != RoutineRefusal.LOCK) return false
+        val triggers = d.toRoutine().triggers
+        val on = triggers.filter { it.enabled }.ifEmpty { triggers }
+        return on.isNotEmpty() && on.all { it.kind == TriggerKind.SPEECH }
+    }
+
+    // ---- the confirmation for a lock or protected device ---------------------------------------------------------
+
+    /** The actions to confirm before the draft is saved. Only routines with starters of their own ask. */
+    private fun toConfirm(d: RoutineDraft) = if (ownStarters) d.actions.filter { needsConfirmation(d, it) } else emptyList()
+
+    /** Everything a yes is given for; any difference asks again. */
+    private fun question(d: RoutineDraft, rows: List<ActionRow>): Any {
+        val routine = d.toRoutine()
+        return listOf(
+            RoutineConfirmation.starters(routine.triggers), routine.checks,
+            rows.map { it.key to RoutineConfirmation.what(it.action) },
+            routine.activeServer, routine.serverId, routine.serverName,
+        )
+    }
+
+    /** What the open question was asked about, and what was answered with yes. Neither outlives the process. */
+    private var shown: Any? = null
+    private var agreed: Any? = null
+
+    fun guardSummary(): GuardSummary? {
+        val d = draft ?: return null
+        return GuardSummary.of(d.toRoutine(), toConfirm(d).map { it.action }, ::shownName)
+    }
+
+    fun confirmGuard() {
+        if (step != EditorStep.GUARD) return
+        step = EditorStep.NONE
+        agreed = shown ?: return changed()
+        attempt(confirmed = false)
     }
 
     fun view(): EditorView? {
@@ -1338,7 +1410,7 @@ class RoutineEditorController(
         // whether it has to be confirmed is not known before the device is
         val waiting = d.actions.any {
             pending(d, it) && RoutineConfirmation.wasAllowed(d.baselineRoutine(), it.action) && !covered(d, it) &&
-                !RoutineConfirmation.unchanged(d.baselineRoutine(), it.action, d.toRoutine().triggers)
+                !RoutineConfirmation.unchanged(d.baselineRoutine(), it.action, d.toRoutine())
         }
         if (wrong || notes.isNotEmpty() || waiting) {
             step = EditorStep.NONE
@@ -1364,13 +1436,23 @@ class RoutineEditorController(
                 return tell(EditorNotice.PhraseTaken(taken))
             }
         }
+        val ask = toConfirm(d)
+        if (ask.isNotEmpty()) {
+            val question = question(d, ask)
+            if (question != agreed) {
+                shown = question
+                step = EditorStep.GUARD
+                changed()
+                return
+            }
+        }
         if (!confirmed && told) {
             step = EditorStep.CLAIM
             changed()
             return
         }
         step = EditorStep.NONE
-        val edited = withoutStale(d, d.toRoutine(savedName(d)))
+        val edited = withoutStale(d, d.toRoutine(savedName(d)), ask.map { it.key }.toSet())
         val routine = if (edited.note == null) edited else {
             val entries = (env.store.list() as? RoutineList.Ok)?.entries.orEmpty()
             val others = storedRoutines().filter { it.id != edited.id }

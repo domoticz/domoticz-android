@@ -33,12 +33,14 @@ object RoutineActionRules {
     /**
      * @param device the device, scene or group as just read, null when it is gone
      * @param members what SceneMemberGuard said about a scene or group, null for a device
+     * @param guarded also offer what a lock or protected device takes; the routine then has to be confirmed. A scene or
+     * group with such a member stays refused.
      */
-    fun commands(device: DevicesInfo?, members: SceneBlock?, mapper: DeviceUiMapper): Result {
+    fun commands(device: DevicesInfo?, members: SceneBlock?, mapper: DeviceUiMapper, guarded: Boolean = false): Result {
         if (device == null) return Result.Refused(RoutineRefusal.MISSING)
-        val refusal = VoiceSendGuard.refusal(device)
+        val refusal = if (guarded) null else VoiceSendGuard.refusal(device)
         if (refusal == VoiceRefusal.LOCK ||
-            !VoiceTargets.allowed(device.switchTypeVal, device.switchType, device.type, device.subType)
+            !guarded && !VoiceTargets.allowed(device.switchTypeVal, device.switchType, device.type, device.subType)
         ) return Result.Refused(RoutineRefusal.LOCK)
         if (refusal != null) return Result.Refused(RoutineRefusal.PROTECTED)
 

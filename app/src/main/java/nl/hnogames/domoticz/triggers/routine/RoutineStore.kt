@@ -265,6 +265,27 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         RoutineWrite.OK
     }
 
+    /**
+     * The yes to the confirmation for an unconfirmed routine: its actions are allowed as shown, and it is switched on.
+     * [shown] is the [baselineOf] the question was about; a routine that differs by now is not touched.
+     */
+    fun confirmAndEnable(id: String, shown: String): RoutineWrite = change { entries ->
+        val at = entries.indexOfFirst { idOf(it) == id }
+        if (at < 0) return@change RoutineWrite.INVALID
+        val routine = (entries[at] as? RoutineEntry.Ready)?.routine ?: return@change RoutineWrite.BLOCKED
+        if (baselineOf(routine) != shown) return@change RoutineWrite.INVALID
+        entries[at] = RoutineEntry.Ready(
+            routine.copy(
+                enabled = true,
+                note = routine.note.takeUnless { RoutineNotes.lookOnly(it) },
+                actions = routine.actions.map {
+                    if (it.unconfirmed) it.copy(unconfirmed = false, allowGuarded = true) else it
+                },
+            )
+        )
+        RoutineWrite.OK
+    }
+
     /** Without what the switch of the hub changes: whether it is on, and a note that turning it on clears. */
     private fun content(routine: Routine): JsonObject =
         RoutineJson.toJson(if (RoutineNotes.lookOnly(routine.note)) routine.copy(note = null) else routine)

@@ -18,7 +18,7 @@ internal object RoutineConfirmation {
     fun starters(triggers: List<RoutineTrigger>): Set<Starter> =
         triggers.filter { it.enabled }.map { Starter(it.kind, it.source, it.event, it.data) }.toSet()
 
-    private fun what(a: RoutineAction) = listOf(a.idx, a.isSceneOrGroup, a.command, a.value, a.color, a.levelName)
+    fun what(a: RoutineAction) = listOf(a.idx, a.isSceneOrGroup, a.command, a.value, a.color, a.levelName)
 
     /** Allowed by the user, or converted from a trigger that did exactly this. */
     private fun carries(a: RoutineAction) =
@@ -28,14 +28,19 @@ internal object RoutineConfirmation {
     fun confirmed(stored: Routine?, action: RoutineAction): Set<Starter>? =
         stored?.takeIf { r -> r.actions.any { carries(it) && what(it) == what(action) } }?.let { starters(it.triggers) }
 
-    /** True when the confirmation of [action] still holds with [triggers]. */
-    fun covered(stored: Routine?, action: RoutineAction, triggers: List<RoutineTrigger>): Boolean =
-        carries(action) && confirmed(stored, action)?.containsAll(starters(triggers)) == true
+    /** A check that is gone or changed lets the routine run at more times than what was allowed. */
+    private fun noWider(stored: Routine, edited: Routine) =
+        starters(stored.triggers).containsAll(starters(edited.triggers)) && edited.checks.containsAll(stored.checks) &&
+            stored.activeServer == edited.activeServer && stored.serverId == edited.serverId &&
+            stored.serverName == edited.serverName
 
-    /** True when [stored] has this command and every starter of [triggers] already. */
-    fun unchanged(stored: Routine?, action: RoutineAction, triggers: List<RoutineTrigger>): Boolean =
-        stored != null && stored.actions.any { what(it) == what(action) } &&
-            starters(stored.triggers).containsAll(starters(triggers))
+    /** True when the confirmation of [action] still holds with what [edited] has. */
+    fun covered(stored: Routine?, action: RoutineAction, edited: Routine): Boolean =
+        stored != null && carries(action) && confirmed(stored, action) != null && noWider(stored, edited)
+
+    /** True when [stored] has this command, and [edited] starts and is checked no wider than it. */
+    fun unchanged(stored: Routine?, action: RoutineAction, edited: Routine): Boolean =
+        stored != null && stored.actions.any { what(it) == what(action) } && noWider(stored, edited)
 
     /** True when [action], or what [stored] did to the same target, was let through the guard of locks. */
     fun wasAllowed(stored: Routine?, action: RoutineAction): Boolean =
