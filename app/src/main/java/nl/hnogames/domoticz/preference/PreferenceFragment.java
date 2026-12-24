@@ -178,6 +178,10 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         });
     }
 
+    private void applyFilter() {
+        SettingsSearchKt.applySearch(getPreferenceScreen(), filter);
+    }
+
     private void setPreferences() {
         // Screen
         PreferenceScreen preferenceScreen = findPreference("settingsscreen");
@@ -205,19 +209,9 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         SwitchPreference CameraPreference = findPreference("dashboardShowCamera");
         SwitchPreference AlwaysOnPreference = findPreference("alwayson");
         SwitchPreference RefreshScreenPreference = findPreference("autorefresh");
-        EditTextIntegerPreference RefreshScreenTimerPreference = findPreference("autorefreshTimer");
-
-        // Default values settings
-        EditTextIntegerPreference oTemperatureMin = findPreference("tempMinValue");
-        EditTextIntegerPreference oTemperatureMax = findPreference("tempMaxValue");
 
         // Sorting settings
         SwitchPreference customSortProperty = findPreference("sortCustom");
-        SwitchPreference customSortLockProperty = findPreference("lockSortCustom");
-
-        // Dashboard settings
-        SwitchPreference ClockPreference = findPreference("dashboardShowClock");
-        SwitchPreference PlansPreference = findPreference("dashboardShowPlans");
 
         // Notification settings
         Preference openNotificationSettings = findPreference("openNotificationSettings");
@@ -244,14 +238,8 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         // Android Wear settings
         SwitchPreference WearPreference = findPreference("enableWearItems");
-        WearMultiSelectListPreference WearItems = findPreference("wearItems");
 
         // Advanced settings
-        androidx.preference.Preference exportButton = findPreference("export_settings");
-        androidx.preference.Preference importButton = findPreference("import_settings");
-        androidx.preference.Preference logsButton = findPreference("logs_settings");
-        androidx.preference.Preference eventsButton = findPreference("events_settings");
-        androidx.preference.Preference varsButton = findPreference("vars_settings");
         Preference PermissionsSettings = findPreference("permissionssettings");
         Preference resetApplication = findPreference("reset_settings");
 
@@ -264,93 +252,8 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         Preference ReportErrorSettings = findPreference("report");
         Preference TermsPreferences = findPreference("info_terms");
         Preference PrivacyPreferences = findPreference("info_privacy");
-        Preference versionPreferences = findPreference("version");
-        Preference about = findPreference("info_about");
 
-        if (premiumPreference != null) {
-            premiumCategory.setVisible(UsefulBits.isEmpty(filter));
-            premiumPreference.setVisible(UsefulBits.isEmpty(filter));
-            restorePreference.setVisible(UsefulBits.isEmpty(filter));
-        }
-
-        if (oldVersionPreference != null) {
-            old_version_category.setVisible(UsefulBits.isEmpty(filter));
-            oldVersionPreference.setVisible(UsefulBits.isEmpty(filter));
-        }
-
-        startup_screen.setVisible(UsefulBits.isEmpty(filter) || startup_screen.getTitle().toString().toLowerCase().contains(filter) || (CameraPreference.getSummary() != null && startup_screen.getSummary().toString().toLowerCase().contains(filter)));
-        drawerItems.setVisible(UsefulBits.isEmpty(filter) || drawerItems.getTitle().toString().toLowerCase().contains(filter) || (drawerItems.getSummary() != null && drawerItems.getSummary().toString().toLowerCase().contains(filter)));
-        AlwaysOnPreference.setVisible(UsefulBits.isEmpty(filter) || AlwaysOnPreference.getTitle().toString().toLowerCase().contains(filter) || (AlwaysOnPreference.getSummary() != null && AlwaysOnPreference.getSummary().toString().toLowerCase().contains(filter)));
-        RefreshScreenPreference.setVisible(UsefulBits.isEmpty(filter) || RefreshScreenPreference.getTitle().toString().toLowerCase().contains(filter) || (RefreshScreenPreference.getSummary() != null && RefreshScreenPreference.getSummary().toString().toLowerCase().contains(filter)));
-        RefreshScreenTimerPreference.setVisible(UsefulBits.isEmpty(filter) || RefreshScreenTimerPreference.getTitle().toString().toLowerCase().contains(filter) || (RefreshScreenTimerPreference.getSummary() != null && RefreshScreenTimerPreference.getSummary().toString().toLowerCase().contains(filter)));
-        generic_category.setVisible(startup_screen.isVisible() || drawerItems.isVisible() || CameraPreference.isVisible() || AlwaysOnPreference.isVisible() || RefreshScreenPreference.isVisible() || RefreshScreenTimerPreference.isVisible());
-
-        // Default values settings
-        oTemperatureMin.setVisible(UsefulBits.isEmpty(filter) || oTemperatureMin.getTitle().toString().toLowerCase().contains(filter) || (oTemperatureMin.getSummary() != null && oTemperatureMin.getSummary().toString().toLowerCase().contains(filter)));
-        oTemperatureMax.setVisible(UsefulBits.isEmpty(filter) || oTemperatureMax.getTitle().toString().toLowerCase().contains(filter) || (oTemperatureMax.getSummary() != null && oTemperatureMax.getSummary().toString().toLowerCase().contains(filter)));
-        defaultValues.setVisible(oTemperatureMax.isVisible() || oTemperatureMin.isVisible());
-
-        // Sorting settings
-        customSortProperty.setVisible(UsefulBits.isEmpty(filter) || customSortProperty.getTitle().toString().toLowerCase().contains(filter) || (customSortProperty.getSummary() != null && customSortProperty.getSummary().toString().toLowerCase().contains(filter)));
-        customSortLockProperty.setVisible(UsefulBits.isEmpty(filter) || customSortLockProperty.getTitle().toString().toLowerCase().contains(filter) || (customSortLockProperty.getSummary() != null && customSortLockProperty.getSummary().toString().toLowerCase().contains(filter)));
-        sorting_category.setVisible(customSortProperty.isVisible() || customSortLockProperty.isVisible());
-
-        // Dashboard settings
-        ClockPreference.setVisible(UsefulBits.isEmpty(filter) || ClockPreference.getTitle().toString().toLowerCase().contains(filter) || (ClockPreference.getSummary() != null && ClockPreference.getSummary().toString().toLowerCase().contains(filter)));
-        PlansPreference.setVisible(UsefulBits.isEmpty(filter) || PlansPreference.getTitle().toString().toLowerCase().contains(filter) || (PlansPreference.getSummary() != null && PlansPreference.getSummary().toString().toLowerCase().contains(filter)));
-        CameraPreference.setVisible(UsefulBits.isEmpty(filter) || CameraPreference.getTitle().toString().toLowerCase().contains(filter) || (CameraPreference.getSummary() != null && CameraPreference.getSummary().toString().toLowerCase().contains(filter)));
-        dashboard_category.setVisible(ClockPreference.isVisible() || CameraPreference.isVisible() || PlansPreference.isVisible());
-
-        // Notification settings
-        openNotificationSettings.setVisible(UsefulBits.isEmpty(filter) || openNotificationSettings.getTitle().toString().toLowerCase().contains(filter) || (openNotificationSettings.getSummary() != null && openNotificationSettings.getSummary().toString().toLowerCase().contains(filter)));
-        notifications_category.setVisible(openNotificationSettings.isVisible());
-
-        // Server settings
-        MultiServerPreference.setVisible(UsefulBits.isEmpty(filter) || MultiServerPreference.getTitle().toString().toLowerCase().contains(filter) || (MultiServerPreference.getSummary() != null && MultiServerPreference.getSummary().toString().toLowerCase().contains(filter)));
-        ServerSettings.setVisible(UsefulBits.isEmpty(filter) || ServerSettings.getTitle().toString().toLowerCase().contains(filter) || (ServerSettings.getSummary() != null && ServerSettings.getSummary().toString().toLowerCase().contains(filter)));
-        fetchServerConfig.setVisible(UsefulBits.isEmpty(filter) || fetchServerConfig.getTitle().toString().toLowerCase().contains(filter) || (fetchServerConfig.getSummary() != null && fetchServerConfig.getSummary().toString().toLowerCase().contains(filter)));
-        server_category.setVisible(MultiServerPreference.isVisible() || ServerSettings.isVisible() || fetchServerConfig.isVisible());
-
-        // Triggers
-        TriggersPreference.setVisible(UsefulBits.isEmpty(filter) || TriggersPreference.getTitle().toString().toLowerCase().contains(filter) || (TriggersPreference.getSummary() != null && TriggersPreference.getSummary().toString().toLowerCase().contains(filter)));
-        triggers_category.setVisible(TriggersPreference.isVisible());
-
-        // Security settings
-        FingerPrintSettingsPreference.setVisible(UsefulBits.isEmpty(filter) || FingerPrintSettingsPreference.getTitle().toString().toLowerCase().contains(filter) || (FingerPrintSettingsPreference.getSummary() != null && FingerPrintSettingsPreference.getSummary().toString().toLowerCase().contains(filter)));
-        FingerPrintPreference.setVisible(UsefulBits.isEmpty(filter) || FingerPrintPreference.getTitle().toString().toLowerCase().contains(filter) || (FingerPrintPreference.getSummary() != null && FingerPrintPreference.getSummary().toString().toLowerCase().contains(filter)));
-        security_category.setVisible(FingerPrintSettingsPreference.isVisible() || FingerPrintPreference.isVisible());
-
-        // Language settings
-        displayLanguage.setVisible(UsefulBits.isEmpty(filter) || displayLanguage.getTitle().toString().toLowerCase().contains(filter) || (displayLanguage.getSummary() != null && displayLanguage.getSummary().toString().toLowerCase().contains(filter)));
-        EnableTalkBackPreference.setVisible(UsefulBits.isEmpty(filter) || EnableTalkBackPreference.getTitle().toString().toLowerCase().contains(filter) || (EnableTalkBackPreference.getSummary() != null && EnableTalkBackPreference.getSummary().toString().toLowerCase().contains(filter)));
-        language_category.setVisible(displayLanguage.isVisible() || EnableTalkBackPreference.isVisible());
-
-        // Theme settings
-        ThemePreference.setVisible(UsefulBits.isEmpty(filter) || ThemePreference.getTitle().toString().toLowerCase().contains(filter) || (ThemePreference.getSummary() != null && ThemePreference.getSummary().toString().toLowerCase().contains(filter)));
-        theme_category.setVisible(ThemePreference.isVisible());
-
-        // Android Wear settings
-        WearPreference.setVisible(UsefulBits.isEmpty(filter) || WearPreference.getTitle().toString().toLowerCase().contains(filter) || (WearPreference.getSummary() != null && WearPreference.getSummary().toString().toLowerCase().contains(filter)));
-        WearItems.setVisible(UsefulBits.isEmpty(filter) || WearItems.getTitle().toString().toLowerCase().contains(filter) || (WearItems.getSummary() != null && WearItems.getSummary().toString().toLowerCase().contains(filter)));
-        wear_category.setVisible(WearPreference.isVisible() || WearItems.isVisible());
-
-        // Advanced settings
-        exportButton.setVisible(UsefulBits.isEmpty(filter) || exportButton.getTitle().toString().toLowerCase().contains(filter) || (exportButton.getSummary() != null && exportButton.getSummary().toString().toLowerCase().contains(filter)));
-        importButton.setVisible(UsefulBits.isEmpty(filter) || importButton.getTitle().toString().toLowerCase().contains(filter) || (importButton.getSummary() != null && importButton.getSummary().toString().toLowerCase().contains(filter)));
-        PermissionsSettings.setVisible(UsefulBits.isEmpty(filter) || PermissionsSettings.getTitle().toString().toLowerCase().contains(filter) || (PermissionsSettings.getSummary() != null && PermissionsSettings.getSummary().toString().toLowerCase().contains(filter)));
-        resetApplication.setVisible(UsefulBits.isEmpty(filter) || resetApplication.getTitle().toString().toLowerCase().contains(filter) || (resetApplication.getSummary() != null && resetApplication.getSummary().toString().toLowerCase().contains(filter)));
-        advanced_category.setVisible(logsButton.isVisible() || eventsButton.isVisible() || varsButton.isVisible() || exportButton.isVisible() || importButton.isVisible() || PermissionsSettings.isVisible() || resetApplication.isVisible());
-        logsButton.setVisible(UsefulBits.isEmpty(filter) || logsButton.getTitle().toString().toLowerCase().contains(filter) || (logsButton.getSummary() != null && logsButton.getSummary().toString().toLowerCase().contains(filter)));
-        eventsButton.setVisible(UsefulBits.isEmpty(filter) || eventsButton.getTitle().toString().toLowerCase().contains(filter) || (eventsButton.getSummary() != null && eventsButton.getSummary().toString().toLowerCase().contains(filter)));
-        varsButton.setVisible(UsefulBits.isEmpty(filter) || varsButton.getTitle().toString().toLowerCase().contains(filter) || (varsButton.getSummary() != null && varsButton.getSummary().toString().toLowerCase().contains(filter)));
-
-        // About settings
-        ReportErrorSettings.setVisible(UsefulBits.isEmpty(filter) || ReportErrorSettings.getTitle().toString().toLowerCase().contains(filter) || (ReportErrorSettings.getSummary() != null && ReportErrorSettings.getSummary().toString().toLowerCase().contains(filter)));
-        TermsPreferences.setVisible(UsefulBits.isEmpty(filter) || TermsPreferences.getTitle().toString().toLowerCase().contains(filter) || (TermsPreferences.getSummary() != null && TermsPreferences.getSummary().toString().toLowerCase().contains(filter)));
-        PrivacyPreferences.setVisible(UsefulBits.isEmpty(filter) || PrivacyPreferences.getTitle().toString().toLowerCase().contains(filter) || (PrivacyPreferences.getSummary() != null && PrivacyPreferences.getSummary().toString().toLowerCase().contains(filter)));
-        versionPreferences.setVisible(UsefulBits.isEmpty(filter) || versionPreferences.getTitle().toString().toLowerCase().contains(filter) || (versionPreferences.getSummary() != null && versionPreferences.getSummary().toString().toLowerCase().contains(filter)));
-        about.setVisible(UsefulBits.isEmpty(filter) || about.getTitle().toString().toLowerCase().contains(filter) || (about.getSummary() != null && about.getSummary().toString().toLowerCase().contains(filter)));
-        about_category.setVisible(ReportErrorSettings.isVisible() || TermsPreferences.isVisible() || PrivacyPreferences.isVisible() || versionPreferences.isVisible() || about.isVisible());
+        applyFilter();
 
         int defaultValue = mSharedPrefs.getActualStartupScreenIndex();
         startup_screen.setValueIndex(defaultValue);
@@ -789,7 +692,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 filter = newText;
                 if (!UsefulBits.isEmpty(filter))
                     filter = filter.toLowerCase();
-                setPreferences();
+                applyFilter();
                 return false;
             }
         });

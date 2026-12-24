@@ -94,7 +94,7 @@ public class SettingsActivity extends AppCompatAssistActivity {
     private void chooseExportFile() {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("plain/txt");
+        intent.setType("application/octet-stream");
         intent.putExtra(Intent.EXTRA_TITLE, "settings.txt");
         startActivityForResult(intent, EXPORT_SETTINGS);
     }
