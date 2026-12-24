@@ -51,10 +51,10 @@ import nl.hnogames.domoticz.ui.triggers.TriggerKey
 /** The editor's part in routines that have starters of their own. */
 internal object RoutineStarters {
     /**
-     * Off until the app is switched over to routines: until then such a routine neither registers nor fires, so the
-     * editor neither opens nor makes one.
+     * On: routines have replaced the trigger lists, which are converted at start. Off, such a routine neither registers
+     * nor fires, so the editor neither opens nor makes one; the code for that stays until the old lists are removed.
      */
-    const val OWN_STARTERS = false
+    const val OWN_STARTERS = true
 }
 
 /** A configured server, as the editor shows it. */
