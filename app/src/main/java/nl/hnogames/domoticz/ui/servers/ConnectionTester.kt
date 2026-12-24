@@ -43,11 +43,9 @@ class ConnectionTester(
         val server = testServer(draft, stored, tested, scope)
         val basicAuth = Domoticz.BasicAuthDetected
         Domoticz.BasicAuthDetected = false
-        val cleanup = {
-            SessionUtil.removeSession(prefs, scope)
-            Domoticz.BasicAuthDetected = basicAuth
-        }
-        val run = ConnectionTestRun(Client(server, scope), cleanup, onResult)
+        val cleanup = { SessionUtil.removeSession(prefs, scope) }
+        val restore = { Domoticz.BasicAuthDetected = basicAuth }
+        val run = ConnectionTestRun(Client(server, scope), cleanup, restore, onResult)
         // set before the start: a test can end at once, and its result may start the next one
         running = run
         run.start()

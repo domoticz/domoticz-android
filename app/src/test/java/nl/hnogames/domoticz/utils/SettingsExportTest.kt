@@ -24,8 +24,8 @@ class SettingsExportTest {
         }
     }
 
-    private fun write(content: Any, stream: OutputStream?) =
-        SettingsExport.write(content, { stream }, { removed++ })
+    private fun write(content: Any, stream: OutputStream?, size: Long? = 100) =
+        SettingsExport.write(content, { stream }, { size }, { removed++ })
 
     @Test
     fun aWrittenExportCanBeReadAndStays() {
@@ -48,9 +48,36 @@ class SettingsExportTest {
     }
 
     @Test
-    fun noStreamRemovesTheFile() {
-        assertFalse(write(hashMapOf("key" to "x"), null))
-        assertFalse(SettingsExport.write("x", { throw SecurityException() }, { removed++ }))
+    fun aStreamWhichDoesNotOpenKeepsAnOlderExport() {
+        for (size in arrayOf(100L, null)) {
+            assertFalse(write(hashMapOf("key" to "x"), null, size))
+            assertFalse(SettingsExport.write("x", { throw SecurityException() }, { size }, { removed++ }))
+        }
+        assertFalse(SettingsExport.write("x", { null }, { throw SecurityException() }, { removed++ }))
+        assertEquals(0, removed)
+    }
+
+    @Test
+    fun aStreamWhichDoesNotOpenRemovesAnEmptyFile() {
+        assertFalse(write(hashMapOf("key" to "x"), null, 0))
+        assertFalse(SettingsExport.write("x", { throw SecurityException() }, { 0L }, { removed++ }))
         assertEquals(2, removed)
+    }
+
+    @Test
+    fun contentWhichCannotBeSerializedNeverOpensTheFile() {
+        var opened = 0
+        assertFalse(SettingsExport.write(hashMapOf("key" to Any()), { opened++; null }, { 100L }, { removed++ }))
+        assertEquals(0, opened)
+        assertEquals(0, removed)
+    }
+
+    @Test
+    fun onlyAnEmptyFileIsRemovedBeforeWriting() {
+        SettingsExport.removeIfEmpty({ 1L }, { removed++ })
+        SettingsExport.removeIfEmpty({ null }, { removed++ })
+        assertEquals(0, removed)
+        SettingsExport.removeIfEmpty({ 0L }, { removed++ })
+        assertEquals(1, removed)
     }
 }

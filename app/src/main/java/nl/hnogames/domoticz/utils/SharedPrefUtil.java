@@ -5,9 +5,11 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.TypedArray;
+import android.database.Cursor;
 import android.net.Uri;
 import android.preference.PreferenceManager;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.text.TextUtils;
 import android.util.Log;
 import android.widget.Toast;
@@ -1262,6 +1264,7 @@ public class SharedPrefUtil {
 
             boolean written = SettingsExport.write(oSavePrefs,
                     () -> mContext.getContentResolver().openOutputStream(file),
+                    () -> exportSize(file),
                     () -> removeExport(file));
             if (!written)
                 return false;
@@ -1271,9 +1274,24 @@ public class SharedPrefUtil {
                 mServerUpdateInfo.setUpdateAvailable(true);
             return true;
         } catch (Exception ex) {
-            removeExport(file);
+            // nothing was written yet: a file the user chose to overwrite stays
+            SettingsExport.removeIfEmpty(() -> exportSize(file), () -> removeExport(file));
             return false;
         }
+    }
+
+    /**
+     * The size of an export file, or null when its provider does not tell.
+     */
+    private Long exportSize(Uri file) {
+        try (Cursor cursor = mContext.getContentResolver().query(file,
+                new String[]{OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0))
+                return cursor.getLong(0);
+        } catch (Exception ex) {
+            Log.w(TAG, "Could not read the size of the export");
+        }
+        return null;
     }
 
     /**

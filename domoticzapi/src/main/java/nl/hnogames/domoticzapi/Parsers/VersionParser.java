@@ -27,6 +27,7 @@ public class VersionParser implements JSONParserInterface {
             receiver.onReceiveVersion(versionInfo);
         } catch (JSONException e) {
             e.printStackTrace();
+            receiver.onError(e);
         }
     }
 

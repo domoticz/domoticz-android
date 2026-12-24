@@ -18,11 +18,14 @@ interface ConnectionTestClient {
 
 /**
  * One test: permission, login, version, devices. [cleanup] runs when it ends or is cancelled, and again for an answer
- * that arrives afterwards, as its request may have stored a session. [onResult] is not called after [cancel].
+ * that arrives afterwards, as its request may have stored a session. [restore] puts shared state back and runs only when
+ * the test ends or is cancelled: a late answer must not change it under a newer test. [onResult] is not called after
+ * [cancel].
  */
 class ConnectionTestRun(
     private val client: ConnectionTestClient,
     private val cleanup: () -> Unit,
+    private val restore: () -> Unit,
     private val onResult: (ConnectionTestResult) -> Unit,
 ) {
     private var over = false
@@ -39,8 +42,7 @@ class ConnectionTestRun(
 
     fun cancel() {
         if (over) return
-        over = true
-        cleanup()
+        end()
     }
 
     private fun readVersion() = client.version { version, error ->
@@ -86,9 +88,14 @@ class ConnectionTestRun(
 
     private fun finish(result: ConnectionTestResult) {
         if (over) return
-        over = true
-        cleanup()
+        end()
         onResult(result)
+    }
+
+    private fun end() {
+        over = true
+        restore()
+        cleanup()
     }
 }
 

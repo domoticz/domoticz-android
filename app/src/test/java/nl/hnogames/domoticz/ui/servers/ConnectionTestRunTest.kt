@@ -30,7 +30,8 @@ class ConnectionTestRunTest {
     private val client = Client()
     private var cleanups = 0
     private val results = mutableListOf<ConnectionTestResult>()
-    private val run = ConnectionTestRun(client, { cleanups++ }) { results += it }
+    private var restores = 0
+    private val run = ConnectionTestRun(client, { cleanups++ }, { restores++ }) { results += it }
 
     private fun toDevices(version: String? = "2025.1") {
         run.start()
@@ -92,8 +93,11 @@ class ConnectionTestRunTest {
         client.blocked(false)
         run.cancel()
         assertEquals(1, cleanups)
+        assertEquals(1, restores)
         client.login()
         assertEquals(2, cleanups)
+        // shared state may belong to a newer test by now
+        assertEquals(1, restores)
         assertEquals(listOf("blocked", "login"), client.calls)
         assertEquals(emptyList<ConnectionTestResult>(), results)
     }
