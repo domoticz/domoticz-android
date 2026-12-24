@@ -31,6 +31,9 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
     /** A null value is on its way. */
     private val reads = HashMap<Ref, ReviewRead?>()
 
+    /** Devices the server asks a passcode for. */
+    private val protectedRefs = HashSet<Ref>()
+
     private val _items = MutableLiveData<List<ReviewItem>>()
     internal val items: LiveData<List<ReviewItem>> get() = _items
 
@@ -92,6 +95,7 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
             as? TriggerServer.Found)?.server
         RoutineDeviceReader.read(getApplication(), server, ref.idx, ref.scene) { read ->
             val found = read as? DeviceRead.Found
+            if (found?.device?.isProtected == true) protectedRefs.add(ref) else protectedRefs.remove(ref)
             reads[ref] = if (found == null) ReviewRead.UNREADABLE
             else RoutineReviewModel.read(RoutineActionRules.commands(found.device, found.members, mapper))
             publish()
@@ -102,6 +106,7 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
         val withCode = store.routinesWithCode()
         _items.value = RoutineReviewModel.items(
             store.ready(), { routine, action -> reads[ref(routine, action)] }, { it.id in withCode },
+            { routine, action -> ref(routine, action) in protectedRefs && !store.hasCode(routine, action) },
         ) { repo.speechNormalize(it) }
     }
 

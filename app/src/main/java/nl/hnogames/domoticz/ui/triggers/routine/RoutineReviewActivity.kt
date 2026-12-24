@@ -21,6 +21,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineReason
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
+import nl.hnogames.domoticz.ui.triggers.RoutineTriggerLine
 import nl.hnogames.domoticz.ui.triggers.TriggerHubEntry
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -177,11 +178,13 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
     private fun body(review: RoutineReviewViewModel, item: ReviewItem): String {
         val routine = item.routine
         val lines = ArrayList<String>()
-        routine.triggers.filter { it.enabled }.forEach {
-            lines.add(RoutineTexts.claim(this, it.kind, review.triggerName(it.kind, it.source) ?: it.name.orEmpty()))
+        RoutineReviewModel.starters(routine).forEach { (trigger, events) ->
+            val name = review.triggerName(trigger.kind, trigger.source) ?: trigger.name.orEmpty()
+            lines.add(RoutineTexts.whenLine(this, RoutineTriggerLine(trigger.kind, name, events)))
         }
         routine.actions.forEach { lines.add(RoutineTexts.action(this, it)) }
         lines.add(RoutineTexts.onlyIf(this, routine.checks))
+        if (item.codeMissing) lines.add(getString(R.string.routine_review_code_missing))
         // why it is off, such as a tag another routine already starts on
         RoutineReason.of(routine, emptyList())?.let { lines.add(RoutineTexts.reason(this, it)) }
         if (item.group == ReviewGroup.PHRASE) lines.add(getString(R.string.routine_phrase_taken))

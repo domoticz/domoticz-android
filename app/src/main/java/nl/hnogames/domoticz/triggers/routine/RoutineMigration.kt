@@ -60,6 +60,9 @@ internal enum class RepairProblem {
 
     /** A run only: a switch-off on leaving a network was dropped, as a stored routine cannot be read. */
     LEAVING_NOT_SENT,
+
+    /** The remembered switch-off on leaving a network was not taken over; only a backup holds it. */
+    WIFI_ACTION_DROPPED,
 }
 
 /** [position] is the place in the stored list, -1 for the list itself; [kind] is null when it is about no list. */

@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.triggers.routine
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,6 +24,20 @@ class RoutineFiringTest {
     }
 
     private fun change(ssid: String) = (store.changeWifi(ssid, "s1", "Home") as WifiUpdate.Changed).change
+
+    @Test fun aNewTagOpensTheEditorOnlyWhereNoLockIsAskedFor() {
+        assertEquals(NewTagOffer.EDITOR, NewTagOffer.of(premium = true, startupLock = false))
+        assertEquals(NewTagOffer.APP, NewTagOffer.of(premium = true, startupLock = true))
+        assertEquals(NewTagOffer.NONE, NewTagOffer.of(premium = false, startupLock = false))
+        assertEquals(NewTagOffer.NONE, NewTagOffer.of(premium = false, startupLock = true))
+    }
+
+    @Test fun aTagIsNewOnlyWhenNoRoutineCanHaveIt() {
+        assertTrue(NewTagOffer.isNew(emptyList(), unknown = false, held = false))
+        assertFalse(NewTagOffer.isNew(listOf("r1"), unknown = false, held = false))
+        assertFalse(NewTagOffer.isNew(emptyList(), unknown = true, held = false))
+        assertFalse(NewTagOffer.isNew(emptyList(), unknown = false, held = true))
+    }
 
     @Test fun aMemoryThatCannotBeStoredStartsNothing() {
         stored(home)

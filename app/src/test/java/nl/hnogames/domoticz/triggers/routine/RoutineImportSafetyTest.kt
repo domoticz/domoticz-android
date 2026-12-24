@@ -329,6 +329,22 @@ class RoutineImportSafetyTest {
     }
 
     @Test
+    fun wifiCodesOfANewerVersion_areBackedUpWhenTheServerMoves() {
+        val newer = """{"version":2,"routines":{}}"""
+        val lost = mutableListOf<LostCodes>()
+        val values = RoutineStore.importValues(
+            mapOf("active_server" to server("evil.example")), null, null, null, servers(), server(),
+            currentWifiCodes = newer,
+        ) { lost.add(it) }
+        assertEquals(newer, values[WifiMemories.CODES_KEY + "_newer_unparsed_backup"])
+        assertEquals(emptyMap<String, Any>(), RoutineCodes.read(values[WifiMemories.CODES_KEY]))
+        assertEquals(listOf(LostCodes.NEWER_CODES), lost)
+        // unchanged server settings leave them as they are
+        val kept = RoutineStore.importValues(mapOf("remote_servers" to servers()), null, null, null, servers(), null, currentWifiCodes = newer)
+        assertFalse(WifiMemories.CODES_KEY in kept)
+    }
+
+    @Test
     fun codesOfANewerVersion_areBackedUpWhenTheServerListChanges() {
         val newer = """{"version":2,"routines":{}}"""
         val backup = "routine_codes_newer_unparsed_backup"

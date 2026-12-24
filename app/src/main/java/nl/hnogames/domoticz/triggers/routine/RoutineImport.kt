@@ -176,14 +176,8 @@ object RoutineImport {
         if (!settingsSame) {
             val before = RoutineServerAddresses.read(mine(SERVERS), mine(ACTIVE))
             val after = RoutineServerAddresses.read(theirs(SERVERS) ?: mine(SERVERS), theirs(ACTIVE) ?: mine(ACTIVE))
-            val codesLost = RoutineStore.moveWifi(
-                values, mine(WifiMemories.CODES_KEY), mine(WifiMemories.KEY), false, before, after,
-            )
-            if (codesLost) {
-                lost.add(
-                    if (before == null || after == null) LostCodes.SERVERS_UNREADABLE else LostCodes.ADDRESS_CHANGED,
-                )
-            }
+            RoutineStore.moveWifi(values, mine(WifiMemories.CODES_KEY), mine(WifiMemories.KEY), false, before, after)
+                ?.let { lost.add(it) }
         }
         values.putAll(RoutineRepairs.add(mine(RoutineRepairs.KEY), result.repairs, RepairOrigin.IMPORT))
         return null to values

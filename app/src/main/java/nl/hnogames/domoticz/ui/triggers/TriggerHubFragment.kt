@@ -710,6 +710,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             RepairProblem.ROUTINE_UNREADABLE -> getString(R.string.routine_item_routine_unreadable, name)
             RepairProblem.CODES_UNREADABLE -> getString(R.string.routine_item_codes_unreadable)
             RepairProblem.LEAVING_NOT_SENT -> getString(R.string.routine_item_leaving_not_sent)
+            RepairProblem.WIFI_ACTION_DROPPED -> getString(R.string.routine_item_wifi_action_dropped)
         }
     }
 

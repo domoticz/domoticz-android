@@ -21,6 +21,30 @@ object FiringPath {
         pick(ownStarters, { routines.run() }, { lists.run() })
 }
 
+/** What to offer after a scan of a tag that started nothing. */
+enum class NewTagOffer {
+    NONE,
+
+    /** A new routine that starts on the tag. */
+    EDITOR,
+
+    /** The app, which runs its startup lock; the editor has none of its own. */
+    APP;
+
+    companion object {
+        /** Whether no routine has the tag; false when that cannot be told. */
+        @JvmStatic
+        fun isNew(routineIds: List<String>, unknown: Boolean, held: Boolean) = routineIds.isEmpty() && !unknown && !held
+
+        @JvmStatic
+        fun of(premium: Boolean, startupLock: Boolean): NewTagOffer = when {
+            !premium -> NONE
+            startupLock -> APP
+            else -> EDITOR
+        }
+    }
+}
+
 /** What a scanned code means to routines. */
 enum class QrOutcome {
     STARTED,
@@ -89,8 +113,9 @@ object RoutineStarts {
     /** Whether no routine has the tag that [started] nothing; false when that cannot be told. */
     @JvmStatic
     fun isNewTag(context: Context, started: RoutineDispatcher.Dispatched, tagId: String): Boolean =
-        started.routineIds.isEmpty() && !started.unknown &&
-            !StarterMatch.holds(RoutineStore.of(context).ready(), TriggerKind.NFC, tagId)
+        NewTagOffer.isNew(
+            started.routineIds, started.unknown, StarterMatch.holds(RoutineStore.of(context).ready(), TriggerKind.NFC, tagId),
+        )
 
     @JvmStatic
     fun qr(context: Context, code: String?): QrStart {

@@ -630,6 +630,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
 
         /** For the backup of codes of a newer version, which must not replace the one of unreadable codes. */
         private const val NEWER_CODES = CODES_KEY + "_newer"
+        private const val NEWER_WIFI_CODES = WifiMemories.CODES_KEY + "_newer"
 
         /** The keys of the server settings, as ServerUtil names them. */
         private const val SERVERS_KEY = "remote_servers"
@@ -710,7 +711,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                     tell(why)
                 }
             }
-            if (moveWifi(values, currentWifiCodes, currentWifi, settingsSame, before, after)) tell(why)
+            moveWifi(values, currentWifiCodes, currentWifi, settingsSame, before, after)?.let { tell(it) }
             if (newer) {
                 values[backupKey(NEWER_CODES)] = currentCodes!!
                 if (CODES_KEY !in values) values[CODES_KEY] = RoutineCodes.write(emptyMap())
@@ -742,12 +743,14 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
 
         /**
          * The Wi-Fi memory, which no file brings, after an import: a code and a leaving action whose server moves are
-         * added to [values] as removed. True when a code was.
+         * added to [values] as removed. Returns why a code was, null when none was. Codes of a newer version cannot be
+         * checked, so a change of server settings backs them up and removes them.
          */
         internal fun moveWifi(
             values: MutableMap<String, String>, currentWifiCodes: String?, currentWifi: String?, settingsSame: Boolean,
             before: RoutineServerAddresses?, after: RoutineServerAddresses?,
-        ): Boolean {
+        ): LostCodes? {
+            val newer = !settingsSame && RoutineCodes.isNewer(currentWifiCodes)
             val wifi = currentWifiCodes?.let { RoutineCodes.read(it) }.orEmpty()
             val wifiLeft = wifi.mapValues { (_, actions) ->
                 actions.filterValues { before != null && after != null && before.sameFor(it, after) }
@@ -764,7 +767,13 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
                 // no codes left: the stored ones are by the old places
                 if (memory.codes.isEmpty()) values[WifiMemories.CODES_KEY] = RoutineCodes.write(emptyMap())
             }
-            return wifiLeft != wifi
+            if (newer) {
+                values[backupKey(NEWER_WIFI_CODES)] = currentWifiCodes!!
+                values[WifiMemories.CODES_KEY] = RoutineCodes.write(emptyMap())
+                return LostCodes.NEWER_CODES
+            }
+            if (wifiLeft == wifi) return null
+            return if (before == null || after == null) LostCodes.SERVERS_UNREADABLE else LostCodes.ADDRESS_CHANGED
         }
 
         /**

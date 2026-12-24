@@ -1940,6 +1940,17 @@
     <string name="routine_review_confirm">Confirm and switch on</string>
     <string name="routine_review_turn_on">Switch on</string>
     <string name="routine_review_open">Open routine</string>
+    <string name="routine_review_code_missing">No passcode is stored for a protected device, so nothing is sent to it. Add it in the routine.</string>
+    <string name="routine_tag_unlock">Unknown NFC tag. Unlock the app and add it in a routine.</string>
+    <string name="routine_item_wifi_action_dropped">The switch-off on leaving the last Wi-Fi network was not taken over. Add it to a routine for that network.</string>
+    <string name="routine_master_turned_on">%1$s was switched on under Triggers, so this routine starts.</string>
+    <string name="routine_master_ask_title">Switch on %1$s?</string>
+    <plurals name="routine_master_ask">
+        <item quantity="one">It is switched off. Switching it on also lets %1$d other routine start again.</item>
+        <item quantity="other">It is switched off. Switching it on also lets %1$d other routines start again.</item>
+    </plurals>
+    <string name="routine_master_ask_yes">Switch on</string>
+    <string name="routine_master_ask_no">Leave off</string>
     <plurals name="routine_import_waiting">
         <item quantity="one">%1$d imported routine is off until you review it. Open Triggers and choose Review. This needs Premium.</item>
         <item quantity="other">%1$d imported routines are off until you review them. Open Triggers and choose Review. This needs Premium.</item>

@@ -7,6 +7,7 @@ import android.nfc.Tag;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.WindowManager;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
@@ -14,7 +15,9 @@ import androidx.core.content.IntentCompat;
 
 import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
-import nl.hnogames.domoticz.billing.EntitlementRepository;
+import nl.hnogames.domoticz.MainActivity;
+import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.triggers.routine.NewTagOffer;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
@@ -27,6 +30,8 @@ import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerKind;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.widgets.WidgetDeadline;
+import nl.hnogames.domoticz.widgets.WidgetEntitlement;
+import nl.hnogames.domoticz.widgets.WidgetPremium;
 
 public class NFCServiceActivity extends AppCompatActivity {
     private final String TAG = NFCServiceActivity.class.getSimpleName();
@@ -67,11 +72,32 @@ public class NFCServiceActivity extends AppCompatActivity {
                 () -> {
                     RoutineDispatcher.Dispatched started = RoutineStarts.tag(this, tagID);
                     // no routine knows the tag: offer to make one
-                    if (RoutineStarts.isNewTag(this, started, tagID) && EntitlementRepository.isPremium())
-                        startActivity(RoutineEditorActivity.Companion.intentAddTag(this, tagID));
-                    started.whenQueued(this::finish);
+                    if (RoutineStarts.isNewTag(this, started, tagID))
+                        offerNewTag(mSharedPrefs, tagID);
+                    else
+                        started.whenQueued(this::finish);
                 },
                 () -> fireEntry(mSharedPrefs, tagID));
+    }
+
+    /** A cold start does not know the entitlement yet, so it is asked for first. Without it nothing is said. */
+    private void offerNewTag(SharedPrefUtil mSharedPrefs, String tagID) {
+        WidgetEntitlement.INSTANCE.resolveRepository(status -> runOnUiThread(() -> {
+            if (isDestroyed() || isFinishing())
+                return;
+            switch (NewTagOffer.of(status == WidgetPremium.PREMIUM, mSharedPrefs.isStartupSecurityEnabled())) {
+                case EDITOR:
+                    startActivity(RoutineEditorActivity.Companion.intentAddTag(this, tagID));
+                    break;
+                case APP:
+                    Toast.makeText(getApplicationContext(), R.string.routine_tag_unlock, Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    break;
+                default:
+                    break;
+            }
+            finish();
+        }));
     }
 
     private void fireEntry(SharedPrefUtil mSharedPrefs, String tagID) {

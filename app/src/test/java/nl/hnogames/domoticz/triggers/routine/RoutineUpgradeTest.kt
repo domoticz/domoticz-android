@@ -139,8 +139,8 @@ class RoutineUpgradeTest {
         assertEquals(emptyList<WifiLeaving>(), memory()!!.memory.leaving)
         assertEquals(lastWifi, prefs.map["lastWifiConnection_before_routines_unparsed_backup"])
         assertEquals(
-            listOf(TriggerKind.WIFI),
-            RoutineRepairs.read(prefs.map[RoutineRepairs.KEY] as String?).map { it.kind },
+            listOf(TriggerKind.WIFI to RepairProblem.WIFI_ACTION_DROPPED),
+            RoutineRepairs.read(prefs.map[RoutineRepairs.KEY] as String?).map { it.kind to it.problem },
         )
     }
 

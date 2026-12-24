@@ -202,8 +202,10 @@ internal class RoutineUpgrade(
                 n++
             } while (all[key] != null && all[key] != lastWifi)
             values[key] = lastWifi
-            if (old == OldWifi.Unreadable || dropped) {
+            if (old == OldWifi.Unreadable) {
                 repairs += MigrationRepair(TriggerKind.WIFI, -1, RepairProblem.ENTRY_UNREADABLE)
+            } else if (dropped) {
+                repairs += MigrationRepair(TriggerKind.WIFI, -1, RepairProblem.WIFI_ACTION_DROPPED)
             }
         }
     }

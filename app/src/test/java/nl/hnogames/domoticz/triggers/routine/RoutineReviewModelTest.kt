@@ -1,11 +1,14 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
 import nl.hnogames.domoticz.ui.triggers.routine.ReviewGroup
 import nl.hnogames.domoticz.ui.triggers.routine.ReviewRead
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineActionRules
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,6 +45,21 @@ class RoutineReviewModelTest {
         assertEquals(ReviewGroup.SINGLE, items(waiting("r1"), code = true).single().group)
         val allowed = waiting("r1").let { r -> r.copy(actions = r.actions.map { it.copy(allowGuarded = true) }) }
         assertEquals(ReviewGroup.SINGLE, items(allowed).single().group)
+    }
+
+    @Test
+    fun aMissingCodeIsSaid() {
+        val items = RoutineReviewModel.items(listOf(waiting("r1")), { _, _ -> ReviewRead.GUARDED }, { false }, { _, _ -> true }) { it.orEmpty() }
+        assertTrue(items.single().codeMissing)
+        assertFalse(items(waiting("r1")).single().codeMissing)
+    }
+
+    @Test
+    fun eachStarterNamesAllItsEvents() {
+        val r = waiting("r1").copy(
+            triggers = listOf(TriggerEvent.ENTER, TriggerEvent.EXIT).map { RoutineTrigger(TriggerKind.GEOFENCE, "1", it, name = "Home") },
+        )
+        assertEquals(listOf(TriggerEvent.ENTER, TriggerEvent.EXIT), RoutineReviewModel.starters(r).single().second)
     }
 
     @Test

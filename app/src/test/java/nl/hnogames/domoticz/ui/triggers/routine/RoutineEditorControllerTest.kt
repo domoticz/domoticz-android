@@ -1524,6 +1524,35 @@ class RoutineEditorControllerTest {
         assertEquals(listOf(TriggerKind.NFC), c.startKinds)
     }
 
+    @Test fun aRenameLeavesAMasterThatWasSwitchedOffAlone() {
+        val first = starterEditor()
+        first.captureScanned(TriggerKind.NFC, "04a1b2")
+        assertTrue(first.beginPick(null))
+        first.picked(5, "Lamp", false)
+        first.saveAndAllow()
+        val again = editor(stored().single().id, MapState(), true)
+        again.rename("Another name")
+        again.saveAndAllow()
+        assertTrue(again.finished)
+        assertTrue(again.startKinds.isEmpty())
+        val plan = again.masterPlan { false }
+        assertTrue(plan.turnOn.isEmpty() && plan.ask.isEmpty())
+    }
+
+    @Test fun aNewStarterAsksWhenItsMasterHoldsOtherRoutinesBack() {
+        otherRoutine(RoutineTrigger(TriggerKind.NFC, "other-tag", TriggerEvent.FIRE, name = "Door"))
+        val c = starterEditor()
+        c.captureScanned(TriggerKind.NFC, "04a1b2")
+        assertTrue(c.beginPick(null))
+        c.picked(5, "Lamp", false)
+        c.saveAndAllow()
+        val plan = c.masterPlan { false }
+        assertEquals(listOf(TriggerKind.NFC), plan.ask)
+        assertEquals(1, plan.others)
+        assertTrue(plan.turnOn.isEmpty())
+        assertTrue(c.masterPlan { true }.ask.isEmpty())
+    }
+
     @Test fun nothingIsCapturedWhenTheStartersAreNotTheRoutinesOwn() {
         val c = editor()
         c.starterCaptured(TriggerKind.NFC, tag("t1"))

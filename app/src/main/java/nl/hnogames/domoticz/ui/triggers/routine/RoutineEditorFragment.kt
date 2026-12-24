@@ -55,6 +55,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
     private val adapter = RoutineEditorAdapter()
     private var list: RecyclerView? = null
     private var dialog: AlertDialog? = null
+    private var masterDialog: AlertDialog? = null
     private var dialogStep = EditorStep.NONE
 
     private val locale: Locale get() = UsefulBits.getDisplayLocale(requireContext())
@@ -114,6 +115,8 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         dialog?.dismiss()
         dialog = null
         dialogStep = EditorStep.NONE
+        masterDialog?.dismiss()
+        masterDialog = null
         list?.adapter = null
         adapter.onHandle = {}
         list = null
@@ -437,15 +440,40 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
     }
 
     /**
-     * Turns on the master switches the saved routine needs. One that needs a permission or is refused stays off and is
-     * named, as the screen closes and could not follow up.
+     * Closes the saved editor. The master switches of the starters the save added are switched on; where that would also
+     * start other routines again, it is asked first.
      */
-    private fun turnMastersOn() {
-        val off = editor.startKinds.filterNot { master.isOn(it) }
-            .filterNot { master.permissionUsable(it) && master.toggle(it, true) }
-        if (off.isEmpty()) return
-        val names = off.joinToString(", ") { TriggerTexts.kindName(requireContext(), it) }
-        Toast.makeText(requireContext().applicationContext, getString(R.string.routine_master_needed, names), Toast.LENGTH_LONG).show()
+    private fun finishSaved() {
+        if (masterDialog?.isShowing == true) return
+        val plan = editor.masterPlan(master::isOn)
+        turnMastersOn(plan.turnOn)
+        if (plan.ask.isEmpty()) return requireActivity().finish()
+        val done = { on: Boolean ->
+            if (on) turnMastersOn(plan.ask)
+            requireActivity().finish()
+        }
+        masterDialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.routine_master_ask_title, kindNames(plan.ask)))
+            .setMessage(resources.getQuantityString(R.plurals.routine_master_ask, plan.others, plan.others))
+            .setPositiveButton(R.string.routine_master_ask_yes) { _, _ -> done(true) }
+            .setNegativeButton(R.string.routine_master_ask_no) { _, _ -> done(false) }
+            .setOnCancelListener { done(false) }
+            .show()
+    }
+
+    private fun kindNames(kinds: List<TriggerKind>) =
+        kinds.joinToString(", ") { TriggerTexts.kindName(requireContext(), it) }
+
+    /** One that needs a permission or is refused stays off and is named, as the screen closes and could not follow up. */
+    private fun turnMastersOn(kinds: List<TriggerKind>) {
+        val (on, off) = kinds.partition { master.permissionUsable(it) && master.toggle(it, true) }
+        val context = requireContext().applicationContext
+        if (on.isNotEmpty()) {
+            Toast.makeText(context, getString(R.string.routine_master_turned_on, kindNames(on)), Toast.LENGTH_LONG).show()
+        }
+        if (off.isNotEmpty()) {
+            Toast.makeText(context, getString(R.string.routine_master_needed, kindNames(off)), Toast.LENGTH_LONG).show()
+        }
     }
 
     // ---- drawing -------------------------------------------------------------------------------------------------
@@ -455,8 +483,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             if (editor.leftTrigger) {
                 Toast.makeText(requireContext().applicationContext, R.string.routine_new_trigger_stays, Toast.LENGTH_LONG).show()
             }
-            turnMastersOn()
-            requireActivity().finish()
+            finishSaved()
             return
         }
         val closed = editor.closed

@@ -306,9 +306,17 @@ class RoutineEditorController(
     var open: OpenCommand? = null
         private set
 
-    /** The kinds whose master switch the saved routine needs, when it has starters of its own. */
+    /**
+     * The kinds this save gave the routine a starter of, when it has starters of its own: only their master switches are
+     * the save's business. One that was switched off later stays off.
+     */
     var startKinds: List<TriggerKind> = emptyList()
         private set
+    private var savedId: String? = null
+
+    /** What to do with the master switches that are off, once [finished]. */
+    internal fun masterPlan(masterOn: (TriggerKind) -> Boolean): RoutineMasterPlan =
+        RoutineMasterPlan.of(startKinds.filterNot(masterOn), storedRoutines().filter { it.id != savedId })
 
     /** A number of a condition to ask for, once. */
     var prompt: CheckPrompt? = null
@@ -1679,8 +1687,9 @@ class RoutineEditorController(
         when (val result = saved) {
             is RoutineSave.Saved -> {
                 leftTrigger = leftOut(routine)
+                savedId = routine.id
                 startKinds = if (!ownStarters || !routine.enabled) emptyList()
-                else routine.triggers.filter { it.enabled }.map { it.kind }.distinct()
+                else startedKinds(routine) - startedKinds(d.baselineRoutine()).toSet()
                 forgetCodes()
                 finished = true
             }
@@ -1696,6 +1705,9 @@ class RoutineEditorController(
         }
         changed()
     }
+
+    private fun startedKinds(routine: Routine?) =
+        routine?.triggers.orEmpty().filter { it.enabled }.map { it.kind }.distinct()
 
     /** Whether a trigger made here is still stored and [routine] does not start on it. */
     private fun leftOut(routine: Routine): Boolean = state[MADE_SOURCES]?.split('\n').orEmpty().any { made ->

@@ -1,11 +1,13 @@
 package nl.hnogames.domoticz.ui.triggers.routine
 
+import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineAction
 import nl.hnogames.domoticz.triggers.routine.RoutineMigration
 import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
 import nl.hnogames.domoticz.triggers.routine.RoutineReview
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
 import nl.hnogames.domoticz.triggers.routine.RoutineYes
 import nl.hnogames.domoticz.triggers.routine.StarterMatch
 
@@ -33,6 +35,8 @@ internal data class ReviewItem(
     val guarded: Boolean,
     /** The [RoutineStore.baselineOf] what is shown. */
     val baseline: String,
+    /** A protected device of it has no stored passcode, so nothing is sent to it. */
+    val codeMissing: Boolean = false,
 )
 
 /** The decisions of the review of routines that are not switched on yet. */
@@ -49,7 +53,7 @@ internal object RoutineReviewModel {
     /** The routines of [all] that wait for a review; [read] gives null while the device is being read. */
     fun items(
         all: List<Routine>, read: (Routine, RoutineAction) -> ReviewRead?, hasCode: (Routine) -> Boolean,
-        normalize: (String?) -> String,
+        lacksCode: (Routine, RoutineAction) -> Boolean = { _, _ -> false }, normalize: (String?) -> String,
     ): List<ReviewItem> = all.filter { RoutineReview.awaits(it) }.map { routine ->
         val reads = routine.actions.map { read(routine, it) }
         val guarded = ReviewRead.GUARDED in reads
@@ -62,8 +66,14 @@ internal object RoutineReviewModel {
                 routine.note?.substringBefore(':') == RoutineMigration.NOTE_STARTER_IN_USE -> ReviewGroup.SINGLE
             else -> ReviewGroup.ORDINARY
         }
-        ReviewItem(routine, group, guarded, RoutineStore.baselineOf(routine))
+        val codeMissing = routine.actions.any { lacksCode(routine, it) }
+        ReviewItem(routine, group, guarded, RoutineStore.baselineOf(routine), codeMissing)
     }
+
+    /** The starters that are on, one line each with all the events it starts on, as (kind, source) to events. */
+    fun starters(routine: Routine): List<Pair<RoutineTrigger, List<TriggerEvent>>> =
+        routine.triggers.filter { it.enabled }.groupBy { it.kind to it.source }.values
+            .map { list -> (list.firstOrNull { it.name != null } ?: list.first()) to list.map { it.event }.distinct() }
 
     /** What "select all" chooses: ids with what was shown of them. */
     fun all(items: List<ReviewItem>): Map<String, String> =
