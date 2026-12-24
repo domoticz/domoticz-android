@@ -420,7 +420,7 @@ public class Domoticz {
     public void AddLog(String message, setCommandReceiver receiver) {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Set.LOG);
-        url = url + message;
+        url = url + encodeQueryValue(message == null ? "" : message);
         CommandRequest(parser, url);
     }
 
@@ -433,9 +433,7 @@ public class Domoticz {
     public void SendNotification(String Subject, String Body, String SubSystem, SendNotificationReceiver receiver) {
         SendNotificationParser parser = new SendNotificationParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.SEND_NOTIFICATION);
-        url += "&subject=" + Subject;
-        url += "&body=" + Body;
-        url += "&subsystem=" + SubSystem;
+        url += notificationQuery(Subject, Body, SubSystem);
         CommandRequest(parser, url);
     }
 
@@ -691,6 +689,19 @@ public class Domoticz {
                 url, true);
     }
 
+    static String notificationQuery(String subject, String body, String subSystem) {
+        return "&subject=" + encodeQueryValue(subject == null ? "" : subject)
+                + "&body=" + encodeQueryValue(body == null ? "" : body)
+                + "&subsystem=" + encodeQueryValue(subSystem == null ? "" : subSystem);
+    }
+
+    static String userVariableQuery(int idx, String name, String type, String value) {
+        return "&idx=" + idx
+                + "&vname=" + encodeQueryValue(name == null ? "" : name)
+                + "&vtype=" + type
+                + "&vvalue=" + encodeQueryValue(value == null ? "" : value);
+    }
+
     private static String encodeQueryValue(String value) {
         return QueryEncoder.encodeQueryValue(value);
     }
@@ -715,12 +726,9 @@ public class Domoticz {
                                      setCommandReceiver receiver) {
         setCommandParser parser = new setCommandParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UPDATEVAR);
-        url += "&idx=" + var.getIdx();
-        url += "&vname=" + var.getName();
-        url += "&vtype=" + var.getType();
-        url += "&vvalue=" + newValue;
+        url += userVariableQuery(var.getIdx(), var.getName(), var.getType(), newValue);
 
-        Log.v(TAG, "Action: " + LogRedactor.redactUrl(url));
+        // not logged: a variable can hold a password or other private text
         CommandRequest(parser, url);
     }
 
