@@ -17,6 +17,8 @@ sealed class RoutineEdit {
 
     /** Adds a starter the routine owns; [row] gets its key here. [replaces] is the row it takes the place of. */
     data class AddStarter(val row: SourceRow, val replaces: Int? = null) : RoutineEdit()
+    /** Puts [row] in the place of the own starter with its key. */
+    data class ChangeStarter(val row: SourceRow) : RoutineEdit()
     data class SetStarterEnabled(val key: Int, val enabled: Boolean) : RoutineEdit()
     data class RenameStarter(val key: Int, val name: String) : RoutineEdit()
     data class RemoveSource(val key: Int) : RoutineEdit()
@@ -62,6 +64,9 @@ object RoutineEditReducer {
                 },
             )
         is RoutineEdit.AddStarter -> addStarter(d, edit)
+        is RoutineEdit.ChangeStarter -> own(d, edit.row.key) { edit.row }.copy(
+            removed = d.removed.takeUnless { it is RemovedRow.Source && it.row.routineSource == edit.row.routineSource },
+        )
         is RoutineEdit.SetStarterEnabled -> own(d, edit.key) { it.copy(enabled = edit.enabled) }
         is RoutineEdit.RenameStarter -> own(d, edit.key) { rename(it, edit.name.trim()) }
         is RoutineEdit.SetEvents -> d.copy(sources = d.sources.map { row ->

@@ -23,10 +23,16 @@ data class AddTriggerState(
     val name: String = "",
     /** True once the user typed the name, so a suggestion never overwrites it. */
     val nameEdited: Boolean = false,
+    /** True when the flow changes a starter that exists: it opens at the capture step and cannot go back to another kind. */
+    val changing: Boolean = false,
 ) {
+    /** True when the same trigger is chosen as in [other]; the name is not part of it. */
+    fun sameChoice(other: AddTriggerState): Boolean = captured == other.captured && major == other.major &&
+        minor == other.minor && latitude == other.latitude && longitude == other.longitude && radius == other.radius
+
     /** Plain values only (String, Int, Double, Boolean), so it fits a Bundle or SavedStateHandle. */
     fun toMap(): Map<String, Any?> = mapOf(
-        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_LAT to latitude, K_LNG to longitude, K_RADIUS to radius, K_NAME to name, K_EDITED to nameEdited,
+        K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_LAT to latitude, K_LNG to longitude, K_RADIUS to radius, K_NAME to name, K_EDITED to nameEdited, K_CHANGING to changing,
     )
 
     companion object {
@@ -41,6 +47,7 @@ data class AddTriggerState(
         private const val K_RADIUS = "radius"
         private const val K_NAME = "name"
         private const val K_EDITED = "nameEdited"
+        private const val K_CHANGING = "changing"
 
         /** Reads a map written by [toMap]; anything missing or of the wrong type falls back to the start value. */
         fun fromMap(m: Map<String, Any?>?): AddTriggerState {
@@ -65,6 +72,7 @@ data class AddTriggerState(
                 radius = radius,
                 name = m[K_NAME] as? String ?: "",
                 nameEdited = m[K_EDITED] as? Boolean ?: false,
+                changing = m[K_CHANGING] as? Boolean ?: false,
             )
         }
     }
@@ -121,12 +129,13 @@ object AddTriggerFlow {
     /** True when [s] is the last step and can be saved. */
     fun canSave(s: AddTriggerState): Boolean = s.step == AddStep.NAME_REVIEW && canAdvance(s)
 
-    /** The previous step; null at [AddStep.SOURCE], which means leave the flow. */
+    /** The previous step; null means leave the flow: at [AddStep.SOURCE], or at the capture step when a starter is changed. */
     fun back(s: AddTriggerState): AddTriggerState? = when (s.step) {
         AddStep.SOURCE -> null
         // the radius sub-step: back goes to the place choice
         AddStep.CAPTURE ->
             if (s.kind == TriggerKind.GEOFENCE && (s.latitude != null || s.longitude != null)) s.copy(latitude = null, longitude = null, capturedLabel = null)
+            else if (s.changing) null
             else s.copy(step = AddStep.SOURCE)
         AddStep.NAME_REVIEW -> s.copy(step = AddStep.CAPTURE)
     }

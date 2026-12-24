@@ -571,6 +571,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 menu.add(EditorMenu(getString(R.string.routine_events)) { chooseEvents(s.key) })
             }
             if (s.own) {
+                menu.add(EditorMenu(getString(R.string.routine_starter_change), accessible = true) { changeStarter(s.key) })
                 menu.add(EditorMenu(getString(R.string.trigger_action_rename)) { askStarterName(s.key, s.name.orEmpty()) })
                 val toggle = if (s.enabled) R.string.routine_starter_turn_off else R.string.routine_starter_turn_on
                 menu.add(EditorMenu(getString(toggle)) { editor.setStarterEnabled(s.key, !s.enabled) })
@@ -614,6 +615,11 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 ) { chooseSource(null) },
             ),
         )
+    }
+
+    private fun changeStarter(key: Int) {
+        if (childFragmentManager.isStateSaved || childFragmentManager.findFragmentByTag(AddTriggerFlowFragment.TAG) != null) return
+        editor.changeStarter(key)?.let { AddTriggerFlowFragment.show(childFragmentManager, it) }
     }
 
     private fun chooseSource(replacing: Int?) {
@@ -809,6 +815,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             EditorNotice.NotSaved -> getString(R.string.routine_not_saved)
             EditorNotice.Removed -> getString(R.string.routine_removed)
             EditorNotice.CheckFirst -> getString(R.string.routine_check_first)
+            EditorNotice.StarterTwice -> getString(R.string.routine_starter_twice)
             EditorNotice.NoSensorValue -> getString(R.string.routine_no_sensor_value)
         }
         // stays until answered: the hub shows what the conversion waits for, and what is typed stays here

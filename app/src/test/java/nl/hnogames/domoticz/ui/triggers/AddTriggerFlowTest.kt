@@ -36,6 +36,18 @@ class AddTriggerFlowTest {
         assertEquals(AddStep.CAPTURE, f.next(atCapture()).step)
     }
 
+    @Test fun aChangeLeavesTheFlowFromTheCaptureStep() {
+        val changing = AddTriggerState(step = AddStep.CAPTURE, kind = TriggerKind.WIFI, captured = "home", changing = true)
+        assertNull(AddTriggerFlow.back(changing))
+        assertEquals(AddStep.CAPTURE, AddTriggerFlow.back(changing.copy(step = AddStep.NAME_REVIEW))!!.step)
+        assertEquals(changing, AddTriggerState.fromMap(changing.toMap()))
+        // the radius goes back to the choice of the place first
+        val place = changing.copy(kind = TriggerKind.GEOFENCE, captured = null, latitude = 52.0, longitude = 5.0)
+        val choose = AddTriggerFlow.back(place)!!
+        assertNull(choose.latitude)
+        assertNull(AddTriggerFlow.back(choose))
+    }
+
     @Test fun backWalksBackAndExitsAtSource() {
         assertEquals(AddStep.CAPTURE, f.back(atName())!!.step)
         assertEquals(AddStep.SOURCE, f.back(atCapture())!!.step)

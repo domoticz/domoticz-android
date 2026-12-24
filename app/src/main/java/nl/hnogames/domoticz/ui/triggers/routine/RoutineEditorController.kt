@@ -138,6 +138,9 @@ sealed class EditorNotice {
     /** The routine [routine] already answers to this phrase. */
     data class PhraseTaken(val routine: String) : EditorNotice()
 
+    /** The routine has the trigger that a starter was changed to already. */
+    object StarterTwice : EditorNotice()
+
     /** A trigger that was to be added from the add flow cannot start a routine. */
     data class SourceRefused(val reason: RoutineSourceRules.Refusal) : EditorNotice()
     object StoreUnreadable : EditorNotice()
@@ -827,6 +830,7 @@ class RoutineEditorController(
         if (!ownStarters) return
         val d = draft ?: return
         rows = HashMap()
+        if (state[CHANGING] != null) return changeCaptured(d, kind, entry)
         val stored = storedRoutines()
         val all = stored + d.toRoutine()
         var starters = RoutineMigration.starters(kind, entry, sources(all), env::normalize)
@@ -850,6 +854,57 @@ class RoutineEditorController(
             }
         }
         addStarter(starters)
+    }
+
+    /** The own starter [key] is going to be changed: what the add flow opens with, null when there is no such starter. */
+    fun changeStarter(key: Int): AddTriggerState? {
+        if (!ownStarters) return null
+        val row = draft?.sources?.firstOrNull { it.key == key && it.isOwn } ?: return null
+        replacing = null
+        state[CHANGING] = changeId(row)
+        return StarterChange.flowState(row)
+    }
+
+    private fun changeId(row: SourceRow) = "${row.key}|${row.kind}|${row.source}"
+
+    /** What the flow captured for the starter that is changed. One that is gone by now is left alone. */
+    private fun changeCaptured(d: RoutineDraft, kind: TriggerKind, entry: Any) {
+        val id = state[CHANGING]
+        state[CHANGING] = null
+        val row = d.sources.firstOrNull { changeId(it) == id && it.kind == kind } ?: return
+        val stored = storedRoutines()
+        val rest = d.copy(sources = d.sources - row).toRoutine()
+        val others = stored.filter { it.id != d.id } + rest
+        val new = RoutineMigration.starters(kind, entry, sources(others), env::normalize).firstOrNull()
+            ?: return tell(EditorNotice.SourceRefused(RoutineSourceRules.Refusal.NO_ID))
+        val name = new.name.orEmpty()
+        // the trigger stays: only another name is a change
+        if (StarterChange.sameValue(row, new, env::normalize)) return renameStarter(row.key, name)
+        RoutineStarterRules.phraseTaken(stored, d.id, new, env::normalize)?.let {
+            return tell(EditorNotice.PhraseTaken(it))
+        }
+        var source = new.source
+        var data = StarterChange.data(kind, row.data, new.data)
+        if (kind == TriggerKind.GEOFENCE) {
+            val listed = rows(kind).mapNotNull { it.draft.runId?.toIntOrNull() }
+            source = RoutineStarterRules.placeSourceAfterEdit(
+                stored + d.toRoutine(), d.id, new.copy(source = row.source, data = data), listed, blockedRoutines(),
+            )
+        }
+        if (kind == TriggerKind.BEACON) {
+            // the region keeps its name, unless another beacon has it
+            val wanted = row.data?.get("region")?.takeIf { it.isJsonPrimitive }?.asString
+                ?: row.name?.ifEmpty { null } ?: name
+            val region = RoutineStarterRules.regionName(
+                wanted, source, others, rows(kind).map { it.draft.name to it.draft.runId.orEmpty() }, blockedRoutines(),
+            )
+            data = (data ?: JsonObject()).apply { addProperty("region", region) }
+        }
+        val changed = row.copy(source = source, name = name, data = data)
+        if (d.sources.any { it.key != row.key && it.routineSource == changed.routineSource }) {
+            return tell(EditorNotice.StarterTwice)
+        }
+        edit(RoutineEdit.ChangeStarter(changed))
     }
 
     /** A tag or code that was scanned and is not known: it becomes a starter of this new routine, once. */
@@ -907,6 +962,7 @@ class RoutineEditorController(
     /** A trigger is about to be chosen, to add it or, with [key], to replace a missing one. */
     fun chooseSource(key: Int?) {
         replacing = key
+        state[CHANGING] = null
     }
 
     /** [replacing], as long as that row is still there and its trigger still missing. */
@@ -1689,7 +1745,7 @@ class RoutineEditorController(
         draft = null
         pick = null
         forgetCodes()
-        listOf(DRAFT, PICK, PENDING, CHOICE, CURRENT, ENTRY).forEach { state[it] = null }
+        listOf(DRAFT, PICK, PENDING, CHOICE, CURRENT, ENTRY, CHANGING).forEach { state[it] = null }
         prompt = null
         fieldChoice = null
         load(id)
@@ -1735,6 +1791,7 @@ class RoutineEditorController(
         const val CODE_CHANGES = "code_changes"
         const val PENDING = "pending_row"
         const val REPLACING = "replacing_source"
+        const val CHANGING = "changing_starter"
         const val PICK = "pick"
         const val STEP = "step"
         const val CURRENT = "current"

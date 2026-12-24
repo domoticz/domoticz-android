@@ -1806,6 +1806,11 @@
     <string name="routine_discard">Discard</string>
     <string name="routine_new_trigger">New trigger</string>
     <string name="routine_replace_trigger">Replace</string>
+    <string name="routine_starter_change">Change</string>
+    <string name="routine_starter_twice">This routine has that trigger already.</string>
+    <string name="trigger_change">Change trigger</string>
+    <string name="trigger_change_current">%1$s, current choice</string>
+    <string name="trigger_change_voice">Current phrase: %1$s. Say or type the phrase that should start this trigger.</string>
     <string name="routine_discard_title">Discard changes?</string>
     <string name="routine_closed_gone">This routine no longer exists.</string>
     <string name="routine_needs_confirmation">This may be a lock or protected device. It was only allowed for the command and starters it had.</string>

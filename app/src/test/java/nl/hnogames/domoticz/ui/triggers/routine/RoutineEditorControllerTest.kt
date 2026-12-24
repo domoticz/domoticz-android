@@ -28,12 +28,16 @@ import nl.hnogames.domoticz.ui.triggers.TriggerServerState
 import com.google.android.gms.maps.model.LatLng
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import com.google.gson.JsonObject
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.CodeLookup
+import nl.hnogames.domoticz.triggers.routine.RoutineRegistrations
+import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
+import nl.hnogames.domoticz.utils.GeofenceTransitionRule
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineReason
 import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
@@ -57,6 +61,13 @@ class RoutineEditorControllerTest {
         var serverThere = true
         var kindsOn = true
         var enabled = true
+        var effects: RoutineSideEffects? = null
+
+        override fun <T> around(change: () -> T): T {
+            val set = effects ?: return change()
+            return set.around(change)
+        }
+
         val asked = mutableListOf<Pair<Int, (DeviceRead) -> Unit>>()
 
         /** Answers at once when set; otherwise the test answers through [asked]. */
@@ -1483,6 +1494,156 @@ class RoutineEditorControllerTest {
         c.starterCaptured(TriggerKind.NFC, tag("t1"))
         assertTrue(c.view()!!.sources.isEmpty())
         assertFalse(c.unsaved)
+    }
+
+    // ---- changing a starter ----------------------------------------------------------------------------------------
+
+    private fun wifi(ssid: String, name: String = "Net") = WifiInfo().also { it.ssid = ssid; it.name = name }
+
+    private fun beacon(uuid: String, name: String = "Desk") = BeaconInfo().also { it.id = uuid; it.name = name; it.major = 1 }
+
+    private fun place(radius: Int, lat: Double = 52.0, name: String = "Home") = LocationInfo(0, name, LatLng(lat, 5.0), radius)
+
+    private fun RoutineEditorController.change(kind: TriggerKind, entry: Any, at: Int = 0) {
+        assertNotNull(changeStarter(view()!!.sources[at].key))
+        starterCaptured(kind, entry)
+    }
+
+    @Test fun aChangedStarterKeepsItsPlaceEventsSwitchAndUnknownFields() {
+        val extra = JsonObject().apply { addProperty("later", 1) }
+        val starter = RoutineTrigger(
+            TriggerKind.WIFI, "home", TriggerEvent.DISCONNECT, extra, "Mine", false,
+            JsonObject().apply { addProperty("ssid", "home"); addProperty("kept", "yes") },
+        )
+        val tagged = RoutineTrigger(TriggerKind.NFC, "t1", TriggerEvent.FIRE, name = "Door", data = JsonObject())
+        val c = own(converted().copy(triggers = listOf(starter, tagged)))
+        c.rename("Unsaved")
+        c.change(TriggerKind.WIFI, wifi("work", "Mine"))
+        c.save()
+        if (c.step == EditorStep.CLAIM) c.confirmClaim()
+        assertTrue(c.finished)
+        val saved = stored().single()
+        assertEquals("Unsaved", saved.name)
+        assertEquals(listOf("work", "t1"), saved.triggers.map { it.source })
+        val changed = saved.triggers.first()
+        assertEquals(listOf("Mine", false, TriggerEvent.DISCONNECT), listOf(changed.name, changed.enabled, changed.event))
+        assertEquals(extra, changed.extra)
+        assertEquals("work", changed.data!!.get("ssid").asString)
+        assertEquals("yes", changed.data!!.get("kept").asString)
+    }
+
+    @Test fun theSameTriggerChangesNothing() {
+        val c = own(door())
+        c.change(TriggerKind.WIFI, wifi("home", "Home"))
+        assertFalse(c.unsaved)
+    }
+
+    @Test fun aChangedSourceIsConfirmedAgain() {
+        env.answer = { door(it) }
+        val c = own(door())
+        c.change(TriggerKind.WIFI, wifi("work", "Home"))
+        assertNeedsConfirmation(c)
+    }
+
+    @Test fun theChangeOutlivesTheProcess_andAGoneStarterIsLeftAlone() {
+        val s = MapState()
+        val c = own(door(), s)
+        c.changeStarter(c.view()!!.sources.single().key)
+        val again = editor(stored().single().id, s, true)
+        again.starterCaptured(TriggerKind.WIFI, wifi("work"))
+        assertEquals(listOf("work"), sources(s).map { it.source })
+        again.changeStarter(sources(s).single().key)
+        again.removeSource(sources(s).single().key)
+        again.starterCaptured(TriggerKind.WIFI, wifi("attic"))
+        assertTrue(sources(s).isEmpty())
+    }
+
+    @Test fun aTriggerTheRoutineHasAlreadyIsNotTakenTwice() {
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.WIFI, wifi("home"))
+        c.starterCaptured(TriggerKind.WIFI, wifi("work"))
+        c.change(TriggerKind.WIFI, wifi("work"))
+        assertEquals(EditorNotice.StarterTwice, c.notice)
+        assertEquals(listOf("home", "work"), sources().map { it.source })
+    }
+
+    @Test fun aChangedPhraseMayNotBeTaken_butItsOwnDoesNotCount() {
+        otherRoutine(RoutineTrigger(TriggerKind.SPEECH, "open up", TriggerEvent.FIRE, name = "Open", data = JsonObject()))
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.SPEECH, voice("movie time", "Movie"))
+        c.change(TriggerKind.SPEECH, voice("open up", "Movie"))
+        assertEquals(EditorNotice.PhraseTaken("Other"), c.notice)
+        assertEquals("movie time", sources().single().source)
+        c.change(TriggerKind.SPEECH, voice("film time", "Movie"))
+        assertEquals("film time", sources().single().data!!.get("phrase").asString)
+    }
+
+    /** What a save of [c] leaves of the remembered "inside" of the place with id [id]. */
+    private fun savedWithEffects(c: RoutineEditorController, id: Int): Map<Int, GeofenceTransitionRule.State> {
+        val states = HashMap(mapOf(id to GeofenceTransitionRule.State.INSIDE))
+        env.effects = RoutineSideEffects(
+            true, { emptyList() }, {}, { RoutineRegistrations.placeEntries(env.store.list()) }, {},
+            { ids -> ids.forEach { states.remove(it) } },
+        )
+        c.save()
+        if (c.step == EditorStep.CLAIM) c.confirmClaim()
+        assertTrue(c.finished)
+        return states
+    }
+
+    private fun placeRoutine(): RoutineTrigger {
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.GEOFENCE, place(100))
+        val row = sources().single()
+        return RoutineTrigger(TriggerKind.GEOFENCE, row.source, TriggerEvent.ENTER, name = row.name, data = row.data)
+    }
+
+    @Test fun aMovedPlaceForgetsWhereThePhoneWas() {
+        val starter = placeRoutine()
+        val c = own(converted().copy(triggers = listOf(starter)))
+        c.change(TriggerKind.GEOFENCE, place(300))
+        val id = starter.source.toInt()
+        val states = savedWithEffects(c, id)
+        assertEquals(starter.source, stored().single().triggers.single().source)
+        // an unknown state never fires, whatever is reported first
+        assertNull(states[id])
+        assertFalse(GeofenceTransitionRule.decide(states[id], GeofenceTransitionRule.Transition.EXIT).fire)
+    }
+
+    @Test fun aMovedPlaceThatAnotherRoutineHasGetsAnIdOfItsOwn() {
+        val starter = placeRoutine()
+        otherRoutine(starter)
+        val c = own(converted().copy(triggers = listOf(starter)))
+        c.change(TriggerKind.GEOFENCE, place(100, lat = 53.0))
+        val states = savedWithEffects(c, starter.source.toInt())
+        val saved = stored().first { it.id != "other" }.triggers.single()
+        assertNotEquals(starter.source, saved.source)
+        assertEquals(53.0, saved.data!!.get("latitude").asDouble, 0.0)
+        // the other routine's place is as it was, and so is what is known of it
+        assertEquals(GeofenceTransitionRule.State.INSIDE, states[starter.source.toInt()])
+        assertNull(states[saved.source.toInt()])
+    }
+
+    @Test fun aChangedBeaconKeepsItsRegionUnlessAnotherBeaconHasIt() {
+        val c = starterEditor()
+        c.starterCaptured(TriggerKind.BEACON, beacon("aa"))
+        c.change(TriggerKind.BEACON, beacon("bb"))
+        assertEquals("Desk", sources().single().data!!.get("region").asString)
+        otherRoutine(
+            RoutineTrigger(
+                TriggerKind.BEACON, sources().single().source, TriggerEvent.ENTER, name = "Desk",
+                data = sources().single().data,
+            ),
+        )
+        c.change(TriggerKind.BEACON, beacon("cc"))
+        assertEquals("Desk 2", sources().single().data!!.get("region").asString)
+    }
+
+    @Test fun onlyANameTheFlowMadeFollowsTheNewChoice() {
+        assertTrue(StarterChange.generated("Home", listOf("Home")))
+        assertTrue(StarterChange.generated("Home 2", listOf("Home")))
+        assertFalse(StarterChange.generated("Home base", listOf("Home")))
+        assertFalse(StarterChange.generated("", listOf("")))
     }
 
     @Test fun aMissingTriggerIsReplacedByANewOne() {
