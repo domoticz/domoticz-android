@@ -115,6 +115,28 @@
                 </FrameLayout>
             </LinearLayout>
 
+            <!-- not a live region: the start and the end of a room run are announced, not every step -->
+            <TextView
+                android:id="@+id/speech_room_progress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_horizontal"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/speech_room_stop"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:text="@string/speech_room_stop"
+                android:visibility="gone" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/speech_undo"
                 style="?attr/materialButtonOutlinedStyle"

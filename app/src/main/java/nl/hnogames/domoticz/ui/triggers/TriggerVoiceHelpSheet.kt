@@ -1,5 +1,10 @@
 package nl.hnogames.domoticz.ui.triggers
 
+import nl.hnogames.domoticz.speech.VoiceCatalogLoader
+import nl.hnogames.domoticz.speech.VoiceRoomPlan
+import nl.hnogames.domoticz.speech.VoiceRoomScope
+import nl.hnogames.domoticz.speech.VoiceRooms
+import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -24,6 +29,14 @@ import nl.hnogames.domoticz.utils.UsefulBits
  */
 class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
+
+    private var roomsWait: VoiceCatalogLoader.Wait? = null
+
+    override fun onDestroyView() {
+        roomsWait?.cancel()
+        roomsWait = null
+        super.onDestroyView()
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.sheet_voice_help, container, false)
@@ -81,6 +94,7 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                 is VoiceHelpLine.Grammar -> tv.text = getString(R.string.trigger_voice_help_grammar, line.on, line.off)
                 is VoiceHelpLine.Builtin -> tv.text = getString(R.string.trigger_voice_help_builtin, line.on, line.off)
                 is VoiceHelpLine.BuiltinValue -> tv.text = getString(R.string.trigger_voice_help_builtin_value, line.example)
+                is VoiceHelpLine.Rooms -> {} // added once the rooms are known
                 VoiceHelpLine.Safety -> {
                     tv.setText(R.string.trigger_voice_help_safety)
                     tv.setTextColor(subtle)
@@ -90,7 +104,27 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                     tv.setTextColor(subtle)
                 }
             }
+            // the room line comes before the safety note, and only once the catalog is there
+            if (line == VoiceHelpLine.Safety) addRooms(box, localized)
             box.addView(tv)
+        }
+    }
+
+    private fun addRooms(box: LinearLayout, localized: Context) {
+        val rooms = LinearLayout(box.context).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(rooms)
+        roomsWait = VoiceCatalogLoader.get(box.context) { catalog ->
+            if (catalog == null) return@get
+            val names = catalog.rooms
+                .filter { VoiceRooms.plan(catalog, it, VoiceRoomScope.LIGHTS, true) is VoiceRoomPlan.Ready }
+                .map { it.name }
+            val line = VoiceHelp.roomLine(
+                names, localized.getString(R.string.speech_tpl_room_lights), localized.getString(R.string.speech_tpl_room_all),
+                localized.getString(R.string.speech_tpl_on), localized.getString(R.string.speech_tpl_off),
+            ) ?: return@get
+            val tv = LayoutInflater.from(box.context).inflate(R.layout.item_voice_help_line, rooms, false) as TextView
+            tv.text = getString(R.string.trigger_voice_help_rooms, line.lights, line.all)
+            rooms.addView(tv)
         }
     }
 

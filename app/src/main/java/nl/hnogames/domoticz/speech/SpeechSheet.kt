@@ -105,6 +105,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         mic.setOnClickListener { model.toggleListening() }
         tryAgain.setOnClickListener { model.start() }
+        val roomProgress = view.findViewById<TextView>(R.id.speech_room_progress)
+        val stopRoom = view.findViewById<MaterialButton>(R.id.speech_room_stop)
+        stopRoom.setOnClickListener { model.stopRoom() }
         undoButton.setOnClickListener {
             undoButton.isEnabled = false // a second tap must not undo twice
             model.undo()
@@ -155,7 +158,10 @@ class SpeechSheet : BottomSheetDialogFragment() {
         model.state.observe(viewLifecycleOwner) { state ->
             val listening = state is SpeechUiState.Listening || state is SpeechUiState.Processing
             val routine = state as? SpeechUiState.Routine
-            val sending = state is SpeechUiState.Sending || state is SpeechUiState.UndoSending
+            val sending = state.busy
+            val many = state as? SpeechUiState.SendingMany
+            val done = state as? SpeechUiState.SentMany
+            val issue = state as? SpeechUiState.RoomIssue
             val undoOffered = state is SpeechUiState.Sent && state.undoUntil != null
             handler.removeCallbacks(closeAfterSent)
             handler.removeCallbacks(startPulse)
@@ -173,7 +179,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
             commands.forEach { it.isEnabled = !sending }
             suggestions.forEach { it.isEnabled = !sending }
 
-            status.text = when (state) {
+            val statusText: CharSequence = when (state) {
                 SpeechUiState.Idle -> getString(R.string.speech_tap_to_speak)
                 SpeechUiState.Listening -> getString(R.string.speech_listening)
                 SpeechUiState.Processing -> getString(R.string.speech_processing)
@@ -187,6 +193,18 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.NotUnderstood -> getString(R.string.speech_not_understood)
                 is SpeechUiState.Disabled -> getString(R.string.Speech_disabled)
                 is SpeechUiState.Asking -> getString(R.string.speech_tpl_choose)
+                is SpeechUiState.SendingMany -> getString(
+                    if (state.scope == VoiceRoomScope.LIGHTS) R.string.speech_room_sending_lights else R.string.speech_room_sending_all,
+                    state.name,
+                )
+                is SpeechUiState.SentMany -> getString(
+                    when {
+                        state.result.complete -> R.string.speech_room_done
+                        state.result.stopped -> R.string.speech_room_stopped
+                        else -> R.string.speech_room_partly
+                    }
+                )
+                is SpeechUiState.RoomIssue -> roomIssueText(state)
                 is SpeechUiState.Rejected -> SpeechValueTexts.of(model.textContext(), state.problem)
                 is SpeechUiState.Refused -> getString(
                     if (state.reason == VoiceRefusal.PROTECTED) R.string.speech_refused_protected else R.string.speech_refused_lock
@@ -196,6 +214,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 SpeechUiState.Unavailable -> getString(R.string.speech_not_available)
                 SpeechUiState.NoPermission -> getString(R.string.speech_permission_needed)
             }
+            // set only when it changes, so a room run is not announced again at every step
+            if (status.text.toString() != statusText.toString()) status.text = statusText
             // a polite live region: the phrase is read out with the status
             status.contentDescription = if (state is SpeechUiState.Captured)
                 getString(R.string.speech_heard, state.text).trimEnd('.', ' ') + ". " + status.text.toString().trim() else null
@@ -210,9 +230,10 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Refused -> state.name
                 is SpeechUiState.Rejected -> state.name + " " + state.value.display()
                 is SpeechUiState.Captured -> state.text
+                is SpeechUiState.SentMany -> roomResultText(state.result)
                 else -> if (listening) model.partial.value.orEmpty() else ""
             }
-            partial.text = partialText
+            if (partial.text.toString() != partialText) partial.text = partialText
             partial.visibility = if (partialText.isEmpty()) View.GONE else View.VISIBLE
 
             val name: String?
@@ -225,9 +246,11 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.UndoSending -> { name = state.name; action = null; value = state.value }
                 is SpeechUiState.Undone -> { name = state.name; action = null; value = null }
                 is SpeechUiState.UndoFailed -> { name = state.name; action = null; value = null }
+                is SpeechUiState.SendingMany -> { name = state.name; action = state.action; value = null }
+                is SpeechUiState.SentMany -> { name = state.name; action = state.action; value = null }
                 else -> { name = null; action = null; value = null }
             }
-            val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected
+            val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected || issue != null
             resultRow.visibility = if (name != null || refused || routine != null) View.VISIBLE else View.GONE
             // a screen reader says the result in one phrase ("Kitchen light set to 40 %")
             resultRow.contentDescription = if (state is SpeechUiState.Sent && name != null && value != null)
@@ -254,7 +277,23 @@ class SpeechSheet : BottomSheetDialogFragment() {
                     }
                     handler.postDelayed(closeAfterSent, closeIn.coerceAtLeast(0L))
                 }
-                is SpeechUiState.Failed, is SpeechUiState.UndoFailed, is SpeechUiState.Refused, is SpeechUiState.Rejected -> {
+                is SpeechUiState.SentMany -> {
+                    val ok = state.result.complete
+                    if (!ok) {
+                        icon.contentDescription = getString(R.string.speech_result_error_description)
+                        icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                    }
+                    icon.setImageResource(if (ok) R.drawable.check_24px else R.drawable.error_outline_24px)
+                    icon.setColorFilter(
+                        MaterialColors.getColor(icon, if (ok) androidx.appcompat.R.attr.colorPrimary else androidx.appcompat.R.attr.colorError)
+                    )
+                    icon.visibility = View.VISIBLE
+                    // anything that was not switched stays on screen to be read
+                    // nor is a result that is being read out cut off by closing
+                    if (ok && !SharedPrefUtil(requireContext()).isTalkBackEnabled) handler.postDelayed(closeAfterSent, CLOSE_AFTER_SENT_MS)
+                }
+                is SpeechUiState.Failed, is SpeechUiState.UndoFailed, is SpeechUiState.Refused, is SpeechUiState.Rejected,
+                is SpeechUiState.RoomIssue -> {
                     icon.setImageResource(R.drawable.error_outline_24px)
                     icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorError))
                     icon.visibility = View.VISIBLE
@@ -273,17 +312,26 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 else -> icon.visibility = View.GONE
             }
             if (routine != null) speak(routine.message)
+            if (done != null) speak("$statusText. $partialText")
+            if (issue != null) speak(statusText.toString())
+            roomProgress.text = many?.let { getString(R.string.speech_room_progress, it.done, it.total) }.orEmpty()
+            roomProgress.visibility = if (many != null) View.VISIBLE else View.GONE
+            stopRoom.visibility = if (many != null) View.VISIBLE else View.GONE
+            stopRoom.isEnabled = many?.stopping == false
             undoWasOffered = undoOffered
             undoButton.visibility = if (undoOffered) View.VISIBLE else View.GONE
             if (undoOffered) undoButton.isEnabled = true
-            if (state !is SpeechUiState.Failed && state !is SpeechUiState.UndoFailed && state !is SpeechUiState.Refused && state !is SpeechUiState.Rejected) {
+            if (state !is SpeechUiState.Failed && state !is SpeechUiState.UndoFailed && state !is SpeechUiState.Refused &&
+                state !is SpeechUiState.Rejected && issue == null && done?.result?.complete != false
+            ) {
                 icon.contentDescription = null
                 icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
 
             tryAgain.visibility = if (state is SpeechUiState.Error || state is SpeechUiState.NotUnderstood || state is SpeechUiState.Failed ||
                 state is SpeechUiState.UndoFailed ||
-                state is SpeechUiState.Captured || state is SpeechUiState.Asking || state is SpeechUiState.Refused || state is SpeechUiState.Rejected)
+                state is SpeechUiState.Captured || state is SpeechUiState.Asking || state is SpeechUiState.Refused || state is SpeechUiState.Rejected ||
+                issue != null || done?.result?.complete == false)
                 View.VISIBLE else View.GONE
             useButton.visibility = if (state is SpeechUiState.Captured && !state.exists) View.VISIBLE else View.GONE
             openSettings.visibility = if (state is SpeechUiState.NoPermission) View.VISIBLE else View.GONE
@@ -298,7 +346,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 val labels = VoiceSend.choiceLabels(state.choices)
                 labels.forEachIndexed { i, label ->
                     suggestions.addView(Chip(requireContext()).apply {
-                        text = label
+                        text = state.choices[i].scope?.let { roomChipText(label, it, state.choices[i]) } ?: label
                         isEnabled = !sending
                         setOnClickListener { model.choose(i) }
                     })
@@ -334,6 +382,29 @@ class SpeechSheet : BottomSheetDialogFragment() {
         // a rotation keeps the recognizer that runs; a sheet that is restored without it starts idle
         if (savedInstanceState == null) model.start()
     }
+
+    private fun roomChipText(label: String, scope: VoiceRoomScope, choice: VoiceChoice): String {
+        var text = getString(if (scope == VoiceRoomScope.LIGHTS) R.string.speech_room_chip_lights else R.string.speech_room_chip_all, label)
+        if (choice.count > 0) text = getString(R.string.speech_room_chip_count, text, choice.count)
+        if (choice.skipped > 0) text = getString(R.string.speech_room_chip_skipped, text, choice.skipped)
+        return text
+    }
+
+    private fun roomIssueText(issue: SpeechUiState.RoomIssue): String = when (issue.problem) {
+        RoomProblem.EMPTY -> getString(R.string.speech_room_empty, issue.name)
+        RoomProblem.NO_LIGHTS -> getString(R.string.speech_room_no_lights, issue.name)
+        RoomProblem.TOO_MANY -> getString(R.string.speech_room_too_many, issue.name, issue.count, VoiceRooms.MAX_STEPS)
+        RoomProblem.NO_VALUE -> getString(R.string.speech_room_no_value, issue.name)
+        RoomProblem.UNCHECKED -> getString(R.string.speech_room_unchecked, issue.name)
+    }
+
+    private fun roomResultText(result: VoiceRoomResult): String = listOfNotNull(
+        getString(R.string.speech_room_switched, result.switched),
+        if (result.already > 0) getString(R.string.speech_room_already, result.already) else null,
+        if (result.skipped > 0) getString(R.string.speech_room_skipped, result.skipped) else null,
+        if (result.failed > 0) getString(R.string.speech_room_failed, result.failed, result.failedNames.joinToString(", ")) else null,
+        if (result.notSent > 0) getString(R.string.speech_room_not_sent, result.notSent) else null,
+    ).joinToString("\n")
 
     private fun pulseOn() {
         val h = halo ?: return
@@ -376,7 +447,11 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
     override fun onDismiss(dialog: android.content.DialogInterface) {
         // DialogFragment calls this by hand when the view is destroyed by a rotation: listening goes on then
-        if (::model.isInitialized && activity?.isChangingConfigurations != true) model.cancel()
+        if (::model.isInitialized && activity?.isChangingConfigurations != true) {
+            model.cancel()
+            // nothing is shown of a room run any more: the device being switched is finished, no other one is started
+            model.stopRoom()
+        }
         super.onDismiss(dialog)
     }
 

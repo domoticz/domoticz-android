@@ -34,6 +34,23 @@ sealed interface SpeechUiState {
         val value: VoiceValue? = null,
     ) : SpeechUiState
 
+    /** A room is being switched, one device after another; [done] of [total] were tried. */
+    data class SendingMany(
+        val name: String,
+        val scope: VoiceRoomScope,
+        val action: SpeechAction,
+        val done: Int,
+        val total: Int,
+        val skipped: Int,
+        val stopping: Boolean = false,
+    ) : SpeechUiState
+
+    /** A room run is over. There is no undo. */
+    data class SentMany(val name: String, val scope: VoiceRoomScope, val action: SpeechAction, val result: VoiceRoomResult) : SpeechUiState
+
+    /** A room was named and nothing was sent; [count] is how many devices it has when that is too many. */
+    data class RoomIssue(val name: String, val problem: RoomProblem, val count: Int = 0) : SpeechUiState
+
     /** The thing named cannot take the [value] heard; nothing was sent. */
     data class Rejected(val name: String, val value: VoiceValue, val problem: VoiceValueProblem) : SpeechUiState
 
@@ -51,6 +68,12 @@ sealed interface SpeechUiState {
     object Unavailable : SpeechUiState
     object NoPermission : SpeechUiState
 }
+
+enum class RoomProblem { EMPTY, NO_LIGHTS, TOO_MANY, NO_VALUE, UNCHECKED }
+
+/** A command is on its way: nothing else is started. */
+val SpeechUiState.busy: Boolean
+    get() = this is SpeechUiState.Sending || this is SpeechUiState.UndoSending || this is SpeechUiState.SendingMany
 
 sealed interface SpeechEvent {
     object Start : SpeechEvent
@@ -80,7 +103,17 @@ sealed interface SpeechEvent {
         val fallback: SpeechMatch.NotFound,
         val serverId: String?,
         val serverName: String?,
+        /** For a [VoicePlan.Ask] with rooms: what switching each of them comes to, in the same order. */
+        val roomPlans: List<VoiceRoomPlan> = emptyList(),
     ) : SpeechEvent
+
+    /** The room chosen from what was asked, planned again from the catalog; [plan] is null when it could not be. */
+    data class RoomChosen(val name: String, val plan: VoiceRoomPlan?, val on: Boolean) : SpeechEvent
+
+    /** [done] members of the running room were tried. */
+    data class RoomProgress(val done: Int) : SpeechEvent
+    object RoomStop : SpeechEvent
+    data class RoomDone(val result: VoiceRoomResult) : SpeechEvent
 
     /** A command chosen by hand (a chip or a choice). */
     data class Run(val name: String, val action: SpeechAction, val value: String? = null) : SpeechEvent
@@ -105,6 +138,14 @@ object SpeechReducer {
             return when (event) {
                 SpeechEvent.SendOk -> SpeechUiState.Undone(state.name)
                 is SpeechEvent.SendFailed -> SpeechUiState.UndoFailed(state.name, event.reason)
+                else -> state
+            }
+        }
+        if (state is SpeechUiState.SendingMany) {
+            return when (event) {
+                is SpeechEvent.RoomProgress -> state.copy(done = event.done)
+                SpeechEvent.RoomStop -> state.copy(stopping = true)
+                is SpeechEvent.RoomDone -> SpeechUiState.SentMany(state.name, state.scope, state.action, event.result)
                 else -> state
             }
         }
@@ -134,7 +175,23 @@ object SpeechReducer {
                 else -> SpeechUiState.Error(event.kind)
             }
             is SpeechEvent.Heard -> if (!state.recognizing()) state else heard(event.match)
+            is SpeechEvent.RoomChosen -> when {
+                state !is SpeechUiState.Asking -> state
+                event.plan == null -> SpeechUiState.RoomIssue(event.name, RoomProblem.UNCHECKED)
+                else -> room(event.plan, event.on)
+            }
+            is SpeechEvent.RoomProgress, SpeechEvent.RoomStop, is SpeechEvent.RoomDone -> state
         }
+    }
+
+    private fun room(plan: VoiceRoomPlan, on: Boolean): SpeechUiState = when (plan) {
+        is VoiceRoomPlan.Ready -> SpeechUiState.SendingMany(
+            plan.room.name, plan.scope, if (on) SpeechAction.ON else SpeechAction.OFF, 0, plan.steps.size, plan.skipped,
+        )
+        is VoiceRoomPlan.Refused -> SpeechUiState.Refused(plan.name, plan.reason)
+        is VoiceRoomPlan.Empty -> SpeechUiState.RoomIssue(plan.name, if (plan.noLights) RoomProblem.NO_LIGHTS else RoomProblem.EMPTY)
+        is VoiceRoomPlan.TooMany -> SpeechUiState.RoomIssue(plan.name, RoomProblem.TOO_MANY, plan.count)
+        is VoiceRoomPlan.NoValue -> SpeechUiState.RoomIssue(plan.name, RoomProblem.NO_VALUE)
     }
 
     private fun template(event: SpeechEvent.Template): SpeechUiState {
@@ -148,15 +205,18 @@ object SpeechReducer {
                     is VoiceAction.Value -> SpeechUiState.Sending(step.name, SpeechAction.ON, step.action.value.display())
                 }
             }
-            is VoicePlan.Ask ->
-                if (plan.choices.isEmpty()) fallback
-                else SpeechUiState.Asking(
-                    event.fallback.heard, plan.intent, plan.choices.map { VoiceChoice(it.key, it.name) }, event.serverId, event.serverName, plan.value,
-                )
+            is VoicePlan.Ask -> {
+                val rooms = plan.rooms.mapIndexed { i, r ->
+                    val ready = event.roomPlans.getOrNull(i) as? VoiceRoomPlan.Ready
+                    VoiceChoice(VoiceKey(VoiceTargetKind.ROOM, r.room.idx), r.room.name, r.scope, ready?.steps?.size ?: 0, ready?.skipped ?: 0)
+                }
+                val choices = rooms + plan.choices.map { VoiceChoice(it.key, it.name) }
+                if (choices.isEmpty()) fallback
+                else SpeechUiState.Asking(event.fallback.heard, plan.intent, choices, event.serverId, event.serverName, plan.value)
+            }
             is VoicePlan.Refused -> SpeechUiState.Refused(plan.name, plan.reason)
             is VoicePlan.Rejected -> SpeechUiState.Rejected(plan.name, plan.value, plan.problem)
-            // rooms cannot be switched from the sheet yet: no room patterns are in use, and one would change nothing here
-            is VoicePlan.Room -> fallback
+            is VoicePlan.Room -> room(plan.result, plan.on)
             is VoicePlan.None -> fallback
         }
     }

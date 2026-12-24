@@ -16,8 +16,8 @@ sealed class VoiceRoomPlan {
     /** There is something in the room, but all of it is refused. */
     data class Refused(val name: String, val reason: VoiceRefusal) : VoiceRoomPlan()
 
-    /** Nothing in the room to switch. */
-    data class Empty(val name: String) : VoiceRoomPlan()
+    /** Nothing in the room to switch; [noLights] when there are other switches, only no lights. */
+    data class Empty(val name: String, val noLights: Boolean = false) : VoiceRoomPlan()
 
     /** More than [VoiceRooms.MAX_STEPS] members: nothing is switched. */
     data class TooMany(val name: String, val count: Int) : VoiceRoomPlan()
@@ -48,13 +48,15 @@ object VoiceRooms {
         val steps = ArrayList<VoiceStep>()
         var locked = 0
         var protected = 0
+        var other = false
         val action = if (on) VoiceAction.On else VoiceAction.Off
         for (c in catalog.candidates) {
             if (c.key.kind != VoiceTargetKind.DEVICE || room.idx !in c.rooms) continue
             when {
                 // a lock has a family of its own, so it is counted whatever the scope
                 c.refused == VoiceRefusal.LOCK -> locked++
-                !eligible(c.key.kind, c.family, c.light, scope) -> {}
+                !eligible(c.key.kind, c.family, c.light, scope) ->
+                    if (c.refused == null && eligible(c.key.kind, c.family, c.light, VoiceRoomScope.ALL)) other = true
                 c.refused != null -> protected++
                 else -> steps.add(VoiceStep(c.key, c.name, action))
             }
@@ -64,7 +66,7 @@ object VoiceRooms {
             steps.isNotEmpty() -> VoiceRoomPlan.Ready(room, scope, steps, locked + protected)
             protected > 0 -> VoiceRoomPlan.Refused(room.name, VoiceRefusal.PROTECTED)
             locked > 0 -> VoiceRoomPlan.Refused(room.name, VoiceRefusal.LOCK)
-            else -> VoiceRoomPlan.Empty(room.name)
+            else -> VoiceRoomPlan.Empty(room.name, other)
         }
     }
 

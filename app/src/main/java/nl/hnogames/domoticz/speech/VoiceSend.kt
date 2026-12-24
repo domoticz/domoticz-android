@@ -13,7 +13,10 @@ import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import java.util.Locale
 
 /** One thing offered to the user: the target and the name it had when it was offered. */
-data class VoiceChoice(val key: VoiceKey, val name: String)
+/** One of the things asked about. A room has a [scope], and the [count] and [skipped] of what switching it would do. */
+data class VoiceChoice(
+    val key: VoiceKey, val name: String, val scope: VoiceRoomScope? = null, val count: Int = 0, val skipped: Int = 0,
+)
 
 /** What a fetched device comes to for a voice command. */
 sealed class VoiceSendDecision {
@@ -145,7 +148,8 @@ object VoiceSend {
     /** The names to show; a name that more than one choice has gets its idx, so that they can be told apart. */
     @JvmStatic
     fun choiceLabels(choices: List<VoiceChoice>): List<String> {
-        val count = choices.groupingBy { it.name }.eachCount()
-        return choices.map { if ((count[it.name] ?: 0) > 1) "${it.name} (#${it.key.idx})" else it.name }
+        // a room is worded apart from a device of the same name
+        val count = choices.groupingBy { it.name to (it.scope != null) }.eachCount()
+        return choices.map { if ((count[it.name to (it.scope != null)] ?: 0) > 1) "${it.name} (#${it.key.idx})" else it.name }
     }
 }

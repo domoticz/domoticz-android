@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.ui.triggers
 
+import nl.hnogames.domoticz.speech.VoiceTemplates
+
 /** One line of the "What you can say" sheet; [VoiceHelp.lines] says which, the sheet turns them into localized text. */
 sealed class VoiceHelpLine {
     /** No voice command is turned on. */
@@ -28,6 +30,9 @@ sealed class VoiceHelpLine {
 
     /** A built-in example of setting a value, such as "set <name> to <value>". */
     data class BuiltinValue(val example: String) : VoiceHelpLine()
+
+    /** Examples of switching a room, with the names of the user's own rooms. */
+    data class Rooms(val lights: String, val all: String) : VoiceHelpLine()
 
     /** Locks, security panels and protected devices are never operated by voice. */
     object Safety : VoiceHelpLine()
@@ -76,6 +81,20 @@ object VoiceHelp {
         if (on.isNotBlank() && off.isNotBlank()) out.add(VoiceHelpLine.Grammar(on, off))
         out.add(VoiceHelpLine.Tip)
         return if (builtin == null) out else withBuiltin(out, builtin, valueExample)
+    }
+
+    /**
+     * The room line: switching the lights of the first of [rooms] on, and everything in the next one (or the same) off.
+     * The patterns are those of the built-in commands. Null without a room, or in a language without room patterns.
+     */
+    fun roomLine(rooms: List<String>, lightPatterns: String, allPatterns: String, onPatterns: String, offPatterns: String): VoiceHelpLine.Rooms? {
+        val names = rooms.map { TriggerDisplayText.of(it) }.filter { it.isNotBlank() }
+        val first = names.firstOrNull() ?: return null
+        val lights = VoiceTemplates.roomPhrase(lightPatterns, first) ?: return null
+        val all = VoiceTemplates.roomPhrase(allPatterns, names.getOrElse(1) { first }) ?: return null
+        val on = VoiceTemplates.examples(onPatterns, offPatterns, lights)?.first ?: return null
+        val off = VoiceTemplates.examples(onPatterns, offPatterns, all)?.second ?: return null
+        return VoiceHelpLine.Rooms(on, off)
     }
 
     private fun withBuiltin(out: MutableList<VoiceHelpLine>, builtin: Pair<String, String>, valueExample: String?): List<VoiceHelpLine> {

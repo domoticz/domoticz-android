@@ -32,7 +32,11 @@ object SpeechSaved {
                 put("sname", state.serverName ?: JSONObject.NULL)
                 val arr = JSONArray()
                 for (c in state.choices.take(MAX_CHOICES))
-                    arr.put(JSONObject().put("k", c.key.kind.name).put("i", c.key.idx).put("n", c.name.take(MAX_NAME)))
+                    arr.put(
+                        JSONObject().put("k", c.key.kind.name).put("i", c.key.idx).put("n", c.name.take(MAX_NAME)).apply {
+                            c.scope?.let { put("scope", it.name).put("count", c.count).put("skipped", c.skipped) }
+                        }
+                    )
                 put("choices", arr)
                 state.value?.let { put("val", plain(it.number)).put("unit", it.unit.name) }
             }
@@ -80,7 +84,13 @@ object SpeechSaved {
         val choices = ArrayList<VoiceChoice>()
         for (n in 0 until minOf(arr.length(), MAX_CHOICES)) {
             val c = arr.getJSONObject(n)
-            choices.add(VoiceChoice(VoiceKey(enumOf<VoiceTargetKind>(c.getString("k")), c.getInt("i")), c.getString("n").take(MAX_NAME)))
+            val kind = enumOf<VoiceTargetKind>(c.getString("k"))
+            val scope = if (kind != VoiceTargetKind.ROOM) null
+            // a room without its scope could be switched wider than it was offered: dropped
+            else enumValues<VoiceRoomScope>().firstOrNull { it.name == c.optString("scope") } ?: continue
+            choices.add(
+                VoiceChoice(VoiceKey(kind, c.getInt("i")), c.getString("n").take(MAX_NAME), scope, c.optInt("count"), c.optInt("skipped"))
+            )
         }
         if (choices.isEmpty()) return SpeechUiState.Idle
         val intent = enumOf<VoiceIntent>(o.getString("intent"))

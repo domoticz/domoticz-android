@@ -25,6 +25,11 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerServer
+import nl.hnogames.domoticz.triggers.run.RunListener
+import nl.hnogames.domoticz.triggers.run.RunReport
+import nl.hnogames.domoticz.triggers.run.MemberReport
+import nl.hnogames.domoticz.triggers.run.MemberResult
+import nl.hnogames.domoticz.triggers.run.SequentialRunner
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
@@ -32,6 +37,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
 import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.ui.device.DeviceCategory
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.triggers.TriggerAccess
@@ -91,6 +97,9 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     /** The routine message that was read out, so a rotation does not say it again. */
     var spoken: String? = null
 
+    /** The room run in progress. */
+    private var roomRun: SequentialRunner<VoiceStep>? = null
+
     fun consumeSent() {
         _sent.value = false
     }
@@ -146,7 +155,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     /** Starts listening, unless a command is being sent or listening is on already. */
     fun start() {
         val s = current
-        if (s is SpeechUiState.Sending || s is SpeechUiState.UndoSending || s is SpeechUiState.Listening || s is SpeechUiState.Processing) return
+        if (s.busy || s is SpeechUiState.Listening || s is SpeechUiState.Processing) return
         bump()
         languageDropped = false
         if (!captureMode && SharedPrefUtil(app).isSpeechTemplatesEnabled) VoiceCatalogLoader.prefetch(app)
@@ -224,7 +233,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** Runs a command chosen by hand: the chips. */
     fun run(info: SpeechInfo, action: SpeechAction = SpeechAction.TOGGLE) {
-        if (current is SpeechUiState.Sending || current is SpeechUiState.UndoSending) return
+        if (current.busy) return
         bump()
         destroy()
         _level.value = 0f
@@ -249,8 +258,92 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         destroy()
         _level.value = 0f
         _partial.value = ""
+        spoken = null
+        val scope = choice.scope
+        if (scope != null) {
+            chooseRoom(asking, choice, scope, action == VoiceAction.On)
+            return
+        }
         post(SpeechEvent.Run(choice.name, if (action == VoiceAction.Off) SpeechAction.OFF else SpeechAction.ON, value?.display()))
         sendTemplate(VoiceStep(choice.key, choice.name, action), asking.serverId, asking.serverName)
+    }
+
+    /**
+     * A chosen room is planned again from the catalog as it is now (also after a killed process), and only switched when
+     * it still is that room of that server. A second tap starts the wait again, so it cannot send twice.
+     */
+    private fun chooseRoom(asking: SpeechUiState.Asking, choice: VoiceChoice, scope: VoiceRoomScope, on: Boolean) {
+        val g = gen
+        val locale = UsefulBits.getDisplayLocale(app)
+        pendingWait = VoiceCatalogLoader.get(app) { catalog ->
+            if (g != gen || cleared || current !is SpeechUiState.Asking) return@get
+            val room = catalog?.takeIf { it.serverId == asking.serverId }?.rooms?.firstOrNull {
+                it.idx == choice.key.idx && VoiceText.fold(it.name, locale) == VoiceText.fold(choice.name, locale)
+            }
+            val plan = if (catalog != null && room != null) VoiceRooms.plan(catalog, room, scope, on) else null
+            post(SpeechEvent.RoomChosen(choice.name, plan, on))
+            if (plan is VoiceRoomPlan.Ready && current is SpeechUiState.SendingMany) startRoom(plan, asking.serverId, asking.serverName)
+        }
+    }
+
+    /**
+     * Switches the members one after another on the server of the catalog, whatever server is active by then. The run
+     * belongs to this model, so it goes on over a rotation; it is not stored, so a killed process never sends again.
+     */
+    private fun startRoom(plan: VoiceRoomPlan.Ready, serverId: String?, serverName: String?) {
+        spoken = null
+        val locale = UsefulBits.getDisplayLocale(app)
+        var changed = false
+        val runner = SequentialRunner<VoiceStep>(
+            plan.steps,
+            SystemClock::elapsedRealtime,
+            { delay, task ->
+                val timer = Runnable(task)
+                VoiceWork.main.postDelayed(timer, delay)
+                val cancel = { VoiceWork.main.removeCallbacks(timer) }
+                cancel
+            },
+            { step, timeoutMs, callback ->
+                var decision: VoiceSendDecision? = null
+                var alreadySo = false
+                var found = true
+                TriggerExecutor.runPlanned(
+                    app, TriggerKind.SPEECH, TriggerEvent.FIRE, VoiceSend.target(step.key, serverId, serverName), timeoutMs,
+                    { device ->
+                        val model = mapper.fromDevice(device)
+                        alreadySo = device.statusBoolean == (step.action == VoiceAction.On)
+                        VoiceRooms.decideMember(
+                            device, step, plan.room.idx, plan.scope, VoiceDeviceFacts.of(model),
+                            model.category == DeviceCategory.LIGHT, locale,
+                        ).also { decision = it }.let(VoiceSend::stepOf)
+                    },
+                    onNoDevice = { found = false },
+                ) { outcome, _ ->
+                    if (decision === VoiceSendDecision.Changed || !found) changed = true
+                    callback(VoiceRoomRun.memberResult(outcome, decision, alreadySo, found))
+                }
+            },
+            VoiceRoomRun.LIMITS,
+        )
+        roomRun = runner
+        runner.start(object : RunListener<VoiceStep> {
+            override fun onProgress(report: MemberReport<VoiceStep>, done: Int, total: Int) = post(SpeechEvent.RoomProgress(done))
+
+            override fun onFinished(report: RunReport<VoiceStep>) {
+                roomRun = null
+                val result = VoiceRoomRun.result(report, plan.skipped)
+                if (changed) VoiceCatalogLoader.invalidate()
+                post(SpeechEvent.RoomDone(result))
+                if (result.mayHaveChanged) _sent.value = true
+            }
+        })
+    }
+
+    /** The device being switched is finished, no other one is started. */
+    fun stopRoom() {
+        val runner = roomRun ?: return
+        runner.stop()
+        post(SpeechEvent.RoomStop)
     }
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
@@ -450,6 +543,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 ctx.getString(R.string.speech_num_minus),
             ),
             VoiceTemplates.units(ctx.getString(R.string.speech_tpl_unit_percent), ctx.getString(R.string.speech_tpl_unit_degrees)),
+            ctx.getString(R.string.speech_tpl_room_lights), ctx.getString(R.string.speech_tpl_room_all),
         )
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared) return@get
@@ -463,9 +557,17 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 } catch (e: Exception) {
                     VoicePlan.None(match.heard)
                 }
+                val roomPlans = (plan as? VoicePlan.Ask)?.let { ask ->
+                    ask.rooms.map { VoiceRooms.plan(catalog, it.room, it.scope, ask.intent == VoiceIntent.ON) }
+                }.orEmpty()
                 VoiceWork.main.post {
                     if (g != gen || cleared) return@post
-                    post(SpeechEvent.Template(plan, match, catalog.serverId, catalog.serverName))
+                    post(SpeechEvent.Template(plan, match, catalog.serverId, catalog.serverName, roomPlans))
+                    val room = (plan as? VoicePlan.Room)?.result as? VoiceRoomPlan.Ready
+                    if (room != null && current is SpeechUiState.SendingMany) {
+                        spoken = null
+                        startRoom(room, catalog.serverId, catalog.serverName)
+                    }
                     (current as? SpeechUiState.Sending)?.let {
                         val step = (plan as? VoicePlan.Run)?.steps?.firstOrNull() ?: return@post
                         sendTemplate(step, catalog.serverId, catalog.serverName)
@@ -527,6 +629,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         pendingUndo = null
         pendingWait?.cancel()
         pendingWait = null
+        roomRun?.let {
+            it.stop()
+            it.detach()
+        }
         destroy()
     }
 

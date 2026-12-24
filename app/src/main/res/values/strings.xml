@@ -1401,7 +1401,7 @@
     <string name="trigger_add_voice_type_hint">Phrase to say</string>
     <string name="trigger_add_voice_error_long">A phrase is at most %1$d characters. Shorten it.</string>
     <string name="speech_tpl_row">Built-in commands</string>
-    <string name="speech_tpl_row_summary">Say “turn on”, “turn off” or “set to” a value with a device name, without a saved phrase</string>
+    <string name="speech_tpl_row_summary">Say “turn on”, “turn off” or “set to” a value with a device name, or switch a room, without a saved phrase</string>
     <string name="trigger_voice_help_row">What you can say</string>
     <string name="trigger_voice_help_title">What you can say</string>
     <string name="trigger_voice_help_empty">No voice command is turned on yet. Add a voice trigger with a device or for a routine, then say its phrase to the microphone button.</string>
@@ -1412,6 +1412,7 @@
     <string name="trigger_voice_help_tip">The name of a command works as a phrase too.</string>
     <string name="speech_tpl_name">name</string>
     <string name="trigger_voice_help_builtin">Without a saved phrase, say “%1$s” or “%2$s” with the name of a device, group or scene.</string>
+    <string name="trigger_voice_help_rooms">For a room, say for example “%1$s” or “%2$s”. Everything in a room is asked before it is switched.</string>
     <string name="trigger_voice_help_safety">Locks, security panels and protected devices are never operated by voice.</string>
     <string name="trigger_add_voice_name_taken">Another voice trigger already uses this as its phrase or name. Choose a different one.</string>
     <string name="device_picker_voice_hint">Locks, security devices and protected devices are not shown: a voice command should not operate them.</string>
@@ -1470,6 +1471,31 @@
     <!-- Translator: the spoken word for a negative number, as in "minus five" (alternatives separated by |) -->
     <string name="speech_num_minus">minus|negative</string>
     <!-- Translator: shown as the value in the example of what to say; the word for a number -->
+    <!-- Room commands. {name} is the room; alternatives are separated by | -->
+    <string name="speech_tpl_room_lights">{name} lights|lights in {name}|all lights in {name}|all {name} lights</string>
+    <!-- As above, for everything in the room that can be switched -->
+    <string name="speech_tpl_room_all">everything in {name}</string>
+    <string name="speech_room_chip_lights">Lights in %1$s</string>
+    <string name="speech_room_chip_all">Everything in %1$s</string>
+    <string name="speech_room_chip_count">%1$s: %2$d</string>
+    <string name="speech_room_chip_skipped">%1$s, %2$d protected skipped</string>
+    <string name="speech_room_sending_lights">Switching the lights in %1$s</string>
+    <string name="speech_room_sending_all">Switching everything in %1$s</string>
+    <string name="speech_room_progress">%1$d of %2$d</string>
+    <string name="speech_room_stop">Stop</string>
+    <string name="speech_room_done">Room switched</string>
+    <string name="speech_room_partly">Not everything was switched</string>
+    <string name="speech_room_stopped">Stopped</string>
+    <string name="speech_room_switched">Switched: %1$d</string>
+    <string name="speech_room_already">Already that way: %1$d</string>
+    <string name="speech_room_skipped">Skipped: %1$d</string>
+    <string name="speech_room_failed">Failed or no answer: %1$d (%2$s)</string>
+    <string name="speech_room_not_sent">Not sent: %1$d</string>
+    <string name="speech_room_empty">There is nothing in %1$s to switch</string>
+    <string name="speech_room_no_lights">There are no lights in %1$s</string>
+    <string name="speech_room_too_many">%1$s has %2$d devices to switch, the limit is %3$d</string>
+    <string name="speech_room_no_value">A room is only switched: say “on” or “off” for %1$s</string>
+    <string name="speech_room_unchecked">%1$s could not be checked. Say it again</string>
     <string name="speech_tpl_value">value</string>
     <string name="speech_value_level_range">Say a level from 0 to 100 percent</string>
     <!-- Translator: a level is whole percentages only, like 40 and not 40.5 -->

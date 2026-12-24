@@ -23,6 +23,7 @@ object VoiceTemplates {
     fun grammar(
         onPatterns: String, offPatterns: String, levelPatterns: String, setPatterns: String, fillers: String,
         onWord: String, offWord: String, locale: Locale, words: VoiceNumberWords, units: VoiceUnits,
+        roomLightPatterns: String = "", roomAllPatterns: String = "",
     ): VoiceGrammar =
         VoiceGrammar(
             mapOf(
@@ -30,6 +31,8 @@ object VoiceTemplates {
                 VoiceIntent.LEVEL to valuePatterns(levelPatterns), VoiceIntent.SET to valuePatterns(setPatterns),
             ),
             split(fillers).toSet(), onWord, offWord, locale, words, units,
+            mapOf(VoiceRoomScope.LIGHTS to patterns(roomLightPatterns), VoiceRoomScope.ALL to patterns(roomAllPatterns))
+                .filterValues { it.isNotEmpty() },
         )
 
     /** The number words of a language from its strings ([ones] 20 words, [tens] 8 words, the rest alternatives), all separated by `|`. */
@@ -44,6 +47,10 @@ object VoiceTemplates {
     @JvmStatic
     fun valueExample(setPatterns: String, placeholder: String, value: String): String? =
         valuePatterns(setPatterns).firstOrNull()?.replace(NAME, placeholder)?.replace(VALUE, value)
+
+    /** The first room pattern with [room] for the name; null when the language has none. */
+    @JvmStatic
+    fun roomPhrase(patterns: String, room: String): String? = patterns(patterns).firstOrNull()?.replace(NAME, room)
 
     /** The first ON and the first OFF pattern with [placeholder] in place of `{name}`; null when either has none. */
     @JvmStatic
