@@ -1,0 +1,68 @@
+package nl.hnogames.domoticz.speech
+
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.triggers.routine.ActionStatus
+import nl.hnogames.domoticz.triggers.routine.RoutineExecution
+import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
+import nl.hnogames.domoticz.triggers.routine.RunDirection
+import nl.hnogames.domoticz.triggers.routine.RunState
+
+/** Whether the sheet still waits, and how it marks what it shows. */
+enum class RoutineTone { BUSY, DONE, PROBLEM }
+
+/** What the sheet says about a routine that a saved phrase asked for. Pure; the texts take the routine's name. */
+object RoutineVoice {
+    /** How long the sheet waits for the outcome. */
+    const val WAIT_MS = 10_000L
+    const val POLL_MS = 500L
+
+    enum class Status(val text: Int, val tone: RoutineTone) {
+        STARTED(R.string.speech_routine_started, RoutineTone.BUSY),
+        REPEATED(R.string.speech_routine_repeat, RoutineTone.PROBLEM),
+        BUSY(R.string.speech_routine_busy, RoutineTone.PROBLEM),
+        OFF(R.string.speech_routine_off, RoutineTone.PROBLEM),
+        HELD(R.string.speech_routine_held, RoutineTone.PROBLEM),
+        UNKNOWN(R.string.speech_routine_unknown, RoutineTone.PROBLEM),
+        DONE(R.string.speech_routine_done, RoutineTone.DONE),
+        NOT_MATCHED(R.string.speech_routine_not_met, RoutineTone.PROBLEM),
+        UNREADABLE(R.string.speech_routine_unreadable, RoutineTone.PROBLEM),
+        FAILED(R.string.speech_routine_failed, RoutineTone.PROBLEM),
+        INTERRUPTED(R.string.speech_routine_interrupted, RoutineTone.PROBLEM),
+        STILL_RUNNING(R.string.speech_routine_running, RoutineTone.DONE),
+        NO_RESULT(R.string.speech_routine_waiting, RoutineTone.PROBLEM),
+    }
+
+    /** What an event at [time] meets, read before its run can have begun: the same rules drop it there. */
+    fun atStart(time: Long, accepted: Pair<RunDirection, Long>?, last: RoutineRunRecord?): Status = when {
+        accepted != null && accepted.first == RunDirection.SCAN &&
+            time - accepted.second in 0 until RoutineExecution.SCAN_DEBOUNCE_MS -> Status.REPEATED
+        // a run of the same direction keeps its place, so this event is not queued behind it
+        last != null && last.state == RunState.RUNNING && time - last.eventTime in 0 until RoutineExecution.MAX_AGE_MS -> Status.BUSY
+        else -> Status.STARTED
+    }
+
+    /** The outcome of the event at [time]; null while it is not known. */
+    fun result(time: Long, record: RoutineRunRecord?): Status? {
+        if (record == null || record.eventTime < time) return null
+        return when (record.state) {
+            RunState.RUNNING -> null
+            RunState.DONE ->
+                if (record.actions.all { it.status == ActionStatus.SENT || it.status == ActionStatus.ALREADY }) Status.DONE
+                else Status.FAILED
+            RunState.CHECKS_NOT_MATCHED -> Status.NOT_MATCHED
+            RunState.CHECKS_UNREADABLE -> Status.UNREADABLE
+            RunState.INTERRUPTED -> Status.INTERRUPTED
+        }
+    }
+
+    /** What is said when the wait is over without an outcome. */
+    fun late(time: Long, record: RoutineRunRecord?): Status =
+        if (record != null && record.eventTime >= time && record.state == RunState.RUNNING) Status.STILL_RUNNING
+        else Status.NO_RESULT
+
+    fun tone(statuses: Collection<Status>): RoutineTone = when {
+        RoutineTone.BUSY in statuses.map { it.tone } -> RoutineTone.BUSY
+        statuses.all { it.tone == RoutineTone.DONE } -> RoutineTone.DONE
+        else -> RoutineTone.PROBLEM
+    }
+}

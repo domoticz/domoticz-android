@@ -1,0 +1,50 @@
+package nl.hnogames.domoticz.speech
+
+import nl.hnogames.domoticz.speech.RoutineVoice.Status
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.routine.ActionRecord
+import nl.hnogames.domoticz.triggers.routine.ActionStatus
+import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
+import nl.hnogames.domoticz.triggers.routine.RunDirection
+import nl.hnogames.domoticz.triggers.routine.RunState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class RoutineVoiceTest {
+    private fun record(state: RunState, time: Long = 100_000L, vararg actions: ActionStatus) =
+        RoutineRunRecord("w", time, TriggerEvent.FIRE, state, actions.map { ActionRecord(it) })
+
+    @Test fun anEventThatTheRunWillDropIsSaidAtOnce() {
+        assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, null, null))
+        assertEquals(Status.REPEATED, RoutineVoice.atStart(100_000L, RunDirection.SCAN to 98_000L, null))
+        assertEquals(Status.STARTED, RoutineVoice.atStart(100_000L, RunDirection.SCAN to 97_000L, null))
+        assertEquals(Status.BUSY, RoutineVoice.atStart(100_000L, null, record(RunState.RUNNING, 90_000L)))
+        // a run that died long ago does not hold the next event
+        assertEquals(Status.STARTED, RoutineVoice.atStart(1_000_000L, null, record(RunState.RUNNING, 90_000L)))
+    }
+
+    @Test fun onlyAFinishedRunOfThisEventIsAnOutcome() {
+        assertNull(RoutineVoice.result(100_000L, null))
+        assertNull(RoutineVoice.result(100_000L, record(RunState.DONE, 99_999L)))
+        assertNull(RoutineVoice.result(100_000L, record(RunState.RUNNING)))
+        assertEquals(Status.DONE, RoutineVoice.result(100_000L, record(RunState.DONE, 100_000L, ActionStatus.SENT, ActionStatus.ALREADY)))
+        for (bad in listOf(ActionStatus.REFUSED, ActionStatus.NO_ANSWER, ActionStatus.SERVER_MISSING, ActionStatus.NOT_STARTED))
+            assertEquals(Status.FAILED, RoutineVoice.result(100_000L, record(RunState.DONE, 100_000L, ActionStatus.SENT, bad)))
+        assertEquals(Status.NOT_MATCHED, RoutineVoice.result(100_000L, record(RunState.CHECKS_NOT_MATCHED)))
+        assertEquals(Status.UNREADABLE, RoutineVoice.result(100_000L, record(RunState.CHECKS_UNREADABLE)))
+        assertEquals(Status.INTERRUPTED, RoutineVoice.result(100_000L, record(RunState.INTERRUPTED)))
+    }
+
+    @Test fun aLateRunIsNeverCalledDone() {
+        assertEquals(Status.STILL_RUNNING, RoutineVoice.late(100_000L, record(RunState.RUNNING)))
+        assertEquals(Status.NO_RESULT, RoutineVoice.late(100_000L, record(RunState.DONE, 1L)))
+        assertEquals(Status.NO_RESULT, RoutineVoice.late(100_000L, null))
+    }
+
+    @Test fun theMarkOfSeveralRoutines() {
+        assertEquals(RoutineTone.BUSY, RoutineVoice.tone(listOf(Status.DONE, Status.STARTED)))
+        assertEquals(RoutineTone.DONE, RoutineVoice.tone(listOf(Status.DONE, Status.STILL_RUNNING)))
+        assertEquals(RoutineTone.PROBLEM, RoutineVoice.tone(listOf(Status.DONE, Status.FAILED)))
+    }
+}

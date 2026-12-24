@@ -284,8 +284,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val container = view.findViewById<LinearLayout>(R.id.source_tiles)
         container.removeAllViews()
         val density = resources.displayMetrics.density
-        // voice phrases cannot start a routine
-        for (tile in TriggerAddQr.tiles().filterNot { model.state.forRoutine && it.kind == TriggerKind.SPEECH }) {
+        for (tile in TriggerAddQr.tiles()) {
             val name = TriggerTexts.kindName(ctx, tile.kind)
             val card = MaterialCardView(ctx).apply {
                 setCardBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondaryContainer))

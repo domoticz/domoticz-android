@@ -49,7 +49,7 @@ class RoutineConversionTest {
 
     private fun refused(reason: RoutineConversion.Refusal) = RoutineConversion.Result.Refused(reason)
 
-    private val kinds = TriggerKind.values().filter { it != TriggerKind.SPEECH }
+    private val kinds = TriggerKind.values().toList()
 
     @Test fun convertedRoutine_sendsWhatTheTriggerSends_forEveryKindAndEvent() {
         val levels = "Off|Low|High"
@@ -145,7 +145,7 @@ class RoutineConversionTest {
             RoutineConversion.precheck(TriggerKind.NFC, row(), 1, ClaimState.FREE, 1, listUnreadable = true),
         )
         assertNull(check(row = row(state = TriggerServerState.UnscopedFollowsActive)))
-        assertEquals(RoutineConversion.Refusal.SPEECH, check(TriggerKind.SPEECH))
+        assertNull(check(TriggerKind.SPEECH))
         assertEquals(RoutineConversion.Refusal.USED, check(claim = ClaimState.CLAIMED))
         assertEquals(RoutineConversion.Refusal.UNKNOWN_CLAIM, check(claim = ClaimState.UNKNOWN))
         assertEquals(RoutineConversion.Refusal.NO_ID, check(row = row(draft().copy(runId = null))))

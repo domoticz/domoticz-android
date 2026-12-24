@@ -22,7 +22,6 @@ object RoutineConversion {
     enum class Refusal {
         /** The stored routines cannot be read; the repair banner of the hub comes first. */
         LIST_UNREADABLE,
-        SPEECH,
         NO_DEVICE,
         NO_ID,
         PASSWORD,
@@ -67,7 +66,6 @@ object RoutineConversion {
         val d = row.draft
         return when {
             listUnreadable -> Refusal.LIST_UNREADABLE
-            kind == TriggerKind.SPEECH -> Refusal.SPEECH
             claim == ClaimState.CLAIMED -> Refusal.USED
             claim == ClaimState.UNKNOWN -> Refusal.UNKNOWN_CLAIM
             d.runId.isNullOrEmpty() -> Refusal.NO_ID

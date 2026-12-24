@@ -321,7 +321,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         val events = RoutineConversion.events(row.kind)
         ChoiceDialogFragment.show(
             childFragmentManager, "$CHOOSE_EVENTS|$key", getString(R.string.routine_events),
-            events.map { RoutineEditorStrings.event(requireContext(), it) },
+            events.map { RoutineEditorStrings.event(requireContext(), row.kind, it) },
             events.indices.filter { i -> row.events.any { it.event == events[i] } }.toIntArray(), true, 1,
         )
     }
@@ -523,7 +523,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             }
             EditorRow(
                 s.key, RoutineTexts.claim(c, s.kind, name),
-                s.events.joinToString(", ") { RoutineEditorStrings.event(c, it) },
+                s.events.joinToString(", ") { RoutineEditorStrings.event(c, s.kind, it) },
                 note = listOfNotNull(note.takeUnless { s.blocked }, off).joinToString("\n").ifEmpty { null },
                 error = listOfNotNull(note.takeIf { s.blocked }, issues(s.issues)).joinToString("\n").ifEmpty { null },
                 menu = menu,

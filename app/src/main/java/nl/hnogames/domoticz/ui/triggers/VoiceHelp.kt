@@ -8,6 +8,12 @@ sealed class VoiceHelpLine {
     /** A phrase to say and the device it acts on ([device] null: no name, the sheet shows [deviceIdx]). Both are made safe to show. */
     data class Phrase(val phrase: String, val device: String?, val deviceIdx: Int) : VoiceHelpLine()
 
+    /** A phrase that routines took over: saying it does what [used] tells, not what the trigger did. */
+    data class Claimed(val phrase: String, val used: UsedBy) : VoiceHelpLine()
+
+    /** What holds for the [Claimed] phrases. */
+    object RoutineNote : VoiceHelpLine()
+
     /** [count] more phrases than are listed. */
     data class More(val count: Int) : VoiceHelpLine()
 
@@ -46,6 +52,7 @@ object VoiceHelp {
         max: Int = MAX_PHRASES,
         builtin: Pair<String, String>? = null,
         valueExample: String? = null,
+        usedBy: (TriggerRow) -> UsedBy? = { null },
     ): List<VoiceHelpLine> {
         val enabled = rows.filter { it.draft.enabled }
         val out = ArrayList<VoiceHelpLine>()
@@ -56,8 +63,13 @@ object VoiceHelp {
         for (row in enabled.take(max.coerceAtLeast(1))) {
             val d = row.draft
             val phrase = TriggerDisplayText.of(d.key.id).ifBlank { TriggerDisplayText.of(d.name) }
-            out.add(VoiceHelpLine.Phrase(phrase, TriggerDisplayText.of(d.deviceName).takeIf { it.isNotBlank() }, d.deviceIdx))
+            val used = usedBy(row)
+            out.add(
+                if (used != null) VoiceHelpLine.Claimed(phrase, used)
+                else VoiceHelpLine.Phrase(phrase, TriggerDisplayText.of(d.deviceName).takeIf { it.isNotBlank() }, d.deviceIdx)
+            )
         }
+        if (out.any { it is VoiceHelpLine.Claimed }) out.add(VoiceHelpLine.RoutineNote)
         if (enabled.size > max.coerceAtLeast(1)) out.add(VoiceHelpLine.More(enabled.size - max.coerceAtLeast(1)))
         val on = TriggerDisplayText.of(normalize(onWord))
         val off = TriggerDisplayText.of(normalize(offWord))

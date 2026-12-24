@@ -13,6 +13,7 @@ import com.google.android.material.color.MaterialColors
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.speech.VoiceTemplates
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -54,13 +55,24 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                 "\u2039" + localized.getString(R.string.speech_tpl_value) + "\u203A",
             )
         else null
-        for (line in VoiceHelp.lines(rows, on, off, matcher::normalize, builtin = builtin, valueExample = valueExample)) {
+        val store = RoutineStore.of(ctx)
+        val input = RoutineHubInput(store.list(), store::isClaimed, { null }, { false })
+        for (line in VoiceHelp.lines(
+            rows, on, off, matcher::normalize, builtin = builtin, valueExample = valueExample,
+            usedBy = { RoutineHubSection.usedBy(input, TriggerKind.SPEECH, it.draft.runId) },
+        )) {
             val tv = LayoutInflater.from(ctx).inflate(R.layout.item_voice_help_line, box, false) as TextView
             when (line) {
                 VoiceHelpLine.Empty -> tv.setText(R.string.trigger_voice_help_empty)
                 is VoiceHelpLine.Phrase -> {
                     val device = line.device ?: getString(R.string.trigger_device_unnamed, line.deviceIdx)
                     tv.text = getString(R.string.trigger_voice_help_phrase, line.phrase, device)
+                }
+                is VoiceHelpLine.Claimed ->
+                    tv.text = getString(R.string.trigger_voice_help_phrase, line.phrase, RoutineTexts.usedBy(ctx, line.used))
+                VoiceHelpLine.RoutineNote -> {
+                    tv.setText(R.string.trigger_voice_help_routine)
+                    tv.setTextColor(subtle)
                 }
                 is VoiceHelpLine.More -> {
                     tv.text = getString(R.string.trigger_voice_help_more, line.count)

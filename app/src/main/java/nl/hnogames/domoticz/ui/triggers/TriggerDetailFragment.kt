@@ -127,7 +127,7 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
         // the test runs the trigger's own action, without the checks of a routine that holds it
         view.findViewById<View>(R.id.detail_test).visibility = if (usedBy == null) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.detail_make_routine).visibility =
-            if (usedBy == null && kind != TriggerKind.SPEECH) View.VISIBLE else View.GONE
+            if (usedBy == null) View.VISIBLE else View.GONE
     }
 
     private fun usedBy(d: TriggerDraft): UsedBy? {

@@ -109,6 +109,15 @@ class RoutineExecutionTest {
     }
 
     @Test
+    fun theRunNotesWhichChecksStoppedIt() {
+        add { it.copy(checks = listOf(window, RoutineCheck.TimeWindow(100, 200))) }
+        run()
+        assertEquals(RunState.CHECKS_NOT_MATCHED, log.last("r1")?.state)
+        assertEquals(listOf(1), log.last("r1")?.blocked)
+        assertEquals(listOf(1), RoutineRunLog(store).last("r1")?.blocked)
+    }
+
+    @Test
     fun aTest_stopsWhenACheckBlocks_alsoBetweenActions() {
         add(action(5), action(6)) { it.copy(checks = listOf(window)) }
         answer = { time += 30_000L; ActionAnswer(TriggerOutcome.SENT) }

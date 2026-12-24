@@ -299,7 +299,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val row = card.row
         // the test runs the trigger's own action, without the checks of a routine that holds it
         popup.menu.findItem(R.id.action_test).isVisible = row.canEnable && card.usedBy == null
-        popup.menu.findItem(R.id.action_make_routine).isVisible = card.usedBy == null && card.kind != TriggerKind.SPEECH
+        popup.menu.findItem(R.id.action_make_routine).isVisible = card.usedBy == null
         popup.menu.findItem(R.id.action_change_device).isVisible = !row.serverMissing
         popup.menu.findItem(R.id.action_remove_device).isVisible = row.draft.hasDevice
         popup.menu.findItem(R.id.action_move_server).isVisible = row.serverMissing

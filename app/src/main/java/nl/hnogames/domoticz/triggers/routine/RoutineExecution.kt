@@ -152,13 +152,15 @@ class RoutineExecution(
     private fun judge(routine: Routine, request: RunRequest): Routine? {
         val result = evaluate(routine, request.eventTime)
         if (result == null || result.tellUnreadable) {
-            log.record(request.routineId, record(request, RunState.CHECKS_UNREADABLE))
             val unread = result?.blocks.orEmpty().filter { it.reason.unreadable }
+            log.record(request.routineId, record(request, RunState.CHECKS_UNREADABLE).copy(blocked = unread.map { it.index }))
             notify(RoutineNotice.ChecksUnreadable(routine, unread.map { it.check }))
             return null
         }
         if (!result.passed) {
-            log.record(request.routineId, record(request, RunState.CHECKS_NOT_MATCHED))
+            log.record(
+                request.routineId, record(request, RunState.CHECKS_NOT_MATCHED).copy(blocked = result.blocks.map { it.index }),
+            )
             return skip("checks do not match")
         }
         return routine

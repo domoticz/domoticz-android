@@ -31,13 +31,13 @@ object RoutineTexts {
     fun whenLine(c: Context, t: RoutineTriggerLine): String {
         val kind = TriggerTexts.kindName(c, t.kind)
         val name = t.name?.let { TriggerKindUi.shownName(t.kind, it).ifBlank { kind } } ?: c.getString(R.string.routine_trigger_missing)
-        val events = t.events.joinToString(", ") { event(c, it) }
+        val events = t.events.joinToString(", ") { event(c, t.kind, it) }
         return c.getString(R.string.routine_when_line, kind, name, events)
     }
 
-    private fun event(c: Context, e: TriggerEvent) = c.getString(
+    private fun event(c: Context, kind: TriggerKind, e: TriggerEvent) = c.getString(
         when (e) {
-            TriggerEvent.FIRE -> R.string.routine_event_fire
+            TriggerEvent.FIRE -> if (kind == TriggerKind.SPEECH) R.string.routine_event_said else R.string.routine_event_fire
             TriggerEvent.ENTER -> R.string.routine_event_enter
             TriggerEvent.EXIT -> R.string.routine_event_exit
             TriggerEvent.CONNECT -> R.string.routine_event_connect
@@ -101,7 +101,6 @@ object RoutineTexts {
     fun refusal(c: Context, r: RoutineConversion.Refusal): String = c.getString(
         when (r) {
             RoutineConversion.Refusal.LIST_UNREADABLE -> R.string.routine_no_list
-            RoutineConversion.Refusal.SPEECH -> R.string.routine_no_speech
             RoutineConversion.Refusal.NO_DEVICE -> R.string.routine_no_device
             RoutineConversion.Refusal.NO_ID, RoutineConversion.Refusal.CHANGED -> R.string.routine_no_changed
             RoutineConversion.Refusal.PASSWORD -> R.string.routine_no_password

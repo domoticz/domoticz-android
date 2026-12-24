@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.format.DateFormat
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
@@ -18,7 +19,6 @@ import java.util.Locale
 object RoutineEditorStrings {
     fun source(c: Context, r: RoutineSourceRules.Refusal): String = c.getString(
         when (r) {
-            RoutineSourceRules.Refusal.SPEECH -> R.string.routine_no_speech
             RoutineSourceRules.Refusal.NO_ID -> R.string.routine_source_no_id
             RoutineSourceRules.Refusal.PASSWORD -> R.string.routine_no_password
             RoutineSourceRules.Refusal.LOCK -> R.string.routine_no_lock
@@ -66,9 +66,9 @@ object RoutineEditorStrings {
         RoutineIssue.Problem.REFUSED_TARGET -> c.getString(R.string.routine_refused_other)
     }
 
-    fun event(c: Context, e: TriggerEvent): String = c.getString(
+    fun event(c: Context, kind: TriggerKind, e: TriggerEvent): String = c.getString(
         when (e) {
-            TriggerEvent.FIRE -> R.string.routine_event_fire
+            TriggerEvent.FIRE -> if (kind == TriggerKind.SPEECH) R.string.routine_event_said else R.string.routine_event_fire
             TriggerEvent.ENTER -> R.string.routine_event_enter
             TriggerEvent.EXIT -> R.string.routine_event_exit
             TriggerEvent.CONNECT -> R.string.routine_event_connect

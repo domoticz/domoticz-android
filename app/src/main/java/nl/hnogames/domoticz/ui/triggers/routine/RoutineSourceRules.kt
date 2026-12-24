@@ -12,7 +12,6 @@ import nl.hnogames.domoticzapi.DomoticzValues
 /** Whether a stored trigger can be added to a routine. */
 object RoutineSourceRules {
     enum class Refusal {
-        SPEECH,
         NO_ID,
         PASSWORD,
         LOCK,
@@ -50,7 +49,6 @@ object RoutineSourceRules {
     ): Refusal? {
         if (owned) return null
         return when {
-            kind == TriggerKind.SPEECH -> Refusal.SPEECH
             trigger.runId.isNullOrEmpty() -> Refusal.NO_ID
             claim == ClaimState.CLAIMED -> Refusal.USED
             claim == ClaimState.UNKNOWN -> Refusal.CLAIMS_UNREADABLE

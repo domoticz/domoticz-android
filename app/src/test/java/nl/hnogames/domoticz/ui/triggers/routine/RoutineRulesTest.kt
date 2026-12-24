@@ -30,7 +30,7 @@ class RoutineRulesTest {
     fun sources() {
         val cases = listOf(
             source() to null,
-            source(kind = TriggerKind.SPEECH) to Refusal.SPEECH,
+            source(kind = TriggerKind.SPEECH) to null,
             source(trigger.copy(runId = null)) to Refusal.NO_ID,
             source(trigger.copy(password = "x")) to Refusal.PASSWORD,
             source(same = 2) to Refusal.SHARED,

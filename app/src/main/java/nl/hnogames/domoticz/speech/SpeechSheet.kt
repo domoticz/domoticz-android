@@ -31,6 +31,8 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.utils.SharedPrefUtil
+import nl.hnogames.domoticz.utils.TalkBackUtil
+import java.util.Locale
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 
 /**
@@ -51,6 +53,10 @@ class SpeechSheet : BottomSheetDialogFragment() {
     private val closeAfterSent = Runnable { dismissAllowingStateLoss() }
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
+
+    private var talkBack: TalkBackUtil? = null
+    private var speakerReady = false
+    private var pendingSpeech: String? = null
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState)
@@ -149,6 +155,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         model.state.observe(viewLifecycleOwner) { state ->
             val listening = state is SpeechUiState.Listening || state is SpeechUiState.Processing
+            val routine = state as? SpeechUiState.Routine
             val sending = state is SpeechUiState.Sending || state is SpeechUiState.UndoSending
             val undoOffered = state is SpeechUiState.Sent && state.undoUntil != null
             handler.removeCallbacks(closeAfterSent)
@@ -172,6 +179,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 SpeechUiState.Listening -> getString(R.string.speech_listening)
                 SpeechUiState.Processing -> getString(R.string.speech_processing)
                 is SpeechUiState.Sending -> ""
+                is SpeechUiState.Routine -> state.message
                 is SpeechUiState.Sent -> getString(R.string.speech_sent)
                 is SpeechUiState.UndoSending -> ""
                 is SpeechUiState.Undone -> getString(R.string.speech_undone)
@@ -221,19 +229,19 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 else -> { name = null; action = null; value = null }
             }
             val refused = state is SpeechUiState.Refused || state is SpeechUiState.Rejected
-            resultRow.visibility = if (name != null || refused) View.VISIBLE else View.GONE
+            resultRow.visibility = if (name != null || refused || routine != null) View.VISIBLE else View.GONE
             // a screen reader says the result in one phrase ("Kitchen light set to 40 %")
             resultRow.contentDescription = if (state is SpeechUiState.Sent && name != null && value != null)
                 getString(R.string.speech_value_set_description, name, value) else null
             if (name != null) {
                 resultName.text = name
                 resultAction.text = value ?: action?.let { actionLabel(it) }.orEmpty()
-            } else if (refused) {
-                // the name is the partial line; the row only carries the icon
+            } else if (refused || routine != null) {
+                // the text is in the lines above; the row only carries the icon
                 resultName.text = ""
                 resultAction.text = ""
             }
-            progress.visibility = if (sending) View.VISIBLE else View.GONE
+            progress.visibility = if (sending || routine?.tone == RoutineTone.BUSY) View.VISIBLE else View.GONE
             when (state) {
                 is SpeechUiState.Sent, is SpeechUiState.Undone -> {
                     icon.setImageResource(R.drawable.check_24px)
@@ -255,8 +263,17 @@ class SpeechSheet : BottomSheetDialogFragment() {
                     icon.contentDescription = getString(R.string.speech_result_error_description)
                     icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 }
+                is SpeechUiState.Routine -> if (state.tone == RoutineTone.BUSY) icon.visibility = View.GONE else {
+                    val ok = state.tone == RoutineTone.DONE
+                    icon.setImageResource(if (ok) R.drawable.check_24px else R.drawable.error_outline_24px)
+                    icon.setColorFilter(
+                        MaterialColors.getColor(icon, if (ok) androidx.appcompat.R.attr.colorPrimary else androidx.appcompat.R.attr.colorError)
+                    )
+                    icon.visibility = View.VISIBLE
+                }
                 else -> icon.visibility = View.GONE
             }
+            if (routine != null) speak(routine.message)
             undoWasOffered = undoOffered
             undoButton.visibility = if (undoOffered) View.VISIBLE else View.GONE
             if (undoOffered) undoButton.isEnabled = true
@@ -364,7 +381,32 @@ class SpeechSheet : BottomSheetDialogFragment() {
         super.onDismiss(dialog)
     }
 
+    /** Reads [message] out when the app is set to speak; nothing otherwise. */
+    private fun speak(message: String) {
+        val prefs = SharedPrefUtil(requireContext())
+        if (!prefs.isTalkBackEnabled || model.spoken == message) return
+        model.spoken = message
+        pendingSpeech = message
+        val speaker = talkBack
+        if (speaker != null) {
+            if (speakerReady) speaker.Talk(message)
+            return
+        }
+        val created = TalkBackUtil()
+        talkBack = created
+        val ready = TalkBackUtil.InitListener {
+            speakerReady = true
+            created.Talk(pendingSpeech.orEmpty())
+        }
+        val context = requireContext().applicationContext
+        val language = prefs.displayLanguage
+        if (language.isNullOrEmpty()) created.Init(context, ready) else created.Init(context, Locale(language), ready)
+    }
+
     override fun onDestroyView() {
+        talkBack?.Stop()
+        talkBack = null
+        speakerReady = false
         handler.removeCallbacks(startPulse)
         handler.removeCallbacks(closeAfterSent)
         pulseOff()

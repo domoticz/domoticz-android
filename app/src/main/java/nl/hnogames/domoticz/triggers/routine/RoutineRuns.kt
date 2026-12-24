@@ -43,7 +43,7 @@ object RoutineRuns {
                     TriggerKind.BLUETOOTH -> prefs.isBluetoothEnabled
                     TriggerKind.BEACON -> prefs.isBeaconEnabled
                     TriggerKind.GEOFENCE -> prefs.isGeofenceEnabled
-                    TriggerKind.SPEECH -> false
+                    TriggerKind.SPEECH -> prefs.isSpeechEnabled
                 }
             },
             facts = { routine, needed, done -> readFacts(app, thread, routine, needed, done) },

@@ -1391,7 +1391,7 @@
     <string name="trigger_add_beacon_use">Use this beacon</string>
     <string name="trigger_add_beacon_row_added">%1$s · Already added</string>
     <string name="trigger_add_beacon_name_taken">Another beacon already has this name. Beacon names must be different.</string>
-    <string name="trigger_kind_help_voice">A voice trigger runs when you say its phrase to the microphone button of the app. The phrase or the name of the trigger can be said; each must be different.</string>
+    <string name="trigger_kind_help_voice">A voice trigger runs when you say its phrase to the microphone button of the app. The phrase or the name of the trigger can be said; each must be different. A phrase that is used in a routine starts the routine instead.</string>
     <string name="trigger_empty_voice">Say a phrase to switch a light or start a scene. Add a trigger to begin.</string>
     <string name="trigger_add_voice_title">Choose a phrase</string>
     <string name="trigger_add_voice_text">Say the phrase that should start this trigger, or type it. The name of the trigger can be said too, so it must differ from every other phrase and name.</string>
@@ -1404,10 +1404,11 @@
     <string name="speech_tpl_row_summary">Say “turn on”, “turn off” or “set to” a value with a device name, without a saved phrase</string>
     <string name="trigger_voice_help_row">What you can say</string>
     <string name="trigger_voice_help_title">What you can say</string>
-    <string name="trigger_voice_help_empty">No voice command is turned on yet. Add a voice trigger with a device, then say its phrase to the microphone button.</string>
+    <string name="trigger_voice_help_empty">No voice command is turned on yet. Add a voice trigger with a device or for a routine, then say its phrase to the microphone button.</string>
     <string name="trigger_voice_help_phrase">“%1$s”: %2$s</string>
     <string name="trigger_voice_help_more">+%1$d more</string>
     <string name="trigger_voice_help_grammar">Say “&lt;phrase&gt; %1$s” or “&lt;phrase&gt; %2$s” to switch a device on or off. The bare phrase toggles it.</string>
+    <string name="trigger_voice_help_routine">A phrase of a routine starts the routine; “on” or “off” after it is not passed on.</string>
     <string name="trigger_voice_help_tip">The name of a command works as a phrase too.</string>
     <string name="speech_tpl_name">name</string>
     <string name="trigger_voice_help_builtin">Without a saved phrase, say “%1$s” or “%2$s” with the name of a device, group or scene.</string>
@@ -1484,6 +1485,21 @@
     <string name="speech_undone">Undone</string>
     <string name="speech_undo_failed">Could not undo</string>
     <string name="speech_undo_changed">The device changed since; nothing was undone</string>
+    <string name="routine_event_said">said</string>
+    <string name="speech_routine_started">Routine %1$s started</string>
+    <string name="speech_routine_done">Routine %1$s done</string>
+    <string name="speech_routine_not_met">Routine %1$s did not run. Conditions not met: %2$s</string>
+    <string name="speech_routine_unreadable">Routine %1$s did not run. Could not read: %2$s</string>
+    <string name="speech_routine_not_checked">Routine %1$s did not run: its conditions did not pass</string>
+    <string name="speech_routine_failed">Routine %1$s failed</string>
+    <string name="speech_routine_interrupted">Routine %1$s was interrupted</string>
+    <string name="speech_routine_running">Routine %1$s is still running</string>
+    <string name="speech_routine_waiting">Routine %1$s: no result yet</string>
+    <string name="speech_routine_repeat">Routine %1$s: ignored as a repeat</string>
+    <string name="speech_routine_busy">Routine %1$s is already running and was not started again</string>
+    <string name="speech_routine_off">Routine %1$s is switched off; nothing was run</string>
+    <string name="speech_routine_held">This phrase belongs to a routine; nothing was run</string>
+    <string name="speech_routine_unknown">Could not check whether a routine uses this phrase; nothing was run</string>
     <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->
     <string name="trigger_voice_help_builtin_value">Set a dimmer or thermostat, for example “%1$s”.</string>
     <string name="routine_section">Routines</string>
@@ -1540,7 +1556,6 @@
     <string name="routine_created">Routine created: %1$s</string>
     <string name="routine_not_saved">The change could not be saved.</string>
     <string name="routine_no_list">The stored routines cannot be read. See the message at the top of the triggers screen first.</string>
-    <string name="routine_no_speech">Voice triggers cannot be made into a routine yet.</string>
     <string name="routine_no_device">Choose a device first.</string>
     <string name="routine_no_changed">The trigger or its device changed. Try again.</string>
     <string name="routine_no_password">Not possible: a routine cannot use a device password.</string>

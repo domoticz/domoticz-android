@@ -42,6 +42,9 @@ sealed interface SpeechUiState {
 
     /** Capture mode: a new phrase was recorded; [exists] when a stored command has it already. */
     data class Captured(val text: String, val exists: Boolean) : SpeechUiState
+
+    /** A saved phrase that a routine took over: [message] says what became of the routine. There is no undo. */
+    data class Routine(val message: String, val tone: RoutineTone) : SpeechUiState
     data class Error(val kind: SpeechErrorKind) : SpeechUiState
 
     /** No recognizer on the device. */
@@ -62,6 +65,9 @@ sealed interface SpeechEvent {
     object UndoStart : SpeechEvent
     object UndoExpired : SpeechEvent
     data class SendFailed(val reason: String) : SpeechEvent
+
+    /** The phrase being sent belongs to a routine, or more is known about the one shown. */
+    data class Routine(val message: String, val tone: RoutineTone) : SpeechEvent
     data class Heard(val match: SpeechMatch) : SpeechEvent
     data class RecognizerError(val kind: SpeechErrorKind) : SpeechEvent
 
@@ -91,6 +97,7 @@ object SpeechReducer {
                 SpeechEvent.SendOk -> SpeechUiState.Sent(state.name, state.action, state.value)
                 is SpeechEvent.SendOkUndo -> SpeechUiState.Sent(state.name, state.action, state.value, event.until)
                 is SpeechEvent.SendFailed -> SpeechUiState.Failed(state.name, state.action, event.reason, state.value)
+                is SpeechEvent.Routine -> SpeechUiState.Routine(event.message, event.tone)
                 else -> state
             }
         }
@@ -108,6 +115,8 @@ object SpeechReducer {
             SpeechEvent.NoRecognizer -> SpeechUiState.Unavailable
             SpeechEvent.NoPermission -> SpeechUiState.NoPermission
             SpeechEvent.SendOk, is SpeechEvent.SendOkUndo, is SpeechEvent.SendFailed -> state
+            is SpeechEvent.Routine ->
+                if (state is SpeechUiState.Routine) SpeechUiState.Routine(event.message, event.tone) else state
             SpeechEvent.UndoStart ->
                 if (state is SpeechUiState.Sent && state.undoUntil != null) SpeechUiState.UndoSending(state.name, state.value) else state
             SpeechEvent.UndoExpired ->

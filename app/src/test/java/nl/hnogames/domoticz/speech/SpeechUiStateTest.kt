@@ -44,6 +44,15 @@ class SpeechUiStateTest {
         reduce(SpeechUiState.Idle, SpeechEvent.Heard(SpeechMatch.Matched(lamp, SpeechAction.ON, "lamp on")))
     )
 
+    @Test fun aClaimedPhraseShowsItsRoutineAndOffersNoUndo() {
+        val started = reduce(SpeechUiState.Sending("lamp", SpeechAction.ON), SpeechEvent.Routine("started", RoutineTone.BUSY))
+        assertEquals(SpeechUiState.Routine("started", RoutineTone.BUSY), started)
+        val done = reduce(started, SpeechEvent.Routine("done", RoutineTone.DONE))
+        assertEquals(SpeechUiState.Routine("done", RoutineTone.DONE), done)
+        assertSame(done, reduce(done, SpeechEvent.UndoStart))
+        assertSame(listening, reduce(listening, SpeechEvent.Routine("late", RoutineTone.DONE)))
+    }
+
     @Test fun sendAnswers() {
         val sending = SpeechUiState.Sending("lamp", SpeechAction.TOGGLE)
         assertEquals(SpeechUiState.Sent("lamp", SpeechAction.TOGGLE), reduce(sending, SpeechEvent.SendOk))

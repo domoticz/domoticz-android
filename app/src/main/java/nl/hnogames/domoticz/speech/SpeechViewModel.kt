@@ -25,8 +25,16 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerExecutor
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerServer
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher
+import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineList
+import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
+import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
+import nl.hnogames.domoticz.ui.triggers.RoutineTexts
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetDeadline
@@ -76,6 +84,11 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
 
     /** True from the moment a command was sent until the sheet has taken it with [consumeSent]. */
     val sent: LiveData<Boolean> = _sent
+
+    private var routineToken = 0
+
+    /** The routine message that was read out, so a rotation does not say it again. */
+    var spoken: String? = null
 
     fun consumeSent() {
         _sent.value = false
@@ -240,6 +253,13 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     }
 
     private fun send(info: SpeechInfo, action: SpeechAction) {
+        val time = System.currentTimeMillis()
+        val routines = RoutineDispatcher.dispatch(app, TriggerKind.SPEECH, info.id, TriggerEvent.FIRE, time)
+        // a phrase a routine took over, or may have, never does what it did before
+        if (!routines.ownMayFire) {
+            followRoutines(info.id.orEmpty(), routines.routineIds, routines.unknown, time)
+            return
+        }
         val ctx = localized()
         val texts = SpeechSendTexts(ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.trigger_server_missing))
         var blocked: SceneBlock? = null
@@ -252,6 +272,62 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             post(event)
             if (event == SpeechEvent.SendOk) _sent.value = true
         }
+    }
+
+    /** Says what becomes of the routines the phrase asked for, until they are done or [RoutineVoice.WAIT_MS] passed. */
+    private fun followRoutines(source: String, ids: List<String>, unknown: Boolean, time: Long) {
+        val token = ++routineToken
+        val ctx = localized()
+        val stored = (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()
+            .filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+        if (ids.isEmpty()) {
+            val off = stored.filter { r -> !r.enabled && r.triggers.any { it.kind == TriggerKind.SPEECH && it.source == source } }
+            val message = when {
+                unknown -> ctx.getString(RoutineVoice.Status.UNKNOWN.text)
+                off.isEmpty() -> ctx.getString(RoutineVoice.Status.HELD.text)
+                else -> off.joinToString("\n") { ctx.getString(RoutineVoice.Status.OFF.text, it.name) }
+            }
+            post(SpeechEvent.Routine(message, RoutineTone.PROBLEM))
+            return
+        }
+        val log = RoutineRunLog.of(app)
+        val routines = stored.associateBy { it.id }
+        // the runs are started on this thread, so none of them has begun yet
+        val statuses = ids.associateWith { RoutineVoice.atStart(time, log.accepted(it), log.last(it)) }.toMutableMap()
+        val until = SystemClock.elapsedRealtime() + RoutineVoice.WAIT_MS
+        fun show() {
+            val message = ids.joinToString("\n") { routineText(ctx, routines[it], statuses.getValue(it), log.last(it)) }
+            post(SpeechEvent.Routine(message, RoutineVoice.tone(statuses.values)))
+        }
+
+        val poll = object : Runnable {
+            override fun run() {
+                if (cleared || token != routineToken || current !is SpeechUiState.Routine) return
+                val late = SystemClock.elapsedRealtime() >= until
+                var changed = false
+                for (id in ids) {
+                    if (statuses.getValue(id) != RoutineVoice.Status.STARTED) continue
+                    val record = log.last(id)
+                    val next = RoutineVoice.result(time, record) ?: if (late) RoutineVoice.late(time, record) else continue
+                    statuses[id] = next
+                    changed = true
+                }
+                if (changed) show()
+                if (RoutineVoice.Status.STARTED in statuses.values) VoiceWork.main.postDelayed(this, RoutineVoice.POLL_MS)
+                else if (RoutineVoice.Status.DONE in statuses.values) _sent.value = true
+            }
+        }
+        show()
+        VoiceWork.main.postDelayed(poll, RoutineVoice.POLL_MS)
+    }
+
+    private fun routineText(ctx: Context, routine: Routine?, status: RoutineVoice.Status, record: RoutineRunRecord?): String {
+        val name = routine?.name.orEmpty()
+        if (status != RoutineVoice.Status.NOT_MATCHED && status != RoutineVoice.Status.UNREADABLE)
+            return ctx.getString(status.text, name)
+        val checks = record?.blocked.orEmpty().mapNotNull { routine?.checks?.getOrNull(it) }
+        return if (checks.isEmpty()) ctx.getString(R.string.speech_routine_not_checked, name)
+        else ctx.getString(status.text, name, RoutineTexts.onlyIf(ctx, checks))
     }
 
     /** A command made from a template: the device is fetched, checked against what was heard, and only then sent. */

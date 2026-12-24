@@ -40,6 +40,8 @@ data class RoutineRunRecord(
     val event: TriggerEvent,
     val state: RunState,
     val actions: List<ActionRecord> = emptyList(),
+    /** The places of the checks that stopped the run; for unreadable checks only the unreadable ones. */
+    val blocked: List<Int> = emptyList(),
 )
 
 /** The slice of SharedPreferences the log needs; lets tests run without Android. */
@@ -67,6 +69,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
                     val a = actions.getJSONObject(i)
                     ActionRecord(ActionStatus.valueOf(a.getString("status")), a.optString("reason").ifEmpty { null })
                 },
+                o.optJSONArray("blocked")?.let { b -> (0 until b.length()).map { b.getInt(it) } }.orEmpty(),
             )
         }
     } catch (e: Exception) {
@@ -77,7 +80,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         val actions = JSONArray()
         for (a in run.actions) actions.put(JSONObject().put("status", a.status.name).putOpt("reason", a.reason))
         JSONObject().put("work", run.workId).put("time", run.eventTime).put("event", run.event.name)
-            .put("state", run.state.name).put("actions", actions).toString()
+            .put("state", run.state.name).put("actions", actions).put("blocked", JSONArray(run.blocked)).toString()
     }
 
     /** The direction and event time of the last run of the routine that passed the debounce. */

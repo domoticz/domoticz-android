@@ -47,6 +47,14 @@ class VoiceHelpTest {
         assertEquals(VoiceHelpLine.Phrase("p8", "Lamp", 5), l[VoiceHelp.MAX_PHRASES - 1])
     }
 
+    @Test fun aPhraseOfARoutineNamesTheRoutine() {
+        val used = UsedBy.Routines(listOf("Evening"))
+        val l = VoiceHelp.lines(listOf(row("a", idx = 0, device = ""), row("b")), "On", "Off", en, usedBy = { if (it.draft.key.id == "a") used else null })
+        assertEquals(VoiceHelpLine.Claimed("a", used), l[0])
+        assertEquals(VoiceHelpLine.Phrase("b", "Lamp", 5), l[1])
+        assertEquals(VoiceHelpLine.RoutineNote, l[2])
+    }
+
     @Test fun exactlyTheCapHasNoMoreLine() {
         val l = lines((1..VoiceHelp.MAX_PHRASES).map { row("p$it") })
         assertTrue(l.none { it is VoiceHelpLine.More })

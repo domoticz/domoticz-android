@@ -26,6 +26,10 @@ object RoutineDispatcher {
         private val context: Context,
         /** Whether the source's own action may run. */
         @get:JvmName("ownMayFire") val ownMayFire: Boolean,
+        /** The routines that were asked to run. */
+        val routineIds: List<String>,
+        /** Whether a routine holds the source could not be told. */
+        val unknown: Boolean,
         private val pending: List<ListenableFuture<*>>,
     ) {
         /** Runs [end] once, when every matching routine is stored as queued; at once when there is none. */
@@ -69,7 +73,7 @@ object RoutineDispatcher {
             }, ContextCompat.getMainExecutor(app))
             result
         }, failed)
-        return Dispatched(app, decision.ownMayFire, pending)
+        return Dispatched(app, decision.ownMayFire, decision.routineIds, decision.unknown, pending)
     }
 
     private fun notStarted(app: Context, routineId: String) {
