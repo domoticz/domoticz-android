@@ -494,12 +494,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val summary = GuardSummary.of(routine, routine.actions.filter { it.unconfirmed }) { kind, source ->
             repo.rows(kind).firstOrNull { it.draft.runId == source }
                 ?.let { TriggerKindUi.shownName(kind, it.draft.name) }?.ifBlank { null }
-        }
+        }.copy(unchecked = true)
         // the id, then the routine as it is asked about
         RoutineConfirmDialog.show(
             childFragmentManager, ACTION_ENABLE_ROUTINE, routine.id + "\n" + RoutineStore.baselineOf(routine),
             getString(RoutineGuardTexts.title(summary)), RoutineGuardTexts.message(requireContext(), summary),
-            getString(R.string.routine_guard_allow),
+            getString(R.string.routine_guard_allow), freshOnly = true,
         )
     }
 

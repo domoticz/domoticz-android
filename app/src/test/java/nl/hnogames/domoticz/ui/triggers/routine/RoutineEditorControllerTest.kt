@@ -1329,6 +1329,59 @@ class RoutineEditorControllerTest {
         assertFalse("1111" in codes())
     }
 
+    @Test fun aCodeChangeLostWithTheProcess_isAskedForAgain() {
+        val c = newSafe()
+        c.code("90817263")
+        c.saveAndAllow()
+        val id = stored().single().id
+
+        for (change in listOf("1111", null)) {
+            val s = MapState()
+            editor(id, s, true).code(change)
+            assertTrue(s.map.values.all { it.orEmpty().none90817263() && "1111" !in it.orEmpty() })
+            val back = editor(id, s, true)
+            assertEquals(CodeStatus.LOST, back.status())
+            assertTrue(back.unsaved)
+            back.save()
+            assertEquals(EditorStep.CODE_LOST, back.step)
+            assertEquals(listOf("Safe"), back.lostCodeNames())
+            assertFalse(back.finished)
+            back.keepEditing()
+            // entered again, there is nothing to ask
+            back.code("2222")
+            assertEquals(CodeStatus.ENTERED, back.status())
+            assertTrue(back.lostCodeNames().isEmpty())
+        }
+    }
+
+    @Test fun aLostCodeChangeCanBeSavedWithoutAfterAYes() {
+        val s = MapState()
+        newSafe(s).code("90817263")
+        val back = editor(null, s, true)
+        assertEquals(CodeStatus.LOST, back.status())
+        back.save()
+        back.confirmCodeLost()
+        if (back.step == EditorStep.GUARD) back.confirmGuard()
+        if (back.step == EditorStep.CLAIM) back.confirmClaim()
+        assertTrue(back.finished)
+        assertTrue(codes().none90817263())
+    }
+
+    @Test fun aSavedCodeForAnotherServerThanTheActiveOneSaysWhich() {
+        val c = newSafe()
+        c.code("90817263")
+        c.saveAndAllow()
+        val routine = stored().single().copy(serverId = null, serverName = null, activeServer = true)
+        assertEquals(RoutineWrite.OK, env.store.save(routine))
+        assertEquals(RoutineWrite.OK, env.store.setCode(routine, routine.actions[0], "90817263", "s2", "Cabin"))
+        val other = editor(routine.id, MapState(), true)
+        assertEquals(CodeStatus.SAVED, other.status())
+        assertEquals("Cabin", other.view()!!.actions.single().codeServer)
+
+        env.store.setCode(routine, routine.actions[0], "90817263", "s1", "Home")
+        assertNull(editor(routine.id, MapState(), true).view()!!.actions.single().codeServer)
+    }
+
     @Test fun aCancelledOrFailedSaveStoresNoCode() {
         val c = newSafe()
         c.code("90817263")

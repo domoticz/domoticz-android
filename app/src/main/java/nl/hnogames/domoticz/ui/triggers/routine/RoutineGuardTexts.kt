@@ -4,20 +4,43 @@ import android.content.Context
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineAction
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
+import java.util.Locale
 
 /** The words of the confirmation for a lock or protected device. */
 object RoutineGuardTexts {
-    fun title(summary: GuardSummary): Int =
-        if (summary.allUnread) R.string.routine_guard_title_unread else R.string.routine_guard_title
+    fun title(summary: GuardSummary): Int = when {
+        summary.unchecked -> R.string.routine_guard_title_unchecked
+        summary.allUnread -> R.string.routine_guard_title_unread
+        else -> R.string.routine_guard_title
+    }
 
     fun message(c: Context, summary: GuardSummary): String {
         val devices = summary.actions.joinToString(", ") { it.name }
         val parts = ArrayList<String>()
-        parts.add(summary.actions.joinToString("\n") { c.getString(R.string.routine_guard_command, it.name, command(c, it)) })
+        val locale = c.resources.configuration.locales[0]
+        val texts = RoutineEditorStrings.texts(c, locale)
+        parts.add(
+            summary.actions.joinToString("\n") {
+                // the line of the editor names the colour
+                if (it.command == RoutineCommand.COLOR) texts.action(it)
+                else c.getString(R.string.routine_guard_command, it.name, command(c, it))
+            }
+        )
         if (summary.unread.isNotEmpty()) {
             parts.add(c.getString(R.string.routine_guard_unread, summary.unread.joinToString(", ")))
         }
+        parts.add(
+            if (summary.activeServer) c.getString(R.string.routine_guard_server_active)
+            else c.getString(R.string.routine_guard_server, summary.serverName.orEmpty())
+        )
+        parts.add(
+            if (summary.checks.isEmpty()) c.getString(R.string.routine_guard_no_conditions)
+            else c.getString(R.string.routine_guard_conditions) + "\n" +
+                summary.checks.joinToString("\n") { check(c, it, texts, locale) }
+        )
         summary.starters.groupBy { it.kind to it.name }.forEach { (key, starters) ->
             val (kind, name) = key
             parts.add(
@@ -30,6 +53,18 @@ object RoutineGuardTexts {
         if (summary.voiceOnly) parts.add(c.getString(R.string.routine_guard_voice_only))
         parts.add(c.getString(R.string.routine_guard_again))
         return parts.joinToString("\n\n")
+    }
+
+    private fun check(c: Context, check: RoutineCheck, texts: RoutineEditorTexts, locale: Locale): String {
+        val title = RoutineEditorStrings.check(c, check, texts, locale)
+        val detail = when (check) {
+            is RoutineCheck.Night ->
+                c.getString(R.string.routine_night_detail, check.sunsetOffsetMin, check.sunriseOffsetMin)
+            is RoutineCheck.SensorRange ->
+                RoutineEditorStrings.field(c, check.field) + " " + RoutineEditorStrings.range(c, check, texts, null)
+            else -> return title
+        }
+        return "$title ($detail)"
     }
 
     private fun command(c: Context, a: RoutineAction): String {

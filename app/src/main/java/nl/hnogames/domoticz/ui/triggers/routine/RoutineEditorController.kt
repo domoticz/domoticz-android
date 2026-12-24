@@ -7,8 +7,10 @@ import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineAction
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineChecks
+import nl.hnogames.domoticz.triggers.routine.CodeLookup
 import nl.hnogames.domoticz.triggers.routine.RoutineCode
 import nl.hnogames.domoticz.triggers.routine.RoutineColor
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
@@ -102,7 +104,7 @@ interface EditorState {
 }
 
 /** The dialog the editor is waiting on. */
-enum class EditorStep { NONE, CLAIM, CHANGED, GONE, DISCARD, GUARD }
+enum class EditorStep { NONE, CLAIM, CHANGED, GONE, DISCARD, GUARD, CODE_LOST }
 
 /** Why there is nothing to edit. */
 enum class EditorClosed { GONE, DAMAGED, NEWER }
@@ -197,7 +199,8 @@ data class CheckItem(
 enum class ActionOp { COMMAND, REPLACE, CODE, UP, DOWN, REMOVE }
 
 /** What is known of the code of an action. The code itself is never shown again. */
-enum class CodeStatus { NONE, SAVED, ENTERED, REMOVING }
+/** LOST: a change was made and not saved when the process died; the code itself is never kept. */
+enum class CodeStatus { NONE, SAVED, ENTERED, REMOVING, LOST }
 
 data class ActionItem(
     val key: Int, val action: nl.hnogames.domoticz.triggers.routine.RoutineAction, val note: ActionNote?,
@@ -206,6 +209,8 @@ data class ActionItem(
     val code: CodeStatus? = null,
     /** The device was not read, so it cannot be told whether it is a lock or protected. */
     val unread: Boolean = false,
+    /** See [CodeStatus.SAVED]: the server of a code that the active one is not. */
+    val codeServer: String? = null,
 ) {
     /** [readOnly] takes what needs the server; removing does not, and without it the server could not be changed. */
     val ops: List<ActionOp>
@@ -329,7 +334,7 @@ class RoutineEditorController(
     fun start(routineId: String?) {
         if (draft != null || closed != null) return
         // the process died with the question open: nothing was agreed to, so saving asks again
-        if (step == EditorStep.GUARD) step = EditorStep.NONE
+        if (step == EditorStep.GUARD || step == EditorStep.CODE_LOST) step = EditorStep.NONE
         draft = RoutineDraftJson.read(state[DRAFT])
         if (draft == null) {
             if (routineId == null) {
@@ -397,26 +402,73 @@ class RoutineEditorController(
 
     private fun forgetCodes() {
         pendingCodes.clear()
+        codeChanges = emptyMap()
         codeTyping = ""
+    }
+
+    /**
+     * The rows with a code change that is not saved yet, with the device it is for; never the code. It outlives the
+     * process, so a change that was lost with it is asked for again.
+     */
+    private var codeChanges: Map<Int, String>
+        get() = state[CODE_CHANGES]?.split(';')?.mapNotNull {
+            val key = it.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
+            key to it.substringAfter(':')
+        }?.toMap().orEmpty()
+        set(value) {
+            state[CODE_CHANGES] = value.entries.joinToString(";") { "${it.key}:${it.value}" }.ifEmpty { null }
+        }
+
+    private fun device(a: RoutineAction) = "${a.idx}:${a.isSceneOrGroup}"
+
+    private fun codeLost(row: ActionRow) = row.key !in pendingCodes && codeChanges[row.key] == device(row.action)
+
+    /** The yes to saving without a lost code change. */
+    private var codeLossAccepted = false
+
+    /** The names of the devices whose code change was lost. */
+    fun lostCodeNames(): List<String> = draft?.actions.orEmpty().filter(::codeLost).map { it.action.name }
+
+    fun confirmCodeLost() {
+        if (step != EditorStep.CODE_LOST) return
+        step = EditorStep.NONE
+        codeLossAccepted = true
+        attempt(confirmed = false)
     }
 
     /** A code is dropped with its device or server; a removed row keeps it, for the undo. */
     private fun dropStaleCodes(d: RoutineDraft) {
-        pendingCodes.entries.removeAll { (key, pending) ->
-            val action = d.actions.firstOrNull { it.key == key }?.action ?: return@removeAll false
+        val stale = pendingCodes.filter { (key, pending) ->
+            val action = d.actions.firstOrNull { it.key == key }?.action ?: return@filter false
             action.idx != pending.idx || action.isSceneOrGroup != pending.scene ||
                 !d.activeServer && (d.serverId != pending.serverId || d.serverName != pending.serverName)
-        }
+        }.keys.toSet()
+        if (stale.isEmpty()) return
+        pendingCodes.keys.removeAll(stale)
+        codeChanges = codeChanges - stale
     }
 
     private fun codeStatus(d: RoutineDraft, row: ActionRow): CodeStatus? {
         if (!ownStarters) return null
         pendingCodes[row.key]?.let { return if (it.code == null) CodeStatus.REMOVING else CodeStatus.ENTERED }
+        if (codeLost(row)) return CodeStatus.LOST
         if (env.store.hasCode(d.toRoutine(), row.action)) return CodeStatus.SAVED
         val read = reads[ref(d, row)] as? DeviceRead.Found
         // a device that cannot be read may be protected
         val takes = read?.device?.isProtected ?: RoutineConfirmation.wasAllowed(d.baselineRoutine(), row.action)
         return CodeStatus.NONE.takeIf { takes }
+    }
+
+    /**
+     * For a routine of the active server: the server a stored code is for, when that is not the active one, so that the
+     * code is not sent now.
+     */
+    private fun otherCodeServer(d: RoutineDraft, row: ActionRow): String? {
+        if (!d.activeServer || codeStatus(d, row) != CodeStatus.SAVED) return null
+        val routine = d.toRoutine()
+        val active = env.activeServer()
+        if (env.store.code(routine, row.action, active?.id, active?.name) is CodeLookup.Send) return null
+        return env.store.codeServer(routine, row.action)
     }
 
     /** The code for the action of row [key], to store with the routine; null removes the stored one. */
@@ -429,6 +481,7 @@ class RoutineEditorController(
         if (code == null) {
             if (!env.store.hasCode(d.toRoutine(), row.action)) {
                 pendingCodes.remove(key)
+                codeChanges = codeChanges - key
                 return changed()
             }
         } else if (row.action.id == null) {
@@ -441,6 +494,7 @@ class RoutineEditorController(
             row.action.idx, row.action.isSceneOrGroup, if (d.activeServer) active?.id else d.serverId,
             if (d.activeServer) active?.name else d.serverName, code,
         )
+        codeChanges = codeChanges + (key to device(row.action))
         changed()
     }
 
@@ -803,7 +857,7 @@ class RoutineEditorController(
     }
 
     /** Whether leaving loses anything. */
-    val unsaved: Boolean get() = draft?.isDirty == true || pendingCodes.isNotEmpty()
+    val unsaved: Boolean get() = draft?.isDirty == true || pendingCodes.isNotEmpty() || lostCodeNames().isNotEmpty()
 
     /** True once a trigger was made from here: it stays stored when the routine is discarded. */
     val madeTrigger: Boolean get() = state[MADE] == "1"
@@ -1453,7 +1507,7 @@ class RoutineEditorController(
         val actions = d.actions.mapIndexed { index, row ->
             ActionItem(
                 row.key, row.action, actionNote(d, row), of(row.key), !missing && index > 0, !missing && index < d.actions.lastIndex, missing,
-                codeStatus(d, row), unread(d, row),
+                codeStatus(d, row), unread(d, row), otherCodeServer(d, row),
             )
         }
         val free = of(null)
@@ -1538,6 +1592,11 @@ class RoutineEditorController(
                 step = EditorStep.NONE
                 return tell(EditorNotice.PhraseTaken(taken))
             }
+        }
+        if (ownStarters && !codeLossAccepted && d.actions.any(::codeLost)) {
+            step = EditorStep.CODE_LOST
+            changed()
+            return
         }
         val ask = toConfirm(d)
         if (ask.isNotEmpty()) {
@@ -1656,6 +1715,7 @@ class RoutineEditorController(
     }
 
     fun keepEditing() {
+        codeLossAccepted = false
         step = EditorStep.NONE
         changed()
     }
@@ -1668,6 +1728,7 @@ class RoutineEditorController(
 
     private companion object {
         const val DRAFT = "draft"
+        const val CODE_CHANGES = "code_changes"
         const val PENDING = "pending_row"
         const val REPLACING = "replacing_source"
         const val WANTED = "wanted_source"

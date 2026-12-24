@@ -382,6 +382,10 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                     .setPositiveButton(R.string.routine_guard_allow) { _, _ -> editor.confirmGuard() }
                     .setNegativeButton(android.R.string.cancel) { _, _ -> editor.keepEditing() }
             }
+            EditorStep.CODE_LOST -> builder.setTitle(R.string.routine_code_lost_title)
+                .setMessage(getString(R.string.routine_code_lost_message, editor.lostCodeNames().joinToString(", ")))
+                .setPositiveButton(R.string.routine_code_lost_save) { _, _ -> editor.confirmCodeLost() }
+                .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
             EditorStep.CLAIM -> {
                 val summary = editor.claimSummary() ?: return
                 builder.setTitle(R.string.routine_claim_title).setMessage(claimText(summary))
@@ -715,7 +719,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                             it == ActionNote.NeedsConfirmation && RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues
                     }?.let { noteText(it, item.unread) },
                     when (item.code) {
-                        CodeStatus.SAVED -> getString(R.string.routine_code_saved)
+                        CodeStatus.SAVED -> item.codeServer?.let { getString(R.string.routine_code_saved_other, it) }
+                            ?: getString(R.string.routine_code_saved)
+                        CodeStatus.LOST -> getString(R.string.routine_code_lost)
                         CodeStatus.ENTERED -> getString(R.string.routine_code_entered)
                         CodeStatus.REMOVING -> getString(R.string.routine_code_removing)
                         CodeStatus.NONE, null -> null
@@ -745,7 +751,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         if (childFragmentManager.isStateSaved) return
         editor.codeTyping = ""
         RoutineCodeDialog.show(
-            childFragmentManager, item.key, item.action.name, item.code == CodeStatus.SAVED || item.code == CodeStatus.ENTERED,
+            childFragmentManager, item.key, item.action.name,
+            // after a lost change a code may still be stored, which can then be removed
+            item.code == CodeStatus.SAVED || item.code == CodeStatus.ENTERED || item.code == CodeStatus.LOST,
         )
     }
 

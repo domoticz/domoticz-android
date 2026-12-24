@@ -635,4 +635,19 @@ class RoutineStoreTest {
         assertNull(now.note)
         assertTrue(now.actions.all { it.allowGuarded && !it.unconfirmed })
     }
+
+    @Test fun aYesGivesAnExactActionThatFollowsItsTriggerNothingMore() {
+        val plain = RoutineFixtures.routine("u1")
+        val follow = plain.actions.single().copy(command = RoutineCommand.FOLLOW_TRIGGER, exact = true, unconfirmed = true)
+        val routine = plain.copy(
+            enabled = false,
+            actions = listOf(follow, follow.copy(idx = 6, allowGuarded = true), follow.copy(idx = 7, command = RoutineCommand.ON)),
+        )
+        val store = RoutineStore(FakeRoutinePrefs())
+        assertEquals(RoutineWrite.OK, store.save(routine))
+        assertEquals(RoutineWrite.OK, store.confirmAndEnable("u1", RoutineStore.baselineOf(routine)))
+        val now = (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single().routine
+        assertEquals(listOf(false, true, true), now.actions.map { it.allowGuarded })
+        assertTrue(now.actions.none { it.unconfirmed })
+    }
 }

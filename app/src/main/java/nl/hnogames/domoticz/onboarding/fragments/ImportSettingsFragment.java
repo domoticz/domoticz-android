@@ -19,7 +19,9 @@ import androidx.fragment.app.Fragment;
 import com.google.android.material.button.MaterialButton;
 
 import nl.hnogames.domoticz.R;
+import kotlin.Unit;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
+import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 
 public class ImportSettingsFragment extends Fragment {
@@ -30,9 +32,15 @@ public class ImportSettingsFragment extends Fragment {
                     if (result.getData().getData() != null) {
                         SharedPrefUtil sharedPrefs = new SharedPrefUtil(requireContext());
                         if (sharedPrefs.loadSharedPreferencesFromFile(result.getData().getData())) {
-                            Toast.makeText(requireActivity(), R.string.settings_imported,
-                                    Toast.LENGTH_LONG).show();
-                            ((OnboardingActivity) requireActivity()).finishOnboarding(true);
+                            if (sharedPrefs.getImportNotice() == 0) {
+                                Toast.makeText(requireActivity(), R.string.settings_imported,
+                                        Toast.LENGTH_LONG).show();
+                                ((OnboardingActivity) requireActivity()).finishOnboarding(true);
+                            } else {
+                                // onboarding goes on when it has been read
+                                RoutineConfirmDialog.notice(getChildFragmentManager(),
+                                        getString(R.string.settings_imported), getString(sharedPrefs.getImportNotice()));
+                            }
                         } else {
                             Toast.makeText(requireActivity(), R.string.settings_import_failed,
                                     Toast.LENGTH_SHORT).show();
@@ -52,6 +60,10 @@ public class ImportSettingsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         InsetsUtil.padFullScreenForm(view);
+        RoutineConfirmDialog.listen(getChildFragmentManager(), getViewLifecycleOwner(), (action, payload) -> {
+            ((OnboardingActivity) requireActivity()).finishOnboarding(true);
+            return Unit.INSTANCE;
+        });
 
         MaterialButton btnSelectFile = view.findViewById(R.id.btn_select_file);
 

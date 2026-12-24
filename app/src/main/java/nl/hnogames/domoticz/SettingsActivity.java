@@ -14,6 +14,7 @@ import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.preference.PreferenceFragment;
 import nl.hnogames.domoticz.ui.ScoopSettingsActivity;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
+import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -136,10 +137,14 @@ public class SettingsActivity extends AppCompatAssistActivity {
             switch (resultCode) {
                 case Activity.RESULT_OK:
                     if (data != null && data.getData() != null) {
-                        if ((new SharedPrefUtil(this)).loadSharedPreferencesFromFile(data.getData()))
+                        SharedPrefUtil imported = new SharedPrefUtil(this);
+                        if (!imported.loadSharedPreferencesFromFile(data.getData()))
+                            fragment.showSnackbar(getString(R.string.settings_import_failed));
+                        else if (imported.getImportNotice() == 0)
                             fragment.showSnackbar(getString(R.string.settings_imported));
                         else
-                            fragment.showSnackbar(getString(R.string.settings_import_failed));
+                            RoutineConfirmDialog.notice(getSupportFragmentManager(),
+                                    getString(R.string.settings_imported), getString(imported.getImportNotice()));
                     }
                     break;
                 case Activity.RESULT_CANCELED:

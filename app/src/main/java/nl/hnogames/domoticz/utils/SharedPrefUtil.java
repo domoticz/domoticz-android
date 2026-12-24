@@ -53,6 +53,7 @@ import nl.hnogames.domoticz.triggers.TriggerMigration;
 import nl.hnogames.domoticz.triggers.TriggerPrefs;
 import nl.hnogames.domoticz.triggers.TriggerStamp;
 import nl.hnogames.domoticz.triggers.TriggerStore;
+import nl.hnogames.domoticz.triggers.routine.LostCodes;
 import nl.hnogames.domoticz.triggers.routine.RoutineStore;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
@@ -61,6 +62,8 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 @SuppressWarnings("SpellCheckingInspection")
 public class SharedPrefUtil {
+
+    private LostCodes lostCodes;
     private static final String PREF_ADS_COUNTER = "adsCounter";
 
     private static final int NR_OF_HISTORY = 100;
@@ -1292,9 +1295,20 @@ public class SharedPrefUtil {
         }
     }
 
+    /**
+     * What the user has to be told after an import that removed codes of routines; 0 when there is nothing.
+     */
+    public int getImportNotice() {
+        if (lostCodes == null)
+            return 0;
+        return lostCodes == LostCodes.SERVERS_UNREADABLE
+                ? R.string.routine_import_codes_servers : R.string.routine_import_codes_address;
+    }
+
     @SuppressWarnings({"UnnecessaryUnboxing", "unchecked"})
     public boolean loadSharedPreferencesFromFile(Uri src) {
         boolean res = false;
+        lostCodes = null;
         //noinspection TryWithIdenticalCatches
         try (InputStream inputStream = mContext.getContentResolver().openInputStream(src)) {
             // the whole file is read and checked before the first key is written
@@ -1335,11 +1349,15 @@ public class SharedPrefUtil {
                 }
             }
             // routines, their claims and their codes only go in together
+            LostCodes[] lost = new LostCodes[1];
             for (Map.Entry<String, String> entry : RoutineStore.importValues(entries,
                     prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null),
-                    prefs.getString(RoutineStore.CODES_KEY, null)).entrySet())
+                    prefs.getString(RoutineStore.CODES_KEY, null), prefs.getString("remote_servers", null),
+                    prefs.getString("active_server", null), why -> lost[0] = why).entrySet())
                 editor.putString(entry.getKey(), entry.getValue());
             res = editor.commit();
+            if (res)
+                lostCodes = lost[0];
         } catch (FileNotFoundException e) {
             e.printStackTrace();
         } catch (IOException e) {

@@ -7,6 +7,7 @@ import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.TriggerStore
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.json
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.servers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -121,7 +122,7 @@ class RoutineCodesTest {
             val target = FakeRoutinePrefs()
             target.map[RoutineStore.KEY] = current
             target.map[codes] = currentCodes
-            target.map.putAll(RoutineStore.importValues(imported, current, null, currentCodes))
+            target.map.putAll(RoutineStore.importValues(imported, current, null, currentCodes, servers()))
             return sent(RoutineStore(target), of, door)
         }
 
@@ -210,7 +211,7 @@ class RoutineCodesTest {
 
         fun after(incoming: Routine, now: String): Routine {
             val file = mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(incoming))))
-            val values = RoutineStore.importValues(file, now, null, currentCodes)
+            val values = RoutineStore.importValues(file, now, null, currentCodes, servers())
             return (RoutineJson.read(values[RoutineStore.KEY]) as RoutineList.Ok).entries
                 .map { (it as RoutineEntry.Ready).routine }.single()
         }
@@ -220,7 +221,7 @@ class RoutineCodesTest {
         val target = FakeRoutinePrefs()
         target.map[codes] = currentCodes
         target.map.putAll(RoutineStore.importValues(
-            mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(r)))), current, null, currentCodes,
+            mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(r)))), current, null, currentCodes, servers(),
         ))
         assertEquals(secret, sent(RoutineStore(target), r, door))
 
@@ -241,7 +242,7 @@ class RoutineCodesTest {
         val raw = """{"version":2,"routines":[{"id":"r1","name":"x"}]}"""
         val currentCodes = RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(7, false, "s1", "Home", secret))))
         fun codesAfter(file: String) =
-            RoutineCodes.read(RoutineStore.importValues(mapOf(RoutineStore.KEY to file), raw, null, currentCodes)
+            RoutineCodes.read(RoutineStore.importValues(mapOf(RoutineStore.KEY to file), raw, null, currentCodes, servers())
                 .getValue(codes))!!
         assertEquals(secret, codesAfter(raw).getValue("r1").getValue("a1").code)
         assertTrue(codesAfter(raw.replace("\"x\"", "\"y\"")).isEmpty())
@@ -271,7 +272,7 @@ class RoutineCodesTest {
             val target = FakeRoutinePrefs()
             target.map[codes] = currentCodes
             val file = mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(incoming))))
-            target.map.putAll(RoutineStore.importValues(file, current, null, currentCodes))
+            target.map.putAll(RoutineStore.importValues(file, current, null, currentCodes, servers()))
             return RoutineStore(target).code(incoming, door)
         }
 

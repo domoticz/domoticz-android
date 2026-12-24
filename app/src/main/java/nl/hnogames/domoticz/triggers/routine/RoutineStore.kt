@@ -8,6 +8,7 @@ import com.google.gson.JsonParser
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerKind
 import java.util.Locale
+import java.util.UUID
 
 /** The slice of SharedPreferences the store needs; lets tests run without Android. */
 interface RoutinePrefs {
@@ -154,6 +155,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         commit(values)
     }
 
+    /** The name of the server the stored code of [action] is for; null when there is no code. */
+    fun codeServer(routine: Routine, action: RoutineAction): String? = synchronized(lock) {
+        RoutineCodes.read(prefs.getString(CODES_KEY))?.get(routine.id)?.get(action.id)
+            ?.takeIf { it.fits(routine, action) }?.serverName
+    }
+
     /** Whether a code is stored for [action] as [routine] has it. The code itself stays here. */
     fun hasCode(routine: Routine, action: RoutineAction): Boolean = synchronized(lock) {
         RoutineCodes.read(prefs.getString(CODES_KEY))?.get(routine.id)?.get(action.id)?.fits(routine, action) == true
@@ -288,7 +295,9 @@ class RoutineStore(private val prefs: RoutinePrefs) {
                 enabled = true,
                 note = routine.note.takeUnless { RoutineNotes.lookOnly(it) },
                 actions = routine.actions.map {
-                    if (it.unconfirmed) it.copy(unconfirmed = false, allowGuarded = true) else it
+                    // an exact action that repeats its trigger passes the guard as it is, so it is given no more
+                    val asConverted = it.exact && it.command == RoutineCommand.FOLLOW_TRIGGER
+                    if (it.unconfirmed) it.copy(unconfirmed = false, allowGuarded = it.allowGuarded || !asConverted) else it
                 },
             )
         )
@@ -414,11 +423,6 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         }
     }
 
-    private fun idOf(entry: RoutineEntry) = when (entry) {
-        is RoutineEntry.Ready -> entry.routine.id
-        is RoutineEntry.Blocked -> entry.id
-    }
-
     /** [restored] are the codes of a routine that [edit] brings back. */
     private fun change(
         discarding: Boolean = false, restored: RoutineCodeMap = emptyMap(),
@@ -480,6 +484,10 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         const val CLAIMS_KEY = "routine_claims"
         const val CODES_KEY = "routine_codes"
 
+        /** The keys of the server settings, as ServerUtil names them. */
+        private const val SERVERS_KEY = "remote_servers"
+        private const val ACTIVE_KEY = "active_server"
+
         fun backupKey(key: String) = key + "_unparsed_backup"
 
         @JvmStatic
@@ -506,11 +514,32 @@ class RoutineStore(private val prefs: RoutinePrefs) {
          * side is of a newer version; the claims are then only added to. Claims of a kind whose trigger list is not
          * imported are never dropped. Current claims of a newer version are not touched, nor are the routines then.
          * Unreadable current values are backed up before they are replaced.
+         *
+         * [currentServers] and [currentActive] are the stored server settings. A code of this device is only kept when
+         * its server has the same address after the import; [loss] is told when one is removed for that, and its
+         * routine is switched off with its guarded actions unconfirmed.
          */
         @JvmStatic
         @JvmOverloads
         fun importValues(
             imported: Map<String, *>, current: String?, currentClaims: String?, currentCodes: String? = null,
+            currentServers: String? = null, currentActive: String? = null, loss: CodeLoss = CodeLoss {},
+        ): Map<String, String> {
+            val before = RoutineServerAddresses.read(currentServers, currentActive)
+            val after = RoutineServerAddresses.read(
+                imported[SERVERS_KEY] as? String ?: currentServers, imported[ACTIVE_KEY] as? String ?: currentActive,
+            )
+            val why = if (before == null || after == null) LostCodes.SERVERS_UNREADABLE else LostCodes.ADDRESS_CHANGED
+            val stays = { code: RoutineCode -> before != null && after != null && before.sameFor(code, after) }
+            val values = LinkedHashMap(routineValues(imported, current, currentClaims, currentCodes, stays) { loss.lost(why) })
+            // the current routines stay, but the server settings may not
+            if (KEY !in values) dropMovedCodes(values, current, currentClaims, currentCodes, stays) { loss.lost(why) }
+            return values
+        }
+
+        private fun routineValues(
+            imported: Map<String, *>, current: String?, currentClaims: String?, currentCodes: String?,
+            stays: (RoutineCode) -> Boolean, lost: () -> Unit,
         ): Map<String, String> {
             val routines = imported[KEY] as? String
             val theirs = RoutineClaims.read(imported[CLAIMS_KEY] as? String)
@@ -532,14 +561,83 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             if (replaces && routines != null) {
                 if (now is RoutineList.Unreadable) backUp(values, KEY, current, null)
                 val file = incoming as RoutineList.Ok
-                val refused = changedBlocked(file.entries, now)
-                val kept = keepOff(file.entries, now)
+                val own = distinctIds(file.entries)
+                val refused = changedBlocked(own, now)
+                var kept = keepOff(own, now)
+                val moved = importCodes(
+                    values, file.copy(entries = kept), now, imported[CODES_KEY] as? String, currentCodes, refused, stays,
+                )
+                if (moved.isNotEmpty()) {
+                    kept = withoutCodes(kept, moved)
+                    lost()
+                }
                 values[KEY] = if (kept == file.entries) routines else RoutineJson.write(kept, file.extra)
                 result = file.copy(entries = kept)
-                importCodes(values, result, now, imported[CODES_KEY] as? String, currentCodes, refused)
             }
             values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, result, theirs, replaces, replacedKinds)
             return values
+        }
+
+        private fun idOf(entry: RoutineEntry) = when (entry) {
+            is RoutineEntry.Ready -> entry.routine.id
+            is RoutineEntry.Blocked -> entry.id
+        }
+
+        /**
+         * Two entries of a file with one id would be switched, confirmed and given codes as one. A later one gets an id
+         * of its own and arrives switched off, so it has no code either.
+         */
+        private fun distinctIds(entries: List<RoutineEntry>): List<RoutineEntry> {
+            val seen = HashSet<String>()
+            return entries.map { entry ->
+                val id = idOf(entry) ?: return@map entry
+                if (seen.add(id)) return@map entry
+                val new = UUID.randomUUID().toString()
+                when (entry) {
+                    is RoutineEntry.Ready -> {
+                        val routine = entry.routine.copy(
+                            id = new, enabled = false, note = entry.routine.note ?: RoutineMigration.NOTE_IMPORTED,
+                        )
+                        RoutineEntry.Ready(
+                            if (RoutineMigration.needsConfirmation(routine)) RoutineMigration.unconfirmed(routine) else routine,
+                        )
+                    }
+                    is RoutineEntry.Blocked -> {
+                        val o = RoutineJson.parseObject(entry.raw) ?: return@map entry
+                        o.addProperty("id", new)
+                        o.addProperty("enabled", false)
+                        entry.copy(raw = o.toString(), id = new)
+                    }
+                }
+            }
+        }
+
+        /** The routines [ids], which lost a code: off, and with nothing confirmed. */
+        private fun withoutCodes(entries: List<RoutineEntry>, ids: Set<String>): List<RoutineEntry> = entries.map { entry ->
+            if (idOf(entry) !in ids) entry else when (entry) {
+                is RoutineEntry.Ready -> RoutineEntry.Ready(RoutineMigration.unconfirmed(entry.routine))
+                is RoutineEntry.Blocked -> off(entry)
+            }
+        }
+
+        /**
+         * The codes of routines that an import leaves as they are, when their server does not stay as it is. Routines of
+         * a newer version are not rewritten.
+         */
+        private fun dropMovedCodes(
+            values: MutableMap<String, String>, current: String?, currentClaims: String?, currentCodes: String?,
+            stays: (RoutineCode) -> Boolean, lost: () -> Unit,
+        ) {
+            if (RoutineCodes.isNewer(currentCodes)) return
+            val mine = RoutineCodes.read(currentCodes) ?: return
+            val kept = mine.mapValues { (_, actions) -> actions.filterValues(stays) }
+            val moved = mine.keys.filter { kept.getValue(it).size != mine.getValue(it).size }.toSet()
+            if (moved.isEmpty()) return
+            values[CODES_KEY] = RoutineCodes.write(kept)
+            lost()
+            val now = RoutineJson.read(current) as? RoutineList.Ok ?: return
+            if (isNewer(now, RoutineClaims.read(currentClaims))) return
+            values[KEY] = RoutineJson.write(withoutCodes(now.entries, moved), now.extra)
         }
 
         /** The ids of the file's routines that cannot be read here and are not exactly what the device holds. */
@@ -614,16 +712,17 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         /**
          * The codes that go with the imported routines: the file's own, else the current one of the same routine and
          * action, but only while the import leaves what starts the routine, what it checks, what it does and its server
-         * as they are. A code entered for one routine must not serve a changed one.
+         * as they are. A code entered for one routine must not serve a changed one. A current code is also removed when
+         * its server does not stay as it is ([stays]); returns the ids of the routines that lost one that way.
          */
         private fun importCodes(
             values: MutableMap<String, String>, incoming: RoutineList.Ok, now: RoutineList, imported: String?,
-            current: String?, refused: Set<String>,
-        ) {
-            if (RoutineCodes.isNewer(current)) return
+            current: String?, refused: Set<String>, stays: (RoutineCode) -> Boolean,
+        ): Set<String> {
+            if (RoutineCodes.isNewer(current)) return emptySet()
             val theirs = RoutineCodes.read(imported).orEmpty() - refused
             val mine = RoutineCodes.read(current)
-            if (mine == null && theirs.isEmpty()) return
+            if (mine == null && theirs.isEmpty()) return emptySet()
             val ids = incoming.entries.mapNotNull {
                 when (it) {
                     is RoutineEntry.Ready -> it.routine.id
@@ -637,12 +736,18 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             val unchanged = ids.filter { id ->
                 sameRun(before[id], after[id]) || blockedBefore[id] != null && blockedBefore[id] == blockedAfter[id]
             }.toSet()
+            val moved = HashSet<String>()
             val merged = ids.associateWith { id ->
-                mine?.get(id)?.takeIf { id in unchanged }.orEmpty() + theirs[id].orEmpty()
+                val own = mine?.get(id)?.takeIf { id in unchanged }.orEmpty()
+                val here = own.filterValues(stays)
+                // one that the file brings itself is not lost
+                if ((own.keys - here.keys - theirs[id].orEmpty().keys).isNotEmpty()) moved.add(id)
+                here + theirs[id].orEmpty()
             }.filterValues { it.isNotEmpty() }
             val next = RoutineCodes.prune(merged, incoming.entries)
             if (mine == null) backUp(values, CODES_KEY, current, null)
             if (current != null || next.isNotEmpty()) values[CODES_KEY] = RoutineCodes.write(next)
+            return moved
         }
 
         private fun ready(list: RoutineList): Map<String, Routine> = (list as? RoutineList.Ok)?.entries.orEmpty()

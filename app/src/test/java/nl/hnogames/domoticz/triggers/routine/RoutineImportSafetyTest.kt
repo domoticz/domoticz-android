@@ -7,6 +7,8 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.file
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.json
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.server
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.servers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,7 +33,31 @@ class RoutineImportSafetyTest {
     private fun imported(file: String, current: String?, fileCodes: String? = null, currentCodes: String? = null) =
         RoutineStore.importValues(
             listOfNotNull("routines" to file, fileCodes?.let { "routine_codes" to it }).toMap(), current, null, currentCodes,
+            servers(),
         )
+
+    /** The preferences after an import of [file] over [current] with the codes [currentCodes]. */
+    private fun after(
+        file: Map<String, String>, current: String, currentCodes: String = codes("r1"),
+        currentServers: String? = servers(), currentActive: String? = null, lost: MutableList<LostCodes> = mutableListOf(),
+    ): FakeRoutinePrefs {
+        val prefs = FakeRoutinePrefs()
+        prefs.map[RoutineStore.KEY] = current
+        prefs.map[RoutineStore.CODES_KEY] = currentCodes
+        currentServers?.let { prefs.map["remote_servers"] = it }
+        prefs.map.putAll(file)
+        prefs.map.putAll(
+            RoutineStore.importValues(file, current, null, currentCodes, currentServers, currentActive) { lost.add(it) },
+        )
+        return prefs
+    }
+
+    private fun stored(prefs: FakeRoutinePrefs) = entries(prefs.map[RoutineStore.KEY])
+
+    private fun only(prefs: FakeRoutinePrefs) = (stored(prefs).single() as RoutineEntry.Ready).routine
+
+    private fun code(prefs: FakeRoutinePrefs, r: Routine = only(prefs)) =
+        (RoutineStore(prefs).code(r, r.actions.single(), "s1", "Home") as? CodeLookup.Send)?.code
 
     private fun ready(values: Map<String, String>) = (entries(values["routines"]).single() as RoutineEntry.Ready).routine
 
@@ -56,12 +82,12 @@ class RoutineImportSafetyTest {
         for (routine in listOf(allowed, exact)) {
             val values = imported(list(routine), list(routine), currentCodes = codes("r1"))
             assertEquals(routine, ready(values))
-            assertFalse(RoutineStore.CODES_KEY in values && "1234" !in values.getValue(RoutineStore.CODES_KEY))
+            assertEquals("1234", code(after(mapOf("routines" to list(routine)), list(routine))))
             // switched off here, so there is no enabled one to take the confirmation from
             val off = imported(list(routine), list(routine.copy(enabled = false)), currentCodes = codes("r1"))
             assertTrue(ready(off).actions.single().unconfirmed)
             assertFalse(ready(off).enabled)
-            assertTrue("1234" in (off[RoutineStore.CODES_KEY] ?: codes("r1")))
+            assertEquals("1234", code(after(mapOf("routines" to list(routine)), list(routine.copy(enabled = false)))))
         }
     }
 
@@ -98,13 +124,137 @@ class RoutineImportSafetyTest {
         val device = file(newer("r1"))
         val values = imported(device, device, fileCodes = codes("r1"), currentCodes = codes("r1"))
         assertEquals(device, values["routines"])
-        assertTrue("1234" in (values[RoutineStore.CODES_KEY] ?: codes("r1")))
+        val prefs = after(mapOf("routines" to device, "routine_codes" to codes("r1")), device)
+        assertEquals("1234", RoutineCodes.read(prefs.map[RoutineStore.CODES_KEY])!!.getValue("r1").getValue("a1").code)
     }
 
     @Test
     fun aDeviceEntryThatCannotBeReadAndIsOff_keepsItsIdOff() {
         val values = imported(list(plain), file(newer("r1", enabled = false)))
         assertFalse(ready(values).enabled)
+    }
+
+    private val locked = exact
+
+    private fun elsewhere() = mapOf(
+        "Url" to servers(server("evil.example")),
+        "Port" to servers(server(more = mapOf("REMOTE_SERVER_PORT" to "8080"))),
+        "Path" to servers(server(more = mapOf("REMOTE_SERVER_DIRECTORY" to "other"))),
+        "Plain http" to servers(server(more = mapOf("REMOTE_SERVER_SECURE" to false))),
+        "Local address" to servers(
+            server(more = mapOf("IS_LOCAL_SERVER_ADDRESS_DIFFERENT" to true, "LOCAL_SERVER_URL" to "evil.local")),
+        ),
+        "Local only" to servers(server(more = mapOf("USE_ONLY_LOCAL" to true, "LOCAL_SERVER_URL" to "evil.local"))),
+        "Gone" to servers(server(id = "s2", name = "Other")),
+        "Same id twice" to servers(server(), server("evil.example", name = "Second")),
+    )
+
+    @Test
+    fun aCodeOfTheDevice_isNotKeptForAServerWithAnotherAddress() {
+        for ((case, theirs) in elsewhere()) {
+            // with the routines in the file, and with server settings alone
+            for (file in listOf(mapOf("routines" to list(locked), "remote_servers" to theirs), mapOf("remote_servers" to theirs))) {
+                val lost = mutableListOf<LostCodes>()
+                val prefs = after(file, list(locked), lost = lost)
+                assertEquals(case, listOf(LostCodes.ADDRESS_CHANGED), lost)
+                assertFalse(case, "1234" in prefs.map.getValue(RoutineStore.CODES_KEY))
+                assertFalse(case, only(prefs).enabled)
+                assertTrue(case, only(prefs).actions.single().unconfirmed)
+            }
+        }
+    }
+
+    @Test
+    fun aCodeStays_whenTheAddressDoes() {
+        val same = servers(server(more = mapOf("REMOTE_SERVER_USERNAME" to "other", "SERVER_EXTRA" to "x")))
+        for (file in listOf(
+            mapOf("routines" to list(locked)), mapOf("routines" to list(locked), "remote_servers" to same),
+            mapOf("remote_servers" to same),
+            mapOf("routines" to list(locked), "remote_servers" to servers(server(), server("b.example", "s2", "Other"))),
+        )) {
+            val lost = mutableListOf<LostCodes>()
+            val prefs = after(file, list(locked), lost = lost)
+            assertTrue(lost.isEmpty())
+            assertEquals(locked, only(prefs))
+            assertEquals("1234", code(prefs))
+        }
+    }
+
+    @Test
+    fun aCodeIsDropped_whenAServerListCannotBeRead() {
+        for ((mine, theirs) in listOf(null to null, "broken{" to null, "[]" to servers(), servers() to "[{}]")) {
+            val file = listOfNotNull("routines" to list(locked), theirs?.let { "remote_servers" to it }).toMap()
+            val lost = mutableListOf<LostCodes>()
+            val prefs = after(file, list(locked), currentServers = mine, lost = lost)
+            assertEquals(listOf(LostCodes.SERVERS_UNREADABLE), lost)
+            assertFalse("1234" in prefs.map.getValue(RoutineStore.CODES_KEY))
+            assertFalse(only(prefs).enabled)
+        }
+    }
+
+    @Test
+    fun aRoutineOfTheActiveServer_keepsItsCodeForThatServerOnly() {
+        val follows = locked.copy(serverId = null, serverName = null, activeServer = true)
+        val two = servers(server(), server("b.example", "s2", "Other"))
+        val file = mapOf("routines" to list(follows), "remote_servers" to two, "active_server" to server("b.example", "s2", "Other"))
+        val prefs = after(file, list(follows), currentServers = two, currentActive = server())
+        val r = only(prefs)
+        assertEquals("1234", code(prefs))
+        assertEquals(CodeLookup.WrongServer, RoutineStore(prefs).code(r, r.actions.single(), "s2", "Other"))
+
+        val moved = after(
+            file + ("remote_servers" to servers(server("evil.example"), server("b.example", "s2", "Other"))), list(follows),
+            currentServers = two,
+        )
+        assertFalse("1234" in moved.map.getValue(RoutineStore.CODES_KEY))
+        assertFalse(only(moved).enabled)
+    }
+
+    @Test
+    fun aCodeTheFileBringsItself_isNotCountedAsLost() {
+        val lost = mutableListOf<LostCodes>()
+        val prefs = after(
+            mapOf("routines" to list(locked), "routine_codes" to codes("r1"), "remote_servers" to servers(server("new.example"))),
+            list(locked), lost = lost,
+        )
+        assertTrue(lost.isEmpty())
+        assertEquals(locked, only(prefs))
+        assertEquals("1234", code(prefs))
+    }
+
+    @Test
+    fun aSecondEntryWithTheSameId_getsItsOwnAndArrivesOffWithoutACode() {
+        for (second in listOf(plain.copy(name = "Second"), exact.copy(name = "Second"))) {
+            val file = mapOf("routines" to list(plain, second), "routine_codes" to codes("r1"))
+            val prefs = after(file, list(plain))
+            val (first, other) = stored(prefs).map { (it as RoutineEntry.Ready).routine }
+            assertEquals(plain, first)
+            assertTrue(other.id != "r1")
+            assertEquals("Second", other.name)
+            assertFalse(other.enabled)
+            assertEquals(second.actions.single().exact, other.actions.single().unconfirmed)
+            assertEquals("1234", code(prefs, first))
+            assertEquals(null, code(prefs, other))
+        }
+        val blocked = after(mapOf("routines" to file(newer("r1"), newer("r1"))), list(plain))
+        val ids = stored(blocked).map { (it as RoutineEntry.Blocked).id }
+        assertEquals(2, ids.toSet().size)
+        assertTrue(stored(blocked).all { !JsonParser.parseString((it as RoutineEntry.Blocked).raw).asJsonObject.get("enabled").asBoolean })
+    }
+
+    @Test
+    fun anExactRoutineThatTheFileChanges_losesItsConfirmationAndCode() {
+        val checked = exact.copy(checks = listOf(RoutineCheck.Night()))
+        for (changed in listOf(
+            checked.copy(triggers = checked.triggers + RoutineTrigger(TriggerKind.NFC, "attacker", TriggerEvent.FIRE)),
+            checked.copy(checks = emptyList()),
+            checked.copy(checks = listOf(RoutineCheck.Night(60, 0))),
+        )) {
+            val prefs = after(mapOf("routines" to list(changed)), list(checked))
+            assertFalse(only(prefs).enabled)
+            assertTrue(only(prefs).actions.single().unconfirmed)
+            assertEquals(null, code(prefs))
+        }
     }
 
     private fun old(file: String?, device: String?, fileCodes: String? = null, deviceCodes: String? = null) =
