@@ -118,7 +118,7 @@ class RoutineJsonTest {
 
     @Test
     fun newerSchema_isBlocked_andItsSourcesAreNotTrustedAsComplete() {
-        val blocked = entry(json().apply { addProperty("schema", 2) }) as RoutineEntry.Blocked
+        val blocked = entry(json().apply { addProperty("schema", 3) }) as RoutineEntry.Blocked
         assertEquals(RoutineProblem.NEEDS_NEWER_VERSION, blocked.problem)
         assertEquals(listOf(RoutineSource("NFC", "tag-a")), blocked.sources)
         assertFalse(blocked.sourcesComplete)
@@ -189,6 +189,17 @@ class RoutineJsonTest {
         assertEquals(listOf(true, true), read.entries.map { it.runnable })
         assertEquals(v2, (read.entries[0] as RoutineEntry.Ready).routine)
         assertEquals(written, RoutineJson.write(read.entries, read.extra))
+    }
+
+    @Test
+    fun schema2_thatIsDamaged_saysSo_andIsKept() {
+        for (o in listOf(json(v2).apply { addProperty("name", 7) }, json(v2).apply { remove("when") })) {
+            val blocked = RoutineJson.readEntry(o) as RoutineEntry.Blocked
+            assertEquals(RoutineProblem.DAMAGED, blocked.problem)
+            assertFalse(blocked.runnable)
+            assertFalse(blocked.sourcesComplete)
+            assertEquals(o, JsonParser.parseString(blocked.raw))
+        }
     }
 
     @Test

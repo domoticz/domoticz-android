@@ -1,6 +1,9 @@
 package nl.hnogames.domoticz.triggers.routine
 
 import com.google.gson.JsonParser
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.TriggerStore
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.json
 import nl.hnogames.domoticz.triggers.routine.RoutineFixtures.routine
@@ -19,6 +22,10 @@ class RoutineCodesTest {
 
     private fun withDoor(id: String = "r1", source: String = "tag-a") = routine(id, source).copy(actions = listOf(door))
 
+    private fun sent(
+        from: RoutineStore, of: Routine, action: RoutineAction, serverId: String? = of.serverId, serverName: String? = of.serverName,
+    ) = (from.code(of, action, serverId, serverName) as? CodeLookup.Send)?.code
+
     private fun put(routine: Routine) {
         assertEquals(RoutineWrite.OK, store.save(routine))
     }
@@ -29,16 +36,16 @@ class RoutineCodesTest {
     fun aCodeIsOnlyGivenForTheDeviceAndServerItWasStoredFor() {
         val r = withDoor()
         assertEquals(RoutineWrite.OK, store.setCode(r, door, secret))
-        assertEquals(secret, store.code(r, door))
-        assertNull(store.code(r, door.copy(idx = 8)))
-        assertNull(store.code(r, door.copy(isSceneOrGroup = true)))
-        assertNull(store.code(r, door.copy(id = "a2")))
-        assertNull(store.code(r, door.copy(id = null)))
-        assertNull(store.code(r.copy(id = "r2"), door))
-        assertNull(store.code(r.copy(serverId = "s2"), door))
-        assertNull(store.code(r.copy(serverId = null, serverName = null, activeServer = true), door))
+        assertEquals(secret, sent(store, r, door))
+        assertNull(sent(store, r, door.copy(idx = 8)))
+        assertNull(sent(store, r, door.copy(isSceneOrGroup = true)))
+        assertNull(sent(store, r, door.copy(id = "a2")))
+        assertNull(sent(store, r, door.copy(id = null)))
+        assertNull(sent(store, r.copy(id = "r2"), door))
+        assertNull(sent(store, r.copy(serverId = "s2"), door))
+        assertEquals(CodeLookup.WrongServer, store.code(r.copy(serverId = null, serverName = null, activeServer = true), door, "s2", "Other"))
         store.setCode(r, door, null)
-        assertNull(store.code(r, door))
+        assertNull(sent(store, r, door))
     }
 
     @Test
@@ -62,15 +69,15 @@ class RoutineCodesTest {
         store.setCode(r, door, secret)
         val (result, removed) = store.deleteForUndo(entry())
         assertEquals(RoutineWrite.OK, result)
-        assertNull(store.code(r, door))
+        assertNull(sent(store, r, door))
         assertFalse(secret in prefs.map.getValue(codes))
         assertEquals(RoutineWrite.OK, store.restore(removed!!))
-        assertEquals(secret, store.code(r, door))
+        assertEquals(secret, sent(store, r, door))
         // and when something else changed in between
         val again = store.deleteForUndo(entry()).second!!
         store.save(routine("r2", "tag-b"))
         assertEquals(RoutineWrite.OK, store.restore(again))
-        assertEquals(secret, store.code(r, door))
+        assertEquals(secret, sent(store, r, door))
     }
 
     @Test
@@ -89,7 +96,7 @@ class RoutineCodesTest {
         put(r)
         for (damaged in listOf("{broken", """{"version":1,"routines":{"r1":{"a1":{"idx":7}}}}""", """{"version":2}""")) {
             prefs.map[codes] = damaged
-            assertNull(store.code(r, door))
+            assertNull(sent(store, r, door))
             assertEquals(RoutineWrite.OK, store.save(routine("r2", "tag-b")))
             assertEquals(damaged, prefs.map[codes])
         }
@@ -99,7 +106,7 @@ class RoutineCodesTest {
         assertEquals(RoutineWrite.BLOCKED, store.setCode(r, door, null))
         assertEquals(RoutineWrite.OK, store.setCode(r, door, secret))
         assertEquals("{broken", prefs.map[RoutineStore.backupKey(codes)])
-        assertEquals(secret, store.code(r, door))
+        assertEquals(secret, sent(store, r, door))
     }
 
     @Test
@@ -115,7 +122,7 @@ class RoutineCodesTest {
             target.map[RoutineStore.KEY] = current
             target.map[codes] = currentCodes
             target.map.putAll(RoutineStore.importValues(imported, current, null, currentCodes))
-            return RoutineStore(target).code(of, door)
+            return sent(RoutineStore(target), of, door)
         }
 
         val theirs = FakeRoutinePrefs().also { RoutineStore(it).setCode(r, door, "theirs") }.map.getValue(codes)
@@ -150,5 +157,73 @@ class RoutineCodesTest {
         val read = (RoutineJson.readEntry(JsonParser.parseString(v1.toString())) as RoutineEntry.Ready).routine
         assertFalse(read.usesSchema2)
         assertEquals(listOf(false, false), read.actions.single().let { listOf(it.exact, it.allowGuarded) })
+    }
+
+    private val followsActive get() = withDoor().copy(serverId = null, serverName = null, activeServer = true)
+
+    private fun gate(r: Routine, pinned: Pair<String?, String?>?) =
+        SendGate.of(r, pinned) { id, name -> store.code(r, door, id, name) }
+
+    @Test
+    fun aCodeOfTheActiveServer_staysWithThatServerAfterASwitch() {
+        val r = followsActive
+        put(r)
+        assertEquals(RoutineWrite.INVALID, store.setCode(r, door, secret))
+        assertEquals(RoutineWrite.OK, store.setCode(r, door, secret, "a", "Server A"))
+        // saving again must not drop it
+        put(r.copy(name = "Renamed"))
+        assertEquals(SendGate.Go("a", "Server A", secret), gate(r, "a" to "Server A"))
+        val other = gate(r, "b" to "Server B") as SendGate.Stop
+        assertEquals(TriggerOutcome.REFUSED, other.answer.outcome)
+        assertEquals(RoutineRefusal.CODE_SERVER, other.answer.refusal)
+        assertFalse(other.answer.planned)
+        assertFalse(secret in other.toString() + gate(r, "a" to "Server A"))
+    }
+
+    @Test
+    fun aCodeWhoseServerIsNotKnown_isNeverSent() {
+        val r = followsActive
+        put(r)
+        prefs.map[codes] = RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(7, false, null, null, secret))))
+        assertEquals(CodeLookup.WrongServer, store.code(r, door, "a", "Server A"))
+        assertEquals(CodeLookup.WrongServer, store.code(r, door, null, null))
+    }
+
+    @Test
+    fun noServerForARoutineOfTheActiveServer_sendsNothing() {
+        val stop = gate(followsActive, null) as SendGate.Stop
+        assertEquals(TriggerOutcome.SERVER_MISSING, stop.answer.outcome)
+        // a routine that names its server is not held to the active one
+        assertEquals(SendGate.Go("s1", "Home", null), gate(withDoor(), null))
+        var asked = 0
+        val pinned = Pinned<String>()
+        repeat(2) { assertNull(pinned.get { asked++; null }) }
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun import_thatChangesAStoredRoutine_doesNotHandItTheCodeOnTheDevice() {
+        val r = withDoor().copy(checks = listOf(RoutineCheck.Night()))
+        put(r)
+        store.setCode(r, door, secret)
+        val current = prefs.map.getValue(RoutineStore.KEY)
+        val currentCodes = prefs.map.getValue(codes)
+
+        fun after(incoming: Routine): CodeLookup {
+            val target = FakeRoutinePrefs()
+            target.map[codes] = currentCodes
+            val file = mapOf(RoutineStore.KEY to RoutineJson.write(listOf(RoutineEntry.Ready(incoming))))
+            target.map.putAll(RoutineStore.importValues(file, current, null, currentCodes))
+            return RoutineStore(target).code(incoming, door)
+        }
+
+        assertEquals(CodeLookup.Send(secret), after(r))
+        assertEquals(CodeLookup.Send(secret), after(r.copy(name = "Other name")))
+        for (changed in listOf(
+            r.copy(triggers = r.triggers + RoutineTrigger(TriggerKind.NFC, "attacker", TriggerEvent.FIRE)),
+            r.copy(checks = emptyList()),
+            r.copy(actions = listOf(door, RoutineAction(3, "Lamp", false, RoutineCommand.ON))),
+            r.copy(serverId = "s2"),
+        )) assertEquals(CodeLookup.None, after(changed))
     }
 }

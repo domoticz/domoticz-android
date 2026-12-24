@@ -34,9 +34,9 @@ object RoutineRuns {
     ): RoutineExecution {
         val prefs = SharedPrefUtil(app)
         // a routine of the active server keeps the one of its first request, for its checks and every action
-        var pinned: ServerInfo? = null
+        val pinned = Pinned<ServerInfo>()
         val serverOf = { routine: Routine ->
-            if (!routine.activeServer) server(app, routine) else pinned ?: server(app, routine).also { pinned = it }
+            if (!routine.activeServer) server(app, routine) else pinned.get { server(app, routine) }
         }
         return RoutineExecution(
             log = RoutineRunLog.of(app),
@@ -124,9 +124,15 @@ object RoutineRuns {
         timeoutMs: Long, done: (ActionAnswer) -> Unit,
     ) {
         val pinned = if (routine.activeServer) serverOf(routine) else null
-        val serverId = if (routine.activeServer) pinned?.serverUniqueId else routine.serverId
-        val serverName = if (routine.activeServer) pinned?.serverName else routine.serverName
-        val code = runCatching { RoutineStore.of(app).code(routine, action) }.getOrNull()
+        val gate = SendGate.of(routine, pinned?.let { it.serverUniqueId to it.serverName }) { serverId, serverName ->
+            runCatching { RoutineStore.of(app).code(routine, action, serverId, serverName) }.getOrDefault(CodeLookup.None)
+        }
+        if (gate is SendGate.Stop) {
+            // posted: the answer of a send never comes inside the call
+            Handler(Looper.getMainLooper()).post { done(gate.answer) }
+            return
+        }
+        val (serverId, serverName, code) = gate as SendGate.Go
         var refusal: RoutineRefusal? = null
         var missing = false
         var planned = false

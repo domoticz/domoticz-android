@@ -109,7 +109,7 @@ class RoutineStoreEditTest {
         val old = given()
         val mine = routine().copy(name = "Mine")
         val damagedEntry = json().apply { remove("actions") }
-        val newerEntry = json().apply { addProperty("schema", 2) }
+        val newerEntry = json().apply { addProperty("schema", 3) }
         for ((raw, result) in listOf(
             "broken{" to RoutineSave.Unreadable,
             file(damagedEntry) to RoutineSave.Unreadable,

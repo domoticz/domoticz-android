@@ -76,7 +76,10 @@ object RoutineDispatcher {
             notStarted(app, id)
         }
         val pending = queueAll(decision.routineIds, { id ->
-            val result = enqueue(app, RunRequest(id, kind, event, time, "", spoken = spoken, announced = announced))
+            val result = enqueue(app, RunRequest(
+                id, kind, event, time, "", spoken = spoken, announced = announced,
+                starters = listOf(StarterRef(kind, sourceId.orEmpty(), event)),
+            ))
             result.addListener({
                 try {
                     result.get()
@@ -102,7 +105,10 @@ object RoutineDispatcher {
 
     private fun enqueue(app: Context, request: RunRequest): ListenableFuture<*> = synchronized(queueLock) {
         val log = RoutineRunLog.of(app)
-        val plan = QueuePlan.next(log.queued(request.routineId), RunDirection.of(request.event), request.eventTime, request.spoken)
+        val starter = request.starters.firstOrNull()
+        val plan = QueuePlan.next(
+            log.queued(request.routineId), RunDirection.of(request.event), request.eventTime, request.spoken, starter,
+        )
         val work = OneTimeWorkRequestBuilder<RoutineWorker>()
             .setInputData(
                 workDataOf(
@@ -113,6 +119,7 @@ object RoutineDispatcher {
                     RoutineWorker.GENERATION to plan.queued.generation,
                     RoutineWorker.SPOKEN to request.spoken.name,
                     RoutineWorker.ANNOUNCED to request.announced,
+                    RoutineWorker.SOURCE to starter?.source,
                 )
             )
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)

@@ -119,9 +119,14 @@ object RoutineJson {
         val obj = if (element.isJsonObject) element.asJsonObject else return blocked(element, RoutineProblem.DAMAGED, false)
         val schema = intOrNull(obj.get(SCHEMA))
         if (schema == VERSION) {
-            // what cannot be read completely has a field or value of a later version
-            return parseSchema2(obj)?.let { RoutineEntry.Ready(it) }
-                ?: blocked(element, RoutineProblem.NEEDS_NEWER_VERSION, false)
+            // never trusted to name all its sources: the layout may hold more than is read here
+            return try {
+                RoutineEntry.Ready(readRoutine2(obj))
+            } catch (e: Newer) {
+                blocked(element, RoutineProblem.NEEDS_NEWER_VERSION, false)
+            } catch (e: Exception) {
+                blocked(element, RoutineProblem.DAMAGED, false)
+            }
         }
         if (schema != null && schema > VERSION) return blocked(element, RoutineProblem.NEEDS_NEWER_VERSION, false)
         return try {

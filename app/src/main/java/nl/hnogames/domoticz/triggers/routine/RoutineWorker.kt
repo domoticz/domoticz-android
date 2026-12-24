@@ -62,17 +62,17 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
         val routine = inputData.getString(ROUTINE)
         if (kind == null || event == null || routine == null) return null
         // a newer event of the same direction may have arrived while this run waited
-        val time = synchronized(RoutineDispatcher.queueLock) {
-            QueuePlan.eventTime(
-                inputData.getLong(TIME, 0L), inputData.getLong(GENERATION, -1L),
-                RoutineRunLog.of(applicationContext).queued(routine),
-            )
-        }
+        val queued = synchronized(RoutineDispatcher.queueLock) { RoutineRunLog.of(applicationContext).queued(routine) }
+        val generation = inputData.getLong(GENERATION, -1L)
+        val time = QueuePlan.eventTime(inputData.getLong(TIME, 0L), generation, queued)
+        // work queued before the source was carried has none
+        val own = inputData.getString(SOURCE)?.let { StarterRef(kind, it, event) }
         // work queued before the word was carried has none
         val spoken = SpeechAction.values().firstOrNull { it.name == inputData.getString(SPOKEN) } ?: SpeechAction.TOGGLE
         return RunRequest(
             routine, kind, event, time, id.toString(), spoken = spoken,
             announced = inputData.getBoolean(ANNOUNCED, false),
+            starters = if (own == null) emptyList() else QueuePlan.starters(own, generation, queued),
         )
     }
 
@@ -84,6 +84,7 @@ class RoutineWorker(context: Context, params: WorkerParameters) : Worker(context
         const val GENERATION = "generation"
         const val SPOKEN = "spoken"
         const val ANNOUNCED = "announced"
+        const val SOURCE = "source"
         private const val TAG = "RoutineWorker"
 
         /** Past the runner's own total limit. */

@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.triggers.routine
 import android.content.Context
 import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -110,6 +111,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         read(QUEUED + routineId)?.let {
             QueuedRun(
                 RunDirection.valueOf(it.getString("direction")), it.getLong("generation"), it.getLong("time"), spoken(it),
+                starter(it),
             )
         }
     } catch (e: Exception) {
@@ -118,7 +120,9 @@ class RoutineRunLog(private val store: RoutineRunStore) {
 
     fun queue(routineId: String, run: QueuedRun): Boolean = write(QUEUED + routineId) {
         JSONObject().put("direction", run.direction.name).put("generation", run.generation).put("time", run.eventTime)
-            .putSpoken(run.spoken).toString()
+            .putSpoken(run.spoken).apply {
+                run.latest?.let { put("kind", it.kind.name).put("source", it.source).put("event", it.event.name) }
+            }.toString()
     }
 
     fun unqueue(routineId: String): Boolean = write(QUEUED + routineId) { "" }
@@ -143,6 +147,12 @@ class RoutineRunLog(private val store: RoutineRunStore) {
     /** Entries written without a spoken word, and ones with a word this version does not know, have none. */
     private fun spoken(o: JSONObject) =
         SpeechAction.values().firstOrNull { it.name == o.optString("spoken") } ?: SpeechAction.TOGGLE
+
+    private fun starter(o: JSONObject): StarterRef? {
+        val kind = TriggerKind.values().firstOrNull { it.name == o.optString("kind") } ?: return null
+        val event = TriggerEvent.values().firstOrNull { it.name == o.optString("event") } ?: return null
+        return if (o.has("source")) StarterRef(kind, o.optString("source"), event) else null
+    }
 
     private fun JSONObject.putSpoken(spoken: SpeechAction) =
         apply { if (spoken != SpeechAction.TOGGLE) put("spoken", spoken.name) }

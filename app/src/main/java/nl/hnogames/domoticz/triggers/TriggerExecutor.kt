@@ -34,7 +34,10 @@ data class TriggerTarget(
     val serverName: String?,
     /** The id of the stored entry (its [TriggerKind.idField] value), used to record the last run; null records nothing. */
     val entryId: String? = null,
-)
+) {
+    /** Without the passcode, and without ids and names. */
+    override fun toString() = "TriggerTarget(idx=$idx, scene=$isSceneOrGroup)"
+}
 
 /** What came of running a trigger. Reported once. */
 enum class TriggerOutcome {

@@ -34,6 +34,11 @@ data class DispatchDecision(
     }
 }
 
+/** What one event came from. */
+data class StarterRef(val kind: TriggerKind, val source: String, val event: TriggerEvent) {
+    override fun toString() = "StarterRef($kind, $event)"
+}
+
 /** The run of one routine queued last; [generation] goes up each time the direction turns. */
 data class QueuedRun(
     val direction: RunDirection,
@@ -41,6 +46,8 @@ data class QueuedRun(
     val eventTime: Long,
     /** The "on" or "off" said with a voice phrase. */
     val spoken: SpeechAction = SpeechAction.TOGGLE,
+    /** Where the newest event came from. */
+    val latest: StarterRef? = null,
 )
 
 /**
@@ -53,14 +60,22 @@ data class QueuePlan(val policy: ExistingWorkPolicy, val queued: QueuedRun) {
     companion object {
         fun next(
             last: QueuedRun?, direction: RunDirection, eventTime: Long, spoken: SpeechAction = SpeechAction.TOGGLE,
+            latest: StarterRef? = null,
         ): QueuePlan = when {
-            last == null -> QueuePlan(ExistingWorkPolicy.KEEP, QueuedRun(direction, 0, eventTime, spoken))
+            last == null -> QueuePlan(ExistingWorkPolicy.KEEP, QueuedRun(direction, 0, eventTime, spoken, latest))
             last.direction == direction && last.spoken == spoken ->
-                QueuePlan(ExistingWorkPolicy.KEEP, last.copy(eventTime = eventTime))
+                QueuePlan(ExistingWorkPolicy.KEEP, last.copy(eventTime = eventTime, latest = latest))
             else -> QueuePlan(
-                ExistingWorkPolicy.APPEND_OR_REPLACE, QueuedRun(direction, last.generation + 1, eventTime, spoken),
+                ExistingWorkPolicy.APPEND_OR_REPLACE, QueuedRun(direction, last.generation + 1, eventTime, spoken, latest),
             )
         }
+
+        /**
+         * The starters a run that starts now stands for: that of its [own] event, and that of the latest event of its own
+         * [generation], which was handed to it.
+         */
+        fun starters(own: StarterRef?, generation: Long, queued: QueuedRun?): List<StarterRef> =
+            listOfNotNull(own, queued?.takeIf { it.generation == generation }?.latest).distinct()
 
         /** The event time a run that starts now goes by: that of the latest event of its own [generation]. */
         fun eventTime(own: Long, generation: Long, queued: QueuedRun?): Long =

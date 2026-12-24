@@ -109,16 +109,29 @@ class RoutineStore(private val prefs: RoutinePrefs) {
     /** See [RoutineSnapshot.isNewer]. */
     fun isNewer(): Boolean = snapshot().isNewer()
 
-    /** The passcode to send with [action] of [routine]; null when none is stored for this very device and server. */
-    fun code(routine: Routine, action: RoutineAction): String? {
-        val id = action.id ?: return null
-        val stored = RoutineCodes.read(prefs.getString(CODES_KEY))?.get(routine.id)?.get(id) ?: return null
-        return stored.code.takeIf { stored.fits(routine, action) }
+    /** The passcode to send with [action] of [routine] to the server [serverId] / [serverName]. */
+    internal fun code(
+        routine: Routine, action: RoutineAction, serverId: String? = routine.serverId, serverName: String? = routine.serverName,
+    ): CodeLookup {
+        val id = action.id ?: return CodeLookup.None
+        val stored = RoutineCodes.read(prefs.getString(CODES_KEY))?.get(routine.id)?.get(id) ?: return CodeLookup.None
+        return stored.lookup(routine, action, serverId, serverName)
     }
 
-    /** Stores the passcode of [action], or removes it when [code] is null or empty. An action needs an id to have one. */
-    fun setCode(routine: Routine, action: RoutineAction, code: String?): RoutineWrite = synchronized(lock) {
+    /**
+     * Stores the passcode of [action], or removes it when [code] is null or empty. An action needs an id to have one. For a
+     * routine of the active server, [activeId] and [activeName] name the server that is active while the code is entered:
+     * the code is only ever sent to that one.
+     */
+    fun setCode(
+        routine: Routine, action: RoutineAction, code: String?, activeId: String? = null, activeName: String? = null,
+    ): RoutineWrite = synchronized(lock) {
         val id = action.id ?: return@synchronized RoutineWrite.INVALID
+        if (!code.isNullOrEmpty() && routine.activeServer && activeId.isNullOrEmpty() && activeName.isNullOrEmpty()) {
+            return@synchronized RoutineWrite.INVALID
+        }
+        val serverId = if (routine.activeServer) activeId else routine.serverId
+        val serverName = if (routine.activeServer) activeName else routine.serverName
         val raw = prefs.getString(CODES_KEY)
         if (RoutineCodes.isNewer(raw)) return@synchronized RoutineWrite.NEWER_VERSION
         val stored = RoutineCodes.read(raw)
@@ -127,7 +140,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         val next = stored.orEmpty().toMutableMap()
         val actions = next[routine.id].orEmpty().toMutableMap()
         if (code.isNullOrEmpty()) actions.remove(id)
-        else actions[id] = RoutineCode(action.idx, action.isSceneOrGroup, routine.serverId, routine.serverName, code)
+        else actions[id] = RoutineCode(action.idx, action.isSceneOrGroup, serverId, serverName, code)
         next[routine.id] = actions
         val values = LinkedHashMap<String, String>()
         if (stored == null) backUp(values, CODES_KEY, raw, prefs.getString(backupKey(CODES_KEY)))
@@ -437,7 +450,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             if (replaces && routines != null) {
                 if (now is RoutineList.Unreadable) backUp(values, KEY, current, null)
                 values[KEY] = routines
-                importCodes(values, incoming as RoutineList.Ok, imported[CODES_KEY] as? String, currentCodes)
+                importCodes(values, incoming as RoutineList.Ok, now, imported[CODES_KEY] as? String, currentCodes)
             }
             values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, incoming, theirs, replaces, replacedKinds)
             return values
@@ -445,10 +458,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
         /**
          * The codes that go with the imported routines: the file's own, else the current one of the same routine and
-         * action while that is still for the same device and server.
+         * action, but only while the import leaves what starts the routine, what it checks, what it does and its server
+         * as they are. A code entered for one routine must not serve a changed one.
          */
         private fun importCodes(
-            values: MutableMap<String, String>, incoming: RoutineList.Ok, imported: String?, current: String?,
+            values: MutableMap<String, String>, incoming: RoutineList.Ok, now: RoutineList, imported: String?,
+            current: String?,
         ) {
             if (RoutineCodes.isNewer(current)) return
             val theirs = RoutineCodes.read(imported).orEmpty()
@@ -460,10 +475,27 @@ class RoutineStore(private val prefs: RoutinePrefs) {
                     is RoutineEntry.Blocked -> it.id
                 }
             }.toSet()
-            val merged = ids.associateWith { mine?.get(it).orEmpty() + theirs[it].orEmpty() }.filterValues { it.isNotEmpty() }
+            val before = ready(now)
+            val after = ready(incoming)
+            val unchanged = ids.filter { id -> sameRun(before[id], after[id]) }.toSet()
+            val merged = ids.associateWith { id ->
+                mine?.get(id)?.takeIf { id in unchanged }.orEmpty() + theirs[id].orEmpty()
+            }.filterValues { it.isNotEmpty() }
             val next = RoutineCodes.prune(merged, incoming.entries)
             if (mine == null) backUp(values, CODES_KEY, current, null)
             if (current != null || next.isNotEmpty()) values[CODES_KEY] = RoutineCodes.write(next)
+        }
+
+        private fun ready(list: RoutineList): Map<String, Routine> = (list as? RoutineList.Ok)?.entries.orEmpty()
+            .filterIsInstance<RoutineEntry.Ready>()
+            .associate { it.routine.id to it.routine }
+
+        /** Whether both start, check and do the same on the same server. */
+        private fun sameRun(a: Routine?, b: Routine?): Boolean {
+            if (a == null || b == null) return false
+            val one = RoutineJson.toJson(a)
+            val other = RoutineJson.toJson(b)
+            return listOf("server", "when", "checks", "actions").all { one.get(it) == other.get(it) }
         }
 
         /** Whether a stored routine holds a source, read at each call. */

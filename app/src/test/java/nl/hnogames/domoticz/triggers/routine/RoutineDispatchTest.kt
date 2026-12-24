@@ -85,6 +85,18 @@ class RoutineDispatchTest {
 
     @Test
     fun aWaitingRunGetsTheTimeOfTheNewestEventOfItsDirection() {
+        val one = StarterRef(TriggerKind.GEOFENCE, "7", TriggerEvent.ENTER)
+        val other = one.copy(source = "8")
+        val queued = QueuePlan.next(null, RunDirection.ARRIVE, 1_000, latest = one).queued
+        val log = RoutineRunLog(object : RoutineRunStore {
+            val map = HashMap<String, String>()
+            override fun get(key: String) = map[key]
+            override fun put(key: String, value: String) = true.also { map[key] = value }
+        })
+        log.queue("r1", QueuePlan.next(queued, RunDirection.ARRIVE, 2_000, latest = other).queued)
+        assertEquals(listOf(one, other), QueuePlan.starters(one, queued.generation, log.queued("r1")))
+        assertEquals(listOf(one), QueuePlan.starters(one, queued.generation + 1, log.queued("r1")))
+
         val first = QueuePlan.next(null, RunDirection.ARRIVE, 1_000)
         assertEquals(QueuePlan(ExistingWorkPolicy.KEEP, QueuedRun(RunDirection.ARRIVE, 0, 1_000)), first)
         val later = 1_000 + RoutineExecution.MAX_AGE_MS + 1

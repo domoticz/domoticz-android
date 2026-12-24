@@ -50,6 +50,8 @@ data class RunRequest(
     val spoken: SpeechAction = SpeechAction.TOGGLE,
     /** The firing point has already notified of this event, so a success is not told again. */
     val announced: Boolean = false,
+    /** Where the event came from, more than one when a later event was handed to a waiting run; empty when not known. */
+    val starters: List<StarterRef> = emptyList(),
 )
 
 /** What came of the lookup and send of one action. */
@@ -125,6 +127,11 @@ class RoutineExecution(
         if (request.mode == RunMode.EVENT) admit(request, admitted) else admitTest(request, admitted)
     }
 
+    /** A starter switched off after the event was dispatched no longer runs the routine. */
+    private fun starterOn(routine: Routine, request: RunRequest) = request.starters.isEmpty() || request.starters.any { from ->
+        routine.triggers.any { it.enabled && it.kind == from.kind && it.source == from.source && it.event == from.event }
+    }
+
     /** [done] gets the routine to run; null when it must not run (recorded and told as needed). */
     private fun admit(request: RunRequest, done: (Routine?) -> Unit) {
         val previous = log.last(request.routineId)
@@ -138,6 +145,7 @@ class RoutineExecution(
         val routine = find(request.routineId)
         if (routine == null || !routine.enabled) return done(skip("routine is gone or off"))
         if (!kindEnabled(request.kind)) return done(skip("${request.kind} triggers are off"))
+        if (!starterOn(routine, request)) return done(skip("starter is off or gone"))
         if (now() - request.eventTime > MAX_AGE_MS) return done(skip("event is too old"))
 
         val direction = RunDirection.of(request.event)

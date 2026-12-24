@@ -4,6 +4,7 @@ import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class TriggerExecutorTest {
@@ -81,5 +82,11 @@ class TriggerExecutorTest {
     @Test
     fun sendStep_leavesTheOutcomeToTheServer() {
         assertEquals(null, TriggerExecutor.outcomeOf(TriggerExecutor.PlannedStep.Send(1, 2, 3)))
+    }
+
+    @Test
+    fun theTextOfATargetHoldsNoPasscode() {
+        val text = TriggerTarget(7, "s3cr3t", "Level", false, "server-1", "Home", "tag").toString()
+        for (hidden in listOf("s3cr3t", "server-1", "Home", "tag")) assertFalse(hidden, hidden in text)
     }
 }

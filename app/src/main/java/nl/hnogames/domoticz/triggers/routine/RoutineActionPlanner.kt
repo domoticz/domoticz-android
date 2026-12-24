@@ -66,6 +66,9 @@ enum class RoutineRefusal {
 
     /** The selector no longer has this level. */
     NO_SUCH_LEVEL,
+
+    /** The stored code is for another server, or its server is not known. */
+    CODE_SERVER,
 }
 
 sealed class RoutinePlan {

@@ -1811,6 +1811,7 @@
     <string name="routine_note_not_checked">Could not check this device</string>
     <string name="routine_refused_members_read">The devices of this scene or group could not be read.</string>
     <string name="routine_refused_unsupported">Blinds and some other devices cannot be used in a routine yet.</string>
+    <string name="routine_refused_code_server">The saved code is for another server, or its server is not known. Enter the code again.</string>
     <string name="routine_refused_other">This device cannot be used like this in a routine.</string>
     <string name="routine_source_cannot_check">The device of this trigger cannot be checked now.</string>
     <string name="routine_source_no_id">This trigger cannot be used in a routine yet. Save it again first.</string>

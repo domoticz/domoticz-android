@@ -88,6 +88,21 @@ class RoutineExecutionTest {
         mode: RunMode = RunMode.EVENT,
     ) = execution.start(RunRequest("r1", TriggerKind.NFC, event, eventTime, workId, mode)) { finished++ }
 
+    @Test
+    fun aStarterSwitchedOffAfterTheDispatch_doesNotRun() {
+        val from = StarterRef(TriggerKind.NFC, "tag-a", TriggerEvent.FIRE)
+        fun start(vararg starters: StarterRef) = execution.start(
+            RunRequest("r1", TriggerKind.NFC, TriggerEvent.FIRE, time, "w${works++}", starters = starters.toList()),
+        ) { finished++ }
+        add { it.copy(triggers = listOf(it.triggers.single().copy(enabled = false),
+            RoutineTrigger(TriggerKind.NFC, "tag-b", TriggerEvent.FIRE))) }
+        start(from)
+        assertEquals(emptyList<Int>(), sent)
+        // a later event from another starter was handed to this run
+        start(from, from.copy(source = "tag-b"))
+        assertEquals(listOf(5), sent)
+    }
+
     private fun tested() = updates.filterIsInstance<RunUpdate.Finished>().single().actions.map { it.status }
 
     /** 00:00 to 00:17, which holds the start [time] of 00:16:40 and not half a minute later. */
