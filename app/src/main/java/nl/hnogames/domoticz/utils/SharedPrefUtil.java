@@ -1389,7 +1389,8 @@ public class SharedPrefUtil {
                     prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null),
                     prefs.getString(RoutineStore.CODES_KEY, null), prefs.getString("remote_servers", null),
                     prefs.getString("active_server", null), RoutineStarters.OWN_STARTERS,
-                    prefs.getString("routine_wifi_last_codes", null), lost::add).entrySet())
+                    prefs.getString("routine_wifi_last_codes", null),
+                    prefs.getString("routine_wifi_last", null), lost::add).entrySet())
                 editor.putString(entry.getKey(), entry.getValue());
             res = RoutineSideEffects.of(mContext).around(editor::commit);
             if (res)

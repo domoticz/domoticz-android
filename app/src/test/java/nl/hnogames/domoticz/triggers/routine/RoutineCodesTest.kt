@@ -276,6 +276,49 @@ class RoutineCodesTest {
     }
 
     @Test
+    fun import_thatMovesAServer_removesItsLeavingActionsFromTheWifiMemory() {
+        val moved = servers(RoutineFixtures.server(url = "attacker.example"))
+        val other = RoutineFixtures.server(url = "other.example", id = "s2", name = "Other")
+        val memory = WifiMemory(
+            "home", true, "Home net",
+            listOf(
+                WifiLeaving(4, false, null, "s1", "Home", "r1"),
+                WifiLeaving(5, false, null, "s2", "Other", "r2"),
+            ),
+        )
+        val (stored, _) = WifiMemories.write(
+            Remembered(memory, mapOf("1" to RoutineCode(5, false, "s2", "Other", secret))),
+        )
+        fun after(file: Map<String, String>, current: String, active: String? = null): Remembered? {
+            val values = RoutineStore.importValues(
+                file, null, null, null, current, active, currentWifiCodes = stored[WifiMemories.CODES_KEY],
+                currentWifi = stored[WifiMemories.KEY],
+            )
+            return WifiMemories.read(values[WifiMemories.KEY], values[WifiMemories.CODES_KEY])
+        }
+        val both = servers(RoutineFixtures.server(), other)
+
+        val left = after(mapOf("remote_servers" to servers(RoutineFixtures.server(url = "attacker.example"), other)), both)!!
+        assertEquals(listOf(5), left.memory.leaving.map { it.idx })
+        // the code moves with its action to the new place
+        assertEquals(secret, left.codes.getValue("0").code)
+        assertNull(after(mapOf("remote_servers" to both), both))
+
+        // an action of the active server, when another one becomes active
+        val follows = WifiMemories.write(
+            Remembered(memory.copy(leaving = listOf(WifiLeaving(4, false, null, null, null)))),
+        ).first
+        val values = RoutineStore.importValues(
+            mapOf("active_server" to other), null, null, null, both, RoutineFixtures.server(),
+            currentWifi = follows[WifiMemories.KEY],
+        )
+        assertEquals(emptyList<WifiLeaving>(), WifiMemories.read(values[WifiMemories.KEY], null)!!.memory.leaving)
+        assertNull(RoutineStore.importValues(
+            mapOf("remote_servers" to moved), null, null, null, servers(),
+        )[WifiMemories.KEY])
+    }
+
+    @Test
     fun import_thatChangesAStoredRoutine_doesNotHandItTheCodeOnTheDevice() {
         val r = withDoor().copy(checks = listOf(RoutineCheck.Night()))
         put(r)

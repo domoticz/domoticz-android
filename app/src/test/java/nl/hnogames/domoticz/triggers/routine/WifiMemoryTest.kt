@@ -59,7 +59,7 @@ class WifiMemoryTest {
     @Test fun aDeletedRoutineSwitchesOffOnce() {
         val first = change(emptyList(), "x", joined())
         assertEquals(listOf(lampOff), first.off)
-        assertNull(first.leave.takeIf { it != "home" })
+        assertEquals("home", first.leave)
         assertNull(first.next)
         // the memory is written before anything is sent, so the next change has nothing left
         assertEquals(emptyList<WifiSend>(), change(emptyList(), "y", first.next).off)
@@ -107,6 +107,42 @@ class WifiMemoryTest {
         )
     }
 
+    @Test fun onlyARoutineForTheSameServerCoversTheAction() {
+        val last = joined()
+        // another routine that starts on leaving, with the same switch
+        fun leaver(id: String?, name: String?, active: Boolean = false) =
+            wifi("r2").copy(serverId = id, serverName = name, activeServer = active)
+
+        assertEquals(listOf(lampOff), change(listOf(leaver("s2", "Other")), "x", last).off)
+        for (same in listOf(leaver("s1", "Renamed"), leaver("s9", "Home"), leaver(null, null, active = true))) {
+            assertEquals(emptyList<WifiSend>(), change(listOf(same), "x", last).off)
+        }
+        // the active server is another one now: the routine that follows it does not cover the action for s1
+        assertEquals(
+            listOf(lampOff),
+            change(listOf(leaver(null, null, active = true)), "x", last, activeId = "s2", activeName = "Other").off,
+        )
+    }
+
+    @Test fun anEditedRoutineThatIsStillOnCounts_notWhatWasRemembered() {
+        val last = joined()
+        for (edited in listOf(
+            wifi(action = lamp.copy(idx = 9)),
+            wifi().copy(triggers = wifi().triggers.filter { it.event == TriggerEvent.CONNECT }),
+        )) {
+            assertEquals(emptyList<WifiSend>(), change(listOf(edited), "x", last).off)
+        }
+        val (values, _) = WifiMemories.write(last)
+        assertEquals("r1", WifiMemories.read(values[WifiMemories.KEY], null)!!.memory.leaving.single().routineId)
+    }
+
+    @Test fun theSameSwitchOfTwoRoutinesIsSentOnce_andByTheOneThatIsGone() {
+        val both = change(listOf(wifi(), wifi("r2")), "home", null).next!!
+        assertEquals(listOf(lampOff), change(emptyList(), "x", both).off)
+        // r1 is on and edited, r2 is gone
+        assertEquals(listOf(lampOff), change(listOf(wifi(action = lamp.copy(idx = 9))), "x", both).off)
+    }
+
     @Test fun whatCannotBeReadIsNoMemory() {
         assertNull(WifiMemories.read(null, null))
         assertNull(WifiMemories.read("nonsense", null))
@@ -119,6 +155,9 @@ class WifiMemoryTest {
         val raw = """{"enabled":true,"ssid":"home","name":"N","switchIdx":5,"switchPassword":"1234","value":""}"""
         val kept = (WifiMemories.fromOld(raw, { false }, active) as OldWifi.Keep).remembered
         assertEquals(listOf(WifiLeaving(5, false, null, null, null)), kept.memory.leaving)
+        val owner = wifi().copy(activeServer = true)
+        assertEquals("r1", WifiMemories.bind(kept, listOf(owner)).memory.leaving.single().routineId)
+        assertNull(WifiMemories.bind(kept, listOf(wifi(ssid = "work"))).memory.leaving.single().routineId)
         assertEquals(RoutineCode(5, false, "s1", "Home", "1234"), kept.codes.getValue("0"))
         assertTrue(WifiMemories.needsServer(raw))
         assertEquals(

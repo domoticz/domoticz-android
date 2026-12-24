@@ -130,6 +130,20 @@ class RoutineUpgradeTest {
         assertEquals(Remembered(WifiMemory("net", true, "", emptyList())), memory())
     }
 
+    /** Claims that cannot be read: the action is left out, but never without a copy. */
+    @Test fun anActionThatIsLeftOutAsItCannotBeToldIsBackedUpAndReported() {
+        prefs.map["lastWifiConnection"] = lastWifi
+        prefs.map["remote_servers"] = servers
+        prefs.map[RoutineStore.CLAIMS_KEY] = "[7"
+        run()
+        assertEquals(emptyList<WifiLeaving>(), memory()!!.memory.leaving)
+        assertEquals(lastWifi, prefs.map["lastWifiConnection_before_routines_unparsed_backup"])
+        assertEquals(
+            listOf(TriggerKind.WIFI),
+            RoutineRepairs.read(prefs.map[RoutineRepairs.KEY] as String?).map { it.kind },
+        )
+    }
+
     @Test fun anUnreadableRememberedNetworkIsBackedUp() {
         prefs.map["lastWifiConnection"] = "[7"
         assertEquals(UpgradeResult.Migrated(1), run())

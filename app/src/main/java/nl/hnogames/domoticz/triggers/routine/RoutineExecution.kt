@@ -149,19 +149,18 @@ class RoutineExecution(
         if (routine == null || !routine.enabled) return done(skip("routine is gone or off"))
         if (!kindEnabled(request.kind)) return done(skip("${request.kind} triggers are off"))
         if (!starterOn(routine, request)) return done(skip("starter is off or gone"))
-        if (now() - request.eventTime > MAX_AGE_MS) {
-            notify(RoutineNotice.TooOld(routine))
-            return done(skip("event is too old"))
-        }
-
         val direction = RunDirection.of(request.event)
-        val last = log.accepted(request.routineId)
         val window = if (direction == RunDirection.SCAN) SCAN_DEBOUNCE_MS else PRESENCE_DEBOUNCE_MS
         // "off" right after "on" is another command, not a repeat
-        if (last != null && last.direction == direction && last.spoken == request.spoken &&
+        fun repeats(last: AcceptedRun?) = last != null && last.direction == direction && last.spoken == request.spoken &&
             request.eventTime - last.eventTime in 0 until window
-        ) {
-            return done(skip("repeated event"))
+        if (repeats(log.accepted(request.routineId))) return done(skip("repeated event"))
+        if (now() - request.eventTime > MAX_AGE_MS) {
+            // repeats that waited in the queue together are told once
+            val told = repeats(log.dropped(request.routineId))
+            log.drop(request.routineId, direction, request.eventTime, request.spoken)
+            if (!told) notify(RoutineNotice.TooOld(routine))
+            return done(skip("event is too old"))
         }
         // the marker must be on disk before anything is sent, or a restart would send again
         if (!log.record(request.routineId, record(request, RunState.RUNNING))) {

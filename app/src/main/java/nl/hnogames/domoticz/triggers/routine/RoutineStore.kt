@@ -657,7 +657,8 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
          * its server has the same address after the import, and a routine with a guarded action only stays on then.
          * With [claimFree] the claims of neither side are read, and none are written.
          *
-         * [currentWifiCodes] are those of the Wi-Fi memory, which no file brings; one whose server moves is removed.
+         * [currentWifi] and [currentWifiCodes] are the Wi-Fi memory, which no file brings. A leaving action of it whose
+         * server moves is removed, and so is a code.
          *
          * [loss] is told why codes were removed or routines switched off; such a routine is off with its guarded actions
          * unconfirmed. Codes of a newer version cannot be checked, so changed server settings move them to a backup.
@@ -668,7 +669,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         fun importValues(
             imported: Map<String, *>, current: String?, currentClaims: String?, currentCodes: String? = null,
             currentServers: String? = null, currentActive: String? = null, claimFree: Boolean = false,
-            currentWifiCodes: String? = null, loss: CodeLoss = CodeLoss {},
+            currentWifiCodes: String? = null, currentWifi: String? = null, loss: CodeLoss = CodeLoss {},
         ): Map<String, String> {
             val claimsNow = currentClaims.takeUnless { claimFree }
             val before = RoutineServerAddresses.read(currentServers, currentActive)
@@ -704,6 +705,17 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             if (wifiLeft != wifi) {
                 values[WifiMemories.CODES_KEY] = RoutineCodes.write(wifiLeft)
                 tell(why)
+            }
+            val memory = if (settingsSame) null else WifiMemories.read(currentWifi, null)?.let { last ->
+                val codesByPlace = wifiLeft[WifiMemories.SLOT].orEmpty()
+                WifiMemories.without(last.copy(codes = codesByPlace)) {
+                    before != null && after != null && before.same(it.serverId, it.serverName, after)
+                }
+            }
+            if (memory != null) {
+                values.putAll(WifiMemories.write(memory).first)
+                // no codes left: the stored ones are by the old places
+                if (memory.codes.isEmpty()) values[WifiMemories.CODES_KEY] = RoutineCodes.write(emptyMap())
             }
             if (newer) {
                 values[backupKey(NEWER_CODES)] = currentCodes!!

@@ -106,6 +106,20 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         JSONObject().put("direction", direction.name).put("time", eventTime).putSpoken(spoken).toString()
     }
 
+    /** The last event of the routine that was dropped as too old. */
+    fun dropped(routineId: String): AcceptedRun? = try {
+        read(DROPPED + routineId)?.let {
+            AcceptedRun(RunDirection.valueOf(it.getString("direction")), it.getLong("time"), spoken(it))
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun drop(routineId: String, direction: RunDirection, eventTime: Long, spoken: SpeechAction): Boolean =
+        write(DROPPED + routineId) {
+            JSONObject().put("direction", direction.name).put("time", eventTime).putSpoken(spoken).toString()
+        }
+
     /** The run of the routine that was queued last. */
     fun queued(routineId: String): QueuedRun? = try {
         read(QUEUED + routineId)?.let {
@@ -171,6 +185,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         const val UNKNOWN_NOTICE_EVERY_MS = 6 * 60 * 60 * 1000L
         private const val RUN = "run|"
         private const val ACCEPTED = "accepted|"
+        private const val DROPPED = "dropped|"
         private const val QUEUED = "queued|"
         private const val UNKNOWN_NOTICE = "unknown_notified"
 

@@ -21,6 +21,8 @@ internal data class WifiLeaving(
     /** Both null: the server that is active then. */
     val serverId: String?,
     val serverName: String?,
+    /** The routine it was remembered from; null for one of an old trigger that no routine took over. */
+    val routineId: String? = null,
 ) {
     override fun toString() = "WifiLeaving"
 }
@@ -88,7 +90,7 @@ internal object WifiMemories {
     /** In the format of [RoutineCodes], so a code stays bound to its server. */
     const val CODES_KEY = "routine_wifi_last_codes"
 
-    private const val SLOT = "wifi_last"
+    const val SLOT = "wifi_last"
     private const val VERSION = 1
 
     /** Null when there is none, or none that can be read. */
@@ -101,7 +103,7 @@ internal object WifiMemories {
                 val o = element.asJsonObject
                 WifiLeaving(
                     o.get("idx").asInt, o.get("scene").asBoolean, o.get("value")?.asString, o.get("server")?.asString,
-                    o.get("serverName")?.asString,
+                    o.get("serverName")?.asString, o.get("routine")?.asString,
                 )
             }
             Remembered(
@@ -130,6 +132,7 @@ internal object WifiMemories {
                         a.value?.let { addProperty("value", it) }
                         a.serverId?.let { addProperty("server", it) }
                         a.serverName?.let { addProperty("serverName", it) }
+                        a.routineId?.let { addProperty("routine", it) }
                     })
                 }
             })
@@ -165,9 +168,9 @@ internal object WifiMemories {
                 val action = WifiLeaving(
                     a.idx, a.isSceneOrGroup, a.levelName,
                     routine.serverId.takeUnless { routine.activeServer },
-                    routine.serverName.takeUnless { routine.activeServer },
+                    routine.serverName.takeUnless { routine.activeServer }, routine.id,
                 )
-                // the same switch twice is sent once
+                // the same switch of two routines is kept for both, and sent once
                 if (action !in leaving) leaving[action] = codes[routine.id]?.get(a.id)?.takeIf { it.fits(routine, a) }
             }
         }
@@ -177,8 +180,9 @@ internal object WifiMemories {
     }
 
     /**
-     * The network is now [ssid]. A remembered action is sent once when the network is left, unless a routine that starts
-     * on leaving covers it: that one decides, with its checks. [activeId] and [activeName] are the active server.
+     * The network is now [ssid]. A remembered action is sent once when the network is left, unless the routine it came
+     * from is still there and on, as that one counts as it is now, or another routine that starts on leaving covers it:
+     * that one decides, with its checks. [activeId] and [activeName] are the active server.
      */
     fun change(
         routines: List<Routine>, codes: RoutineCodeMap, ssid: String, last: Remembered?, activeId: String?,
@@ -192,15 +196,49 @@ internal object WifiMemories {
             val dispatched = routines.filter { r ->
                 r.enabled && starts(r, leave, TriggerEvent.DISCONNECT).any { it.enabled }
             }
+            val on = routines.filter { it.enabled }.map { it.id }.toSet()
             previous!!.leaving.mapIndexedNotNull { i, action ->
-                if (covered(dispatched, action, activeId, activeName)) null
+                if (action.routineId in on || covered(dispatched, action, activeId, activeName)) null
                 else send(action, last.codes[i.toString()], activeId, activeName)
             }
+                // one with its passcode goes before one without
+                .sortedBy { it.password.isEmpty() }
+                .distinctBy { listOf(it.idx, it.isSceneOrGroup, it.value, it.serverId, it.serverName) }
         }
         return WifiChange(
             leave, join, off, plan.forgetPrevious || plan.primary != WifiPrimary.NONE,
             join?.let { remember(routines, codes, it) }, previous?.name?.ifEmpty { null }.takeIf { leave != null },
         )
+    }
+
+    /**
+     * [remembered] without the leaving actions that [stays] refuses, and without their codes; null when it refuses none.
+     */
+    fun without(remembered: Remembered, stays: (WifiLeaving) -> Boolean): Remembered? {
+        val leaving = remembered.memory.leaving
+        val kept = leaving.indices.filter { stays(leaving[it]) }
+        if (kept.size == leaving.size) return null
+        val codes = kept.withIndex().mapNotNull { (new, old) -> remembered.codes[old.toString()]?.let { new.toString() to it } }
+        return Remembered(remembered.memory.copy(leaving = kept.map { leaving[it] }), codes.toMap())
+    }
+
+    /**
+     * [remembered] with each action that names no routine given to the one of [routines] that starts on leaving the
+     * network and has its switch: that one took the old trigger over, so it counts as it is from then on.
+     */
+    fun bind(remembered: Remembered, routines: List<Routine>): Remembered {
+        val memory = remembered.memory
+        val leaving = memory.leaving.map { action ->
+            if (action.routineId != null) return@map action
+            val owner = routines.firstOrNull { r ->
+                starts(r, memory.ssid, TriggerEvent.DISCONNECT).isNotEmpty() &&
+                    r.actions.any { it.idx == action.idx && it.isSceneOrGroup == action.isSceneOrGroup } &&
+                    (if (r.activeServer) action.serverId == null && action.serverName == null
+                    else action.serverId == r.serverId || action.serverName == r.serverName)
+            }
+            action.copy(routineId = owner?.id)
+        }
+        return remembered.copy(memory = memory.copy(leaving = leaving))
     }
 
     private fun covered(

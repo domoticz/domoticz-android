@@ -133,7 +133,9 @@ internal class RoutineUpgrade(
         val repairs = result.repairs.toMutableList()
         val remove = result.remove.toMutableSet()
         if (lastWifi != null) {
-            memory(all, lastWifi, server, values, repairs)
+            val converted = (RoutineJson.read(values[RoutineStore.KEY] ?: text(RoutineStore.KEY)) as? RoutineList.Ok)
+                ?.entries.orEmpty().filterIsInstance<RoutineEntry.Ready>().map { it.routine }
+            memory(all, lastWifi, server, converted, values, repairs)
             remove += LAST_WIFI
         }
         values.putAll(RoutineRepairs.add(text(RoutineRepairs.KEY), repairs, RepairOrigin.MIGRATION))
@@ -150,7 +152,8 @@ internal class RoutineUpgrade(
         if ((routines as? RoutineList.Ok)?.newer == true) return UpgradeResult.Waiting(UpgradeWait.NEWER)
         val values = LinkedHashMap<String, String>()
         val repairs = ArrayList<MigrationRepair>()
-        memory(all, lastWifi, server, values, repairs)
+        // nothing was converted now, so no routine takes the remembered action over
+        memory(all, lastWifi, server, emptyList(), values, repairs)
         values.putAll(RoutineRepairs.add(all[RoutineRepairs.KEY] as? String, repairs, RepairOrigin.MIGRATION))
         return committed(values, emptySet(), setOf(LAST_WIFI), repairs.size)
     }
@@ -163,24 +166,34 @@ internal class RoutineUpgrade(
             UpgradeResult.Failed
         }
 
-    /** Adds to [values] what keeps [lastWifi]: the memory, or a backup and a repair when it cannot be read. */
+    /**
+     * Adds to [values] what keeps [lastWifi]: the memory, bound to the routines that were [converted]. When it cannot be
+     * read, or its action is left out although no routine is known to have claimed the network, a backup and a repair.
+     */
     private fun memory(
-        all: Map<String, Any?>, lastWifi: String, server: TriggerMigration.Server?, values: MutableMap<String, String>,
-        repairs: MutableList<MigrationRepair>,
+        all: Map<String, Any?>, lastWifi: String, server: TriggerMigration.Server?, converted: List<Routine>,
+        values: MutableMap<String, String>, repairs: MutableList<MigrationRepair>,
     ) {
         val routines = RoutineJson.read(all[RoutineStore.KEY] as? String)
         // the claims of before this conversion: what it claims itself did run its own action until now
         val stored = all[RoutineStore.CLAIMS_KEY] as? String
         val claims = if (stored == null && RoutineMigration.namesAll(routines)) null else RoutineClaims.read(stored)
         val named = (routines as? RoutineList.Ok)?.entries.orEmpty().flatMap { it.sources }
+        var state = ClaimState.FREE
         val old = WifiMemories.fromOld(lastWifi, { ssid ->
-            if (claims == null) RoutineSource(TriggerKind.WIFI.name, ssid) in named
-            else RoutineClaims.state(routines, claims, TriggerKind.WIFI, ssid) != ClaimState.FREE
+            state = if (claims != null) RoutineClaims.state(routines, claims, TriggerKind.WIFI, ssid)
+            else if (RoutineSource(TriggerKind.WIFI.name, ssid) in named) ClaimState.CLAIMED
+            else ClaimState.FREE
+            state != ClaimState.FREE
         }, server)
         val existing = all[WifiMemories.KEY] != null
         if (old is OldWifi.Keep && !existing) {
-            values.putAll(WifiMemories.write(old.remembered).first)
-        } else if (old != OldWifi.Nothing) {
+            values.putAll(WifiMemories.write(WifiMemories.bind(old.remembered, converted)).first)
+        }
+        val hadAction = (WifiMemories.fromOld(lastWifi, { false }, server) as? OldWifi.Keep)
+            ?.remembered?.memory?.leaving?.isNotEmpty() == true
+        val dropped = hadAction && state != ClaimState.CLAIMED && (existing || state == ClaimState.UNKNOWN)
+        if (old == OldWifi.Unreadable || old is OldWifi.Keep && (existing || dropped)) {
             // never dropped without a copy
             var n = 1
             var key: String
@@ -189,7 +202,7 @@ internal class RoutineUpgrade(
                 n++
             } while (all[key] != null && all[key] != lastWifi)
             values[key] = lastWifi
-            if (old == OldWifi.Unreadable) {
+            if (old == OldWifi.Unreadable || dropped) {
                 repairs += MigrationRepair(TriggerKind.WIFI, -1, RepairProblem.ENTRY_UNREADABLE)
             }
         }

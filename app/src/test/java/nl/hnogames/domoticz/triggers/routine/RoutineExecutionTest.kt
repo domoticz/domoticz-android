@@ -218,6 +218,30 @@ class RoutineExecutionTest {
     }
 
     @Test
+    fun oldRepeatsThatWaitedTogether_areToldOnce() {
+        add(action(5))
+        val old = time - RoutineExecution.MAX_AGE_MS - 10_000
+        run(eventTime = old)
+        run(eventTime = old + 1_000)
+        assertEquals(listOf(RoutineNotice.TooOld(routines.getValue("r1"))), notices)
+        // a later event is another one, and an earlier drop holds nothing back
+        run(eventTime = old + 5_000)
+        assertEquals(2, notices.size)
+        assertEquals(emptyList<Int>(), sent)
+    }
+
+    @Test
+    fun anOldRepeatOfARunThatWasAccepted_isNotToldAsTooOld() {
+        add(action(5))
+        val first = time
+        run(eventTime = first)
+        notices.clear()
+        time += RoutineExecution.MAX_AGE_MS + 1_000
+        run(eventTime = first + 500)
+        assertEquals(emptyList<RoutineNotice>(), notices)
+    }
+
+    @Test
     fun aStopBeforeTheStart_sendsNothing() {
         add(action(5), action(6))
         execution.stop()

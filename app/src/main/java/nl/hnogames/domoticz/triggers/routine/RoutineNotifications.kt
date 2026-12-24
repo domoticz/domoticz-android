@@ -43,7 +43,9 @@ object RoutineNotifications {
             is RoutineNotice.NotStarted -> context.getString(R.string.routine_not_started)
             is RoutineNotice.TooOld -> context.getString(R.string.routine_too_old)
         }
-        post(context, notice.routine.id.hashCode(), name, text)
+        // a dropped event must not replace what was told about an earlier run
+        val id = if (notice is RoutineNotice.TooOld) "old|${notice.routine.id}".hashCode() else notice.routine.id.hashCode()
+        post(context, id, name, text)
     }
 
     /** False when it could not be shown. It opens the trigger screen, where this can be resolved. */
