@@ -1849,6 +1849,7 @@
     <string name="routine_discard_title">Discard changes?</string>
     <string name="routine_leave_title">Close this routine?</string>
     <string name="routine_closed_gone">This routine no longer exists.</string>
+    <string name="routine_needs_confirmation">This may be a lock or protected device. It was only allowed for the command and starters it had.</string>
     <string name="routine_source_used">Another routine took one of these triggers.</string>
     <string name="routine_close">Close</string>
     <string name="routine_test_now">Test now</string>

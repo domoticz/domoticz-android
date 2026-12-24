@@ -77,12 +77,13 @@ public class NotificationUtil {
                         notification.getText(), LATEST_ONLY_ID);
 
                 // The alarm does not wait for the device: the caller counts its hold from the return of this method.
-                // With a device idx its info is fetched first, for the actionable notification.
+                // With a device idx the plain notification is replaced by an actionable one once its info is fetched.
                 final int notificationId = NOTIFICATION_ID;
-                NotificationPolicy.present(notification.getIdx() > 0,
+                String soundFailure = NotificationPolicy.present(notification.getIdx() > 0,
                         () -> HandleAlarmSounds(context, loggedNotification, alarmNot),
-                        () -> buildActionableNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId),
-                        () -> showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId));
+                        () -> showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId),
+                        () -> buildActionableNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId));
+                if (soundFailure != null) Log.w("NOTIFY", "Alarm sound failed: " + soundFailure);
                 return soundsAlarm(prefUtil, loggedNotification, alarmNot);
             }
         } catch (Exception ex) {
@@ -123,9 +124,7 @@ public class NotificationUtil {
             @Override
             public void onReceiveDevice(DevicesInfo device) {
                 if (device == null) {
-                    Log.w("NotificationUtil", "Device not found, showing standard notification");
-                    showStandardNotification(context, notification, prefUtil, loggedNotification,
-                                           alarmNot, mNotificationManager, notificationId);
+                    Log.w("NotificationUtil", "Device not found, keeping the standard notification");
                     return;
                 }
 
@@ -148,7 +147,9 @@ public class NotificationUtil {
                     Log.d("NotificationUtil", "Device is not toggleable, showing enhanced notification");
                 }
 
-                // Show the notification
+                // Replace the plain notification, which already made itself heard
+                builder.setOnlyAlertOnce(true);
+                builder.setSilent(true);
                 if (mNotificationManager != null)
                     mNotificationManager.notify(notificationId, builder.build());
             }
@@ -161,10 +162,8 @@ public class NotificationUtil {
             @Override
             public void onError(Exception error) {
                 // the message can quote the request or the server: the kind only
-                Log.e("NotificationUtil", "Error fetching device, showing standard notification: "
+                Log.e("NotificationUtil", "Error fetching device, keeping the standard notification: "
                         + (error == null ? "unknown" : error.getClass().getSimpleName()));
-                showStandardNotification(context, notification, prefUtil, loggedNotification,
-                                       alarmNot, mNotificationManager, notificationId);
             }
         }, notification.getIdx(), false);
     }

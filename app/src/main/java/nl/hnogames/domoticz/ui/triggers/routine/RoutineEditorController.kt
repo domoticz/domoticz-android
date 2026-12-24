@@ -11,6 +11,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineChecks
 import nl.hnogames.domoticz.triggers.routine.RoutineColor
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.triggers.routine.RoutineConfirmation
 import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineList
@@ -133,6 +134,12 @@ sealed class ActionNote {
 
     /** Night offsets so large that in some season there is no night, or one of a whole day. */
     object LongOffsets : ActionNote()
+
+    /**
+     * The target may be a lock or protected, and the routine was not confirmed for the command and the starters it has
+     * now. Apart from [Refused]: a confirmation can solve this.
+     */
+    object NeedsConfirmation : ActionNote()
 }
 
 sealed class SourceNote {
@@ -1038,13 +1045,17 @@ class RoutineEditorController(
             null -> ActionNote.Checking
             DeviceRead.Missing -> ActionNote.Missing
             DeviceRead.NoServer -> ActionNote.ServerMissing
-            DeviceRead.Offline -> ActionNote.NotChecked
+            DeviceRead.Offline -> if (needsConfirmation(d, row)) ActionNote.NeedsConfirmation else ActionNote.NotChecked
             is DeviceRead.Found -> {
                 val result = RoutineActionRules.commands(read.device, read.members, env.mapper)
                 val name = read.device.name
                 when {
-                    result is RoutineActionRules.Result.Refused ->
-                        ActionNote.Refused(result.reason).takeUnless { result.reason in GUARDS && allowed(d, row) }
+                    result is RoutineActionRules.Result.Refused -> when {
+                        result.reason !in GUARDS -> ActionNote.Refused(result.reason)
+                        covered(d, row) -> null
+                        needsConfirmation(d, row) -> ActionNote.NeedsConfirmation
+                        else -> ActionNote.Refused(result.reason)
+                    }
                     !name.isNullOrBlank() && name != row.action.name -> ActionNote.Renamed(name)
                     else -> null
                 }
@@ -1052,12 +1063,38 @@ class RoutineEditorController(
         }
     }
 
-    /** A stored confirmation for a guarded target holds only while no other kind of starter can reach it. */
-    private fun allowed(d: RoutineDraft, row: ActionRow): Boolean {
-        if (!row.action.allowGuarded) return false
-        val confirmed = d.baselineRoutine()?.triggers?.filter { it.enabled }?.map { it.kind }.orEmpty().toSet()
-        return d.sources.all { !it.enabled || it.kind in confirmed }
+    private fun covered(d: RoutineDraft, row: ActionRow) =
+        RoutineConfirmation.covered(d.baselineRoutine(), row.action, d.toRoutine().triggers)
+
+    /** True when the device, as last read, is a lock, protected or a guarded scene; null when it was not read. */
+    private fun guardedDevice(d: RoutineDraft, row: ActionRow): Boolean? {
+        val read = reads[ref(d, row)] as? DeviceRead.Found ?: return null
+        val result = RoutineActionRules.commands(read.device, read.members, env.mapper)
+        return (result as? RoutineActionRules.Result.Refused)?.reason in GUARDS
     }
+
+    /** True while the first read of the device is on its way. */
+    private fun pending(d: RoutineDraft, row: ActionRow) = ref(d, row).let { it in reads && reads[it] == null }
+
+    /**
+     * Without a device that was read it cannot be told what the target is: then one that was ever let through the guard
+     * needs a confirmation for anything new. A read still on its way is waited for.
+     */
+    private fun needsConfirmation(d: RoutineDraft, row: ActionRow): Boolean {
+        val stored = d.baselineRoutine()
+        if (!RoutineConfirmation.wasAllowed(stored, row.action) || covered(d, row) || pending(d, row)) return false
+        return guardedDevice(d, row)
+            ?: !RoutineConfirmation.unchanged(stored, row.action, d.toRoutine().triggers)
+    }
+
+    /** A confirmation that no longer holds is not kept for a target that needs none: it could become a lock again. */
+    private fun withoutStale(d: RoutineDraft, routine: Routine): Routine = routine.copy(
+        actions = d.actions.map { row ->
+            if (row.action.allowGuarded && !covered(d, row) && guardedDevice(d, row) == false) {
+                row.action.copy(allowGuarded = false)
+            } else row.action
+        },
+    )
 
     private fun checkItem(d: RoutineDraft, row: CheckRow, issues: List<RoutineIssue.Problem>): CheckItem {
         val night = row.check as? RoutineCheck.Night
@@ -1118,7 +1155,7 @@ class RoutineEditorController(
     private fun issues(d: RoutineDraft): List<RoutineIssue> {
         val found = RoutineValidation.check(
             d, { row -> setpointSpec(row.key)?.let { it.min..it.maxValue } }, { row -> offered(row.key)?.commands },
-            { row -> guarded(d, row) }, { row -> offered(row.key)?.colour },
+            { row -> guarded(d, row) }, { row -> offered(row.key)?.colour }, { row -> needsConfirmation(d, row) },
         )
         return if (serverBlocks(d) && found.none { it.problem == RoutineIssue.Problem.NO_SERVER }) {
             found + RoutineIssue(RoutineIssue.Problem.NO_SERVER)
@@ -1161,7 +1198,7 @@ class RoutineEditorController(
             !missing && pick == null,
             !missing && pick == null && d.actions.size < nl.hnogames.domoticz.triggers.routine.Routine.MAX_ACTIONS,
             pick != null,
-            RoutineReason.of(d.toRoutine(), storedRoutines()),
+            d.note?.let { RoutineReason.of(d.toRoutine(), storedRoutines()) },
         )
     }
 
@@ -1188,7 +1225,12 @@ class RoutineEditorController(
         val claims = env.store.snapshot()
         val notes = d.sources.filter { it.routineSource !in owned }.mapNotNull { sourceNote(it, owned, claims) }
         val wrong = issues(d).isNotEmpty() || notes.any { it != SourceNote.Checking }
-        if (wrong || notes.isNotEmpty()) {
+        // whether it has to be confirmed is not known before the device is
+        val waiting = d.actions.any {
+            pending(d, it) && RoutineConfirmation.wasAllowed(d.baselineRoutine(), it.action) && !covered(d, it) &&
+                !RoutineConfirmation.unchanged(d.baselineRoutine(), it.action, d.toRoutine().triggers)
+        }
+        if (wrong || notes.isNotEmpty() || waiting) {
             step = EditorStep.NONE
             if (!wrong) return tell(EditorNotice.StillReading)
             showIssues = true
@@ -1209,9 +1251,13 @@ class RoutineEditorController(
             return
         }
         step = EditorStep.NONE
-        val edited = d.toRoutine(savedName(d))
-        val others = storedRoutines().filter { it.id != edited.id }
-        val routine = edited.copy(note = RoutineNotes.after(edited, d.baselineRoutine(), others))
+        val edited = withoutStale(d, d.toRoutine(savedName(d)))
+        val routine = if (edited.note == null) edited else {
+            val entries = (env.store.list() as? RoutineList.Ok)?.entries.orEmpty()
+            val others = storedRoutines().filter { it.id != edited.id }
+            val blocked = entries.filterIsInstance<RoutineEntry.Blocked>().filter { it.id != edited.id }
+            edited.copy(note = RoutineNotes.after(edited, d.baselineRoutine(), others, blocked))
+        }
         when (val result = env.store.saveEdited(routine, d.baseline, ownStarters, shareStarters = ownStarters)) {
             is RoutineSave.Saved -> {
                 leftTrigger = leftOut(routine)

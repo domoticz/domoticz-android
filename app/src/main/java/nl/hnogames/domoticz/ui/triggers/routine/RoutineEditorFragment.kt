@@ -628,6 +628,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         is ActionNote.Refused -> RoutineEditorStrings.refusal(requireContext(), note.reason)
         ActionNote.NoValue -> getString(R.string.routine_note_no_value)
         ActionNote.LongOffsets -> getString(R.string.routine_note_long_offsets)
+        ActionNote.NeedsConfirmation -> getString(R.string.routine_needs_confirmation)
     }
 
     /** The heading, one card per action so that it can be dragged, and the button. */
@@ -646,7 +647,11 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             }
             val row = EditorRow(
                 item.key, texts.action(item.action),
-                note = item.note.takeUnless { RoutineIssue.Problem.REFUSED_TARGET in item.issues }?.let(::noteText),
+                note = item.note.takeUnless {
+                    // told as the error
+                    RoutineIssue.Problem.REFUSED_TARGET in item.issues ||
+                        it == ActionNote.NeedsConfirmation && RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues
+                }?.let(::noteText),
                 error = actionError(item),
                 onClick = if (item.readOnly) null else ({ chooseCommand(item.key) }),
                 menu = menu,

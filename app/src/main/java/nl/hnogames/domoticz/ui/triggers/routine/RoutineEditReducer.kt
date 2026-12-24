@@ -111,10 +111,13 @@ object RoutineEditReducer {
     private fun action(d: RoutineDraft, key: Int, change: (RoutineAction) -> RoutineAction) =
         d.copy(actions = d.actions.map { if (it.key == key) it.copy(action = changed(it.action, change(it.action))) else it })
 
-    /** An exact action repeats what its trigger did; once its target or command is chosen again it no longer does. */
+    /**
+     * An exact action repeats what its trigger did, and a confirmed one is what the user allowed; once its target or
+     * command is chosen again it is neither.
+     */
     private fun changed(old: RoutineAction, new: RoutineAction): RoutineAction {
         fun what(a: RoutineAction) = listOf(a.idx, a.isSceneOrGroup, a.command, a.value, a.color, a.levelName)
-        return if (what(old) == what(new)) new else new.copy(exact = false)
+        return if (what(old) == what(new)) new else new.copy(exact = false, allowGuarded = false)
     }
 
     /** An idx means another device or sensor on another server, so nothing that holds one goes along. */

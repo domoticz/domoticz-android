@@ -124,9 +124,10 @@ object RoutineHubSection {
         serverCount: Int,
         now: Long,
     ): List<HubItem> {
+        val ready = entries(input.list).filterIsInstance<RoutineEntry.Ready>().map { it.routine }
         val cards = entries(input.list).mapIndexedNotNull { index, entry ->
             if (filter != null && entry.sources.none { it.kind == filter.name }) null
-            else card(index, entry, input, rows, masterOn, serverCount, now)
+            else card(index, entry, ready, input, rows, masterOn, serverCount, now)
         }
         // a list that cannot be read is told by the repair banner, not as "none yet"
         val none = filter == null && cards.isEmpty() && input.list !is RoutineList.Unreadable
@@ -140,7 +141,7 @@ object RoutineHubSection {
     }
 
     private fun card(
-        index: Int, entry: RoutineEntry, input: RoutineHubInput, rows: Map<TriggerKind, List<TriggerRow>>,
+        index: Int, entry: RoutineEntry, ready: List<Routine>, input: RoutineHubInput, rows: Map<TriggerKind, List<TriggerRow>>,
         masterOn: (TriggerKind) -> Boolean, serverCount: Int, now: Long,
     ): HubItem.RoutineCard {
         if (entry !is RoutineEntry.Ready) {
@@ -180,7 +181,7 @@ object RoutineHubSection {
         return HubItem.RoutineCard(
             index, entry, triggers, notes, run(input.lastRun(routine.id), now),
             TriggerRowUi.serverLabel(routine.serverName, serverCount), offKinds,
-            RoutineReason.of(routine, entries(input.list).filterIsInstance<RoutineEntry.Ready>().map { it.routine }),
+            RoutineReason.of(routine, ready),
         )
     }
 }

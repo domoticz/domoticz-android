@@ -212,8 +212,8 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         if (before?.usesSchema2 == true && !schema2) return@synchronized RoutineSave.Newer
         if (before == null && baseline != null) return@synchronized RoutineSave.Gone
         if (before != null) {
-            val now = content(RoutineJson.toJson(before))
-            if (now == content(RoutineJson.toJson(draft))) return@synchronized RoutineSave.Saved(baselineOf(before))
+            val now = content(before)
+            if (now == content(draft)) return@synchronized RoutineSave.Saved(baselineOf(before))
             if (baseline == null || content(baseline) != now) return@synchronized RoutineSave.Changed(baselineOf(before))
         }
         val owned = before?.let { RoutineEntry.Ready(it).sources }.orEmpty().toSet()
@@ -225,7 +225,10 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             state != ClaimState.FREE && !shared
         }
         if (taken) return@synchronized RoutineSave.SourceUsed
-        val next = if (before == null) draft else draft.copy(enabled = before.enabled)
+        val next = if (before == null) draft else draft.copy(
+            enabled = before.enabled,
+            note = draft.note.takeUnless { before.enabled && RoutineNotes.lookOnly(it) },
+        )
         when (save(next)) {
             RoutineWrite.OK -> RoutineSave.Saved(baselineOf(next))
             RoutineWrite.INVALID -> RoutineSave.Invalid
@@ -240,17 +243,21 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         val at = entries.indexOfFirst { idOf(it) == id }
         if (at < 0) return@change RoutineWrite.INVALID
         val entry = entries[at] as? RoutineEntry.Ready ?: return@change RoutineWrite.BLOCKED
-        entries[at] = RoutineEntry.Ready(entry.routine.copy(enabled = enabled))
+        val note = entry.routine.note.takeUnless { enabled && RoutineNotes.lookOnly(it) }
+        entries[at] = RoutineEntry.Ready(entry.routine.copy(enabled = enabled, note = note))
         RoutineWrite.OK
     }
 
-    private fun content(routine: JsonObject): JsonObject = routine.deepCopy().apply { remove("enabled") }
+    /** Without what the switch of the hub changes: whether it is on, and a note that turning it on clears. */
+    private fun content(routine: Routine): JsonObject =
+        RoutineJson.toJson(if (RoutineNotes.lookOnly(routine.note)) routine.copy(note = null) else routine)
+            .apply { remove("enabled") }
 
     /** Null when [baseline] is not a routine, which equals no stored one. */
     private fun content(baseline: String): JsonObject? {
         val json = runCatching { JsonParser.parseString(baseline) }.getOrNull() ?: return null
         val entry = RoutineJson.readEntry(json) as? RoutineEntry.Ready ?: return null
-        return content(RoutineJson.toJson(entry.routine))
+        return content(entry.routine)
     }
 
     /**
@@ -470,7 +477,19 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             return values
         }
 
-        /** An import never switches on a routine or a starter that is switched off on this device. */
+        /**
+         * An imported file cannot confirm a lock: the confirmation stays only where this device has it for the same
+         * action of the same routine, server and starters.
+         */
+        private fun confirmedHere(mine: Routine?, imported: Routine, action: RoutineAction): Boolean =
+            mine != null && mine.serverId == imported.serverId && mine.serverName == imported.serverName &&
+                mine.activeServer == imported.activeServer && action in mine.actions &&
+                RoutineConfirmation.covered(mine, action, imported.triggers)
+
+        /**
+         * An import never switches on a routine or a starter that is switched off on this device, and brings no
+         * confirmation of its own.
+         */
         private fun keepOff(incoming: List<RoutineEntry>, now: RoutineList): List<RoutineEntry> {
             val mine = (now as? RoutineList.Ok)?.entries.orEmpty()
             val before = ready(now)
@@ -487,8 +506,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
                     if (t.enabled && wasOff) t.copy(enabled = false) else t
                 }
                 val enabled = after.enabled && old?.enabled != false && after.id !in off
-                if (enabled == after.enabled && triggers == after.triggers) entry
-                else RoutineEntry.Ready(after.copy(enabled = enabled, triggers = triggers))
+                val starting = after.copy(enabled = enabled, triggers = triggers)
+                val actions = after.actions.map {
+                    if (it.allowGuarded && !confirmedHere(old, starting, it)) it.copy(allowGuarded = false) else it
+                }
+                if (enabled == after.enabled && triggers == after.triggers && actions == after.actions) entry
+                else RoutineEntry.Ready(starting.copy(actions = actions))
             }
         }
 

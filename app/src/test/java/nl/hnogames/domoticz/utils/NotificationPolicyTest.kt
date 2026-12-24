@@ -7,19 +7,25 @@ import org.junit.Test
 
 class NotificationPolicyTest {
     @Test
-    fun theAlarmDoesNotWaitForTheDevice() {
+    fun theAlarmAndAPlainNotificationComeBeforeTheDeviceIsAsked() {
         val done = mutableListOf<String>()
         var answer: Runnable? = null
-        NotificationPolicy.present(true, { done.add("sound") }, { answer = Runnable { done.add("shown") } }) { done.add("plain") }
-        assertEquals(listOf("sound"), done)
+        NotificationPolicy.present(true, { done.add("sound") }, { done.add("plain") }) {
+            done.add("asked")
+            answer = Runnable { done.add("replaced") }
+        }
+        assertEquals(listOf("sound", "plain", "asked"), done)
         answer!!.run()
-        assertEquals(listOf("sound", "shown"), done)
+        assertEquals(listOf("sound", "plain", "asked", "replaced"), done)
     }
 
     @Test
     fun aFailingAlarmStillShowsTheNotification() {
         val done = mutableListOf<String>()
-        NotificationPolicy.present(false, { throw IllegalStateException() }, { done.add("device") }) { done.add("plain") }
+        val failed = NotificationPolicy.present(false, { throw IllegalStateException() }, { done.add("plain") }) {
+            done.add("device")
+        }
+        assertEquals("IllegalStateException", failed)
         assertEquals(listOf("plain"), done)
     }
 

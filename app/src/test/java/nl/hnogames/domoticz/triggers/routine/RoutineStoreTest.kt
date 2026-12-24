@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import com.google.gson.JsonObject
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerStore
@@ -560,5 +561,41 @@ class RoutineStoreTest {
         prefs.map[claimsKey] = "{broken"
         assertEquals(ClaimState.UNKNOWN, claimed("tag-a"))
         assertFalse(claimedBy(TriggerKind.NFC, "tag-a"))
+    }
+
+    @Test
+    fun turningARoutineOnClearsANoteThatOnlyAskedToLook() {
+        for ((note, kept) in listOf("unknown" to null, "beacon_off" to null, "damaged_list" to null, "duplicate" to "duplicate")) {
+            val store = RoutineStore(FakeRoutinePrefs())
+            val routine = RoutineFixtures.routine("r1").copy(enabled = false, note = note)
+            store.save(routine)
+            val baseline = RoutineStore.baselineOf(routine)
+            assertEquals(RoutineWrite.OK, store.setEnabled("r1", true))
+            val now = (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single().routine
+            assertEquals(kept, now.note)
+            // the switch of the hub is no conflict for an open edit, and the edit does not bring the note back
+            val saved = store.saveEdited(routine.copy(name = "Mine"), baseline, true, true)
+            assertTrue(saved is RoutineSave.Saved)
+            val after = (store.list() as RoutineList.Ok).entries.filterIsInstance<RoutineEntry.Ready>().single().routine
+            assertEquals(kept, after.note)
+        }
+    }
+
+    @Test
+    fun anImportBringsNoConfirmationThisDeviceDoesNotHave() {
+        val plain = RoutineFixtures.routine("r1")
+        val confirmed = plain.copy(actions = plain.actions.map { it.copy(allowGuarded = true, id = "a1") })
+        fun json(r: Routine) = RoutineJson.write(listOf(RoutineEntry.Ready(r)), JsonObject())
+        fun imported(file: Routine, current: Routine?): Boolean {
+            val values = RoutineStore.importValues(mapOf("routines" to json(file)), current?.let(::json), null)
+            val read = RoutineJson.read(values["routines"]) as RoutineList.Ok
+            return (read.entries.single() as RoutineEntry.Ready).routine.actions.single().allowGuarded
+        }
+        assertTrue(imported(confirmed, confirmed))
+        assertFalse(imported(confirmed, null))
+        assertFalse(imported(confirmed, plain.copy(actions = plain.actions.map { it.copy(id = "a1") })))
+        val wider = confirmed.copy(triggers = confirmed.triggers + confirmed.triggers[0].copy(source = "tag-new"))
+        assertFalse(imported(wider, confirmed))
+        assertFalse(imported(confirmed.copy(serverId = "other"), confirmed))
     }
 }

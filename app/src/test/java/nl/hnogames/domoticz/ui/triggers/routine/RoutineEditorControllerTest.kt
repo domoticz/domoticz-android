@@ -1028,6 +1028,107 @@ class RoutineEditorControllerTest {
         val e = editor("s3", state, true)
         e.save()
         assertFalse(e.finished)
-        assertTrue(RoutineIssue.Problem.REFUSED_TARGET in e.view()!!.actions.single().issues)
+        assertTrue(RoutineIssue.Problem.NEEDS_CONFIRMATION in e.view()!!.actions.single().issues)
+    }
+
+    // ---- what a confirmation for a lock covers --------------------------------------------------------------------
+
+    private fun lock(idx: Int) = DeviceRead.Found(DeviceFixtures.device(idx = idx, switchTypeVal = 19), null)
+
+    /** A confirmed lock action behind one Wi-Fi starter. */
+    private fun door(exact: Boolean = false, command: RoutineCommand = RoutineCommand.OFF): Routine {
+        val plain = converted()
+        return plain.copy(
+            triggers = listOf(RoutineTrigger(TriggerKind.WIFI, "home", TriggerEvent.CONNECT, name = "Home")),
+            actions = plain.actions.map { it.copy(command = command, exact = exact, allowGuarded = !exact) },
+        )
+    }
+
+    /** The editor on [routine] after its draft was changed. */
+    private fun changed(routine: Routine, change: (RoutineDraft) -> RoutineDraft): RoutineEditorController {
+        val s = MapState()
+        own(routine, s)
+        s["draft"] = RoutineDraftJson.write(change(RoutineDraftJson.read(s["draft"])!!))
+        return editor(routine.id, s, true)
+    }
+
+    private fun also(kind: TriggerKind, source: String, event: TriggerEvent): (RoutineDraft) -> RoutineDraft = { d ->
+        d.copy(sources = d.sources + SourceRow(d.nextKey, kind, source, listOf(EventRow(event)), "More"), nextKey = d.nextKey + 1)
+    }
+
+    private fun assertNeedsConfirmation(c: RoutineEditorController) {
+        val before = stored()
+        c.save()
+        assertFalse(c.finished)
+        assertEquals(before, stored())
+        val item = c.view()!!.actions.single()
+        assertEquals(ActionNote.NeedsConfirmation, item.note)
+        assertTrue(RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues)
+        assertFalse(RoutineIssue.Problem.REFUSED_TARGET in item.issues)
+    }
+
+    @Test fun aSecondStarterOfTheSameKindOrANewEventNeedsANewConfirmation() {
+        env.answer = { lock(it) }
+        for (change in listOf(
+            also(TriggerKind.WIFI, "work", TriggerEvent.CONNECT),
+            also(TriggerKind.WIFI, "home", TriggerEvent.DISCONNECT),
+        )) assertNeedsConfirmation(changed(door(), change))
+    }
+
+    @Test fun anotherCommandDropsTheConfirmation() {
+        env.answer = { lock(it) }
+        val d = RoutineDraft.of(door())
+        val key = d.actions.single().key
+        val on = RoutineEditReducer.reduce(d, RoutineEdit.SetCommand(key, RoutineCommand.ON))
+        assertFalse(on.actions.single().action.allowGuarded)
+        val c = changed(door()) { RoutineEditReducer.reduce(it, RoutineEdit.SetCommand(it.actions.single().key, RoutineCommand.ON)) }
+        c.save()
+        assertFalse(c.finished)
+        assertEquals(RoutineCommand.OFF, stored().single().actions.single().command)
+    }
+
+    @Test fun offlineNothingNewReachesAConfirmedTarget() {
+        env.answer = { DeviceRead.Offline }
+        for (routine in listOf(door(), door(exact = true, command = RoutineCommand.FOLLOW_TRIGGER))) {
+            assertNeedsConfirmation(changed(routine, also(TriggerKind.WIFI, "work", TriggerEvent.CONNECT)))
+        }
+        assertNeedsConfirmation(changed(door()) {
+            RoutineEditReducer.reduce(it, RoutineEdit.SetCommand(it.actions.single().key, RoutineCommand.ON))
+        })
+        val c = own(door().copy(id = "s4"))
+        c.rename("Mine")
+        c.save()
+        assertTrue(c.finished)
+    }
+
+    @Test fun aConvertedExactLockCanBeRenamed_butGetsNoNewStarter() {
+        env.answer = { lock(it) }
+        val routine = door(exact = true, command = RoutineCommand.FOLLOW_TRIGGER)
+        val c = own(routine)
+        assertNull(c.view()!!.actions.single().note)
+        c.rename("Mine")
+        c.save()
+        assertTrue(c.finished)
+        assertNeedsConfirmation(changed(routine.copy(id = "s5"), also(TriggerKind.WIFI, "work", TriggerEvent.CONNECT)))
+    }
+
+    @Test fun overwritingChecksAgainstTheRoutineThatIsStoredNow() {
+        env.answer = { lock(it) }
+        val routine = door()
+        val e = own(routine)
+        e.rename("Mine")
+        env.store.save(routine.copy(actions = routine.actions.map { it.copy(allowGuarded = false) }))
+        e.save()
+        assertEquals(EditorStep.CHANGED, e.step)
+        e.overwrite()
+        assertFalse(e.finished)
+        assertFalse(stored().single().actions.single().allowGuarded)
+    }
+
+    @Test fun aConfirmationThatNoLongerHoldsIsDroppedFromATargetThatNeedsNone() {
+        val c = changed(door(), also(TriggerKind.WIFI, "work", TriggerEvent.CONNECT))
+        c.save()
+        assertTrue(c.finished)
+        assertFalse(stored().single().actions.single().allowGuarded)
     }
 }

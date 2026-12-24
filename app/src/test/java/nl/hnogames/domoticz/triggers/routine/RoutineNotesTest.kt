@@ -32,6 +32,40 @@ class RoutineNotesTest {
     }
 
     @Test
+    fun anUnknownNoteStaysWhenStartersChange() {
+        val before = noted(RoutineMigration.NOTE_UNKNOWN, "tag-a")
+        assertEquals("unknown", RoutineNotes.after(noted("unknown", "tag-c"), before, emptyList()))
+    }
+
+    @Test
+    fun aRoutineThatCannotBeReadCountsAsUsingAStarter() {
+        val before = noted("duplicate", "legacy:r1", on = false)
+        val after = noted("duplicate", "tag-c")
+        fun blocked(sources: List<RoutineSource>, complete: Boolean) = listOf(
+            RoutineEntry.Blocked("{}", RoutineProblem.NEEDS_NEWER_VERSION, "r3", null, sources, complete),
+        )
+        val same = blocked(listOf(RoutineSource("NFC", "tag-c")), true)
+        assertEquals("duplicate", RoutineNotes.after(after, before, emptyList(), same))
+        assertEquals("duplicate", RoutineNotes.after(after, before, emptyList(), blocked(emptyList(), false)))
+        assertNull(RoutineNotes.after(after, before, emptyList(), blocked(emptyList(), true)))
+    }
+
+    @Test
+    fun aConflictNoteClearsOnceTheOtherRoutineIsDeleted() {
+        val noted = noted("replaced_by:r2", "tag-b")
+        assertNull(RoutineNotes.after(noted, noted, emptyList()))
+    }
+
+    @Test
+    fun aRoutineThatIsOnIsNotToldAsLeftOff() {
+        for (code in listOf("beacon_off", "damaged_list", "unknown")) {
+            assertNull(RoutineReason.of(noted(code, "tag-a", enabled = true), emptyList()))
+            assertEquals(code, RoutineReason.of(noted(code, "tag-a"), emptyList())?.code)
+        }
+        assertEquals("duplicate", RoutineReason.of(noted("duplicate", "tag-a", enabled = true), emptyList())?.code)
+    }
+
+    @Test
     fun aStarterAnotherRoutineUsesKeepsAConflictNote() {
         val before = noted("duplicate", "legacy:r1", on = false)
         assertEquals("duplicate", RoutineNotes.after(noted("duplicate", "tag-b"), before, listOf(other)))
