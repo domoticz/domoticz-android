@@ -1903,5 +1903,6 @@
     <string name="routine_reason_starter_in_use">Left off: another routine already uses this starter. Change the starter here or there.</string>
     <string name="routine_reason_replaced_by">Left off: \"%1$s\" took over this starter. Give this routine another starter, or delete it.</string>
     <string name="routine_reason_replaced">Left off: another routine took over this starter. Give this routine another starter, or delete it.</string>
+    <string name="routine_reason_imported">Left off: this routine came from an import. Turn it on to confirm what it does.</string>
     <string name="routine_reason_other">Left off: check this routine before you turn it on.</string>
 </resources>

@@ -21,7 +21,8 @@ internal object RoutineConfirmation {
     private fun what(a: RoutineAction) = listOf(a.idx, a.isSceneOrGroup, a.command, a.value, a.color, a.levelName)
 
     /** Allowed by the user, or converted from a trigger that did exactly this. */
-    private fun carries(a: RoutineAction) = a.allowGuarded || a.exact && a.command == RoutineCommand.FOLLOW_TRIGGER
+    private fun carries(a: RoutineAction) =
+        !a.unconfirmed && (a.allowGuarded || a.exact && a.command == RoutineCommand.FOLLOW_TRIGGER)
 
     /** The starters [action] was confirmed for in [stored]; null when it never was. */
     fun confirmed(stored: Routine?, action: RoutineAction): Set<Starter>? =

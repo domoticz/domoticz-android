@@ -86,7 +86,7 @@ object RoutineJson {
     private val routineKeys2 = routineKeys + "note"
     private val serverKeys2 = serverKeys + "active"
     private val starterKeys = setOf("kind", "source", "events", "name", "enabled", "data")
-    private val actionKeys2 = actionKeys + setOf("exact", "id", "allowGuarded")
+    private val actionKeys2 = actionKeys + setOf("exact", "id", "allowGuarded", "unconfirmed")
 
     private class Damaged : Exception()
     private class Newer : Exception()
@@ -166,6 +166,7 @@ object RoutineJson {
                 extra = without(action, actionKeys2), exact = action.has("exact") && boolean(action, "exact"),
                 id = if (action.has("id")) nonEmpty(action, "id") else null,
                 allowGuarded = action.has("allowGuarded") && boolean(action, "allowGuarded"),
+                unconfirmed = action.has("unconfirmed") && boolean(action, "unconfirmed"),
             )
         }
         val ids = actions.mapNotNull { it.id }
@@ -355,6 +356,7 @@ object RoutineJson {
         if (a.exact) addProperty("exact", true)
         a.id?.let { addProperty("id", it) }
         if (a.allowGuarded) addProperty("allowGuarded", true)
+        if (a.unconfirmed) addProperty("unconfirmed", true)
     }
 
     internal fun toJson(c: RoutineCheck): JsonObject = c.extra.deepCopy().apply {

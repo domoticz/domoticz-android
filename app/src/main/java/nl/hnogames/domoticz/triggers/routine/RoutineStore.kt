@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.triggers.routine
 
 import android.content.Context
 import androidx.preference.PreferenceManager
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import nl.hnogames.domoticz.speech.SpeechMatcher
@@ -31,6 +32,9 @@ enum class RoutineWrite {
 
     /** The stored routines or claims are of a newer version; nothing was written. */
     NEWER_VERSION,
+
+    /** Switching the routine on needs a confirmation that was not given; nothing was written. */
+    UNCONFIRMED,
 
     COMMIT_FAILED,
 }
@@ -245,6 +249,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             RoutineWrite.INVALID -> RoutineSave.Invalid
             RoutineWrite.BLOCKED -> RoutineSave.Unreadable
             RoutineWrite.NEWER_VERSION -> RoutineSave.Newer
+            RoutineWrite.UNCONFIRMED -> RoutineSave.Invalid
             RoutineWrite.COMMIT_FAILED -> RoutineSave.CommitFailed
         }
     }
@@ -254,6 +259,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         val at = entries.indexOfFirst { idOf(it) == id }
         if (at < 0) return@change RoutineWrite.INVALID
         val entry = entries[at] as? RoutineEntry.Ready ?: return@change RoutineWrite.BLOCKED
+        if (enabled && entry.routine.actions.any { it.unconfirmed }) return@change RoutineWrite.UNCONFIRMED
         val note = entry.routine.note.takeUnless { enabled && RoutineNotes.lookOnly(it) }
         entries[at] = RoutineEntry.Ready(entry.routine.copy(enabled = enabled, note = note))
         RoutineWrite.OK
@@ -479,36 +485,66 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             if (replaces && routines != null) {
                 if (now is RoutineList.Unreadable) backUp(values, KEY, current, null)
                 val file = incoming as RoutineList.Ok
+                val refused = changedBlocked(file.entries, now)
                 val kept = keepOff(file.entries, now)
                 values[KEY] = if (kept == file.entries) routines else RoutineJson.write(kept, file.extra)
                 result = file.copy(entries = kept)
-                importCodes(values, result, now, imported[CODES_KEY] as? String, currentCodes)
+                importCodes(values, result, now, imported[CODES_KEY] as? String, currentCodes, refused)
             }
             values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, result, theirs, replaces, replacedKinds)
             return values
         }
 
+        /** The ids of the file's routines that cannot be read here and are not exactly what the device holds. */
+        private fun changedBlocked(incoming: List<RoutineEntry>, now: RoutineList): Set<String> {
+            val mine = (now as? RoutineList.Ok)?.entries.orEmpty().filterIsInstance<RoutineEntry.Blocked>()
+                .map { json(it.raw) }.toSet()
+            return incoming.filterIsInstance<RoutineEntry.Blocked>().filter { json(it.raw) !in mine }.mapNotNull { it.id }
+                .toSet()
+        }
+
+        private fun json(raw: String): JsonElement? = runCatching { JsonParser.parseString(raw) }.getOrNull()
+
         /**
-         * An imported file cannot confirm a lock: the confirmation stays only where this device has it for the same
-         * action of the same routine, server and starters.
+         * An entry of the file that cannot be read may be readable after an update. It is stored switched off, with its
+         * guarded actions unconfirmed, so that it does not start then by itself.
          */
-        private fun confirmedHere(mine: Routine?, imported: Routine, action: RoutineAction): Boolean =
-            mine != null && mine.serverId == imported.serverId && mine.serverName == imported.serverName &&
-                mine.activeServer == imported.activeServer && action in mine.actions &&
-                RoutineConfirmation.covered(mine, action, imported.triggers)
+        private fun off(entry: RoutineEntry.Blocked): RoutineEntry.Blocked {
+            val o = RoutineJson.parseObject(entry.raw) ?: return entry
+            o.addProperty("enabled", false)
+            var guarded = false
+            o.get("actions")?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { element ->
+                val action = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@forEach
+                if (listOf("exact", "allowGuarded").any { action.has(it) }) {
+                    action.addProperty("unconfirmed", true)
+                    guarded = true
+                }
+            }
+            if (guarded && !o.has("note") && (RoutineJson.intOrNull(o.get("schema")) ?: 0) >= RoutineJson.VERSION) {
+                o.addProperty("note", RoutineMigration.NOTE_IMPORTED)
+            }
+            return entry.copy(raw = o.toString())
+        }
 
         /**
          * An import never switches on a routine or a starter that is switched off on this device, and brings no
-         * confirmation of its own.
+         * confirmation of its own: a routine with an exact or allowed action arrives off and unconfirmed, unless this
+         * device has the same one switched on.
          */
         private fun keepOff(incoming: List<RoutineEntry>, now: RoutineList): List<RoutineEntry> {
             val mine = (now as? RoutineList.Ok)?.entries.orEmpty()
             val before = ready(now)
-            val off = mine.filterIsInstance<RoutineEntry.Blocked>().filter { entry ->
+            val blockedMine = mine.filterIsInstance<RoutineEntry.Blocked>()
+            val offHere = blockedMine.filter { entry ->
                 runCatching { JsonParser.parseString(entry.raw).asJsonObject.get("enabled").asBoolean }.getOrNull() == false
             }.mapNotNull { it.id }.toSet()
+            val changed = changedBlocked(incoming, now)
             return incoming.map { entry ->
-                val after = (entry as? RoutineEntry.Ready)?.routine ?: return@map entry
+                if (entry is RoutineEntry.Blocked) {
+                    val same = entry.id !in changed && blockedMine.any { json(it.raw) == json(entry.raw) }
+                    return@map if (same) entry else off(entry)
+                }
+                val after = (entry as RoutineEntry.Ready).routine
                 val old = before[after.id]
                 val triggers = if (old == null) after.triggers else after.triggers.map { t ->
                     val same = old.triggers.filter { it.kind == t.kind && it.source == t.source }
@@ -516,13 +552,15 @@ class RoutineStore(private val prefs: RoutinePrefs) {
                         same.isNotEmpty() && same.none { it.enabled }
                     if (t.enabled && wasOff) t.copy(enabled = false) else t
                 }
-                val enabled = after.enabled && old?.enabled != false && after.id !in off
-                val starting = after.copy(enabled = enabled, triggers = triggers)
-                val actions = after.actions.map {
-                    if (it.allowGuarded && !confirmedHere(old, starting, it)) it.copy(allowGuarded = false) else it
+                val enabled = after.enabled && old?.enabled != false && after.id !in offHere
+                var result = after.copy(enabled = enabled, triggers = triggers)
+                if (RoutineMigration.needsConfirmation(result)) {
+                    val confirmedHere = old != null && old.enabled && old.actions.none { it.unconfirmed } &&
+                        sameRun(old, result)
+                    result = if (confirmedHere) result.copy(actions = result.actions.map { it.copy(unconfirmed = false) })
+                    else RoutineMigration.unconfirmed(result)
                 }
-                if (enabled == after.enabled && triggers == after.triggers && actions == after.actions) entry
-                else RoutineEntry.Ready(starting.copy(actions = actions))
+                if (result == after) entry else RoutineEntry.Ready(result)
             }
         }
 
@@ -533,10 +571,10 @@ class RoutineStore(private val prefs: RoutinePrefs) {
          */
         private fun importCodes(
             values: MutableMap<String, String>, incoming: RoutineList.Ok, now: RoutineList, imported: String?,
-            current: String?,
+            current: String?, refused: Set<String>,
         ) {
             if (RoutineCodes.isNewer(current)) return
-            val theirs = RoutineCodes.read(imported).orEmpty()
+            val theirs = RoutineCodes.read(imported).orEmpty() - refused
             val mine = RoutineCodes.read(current)
             if (mine == null && theirs.isEmpty()) return
             val ids = incoming.entries.mapNotNull {
@@ -568,11 +606,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             .filterIsInstance<RoutineEntry.Blocked>()
             .associate { it.id to it.raw }
 
-        /** Whether both start, check and do the same on the same server. */
+        /** Whether both start, check and do the same on the same server, confirmed or not. */
         internal fun sameRun(a: Routine?, b: Routine?): Boolean {
             if (a == null || b == null) return false
-            val one = RoutineJson.toJson(a)
-            val other = RoutineJson.toJson(b)
+            fun json(r: Routine) = RoutineJson.toJson(r.copy(actions = r.actions.map { it.copy(unconfirmed = false) }))
+            val one = json(a)
+            val other = json(b)
             return listOf("server", "when", "checks", "actions").all { one.get(it) == other.get(it) }
         }
 

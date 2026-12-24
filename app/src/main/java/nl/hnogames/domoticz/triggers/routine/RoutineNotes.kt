@@ -22,7 +22,8 @@ object RoutineNotes {
 
     /** A note that only asks the user to look at the routine: turning it on answers it. */
     fun lookOnly(note: String?): Boolean = when (note?.substringBefore(':')) {
-        RoutineMigration.NOTE_BEACON_OFF, RoutineMigration.NOTE_DAMAGED_LIST, RoutineMigration.NOTE_UNKNOWN -> true
+        RoutineMigration.NOTE_BEACON_OFF, RoutineMigration.NOTE_DAMAGED_LIST, RoutineMigration.NOTE_UNKNOWN,
+        RoutineMigration.NOTE_IMPORTED -> true
         else -> false
     }
 
@@ -49,6 +50,7 @@ object RoutineNotes {
             RoutineMigration.NOTE_BEACON_OFF, RoutineMigration.NOTE_DAMAGED_LIST -> changed || routine.enabled
             // whether another routine took it over is not answered by a change of starters
             RoutineMigration.NOTE_UNKNOWN -> routine.enabled
+            RoutineMigration.NOTE_IMPORTED -> routine.actions.none { it.unconfirmed }
             RoutineMigration.NOTE_NO_ID -> changed
             RoutineMigration.NOTE_DUPLICATE, RoutineMigration.NOTE_REPLACED, RoutineMigration.NOTE_REPLACED_BY,
             RoutineMigration.NOTE_STARTER_IN_USE -> (changed || otherGone) && on.none(::held)

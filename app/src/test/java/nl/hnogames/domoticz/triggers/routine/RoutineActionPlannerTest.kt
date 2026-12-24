@@ -407,6 +407,16 @@ class RoutineActionPlannerTest {
         }
     }
 
+    @Test fun anUnconfirmedImport_getsNothingThroughTheGuard() {
+        val exact = action(RoutineCommand.FOLLOW_TRIGGER).copy(exact = true)
+        for (a in listOf(exact, action(RoutineCommand.ON).copy(allowGuarded = true))) {
+            val unconfirmed = a.copy(unconfirmed = true)
+            assertEquals(refused(RoutineRefusal.LOCK), plan(unconfirmed, lock()))
+            assertEquals(refused(RoutineRefusal.PROTECTED), plan(unconfirmed, protectedSwitch()))
+            assertEquals(true, RoutineActionPlanner.checksMembers(unconfirmed, TriggerKind.NFC))
+        }
+    }
+
     @Test fun allowGuarded_runsALockOrProtectedDevice_withTheOtherRefusalsKept() {
         val on = action(RoutineCommand.ON).copy(allowGuarded = true)
         assertEquals(send(sw, ON), plan(on, lock()))

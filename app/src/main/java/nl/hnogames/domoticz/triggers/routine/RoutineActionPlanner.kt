@@ -110,7 +110,7 @@ object RoutineActionPlanner {
         // a device and a scene number their idx apart
         if (sceneOrGroup != action.isSceneOrGroup) return refused(RoutineRefusal.CHANGED)
         val exact = isExact(action)
-        val allowed = exact || action.allowGuarded
+        val allowed = (exact || action.allowGuarded) && !action.unconfirmed
         VoiceSendGuard.refusal(device)?.let {
             if (!allowed || (it == VoiceRefusal.LOCK && kind == TriggerKind.SPEECH)) return refused(refusalOf(it))
         }
@@ -166,9 +166,11 @@ object RoutineActionPlanner {
 
     /**
      * Whether the members of a scene or group are read and judged by [nl.hnogames.domoticz.triggers.SceneMemberGuard]
-     * before it is switched: always, except for an old trigger's own action that no voice phrase starts.
+     * before it is switched: always, except for an old trigger's own action that no voice phrase starts and that did not
+     * come from an import without a confirmation.
      */
-    fun checksMembers(action: RoutineAction, kind: TriggerKind): Boolean = kind == TriggerKind.SPEECH || !isExact(action)
+    fun checksMembers(action: RoutineAction, kind: TriggerKind): Boolean =
+        kind == TriggerKind.SPEECH || !isExact(action) || action.unconfirmed
 
     /**
      * What the runner makes of the outcome of a planned send. [reason] is what the server said, if anything. A timeout or

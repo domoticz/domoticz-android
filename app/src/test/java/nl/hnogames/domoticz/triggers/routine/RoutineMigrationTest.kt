@@ -454,7 +454,11 @@ class RoutineMigrationTest {
         val result = imported(input(nfc(entry("", password = secret))))
         assertTrue(result.remove.isEmpty())
         assertTrue(result.values.keys.none { key -> TriggerKind.values().any { it.prefKey == key } })
-        assertTrue(routines(result).single().enabled)
+        // an exact action is only switched on after a confirmation
+        val added = routines(result).single()
+        assertFalse(added.enabled)
+        assertTrue(added.actions.single().unconfirmed)
+        assertEquals(RoutineMigration.NOTE_IMPORTED, added.note)
         assertTrue(secret in result.values.getValue(RoutineStore.CODES_KEY))
         assertFalse(secret in result.values.getValue(RoutineStore.KEY))
     }

@@ -133,7 +133,7 @@ class RoutineDraftTest {
         val starter = plain.triggers[0].copy(extra = extra("t"), name = "Door", data = data)
         val routine = plain.copy(
             triggers = listOf(starter, starter.copy(name = "Back door", enabled = false, data = null)),
-            actions = listOf(plain.actions[0].copy(exact = true, id = "a1", allowGuarded = true)),
+            actions = listOf(plain.actions[0].copy(exact = true, id = "a1", allowGuarded = true, unconfirmed = true)),
             note = "duplicate", serverId = null, serverName = null, activeServer = true,
         )
         val draft = RoutineDraft.of(routine)

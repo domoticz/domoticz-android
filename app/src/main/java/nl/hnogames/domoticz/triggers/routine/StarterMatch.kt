@@ -21,7 +21,10 @@ internal sealed class Observed {
         override fun toString() = "Beacon"
     }
 
-    /** [phrase] is what was heard, without an on or off word, compared as [StarterMatch] is told to. */
+    /**
+     * [phrase] is what was heard, compared as [StarterMatch] is told to. The caller must try the full phrase first and
+     * strip a spoken on or off word only when that matches nothing: a phrase may itself end in such a word.
+     */
     data class Speech(val phrase: String) : Observed() {
         override fun toString() = "Speech"
     }

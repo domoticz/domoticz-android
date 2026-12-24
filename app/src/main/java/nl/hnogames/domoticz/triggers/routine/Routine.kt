@@ -30,7 +30,7 @@ data class Routine(
     /** True when a field of schema 2 is used: such a routine is stored as schema 2, and the editor cannot change it yet. */
     val usesSchema2: Boolean
         get() = note != null || activeServer || actions.isEmpty() ||
-            actions.any { it.exact || it.allowGuarded || it.id != null } ||
+            actions.any { it.exact || it.allowGuarded || it.unconfirmed || it.id != null } ||
             triggers.any { it.name != null || !it.enabled || it.data != null }
 
     override fun toString() =
@@ -128,6 +128,11 @@ data class RoutineAction(
     val id: String? = null,
     /** The user allowed this action on a lock, security panel or protected device. */
     val allowGuarded: Boolean = false,
+    /**
+     * Came from an import, and what it does has not been confirmed on this device: [exact] and [allowGuarded] then let
+     * nothing through the guard of locks, and the routine is only switched on after a confirmation.
+     */
+    val unconfirmed: Boolean = false,
 ) {
     override fun toString() = "RoutineAction($command)"
 }

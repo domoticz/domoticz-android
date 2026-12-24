@@ -589,7 +589,10 @@ class RoutineStoreTest {
         fun imported(file: Routine, current: Routine?): Boolean {
             val values = RoutineStore.importValues(mapOf("routines" to json(file)), current?.let(::json), null)
             val read = RoutineJson.read(values["routines"]) as RoutineList.Ok
-            return (read.entries.single() as RoutineEntry.Ready).routine.actions.single().allowGuarded
+            val after = (read.entries.single() as RoutineEntry.Ready).routine
+            val confirmed = after.actions.single().let { it.allowGuarded && !it.unconfirmed }
+            assertEquals(confirmed, after.enabled)
+            return confirmed
         }
         assertTrue(imported(confirmed, confirmed))
         assertFalse(imported(confirmed, null))

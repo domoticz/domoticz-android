@@ -156,7 +156,7 @@ object RoutineEditReducer {
      */
     private fun changed(old: RoutineAction, new: RoutineAction): RoutineAction {
         fun what(a: RoutineAction) = listOf(a.idx, a.isSceneOrGroup, a.command, a.value, a.color, a.levelName)
-        return if (what(old) == what(new)) new else new.copy(exact = false, allowGuarded = false)
+        return if (what(old) == what(new)) new else new.copy(exact = false, allowGuarded = false, unconfirmed = false)
     }
 
     /** An idx means another device or sensor on another server, so nothing that holds one goes along. */

@@ -48,10 +48,16 @@ internal enum class RepairProblem {
 
     /** The entry follows the active server and none is known: its passcode is kept but never sent. */
     CODE_SERVER_UNKNOWN,
+
+    /** An import only: a routine of the file cannot be read here, so neither it nor its codes are added. */
+    ROUTINE_UNREADABLE,
+
+    /** An import only: the codes of the device cannot be read, so none of the file's are stored. */
+    CODES_UNREADABLE,
 }
 
-/** [position] is the place in the stored list, -1 for the list itself. */
-internal data class MigrationRepair(val kind: TriggerKind, val position: Int, val problem: RepairProblem, val name: String? = null) {
+/** [position] is the place in the stored list, -1 for the list itself; [kind] is null when it is about no list. */
+internal data class MigrationRepair(val kind: TriggerKind?, val position: Int, val problem: RepairProblem, val name: String? = null) {
     override fun toString() = "MigrationRepair($kind, $position, $problem)"
 }
 
@@ -108,6 +114,9 @@ internal object RoutineMigration {
     const val NOTE_REPLACED_BY = "replaced_by"
 
     const val NOTE_STARTER_IN_USE = "starter_in_use"
+
+    /** Came from an import and is off until confirmed, see [RoutineAction.unconfirmed]. */
+    const val NOTE_IMPORTED = "imported"
 
     private const val BACKUP = "_before_routines"
     private const val MIGRATED_RUN = "migrated"
@@ -255,7 +264,9 @@ internal object RoutineMigration {
      * The conversion of an export that still holds the trigger lists, merged into what is on the device. [file] holds the
      * lists, claims, routines and codes of the export, [device] the routines, codes and backups that are stored. A routine
      * of the device stays as it is, with its code, also when the file has one with the same id. One that is added arrives
-     * off when the device has a routine, on or off, with the same starter. No list is ever written back.
+     * off when the device has a routine, on or off, with the same starter. One with an exact or allowed action always
+     * arrives off and unconfirmed. A routine of the file that cannot be read is only reported. No list is ever written
+     * back.
      */
     fun importOld(file: MigrationInput, device: MigrationInput): MigrationResult {
         if (file.lists.isEmpty()) return MigrationResult.Wait(MigrationWait.NOTHING_TO_MIGRATE)
@@ -282,27 +293,32 @@ internal object RoutineMigration {
         val theirs = (RoutineJson.read(converted.values[RoutineStore.KEY]) as? RoutineList.Ok)?.entries.orEmpty()
         val there = mine.mapNotNull { idOf(it) }.toSet()
         // what the device has stays as it is, only what it does not know is added
-        val added = theirs.filter { entry -> idOf(entry)?.let { it !in there } ?: (entry !in mine) }
+        val unknown = theirs.filter { entry -> idOf(entry)?.let { it !in there } ?: (entry !in mine) }
+        val added = unknown.filterIsInstance<RoutineEntry.Ready>()
+        val unreadable = unknown.filterIsInstance<RoutineEntry.Blocked>()
+            .map { MigrationRepair(null, -1, RepairProblem.ROUTINE_UNREADABLE, it.name) }
         val skipped = theirs.mapNotNull { idOf(it) }.filter { it in there }.toSet()
-        val used = mine.flatMap { entry ->
-            if (entry is RoutineEntry.Ready) entry.routine.triggers
-            else entry.sources.mapNotNull { source ->
-                TriggerKind.values().firstOrNull { it.name == source.kind }
-                    ?.let { RoutineTrigger(it, source.source, TriggerEvent.FIRE) }
-            }
-        }
+        val starters = mine.map { if (it is RoutineEntry.Ready) it.routine.triggers else startersOf(it as RoutineEntry.Blocked) }
+        val used = starters.flatMap { it.orEmpty() }
+        // one that cannot be compared may use any starter
+        val unknownStarters = starters.any { it == null }
         val arriving = added.map { entry ->
-            val r = (entry as? RoutineEntry.Ready)?.routine
-            val inUse = r != null && r.enabled && r.triggers.any { t ->
+            val r = entry.routine
+            val inUse = r.enabled && r.triggers.any { t ->
                 t.enabled && used.any { StarterMatch.collides(t, it, file.normalize) }
             }
-            if (inUse) RoutineEntry.Ready(r!!.copy(enabled = false, note = NOTE_STARTER_IN_USE)) else entry
+            val off = when {
+                inUse -> r.copy(enabled = false, note = NOTE_STARTER_IN_USE)
+                r.enabled && unknownStarters -> r.copy(enabled = false, note = NOTE_IMPORTED)
+                else -> r
+            }
+            RoutineEntry.Ready(if (needsConfirmation(off)) unconfirmed(off) else off)
         }
 
         val myCodes = RoutineCodes.read(device.codes)
         val fileCodes = RoutineCodes.read(converted.values[RoutineStore.CODES_KEY]).orEmpty()
         val codes = LinkedHashMap(myCodes.orEmpty())
-        for (id in arriving.mapNotNull { idOf(it) }) {
+        for (id in arriving.map { it.routine.id }) {
             codes.remove(id)
             fileCodes[id]?.let { codes[id] = it }
         }
@@ -324,10 +340,38 @@ internal object RoutineMigration {
                 it.how == PlacedAs.SKIPPED && it.kind == repair.kind && it.position == repair.position
             }
         }
+        val lost = if (myCodes == null) listOf(MigrationRepair(null, -1, RepairProblem.CODES_UNREADABLE)) else emptyList()
         return converted.copy(
-            values = values, remove = emptySet(), runs = emptyMap(), placements = placements, repairs = repairs,
-            skipped = skipped,
+            values = values, remove = emptySet(), runs = emptyMap(), placements = placements,
+            repairs = repairs + unreadable + lost, skipped = skipped,
         )
+    }
+
+    /** True when an import of [routine] may only switch it on after a confirmation. */
+    fun needsConfirmation(routine: Routine): Boolean = routine.actions.any { it.exact || it.allowGuarded || it.unconfirmed }
+
+    /** [routine] as an import brings it when the device does not have it: off, and with nothing confirmed. */
+    fun unconfirmed(routine: Routine): Routine = routine.copy(
+        enabled = false,
+        actions = routine.actions.map { if (it.exact || it.allowGuarded) it.copy(unconfirmed = true) else it },
+        note = routine.note ?: NOTE_IMPORTED,
+    )
+
+    /** What a stored routine that cannot be read starts on, as far as it can be compared; null when it cannot. */
+    private fun startersOf(entry: RoutineEntry.Blocked): List<RoutineTrigger>? {
+        val root = RoutineJson.parseObject(entry.raw)
+        // something that is no object never becomes a routine
+            ?: return emptyList<RoutineTrigger>().takeIf { !entry.raw.trimStart().startsWith("{") }
+        val array = root.get("when")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+        return array.map { element ->
+            val o = element.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+            val kind = TriggerKind.values().firstOrNull { it.name == RoutineJson.stringOrNull(o.get("kind")) } ?: return null
+            val source = RoutineJson.stringOrNull(o.get("source")) ?: return null
+            RoutineTrigger(
+                kind, source, TriggerEvent.FIRE, name = RoutineJson.stringOrNull(o.get("name")),
+                data = o.get("data")?.takeIf { it.isJsonObject }?.asJsonObject,
+            )
+        }
     }
 
     private fun idOf(entry: RoutineEntry) = when (entry) {

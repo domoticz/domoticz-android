@@ -27,7 +27,10 @@ internal object RoutineStarterRules {
         .filter { r -> r.triggers.any { StarterMatch.collides(it, starter, normalize) } }
         .map { it.name }
 
-    /** The other routine that has the phrase or alias of a voice [starter]; a phrase belongs to one routine only. */
+    /**
+     * The other routine that has the phrase or alias of a voice [starter]; a phrase belongs to one routine only. It
+     * compares whole phrases: who matches what was heard must try the full phrase before stripping an on or off word.
+     */
     fun phraseTaken(
         routines: List<Routine>, routineId: String, starter: RoutineTrigger, normalize: (String?) -> String,
     ): String? = if (starter.kind != TriggerKind.SPEECH) null

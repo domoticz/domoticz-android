@@ -126,7 +126,7 @@ object RoutineDraftJson {
             RoutineAction(
                 a.get("idx").asInt, a.string("name")!!, a.get("scene").asBoolean,
                 RoutineCommand.valueOf(a.string("command")!!), a.number("value"), a.string("color"), a.string("levelName"),
-                o.getAsJsonObject("extra"), a.has("exact"), a.string("id"), a.has("allowGuarded"),
+                o.getAsJsonObject("extra"), a.has("exact"), a.string("id"), a.has("allowGuarded"), a.has("unconfirmed"),
             ),
         )
     }
