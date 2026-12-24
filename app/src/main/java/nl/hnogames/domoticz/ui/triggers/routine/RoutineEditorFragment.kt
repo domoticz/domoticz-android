@@ -686,6 +686,12 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
                 when (op) {
                     ActionOp.COMMAND -> EditorMenu(getString(R.string.routine_change_command)) { chooseCommand(item.key) }
                     ActionOp.REPLACE -> EditorMenu(getString(R.string.routine_replace_device)) { pickDevice(item.key) }
+                    ActionOp.CODE -> EditorMenu(
+                        getString(
+                            if (item.code == CodeStatus.SAVED || item.code == CodeStatus.ENTERED) R.string.routine_code_replace
+                            else R.string.routine_code_enter
+                        )
+                    ) { askCode(item) }
                     ActionOp.UP -> EditorMenu(getString(R.string.routine_move_up), true) { editor.move(item.key, -1) }
                     ActionOp.DOWN -> EditorMenu(getString(R.string.routine_move_down), true) { editor.move(item.key, 1) }
                     ActionOp.REMOVE -> EditorMenu(getString(R.string.routine_remove)) { editor.removeAction(item.key) }
@@ -693,11 +699,19 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             }
             val row = EditorRow(
                 item.key, texts.action(item.action),
-                note = item.note.takeUnless {
-                    // told as the error
-                    RoutineIssue.Problem.REFUSED_TARGET in item.issues ||
-                        it == ActionNote.NeedsConfirmation && RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues
-                }?.let(::noteText),
+                note = listOfNotNull(
+                    item.note.takeUnless {
+                        // told as the error
+                        RoutineIssue.Problem.REFUSED_TARGET in item.issues ||
+                            it == ActionNote.NeedsConfirmation && RoutineIssue.Problem.NEEDS_CONFIRMATION in item.issues
+                    }?.let(::noteText),
+                    when (item.code) {
+                        CodeStatus.SAVED -> getString(R.string.routine_code_saved)
+                        CodeStatus.ENTERED -> getString(R.string.routine_code_entered)
+                        CodeStatus.REMOVING -> getString(R.string.routine_code_removing)
+                        CodeStatus.NONE, null -> null
+                    },
+                ).joinToString("\n").ifEmpty { null },
                 error = actionError(item),
                 onClick = if (item.readOnly) null else ({ chooseCommand(item.key) }),
                 menu = menu,
@@ -716,6 +730,14 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         if (!view.canAddAction) return listOf(heading) + actions
         val add = EditorButton(getString(R.string.routine_add_action)) { pickDevice(null) }
         return listOf(heading) + actions + EditorCard(6, buttons = listOf(add))
+    }
+
+    private fun askCode(item: ActionItem) {
+        if (childFragmentManager.isStateSaved) return
+        editor.codeTyping = ""
+        RoutineCodeDialog.show(
+            childFragmentManager, item.key, item.action.name, item.code == CodeStatus.SAVED || item.code == CodeStatus.ENTERED,
+        )
     }
 
     private fun testCard() = EditorCard(

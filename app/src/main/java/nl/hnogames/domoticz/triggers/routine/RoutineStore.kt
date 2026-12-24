@@ -154,6 +154,11 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         commit(values)
     }
 
+    /** Whether a code is stored for [action] as [routine] has it. The code itself stays here. */
+    fun hasCode(routine: Routine, action: RoutineAction): Boolean = synchronized(lock) {
+        RoutineCodes.read(prefs.getString(CODES_KEY))?.get(routine.id)?.get(action.id)?.fits(routine, action) == true
+    }
+
     /** The source ids of [kind] that a stored routine names or a claim holds. */
     fun usedSources(kind: TriggerKind): Set<String> {
         val named = (list() as? RoutineList.Ok)?.entries.orEmpty().flatMap { it.sources }
@@ -204,6 +209,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
     fun saveEdited(
         routine: Routine, baseline: String?, schema2: Boolean = false, shareStarters: Boolean = false,
         normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
+    ): RoutineSave = saveEditedWithCodes(routine, baseline, schema2, shareStarters, normalize, emptyMap())
+
+    /** [saveEdited] that stores [codes], by action id, in the same commit as the routine; null removes a code. */
+    internal fun saveEditedWithCodes(
+        routine: Routine, baseline: String?, schema2: Boolean, shareStarters: Boolean, normalize: (String?) -> String,
+        codes: Map<String, RoutineCode?>,
     ): RoutineSave = synchronized(lock) {
         val draft = (RoutineJson.readEntry(RoutineJson.toJson(routine)) as? RoutineEntry.Ready)?.routine
             ?.takeUnless { it.usesSchema2 && !schema2 }
@@ -220,7 +231,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         if (before == null && baseline != null) return@synchronized RoutineSave.Gone
         if (before != null) {
             val now = content(before)
-            if (now == content(draft)) return@synchronized RoutineSave.Saved(baselineOf(before))
+            if (now == content(draft) && codes.isEmpty()) return@synchronized RoutineSave.Saved(baselineOf(before))
             if (baseline == null || content(baseline) != now) return@synchronized RoutineSave.Changed(baselineOf(before))
         }
         val owned = before?.let { RoutineEntry.Ready(it).sources }.orEmpty().toSet()
@@ -244,7 +255,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             enabled = before.enabled,
             note = draft.note.takeUnless { before.enabled && RoutineNotes.lookOnly(it) },
         )
-        when (save(next)) {
+        when (put(next, codes)) {
             RoutineWrite.OK -> RoutineSave.Saved(baselineOf(next))
             RoutineWrite.INVALID -> RoutineSave.Invalid
             RoutineWrite.BLOCKED -> RoutineSave.Unreadable
@@ -334,10 +345,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
     }
 
     /** Adds [routine], or replaces the one with its id. */
-    fun save(routine: Routine): RoutineWrite {
+    fun save(routine: Routine): RoutineWrite = put(routine, emptyMap())
+
+    private fun put(routine: Routine, codes: Map<String, RoutineCode?>): RoutineWrite {
         val entry = RoutineJson.readEntry(RoutineJson.toJson(routine))
         if (entry !is RoutineEntry.Ready) return RoutineWrite.INVALID
-        return change { entries ->
+        return change(codeEdits = routine.id to codes) { entries ->
             val at = entries.indexOfFirst { idOf(it) == routine.id }
             when {
                 at < 0 -> entries.add(entry)
@@ -410,7 +423,8 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
     /** [restored] are the codes of a routine that [edit] brings back. */
     private fun change(
-        discarding: Boolean = false, restored: RoutineCodeMap = emptyMap(), edit: (MutableList<RoutineEntry>) -> RoutineWrite,
+        discarding: Boolean = false, restored: RoutineCodeMap = emptyMap(),
+        codeEdits: Pair<String, Map<String, RoutineCode?>>? = null, edit: (MutableList<RoutineEntry>) -> RoutineWrite,
     ): RoutineWrite = synchronized(lock) {
         val raw = prefs.getString(KEY)
         val list = RoutineJson.read(raw)
@@ -430,12 +444,26 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         values[KEY] = RoutineJson.write(entries, ok?.extra ?: JsonObject())
         // judged on what was stored: rewriting must not turn "cannot tell" into "free"
         values[CLAIMS_KEY] = RoutineClaims.next(claims, entries, ok != null, RoutineClaims.cannotTell(list, claims))
-        // codes that cannot be read stay as they are
-        RoutineCodes.read(prefs.getString(CODES_KEY))?.let { stored ->
+        val rawCodes = prefs.getString(CODES_KEY)
+        val entered = codeEdits?.second.orEmpty()
+        if (entered.isNotEmpty() && RoutineCodes.isNewer(rawCodes)) return@synchronized RoutineWrite.NEWER_VERSION
+        val readable = RoutineCodes.read(rawCodes)
+        // codes that cannot be read stay as they are, unless a new one has to be stored
+        val stored = readable ?: if (entered.values.any { it != null }) emptyMap() else null
+        if (stored != null) {
             val left = entries.mapNotNull { idOf(it) }.toSet()
             val deleted = ok?.entries.orEmpty().mapNotNull { idOf(it) }.toSet() - left
-            val codes = RoutineCodes.prune((restored.filterKeys { it in left } + stored) - deleted, entries)
-            if (codes != stored) values[CODES_KEY] = RoutineCodes.write(codes)
+            val merged = ((restored.filterKeys { it in left } + stored) - deleted).toMutableMap()
+            if (codeEdits != null && entered.isNotEmpty()) {
+                val actions = merged[codeEdits.first].orEmpty().toMutableMap()
+                entered.forEach { (action, code) -> if (code == null) actions.remove(action) else actions[action] = code }
+                merged[codeEdits.first] = actions
+            }
+            val codes = RoutineCodes.prune(merged, entries).filterValues { it.isNotEmpty() }
+            if (codes != readable) {
+                if (readable == null) backUp(values, CODES_KEY, rawCodes, prefs.getString(backupKey(CODES_KEY)))
+                values[CODES_KEY] = RoutineCodes.write(codes)
+            }
         }
         commit(values)
     }

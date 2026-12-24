@@ -636,7 +636,7 @@
     <string name="multi_server">Multi Server</string>
     <string name="export_settings">Export settings</string>
     <string name="export">Export</string>
-    <string name="settings_export_warning">The exported file holds your server passwords and login cookies in plain text. Anyone who can read the file can use them.</string>
+    <string name="settings_export_warning">The exported file holds your server passwords, login cookies and device codes in plain text. Anyone who can read the file can use them.</string>
     <string name="reset_settings">Reset all app settings (WARNING!!)</string>
     <string name="import_settings">Import settings</string>
     <string name="multi_server_settings">Enable multiple server support</string>
@@ -1858,6 +1858,14 @@
     <string name="routine_source_used">Another routine took one of these triggers.</string>
     <string name="routine_close">Close</string>
     <string name="routine_test_now">Test now</string>
+    <string name="routine_code_enter">Enter code</string>
+    <string name="routine_code_replace">Change or remove code</string>
+    <string name="routine_code_remove">Remove code</string>
+    <string name="routine_code_title">Code for %1$s</string>
+    <string name="routine_code_hint">Code</string>
+    <string name="routine_code_saved">Code saved</string>
+    <string name="routine_code_entered">Code is saved when you save the routine</string>
+    <string name="routine_code_removing">Code is removed when you save the routine</string>
     <string name="routine_no_test_guarded">A routine for a lock or protected device cannot be tested. Save it and use one of its triggers.</string>
     <string name="routine_guard_title">Allow this routine to operate a lock or protected device?</string>
     <string name="routine_guard_allow">Allow</string>

@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineChecks
+import nl.hnogames.domoticz.triggers.routine.RoutineCode
 import nl.hnogames.domoticz.triggers.routine.RoutineColor
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineConfirmation
@@ -33,6 +34,7 @@ import nl.hnogames.domoticz.ui.triggers.TriggerServerState
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import org.json.JSONObject
 import java.util.Locale
+import java.util.UUID
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.routine.RoutineMigration
 import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
@@ -191,16 +193,22 @@ data class CheckItem(
 )
 
 /** What the menu of an action can offer. */
-enum class ActionOp { COMMAND, REPLACE, UP, DOWN, REMOVE }
+enum class ActionOp { COMMAND, REPLACE, CODE, UP, DOWN, REMOVE }
+
+/** What is known of the code of an action. The code itself is never shown again. */
+enum class CodeStatus { NONE, SAVED, ENTERED, REMOVING }
 
 data class ActionItem(
     val key: Int, val action: nl.hnogames.domoticz.triggers.routine.RoutineAction, val note: ActionNote?,
     val issues: List<RoutineIssue.Problem>, val canUp: Boolean, val canDown: Boolean, val readOnly: Boolean,
+    /** Null when the target takes no code. */
+    val code: CodeStatus? = null,
 ) {
     /** [readOnly] takes what needs the server; removing does not, and without it the server could not be changed. */
     val ops: List<ActionOp>
         get() = listOfNotNull(
             ActionOp.COMMAND.takeUnless { readOnly }, ActionOp.REPLACE.takeUnless { readOnly },
+            ActionOp.CODE.takeIf { code != null && !readOnly },
             ActionOp.UP.takeIf { canUp }, ActionOp.DOWN.takeIf { canDown }, ActionOp.REMOVE,
         )
 }
@@ -367,7 +375,77 @@ class RoutineEditorController(
     /** The screen is gone for good; answers still to come change nothing. */
     fun clear() {
         cleared = true
+        forgetCodes()
     }
+
+    // ---- codes ---------------------------------------------------------------------------------------------------
+
+    /** A code typed or removed and not saved yet, with what it was for. Only in memory: never in [state] or a draft. */
+    private class PendingCode(
+        val idx: Int, val scene: Boolean, val serverId: String?, val serverName: String?, val code: String?,
+    ) {
+        override fun toString() = "PendingCode"
+    }
+
+    private val pendingCodes = HashMap<Int, PendingCode>()
+
+    /** What stands in the open code dialog, kept here over a rotation. */
+    var codeTyping = ""
+
+    private fun forgetCodes() {
+        pendingCodes.clear()
+        codeTyping = ""
+    }
+
+    /** A code is dropped with its device or server; a removed row keeps it, for the undo. */
+    private fun dropStaleCodes(d: RoutineDraft) {
+        pendingCodes.entries.removeAll { (key, pending) ->
+            val action = d.actions.firstOrNull { it.key == key }?.action ?: return@removeAll false
+            action.idx != pending.idx || action.isSceneOrGroup != pending.scene ||
+                !d.activeServer && (d.serverId != pending.serverId || d.serverName != pending.serverName)
+        }
+    }
+
+    private fun codeStatus(d: RoutineDraft, row: ActionRow): CodeStatus? {
+        if (!ownStarters) return null
+        pendingCodes[row.key]?.let { return if (it.code == null) CodeStatus.REMOVING else CodeStatus.ENTERED }
+        if (env.store.hasCode(d.toRoutine(), row.action)) return CodeStatus.SAVED
+        val read = reads[ref(d, row)] as? DeviceRead.Found
+        // a device that cannot be read may be protected
+        val takes = read?.device?.isProtected ?: RoutineConfirmation.wasAllowed(d.baselineRoutine(), row.action)
+        return CodeStatus.NONE.takeIf { takes }
+    }
+
+    /** The code for the action of row [key], to store with the routine; null removes the stored one. */
+    fun setCode(key: Int, code: String?) {
+        codeTyping = ""
+        if (!ownStarters || code?.isEmpty() == true) return
+        var d = draft ?: return
+        val row = d.actions.firstOrNull { it.key == key } ?: return
+        val active = if (d.activeServer) env.activeServer() ?: return tell(EditorNotice.ServerMissing) else null
+        if (code == null) {
+            if (!env.store.hasCode(d.toRoutine(), row.action)) {
+                pendingCodes.remove(key)
+                return changed()
+            }
+        } else if (row.action.id == null) {
+            // a code is stored under the id of its action
+            val named = row.copy(action = row.action.copy(id = UUID.randomUUID().toString()))
+            d = d.copy(actions = d.actions.map { if (it.key == key) named else it })
+            update(d)
+        }
+        pendingCodes[key] = PendingCode(
+            row.action.idx, row.action.isSceneOrGroup, if (d.activeServer) active?.id else d.serverId,
+            if (d.activeServer) active?.name else d.serverName, code,
+        )
+        changed()
+    }
+
+    private fun codesToSave(d: RoutineDraft): Map<String, RoutineCode?> = d.actions.mapNotNull { row ->
+        val pending = pendingCodes[row.key] ?: return@mapNotNull null
+        val id = row.action.id ?: return@mapNotNull null
+        id to pending.code?.let { RoutineCode(pending.idx, pending.scene, pending.serverId, pending.serverName, it) }
+    }.toMap()
 
     fun noticeShown() {
         notice = null
@@ -415,6 +493,7 @@ class RoutineEditorController(
     }
 
     private fun update(d: RoutineDraft) {
+        dropStaleCodes(d)
         draft = d
         state[DRAFT] = RoutineDraftJson.write(d)
     }
@@ -715,7 +794,7 @@ class RoutineEditorController(
     }
 
     /** Whether leaving loses anything. */
-    val unsaved: Boolean get() = draft?.isDirty == true
+    val unsaved: Boolean get() = draft?.isDirty == true || pendingCodes.isNotEmpty()
 
     /** True once a trigger was made from here: it stays stored when the routine is discarded. */
     val madeTrigger: Boolean get() = state[MADE] == "1"
@@ -1353,6 +1432,7 @@ class RoutineEditorController(
         val actions = d.actions.mapIndexed { index, row ->
             ActionItem(
                 row.key, row.action, actionNote(d, row), of(row.key), !missing && index > 0, !missing && index < d.actions.lastIndex, missing,
+                codeStatus(d, row),
             )
         }
         val free = of(null)
@@ -1459,9 +1539,12 @@ class RoutineEditorController(
             val blocked = entries.filterIsInstance<RoutineEntry.Blocked>().filter { it.id != edited.id }
             edited.copy(note = RoutineNotes.after(edited, d.baselineRoutine(), others, blocked))
         }
-        when (val result = env.store.saveEdited(routine, d.baseline, ownStarters, ownStarters, env::normalize)) {
+        when (val result = env.store.saveEditedWithCodes(
+            routine, d.baseline, ownStarters, ownStarters, env::normalize, codesToSave(d),
+        )) {
             is RoutineSave.Saved -> {
                 leftTrigger = leftOut(routine)
+                forgetCodes()
                 finished = true
             }
             is RoutineSave.Changed -> {
@@ -1519,6 +1602,7 @@ class RoutineEditorController(
         // the dropped edit must not come back, also not when there is nothing to load and the process dies
         draft = null
         pick = null
+        forgetCodes()
         listOf(DRAFT, PICK, PENDING, CHOICE, CURRENT, ENTRY).forEach { state[it] = null }
         prompt = null
         fieldChoice = null
@@ -1543,6 +1627,7 @@ class RoutineEditorController(
     }
 
     fun discard() {
+        forgetCodes()
         finished = true
         changed()
     }
@@ -1554,7 +1639,7 @@ class RoutineEditorController(
 
     fun back() {
         // a new trigger stays stored, which the user has to be told before leaving
-        if (draft?.isDirty != true && !madeTrigger) finished = true else step = EditorStep.DISCARD
+        if (!unsaved && !madeTrigger) finished = true else step = EditorStep.DISCARD
         changed()
     }
 

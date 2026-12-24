@@ -1261,6 +1261,129 @@ class RoutineEditorControllerTest {
         assertEquals(EditorNotice.NoTest, c.notice)
     }
 
+    // ---- the code of a protected device ----------------------------------------------------------------------------
+
+    private fun safe(idx: Int) = DeviceRead.Found(
+        DeviceFixtures.device(idx = idx, name = "Safe") { put("Protected", true) }, null,
+    )
+
+    /** A new routine for a protected device, and the state it is kept in. */
+    private fun newSafe(s: MapState = MapState()): RoutineEditorController {
+        env.answer = { safe(it) }
+        return editor(null, s, true).also {
+            it.addSource(TriggerKind.NFC, "tag-a")
+            assertTrue(it.beginPick(null))
+            it.picked(5, "Safe", false)
+        }
+    }
+
+    private fun RoutineEditorController.code(code: String?) = setCode(draft!!.actions.single().key, code)
+
+    private fun RoutineEditorController.status() = view()!!.actions.single().code
+
+    private fun RoutineEditorController.saveAndAllow() {
+        save()
+        if (step == EditorStep.GUARD) confirmGuard()
+        if (step == EditorStep.CLAIM) confirmClaim()
+    }
+
+    private fun codes() = env.prefs.map["routine_codes"].orEmpty()
+
+    @Test fun aCodeIsStoredWithTheRoutine_andKeptOutOfTheDraftAndState() {
+        val s = MapState()
+        val c = newSafe(s)
+        assertEquals(CodeStatus.NONE, c.status())
+        c.code("90817263")
+        assertEquals(CodeStatus.ENTERED, c.status())
+        assertTrue(codes().isEmpty())
+        assertTrue(s.map.values.all { it.orEmpty().none90817263() })
+        assertTrue(RoutineDraftJson.write(c.draft!!).none90817263())
+        assertTrue(c.draft.toString().none90817263())
+        assertTrue(c.view().toString().none90817263())
+
+        c.saveAndAllow()
+        assertTrue(c.finished)
+        assertTrue("90817263" in codes())
+        assertTrue(stored().single().toString().none90817263())
+
+        val again = editor(stored().single().id, MapState(), true)
+        assertEquals(CodeStatus.SAVED, again.status())
+        again.code("1111")
+        again.saveAndAllow()
+        assertTrue("1111" in codes() && codes().none90817263())
+
+        val removing = editor(stored().single().id, MapState(), true)
+        removing.code(null)
+        assertEquals(CodeStatus.REMOVING, removing.status())
+        assertTrue("1111" in codes())
+        removing.save()
+        assertTrue(removing.finished)
+        assertFalse("1111" in codes())
+    }
+
+    @Test fun aCancelledOrFailedSaveStoresNoCode() {
+        val c = newSafe()
+        c.code("90817263")
+        c.back()
+        assertEquals(EditorStep.DISCARD, c.step)
+        c.keepEditing()
+        c.save()
+        c.confirmGuard()
+        env.prefs.fail = true
+        c.confirmClaim()
+        assertFalse(c.finished)
+        assertTrue(codes().isEmpty())
+        assertEquals(CodeStatus.ENTERED, c.status())
+        c.discard()
+        env.prefs.fail = false
+        assertTrue(codes().isEmpty())
+    }
+
+    @Test fun anotherDeviceDropsTheTypedAndTheStoredCode() {
+        val c = newSafe()
+        c.code("90817263")
+        c.beginPick(c.draft!!.actions.single().key)
+        c.picked(6, "Safe", false)
+        assertEquals(CodeStatus.NONE, c.status())
+        c.saveAndAllow()
+        assertTrue(codes().none90817263())
+
+        val d = editor(stored().single().id, MapState(), true)
+        d.code("2222")
+        d.saveAndAllow()
+        val e = editor(stored().single().id, MapState(), true)
+        e.beginPick(e.draft!!.actions.single().key)
+        e.picked(7, "Safe", false)
+        e.saveAndAllow()
+        assertTrue(e.finished)
+        assertFalse("2222" in codes())
+    }
+
+    @Test fun aCodeOfAnotherServerIsNotKept() {
+        val c = newSafe()
+        c.code("90817263")
+        val draft = c.draft!!
+        val key = draft.actions.single().key
+        c.removeAction(key)
+        env.servers = listOf(EditorServer("s1", "Home"), EditorServer("s2", "Cabin"))
+        assertNotNull(c.chooseServer())
+        c.setServer(1)
+        c.undo()
+        assertTrue(c.draft!!.actions.isEmpty())
+        c.beginPick(null)
+        c.picked(5, "Safe", false)
+        assertEquals(CodeStatus.NONE, c.status())
+    }
+
+    @Test fun withoutStartersOfItsOwnThereIsNoCode() {
+        val c = filled()
+        c.code("90817263")
+        assertNull(c.status())
+        c.save()
+        c.confirmClaim()
+        assertTrue(codes().isEmpty())
+    }
+
     // ---- starters of the routine's own -----------------------------------------------------------------------------
 
     private fun tag(id: String, name: String = "Door") = NFCInfo().also {
