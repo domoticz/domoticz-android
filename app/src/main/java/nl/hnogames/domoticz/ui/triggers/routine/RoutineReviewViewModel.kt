@@ -5,7 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
+import nl.hnogames.domoticz.billing.EntitlementRepository
+import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.triggers.TriggerExecutor
+import nl.hnogames.domoticz.triggers.TriggerFeatureSwitch
+import nl.hnogames.domoticz.triggers.TriggerSwitchRules
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerServer
 import nl.hnogames.domoticz.triggers.routine.Routine
@@ -17,6 +21,7 @@ import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.triggers.TriggerKindUi
+import nl.hnogames.domoticz.ui.triggers.TriggerMasterPrefs
 import nl.hnogames.domoticz.ui.triggers.TriggerRepository
 
 /** Reads the devices of the routines to review and keeps what is chosen over a rotation and a new process. */
@@ -76,10 +81,10 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
     }
 
     /**
-     * The yes to [ask]. One outcome per routine that was asked about; one that changed since is refused as
+     * The yes to [ask]. One outcome per routine that was asked about, by id; one that changed since is refused as
      * [RoutineWrite.INVALID] and shown again.
      */
-    internal fun confirmAsked(): List<RoutineWrite> {
+    internal fun confirmAsked(): Map<String, RoutineWrite> {
         publish()
         val shown = asked
         val still = RoutineReviewModel.selected(_items.value.orEmpty(), shown)
@@ -89,7 +94,23 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
         asked = emptyMap()
         chosen = emptyMap()
         publish()
-        return result + List(shown.size - still.size) { RoutineWrite.INVALID }
+        val done = still.map { it.routine.id }.zip(result).toMap()
+        return shown.keys.associateWith { done[it] ?: RoutineWrite.INVALID }
+    }
+
+    /** Switches on what of [kinds] can be, and returns the rest. */
+    fun turnMastersOn(kinds: List<TriggerKind>): List<TriggerKind> = kinds.filterNot { kind ->
+        val app = getApplication<Application>()
+        val feature = TriggerSwitchRules.featureOf(kind)
+        val allowed = TriggerSwitchRules.verdict(
+            kind, EntitlementRepository.isPremium(), true, feature == null || PermissionGate.isUsable(app, feature),
+            kind != TriggerKind.NFC || TriggerFeatureSwitch.isNfcSupported(app),
+        ) == TriggerSwitchRules.Verdict.ALLOW
+        if (allowed) {
+            TriggerMasterPrefs.set(app, kind, true)
+            repo.masterChanged(kind, true)
+        }
+        allowed
     }
 
     internal fun confirm(id: String, shown: String): RoutineWrite {

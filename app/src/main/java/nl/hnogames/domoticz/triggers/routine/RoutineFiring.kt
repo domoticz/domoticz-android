@@ -101,14 +101,47 @@ internal data class WifiStep(val ssid: String, val event: TriggerEvent, val anno
     }
 }
 
+/** What a change of network asked [start] to do; [update] tells what was stored and what is still to be sent. */
+internal class WifiStarted<D>(val update: WifiUpdate, val leave: D?, val join: D?)
+
+/**
+ * Pure: what each event of the phone is matched as. [start] is given what was observed, the event and whether it is
+ * announced.
+ */
+internal class RoutineEvents<D>(private val start: (Observed, TriggerEvent, Boolean) -> D) {
+    fun tag(tagId: String): D = start(Observed.Source(TriggerKind.NFC, tagId), TriggerEvent.FIRE, false)
+
+    fun qr(code: String?): D = start(Observed.Source(TriggerKind.QR, code.orEmpty()), TriggerEvent.FIRE, false)
+
+    fun bluetooth(address: String?, name: String?, event: TriggerEvent, announced: Boolean): D =
+        start(Observed.Bluetooth(address, name), event, announced)
+
+    fun beacon(region: String?, event: TriggerEvent, announced: Boolean): D =
+        start(Observed.Beacon(region), event, announced)
+
+    fun place(id: Int, event: TriggerEvent, announced: Boolean): D =
+        start(Observed.Source(TriggerKind.GEOFENCE, id.toString()), event, announced)
+
+    /** Stores in [store] what is to be remembered of the network [ssid], then starts for leaving and joining. */
+    fun wifi(store: RoutineStore, ssid: String, activeId: String?, activeName: String?, announced: Boolean): WifiStarted<D> {
+        val update = store.changeWifi(ssid, activeId, activeName)
+        val (leaving, joining) = WifiStep.of(update, ssid, announced)
+        fun run(step: WifiStep) = start(Observed.Source(TriggerKind.WIFI, step.ssid), step.event, step.announced)
+
+        val leave = leaving?.let { run(it) }
+        return WifiStarted(update, leave, joining?.let { run(it) })
+    }
+}
+
 /** The firing points of routines that own their starters. No premium check: a run has its own rules. */
 object RoutineStarts {
-    private fun start(context: Context, observed: Observed, event: TriggerEvent, announced: Boolean) =
+    private fun events(context: Context) = RoutineEvents { observed, event, announced ->
         RoutineDispatcher.start(context, observed, event, announced = announced)
+    }
 
     @JvmStatic
     fun tag(context: Context, tagId: String): RoutineDispatcher.Dispatched =
-        start(context, Observed.Source(TriggerKind.NFC, tagId), TriggerEvent.FIRE, false)
+        events(context).tag(tagId)
 
     /** Whether no routine has the tag that [started] nothing; false when that cannot be told. */
     @JvmStatic
@@ -119,7 +152,7 @@ object RoutineStarts {
 
     @JvmStatic
     fun qr(context: Context, code: String?): QrStart {
-        val started = start(context, Observed.Source(TriggerKind.QR, code.orEmpty()), TriggerEvent.FIRE, false)
+        val started = events(context).qr(code)
         val knownButOff = StarterMatch.qrKnownButOff(RoutineStore.of(context).ready(), code.orEmpty())
         return QrStart(
             QrOutcome.of(started.routineIds.isNotEmpty(), knownButOff, started.unknown),
@@ -130,15 +163,15 @@ object RoutineStarts {
     @JvmStatic
     fun bluetooth(
         context: Context, address: String?, name: String?, event: TriggerEvent, announced: Boolean,
-    ): RoutineDispatcher.Dispatched = start(context, Observed.Bluetooth(address, name), event, announced)
+    ): RoutineDispatcher.Dispatched = events(context).bluetooth(address, name, event, announced)
 
     @JvmStatic
     fun beacon(context: Context, region: String?, event: TriggerEvent, announced: Boolean): RoutineDispatcher.Dispatched =
-        start(context, Observed.Beacon(region), event, announced)
+        events(context).beacon(region, event, announced)
 
     @JvmStatic
     fun place(context: Context, id: Int, event: TriggerEvent, announced: Boolean): RoutineDispatcher.Dispatched =
-        start(context, Observed.Source(TriggerKind.GEOFENCE, id.toString()), event, announced)
+        events(context).place(id, event, announced)
 
     /** Whether the state of the place [id] is to be followed; also when that cannot be told, so it stays right. */
     @JvmStatic
@@ -162,14 +195,11 @@ object RoutineStarts {
     fun wifi(context: Context, ssid: String, announced: Boolean): WifiRun {
         val app = context.applicationContext
         val active = ServerUtil(app).activeServer
-        val store = RoutineStore.of(app)
-        val update = store.changeWifi(ssid, active?.serverUniqueId, active?.serverName)
-        val (leaving, joining) = WifiStep.of(update, ssid, announced)
-        fun run(step: WifiStep) =
-            start(app, Observed.Source(TriggerKind.WIFI, step.ssid), step.event, step.announced)
-
-        val leave = leaving?.let { run(it) }
-        val join = joining?.let { run(it) }
+        val started =
+            events(app).wifi(RoutineStore.of(app), ssid, active?.serverUniqueId, active?.serverName, announced)
+        val update = started.update
+        val leave = started.leave
+        val join = started.join
         val change = (update as? WifiUpdate.Changed)?.change
         val notice = if (update == WifiUpdate.Unreadable) join?.names?.firstOrNull()
         else change?.noticeName(join?.names.orEmpty(), leave?.names.orEmpty())

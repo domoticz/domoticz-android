@@ -8,7 +8,17 @@ import nl.hnogames.domoticz.triggers.routine.Routine
  * routines that are on start again, so the user decides.
  */
 internal data class RoutineMasterPlan(val turnOn: List<TriggerKind>, val ask: List<TriggerKind>, val others: Int) {
+    /** Every kind that is off, to be asked about together. */
+    val off: List<TriggerKind> get() = turnOn + ask
+
     companion object {
+        /** What is off of the kinds that the routines [ids], now switched on, start by. */
+        fun switchedOn(ids: Set<String>, routines: List<Routine>, masterOn: (TriggerKind) -> Boolean): RoutineMasterPlan {
+            val (switched, others) = routines.partition { it.id in ids }
+            val kinds = switched.filter { it.enabled }.flatMap { r -> r.triggers.filter { it.enabled }.map { it.kind } }
+            return of(kinds.distinct().filterNot(masterOn), others)
+        }
+
         fun of(off: List<TriggerKind>, others: List<Routine>): RoutineMasterPlan {
             fun waiting(kind: TriggerKind) =
                 others.filter { r -> r.enabled && r.triggers.any { it.enabled && it.kind == kind } }.map { it.id }

@@ -2,7 +2,6 @@ package nl.hnogames.domoticz.triggers.routine
 
 import android.content.Context
 import android.util.Log
-import androidx.core.app.NotificationManagerCompat
 import androidx.preference.PreferenceManager
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
@@ -11,12 +10,7 @@ import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerMigration
 import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
-import nl.hnogames.domoticz.utils.NotificationPolicy
-import nl.hnogames.domoticz.utils.NotificationUtil
-import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
-import nl.hnogames.domoticz.containers.NotificationInfo
-import java.util.Date
 
 /** The default preferences as the upgrade needs them. */
 internal interface UpgradePrefs {
@@ -44,6 +38,15 @@ internal sealed class UpgradeResult {
 
     /** Nothing is lost: the next call or start tries again. */
     object Failed : UpgradeResult()
+}
+
+/** Tells once why the lists are not converted, and again when the reason changes or comes back after a success. */
+internal fun tellUpgrade(result: UpgradeResult, log: RoutineRunLog, tell: (text: Int) -> Boolean) {
+    when (result) {
+        is UpgradeResult.Waiting -> log.takeWaitingNotice(result.reason.name) { tell(result.reason.text) }
+        UpgradeResult.Failed -> log.takeWaitingNotice("FAILED") { tell(R.string.routine_upgrade_failed) }
+        UpgradeResult.Nothing, is UpgradeResult.Migrated -> log.forgetWaitingNotice()
+    }
 }
 
 /** What the user is told while the conversion waits for [this]. */
@@ -280,34 +283,18 @@ internal class RoutineUpgrade(
 
         /**
          * When the process starts: converts, when routines own their starters, before anything can fire. A conversion
-         * that waits for the user is told once by a notification, besides the banner of the hub.
+         * that waits or failed is told once by a notification, besides the banner of the hub.
          */
         @JvmStatic
         fun atStart(context: Context) {
             if (!RoutineStarters.OWN_STARTERS) return
             val app = context.applicationContext
-            val waiting = ensure(app) as? UpgradeResult.Waiting ?: return
-            RoutineRunLog.of(app).takeWaitingNotice(waiting.reason.name) {
-                val title = app.getString(R.string.routine_upgrade_notice_title)
-                val text = app.getString(waiting.reason.text)
-                val shows = canShow(app, title, text)
-                if (shows) NotificationUtil.sendSimpleNotification(NotificationInfo(-1, title, text, 0, Date()), app)
-                shows
-            }
+            tellUpgrade(ensure(app), RoutineRunLog.of(app)) { RoutineNotifications.upgrade(app, app.getString(it)) }
         }
 
-        /** Whether a notification of [NotificationUtil] would be seen now. */
-        private fun canShow(app: Context, title: String, text: String): Boolean {
-            val manager = NotificationManagerCompat.from(app)
-            val prefs = SharedPrefUtil(app)
-            return manager.areNotificationsEnabled() &&
-                manager.getNotificationChannel(NotificationUtil.CHANNEL_ID)?.importance !=
-                NotificationManagerCompat.IMPORTANCE_NONE &&
-                NotificationPolicy.shouldShow(
-                    prefs.isNotificationsEnabled, prefs.suppressedNotifications, title, text,
-                    app.getString(R.string.app_name_domoticz),
-                )
-        }
+        /** Whether the latest call left the lists unconverted. */
+        @JvmStatic
+        fun isStuck(): Boolean = last is UpgradeResult.Waiting || last == UpgradeResult.Failed
 
         /** See [reset]. */
         @JvmStatic
@@ -325,7 +312,13 @@ internal class RoutineUpgrade(
         ): UpgradeResult =
             (instance ?: synchronized(this) { instance ?: create(context.applicationContext).also { instance = it } })
                 .ensure(register)
-                .also { last = it }
+                .also {
+                    last = it
+                    // a success by any way, also the hub's, lets the next failure be told
+                    if (it == UpgradeResult.Nothing || it is UpgradeResult.Migrated) {
+                        RoutineRunLog.of(context).forgetWaitingNotice()
+                    }
+                }
 
         /** What the latest call came to, for the screens; null when there was none in this process. */
         @Volatile

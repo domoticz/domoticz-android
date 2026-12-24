@@ -24,6 +24,7 @@ object RoutineNotifications {
     private const val PROGRESS_CHANNEL = "routines_progress"
     private const val FOREGROUND_ID = 7301
     private const val UNKNOWN_ID = 7302
+    private const val UPGRADE_ID = 7303
 
     /** A success is only told for the kinds that have a notification setting, and then follows it. */
     fun show(context: Context, notice: RoutineNotice) {
@@ -54,6 +55,15 @@ object RoutineNotifications {
         context.getString(R.string.routine_unknown_text), TriggersActivity.intent(context),
     )
 
+    /**
+     * The trigger lists are not converted. False when it could not be shown. It opens the app, which runs its startup
+     * lock and goes on to the trigger screen.
+     */
+    fun upgrade(context: Context, text: String): Boolean = post(
+        context, UPGRADE_ID, context.getString(R.string.routine_upgrade_notice_title), text,
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_TRIGGERS, true), UPGRADE_ID,
+    )
+
     fun foreground(context: Context): ForegroundInfo {
         channel(context, PROGRESS_CHANNEL, R.string.routine_progress_channel, NotificationManagerCompat.IMPORTANCE_LOW)
         return ForegroundInfo(
@@ -79,10 +89,12 @@ object RoutineNotifications {
         )
     }
 
-    private fun build(context: Context, channel: String, title: String, text: String, target: Intent? = null): Notification {
+    private fun build(
+        context: Context, channel: String, title: String, text: String, target: Intent? = null, request: Int = UNKNOWN_ID,
+    ): Notification {
         // a request code of its own, so the other notifications keep opening the main screen
         val open = PendingIntent.getActivity(
-            context, if (target == null) 0 else UNKNOWN_ID, target ?: Intent(context, MainActivity::class.java),
+            context, if (target == null) 0 else request, target ?: Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(context, channel)
@@ -100,14 +112,20 @@ object RoutineNotifications {
         enabled && suppressed?.contains(text) != true
 
     @SuppressLint("MissingPermission")
-    private fun post(context: Context, id: Int, title: String, text: String, target: Intent? = null): Boolean {
+    private fun post(
+        context: Context, id: Int, title: String, text: String, target: Intent? = null, request: Int = UNKNOWN_ID,
+    ): Boolean {
         try {
             val prefs = SharedPrefUtil(context)
             if (!wanted(prefs.isNotificationsEnabled, prefs.suppressedNotifications, text)) return false
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
             channel(context, CHANNEL, R.string.routine_channel, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-            manager.notify(id, build(context, CHANNEL, title, text, target))
+            // a blocked channel shows nothing
+            if (manager.getNotificationChannelCompat(CHANNEL)?.importance == NotificationManagerCompat.IMPORTANCE_NONE) {
+                return false
+            }
+            manager.notify(id, build(context, CHANNEL, title, text, target, request))
             return true
         } catch (e: Exception) {
             Log.w(TAG, "Could not notify: ${e.javaClass.simpleName}")

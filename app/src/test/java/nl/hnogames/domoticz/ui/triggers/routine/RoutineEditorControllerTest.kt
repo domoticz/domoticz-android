@@ -1524,6 +1524,32 @@ class RoutineEditorControllerTest {
         assertEquals(listOf(TriggerKind.NFC), c.startKinds)
     }
 
+    @Test fun aRoutineThatWasOffWhenOpenedAndIsOnByNowNamesItsMasters() {
+        val first = starterEditor()
+        first.captureScanned(TriggerKind.NFC, "04a1b2")
+        assertTrue(first.beginPick(null))
+        first.picked(5, "Lamp", false)
+        first.saveAndAllow()
+        val id = stored().single().id
+        assertEquals(RoutineWrite.OK, env.store.setEnabled(id, false))
+        val c = editor(id, MapState(), true)
+        // the switch of the hub, while the editor is open
+        assertEquals(RoutineWrite.OK, env.store.setEnabled(id, true))
+        c.rename("Mine")
+        c.saveAndAllow()
+        assertTrue(c.finished)
+        assertEquals(listOf(TriggerKind.NFC), c.startKinds)
+    }
+
+    @Test fun switchingRoutinesOnAsksForTheMastersThatAreOff() {
+        fun on(id: String, enabled: Boolean = true) = RoutineFixtures.routine(id).copy(enabled = enabled)
+        val off = RoutineMasterPlan.switchedOn(setOf("a"), listOf(on("a"), on("b"), on("c", false))) { false }
+        assertEquals(listOf(TriggerKind.NFC), off.off)
+        assertEquals(1, off.others)
+        assertTrue(RoutineMasterPlan.switchedOn(setOf("a"), listOf(on("a"))) { true }.off.isEmpty())
+        assertTrue(RoutineMasterPlan.switchedOn(setOf("c"), listOf(on("c", false))) { false }.off.isEmpty())
+    }
+
     @Test fun aRenameLeavesAMasterThatWasSwitchedOffAlone() {
         val first = starterEditor()
         first.captureScanned(TriggerKind.NFC, "04a1b2")

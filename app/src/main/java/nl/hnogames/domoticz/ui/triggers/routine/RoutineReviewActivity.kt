@@ -18,11 +18,13 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.triggers.routine.RoutineReason
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.triggers.routine.RoutineWrite
 import nl.hnogames.domoticz.ui.triggers.RoutineConfirmDialog
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
 import nl.hnogames.domoticz.ui.triggers.RoutineTriggerLine
 import nl.hnogames.domoticz.ui.triggers.TriggerHubEntry
+import nl.hnogames.domoticz.ui.triggers.TriggersActivity
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetEntitlement
@@ -50,10 +52,13 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         setTitle(R.string.routine_review_title)
         RoutineConfirmDialog.listen(supportFragmentManager, this) { action, payload ->
             val review = model ?: return@listen
-            if (action == ACTION_CONFIRM) {
-                told(listOf(review.confirm(payload.substringBefore('\n'), payload.substringAfter('\n'))))
-            } else if (action == ACTION_BULK) {
-                told(review.confirmAsked())
+            when (action) {
+                ACTION_CONFIRM -> {
+                    val id = payload.substringBefore('\n')
+                    switched(mapOf(id to review.confirm(id, payload.substringAfter('\n'))))
+                }
+                ACTION_BULK -> switched(review.confirmAsked())
+                ACTION_MASTER -> RoutineMasterAsk.tellNeeded(this, review.turnMastersOn(RoutineMasterAsk.kinds(payload)))
             }
         }
         val loading = findViewById<View>(R.id.routine_review_loading)
@@ -240,20 +245,39 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
         )
     }
 
-    private fun told(results: List<RoutineWrite>) {
+    /** Says what failed, and asks about the master switches of what was switched on. */
+    private fun switched(results: Map<String, RoutineWrite>) {
+        told(results.values)
+        val on = results.filterValues { it == RoutineWrite.OK }.keys
+        if (on.isEmpty() || !RoutineStarters.OWN_STARTERS) return
+        // the question before it is still closing, and has the same tag
+        findViewById<View>(R.id.coordinatorLayout).post {
+            if (!isFinishing) {
+                RoutineMasterAsk.show(this, supportFragmentManager, ACTION_MASTER, on, RoutineStore.of(this).ready())
+            }
+        }
+    }
+
+    private fun told(results: Collection<RoutineWrite>) {
         val failed = results.firstOrNull { it != RoutineWrite.OK } ?: return
         val why = when (failed) {
             RoutineWrite.PHRASE_TAKEN -> R.string.routine_phrase_taken
             RoutineWrite.INVALID -> R.string.routine_review_changed
+            RoutineWrite.OLD_TRIGGER -> R.string.routine_old_trigger_on
             else -> R.string.routine_not_saved
         }
-        Snackbar.make(findViewById(R.id.coordinatorLayout), why, Snackbar.LENGTH_LONG).show()
+        val bar = Snackbar.make(findViewById(R.id.coordinatorLayout), why, Snackbar.LENGTH_LONG)
+        if (failed == RoutineWrite.OLD_TRIGGER) {
+            bar.setAction(R.string.routine_import_open_triggers) { startActivity(TriggersActivity.intent(this)) }
+        }
+        bar.show()
     }
 
     companion object {
         private const val STATE_CHECKING = "checking_premium"
         private const val ACTION_CONFIRM = "review_confirm"
         private const val ACTION_BULK = "review_confirm_bulk"
+        private const val ACTION_MASTER = "review_master"
 
         private val GROUPS = listOf(
             ReviewGroup.ORDINARY to R.string.routine_review_ordinary,

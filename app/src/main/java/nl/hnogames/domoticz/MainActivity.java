@@ -249,6 +249,7 @@ public class MainActivity extends AppCompatAssistActivity {
         // a listen request survives a rotation or recreate until it was handled
         listenPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LISTEN_PENDING, false);
         listenRequestedAt = savedInstanceState != null ? savedInstanceState.getLong(STATE_LISTEN_AT, 0L) : 0L;
+        triggersPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_TRIGGERS_PENDING, false);
         // Order matters: initScreen() above sets authPending before handleShortcutAction() runs, and the
         // app lock gate in maybeStartListen() depends on it.
         if (savedInstanceState == null)
@@ -519,6 +520,19 @@ public class MainActivity extends AppCompatAssistActivity {
         }
     }
 
+    /** Set by the notification about triggers that are not moved yet: open the trigger screen once unlocked. */
+    public static final String EXTRA_OPEN_TRIGGERS = "EXTRA_OPEN_TRIGGERS";
+    private static final String STATE_TRIGGERS_PENDING = "triggersPending";
+    private boolean triggersPending;
+
+    /** Never while the app lock is pending. */
+    private void maybeOpenTriggers() {
+        if (!triggersPending || isFinishing() || isDestroyed() || mainState.getAuthPending())
+            return;
+        triggersPending = false;
+        startActivity(TriggersActivity.intent(this));
+    }
+
     /** Set by the widget upsell: show the premium Snackbar. */
     public static final String EXTRA_WIDGET_UPSELL = "EXTRA_WIDGET_UPSELL";
 
@@ -549,6 +563,15 @@ public class MainActivity extends AppCompatAssistActivity {
             listenRequestedAt = SystemClock.elapsedRealtime();
             maybeStartListen();
             return;
+        }
+        if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_TRIGGERS, false)) {
+            // one-shot: not again on recreate, nor when started again from the recents
+            intent.removeExtra(EXTRA_OPEN_TRIGGERS);
+            if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+                triggersPending = true;
+                maybeOpenTriggers();
+                return;
+            }
         }
         if (intent != null && intent.getBooleanExtra(EXTRA_WIDGET_UPSELL, false)) {
             // one-shot: not again on recreate
@@ -718,7 +741,10 @@ public class MainActivity extends AppCompatAssistActivity {
             public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
                 super.onAuthenticationSucceeded(result);
                 mainState.setAuthPending(false);
-                runOnUiThread(MainActivity.this::maybeStartListen);
+                runOnUiThread(() -> {
+                    maybeStartListen();
+                    maybeOpenTriggers();
+                });
             }
 
             @Override
@@ -751,6 +777,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     if (password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
                         mainState.setAuthPending(false);
                         maybeStartListen();
+                        maybeOpenTriggers();
                         return;
                     }
                     else {
@@ -851,6 +878,7 @@ public class MainActivity extends AppCompatAssistActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean(STATE_LISTEN_PENDING, listenPending);
+        outState.putBoolean(STATE_TRIGGERS_PENDING, triggersPending);
         outState.putLong(STATE_LISTEN_AT, listenRequestedAt);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
         outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);
@@ -1797,6 +1825,7 @@ public class MainActivity extends AppCompatAssistActivity {
         final Context appContext = getApplicationContext();
         VoiceWork.INSTANCE.getExecutor().execute(() -> SpeechShortcut.sync(appContext, false));
         maybeStartListen();
+        maybeOpenTriggers();
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.

@@ -121,37 +121,54 @@ class RoutineReviewSafetyTest {
     }
 
     @Test
-    fun aStarterOfATriggerThatIsStillToBeConverted_isNotSaved() {
-        val prefs = waitingStore()
-        val store = RoutineStore(prefs, claimFree = true)
-        val before = HashMap(prefs.map)
-        assertEquals(RoutineWrite.OLD_TRIGGER, store.save(routine("r1")))
-        assertEquals(RoutineSave.OldTrigger, store.saveEdited(routine("r1"), null))
-        assertEquals(before, prefs.map)
-        assertEquals(RoutineWrite.OK, store.save(routine("r2", "tag-b")))
-        val stored = ready(prefs.map[RoutineStore.KEY]).single()
-        val edited = stored.copy(triggers = routine("r2", "tag-a").triggers)
-        assertEquals(RoutineSave.OldTrigger, store.saveEdited(edited, RoutineStore.baselineOf(stored)))
+    fun nothingIsSavedOrSwitchedOnWhileAListHoldsEntries() {
+        for (kind in TriggerKind.values()) {
+            val prefs = FakeRoutinePrefs().apply { map[kind.prefKey] = "[{}]" }
+            val store = RoutineStore(prefs, claimFree = true)
+            val before = HashMap(prefs.map)
+            // whatever it starts on
+            assertEquals(kind.name, RoutineWrite.OLD_TRIGGER, store.save(routine("r1", "unrelated")))
+            assertEquals(kind.name, RoutineSave.OldTrigger, store.saveEdited(routine("r1"), null))
+            assertEquals(before, prefs.map)
+        }
     }
 
     @Test
-    fun undoDoesNotBringBackAStarterOfAnOldTrigger() {
+    fun anEditIsRefusedToo_butSwitchingOffAndDeletingWork() {
+        val prefs = FakeRoutinePrefs()
+        val store = RoutineStore(prefs, claimFree = true)
+        store.save(routine("r1"))
+        val stored = ready(prefs.map[RoutineStore.KEY]).single()
+        prefs.map.putAll(waitingStore().map)
+        assertEquals(RoutineSave.OldTrigger, store.saveEdited(stored.copy(name = "New"), RoutineStore.baselineOf(stored)))
+        assertEquals(RoutineWrite.OK, store.setEnabled("r1", false))
+        assertEquals(RoutineWrite.OLD_TRIGGER, store.setEnabled("r1", true))
+        assertEquals(
+            RoutineWrite.OLD_TRIGGER,
+            store.confirmAndEnable("r1", RoutineStore.baselineOf(ready(prefs.map[RoutineStore.KEY]).single()), { false }, normalize),
+        )
+        assertFalse(ready(prefs.map[RoutineStore.KEY]).single().enabled)
+        assertEquals(RoutineWrite.OK, store.delete((store.list() as RoutineList.Ok).entries.single()))
+    }
+
+    @Test
+    fun undoBringsARoutineBackSwitchedOffWhileAListHoldsEntries() {
         val prefs = FakeRoutinePrefs()
         val store = RoutineStore(prefs, claimFree = true)
         store.save(routine("r1"))
         val removed = store.deleteForUndo((store.list() as RoutineList.Ok).entries.single()).second!!
         prefs.map.putAll(waitingStore().map)
-        assertEquals(RoutineWrite.OLD_TRIGGER, store.restore(removed))
-        assertTrue(ready(prefs.map[RoutineStore.KEY]).isEmpty())
+        assertEquals(RoutineWrite.RESTORED_OFF, store.restore(removed))
+        assertFalse(ready(prefs.map[RoutineStore.KEY]).single().enabled)
+        assertEquals(RoutineWrite.RESTORED_OFF, store.restore(removed))
+        assertEquals(1, ready(prefs.map[RoutineStore.KEY]).size)
     }
 
     @Test
-    fun aClaimedSourceAndAConvertedPhoneAreSaved() {
-        val claims = RoutineClaims.next(
-            RoutineClaims.read(null), listOf(RoutineEntry.Ready(routine("r1"))), true,
-        )
-        assertEquals(RoutineWrite.OK, RoutineStore(waitingStore(claims), claimFree = true).save(routine("r1")))
-        assertEquals(RoutineWrite.OK, RoutineStore(FakeRoutinePrefs(), claimFree = true).save(routine("r1")))
+    fun emptyListsAndTheSwitchOffBlockNothing() {
+        val empty = FakeRoutinePrefs().apply { map[TriggerKind.NFC.prefKey] = "[]" }
+        assertEquals(RoutineWrite.OK, RoutineStore(empty, claimFree = true).save(routine("r1")))
+        assertEquals(RoutineWrite.OK, RoutineStore(waitingStore()).save(routine("r1")))
     }
 
     @Test

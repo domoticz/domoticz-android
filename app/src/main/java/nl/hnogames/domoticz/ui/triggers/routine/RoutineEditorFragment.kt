@@ -41,6 +41,7 @@ import nl.hnogames.domoticz.ui.triggers.RoutineTexts
 import nl.hnogames.domoticz.ui.triggers.TriggerAddHost
 import nl.hnogames.domoticz.ui.triggers.TriggerKey
 import nl.hnogames.domoticz.ui.triggers.TriggerMasterController
+import nl.hnogames.domoticz.ui.triggers.TriggersActivity
 import nl.hnogames.domoticz.ui.triggers.TriggerRepository
 import nl.hnogames.domoticz.ui.triggers.TriggerTexts
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -835,8 +836,11 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             EditorNotice.CheckFirst -> getString(R.string.routine_check_first)
             EditorNotice.NoSensorValue -> getString(R.string.routine_no_sensor_value)
         }
-        val bar = Snackbar.make(view, text, Snackbar.LENGTH_LONG)
+        // stays until answered: the hub shows what the conversion waits for, and what is typed stays here
+        val old = notice == EditorNotice.OldTrigger
+        val bar = Snackbar.make(view, text, if (old) Snackbar.LENGTH_INDEFINITE else Snackbar.LENGTH_LONG)
         if (notice == EditorNotice.Removed) bar.setAction(R.string.undo) { editor.undo() }
+        if (old) bar.setAction(R.string.routine_import_open_triggers) { startActivity(TriggersActivity.intent(requireContext())) }
         bar.show()
     }
 

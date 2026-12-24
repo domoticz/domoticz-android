@@ -62,6 +62,7 @@ import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
+import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade;
 import nl.hnogames.domoticz.ui.triggers.TriggersActivity;
 
 public class PreferenceFragment extends PreferenceFragmentCompat implements SubscriptionsListener {
@@ -404,7 +405,8 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (TriggersPreference != null)
             TriggersPreference.setOnPreferenceClickListener(preference -> {
-                if (!EntitlementRepository.isPremium()) {
+                // triggers that are not moved yet are said without premium too, on a screen with nothing else
+                if (!EntitlementRepository.isPremium() && !RoutineUpgrade.isStuck()) {
                     showPremiumSnackbar(getString(R.string.triggers_title));
                     return false;
                 }

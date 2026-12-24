@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.triggers.routine
 
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
@@ -20,15 +21,20 @@ class RoutineFlipTest {
         /** Runs inside a commit, before it changes anything. */
         var during: () -> Unit = {}
 
+        /** What a commit answers, and whether a failed one still changed what is read, as a failed write to disk does. */
+        var fails = false
+        var applies = false
+
         override fun all(): Map<String, Any?> = HashMap(map)
 
         override fun commit(strings: Map<String, String>, flags: Set<String>, removals: Set<String>): Boolean {
             during()
             commits++
+            if (fails && !applies) return false
             map.keys.removeAll(removals)
             map.putAll(strings)
             flags.forEach { map[it] = true }
-            return true
+            return !fails
         }
 
         override fun getString(key: String): String? = map[key] as String?
@@ -114,28 +120,61 @@ class RoutineFlipTest {
         return mine
     }
 
-    private fun started(seen: Observed, event: TriggerEvent): List<Routine> {
+    /** What [RoutineDispatcher.start] does with an event, up to the queue. */
+    private val events = RoutineEvents { seen, event, _ -> StartDecision.of(store(), seen, event, normalize) }
+
+    /** The firing point of [old], or of its leaving; the routines it starts. */
+    private fun started(old: Old, n: Int, leaving: Boolean = false): List<Routine> {
+        val event = when {
+            !leaving -> old.event
+            old.event == TriggerEvent.ENTER -> TriggerEvent.EXIT
+            else -> TriggerEvent.DISCONNECT
+        }
+        val decision = when (old.kind) {
+            TriggerKind.NFC -> events.tag("tag$n")
+            TriggerKind.QR -> events.qr("code$n")
+            TriggerKind.BLUETOOTH -> events.bluetooth("00:11:22:33:44:0$n", null, event, false)
+            TriggerKind.BEACON -> events.beacon("Beacon $n", event, false)
+            TriggerKind.GEOFENCE -> events.place(n, event, false)
+            // the voice screen asks the dispatcher itself
+            TriggerKind.SPEECH -> StartDecision.of(store(), old.seen, event, normalize)
+            TriggerKind.WIFI -> {
+                if (leaving) {
+                    events.wifi(store(), "net$n", "s1", "Home", false)
+                    val left = events.wifi(store(), "elsewhere", "s1", "Home", false)
+                    assertNull(left.join?.hits?.firstOrNull())
+                    // what is left runs as the routine, with its checks, and nothing is sent next to it
+                    assertTrue((left.update as WifiUpdate.Changed).change.off.isEmpty())
+                    left.leave
+                } else {
+                    events.wifi(store(), "net$n", "s1", "Home", false).join
+                }
+            }
+        }
+        if (decision == null) return emptyList()
+        assertFalse(decision.unreadable)
         val routines = store().ready()
-        return StarterMatch.hits(routines, seen, event, normalize)
-            .map { hit -> routines.single { it.id == hit.routineId } }
+        return decision.hits.map { hit -> routines.single { it.id == hit.routineId } }
     }
+
+    private val leavingKinds = listOf(TriggerKind.WIFI, TriggerKind.BLUETOOTH, TriggerKind.BEACON, TriggerKind.GEOFENCE)
 
     private fun checkFiringPoints(mine: List<Routine>) {
         for (kind in kinds) {
-            val on = old(kind, 1)
-            var lists = false
-            var runs = emptyList<Routine>()
-            FiringPath.run(true, { runs = started(on.seen, on.event) }, { lists = true })
-            assertFalse(lists)
-            assertEquals(kind.name, listOf(switchIdx(kind, 1)), runs.flatMap { r -> r.actions.map { it.idx } })
+            for (leaving in if (kind in leavingKinds) listOf(false, true) else listOf(false)) {
+                val why = "$kind leaving=$leaving"
+                val runs = started(old(kind, 1), 1, leaving)
+                assertEquals(why, listOf(switchIdx(kind, 1)), runs.flatMap { r -> r.actions.map { it.idx } })
 
-            val off = old(kind, 2)
-            assertEquals(kind.name, emptyList<Routine>(), started(off.seen, off.event))
+                assertEquals(why, emptyList<Routine>(), started(old(kind, 2), 2, leaving))
 
-            val taken = old(kind, 3)
-            val routine = started(taken.seen, taken.event).single()
-            assertEquals("mine-${kind.name}", routine.id)
-            assertEquals(mine.single { it.id == routine.id }.checks, routine.checks)
+                // one routine only, the one of today; it was saved for the event it has there
+                val taken = started(old(kind, 3), 3, leaving)
+                if (!leaving) assertEquals(why, listOf("mine-${kind.name}"), taken.map { it.id })
+                taken.forEach { routine ->
+                    assertEquals(why, mine.single { it.id == routine.id }.checks, routine.checks)
+                }
+            }
         }
         // the old action of what was taken over is nowhere left to run without the check
         val unchecked = store().ready().filter { it.enabled && it.checks.isEmpty() }.flatMap { r -> r.actions.map { it.idx } }
@@ -173,6 +212,43 @@ class RoutineFlipTest {
         assertEquals(before, device.map)
         device.during = {}
         assertTrue(upgrade().ensure { it(true) } is UpgradeResult.Migrated)
+        checkFiringPoints(mine)
+    }
+
+    @Test
+    fun aProcessKilledBetweenCommitAndRegistrationRegistersAtTheNextStart() {
+        val mine = oldData()
+        // killed: the registration is asked for and never answers
+        assertTrue(upgrade().ensure { } is UpgradeResult.Migrated)
+        var registered = 0
+        assertEquals(UpgradeResult.Nothing, upgrade().ensure { registered++; it(true) })
+        assertEquals(1, registered)
+        upgrade().ensure { error("registered already") }
+        checkFiringPoints(mine)
+    }
+
+    @Test
+    fun aFailedCommitKeepsTheListsAndRefusesSavesUntilARerunConverts() {
+        val mine = oldData()
+        val before = HashMap(device.map)
+        device.fails = true
+        assertEquals(UpgradeResult.Failed, upgrade().ensure { error("nothing is stored") })
+        assertEquals(before, device.map)
+        assertEquals(RoutineSave.OldTrigger, store().saveEdited(RoutineFixtures.routine("new", "other"), null))
+        assertEquals(before, device.map)
+        device.fails = false
+        assertTrue(upgrade().ensure { it(true) } is UpgradeResult.Migrated)
+        checkFiringPoints(mine)
+    }
+
+    @Test
+    fun aCommitThatFailedOnlyOnDiskIsNotConvertedTwice() {
+        val mine = oldData()
+        device.fails = true
+        device.applies = true
+        assertEquals(UpgradeResult.Failed, upgrade().ensure { error("nothing is stored") })
+        device.fails = false
+        assertEquals(UpgradeResult.Nothing, upgrade().ensure { it(true) })
         checkFiringPoints(mine)
     }
 
@@ -217,6 +293,28 @@ class RoutineFlipTest {
         log.takeWaitingNotice("NO_SERVER") { tried++; true }
         log.takeWaitingNotice("NO_SERVER") { tried++; true }
         assertEquals(3, tried)
+    }
+
+    @Test
+    fun aStuckConversionIsToldOnceUntilItChangesOrSucceeds() {
+        val log = RoutineRunLog(runs)
+        val told = ArrayList<Int>()
+        fun tell(result: UpgradeResult, shown: Boolean = true) =
+            tellUpgrade(result, log) { told += it; shown }
+
+        tell(UpgradeResult.Failed, shown = false)
+        repeat(2) { tell(UpgradeResult.Failed) }
+        assertEquals(List(2) { R.string.routine_upgrade_failed }, told)
+        told.clear()
+        repeat(2) { tell(UpgradeResult.Waiting(UpgradeWait.NO_SERVER)) }
+        tell(UpgradeResult.Failed)
+        tell(UpgradeResult.Migrated(0))
+        tell(UpgradeResult.Failed)
+        tell(UpgradeResult.Nothing)
+        tell(UpgradeResult.Failed)
+        assertEquals(
+            listOf(UpgradeWait.NO_SERVER.text) + List(3) { R.string.routine_upgrade_failed }, told,
+        )
     }
 
     @Test

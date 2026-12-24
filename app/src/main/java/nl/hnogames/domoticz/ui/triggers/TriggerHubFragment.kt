@@ -61,6 +61,7 @@ import nl.hnogames.domoticz.ui.triggers.routine.GuardSummary
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineReviewActivity
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineGuardTexts
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineMasterAsk
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** What outlives a rotation of the hub: the entry that was just deleted and can still be brought back. */
@@ -522,13 +523,24 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     override fun onRoutineSwitch(card: HubItem.RoutineCard, on: Boolean) {
         val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
         when (effects.around { routines.setEnabled(routine.id, on) }) {
-            RoutineWrite.OK -> Unit
+            RoutineWrite.OK -> if (on) askMasters(routine.id)
             RoutineWrite.UNCONFIRMED -> confirmRoutine(routine)
             RoutineWrite.PHRASE_TAKEN -> message(getString(R.string.routine_phrase_taken), null, null)
+            RoutineWrite.OLD_TRIGGER -> message(getString(R.string.routine_old_trigger_on), null, null)
             else -> message(getString(R.string.routine_not_saved), null, null)
         }
         reload()
         adapter.rebind(card.key)
+    }
+
+    /** After the routine [id] was switched on; posted, as a question that is closing has the same tag. */
+    private fun askMasters(id: String) {
+        if (!repo.listsClosed) return
+        view?.post {
+            if (isAdded) {
+                RoutineMasterAsk.show(requireContext(), childFragmentManager, ACTION_MASTER_ON, setOf(id), routines.ready())
+            }
+        }
     }
 
     private fun confirmRoutine(routine: Routine) {
@@ -578,12 +590,18 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
                     routines.confirmAndEnable(payload.substringBefore('\n'), payload.substringAfter('\n'))
                 }
                 if (result != RoutineWrite.OK) {
-                    val why = if (result == RoutineWrite.PHRASE_TAKEN) R.string.routine_phrase_taken
-                    else R.string.routine_not_saved
+                    val why = when (result) {
+                        RoutineWrite.PHRASE_TAKEN -> R.string.routine_phrase_taken
+                        RoutineWrite.OLD_TRIGGER -> R.string.routine_old_trigger_on
+                        else -> R.string.routine_not_saved
+                    }
                     message(getString(why), null, null)
+                } else {
+                    askMasters(payload.substringBefore('\n'))
                 }
                 reload()
             }
+            ACTION_MASTER_ON -> RoutineMasterAsk.kinds(payload).forEach { if (!master.isOn(it)) master.toggle(it, true) }
             // after the list has closed, so the confirmation can use the same dialog tag
             ACTION_PICK_CLAIM -> view?.post { if (isAdded) confirmRelease(payload) }
             ACTION_RESOLVE -> repaired(routines.resolveUnknown())
@@ -618,10 +636,11 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         Snackbar.make(view, getString(R.string.trigger_deleted, pending.name), Snackbar.LENGTH_LONG)
             .setAction(R.string.undo) {
                 val written = effects.around { routines.restore(pending.removed, repo.speechNormalize) }
-                if (written != RoutineWrite.OK) {
-                    val why = if (written == RoutineWrite.OLD_TRIGGER) R.string.routine_old_trigger
-                    else R.string.routine_not_saved
-                    message(getString(why), null, null)
+                when (written) {
+                    RoutineWrite.OK -> (pending.removed.entry as? RoutineEntry.Ready)?.routine
+                        ?.takeIf { it.enabled }?.let { askMasters(it.id) }
+                    RoutineWrite.RESTORED_OFF -> message(getString(R.string.routine_restored_off), null, null)
+                    else -> message(getString(R.string.routine_not_saved), null, null)
                 }
                 if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
                 reload()
@@ -816,6 +835,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         private const val ACTION_PICK_CLAIM = "pick_claim"
         private const val ACTION_DELETE_TRIGGER = "delete_trigger"
         private const val ACTION_DELETE_ROUTINE = "delete_routine"
+        private const val ACTION_MASTER_ON = "routine_master_on"
         private const val ACTION_ENABLE_ROUTINE = "enable_routine"
         private const val ACTION_RESOLVE = "resolve"
         private const val ACTION_DISCARD = "discard"

@@ -17,6 +17,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineConfirmation
 import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
+import nl.hnogames.domoticz.triggers.routine.RoutineJson
 import nl.hnogames.domoticz.triggers.routine.StarterMatch
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineNotes
@@ -1691,8 +1692,11 @@ class RoutineEditorController(
             is RoutineSave.Saved -> {
                 leftTrigger = leftOut(routine)
                 savedId = routine.id
-                startKinds = if (!ownStarters || !routine.enabled) emptyList()
-                else startedKinds(routine) - startedKinds(d.baselineRoutine()).toSet()
+                // as stored: the switch of the hub may have changed it. One that was off started nothing before
+                val now = result.baseline.let { RoutineJson.readEntry(JsonParser.parseString(it)) as? RoutineEntry.Ready }
+                    ?.routine ?: routine
+                startKinds = if (!ownStarters || !now.enabled) emptyList()
+                else startedKinds(now) - startedKinds(d.baselineRoutine()?.takeIf { it.enabled }).toSet()
                 forgetCodes()
                 finished = true
             }

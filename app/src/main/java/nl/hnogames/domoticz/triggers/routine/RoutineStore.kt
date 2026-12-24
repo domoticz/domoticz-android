@@ -6,7 +6,6 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import nl.hnogames.domoticz.speech.SpeechMatcher
-import nl.hnogames.domoticz.triggers.TriggerJson
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import java.util.Locale
@@ -42,8 +41,11 @@ enum class RoutineWrite {
     /** A routine that is on already answers to one of its voice phrases; nothing was written. */
     PHRASE_TAKEN,
 
-    /** A trigger that is not converted yet uses one of the starters: both would run. Nothing was written. */
+    /** The trigger lists are not converted yet, so nothing is saved or switched on. Nothing was written. */
     OLD_TRIGGER,
+
+    /** The deleted routine is back, but switched off, as the trigger lists are not converted yet. */
+    RESTORED_OFF,
 
     COMMIT_FAILED,
 }
@@ -62,7 +64,7 @@ sealed class RoutineSave {
     /** An added source is used by another routine, or it cannot be told whether it is. */
     object SourceUsed : RoutineSave()
 
-    /** An old trigger that is not converted yet uses a starter of it; nothing was written. */
+    /** The trigger lists are not converted yet; nothing was written. */
     object OldTrigger : RoutineSave()
 
     /** The stored list or this routine in it cannot be read; nothing was written. */
@@ -329,7 +331,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             enabled = before.enabled,
             note = draft.note.takeUnless { before.enabled && RoutineNotes.lookOnly(it) },
         )
-        when (put(next, codes, normalize)) {
+        when (put(next, codes)) {
             RoutineWrite.OK -> RoutineSave.Saved(baselineOf(next))
             RoutineWrite.INVALID -> RoutineSave.Invalid
             RoutineWrite.BLOCKED -> RoutineSave.Unreadable
@@ -337,6 +339,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
             RoutineWrite.UNCONFIRMED -> RoutineSave.Invalid
             RoutineWrite.PHRASE_TAKEN -> RoutineSave.SourceUsed
             RoutineWrite.OLD_TRIGGER -> RoutineSave.OldTrigger
+            RoutineWrite.RESTORED_OFF -> RoutineSave.Invalid
             RoutineWrite.COMMIT_FAILED -> RoutineSave.CommitFailed
         }
     }
@@ -348,6 +351,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         val at = entries.indexOfFirst { idOf(it) == id }
         if (at < 0) return@change RoutineWrite.INVALID
         val entry = entries[at] as? RoutineEntry.Ready ?: return@change RoutineWrite.BLOCKED
+        if (enabled && unconverted()) return@change RoutineWrite.OLD_TRIGGER
         if (enabled && entry.routine.actions.any { it.unconfirmed }) return@change RoutineWrite.UNCONFIRMED
         if (enabled && phraseTaken(entry.routine, entries, normalize)) return@change RoutineWrite.PHRASE_TAKEN
         val note = entry.routine.note.takeUnless { enabled && RoutineNotes.lookOnly(it) }
@@ -369,6 +373,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         if (at < 0) return@change RoutineWrite.INVALID
         val routine = (entries[at] as? RoutineEntry.Ready)?.routine ?: return@change RoutineWrite.BLOCKED
         if (baselineOf(routine) != shown) return@change RoutineWrite.INVALID
+        if (unconverted()) return@change RoutineWrite.OLD_TRIGGER
         if (phraseTaken(routine, entries, normalize)) return@change RoutineWrite.PHRASE_TAKEN
         entries[at] = RoutineEntry.Ready(confirmed(routine, guarded))
         RoutineWrite.OK
@@ -385,6 +390,7 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         val outcomes = MutableList(items.size) { RoutineWrite.OK }
         var edited = false
         val written = change { entries ->
+            if (unconverted()) return@change RoutineWrite.OLD_TRIGGER
             edited = true
             items.forEachIndexed { i, item ->
                 val at = entries.indexOfFirst { idOf(it) == item.id }
@@ -477,40 +483,21 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
     }
 
     /** Adds [routine], or replaces the one with its id. */
-    fun save(
-        routine: Routine, normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
-    ): RoutineWrite = put(routine, emptyMap(), normalize)
+    fun save(routine: Routine): RoutineWrite = put(routine, emptyMap())
 
     /**
-     * Whether a starter of [routine] is one of a trigger list entry that is still to be converted. Such an entry runs its
-     * own action after the conversion, without the checks of this routine. One whose source a stored claim holds is not:
-     * the conversion gives it to the routine that has it, or leaves it off. Only with routines owning their starters.
+     * Whether a trigger list still holds entries: they are converted first. Each would run its own action after that,
+     * without the checks of a routine saved now, so nothing is saved or switched on until then. Deleting and switching
+     * off always work. Only with routines owning their starters.
      */
-    private fun usesOldTrigger(routine: Routine, normalize: (String?) -> String): Boolean {
-        if (!claimFree) return false
-        val claimed = (RoutineClaims.read(prefs.getString(CLAIMS_KEY)) as? StoredClaims.Ok)?.claims?.keys.orEmpty()
-        return routine.triggers.filter { it.source.isNotEmpty() }.groupBy { it.kind }.any { (kind, mine) ->
-            val list = prefs.getString(kind.prefKey)?.let { TriggerJson.parseArray(it) } ?: return@any false
-            list.any { element ->
-                // one that cannot be read is not converted either
-                val old = runCatching {
-                    RoutineMigration.starters(kind, element.asJsonObject, emptySet(), normalize)
-                }.getOrDefault(emptyList())
-                old.any { entry ->
-                    RoutineSource(kind.name, entry.source) !in claimed &&
-                        mine.any { StarterMatch.collides(it, entry, normalize) }
-                }
-            }
-        }
-    }
+    private fun unconverted(): Boolean =
+        claimFree && TriggerKind.values().any { RoutineImport.holdsEntries(prefs.getString(it.prefKey)) }
 
-    private fun put(
-        routine: Routine, codes: Map<String, RoutineCode?>, normalize: (String?) -> String,
-    ): RoutineWrite {
+    private fun put(routine: Routine, codes: Map<String, RoutineCode?>): RoutineWrite {
         val entry = RoutineJson.readEntry(RoutineJson.toJson(routine))
         if (entry !is RoutineEntry.Ready) return RoutineWrite.INVALID
         return change(codeEdits = routine.id to codes) { entries ->
-            if (usesOldTrigger(entry.routine, normalize)) return@change RoutineWrite.OLD_TRIGGER
+            if (unconverted()) return@change RoutineWrite.OLD_TRIGGER
             val at = entries.indexOfFirst { idOf(it) == routine.id }
             when {
                 at < 0 -> entries.add(entry)
@@ -544,43 +531,45 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
      * Brings a deleted routine back. When nothing changed since, both stored values are exactly as before; otherwise
      * the routine is put back at its place among what is stored now. Doing it twice changes nothing. BLOCKED when
      * another version with its id is stored by now, or one of its sources went to another routine since; without claims
-     * only when another routine took one of its voice phrases.
+     * only when another routine took one of its voice phrases. While a trigger list is not converted, a routine that
+     * was on comes back switched off: [RoutineWrite.RESTORED_OFF].
      */
     fun restore(
         removed: RoutineRemoved, normalize: (String?) -> String = SpeechMatcher("", "", Locale.getDefault())::normalize,
     ): RoutineWrite = synchronized(lock) {
-        val returning = (removed.entry as? RoutineEntry.Ready)?.routine
-        if (returning != null && usesOldTrigger(returning, normalize)) return@synchronized RoutineWrite.OLD_TRIGGER
+        val held = (removed.entry as? RoutineEntry.Ready)?.routine?.takeIf { it.enabled && unconverted() }
+        val entry = held?.let { RoutineEntry.Ready(it.copy(enabled = false)) } ?: removed.entry
         val claims = removed.claimsBefore
         val codes = idOf(removed.entry)?.takeIf { removed.codes.isNotEmpty() }?.let { mapOf(it to removed.codes) }.orEmpty()
         val sameClaims = claimFree || claims != null && prefs.getString(CLAIMS_KEY) == removed.claimsAfter
-        if (sameClaims && prefs.getString(KEY) == removed.routinesAfter) {
+        if (held == null && sameClaims && prefs.getString(KEY) == removed.routinesAfter) {
             val values = mutableMapOf(KEY to removed.routinesBefore)
             if (!claimFree && claims != null) values[CLAIMS_KEY] = claims
             val stored = RoutineCodes.read(prefs.getString(CODES_KEY))
             if (stored != null && codes.isNotEmpty()) values[CODES_KEY] = RoutineCodes.write(codes + stored)
             return@synchronized commit(values)
         }
-        change(restored = codes) { entries ->
-            if (removed.entry in entries) return@change RoutineWrite.OK
-            val id = idOf(removed.entry)
+        val written = change(restored = codes) { entries ->
+            if (removed.entry in entries || entry in entries) return@change RoutineWrite.OK
+            val id = idOf(entry)
             if (id != null && entries.any { idOf(it) == id }) return@change RoutineWrite.BLOCKED
             if (claimFree) {
-                val back = (removed.entry as? RoutineEntry.Ready)?.routine
+                val back = (entry as? RoutineEntry.Ready)?.routine
                 val others = entries.filterIsInstance<RoutineEntry.Ready>().map { it.routine }
                 if (back != null && StarterMatch.newPhraseTaken(null, back, others, normalize) != null) {
                     return@change RoutineWrite.BLOCKED
                 }
-                entries.add(removed.index.coerceIn(0, entries.size), removed.entry)
+                entries.add(removed.index.coerceIn(0, entries.size), entry)
                 return@change RoutineWrite.OK
             }
             val shared = (RoutineJson.read(removed.routinesBefore) as? RoutineList.Ok)?.entries.orEmpty()
                 .filterNot { same(it, removed.entry) }.flatMap { it.sources }.toSet()
-            val taken = removed.entry.sources.toSet() - shared
-            if (entries.any { entry -> entry.sources.any { it in taken } }) return@change RoutineWrite.BLOCKED
-            entries.add(removed.index.coerceIn(0, entries.size), removed.entry)
+            val taken = entry.sources.toSet() - shared
+            if (entries.any { other -> other.sources.any { it in taken } }) return@change RoutineWrite.BLOCKED
+            entries.add(removed.index.coerceIn(0, entries.size), entry)
             RoutineWrite.OK
         }
+        if (held != null && written == RoutineWrite.OK) RoutineWrite.RESTORED_OFF else written
     }
 
     private fun same(a: RoutineEntry, b: RoutineEntry) =

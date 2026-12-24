@@ -128,7 +128,7 @@ class RoutineConvertViewModel(app: Application) : AndroidViewModel(app) {
             is RoutineConversion.Result.Done -> {
                 val store = RoutineStore.of(getApplication())
                 val written = RoutineSideEffects.of(getApplication())
-                    .around { store.save(result.routine) { repo.speechNormalize(it) } }
+                    .around { store.save(result.routine) }
                 when (written) {
                     RoutineWrite.OK -> Outcome.Created(name)
                     RoutineWrite.OLD_TRIGGER -> Outcome.OldTrigger

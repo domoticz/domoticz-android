@@ -1706,6 +1706,7 @@
     <string name="routine_upgrade_newer">Your triggers are not moved to routines, because the routines were saved by a newer version of the app. Update the app.</string>
     <string name="routine_upgrade_failed">Moving your triggers to routines failed. Nothing was lost.</string>
     <string name="routine_upgrade_retry">Try again</string>
+    <string name="routine_upgrade_done">Your triggers are moved to routines.</string>
     <string name="routine_upgrade_notice_title">Triggers need your attention</string>
     <plurals name="routine_waiting_confirm">
         <item quantity="one">%1$d routine waits until you allow its actions.</item>
@@ -1934,7 +1935,10 @@
     <string name="routine_import_refused_damaged">Nothing was imported. The stored routines on this phone are damaged. Remove the damaged data in Triggers, then import again.</string>
     <string name="routine_import_add_server">Add server</string>
     <string name="routine_import_open_triggers">Open Triggers</string>
-    <string name="routine_old_trigger">Not saved. An old trigger still uses this starter and is moved to a routine first. Open Triggers to see what it is waiting for, then save again.</string>
+    <string name="routine_old_trigger">Not saved. Your old triggers are moved to routines first. Open Triggers to see what this is waiting for, then save again.</string>
+    <string name="routine_old_trigger_on">Not switched on. Your old triggers are moved to routines first. Open Triggers to see what this is waiting for.</string>
+    <string name="routine_restored_off">The routine is back, but switched off, because your old triggers are not moved to routines yet.</string>
+    <string name="routine_master_off">This does not start while it is off under Triggers.</string>
     <string name="routine_review_was_off">Were switched off: switch on one by one</string>
     <string name="routine_review_changed">Something changed since you were asked. Check it and confirm again.</string>
     <string name="routine_review_bulk_title">Switch on these routines?</string>

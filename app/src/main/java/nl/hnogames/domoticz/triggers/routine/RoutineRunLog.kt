@@ -182,6 +182,16 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         write(WAITING_NOTICE) { reason }
     }
 
+    /** The conversion went through: the next time it does not is told again. */
+    fun forgetWaitingNotice() {
+        try {
+            if (store.get(WAITING_NOTICE).isNullOrEmpty()) return
+        } catch (e: Exception) {
+            return
+        }
+        write(WAITING_NOTICE) { "" }
+    }
+
     /** Entries written without a spoken word, and ones with a word this version does not know, have none. */
     private fun spoken(o: JSONObject) =
         SpeechAction.values().firstOrNull { it.name == o.optString("spoken") } ?: SpeechAction.TOGGLE

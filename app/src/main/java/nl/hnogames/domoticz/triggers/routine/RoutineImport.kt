@@ -122,7 +122,7 @@ object RoutineImport {
     private fun isList(key: String) = TriggerKind.values().any { it.prefKey == key }
 
     /** Whether a stored list is more than an empty one; one that cannot be read counts. */
-    private fun holdsEntries(value: Any?) = value is String && value.isNotBlank() && value.trim() != "null" &&
+    internal fun holdsEntries(value: Any?) = value is String && value.isNotBlank() && value.trim() != "null" &&
         TriggerJson.parseArray(value)?.size() != 0
 
     /** A file never brings these once routines own their starters. */
