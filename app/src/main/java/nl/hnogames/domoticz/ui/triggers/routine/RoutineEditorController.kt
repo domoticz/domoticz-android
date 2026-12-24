@@ -31,6 +31,9 @@ import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.detail.SetpointMath
 import nl.hnogames.domoticz.ui.device.detail.SetpointSpec
+import nl.hnogames.domoticz.ui.triggers.AddTriggerState
+import nl.hnogames.domoticz.ui.triggers.TriggerAddNfc
+import nl.hnogames.domoticz.ui.triggers.TriggerAddQr
 import nl.hnogames.domoticz.ui.triggers.TriggerKindUi
 import nl.hnogames.domoticz.ui.triggers.TriggerRow
 import nl.hnogames.domoticz.ui.triggers.TriggerServerState
@@ -301,6 +304,10 @@ class RoutineEditorController(
     var notice: EditorNotice? = null
         private set
     var open: OpenCommand? = null
+        private set
+
+    /** The kinds whose master switch the saved routine needs, when it has starters of its own. */
+    var startKinds: List<TriggerKind> = emptyList()
         private set
 
     /** A number of a condition to ask for, once. */
@@ -683,7 +690,7 @@ class RoutineEditorController(
         val claims = env.store.snapshot()
         val used = d.sources.map { it.routineSource }.toSet()
         val routines = if (ownStarters) storedRoutines() else emptyList()
-        return TriggerKind.values().flatMap { kind ->
+        val listed = TriggerKind.values().flatMap { kind ->
             rows(kind).filter { RoutineSource(kind.name, it.draft.runId.orEmpty()) !in used }.map { row ->
                 val source = row.draft.runId.orEmpty()
                 val mine = RoutineSource(kind.name, source) in owned
@@ -704,6 +711,25 @@ class RoutineEditorController(
                 }
             }
         }
+        return if (ownStarters) listed + starterChoices(d, routines, listed) else listed
+    }
+
+    /** The starters of other routines that no list entry stands for. */
+    private fun starterChoices(d: RoutineDraft, routines: List<Routine>, listed: List<SourceChoice>): List<SourceChoice> {
+        val taken = (d.sources.map { it.routineSource } + listed.map { RoutineSource(it.kind.name, it.source) }).toSet()
+        return routines.filter { it.id != d.id }.flatMap { it.triggers }
+            .filter { (it.name != null || it.data != null) && !RoutineNotes.isLost(it.source, it.data) }
+            .filter { RoutineSource(it.kind.name, it.source) !in taken }
+            .distinctBy { it.kind to it.source }
+            .sortedBy { it.kind.ordinal }
+            .map { starter ->
+                val names = RoutineStarterRules.alsoUsedBy(routines, d.id, starter, env::normalize)
+                val choice = SourceChoice(
+                    starter.kind, starter.source, starter.name.orEmpty().ifBlank { env.kindName(starter.kind) }, false, null,
+                )
+                if (starter.kind != TriggerKind.SPEECH) choice.copy(alsoUsedBy = names)
+                else choice.copy(phraseUsedBy = names.firstOrNull())
+            }
     }
 
     // ---- edits ---------------------------------------------------------------------------------------------------
@@ -814,6 +840,27 @@ class RoutineEditorController(
             }
         }
         addStarter(starters)
+    }
+
+    /** A tag or code that was scanned and is not known: it becomes a starter of this new routine, once. */
+    fun captureScanned(kind: TriggerKind, source: String) {
+        if (!ownStarters || draft == null || state[SCANNED] != null) return
+        state[SCANNED] = "1"
+        val captured = AddTriggerState(kind = kind, captured = source)
+        val server = env.activeServer()
+        val entry: Any = when (kind) {
+            TriggerKind.QR -> {
+                if (!TriggerAddQr.isValidId(source)) return
+                val named = captured.copy(name = TriggerAddQr.suggestion(captured).ifBlank { env.kindName(kind) })
+                TriggerAddQr.entry(named, server?.id, server?.name, null, false)
+            }
+            TriggerKind.NFC -> {
+                val named = captured.copy(name = TriggerAddNfc.suggestion(captured).ifBlank { env.kindName(kind) })
+                TriggerAddNfc.entry(named, server?.id, server?.name, null, false)
+            }
+            else -> return
+        }
+        starterCaptured(kind, entry)
     }
 
     private fun addStarter(starters: List<RoutineTrigger>) {
@@ -1632,6 +1679,8 @@ class RoutineEditorController(
         when (val result = saved) {
             is RoutineSave.Saved -> {
                 leftTrigger = leftOut(routine)
+                startKinds = if (!ownStarters || !routine.enabled) emptyList()
+                else routine.triggers.filter { it.enabled }.map { it.kind }.distinct()
                 forgetCodes()
                 finished = true
             }
@@ -1733,6 +1782,7 @@ class RoutineEditorController(
     }
 
     private companion object {
+        const val SCANNED = "scanned_added"
         const val DRAFT = "draft"
         const val CODE_CHANGES = "code_changes"
         const val PENDING = "pending_row"

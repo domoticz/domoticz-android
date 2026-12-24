@@ -65,6 +65,12 @@ object RoutineStarts {
     fun tag(context: Context, tagId: String): RoutineDispatcher.Dispatched =
         start(context, Observed.Source(TriggerKind.NFC, tagId), TriggerEvent.FIRE, false)
 
+    /** Whether no routine has the tag that [started] nothing; false when that cannot be told. */
+    @JvmStatic
+    fun isNewTag(context: Context, started: RoutineDispatcher.Dispatched, tagId: String): Boolean =
+        started.routineIds.isEmpty() && !started.unknown &&
+            !StarterMatch.holds(RoutineStore.of(context).ready(), TriggerKind.NFC, tagId)
+
     @JvmStatic
     fun qr(context: Context, code: String?): QrStart {
         val started = start(context, Observed.Source(TriggerKind.QR, code.orEmpty()), TriggerEvent.FIRE, false)

@@ -32,6 +32,12 @@ interface StartSources {
     fun routinesReadable(): Boolean = true
 }
 
+/** [sources] without the lists that are shown and counted, for when routines took their place. */
+class RoutinesOnly(private val sources: StartSources) : StartSources by sources {
+    override fun qr(): List<QRCodeInfo>? = null
+    override fun speech(): List<SpeechInfo>? = null
+}
+
 /**
  * What a wifi change means. [current] is the stored entry of the joined network, [previous] the remembered copy of the
  * entry that was switched on last: it counts as it was then, whether that entry was changed or deleted since.
@@ -59,7 +65,9 @@ class StartIndex(
         return codes.getOrNull(TriggerAddQr.find(codes.map { it.id }, code))
     }
 
-    fun qrCount(): Int = sources.qr()?.size ?: 0
+    fun qrCount(): Int =
+        if (!ownPhrases) sources.qr()?.size ?: 0
+        else sources.routines().flatMap { it.triggers }.filter { it.kind == TriggerKind.QR }.distinctBy { it.source }.size
 
     /** Null when no network was ever saved. */
     fun wifi(ssid: String, remembered: WifiInfo?): WifiStart? {

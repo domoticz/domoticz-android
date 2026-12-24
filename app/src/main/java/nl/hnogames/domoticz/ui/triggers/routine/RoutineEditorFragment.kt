@@ -81,6 +81,9 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         adapter.onHandle = { drag.startDrag(it) }
         adapter.dragging = false
         editor.start(requireArguments().getString(ARG_ID))
+        val scanned = requireArguments().getString(ARG_SCANNED)
+        TriggerKind.values().firstOrNull { it.name == requireArguments().getString(ARG_SCANNED_KIND) }
+            ?.let { kind -> scanned?.let { editor.captureScanned(kind, it) } }
         listen()
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = editor.back()
@@ -433,6 +436,18 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         return parts.joinToString("\n\n")
     }
 
+    /**
+     * Turns on the master switches the saved routine needs. One that needs a permission or is refused stays off and is
+     * named, as the screen closes and could not follow up.
+     */
+    private fun turnMastersOn() {
+        val off = editor.startKinds.filterNot { master.isOn(it) }
+            .filterNot { master.permissionUsable(it) && master.toggle(it, true) }
+        if (off.isEmpty()) return
+        val names = off.joinToString(", ") { TriggerTexts.kindName(requireContext(), it) }
+        Toast.makeText(requireContext().applicationContext, getString(R.string.routine_master_needed, names), Toast.LENGTH_LONG).show()
+    }
+
     // ---- drawing -------------------------------------------------------------------------------------------------
 
     private fun render() {
@@ -440,6 +455,7 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
             if (editor.leftTrigger) {
                 Toast.makeText(requireContext().applicationContext, R.string.routine_new_trigger_stays, Toast.LENGTH_LONG).show()
             }
+            turnMastersOn()
             requireActivity().finish()
             return
         }
@@ -798,6 +814,8 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
 
     companion object {
         private const val ARG_ID = "id"
+        private const val ARG_SCANNED_KIND = "scanned_kind"
+        private const val ARG_SCANNED = "scanned"
         private const val MENU_SAVE = 1
         private const val ACTION_IDS = 100L
         private const val NAME_KEY = "routine_name"
@@ -816,6 +834,8 @@ class RoutineEditorFragment : Fragment(), TriggerAddHost {
         private const val CHOOSE_COMMAND = "command"
         private const val CHOOSE_LEVEL = "level"
 
-        fun newInstance(routineId: String?) = RoutineEditorFragment().apply { arguments = bundleOf(ARG_ID to routineId) }
+        fun newInstance(routineId: String?, scannedKind: String? = null, scanned: String? = null) = RoutineEditorFragment().apply {
+            arguments = bundleOf(ARG_ID to routineId, ARG_SCANNED_KIND to scannedKind, ARG_SCANNED to scanned)
+        }
     }
 }

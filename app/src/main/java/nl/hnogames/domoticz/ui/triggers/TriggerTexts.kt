@@ -100,6 +100,7 @@ object TriggerTexts {
             TriggerRefusal.SERVER_MISSING -> R.string.trigger_refused_server_missing
             TriggerRefusal.NO_SERVER -> R.string.trigger_refused_no_server
             TriggerRefusal.DUPLICATE_NAME -> R.string.trigger_refused_duplicate_name
+            TriggerRefusal.LISTS_CLOSED -> R.string.trigger_refused_lists_closed
             TriggerRefusal.NO_DEVICE, TriggerRefusal.BAD_RADIUS -> R.string.trigger_refused_other
         }
     )

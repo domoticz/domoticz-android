@@ -69,14 +69,16 @@ class TriggerHubAdapter(private val actions: TriggerHubActions) : ListAdapter<Hu
             is HubItem.Card -> (holder as CardHolder).bind(item)
             is HubItem.RoutineCard -> (holder as RoutineHolder).bind(item)
             is HubItem.RoutineHeader -> (holder as CreateHolder).bind(item.canCreate)
-            is HubItem.NoRoutines -> (holder as CreateHolder).bind(item.canCreate)
+            is HubItem.NoRoutines -> (holder as CreateHolder).bind(item.canCreate, item.onlyRoutines)
         }
     }
 
     private inner class CreateHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val create = view.findViewById<View>(R.id.routine_create)
+        private val none = view.findViewById<TextView>(R.id.routine_none_text)
 
-        fun bind(canCreate: Boolean) {
+        fun bind(canCreate: Boolean, onlyRoutines: Boolean = false) {
+            none?.setText(if (onlyRoutines) R.string.routine_none_only else R.string.routine_none)
             create?.visibility = if (canCreate) View.VISIBLE else View.GONE
             create?.setOnClickListener { actions.onRoutineCreate() }
         }

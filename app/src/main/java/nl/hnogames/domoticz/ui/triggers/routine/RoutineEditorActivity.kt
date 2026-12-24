@@ -10,6 +10,7 @@ import androidx.appcompat.widget.Toolbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.billing.EntitlementRepository
+import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.ui.triggers.TriggerHubEntry
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -58,7 +59,9 @@ class RoutineEditorActivity : AppCompatAssistActivity() {
     private fun showEditor() {
         if (supportFragmentManager.findFragmentById(R.id.routine_editor_container) != null) return
         supportFragmentManager.beginTransaction()
-            .replace(R.id.routine_editor_container, RoutineEditorFragment.newInstance(intent.getStringExtra(EXTRA_ID)))
+            .replace(R.id.routine_editor_container, RoutineEditorFragment.newInstance(
+                intent.getStringExtra(EXTRA_ID), intent.getStringExtra(EXTRA_SCANNED_KIND), intent.getStringExtra(EXTRA_SCANNED),
+            ))
             // the answer may come while stopped; a recreated activity then asks again
             .commitAllowingStateLoss()
     }
@@ -80,6 +83,20 @@ class RoutineEditorActivity : AppCompatAssistActivity() {
     companion object {
         private const val STATE_CHECKING = "checking_premium"
         private const val EXTRA_ID = "routine_id"
+
+        private const val EXTRA_SCANNED_KIND = "scanned_kind"
+        private const val EXTRA_SCANNED = "scanned"
+
+        /** A new routine that starts on the QR code [hex], which no routine knows yet. */
+        @JvmStatic
+        fun intentAddQr(context: Context, hex: String): Intent = intentScanned(context, TriggerKind.QR, hex)
+
+        /** As [intentAddQr], for the NFC tag [tagId]. */
+        @JvmStatic
+        fun intentAddTag(context: Context, tagId: String): Intent = intentScanned(context, TriggerKind.NFC, tagId)
+
+        private fun intentScanned(context: Context, kind: TriggerKind, source: String): Intent =
+            intent(context).putExtra(EXTRA_SCANNED_KIND, kind.name).putExtra(EXTRA_SCANNED, source)
 
         fun intent(context: Context, routineId: String? = null): Intent =
             Intent(context, RoutineEditorActivity::class.java).apply { if (routineId != null) putExtra(EXTRA_ID, routineId) }

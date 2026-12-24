@@ -14,6 +14,8 @@ import androidx.core.content.IntentCompat;
 
 import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.billing.EntitlementRepository;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
@@ -62,7 +64,13 @@ public class NFCServiceActivity extends AppCompatActivity {
         Log.i(TAG, "NFC tag found.");
 
         FiringPath.run(RoutineStarters.OWN_STARTERS,
-                () -> RoutineStarts.tag(this, tagID).whenQueued(this::finish),
+                () -> {
+                    RoutineDispatcher.Dispatched started = RoutineStarts.tag(this, tagID);
+                    // no routine knows the tag: offer to make one
+                    if (RoutineStarts.isNewTag(this, started, tagID) && EntitlementRepository.isPremium())
+                        startActivity(RoutineEditorActivity.Companion.intentAddTag(this, tagID));
+                    started.whenQueued(this::finish);
+                },
                 () -> fireEntry(mSharedPrefs, tagID));
     }
 

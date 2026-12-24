@@ -8,6 +8,11 @@ import nl.hnogames.domoticz.triggers.TriggerOutcome
 import nl.hnogames.domoticz.triggers.routine.ActionRecord
 import nl.hnogames.domoticz.triggers.routine.ActionStatus
 import nl.hnogames.domoticz.triggers.routine.ClaimState
+import nl.hnogames.domoticz.triggers.routine.RepairOrigin
+import nl.hnogames.domoticz.triggers.routine.RepairProblem
+import nl.hnogames.domoticz.triggers.routine.StoredRepair
+import nl.hnogames.domoticz.triggers.routine.UpgradeResult
+import nl.hnogames.domoticz.triggers.routine.UpgradeWait
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineAction
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
@@ -56,6 +61,41 @@ class RoutineHubModelTest {
     ) = TriggerHubSections.build(filter, mapOf(TriggerKind.NFC to rows), { masterOn }, 1, { _, _ -> null }, 0L, routines = input)
 
     private fun routineCard(items: List<HubItem>) = items.filterIsInstance<HubItem.RoutineCard>().single()
+
+    private fun closed(input: RoutineHubInput, masterOn: (TriggerKind) -> Boolean, rows: List<TriggerRow>) =
+        TriggerHubSections.build(
+            null, mapOf(TriggerKind.NFC to rows), masterOn, 1, { _, _ -> null }, 0L, routines = input, onlyRoutines = true,
+        )
+
+    @Test fun onlyRoutines() {
+        val items = closed(input(ready(routine("tag"))), { false }, listOf(row("tag")))
+        assertTrue(items.none { it is HubItem.Card })
+        assertEquals(1, items.count { it is HubItem.RoutineCard })
+        assertTrue(HubItem.NoRoutines(true, true) in closed(input(), { false }, emptyList()))
+    }
+
+    @Test fun masterRowsWithoutLists() {
+        val items = closed(input(ready(routine("tag"))), { it == TriggerKind.SPEECH }, emptyList())
+        assertEquals(
+            listOf(HubItem.Header(TriggerKind.NFC, 1, false), HubItem.Header(TriggerKind.SPEECH, 0, true)),
+            items.filterIsInstance<HubItem.Header>(),
+        )
+        assertTrue(RoutineNotice.starts(listOf(routine("tag")), TriggerKind.NFC))
+        assertTrue(!RoutineNotice.starts(listOf(routine("tag", enabled = false)), TriggerKind.NFC))
+    }
+
+    @Test fun repairsShown() {
+        val repair = StoredRepair(TriggerKind.NFC, 0, RepairProblem.ENTRY_UNUSABLE, "Door", RepairOrigin.MIGRATION)
+        val waiting = routine("tag").let { r -> r.copy(actions = r.actions.map { it.copy(unconfirmed = true) }) }
+        assertEquals(
+            listOf(
+                RoutineNotice.Waiting(UpgradeWait.NO_SERVER), RoutineNotice.Unconfirmed(1, "r1"), RoutineNotice.Repair(repair),
+            ),
+            RoutineNotice.of(listOf(waiting), listOf(repair), UpgradeResult.Waiting(UpgradeWait.NO_SERVER)),
+        )
+        assertEquals(listOf(RoutineNotice.Failed), RoutineNotice.of(listOf(routine("tag")), emptyList(), UpgradeResult.Failed))
+        assertTrue(RoutineNotice.of(emptyList(), emptyList(), null).isEmpty())
+    }
 
     @Test fun noneYetIsShownOnTopWithoutAFilterOnly() {
         val items = build(input())

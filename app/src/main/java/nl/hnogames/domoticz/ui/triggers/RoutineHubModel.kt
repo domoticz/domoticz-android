@@ -88,6 +88,10 @@ object RoutineHubSection {
         return entries(list).filter { wanted in it.sources }.map { name(it) }
     }
 
+    /** How many sources of [kind] the routines name. */
+    fun sources(list: RoutineList, kind: TriggerKind): Int =
+        entries(list).flatMap { it.sources }.filter { it.kind == kind.name }.distinct().size
+
     fun usedBy(input: RoutineHubInput, kind: TriggerKind, source: String?): UsedBy? {
         if (source.isNullOrEmpty()) return null
         return when (input.claim(kind, source)) {

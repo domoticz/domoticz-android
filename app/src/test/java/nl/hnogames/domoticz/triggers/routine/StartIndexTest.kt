@@ -65,6 +65,20 @@ class StartIndexTest {
     }
 
     @Test
+    fun withStartersOfTheirOwn_codesAreCountedFromTheRoutines() {
+        val sources = Sources(qr = listOf(code(true), code(false)))
+        assertEquals(2, StartIndex(sources).qrCount())
+        assertEquals(0, StartIndex(RoutinesOnly(sources), ownPhrases = true).qrCount())
+        assertNull(RoutinesOnly(sources).qr())
+        sources.routines = listOf(
+            RoutineFixtures.routine("r").copy(triggers = listOf(RoutineTrigger(TriggerKind.QR, "ab12", TriggerEvent.FIRE))),
+        )
+        assertEquals(1, StartIndex(RoutinesOnly(sources), ownPhrases = true).qrCount())
+        assertTrue(StarterMatch.holds(sources.routines, TriggerKind.QR, "ab12"))
+        assertFalse(StarterMatch.holds(sources.routines, TriggerKind.NFC, "ab12"))
+    }
+
+    @Test
     fun aSwitchedOffWinner_isNotReplacedByAnEarlierEntry() {
         val index = StartIndex(
             Sources(

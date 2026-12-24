@@ -153,6 +153,10 @@ internal object StarterMatch {
         }
     }
 
+    /** Whether a routine has the source as a starter, on or off. */
+    fun holds(routines: List<Routine>, kind: TriggerKind, source: String): Boolean =
+        routines.any { r -> r.triggers.any { it.kind == kind && it.source == source } }
+
     /** A routine holds the scanned [code], but none runs for it: it or its starter is switched off. */
     fun qrKnownButOff(routines: List<Routine>, code: String): Boolean {
         val holding = routines.filter { r -> r.triggers.any { it.kind == TriggerKind.QR && it.source == code } }

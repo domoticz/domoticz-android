@@ -94,7 +94,8 @@ sealed class HubItem {
         override val key: String get() = "rh"
     }
 
-    data class NoRoutines(val canCreate: Boolean = false) : HubItem() {
+    /** [onlyRoutines]: there are no triggers to make one from. */
+    data class NoRoutines(val canCreate: Boolean = false, val onlyRoutines: Boolean = false) : HubItem() {
         override val key: String get() = "rn"
     }
 
@@ -142,15 +143,22 @@ object TriggerHubSections {
         wired: Set<TriggerKind> = TriggerHubKinds.WIRED,
         settingChecked: (HubSetting) -> Boolean? = { null },
         routines: RoutineHubInput? = null,
+        /** Routines took the place of the lists: a kind keeps its header for the master switch, without cards. */
+        onlyRoutines: Boolean = false,
     ): List<HubItem> {
         val out = ArrayList<HubItem>()
-        if (routines != null) out.addAll(RoutineHubSection.build(filter, routines, rows, masterOn, serverCount, now))
+        if (routines != null) {
+            val section = RoutineHubSection.build(filter, routines, rows, masterOn, serverCount, now)
+            out.addAll(if (onlyRoutines) section.map { if (it is HubItem.NoRoutines) it.copy(onlyRoutines = true) else it } else section)
+        }
         for (kind in TriggerHubKinds.kinds(wired)) {
             if (filter != null && filter != kind) continue
-            val list = rows[kind].orEmpty()
+            val list = if (onlyRoutines) emptyList() else rows[kind].orEmpty()
+            // the starters of the routines, each source once
+            val used = if (!onlyRoutines) 0 else (routines?.let { RoutineHubSection.sources(it.list, kind) } ?: 0)
             val on = masterOn(kind)
-            if (list.isEmpty() && !on) continue
-            out.add(HubItem.Header(kind, list.size, on))
+            if (list.isEmpty() && used == 0 && !on) continue
+            out.add(HubItem.Header(kind, if (onlyRoutines) used else list.size, on))
             for (setting in HubSetting.values()) if (setting.kind == kind) out.add(HubItem.Setting(setting, settingChecked(setting)))
             for (row in list) {
                 val usedBy = routines?.let { RoutineHubSection.usedBy(it, kind, row.draft.runId) }

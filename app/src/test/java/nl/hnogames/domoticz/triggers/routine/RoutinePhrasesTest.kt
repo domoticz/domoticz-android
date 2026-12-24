@@ -26,6 +26,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import nl.hnogames.domoticz.ui.triggers.HubItem
+import nl.hnogames.domoticz.ui.triggers.RoutineHubInput
+import nl.hnogames.domoticz.ui.triggers.RoutineHubSection
 import org.junit.Test
 import java.util.Locale
 
@@ -255,6 +258,14 @@ class RoutinePhrasesTest {
         assertFalse(off.routinesUnreadable())
         assertEquals(0, off.readyCount())
         assertFalse(index(null).routinesUnreadable())
+    }
+
+    @Test
+    fun aSavedRoutineAppearsInTheHub() {
+        assertTrue(save("movie time", "r1") is RoutineSave.Saved)
+        val input = RoutineHubInput(store.list(), store::isClaimed, { null }, { false })
+        val items = RoutineHubSection.build(null, input, emptyMap(), { true }, 1, 0L)
+        assertEquals(1, items.count { it is HubItem.RoutineCard })
     }
 
     @Test

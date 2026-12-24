@@ -28,6 +28,7 @@ class TriggerEntryEditor(
     }
 
     fun apply(kind: TriggerKind, key: TriggerKey, edit: TriggerEdit): Outcome {
+        if (repo.listsClosed) return Outcome.Refused(TriggerRefusal.LISTS_CLOSED)
         val rows = repo.rows(kind)
         val row = rows.firstOrNull { it.draft.key == key } ?: return Outcome.Gone
         if (kind == TriggerKind.BEACON && edit is TriggerEdit.Rename &&

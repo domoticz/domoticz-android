@@ -1697,6 +1697,27 @@
     <string name="routine_no_level">The stored level no longer exists. Choose the device again.</string>
     <string name="routine_no_old_value">This trigger has a level left over from another device. Choose the device again.</string>
     <string name="routine_claim_line">%1$s: %2$s</string>
+    <string name="trigger_refused_lists_closed">Triggers are now part of routines. Open Triggers to create or change a routine.</string>
+    <string name="routine_master_needed">Turn on %1$s under Triggers, or this routine does not start.</string>
+    <string name="routine_none_only">No routines yet.</string>
+    <string name="routine_upgrade_no_server">Your triggers are not moved to routines yet, because no server is set up. Add a server, then restart the app.</string>
+    <string name="routine_upgrade_servers">Your triggers are not moved to routines yet, because the saved servers cannot be read. Check the server settings, then restart the app.</string>
+    <string name="routine_upgrade_damaged">Your triggers are not moved to routines yet, because the stored routines are damaged. Remove the damaged data, then restart the app.</string>
+    <string name="routine_upgrade_newer">Your triggers are not moved to routines, because the routines were saved by a newer version of the app. Update the app.</string>
+    <string name="routine_upgrade_failed">Moving your triggers to routines failed. Nothing was lost. Restart the app to try again.</string>
+    <plurals name="routine_waiting_confirm">
+        <item quantity="one">%1$d routine waits until you allow its actions.</item>
+        <item quantity="other">%1$d routines wait until you allow their actions.</item>
+    </plurals>
+    <string name="routine_item_dismiss">Dismiss</string>
+    <string name="routine_item_entry">Entry</string>
+    <string name="routine_item_numbered">%1$s entry %2$d</string>
+    <string name="routine_item_list_unreadable">The saved %1$s list could not be read, so nothing from it became a routine. Create those routines again.</string>
+    <string name="routine_item_entry_unreadable">%1$s could not be read and did not become a routine. Create a routine for it again.</string>
+    <string name="routine_item_entry_unusable">%1$s could not become a routine. Create a routine for it again.</string>
+    <string name="routine_item_code_server">The passcode of %1$s was not moved, because its server is unknown. Open the routine and enter it again.</string>
+    <string name="routine_item_routine_unreadable">The stored routine %1$s could not be read. Create it again.</string>
+    <string name="routine_item_codes_unreadable">The stored passcodes could not be read. Enter them again in the routines that need one.</string>
     <string name="routine_repair_newer">The routines were saved by a newer version of the app. Update the app to use them.</string>
     <string name="routine_repair_damaged">The stored routines are damaged and do not run.</string>
     <string name="routine_repair_remove">Remove damaged data</string>

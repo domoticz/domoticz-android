@@ -39,6 +39,14 @@ class SettingsSnapshotTest {
     }
 
     @Test
+    fun withRoutinesOfTheirOwn_theRoutinesCountAndTheListsDoNot() {
+        val a = SettingsSnapshot.from(base, true)
+        assertTrue(a.differsFrom(SettingsSnapshot.from(base + ("routines" to "[]"), true)))
+        assertFalse(a.differsFrom(SettingsSnapshot.from(base + ("qr_codes" to "x"), true)))
+        assertFalse(a.differsFrom(SettingsSnapshot.from(base + ("speech_commands" to "x"), true)))
+    }
+
+    @Test
     fun setOrder_isIgnored() {
         val a = SettingsSnapshot.from(base + ("show_nav_items" to linkedSetOf("A", "B")))
         val b = SettingsSnapshot.from(base + ("show_nav_items" to linkedSetOf("B", "A")))

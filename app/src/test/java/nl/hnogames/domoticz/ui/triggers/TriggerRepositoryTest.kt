@@ -68,6 +68,22 @@ class TriggerRepositoryTest {
 
     private val repo = TriggerRepository(fakePrefs, effects, { emptyList() }, { null }, runLog)
 
+    @Test
+    fun closedListsShowAsEmpty_andAreNeverWritten() {
+        seed(TriggerKind.NFC, """{"id":"a","name":"A"}""")
+        val before = raw[TriggerKind.NFC.prefKey]
+        val closed = TriggerRepository(fakePrefs, effects, { emptyList() }, { null }, runLog, listsClosed = true)
+        assertTrue(closed.rows(TriggerKind.NFC).isEmpty())
+        val key = repo.rows(TriggerKind.NFC).single().draft.key
+        assertNull(closed.add(TriggerKind.NFC, NFCInfo().also { it.id = "b" }))
+        assertNull(closed.remove(TriggerKind.NFC, key))
+        closed.restore(repo.remove(TriggerKind.NFC, key)!!.also { raw[TriggerKind.NFC.prefKey] = before!! ; events.clear() })
+        assertEquals(TriggerEntryEditor.Outcome.Refused(TriggerRefusal.LISTS_CLOSED),
+            TriggerEntryEditor(closed).apply(TriggerKind.NFC, key, TriggerEdit.Rename("B")))
+        assertEquals(before, raw[TriggerKind.NFC.prefKey])
+        assertTrue(events.isEmpty())
+    }
+
     private fun seed(kind: TriggerKind, vararg json: String) {
         raw[kind.prefKey] = "[" + json.joinToString(",") + "]"
     }

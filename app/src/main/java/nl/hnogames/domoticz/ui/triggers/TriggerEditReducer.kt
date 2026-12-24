@@ -25,7 +25,10 @@ sealed class TriggerEdit {
 enum class TriggerRefusal { BLANK_NAME, SERVER_MISSING, NO_DEVICE, BAD_RADIUS, NO_SERVER,
 
     /** A beacon is monitored under its name, so another beacon may not have it. */
-    DUPLICATE_NAME }
+    DUPLICATE_NAME,
+
+    /** Routines took the place of the lists. */
+    LISTS_CLOSED }
 
 /** What the screen has to do besides showing the new draft. */
 sealed class TriggerEffect {

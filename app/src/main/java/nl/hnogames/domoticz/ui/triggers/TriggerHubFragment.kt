@@ -32,6 +32,11 @@ import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.triggers.routine.RepairProblem
+import nl.hnogames.domoticz.triggers.routine.StoredRepair
+import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade
+import nl.hnogames.domoticz.triggers.routine.UpgradeWait
+import nl.hnogames.domoticz.ServerListSettingsActivity
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
@@ -125,8 +130,16 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             itemAnimator = null
         }
         buildChips(view)
-        view.findViewById<View>(R.id.trigger_fab).setOnClickListener { AddTriggerFlowFragment.show(childFragmentManager) }
-        view.findViewById<View>(R.id.empty_add).setOnClickListener { AddTriggerFlowFragment.show(childFragmentManager) }
+        val add = View.OnClickListener {
+            if (repo.listsClosed) onRoutineCreate() else AddTriggerFlowFragment.show(childFragmentManager)
+        }
+        view.findViewById<View>(R.id.trigger_fab).setOnClickListener(add)
+        view.findViewById<View>(R.id.empty_add).setOnClickListener(add)
+        if (repo.listsClosed) listOf(R.id.trigger_fab, R.id.empty_add).forEach {
+            val button = view.findViewById<View>(it)
+            (button as? TextView)?.setText(R.string.routine_create)
+            button.contentDescription = getString(R.string.routine_create)
+        }
         view.findViewById<View>(R.id.empty_create).setOnClickListener { onRoutineCreate() }
         requireActivity().addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, inflater: MenuInflater) = inflater.inflate(R.menu.menu_triggers, menu)
@@ -188,6 +201,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             filter, rows, master::isOn, repo.serverList().size, runLog::last, System.currentTimeMillis(),
             settingChecked = { if (it == HubSetting.VOICE_TEMPLATES) SharedPrefUtil(ctx).isSpeechTemplatesEnabled else null },
             routines = routineInput(stored),
+            onlyRoutines = repo.listsClosed,
         )
         adapter.submitList(items)
         showEmpty(view, TriggerHubSections.emptyState(items, filter))
@@ -201,7 +215,8 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         list.visibility = if (empty == HubEmpty.None) View.VISIBLE else View.GONE
         state.visibility = if (empty == HubEmpty.None) View.GONE else View.VISIBLE
         if (empty == HubEmpty.None) return
-        view.findViewById<View>(R.id.empty_create).visibility = if (empty == HubEmpty.All) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.empty_create).visibility = // with closed lists the other button creates a routine already
+            if (empty == HubEmpty.All && !repo.listsClosed) View.VISIBLE else View.GONE
         val icons = view.findViewById<LinearLayout>(R.id.empty_icons)
         icons.removeAllViews()
         val kinds = (empty as? HubEmpty.Filtered)?.let { listOf(it.kind) } ?: TriggerHubKinds.kinds()
@@ -226,9 +241,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
     @Suppress("DEPRECATION")
     private fun showBanners(view: View, stored: RoutineSnapshot, rows: Map<TriggerKind, List<TriggerRow>>) {
         val ctx = requireContext()
+        val ready = (stored.list as? RoutineList.Ok)?.entries.orEmpty()
+            .filterIsInstance<RoutineEntry.Ready>().map { it.routine }
         val facts = rows.mapValues { (k, list) ->
             val feature = TriggerSwitchRules.featureOf(k)
-            TriggerKindFacts(master.isOn(k), list.any { it.draft.enabled }, feature == null || PermissionGate.isUsable(ctx, feature))
+            val used = if (repo.listsClosed) RoutineNotice.starts(ready, k) else list.any { it.draft.enabled }
+            TriggerKindFacts(master.isOn(k), used, feature == null || PermissionGate.isUsable(ctx, feature))
         }
         val location = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val banners = TriggerBanners.pick(
@@ -244,9 +262,13 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         )
         val area = view.findViewById<LinearLayout>(R.id.banner_area)
         area.removeAllViews()
+        // claims belong to the lists, so with those closed there is nothing to resolve or release
         val repair = RoutineRepair.of(stored.list, stored.isNewer(), stored.cannotTell(), stored.keptClaims())
-        area.visibility = if (banners.isEmpty() && repair == null) View.GONE else View.VISIBLE
+            ?.takeUnless { repo.listsClosed && (it == RoutineRepair.Unknown || it is RoutineRepair.Kept) }
+        val notices = if (repo.listsClosed) RoutineNotice.of(ready, routines.repairs(), RoutineUpgrade.last) else emptyList()
+        area.visibility = if (banners.isEmpty() && repair == null && notices.isEmpty()) View.GONE else View.VISIBLE
         if (repair != null) addRepairBanner(area, repair)
+        notices.forEach { addNotice(area, it) }
         for (b in banners) {
             val item = LayoutInflater.from(ctx).inflate(R.layout.item_trigger_banner, area, false)
             item.findViewById<TextView>(R.id.banner_text).text = bannerText(b)
@@ -575,7 +597,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         val view = view ?: return
         Snackbar.make(view, getString(R.string.trigger_deleted, pending.name), Snackbar.LENGTH_LONG)
             .setAction(R.string.undo) {
-                if (effects.around { routines.restore(pending.removed) } != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
+                if (effects.around { routines.restore(pending.removed, repo.speechNormalize) } != RoutineWrite.OK) message(getString(R.string.routine_not_saved), null, null)
                 if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
                 reload()
             }
@@ -625,6 +647,68 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             }
         }
         area.addView(item)
+    }
+
+    private fun addNotice(area: LinearLayout, notice: RoutineNotice) {
+        val item = LayoutInflater.from(area.context).inflate(R.layout.item_trigger_banner, area, false)
+        val text = item.findViewById<TextView>(R.id.banner_text)
+        val button = item.findViewById<MaterialButton>(R.id.banner_fix)
+        fun action(label: Int, run: () -> Unit) {
+            button.setText(label)
+            button.setOnClickListener { run() }
+        }
+        button.visibility = View.VISIBLE
+        when (notice) {
+            is RoutineNotice.Waiting -> {
+                text.setText(
+                    when (notice.reason) {
+                        UpgradeWait.NO_SERVER -> R.string.routine_upgrade_no_server
+                        UpgradeWait.SERVERS_UNREADABLE -> R.string.routine_upgrade_servers
+                        UpgradeWait.ROUTINES_UNREADABLE -> R.string.routine_upgrade_damaged
+                        UpgradeWait.NEWER -> R.string.routine_upgrade_newer
+                    }
+                )
+                if (notice.reason == UpgradeWait.NO_SERVER || notice.reason == UpgradeWait.SERVERS_UNREADABLE) {
+                    action(R.string.perm_sys_open_settings) {
+                        startActivity(Intent(requireContext(), ServerListSettingsActivity::class.java))
+                    }
+                } else button.visibility = View.GONE
+            }
+            RoutineNotice.Failed -> {
+                text.setText(R.string.routine_upgrade_failed)
+                button.visibility = View.GONE
+            }
+            is RoutineNotice.Unconfirmed -> {
+                text.text = resources.getQuantityString(R.plurals.routine_waiting_confirm, notice.count, notice.count)
+                action(R.string.routine_repair_review) {
+                    startActivity(RoutineEditorActivity.intent(requireContext(), notice.first))
+                }
+            }
+            is RoutineNotice.Repair -> {
+                text.text = repairText(notice.item)
+                action(R.string.routine_item_dismiss) {
+                    // INVALID: it is gone already
+                    if (routines.dismissRepair(notice.item) == RoutineWrite.COMMIT_FAILED) message(getString(R.string.routine_not_saved), null, null)
+                    reload()
+                }
+                button.contentDescription = getString(R.string.routine_item_dismiss) + ": " + text.text
+            }
+        }
+        area.addView(item)
+    }
+
+    private fun repairText(item: StoredRepair): String {
+        val kind = item.kind?.let { TriggerTexts.kindName(requireContext(), it) } ?: getString(R.string.routine_item_entry)
+        val name = item.name?.takeIf { it.isNotBlank() }?.let { TriggerDisplayText.of(it, 40) }
+            ?: if (item.position < 0) kind else getString(R.string.routine_item_numbered, kind, item.position + 1)
+        return when (item.problem) {
+            RepairProblem.LIST_UNREADABLE -> getString(R.string.routine_item_list_unreadable, kind)
+            RepairProblem.ENTRY_UNREADABLE -> getString(R.string.routine_item_entry_unreadable, name)
+            RepairProblem.ENTRY_UNUSABLE -> getString(R.string.routine_item_entry_unusable, name)
+            RepairProblem.CODE_SERVER_UNKNOWN -> getString(R.string.routine_item_code_server, name)
+            RepairProblem.ROUTINE_UNREADABLE -> getString(R.string.routine_item_routine_unreadable, name)
+            RepairProblem.CODES_UNREADABLE -> getString(R.string.routine_item_codes_unreadable)
+        }
     }
 
     private fun ask(action: String, payload: String, title: Int, message: String) =

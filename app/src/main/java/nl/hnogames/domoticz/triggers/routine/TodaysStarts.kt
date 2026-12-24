@@ -9,7 +9,15 @@ import nl.hnogames.domoticz.utils.UsefulBits
 /** Temporary: a [StartIndex] over the trigger lists and routines as they are stored today. */
 object TodaysStarts {
     @JvmStatic
-    fun index(context: Context, prefs: SharedPrefUtil): StartIndex = StartIndex(object : StartSources {
+    fun index(context: Context, prefs: SharedPrefUtil): StartIndex {
+        val stored = sources(context, prefs)
+        return StartIndex(
+            if (RoutineStarters.OWN_STARTERS) RoutinesOnly(stored) else stored,
+            RoutineStarters.OWN_STARTERS, SpeechMatcher("", "", UsefulBits.getDisplayLocale(context))::normalize,
+        )
+    }
+
+    private fun sources(context: Context, prefs: SharedPrefUtil) = object : StartSources {
         override fun nfc() = prefs.getNFCList()
         override fun qr() = prefs.getQRCodeList()
         override fun wifi() = prefs.getWifiList()
@@ -25,5 +33,5 @@ object TodaysStarts {
             list == RoutineList.Missing ||
                 (list is RoutineList.Ok && !list.newer && list.entries.all { it is RoutineEntry.Ready })
         }
-    }, RoutineStarters.OWN_STARTERS, SpeechMatcher("", "", UsefulBits.getDisplayLocale(context))::normalize)
+    }
 }

@@ -2,6 +2,8 @@ package nl.hnogames.domoticz.utils
 
 import android.content.Context
 import androidx.preference.PreferenceManager
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 
 /**
  * The settings that need MainActivity to be recreated when they change (theme, drawer items,
@@ -17,8 +19,11 @@ class SettingsSnapshot private constructor(private val values: Map<String, Strin
     override fun hashCode(): Int = values.hashCode()
 
     companion object {
-        /** Preference keys, see SharedPrefUtil. */
-        val KEYS: List<String> = listOf(
+        /** Preference keys, see SharedPrefUtil. With [ownStarters] the routines say what the menu offers. */
+        fun keys(ownStarters: Boolean): List<String> =
+            if (!ownStarters) KEYS else KEYS - setOf("qr_codes", "speech_commands") + RoutineStore.KEY
+
+        private val KEYS: List<String> = listOf(
             // ThemeManager keeps Scoop's keys: theme index and night mode (darkTheme is a valueless preference)
             "com.ftinc.scoop.preference.FLAVOR_KEY",
             "com.ftinc.scoop.preference.DAY_NIGHT_KEY",
@@ -47,9 +52,9 @@ class SettingsSnapshot private constructor(private val values: Map<String, Strin
 
         /** Builds a snapshot from the contents of a SharedPreferences (getAll()). */
         @JvmStatic
-        fun from(all: Map<String, *>?): SettingsSnapshot {
+        fun from(all: Map<String, *>?, ownStarters: Boolean = RoutineStarters.OWN_STARTERS): SettingsSnapshot {
             val map = HashMap<String, String>()
-            for (key in KEYS) {
+            for (key in keys(ownStarters)) {
                 val value = all?.get(key) ?: continue
                 map[key] = if (value is Set<*>) {
                     value.map { it.toString() }.sorted().joinToString("\u0001")

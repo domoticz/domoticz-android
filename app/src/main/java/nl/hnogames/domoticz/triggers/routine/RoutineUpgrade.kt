@@ -262,6 +262,12 @@ internal class RoutineUpgrade(
         ): UpgradeResult =
             (instance ?: synchronized(this) { instance ?: create(context.applicationContext).also { instance = it } })
                 .ensure(register)
+                .also { last = it }
+
+        /** What the latest call came to, for the screens; null when there was none in this process. */
+        @Volatile
+        var last: UpgradeResult? = null
+            private set
 
         private fun create(app: Context): RoutineUpgrade {
             val prefs = PreferenceManager.getDefaultSharedPreferences(app)

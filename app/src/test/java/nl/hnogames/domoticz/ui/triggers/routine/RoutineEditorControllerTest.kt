@@ -1483,6 +1483,47 @@ class RoutineEditorControllerTest {
         assertTrue(c.view()!!.sources.all { it.own && it.name != null && it.note == null })
     }
 
+    @Test fun offersStartersOfOtherRoutines() {
+        env.tags.clear()
+        otherRoutine(RoutineTrigger(TriggerKind.QR, "ab12", TriggerEvent.FIRE, name = "Code", data = JsonObject()))
+        val c = starterEditor()
+        assertEquals(listOf("Code"), c.sourceChoices().map { it.name })
+        c.addSource(TriggerKind.QR, "ab12")
+        assertEquals(listOf("ab12"), sources().map { it.source })
+        assertTrue(sources().single().isOwn)
+        assertTrue(c.sourceChoices().isEmpty())
+    }
+
+    @Test fun codeBoundToActiveServer() {
+        val c = newSafe()
+        c.code("90817263")
+        c.saveAndAllow()
+        assertTrue(c.finished)
+        assertTrue(codes().contains("\"s1\""))
+    }
+
+    @Test fun capturedScanOnce() {
+        val c = starterEditor()
+        c.captureScanned(TriggerKind.QR, "ab12")
+        assertEquals(listOf("ab12"), sources().map { it.source })
+        c.removeSource(sources().single().key)
+        c.captureScanned(TriggerKind.QR, "ab12")
+        // nor after the screen is made again
+        starterEditor().captureScanned(TriggerKind.QR, "ab12")
+        assertTrue(sources().isEmpty())
+    }
+
+    @Test fun aSavedRoutineNamesTheMastersItNeeds() {
+        val c = starterEditor()
+        c.captureScanned(TriggerKind.NFC, "04a1b2")
+        assertTrue(c.startKinds.isEmpty())
+        assertTrue(c.beginPick(null))
+        c.picked(5, "Lamp", false)
+        c.saveAndAllow()
+        assertTrue(c.finished)
+        assertEquals(listOf(TriggerKind.NFC), c.startKinds)
+    }
+
     @Test fun nothingIsCapturedWhenTheStartersAreNotTheRoutinesOwn() {
         val c = editor()
         c.starterCaptured(TriggerKind.NFC, tag("t1"))

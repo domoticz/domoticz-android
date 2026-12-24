@@ -21,6 +21,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +50,7 @@ import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.speech.SpeechSheet
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.ui.dialog.NumberInputDialogFragment
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 
@@ -361,6 +363,11 @@ class AddTriggerFlowFragment : DialogFragment() {
         updateFinish()
     }
 
+    /** The names a suggestion has to avoid; with closed lists those of the routines' starters. */
+    private fun namesOf(kind: TriggerKind): List<String> =
+        if (!repo.listsClosed) repo.rows(kind).map { it.draft.name }
+        else RoutineStore.of(requireContext()).ready().flatMap { it.triggers }.filter { it.kind == kind }.mapNotNull { it.name }
+
     private fun renderName(view: View) {
         var s = model.state
         val suggestion = when (s.kind) {
@@ -368,9 +375,9 @@ class AddTriggerFlowFragment : DialogFragment() {
             TriggerKind.WIFI -> TriggerAddWifi.suggestion(s)
             TriggerKind.SPEECH -> TriggerAddVoice.suggestion(s)
             TriggerKind.BLUETOOTH -> TriggerAddBluetooth.suggestion(s)
-            TriggerKind.BEACON -> TriggerAddBeacon.suggestion(s, repo.rows(TriggerKind.BEACON).map { it.draft.name })
+            TriggerKind.BEACON -> TriggerAddBeacon.suggestion(s, namesOf(TriggerKind.BEACON))
             TriggerKind.GEOFENCE ->
-                TriggerAddPlace.suggestion(s, repo.rows(TriggerKind.GEOFENCE).map { it.draft.name }, getString(R.string.trigger_place_fallback_name))
+                TriggerAddPlace.suggestion(s, namesOf(TriggerKind.GEOFENCE), getString(R.string.trigger_place_fallback_name))
             else -> TriggerAddQr.suggestion(s)
         }
         s = AddTriggerFlow.suggestName(s, suggestion)
@@ -1102,6 +1109,12 @@ class AddTriggerFlowFragment : DialogFragment() {
                 )
                 else -> TriggerAddQr.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
             }
+        if (repo.listsClosed && !s.returnEntry) {
+            Toast.makeText(requireContext().applicationContext, R.string.trigger_refused_lists_closed, Toast.LENGTH_LONG).show()
+            model.password = null
+            dismissAllowingStateLoss()
+            return
+        }
         val host = parentFragment as? TriggerAddHost
         val finished = AddTriggerFlow.finish(s, { repo.add(kind, entry) }, { host?.onStarterCaptured(kind, entry) })
         model.password = null

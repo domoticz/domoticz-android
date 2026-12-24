@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.triggers.ServerScoped
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerRunLog
 import nl.hnogames.domoticz.triggers.routine.RoutineStore
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -79,6 +80,8 @@ class TriggerRepository(
     private val reservedPlaceIds: () -> Collection<String> = { emptyList() },
     /** Phrases that routines or their claims use. */
     private val claimedPhrases: () -> Set<String> = { emptySet() },
+    /** Routines own their starters: the lists show as empty and are never written. */
+    val listsClosed: Boolean = false,
 ) {
     /** The id for a new place. */
     fun nextPlaceId(): Int = TriggerAddPlace.nextId(load(TriggerKind.GEOFENCE).mapNotNull { (it as? LocationInfo)?.id }, reservedPlaceIds())
@@ -127,6 +130,7 @@ class TriggerRepository(
      * belongs to an earlier, deleted entry. (Not done in [remove], so undo keeps the history.) Returns that id.
      */
     fun add(kind: TriggerKind, dto: Any): String? {
+        if (listsClosed) return null
         val id = access(kind).runId(dto)
         runLog?.forget(kind, id)
         save(kind, load(kind) + dto)
@@ -146,6 +150,7 @@ class TriggerRepository(
 
     /** Puts a removed entry back where it was, with the fields this version does not know. Doing it twice changes nothing. */
     fun restore(removed: TriggerRemoved) {
+        if (listsClosed) return
         val list = load(removed.kind)
         val dto = removed.restoredAs ?: removed.dto
         val back = TriggerListEdit.restore(list, dto, removed.index, removed.copies)
@@ -176,7 +181,8 @@ class TriggerRepository(
      */
     fun masterChanged(kind: TriggerKind, on: Boolean) = effects.masterChanged(kind, on)
 
-    private fun load(kind: TriggerKind): List<Any> = prefs.load<Any>(kind).orEmpty()
+    // empty when closed, so update and remove find no entry to write
+    private fun load(kind: TriggerKind): List<Any> = if (listsClosed) emptyList() else prefs.load<Any>(kind).orEmpty()
 
     private fun save(kind: TriggerKind, list: List<Any>, carried: List<JsonObject> = emptyList()) {
         effects.beforeSave(kind)
@@ -212,6 +218,7 @@ class TriggerRepository(
                 SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize,
                 { RoutineStore.of(app).usedSources(TriggerKind.GEOFENCE) },
                 { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) },
+                RoutineStarters.OWN_STARTERS,
             )
         }
     }

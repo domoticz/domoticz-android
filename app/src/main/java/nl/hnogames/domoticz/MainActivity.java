@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.QrStart;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineEditorActivity;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
 import nl.hnogames.domoticz.triggers.routine.RoutineDispatcher;
@@ -1418,7 +1419,9 @@ public class MainActivity extends AppCompatAssistActivity {
                                 .setAction(R.string.upgrade, view2 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch()))
                                 .show();
                     } else if (TriggerAddQr.INSTANCE.isValidId(hex)) {
-                        startActivity(TriggersActivity.intentAddQr(MainActivity.this, hex));
+                        startActivity(RoutineStarters.OWN_STARTERS
+                                ? RoutineEditorActivity.intentAddQr(MainActivity.this, hex)
+                                : TriggersActivity.intentAddQr(MainActivity.this, hex));
                     }
                 })
                 .show();
