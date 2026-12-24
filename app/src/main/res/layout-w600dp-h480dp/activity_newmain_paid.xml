@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wide windows: the navigation stays next to the content. The content comes first, so it gets the window insets
+     before the pane, which takes its share from NavSidePane. -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <include
+        layout="@layout/main_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_toEndOf="@+id/nav_pane" />
+
+    <LinearLayout
+        android:id="@+id/nav_pane"
+        android:layout_width="@dimen/nav_rail_width"
+        android:layout_height="match_parent"
+        android:layout_alignParentStart="true"
+        android:background="?attr/colorSurfaceContainerLow"
+        android:orientation="vertical">
+
+        <!-- the toolbar colour behind the status bar, which its icons contrast with -->
+        <View
+            android:id="@+id/nav_status_strip"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:background="?attr/toolbarBackground" />
+
+        <LinearLayout
+            android:id="@+id/nav_pane_body"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/nav_toggle"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="12dp"
+                android:background="@drawable/nav_rail_item_background"
+                android:contentDescription="@string/nav_expand"
+                android:scaleType="center"
+                android:src="@drawable/menu_24px"
+                app:tint="@color/nav_rail_icon" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <include layout="@layout/nav_rail" />
+
+                <com.google.android.material.navigation.NavigationView
+                    android:id="@+id/nav_view"
+                    style="@style/Widget.Dz.NavigationView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fitsSystemWindows="false"
+                    android:visibility="gone"
+                    app:elevation="0dp" />
+            </FrameLayout>
+        </LinearLayout>
+    </LinearLayout>
+</RelativeLayout>

@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.navigation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
 import java.io.File
@@ -20,10 +21,26 @@ class MainLayoutTest {
         }
     }
 
-    @Test fun everyWindowLayoutHasTheContentOnce() {
-        val wanted = listOf("drawer_layout", "appBar", "collapsingToolbar", "toolbar", "appbar_switcher_slot", "main", "nav_view")
-        for (path in listOf("layout/activity_newmain_paid", "layout-sw720dp/activity_newmain_paid")) {
-            assertEquals(path, wanted, ids(path))
+    private val content = listOf("appBar", "collapsingToolbar", "toolbar", "appbar_switcher_slot", "main")
+
+    @Test fun thePhoneLayoutKeepsTheDrawer() {
+        assertEquals(listOf("drawer_layout") + content + "nav_view", ids("layout/activity_newmain_paid"))
+    }
+
+    @Test fun theWideLayoutHasThePaneNextToTheContent() {
+        val wide = ids("layout-w600dp-h480dp/activity_newmain_paid")
+        // the content first: it gets the window insets before the pane
+        assertEquals(content, wide.take(content.size))
+        for (id in listOf("nav_pane", "nav_status_strip", "nav_pane_body", "nav_toggle", "nav_rail", "nav_view")) {
+            assertEquals(id, 1, wide.count { it == id })
         }
+        assertTrue("drawer_layout" !in wide)
+    }
+
+    @Test fun noOtherVariantWinsOverTheWideOne() {
+        val variants = File("src/main/res").listFiles()!!
+            .filter { it.name.startsWith("layout") && File(it, "activity_newmain_paid.xml").exists() }
+            .map { it.name }
+        assertEquals(listOf("layout", "layout-w600dp-h480dp"), variants.sorted())
     }
 }

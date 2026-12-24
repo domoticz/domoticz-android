@@ -84,8 +84,11 @@ import nl.hnogames.domoticz.navigation.DrawerDestinations;
 import nl.hnogames.domoticz.navigation.NavCaps;
 import nl.hnogames.domoticz.navigation.NavDrawer;
 import nl.hnogames.domoticz.navigation.NavEntry;
+import nl.hnogames.domoticz.navigation.NavSidePane;
+import nl.hnogames.domoticz.navigation.PaneInsets;
 import nl.hnogames.domoticz.navigation.ConfigUser;
 import nl.hnogames.domoticz.navigation.ContentColumns;
+import nl.hnogames.domoticz.interfaces.ContentWidthListener;
 import nl.hnogames.domoticz.navigation.ServerRow;
 import nl.hnogames.domoticz.navigation.UserClick;
 import nl.hnogames.domoticz.navigation.UserRow;
@@ -151,6 +154,8 @@ public class MainActivity extends AppCompatAssistActivity {
     private DrawerLayout drawerLayout;
     private ActionBarDrawerToggle drawerToggle;
     private NavDrawer navDrawer;
+    /** Set on wide windows, where the navigation stands next to the content and there is no drawer. */
+    private NavSidePane sidePane;
     // Config the drawer was last rendered with (users of the active server)
     private ConfigInfo drawerConfig;
     // System bar + cutout insets from the last dispatch (null until the first one arrives)
@@ -270,15 +275,17 @@ public class MainActivity extends AppCompatAssistActivity {
             int bars = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
             Insets sides = insets.getInsets(bars);
             lastBarInsets = sides;
+            boolean rtl = ViewCompat.getLayoutDirection(v) == ViewCompat.LAYOUT_DIRECTION_RTL;
+            PaneInsets split = PaneInsets.Companion.split(sides.left, sides.right, rtl, sidePane != null);
             ((ViewGroup) v).setClipToPadding(false);
-            v.setPadding(sides.left, v.getPaddingTop(), sides.right, 0);
+            v.setPadding(split.getContentLeft(), v.getPaddingTop(), split.getContentRight(), 0);
             View switcherSlot = findViewById(R.id.appbar_switcher_slot);
             if (switcherSlot != null) {
                 int pad = getResources().getDimensionPixelSize(R.dimen.dz_space_l);
-                switcherSlot.setPadding(sides.left + pad, switcherSlot.getPaddingTop(), sides.right + pad, switcherSlot.getPaddingBottom());
+                switcherSlot.setPadding(split.getContentLeft() + pad, switcherSlot.getPaddingTop(), split.getContentRight() + pad, switcherSlot.getPaddingBottom());
             }
             if (toolbar != null) {
-                toolbar.setPadding(sides.left, toolbar.getPaddingTop(), sides.right, toolbar.getPaddingBottom());
+                toolbar.setPadding(split.getContentLeft(), toolbar.getPaddingTop(), split.getContentRight(), toolbar.getPaddingBottom());
             }
             applyDrawerInsets();
             return insets;
@@ -426,6 +433,11 @@ public class MainActivity extends AppCompatAssistActivity {
         NavigationView navView = findViewById(R.id.nav_view);
         if (navView == null) return;
         boolean rtl = ViewCompat.getLayoutDirection(navView) == ViewCompat.LAYOUT_DIRECTION_RTL;
+        if (sidePane != null) {
+            PaneInsets split = PaneInsets.Companion.split(lastBarInsets.left, lastBarInsets.right, rtl, true);
+            sidePane.setInsets(split.getPaneLeft(), split.getPaneRight(), lastBarInsets.top, lastBarInsets.bottom);
+            return;
+        }
         Object base = navView.getTag(R.id.tag_insets_initial);
         int[] initial = base instanceof int[] ? (int[]) base
                 : new int[]{navView.getPaddingLeft(), navView.getPaddingRight(), navView.getPaddingBottom()};
@@ -789,8 +801,8 @@ public class MainActivity extends AppCompatAssistActivity {
         drawNavigationMenu(mConfigInfo);
         if (latestFragment == null || !latestFragment.getClass().getName().equals(fragmentName))
             changeFragment(fragmentName, false);
-        else if (navDrawer != null)
-            navDrawer.setSelected(latestFragment.getClass().getName());
+        else
+            setNavSelected(latestFragment.getClass().getName());
         invalidateOptionsMenu();
     }
 
@@ -1077,9 +1089,9 @@ public class MainActivity extends AppCompatAssistActivity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
-    /** The width of a pane that stands next to the content; there is none yet. */
+    /** The width of the pane that stands next to the content, 0 when there is a drawer instead. */
     public int getNavPaneWidthDp() {
-        return 0;
+        return sidePane != null ? sidePane.getWidthDp() : 0;
     }
 
     /** The width the page has. */
@@ -1156,8 +1168,7 @@ public class MainActivity extends AppCompatAssistActivity {
         try {
             FragmentTransaction tx = getSupportFragmentManager().beginTransaction();
             latestFragment = Fragment.instantiate(MainActivity.this, fragment);
-            if (navDrawer != null)
-                navDrawer.setSelected(fragment);
+            setNavSelected(fragment);
             tx.replace(R.id.main, latestFragment);
             tx.commitAllowingStateLoss();
             com.google.android.material.appbar.AppBarLayout appBar = findViewById(R.id.appBar);
@@ -1276,10 +1287,33 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
 
-    /** Builds the navigation drawer once; {@link #drawNavigationMenu} only re-renders it. */
+    private void setNavSelected(String fragment) {
+        if (navDrawer != null) navDrawer.setSelected(fragment);
+        if (sidePane != null) sidePane.setSelected(fragment);
+    }
+
+    /** Builds the navigation once, as a drawer or next to the content; {@link #drawNavigationMenu} only re-renders it. */
     private void setupNavigationDrawer() {
-        drawerLayout = findViewById(R.id.drawer_layout);
         NavigationView navView = findViewById(R.id.nav_view);
+        NavDrawer.Listener listener = navigationListener();
+        View pane = findViewById(R.id.nav_pane);
+        if (pane != null) {
+            sidePane = new NavSidePane(pane, mSharedPrefs.isNavSidebarExpanded(), expanded -> {
+                mSharedPrefs.setNavSidebarExpanded(expanded);
+                return kotlin.Unit.INSTANCE;
+            }, () -> {
+                if (latestFragment instanceof ContentWidthListener)
+                    ((ContentWidthListener) latestFragment).onContentWidthChanged();
+            });
+            navDrawer = new NavDrawer(navView, () -> {
+                sidePane.onPicked();
+                return kotlin.Unit.INSTANCE;
+            }, listener);
+            sidePane.attach(navDrawer, listener);
+            applyDrawerInsets();
+            return;
+        }
+        drawerLayout = findViewById(R.id.drawer_layout);
         drawerToggle = new ActionBarDrawerToggle(this, drawerLayout, toolbar, R.string.drawer_open, R.string.drawer_close);
         drawerLayout.addDrawerListener(drawerToggle);
         drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
@@ -1293,7 +1327,12 @@ public class MainActivity extends AppCompatAssistActivity {
         navDrawer = new NavDrawer(navView, () -> {
             drawerLayout.closeDrawer(GravityCompat.START);
             return kotlin.Unit.INSTANCE;
-        }, new NavDrawer.Listener() {
+        }, listener);
+        applyDrawerInsets();
+    }
+
+    private NavDrawer.Listener navigationListener() {
+        return new NavDrawer.Listener() {
             @Override
             public void onDestination(String fragment) {
                 if (searchViewAction != null) {
@@ -1343,8 +1382,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     }
                 }
             }
-        });
-        applyDrawerInsets();
+        };
     }
 
     /** An unknown QR code was scanned: say so and offer to add it as a trigger (premium). [hex] is shown only through TriggerDisplayText. */
@@ -1420,8 +1458,11 @@ public class MainActivity extends AppCompatAssistActivity {
         }
         List<UserRow> users = DrawerAccounts.users(username, configUsers);
 
-        navDrawer.render(buildDrawerDestinations(username), activeName != null ? activeName : getString(R.string.unknown),
-                username != null ? username : "", servers, users);
+        List<List<NavEntry>> groups = buildDrawerDestinations(username);
+        String shownName = activeName != null ? activeName : getString(R.string.unknown);
+        navDrawer.render(groups, shownName, username != null ? username : "", servers, users);
+        if (sidePane != null)
+            sidePane.render(groups, DrawerAccounts.canSwitch(servers.size(), users.size()), shownName);
     }
 
     private List<List<NavEntry>> buildDrawerDestinations(String username) {
@@ -1811,7 +1852,7 @@ public class MainActivity extends AppCompatAssistActivity {
     private void handleBack(OnBackPressedCallback callback) {
         if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
             drawerLayout.closeDrawer(GravityCompat.START);
-        } else {
+        } else if (sidePane == null || !sidePane.onBack()) {
             if (stackFragments == null || stackFragments.size() <= 1) {
                 // nothing left to pop: let the system handle it (finish the activity)
                 callback.setEnabled(false);
