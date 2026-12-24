@@ -88,7 +88,7 @@ sealed class HubItem {
         override val key: String get() = "c:${kind.name}:${row.draft.key.id}:${row.draft.key.occurrence}"
     }
 
-    /** [canCreate]: there is a stored trigger a new routine could start from. */
+    /** [canCreate]: the header offers a new routine; with none yet, the button is under the text instead. */
     data class RoutineHeader(val count: Int, val canCreate: Boolean = false) : HubItem() {
         override val key: String get() = "rh"
     }

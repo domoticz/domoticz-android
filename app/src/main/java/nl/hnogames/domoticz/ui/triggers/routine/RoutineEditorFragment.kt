@@ -33,8 +33,14 @@ import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.ui.dialog.ChoiceDialogFragment
 import nl.hnogames.domoticz.ui.dialog.DevicePickerSingleFragment
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
+import nl.hnogames.domoticz.ui.triggers.AddTriggerFlowFragment
+import nl.hnogames.domoticz.ui.triggers.AddTriggerState
 import nl.hnogames.domoticz.ui.triggers.RoutineConversion
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
+import nl.hnogames.domoticz.ui.triggers.TriggerAddHost
+import nl.hnogames.domoticz.ui.triggers.TriggerKey
+import nl.hnogames.domoticz.ui.triggers.TriggerMasterController
+import nl.hnogames.domoticz.ui.triggers.TriggerRepository
 import nl.hnogames.domoticz.ui.triggers.TriggerTexts
 import nl.hnogames.domoticz.utils.UsefulBits
 import java.time.DayOfWeek
@@ -42,7 +48,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /** The routine editor: draws [RoutineEditorController] and asks the dialogs it needs. */
-class RoutineEditorFragment : Fragment() {
+class RoutineEditorFragment : Fragment(), TriggerAddHost {
     private val model: RoutineEditorViewModel by viewModels()
     private val editor get() = model.editor
     private val adapter = RoutineEditorAdapter()
@@ -51,6 +57,14 @@ class RoutineEditorFragment : Fragment() {
     private var dialogStep = EditorStep.NONE
 
     private val locale: Locale get() = UsefulBits.getDisplayLocale(requireContext())
+
+    private lateinit var master: TriggerMasterController
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // registers for a permission answer, so it is made here
+        master = TriggerMasterController(this, TriggerRepository.create(requireContext()), ::message) {}
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.fragment_routine_editor, container, false)
@@ -100,6 +114,33 @@ class RoutineEditorFragment : Fragment() {
         adapter.onHandle = {}
         list = null
         super.onDestroyView()
+    }
+
+    // ---- a new trigger -------------------------------------------------------------------------------------------
+
+    /** The add flow of the trigger screen, without the device step. */
+    fun newTrigger() {
+        AddTriggerFlowFragment.show(childFragmentManager, AddTriggerState(forRoutine = true))
+    }
+
+    override fun onTriggerAdded(kind: TriggerKind, source: String?, name: String, turnMasterOn: Boolean) {
+        // first, so that a reason the editor has for not using it stays on screen
+        message(getString(R.string.trigger_added, name), null, null)
+        editor.triggerAdded(kind, source)
+        if (turnMasterOn && !master.isOn(kind)) master.toggle(kind, true)
+    }
+
+    override fun onOpenExisting(kind: TriggerKind, key: TriggerKey) {
+        val source = TriggerRepository.create(requireContext()).rows(kind)
+            .firstOrNull { it.draft.key == key }?.draft?.runId ?: return
+        editor.useTrigger(kind, source)
+    }
+
+    private fun message(text: String, actionLabel: String?, action: (() -> Unit)?) {
+        val view = view ?: return
+        val bar = Snackbar.make(view, text, Snackbar.LENGTH_LONG)
+        if (actionLabel != null && action != null) bar.setAction(actionLabel) { action() }
+        bar.show()
     }
 
     // ---- results -------------------------------------------------------------------------------------------------
@@ -325,11 +366,16 @@ class RoutineEditorFragment : Fragment() {
                 .setPositiveButton(R.string.routine_overwrite) { _, _ -> editor.overwrite() }
                 .setNeutralButton(R.string.routine_reload) { _, _ -> editor.reload() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
-            EditorStep.GONE -> builder.setTitle(R.string.routine_gone_title).setMessage(R.string.routine_gone_message)
+            EditorStep.GONE -> builder.setTitle(R.string.routine_gone_title).setMessage(
+                listOfNotNull(
+                    getString(R.string.routine_gone_message), getString(R.string.routine_new_trigger_stays).takeIf { editor.madeTrigger },
+                ).joinToString("\n\n")
+            )
                 .setPositiveButton(R.string.routine_save_new) { _, _ -> editor.saveAsNew() }
                 .setNeutralButton(R.string.routine_discard) { _, _ -> editor.discard() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
             EditorStep.DISCARD -> builder.setTitle(R.string.routine_discard_title)
+                .setMessage(if (editor.madeTrigger) getString(R.string.routine_new_trigger_stays) else null)
                 .setPositiveButton(R.string.routine_discard) { _, _ -> editor.discard() }
                 .setNegativeButton(R.string.routine_keep_editing) { _, _ -> editor.keepEditing() }
         }
@@ -458,6 +504,9 @@ class RoutineEditorFragment : Fragment() {
             if (s.name != null && RoutineConversion.events(s.kind).size > 1) {
                 menu.add(EditorMenu(getString(R.string.routine_events)) { chooseEvents(s.key) })
             }
+            if (s.note == SourceNote.Missing) {
+                menu.add(EditorMenu(getString(R.string.routine_replace_trigger)) { chooseSource(s.key) })
+            }
             menu.add(EditorMenu(getString(R.string.routine_remove)) { editor.removeSource(s.key) })
             val note = when (val n = s.note) {
                 null -> null
@@ -476,12 +525,14 @@ class RoutineEditorFragment : Fragment() {
         return EditorCard(
             2, getString(R.string.routine_card_when), if (rows.isEmpty()) getString(R.string.routine_when_hint) else null,
             issues(view.sourceIssues), rows,
-            listOf(EditorButton(getString(R.string.routine_add_trigger)) {
-                if (!childFragmentManager.isStateSaved && childFragmentManager.findFragmentByTag(RoutineSourceSheet.TAG) == null) {
-                    RoutineSourceSheet().show(childFragmentManager, RoutineSourceSheet.TAG)
-                }
-            }),
+            listOf(EditorButton(getString(R.string.routine_add_trigger)) { chooseSource(null) }),
         )
+    }
+
+    private fun chooseSource(replacing: Int?) {
+        if (childFragmentManager.isStateSaved || childFragmentManager.findFragmentByTag(RoutineSourceSheet.TAG) != null) return
+        editor.chooseSource(replacing)
+        RoutineSourceSheet().show(childFragmentManager, RoutineSourceSheet.TAG)
     }
 
     private fun onlyIfCard(view: EditorView): EditorCard {
@@ -621,6 +672,7 @@ class RoutineEditorFragment : Fragment() {
             EditorNotice.StillReading -> getString(R.string.routine_still_reading)
             EditorNotice.ServerWaitsForDevice -> getString(R.string.routine_server_still_reading)
             EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
+            is EditorNotice.SourceRefused -> RoutineEditorStrings.source(requireContext(), notice.reason)
             EditorNotice.StoreUnreadable -> getString(R.string.routine_no_list)
             EditorNotice.StoreNewer -> getString(R.string.routine_repair_newer)
             EditorNotice.NotSaved -> getString(R.string.routine_not_saved)

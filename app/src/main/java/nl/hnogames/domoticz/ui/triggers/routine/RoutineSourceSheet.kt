@@ -22,6 +22,10 @@ class RoutineSourceSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val model = ViewModelProvider(requireParentFragment())[RoutineEditorViewModel::class.java]
+        view.findViewById<View>(R.id.source_new).setOnClickListener {
+            (parentFragment as? RoutineEditorFragment)?.newTrigger()
+            dismiss()
+        }
         model.changes.observe(viewLifecycleOwner) { render(view, model.editor) }
     }
 

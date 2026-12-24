@@ -141,4 +141,14 @@ class RoutineEditReducerTest {
         )
         assertEquals(1, source.sources.size)
     }
+
+    @Test fun aReplacedTriggerKeepsItsPlace() {
+        val two = empty.edit(RoutineEdit.AddSource(TriggerKind.NFC, "a"), RoutineEdit.AddSource(TriggerKind.NFC, "b"))
+        val first = two.sources.first().key
+        val replaced = two.edit(RoutineEdit.ReplaceSource(first, TriggerKind.QR, "c"))
+        assertEquals(listOf("c", "b"), replaced.sources.map { it.source })
+        assertEquals(RoutineDefaults.events(TriggerKind.QR), replaced.sources.first().events)
+        // one that is there already is not added twice
+        assertEquals(listOf("b"), two.edit(RoutineEdit.ReplaceSource(first, TriggerKind.NFC, "b")).sources.map { it.source })
+    }
 }

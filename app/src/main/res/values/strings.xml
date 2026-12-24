@@ -1332,6 +1332,7 @@
     <string name="trigger_add_scanned">Scanned: %1$s</string>
     <string name="trigger_add_already">Already added: %1$s</string>
     <string name="trigger_add_open">Open</string>
+    <string name="trigger_summary_routine">No action of its own: the routine does the work.</string>
     <string name="trigger_add_action_title">What should it do?</string>
     <string name="trigger_add_action_text">Pick the switch, scene or group this trigger controls.</string>
     <string name="trigger_add_choose_later">Choose later</string>
@@ -1486,7 +1487,7 @@
     <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->
     <string name="trigger_voice_help_builtin_value">Set a dimmer or thermostat, for example “%1$s”.</string>
     <string name="routine_section">Routines</string>
-    <string name="routine_none">No routines yet. To make one, open the menu of a trigger and choose “Make this a routine”.</string>
+    <string name="routine_none">No routines yet. Create one, or open the menu of a trigger and choose “Make this a routine”.</string>
     <string name="routine_make">Make this a routine</string>
     <string name="routine_unnamed">Routine without a name</string>
     <string name="routine_used_by">Used by routine %1$s</string>
@@ -1636,7 +1637,7 @@
     <string name="routine_input_no_bound">Enter a minimum, a maximum, or both.</string>
     <string name="routine_input_bounds">The maximum may not be below the minimum.</string>
     <string name="routine_add_action">Add action</string>
-    <string name="routine_no_more_triggers">There are no other triggers. Add one on the triggers screen first.</string>
+    <string name="routine_no_more_triggers">There are no other triggers. Make a new one.</string>
     <string name="routine_events">When it starts</string>
     <string name="routine_remove">Remove</string>
     <string name="routine_removed">Removed</string>
@@ -1700,6 +1701,10 @@
     <string name="routine_save_new">Save as new</string>
     <string name="routine_keep_editing">Keep editing</string>
     <string name="routine_discard">Discard</string>
+    <string name="routine_new_trigger">New trigger</string>
+    <string name="routine_new_trigger_stays">The new trigger stays on the triggers screen. It switches nothing on its own.</string>
+    <string name="routine_use_trigger">Use</string>
+    <string name="routine_replace_trigger">Replace</string>
     <string name="routine_discard_title">Discard changes?</string>
     <string name="routine_closed_gone">This routine no longer exists.</string>
     <string name="routine_source_used">Another routine took one of these triggers.</string>

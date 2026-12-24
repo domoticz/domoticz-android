@@ -46,7 +46,7 @@ object TriggerAddNfc {
             value = if (s.hasDevice) s.value else null
             isSceneOrGroup = s.hasDevice && s.isSceneOrGroup
             switchPassword = if (s.hasDevice) password.orEmpty() else ""
-            isEnabled = turnOn && s.hasDevice
+            isEnabled = turnOn && s.enabledOnSave
             this.serverId = serverId
             this.serverName = serverName
         }

@@ -328,4 +328,27 @@ class AddTriggerFlowTest {
         assertEquals(s, AddTriggerState.fromMap(HashMap(s.toMap())))
         assertEquals(AddStep.CAPTURE, f.back(s)!!.step)
     }
+
+    private fun routineAtCapture(kind: TriggerKind) =
+        f.next(f.chooseKind(AddTriggerState(forRoutine = true), kind))
+
+    @Test fun forARoutineThereIsNoDeviceStepAndTheTriggerIsSavedEnabled() {
+        val name = f.next(f.capture(routineAtCapture(TriggerKind.NFC), "04AB"))
+        assertEquals(AddStep.NAME_REVIEW, name.step)
+        assertFalse(name.hasDevice)
+        assertTrue(name.enabledOnSave)
+        assertEquals(listOf(AddStep.SOURCE, AddStep.CAPTURE, AddStep.NAME_REVIEW), name.steps)
+        assertEquals(AddStep.CAPTURE, f.back(name)!!.step)
+        assertTrue(TriggerAddNfc.entry(name, "s1", "Home", null, true).isEnabled)
+        assertFalse(TriggerAddNfc.entry(name.copy(forRoutine = false), "s1", "Home", null, true).isEnabled)
+        assertEquals(AddStep.values().toList(), f.start().steps)
+    }
+
+    @Test fun theRoutineModeSurvivesSavedState() {
+        val atSource = AddTriggerState(forRoutine = true)
+        assertTrue(AddTriggerState.fromMap(atSource.toMap()).forRoutine)
+        val captured = routineAtCapture(TriggerKind.WIFI)
+        assertEquals(captured, AddTriggerState.fromMap(captured.toMap()))
+        assertFalse(AddTriggerState.fromMap(f.start().toMap()).forRoutine)
+    }
 }

@@ -85,7 +85,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         repo = TriggerRepository.create(requireContext())
         routines = RoutineStore.of(requireContext())
         RoutineConfirmDialog.listen(childFragmentManager, this, ::confirmed)
-        editor = TriggerEntryEditor(repo)
+        editor = TriggerEntryEditor(repo, RoutineStore.claimedBy(requireContext()))
         filter = TriggerHubKinds.parseFilter(savedInstanceState?.getString(STATE_FILTER) ?: requireArguments().getString(ARG_FILTER))
         renameTarget = savedInstanceState?.getString(STATE_RENAME)
         passwordTarget = savedInstanceState?.getString(STATE_PASSWORD)
@@ -121,6 +121,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         buildChips(view)
         view.findViewById<View>(R.id.trigger_fab).setOnClickListener { AddTriggerFlowFragment.show(childFragmentManager) }
         view.findViewById<View>(R.id.empty_add).setOnClickListener { AddTriggerFlowFragment.show(childFragmentManager) }
+        view.findViewById<View>(R.id.empty_create).setOnClickListener { onRoutineCreate() }
         requireActivity().addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, inflater: MenuInflater) = inflater.inflate(R.menu.menu_triggers, menu)
 
@@ -194,6 +195,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         list.visibility = if (empty == HubEmpty.None) View.VISIBLE else View.GONE
         state.visibility = if (empty == HubEmpty.None) View.GONE else View.VISIBLE
         if (empty == HubEmpty.None) return
+        view.findViewById<View>(R.id.empty_create).visibility = if (empty == HubEmpty.All) View.VISIBLE else View.GONE
         val icons = view.findViewById<LinearLayout>(R.id.empty_icons)
         icons.removeAllViews()
         val kinds = (empty as? HubEmpty.Filtered)?.let { listOf(it.kind) } ?: TriggerHubKinds.kinds()
@@ -614,7 +616,7 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     // ---- TriggerAddHost ------------------------------------------------------------------------------------------
 
-    override fun onTriggerAdded(kind: TriggerKind, name: String, turnMasterOn: Boolean) {
+    override fun onTriggerAdded(kind: TriggerKind, source: String?, name: String, turnMasterOn: Boolean) {
         reload()
         message(getString(R.string.trigger_added, name), null, null)
         // the entry is stored; this only runs the usual switch flow (premium, permission) for the master

@@ -44,8 +44,9 @@ object TriggerEditReducer {
     /**
      * Applies [edit] to [draft]. [serverMissing]: the entry's server is no longer configured; enabling and linking are refused then,
      * only [TriggerEdit.MoveToActiveServer] gets the entry out of that state. A refused or pointless edit returns [draft] unchanged.
+     * [inRoutine]: a routine does the work of the trigger, so it can be enabled without a device.
      */
-    fun reduce(draft: TriggerDraft, edit: TriggerEdit, serverMissing: Boolean = false): Result = when (edit) {
+    fun reduce(draft: TriggerDraft, edit: TriggerEdit, serverMissing: Boolean = false, inRoutine: Boolean = false): Result = when (edit) {
         is TriggerEdit.Rename ->
             if (edit.name.isBlank()) refuse(draft, TriggerRefusal.BLANK_NAME) else Result(draft.copy(name = edit.name.trim()))
 
@@ -76,7 +77,7 @@ object TriggerEditReducer {
         is TriggerEdit.SetEnabled -> when {
             !edit.enabled -> Result(draft.copy(enabled = false))
             serverMissing -> refuse(draft, TriggerRefusal.SERVER_MISSING)
-            !draft.hasDevice -> Result(draft, TriggerEffect.RequestLink)
+            !draft.hasDevice && !inRoutine -> Result(draft, TriggerEffect.RequestLink)
             else -> Result(draft.copy(enabled = true))
         }
 

@@ -24,6 +24,7 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.RoutineStore
 import nl.hnogames.domoticz.ui.dialog.NumberInputDialogFragment
 
 /** The pure rules of editing the radius of a stored place. */
@@ -76,7 +77,7 @@ class TriggerPlaceSheet : BottomSheetDialogFragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repo = TriggerRepository.create(requireContext())
-        editor = TriggerEntryEditor(repo)
+        editor = TriggerEntryEditor(repo, RoutineStore.claimedBy(requireContext()))
         permissions = PermissionManager.forFragment(this) { feature, granted -> onPermission(feature, granted) }
         if (savedInstanceState != null) {
             if (savedInstanceState.getBoolean(S_HAS_PLACE)) {

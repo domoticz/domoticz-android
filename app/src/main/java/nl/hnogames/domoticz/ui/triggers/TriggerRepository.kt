@@ -112,11 +112,13 @@ class TriggerRepository(
 
     /**
      * Appends [dto] (an entry of the class of [kind]) and saves. The last run stored under its id is dropped first: it
-     * belongs to an earlier, deleted entry. (Not done in [remove], so undo keeps the history.)
+     * belongs to an earlier, deleted entry. (Not done in [remove], so undo keeps the history.) Returns that id.
      */
-    fun add(kind: TriggerKind, dto: Any) {
-        runLog?.forget(kind, access(kind).runId(dto))
+    fun add(kind: TriggerKind, dto: Any): String? {
+        val id = access(kind).runId(dto)
+        runLog?.forget(kind, id)
         save(kind, load(kind) + dto)
+        return id
     }
 
     /** Takes the entry out and saves. Null when it is already gone. */

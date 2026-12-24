@@ -14,6 +14,9 @@ sealed class RoutineEdit {
     data class AddSource(val kind: TriggerKind, val source: String) : RoutineEdit()
     data class SetEvents(val key: Int, val events: Set<TriggerEvent>) : RoutineEdit()
     data class RemoveSource(val key: Int) : RoutineEdit()
+
+    /** Puts another trigger in the place of the one with [key], which no longer exists. */
+    data class ReplaceSource(val key: Int, val kind: TriggerKind, val source: String) : RoutineEdit()
     data class AddCheck(val check: RoutineCheck) : RoutineEdit()
     data class ReplaceCheck(val key: Int, val check: RoutineCheck) : RoutineEdit()
     data class RemoveCheck(val key: Int) : RoutineEdit()
@@ -60,6 +63,7 @@ object RoutineEditReducer {
         is RoutineEdit.RemoveSource -> d.sources.indexOfFirst { it.key == edit.key }.let { at ->
             if (at < 0) d else d.copy(sources = d.sources - d.sources[at], removed = RemovedRow.Source(at, d.sources[at]))
         }
+        is RoutineEdit.ReplaceSource -> replaceSource(d, edit)
         is RoutineEdit.AddCheck -> addCheck(d, edit.check)
         is RoutineEdit.ReplaceCheck ->
             d.copy(checks = d.checks.map { if (it.key == edit.key) it.copy(check = edit.check) else it })
@@ -116,6 +120,23 @@ object RoutineEditReducer {
             it is RemovedRow.Action || (it is RemovedRow.Check && it.row.check is RoutineCheck.SensorRange)
         }
         return d.copy(serverId = edit.id, serverName = edit.name, removed = removed)
+    }
+
+    private fun replaceSource(d: RoutineDraft, edit: RoutineEdit.ReplaceSource): RoutineDraft {
+        val at = d.sources.indexOfFirst { it.key == edit.key }
+        if (at < 0) return reduce(d, RoutineEdit.AddSource(edit.kind, edit.source))
+        // the trigger is already in the routine: only the old row goes
+        if (d.sources.any { it.key != edit.key && it.kind == edit.kind && it.source == edit.source }) {
+            return reduce(d, RoutineEdit.RemoveSource(edit.key))
+        }
+        val row = SourceRow(d.nextKey, edit.kind, edit.source, RoutineDefaults.events(edit.kind))
+        return d.copy(
+            sources = d.sources.toMutableList().also { it[at] = row },
+            nextKey = d.nextKey + 1,
+            removed = d.removed.takeUnless {
+                it is RemovedRow.Source && it.row.kind == edit.kind && it.row.source == edit.source
+            },
+        )
     }
 
     /** At most one time window, weekday and night check can be added; more that are stored stay. */

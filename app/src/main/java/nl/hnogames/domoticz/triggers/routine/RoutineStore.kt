@@ -390,6 +390,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             return values
         }
 
+        /** Whether a stored routine holds a source, read at each call. */
+        fun claimedBy(context: Context): (TriggerKind, String) -> Boolean {
+            val app = context.applicationContext
+            return { kind, source -> of(app).isClaimed(kind, source) == ClaimState.CLAIMED }
+        }
+
         /** The store on the default preferences. */
         @JvmStatic
         fun of(context: Context): RoutineStore {

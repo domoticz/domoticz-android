@@ -33,7 +33,7 @@ class TriggerDetailFragment : Fragment(R.layout.fragment_trigger_detail) {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repo = TriggerRepository.create(requireContext())
-        editor = TriggerEntryEditor(repo)
+        editor = TriggerEntryEditor(repo, RoutineStore.claimedBy(requireContext()))
         chain = TriggerLinkChainController(this, "detail") { result -> handle(editor.link(kind, key, result)) }
         chain.restore(savedInstanceState)
         RoutineConfirmDialog.listen(childFragmentManager, this) { _, _ -> deleteNow() }

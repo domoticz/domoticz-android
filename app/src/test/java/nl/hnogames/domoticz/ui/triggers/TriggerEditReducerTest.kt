@@ -171,4 +171,10 @@ class TriggerEditReducerTest {
         val p = LatLng(52.0, 4.5)
         assertEquals(p, reduce(blank, TriggerEdit.SetLocation(p)).draft.latLng)
     }
+
+    @Test fun aRoutineTriggerIsEnabledWithoutADevice() {
+        val r = TriggerEditReducer.reduce(blank, TriggerEdit.SetEnabled(true), inRoutine = true)
+        assertTrue(r.draft.enabled)
+        assertEquals(TriggerEffect.None, r.effect)
+    }
 }

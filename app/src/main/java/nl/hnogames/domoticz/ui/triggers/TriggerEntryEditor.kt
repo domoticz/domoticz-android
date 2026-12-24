@@ -6,7 +6,11 @@ import nl.hnogames.domoticz.triggers.TriggerKind
  * Applies one [TriggerEdit] to a stored entry: loads the entry fresh, runs [TriggerEditReducer], and saves through
  * [TriggerRepository]. The hub, the edit sheet and the add flow all change entries only through this.
  */
-class TriggerEntryEditor(private val repo: TriggerRepository) {
+class TriggerEntryEditor(
+    private val repo: TriggerRepository,
+    /** True when a routine holds the source, so it may be on without a device of its own. */
+    private val inRoutine: (TriggerKind, String) -> Boolean = { _, _ -> false },
+) {
     sealed class Outcome {
         /** Saved; [draft] is what is stored now. */
         data class Saved(val draft: TriggerDraft) : Outcome()
@@ -33,7 +37,9 @@ class TriggerEntryEditor(private val repo: TriggerRepository) {
         if (kind == TriggerKind.SPEECH && edit is TriggerEdit.Rename &&
             TriggerAddVoice.nameTaken(rows, edit.name, key, repo.speechNormalize)
         ) return Outcome.Refused(TriggerRefusal.DUPLICATE_NAME)
-        val result = TriggerEditReducer.reduce(row.draft, edit, row.serverMissing)
+        val result = TriggerEditReducer.reduce(
+            row.draft, edit, row.serverMissing, row.draft.runId?.let { inRoutine(kind, it) } == true,
+        )
         return when (val e = result.effect) {
             TriggerEffect.RequestLink -> Outcome.NeedsLink
             is TriggerEffect.Refused -> Outcome.Refused(e.reason)

@@ -90,6 +90,9 @@ sealed class EditorNotice {
     object StillReading : EditorNotice()
     object ServerWaitsForDevice : EditorNotice()
     object SourceUsed : EditorNotice()
+
+    /** A trigger that was to be added from the add flow cannot start a routine. */
+    data class SourceRefused(val reason: RoutineSourceRules.Refusal) : EditorNotice()
     object StoreUnreadable : EditorNotice()
     object StoreNewer : EditorNotice()
     object NotSaved : EditorNotice()
@@ -289,6 +292,7 @@ class RoutineEditorController(
         readAll()
         // the row of a choice made before the process died may be gone, so no answer would ever clear it
         applyChoice()
+        applyWanted()
         changed()
     }
 
@@ -320,7 +324,7 @@ class RoutineEditorController(
     /** The draft as a routine to test, without saving it. Null, with the reason shown, when it is not valid. */
     fun testRoutine(): Routine? {
         val d = draft ?: return null
-        if (pick != null || state[CHOICE] != null) {
+        if (pick != null || state[CHOICE] != null || state[WANTED] != null) {
             tell(EditorNotice.StillReading)
             return null
         }
@@ -389,6 +393,7 @@ class RoutineEditorController(
     private fun answered(ref: Ref, answer: DeviceRead) {
         reads[ref] = answer
         applyChoice()
+        applyWanted()
         changed()
     }
 
@@ -510,7 +515,73 @@ class RoutineEditorController(
 
     fun addSource(kind: TriggerKind, source: String) {
         if (sourceChoices().any { it.kind == kind && it.source == source && it.refusal == null }) {
-            edit(RoutineEdit.AddSource(kind, source))
+            val replaced = replaced()
+            replacing = null
+            edit(
+                if (replaced == null) RoutineEdit.AddSource(kind, source)
+                else RoutineEdit.ReplaceSource(replaced, kind, source)
+            )
+        }
+    }
+
+    /** The row whose missing trigger the next added one takes the place of; null to add one. */
+    private var replacing: Int?
+        get() = state[REPLACING]?.toIntOrNull()
+        set(value) {
+            state[REPLACING] = value?.toString()
+        }
+
+    /** A trigger is about to be chosen, to add it or, with [key], to replace a missing one. */
+    fun chooseSource(key: Int?) {
+        replacing = key
+    }
+
+    /** [replacing], as long as that row is still there and its trigger still missing. */
+    private fun replaced(): Int? {
+        val key = replacing ?: return null
+        return draft?.sources?.firstOrNull { it.key == key && row(it.kind, it.source) == null }?.key
+    }
+
+    /** True once a trigger was made from here: it stays stored when the routine is discarded. */
+    val madeTrigger: Boolean get() = state[MADE] == "1"
+
+    /** The add flow stored a new trigger under [source]. */
+    fun triggerAdded(kind: TriggerKind, source: String?) {
+        state[MADE] = "1"
+        if (source != null) useTrigger(kind, source) else refresh()
+    }
+
+    /** Adds the trigger the add flow ended on, once the device it may be linked to is read. */
+    fun useTrigger(kind: TriggerKind, source: String) {
+        rows = HashMap()
+        state[WANTED] = "${kind.name}|$source"
+        applyWanted()
+        changed()
+    }
+
+    private fun wanted(): Pair<TriggerKind, String>? {
+        val parts = state[WANTED]?.split('|', limit = 2) ?: return null
+        val kind = TriggerKind.values().firstOrNull { it.name == parts[0] } ?: return null
+        return kind to (parts.getOrNull(1) ?: return null)
+    }
+
+    private fun applyWanted() {
+        val (kind, source) = wanted() ?: return
+        val d = draft ?: return
+        val choice = sourceChoices().firstOrNull { it.kind == kind && it.source == source }
+        // a device that answers at once has added it from within the call above
+        if (wanted() == null) return
+        if (choice?.checking == true) return
+        state[WANTED] = null
+        val refused = choice?.refusal
+        when {
+            refused != null -> tell(EditorNotice.SourceRefused(refused))
+            choice != null -> addSource(kind, source)
+            // already in the routine: it may still be the answer to a missing one
+            d.sources.any { it.kind == kind && it.source == source } -> replaced()?.let {
+                replacing = null
+                remove(RoutineEdit.RemoveSource(it))
+            }
         }
     }
 
@@ -988,7 +1059,7 @@ class RoutineEditorController(
 
     private fun attempt(confirmed: Boolean) {
         val d = draft ?: return
-        if (pick != null || state[CHOICE] != null || rereadingFor(d)) {
+        if (pick != null || state[CHOICE] != null || state[WANTED] != null || rereadingFor(d)) {
             step = EditorStep.NONE
             return tell(EditorNotice.StillReading)
         }
@@ -1104,6 +1175,9 @@ class RoutineEditorController(
     private companion object {
         const val DRAFT = "draft"
         const val PENDING = "pending_row"
+        const val REPLACING = "replacing_source"
+        const val WANTED = "wanted_source"
+        const val MADE = "made_trigger"
         const val PICK = "pick"
         const val STEP = "step"
         const val CURRENT = "current"

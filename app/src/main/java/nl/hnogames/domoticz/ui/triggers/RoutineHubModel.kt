@@ -128,11 +128,11 @@ object RoutineHubSection {
         }
         // a list that cannot be read is told by the repair banner, not as "none yet"
         val none = filter == null && cards.isEmpty() && input.list !is RoutineList.Unreadable
-        val canCreate = rows.values.any { it.isNotEmpty() }
+        // the editor can make the first trigger, so a routine can always be started
         return when {
-            cards.isNotEmpty() -> listOf(HubItem.RoutineHeader(cards.size, canCreate)) + cards
+            cards.isNotEmpty() -> listOf(HubItem.RoutineHeader(cards.size, true)) + cards
             // the button is under the text that says there are none
-            none -> listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines(canCreate))
+            none -> listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines(true))
             else -> emptyList()
         }
     }

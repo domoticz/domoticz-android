@@ -35,16 +35,22 @@ data class AddTriggerState(
     val name: String = "",
     /** True once the user typed the name, so a suggestion never overwrites it. */
     val nameEdited: Boolean = false,
+    /** Started from the routine editor: the routine does the work, so no device is linked and the trigger is saved enabled. */
+    val forRoutine: Boolean = false,
 ) {
     val hasDevice: Boolean get() = deviceIdx > 0
 
-    /** A trigger without a device is saved disabled. */
-    val enabledOnSave: Boolean get() = hasDevice
+    /** A trigger without a device is saved disabled, unless a routine does its work. */
+    val enabledOnSave: Boolean get() = hasDevice || forRoutine
+
+    /** The steps this flow goes through. */
+    val steps: List<AddStep> get() = AddStep.values().filter { !forRoutine || it != AddStep.ACTION }
 
     /** Plain values only (String, Int, Double, Boolean), so it fits a Bundle or SavedStateHandle. */
     fun toMap(): Map<String, Any?> = mapOf(
         K_STEP to step.name, K_KIND to kind?.name, K_CAPTURED to captured, K_LABEL to capturedLabel, K_MAJOR to major, K_MINOR to minor, K_LAT to latitude, K_LNG to longitude, K_RADIUS to radius, K_IDX to deviceIdx, K_DEVICE to deviceName,
         K_SCENE to isSceneOrGroup, K_VALUE to value, K_SKIPPED to deviceSkipped, K_NEEDS_PW to needsPassword, K_NAME to name, K_EDITED to nameEdited,
+        K_ROUTINE to forRoutine,
     )
 
     companion object {
@@ -66,6 +72,7 @@ data class AddTriggerState(
         private const val K_NEEDS_PW = "protectedDevice"
         private const val K_NAME = "name"
         private const val K_EDITED = "nameEdited"
+        private const val K_ROUTINE = "forRoutine"
 
         /** Reads a map written by [toMap]; anything missing or of the wrong type falls back to the start value. */
         fun fromMap(m: Map<String, Any?>?): AddTriggerState {
@@ -73,7 +80,8 @@ data class AddTriggerState(
             val kind = (m[K_KIND] as? String)?.let { n -> TriggerKind.values().firstOrNull { it.name == n } }
             val step = (m[K_STEP] as? String)?.let { n -> AddStep.values().firstOrNull { it.name == n } } ?: AddStep.SOURCE
             // a step past the source without a kind cannot be resumed
-            if (kind == null) return AddTriggerState()
+            val forRoutine = m[K_ROUTINE] as? Boolean ?: false
+            if (kind == null) return AddTriggerState(forRoutine = forRoutine)
             val lat = (m[K_LAT] as? Number)?.toDouble()
             val lng = (m[K_LNG] as? Number)?.toDouble()
             // a place is both coordinates or none
@@ -96,6 +104,7 @@ data class AddTriggerState(
                 needsPassword = m[K_NEEDS_PW] as? Boolean ?: false,
                 name = m[K_NAME] as? String ?: "",
                 nameEdited = m[K_EDITED] as? Boolean ?: false,
+                forRoutine = forRoutine,
             )
         }
     }
@@ -157,7 +166,7 @@ object AddTriggerFlow {
         if (!canAdvance(s)) return s
         val to = when (s.step) {
             AddStep.SOURCE -> AddStep.CAPTURE
-            AddStep.CAPTURE -> AddStep.ACTION
+            AddStep.CAPTURE -> if (s.forRoutine) AddStep.NAME_REVIEW else AddStep.ACTION
             AddStep.ACTION -> AddStep.NAME_REVIEW
             AddStep.NAME_REVIEW -> return s
         }
@@ -175,7 +184,7 @@ object AddTriggerFlow {
             if (s.kind == TriggerKind.GEOFENCE && (s.latitude != null || s.longitude != null)) s.copy(latitude = null, longitude = null, capturedLabel = null)
             else s.copy(step = AddStep.SOURCE)
         AddStep.ACTION -> s.copy(step = AddStep.CAPTURE)
-        AddStep.NAME_REVIEW -> s.copy(step = AddStep.ACTION)
+        AddStep.NAME_REVIEW -> s.copy(step = if (s.forRoutine) AddStep.CAPTURE else AddStep.ACTION)
     }
 
     /** "Choose later": from the action step, goes on to the name step with no device, so the trigger is saved disabled. Elsewhere unchanged. */

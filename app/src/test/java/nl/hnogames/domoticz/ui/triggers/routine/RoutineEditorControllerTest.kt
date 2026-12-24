@@ -680,4 +680,68 @@ class RoutineEditorControllerTest {
     @Test fun anUnknownRoutineIsClosed() {
         assertEquals(EditorClosed.GONE, editor("nothing").closed)
     }
+
+    // ---- a trigger made from the editor --------------------------------------------------------------------------
+
+    private fun RoutineEditorController.sourceNames() = view()!!.sources.map { it.name }
+
+    @Test fun aNewTriggerBecomesOneSource() {
+        val c = editor()
+        c.sourceChoices()
+        env.tags.add("tag-c")
+        c.triggerAdded(TriggerKind.NFC, "tag-c")
+        c.triggerAdded(TriggerKind.NFC, "tag-c")
+        assertEquals(listOf("tag-c"), c.sourceNames())
+        assertEquals(RoutineDefaults.events(TriggerKind.NFC).map { it.event }, c.view()!!.sources.single().events)
+        assertTrue(c.madeTrigger)
+        assertTrue(editor().madeTrigger)
+        assertNull(c.notice)
+    }
+
+    @Test fun anExistingTriggerIsUsedOnceItsDeviceIsRead() {
+        env.answer = null
+        env.linked = 7 to false
+        val c = editor()
+        c.useTrigger(TriggerKind.NFC, "tag-a")
+        assertTrue(c.sourceNames().isEmpty())
+        c.save()
+        assertEquals(EditorNotice.StillReading, c.notice)
+        // the process dies and the screen reads again
+        val again = editor()
+        env.asked.last().second(DeviceRead.Found(DeviceFixtures.device(idx = 7, name = "Lamp"), null))
+        assertEquals(listOf("tag-a"), again.sourceNames())
+        assertFalse(again.madeTrigger)
+    }
+
+    @Test fun aTriggerThatCannotStartARoutineSaysWhy() {
+        editing()
+        val c = editor(null, MapState())
+        c.useTrigger(TriggerKind.NFC, "tag-a")
+        assertEquals(EditorNotice.SourceRefused(RoutineSourceRules.Refusal.USED), c.notice)
+        assertTrue(c.sourceNames().isEmpty())
+    }
+
+    @Test fun aMissingTriggerIsReplacedInItsPlace() {
+        val c = filled()
+        val key = c.view()!!.sources.single().key
+        env.tags.remove("tag-a")
+        c.refresh()
+        assertEquals(SourceNote.Missing, c.view()!!.sources.single().note)
+        // cancelled: nothing changes
+        c.chooseSource(key)
+        assertEquals(SourceNote.Missing, c.view()!!.sources.single().note)
+        c.addSource(TriggerKind.NFC, "tag-b")
+        assertEquals(listOf("tag-b"), c.sourceNames())
+    }
+
+    @Test fun aMissingTriggerIsReplacedByANewOne() {
+        val c = filled()
+        val key = c.view()!!.sources.single().key
+        env.tags.remove("tag-a")
+        c.refresh()
+        c.chooseSource(key)
+        env.tags.add("tag-c")
+        c.triggerAdded(TriggerKind.NFC, "tag-c")
+        assertEquals(listOf("tag-c"), c.sourceNames())
+    }
 }

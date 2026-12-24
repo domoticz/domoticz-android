@@ -54,10 +54,13 @@ import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 
 /** What the add flow tells the hub that shows it. */
 interface TriggerAddHost {
-    /** The entry is stored. [turnMasterOn]: the user wants it on while the master switch of [kind] is off; the host runs the switch flow. */
-    fun onTriggerAdded(kind: TriggerKind, name: String, turnMasterOn: Boolean)
+    /**
+     * The entry is stored under [source], its stable id. [turnMasterOn]: the user wants it on while the master switch of [kind]
+     * is off; the host runs the switch flow.
+     */
+    fun onTriggerAdded(kind: TriggerKind, source: String?, name: String, turnMasterOn: Boolean)
 
-    /** The scanned code is already a trigger: the host opens it. */
+    /** The captured code is already a trigger: the host opens it, or in a routine uses it. */
     fun onOpenExisting(kind: TriggerKind, key: TriggerKey)
 }
 
@@ -272,12 +275,17 @@ class AddTriggerFlowFragment : DialogFragment() {
         }
     }
 
+    /** A stored duplicate is used by a routine and opened anywhere else. */
+    private fun existingAction(): String =
+        getString(if (model.state.forRoutine) R.string.routine_use_trigger else R.string.trigger_add_open)
+
     private fun buildTiles(view: View) {
         val ctx = requireContext()
         val container = view.findViewById<LinearLayout>(R.id.source_tiles)
         container.removeAllViews()
         val density = resources.displayMetrics.density
-        for (tile in TriggerAddQr.tiles()) {
+        // voice phrases cannot start a routine
+        for (tile in TriggerAddQr.tiles().filterNot { model.state.forRoutine && it.kind == TriggerKind.SPEECH }) {
             val name = TriggerTexts.kindName(ctx, tile.kind)
             val card = MaterialCardView(ctx).apply {
                 setCardBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondaryContainer))
@@ -325,8 +333,10 @@ class AddTriggerFlowFragment : DialogFragment() {
         val steps = mapOf(AddStep.SOURCE to R.id.step_source, AddStep.CAPTURE to R.id.step_capture, AddStep.ACTION to R.id.step_action, AddStep.NAME_REVIEW to R.id.step_name)
         for ((step, id) in steps) view.findViewById<View>(id).visibility = if (step == s.step) View.VISIBLE else View.GONE
         view.findViewById<LinearProgressIndicator>(R.id.add_progress).apply {
-            setProgressCompat(s.step.ordinal + 1, true)
-            contentDescription = getString(R.string.trigger_add_progress, s.step.ordinal + 1, AddStep.values().size)
+            val at = s.steps.indexOf(s.step) + 1
+            max = s.steps.size
+            setProgressCompat(at, true)
+            contentDescription = getString(R.string.trigger_add_progress, at, s.steps.size)
         }
         view.findViewById<View>(R.id.add_finish).visibility = if (s.step == AddStep.NAME_REVIEW) View.VISIBLE else View.GONE
         val device = view.findViewById<MaterialButton>(R.id.action_choose)
@@ -356,12 +366,14 @@ class AddTriggerFlowFragment : DialogFragment() {
         val input = view.findViewById<TextInputEditText>(R.id.name_input)
         if (input.text?.toString() != s.name) input.setText(s.name)
         view.findViewById<TextView>(R.id.name_summary).text =
-            if (!s.hasDevice) getString(R.string.trigger_summary_none)
+            if (s.forRoutine) getString(R.string.trigger_summary_routine)
+            else if (!s.hasDevice) getString(R.string.trigger_summary_none)
             else TriggerTexts.summary(
                 requireContext(), TriggerActionSummary.of(s.kind ?: TriggerKind.QR, null, s.isSceneOrGroup, false, s.value),
                 s.deviceName.ifBlank { getString(R.string.trigger_device_unnamed, s.deviceIdx) },
             )
         view.findViewById<MaterialSwitch>(R.id.name_turn_on).apply {
+            visibility = if (s.forRoutine) View.GONE else View.VISIBLE
             isEnabled = s.hasDevice
             isChecked = s.hasDevice && model.turnOn
         }
@@ -373,7 +385,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val view = view ?: return
         val s = model.state
         val kind = s.kind ?: return
-        val show = s.hasDevice && model.turnOn && !TriggerMasterPrefs.isOn(requireContext(), kind)
+        val show = s.enabledOnSave && model.turnOn && !TriggerMasterPrefs.isOn(requireContext(), kind)
         view.findViewById<TextView>(R.id.name_master_note).apply {
             visibility = if (show) View.VISIBLE else View.GONE
             text = getString(R.string.trigger_add_master_off, TriggerTexts.kindName(requireContext(), kind))
@@ -431,7 +443,7 @@ class AddTriggerFlowFragment : DialogFragment() {
                     else -> label ?: code
                 }
             }
-            snackbar(getString(R.string.trigger_add_already, name), getString(R.string.trigger_add_open)) {
+            snackbar(getString(R.string.trigger_add_already, name), existingAction()) {
                 (parentFragment as? TriggerAddHost)?.onOpenExisting(kind, existing.draft.key)
                 dismissAllowingStateLoss()
             }
@@ -471,7 +483,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         }
         val existing = TriggerAddVoice.existing(repo.rows(TriggerKind.SPEECH), phrase, repo.speechNormalize)
         if (existing != null) {
-            snackbar(getString(R.string.trigger_add_already, TriggerDisplayText.of(existing.draft.name).ifBlank { TriggerDisplayText.of(phrase) }), getString(R.string.trigger_add_open)) {
+            snackbar(getString(R.string.trigger_add_already, TriggerDisplayText.of(existing.draft.name).ifBlank { TriggerDisplayText.of(phrase) }), existingAction()) {
                 (parentFragment as? TriggerAddHost)?.onOpenExisting(TriggerKind.SPEECH, existing.draft.key)
                 dismissAllowingStateLoss()
             }
@@ -757,7 +769,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         val existing = TriggerAddBeacon.existing(repo.rows(TriggerKind.BEACON), uuid, major, minor)
         if (existing != null) {
             val name = TriggerDisplayText.of(existing.draft.name).ifBlank { TriggerDisplayText.of(uuid) }
-            snackbar(getString(R.string.trigger_add_already, name), getString(R.string.trigger_add_open)) {
+            snackbar(getString(R.string.trigger_add_already, name), existingAction()) {
                 (parentFragment as? TriggerAddHost)?.onOpenExisting(TriggerKind.BEACON, existing.draft.key)
                 dismissAllowingStateLoss()
             }
@@ -1002,6 +1014,8 @@ class AddTriggerFlowFragment : DialogFragment() {
         chain.start(null, active?.serverUniqueId, active?.serverName, model.state.kind == TriggerKind.SPEECH)
     }
 
+    private var stored = false
+
     private fun finish(duplicateConfirmed: Boolean = false) {
         val s = model.state
         val kind = s.kind ?: return
@@ -1027,7 +1041,12 @@ class AddTriggerFlowFragment : DialogFragment() {
             else -> TriggerAddQr.existing(repo.rows(kind), s.captured)
         }
         if (duplicate != null) {
-            snackbar(getString(R.string.trigger_add_already, TriggerKindUi.shownName(kind, s.name)), null, null)
+            val text = getString(R.string.trigger_add_already, TriggerKindUi.shownName(kind, s.name))
+            if (!s.forRoutine) snackbar(text, null, null)
+            else snackbar(text, existingAction()) {
+                (parentFragment as? TriggerAddHost)?.onOpenExisting(kind, duplicate.draft.key)
+                dismissAllowingStateLoss()
+            }
             return
         }
         // a beacon is monitored under its name: two beacons may not share one
@@ -1056,7 +1075,10 @@ class AddTriggerFlowFragment : DialogFragment() {
         }
         val active = repo.activeServer()
         val turnOn = model.turnOn && s.enabledOnSave
-        repo.add(
+        // the flow stores one trigger for a routine, however often Finish is tapped while it closes
+        if (s.forRoutine && stored) return
+        stored = true
+        val source = repo.add(
             kind,
             when (kind) {
                 TriggerKind.NFC -> TriggerAddNfc.entry(s, active?.serverUniqueId, active?.serverName, model.password, turnOn)
@@ -1073,7 +1095,7 @@ class AddTriggerFlowFragment : DialogFragment() {
         )
         model.password = null
         val masterOff = !TriggerMasterPrefs.isOn(requireContext(), kind)
-        (parentFragment as? TriggerAddHost)?.onTriggerAdded(kind, s.name.trim(), turnOn && masterOff)
+        (parentFragment as? TriggerAddHost)?.onTriggerAdded(kind, source, s.name.trim(), turnOn && masterOff)
         dismissAllowingStateLoss()
     }
 
