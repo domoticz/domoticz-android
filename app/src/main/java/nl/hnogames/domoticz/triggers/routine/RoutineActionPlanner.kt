@@ -26,6 +26,9 @@ import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceFamily
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
+import nl.hnogames.domoticz.ui.device.color.ColorJsonSupport
+import nl.hnogames.domoticz.ui.device.color.ColorLightMode
+import nl.hnogames.domoticz.ui.device.color.ColorSendPlan
 import nl.hnogames.domoticz.ui.device.LabelSource
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.DomoticzValues
@@ -50,7 +53,6 @@ enum class RoutineRefusal {
 
     /** A scene or group cannot take this command (a scene is only switched on), or a push button cannot be toggled. */
     UNSUPPORTED,
-    COLOR_NOT_YET,
     UNKNOWN_STATE,
 
     /** The stored value is absent, not a number, or given where none belongs. */
@@ -82,6 +84,7 @@ object RoutineActionPlanner {
      * @param kind the kind and [event] of the trigger that started the run; only [RoutineCommand.FOLLOW_TRIGGER] uses them
      * @param bounds the setpoint range of a device that reports none
      * @param labels the selector level names, for a [RoutineCommand.FOLLOW_TRIGGER] with a level
+     * @param serverId the server [device] was fetched from, for what it is known to take of a colour
      */
     fun plan(
         action: RoutineAction,
@@ -92,6 +95,7 @@ object RoutineActionPlanner {
         bounds: VoiceSetpointBounds,
         locale: Locale,
         labels: LabelSource = AndroidLabelSource,
+        serverId: String = "",
     ): RoutinePlan {
         if (device == null || device.idx != action.idx) return refused(RoutineRefusal.MISSING)
         val type = device.type
@@ -102,7 +106,7 @@ object RoutineActionPlanner {
         if (!RoutineChecks.sameName(device.name, action.name, locale)) return refused(RoutineRefusal.CHANGED)
 
         val command = action.command
-        if (command == RoutineCommand.COLOR) return refused(RoutineRefusal.COLOR_NOT_YET)
+        if (command == RoutineCommand.COLOR) return colour(action, device, sceneOrGroup, mapper, serverId)
         if (command == RoutineCommand.FOLLOW_TRIGGER) return follow(action, kind, event, device, sceneOrGroup, labels)
 
         val group = type == DomoticzValues.Scene.Type.GROUP
@@ -155,6 +159,21 @@ object RoutineActionPlanner {
         TriggerOutcome.WRONG_CODE, TriggerOutcome.REJECTED, TriggerOutcome.REFUSED -> MemberResult.Refused(reason)
         TriggerOutcome.FAILED -> MemberResult.NoAnswer
         TriggerOutcome.SERVER_MISSING -> MemberResult.MissingServer
+    }
+
+    private fun colour(
+        action: RoutineAction, device: DevicesInfo, sceneOrGroup: Boolean, mapper: DeviceUiMapper, serverId: String,
+    ): RoutinePlan {
+        if (sceneOrGroup) return refused(RoutineRefusal.UNSUPPORTED)
+        if (action.levelName != null) return refused(RoutineRefusal.BAD_VALUE)
+        if (mapper.fromDevice(device).family != DeviceFamily.COLOR_LIGHT) return refused(RoutineRefusal.CHANGED)
+        val colour = RoutineColor.decode(action.color) ?: return refused(RoutineRefusal.BAD_VALUE)
+        val brightness = RoutineColor.brightness(action.value) ?: return refused(RoutineRefusal.BAD_VALUE)
+        if (!RoutineColor.supports(ColorLightMode.of(device.subType), colour)) return refused(RoutineRefusal.CHANGED)
+        val plan = ColorSendPlan.of(colour, brightness, ColorJsonSupport.capable(device.jsonObject, serverId, action.idx))
+        // a white temperature does not carry the brightness, so the level follows it
+        val level = if (plan is ColorSendPlan.Kelvin) ColorSendPlan.rawLevel(brightness, device.maxDimLevel) else null
+        return RoutinePlan.Step(PlannedStep.Colour(plan, level))
     }
 
     private fun refused(reason: RoutineRefusal) = RoutinePlan.Refused(reason)

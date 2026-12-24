@@ -8,7 +8,9 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineColor
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
 import nl.hnogames.domoticz.triggers.routine.RoutineList
 import nl.hnogames.domoticz.triggers.routine.RoutineProblem
@@ -162,7 +164,7 @@ data class EditorView(
 )
 
 /** The command choice of one action. */
-data class CommandChoice(val commands: List<RoutineCommand>, val levels: List<DeviceControl.Selector.Option>)
+data class CommandChoice(val commands: List<RoutineCommand>, val levels: List<DeviceControl.Selector.Option>, val colour: ColorLightMode? = null)
 
 /**
  * The decisions of the routine editor, free of Android. The draft, the row a picker is open for and the dialog that is
@@ -585,7 +587,7 @@ class RoutineEditorController(
             tell(if (note is ActionNote.Refused) EditorNotice.Refused(note.reason) else EditorNotice.CheckFirst)
             return null
         }
-        return CommandChoice(offered.commands, offered.levels)
+        return CommandChoice(offered.commands, offered.levels, offered.colour)
     }
 
     /** The slider of a setpoint action, null when the device takes none. */
@@ -639,7 +641,7 @@ class RoutineEditorController(
             command !in offered.commands -> tell(EditorNotice.CheckFirst)
             level != null -> setSelectorLevel(key, level)
             command == RoutineCommand.LEVEL || command == RoutineCommand.SETPOINT ||
-                command == RoutineCommand.SELECTOR_LEVEL -> {
+                command == RoutineCommand.SELECTOR_LEVEL || command == RoutineCommand.COLOR -> {
                 open = OpenCommand(key, command)
                 changed()
             }
@@ -653,6 +655,12 @@ class RoutineEditorController(
         val withCommand = RoutineEditReducer.reduce(d, RoutineEdit.SetCommand(key, command))
         update(withCommand)
         edit(RoutineEdit.SetValue(key, value))
+    }
+
+    /** A colour from the sheet. Like [setValue] it needs no read device: the validation and the run judge it. */
+    fun setColor(key: Int, color: String, brightness: Int) {
+        if (RoutineColor.decode(color) == null || RoutineColor.brightness(brightness.toDouble()) == null) return
+        edit(RoutineEdit.SetColor(key, color, brightness))
     }
 
     fun setSelectorLevel(key: Int, level: Int) {
@@ -697,7 +705,7 @@ class RoutineEditorController(
     private fun issues(d: RoutineDraft): List<RoutineIssue> {
         val found = RoutineValidation.check(
             d, { row -> setpointSpec(row.key)?.let { it.min..it.maxValue } }, { row -> offered(row.key)?.commands },
-            { row -> guarded(d, row) },
+            { row -> guarded(d, row) }, { row -> offered(row.key)?.colour },
         )
         return if (serverBlocks(d) && found.none { it.problem == RoutineIssue.Problem.NO_SERVER }) {
             found + RoutineIssue(RoutineIssue.Problem.NO_SERVER)

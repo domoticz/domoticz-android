@@ -12,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import nl.hnogames.domoticz.ui.device.color.ColorValue
 
 class RoutineDraftTest {
     private fun extra(value: String) = JsonObject().apply { addProperty("later", value) }
@@ -100,9 +101,9 @@ class RoutineDraftTest {
     fun texts_areBuiltFromTheInjectedStrings() {
         val texts = RoutineEditorTexts(
             RoutineEditorTexts.Strings(
-                "%1\$s-%2\$s", "%s, next day", "%1\$s: %2\$s", "%s%%", "%s\u00b0", "on", "off", "toggle", "follow", "colour", "?",
+                "%1\$s-%2\$s", "%s, next day", "%1\$s: %2\$s", "%s%%", "%s\u00b0", "on", "off", "toggle", "follow", "?",
             ),
-            Locale.US, true,
+            Locale.US, true, colorName = { if (it is ColorValue.Rgb) "Red" else "White" },
         )
         assertEquals("22:00-06:00, next day", texts.window(RoutineDefaults.window()))
         assertEquals("01:05-02:00", texts.window(RoutineCheck.TimeWindow(65, 120)))
@@ -111,11 +112,15 @@ class RoutineDraftTest {
         assertEquals("Lamp B: 21.5\u00b0", texts.action(lamp.copy(command = RoutineCommand.SETPOINT, value = 21.5)))
         assertEquals("Lamp B: ?", texts.action(lamp.copy(command = RoutineCommand.LEVEL)))
         assertEquals("Lamp B: on", texts.action(lamp))
+        val red = lamp.copy(command = RoutineCommand.COLOR, color = "rgb:FF0000", value = 80.0)
+        assertEquals("Lamp B: Red, 80%", texts.action(red))
+        assertEquals("Lamp B: ?", texts.action(red.copy(color = "{}")))
+        assertEquals("Lamp B: ?", texts.action(red.copy(value = null)))
     }
 
     @Test
     fun texts_showTimesAsTheSystemSettingSays() {
-        val strings = RoutineEditorTexts.Strings("%1\$s-%2\$s", "%s", "", "", "", "", "", "", "", "", "")
+        val strings = RoutineEditorTexts.Strings("%1\$s-%2\$s", "%s", "", "", "", "", "", "", "", "")
         val half = RoutineCheck.TimeWindow(0, 13 * 60 + 5)
         assertEquals("00:00-13:05", RoutineEditorTexts(strings, Locale.US, true).window(half))
         assertEquals("12:00 AM-1:05 PM", RoutineEditorTexts(strings, Locale.US, false).window(half))

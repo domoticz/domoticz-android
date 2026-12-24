@@ -2,7 +2,9 @@ package nl.hnogames.domoticz.ui.triggers.routine
 
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineColor
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 
 /** What keeps a draft from being saved. [key] is the row it is about. */
 data class RoutineIssue(val problem: Problem, val key: Int? = null) {
@@ -19,8 +21,8 @@ data class RoutineIssue(val problem: Problem, val key: Int? = null) {
         BAD_SETPOINT,
         NO_SELECTOR_LEVEL,
 
-        /** A command the editor cannot edit, that is not as it was stored. */
-        READ_ONLY_COMMAND,
+        /** No colour or brightness that can be read, or a colour the lamp does not take. */
+        BAD_COLOR,
 
         /** No minimum and no maximum, or ones no value can be between. */
         BAD_SENSOR_RANGE,
@@ -39,11 +41,12 @@ object RoutineValidation {
 
     /**
      * [setpointRange] and [offered] are what the device of a row takes, null when that is not known. [refused] is true
-     * for a row whose target is known to be refused.
+     * for a row whose target is known to be refused. [colourMode] is what a colour light takes, null when not known.
      */
     fun check(
         d: RoutineDraft, setpointRange: (ActionRow) -> ClosedRange<Double>? = { null },
         offered: (ActionRow) -> List<RoutineCommand>? = { null }, refused: (ActionRow) -> Boolean = { false },
+        colourMode: (ActionRow) -> ColorLightMode? = { null },
     ): List<RoutineIssue> {
         val issues = ArrayList<RoutineIssue>()
         fun add(problem: RoutineIssue.Problem, key: Int? = null) = issues.add(RoutineIssue(problem, key))
@@ -73,7 +76,6 @@ object RoutineValidation {
         }
         if (d.actions.isEmpty()) add(RoutineIssue.Problem.NO_ACTION)
         if (d.actions.size > Routine.MAX_ACTIONS) add(RoutineIssue.Problem.TOO_MANY_ACTIONS)
-        val stored = d.baselineRoutine()?.actions.orEmpty()
         for (row in d.actions) {
             val a = row.action
             val value = a.value?.takeIf { !it.isNaN() && !it.isInfinite() }
@@ -86,11 +88,17 @@ object RoutineValidation {
                 }
                 RoutineCommand.SELECTOR_LEVEL ->
                     if (value == null || a.levelName.isNullOrBlank()) add(RoutineIssue.Problem.NO_SELECTOR_LEVEL, row.key)
-                RoutineCommand.COLOR -> if (a !in stored) add(RoutineIssue.Problem.READ_ONLY_COMMAND, row.key)
+                RoutineCommand.COLOR -> {
+                    val colour = RoutineColor.decode(a.color)
+                    val mode = colourMode(row)
+                    if (colour == null || RoutineColor.brightness(a.value) == null ||
+                        (mode != null && !RoutineColor.supports(mode, colour))
+                    ) add(RoutineIssue.Problem.BAD_COLOR, row.key)
+                }
                 RoutineCommand.ON, RoutineCommand.OFF, RoutineCommand.TOGGLE, RoutineCommand.FOLLOW_TRIGGER -> Unit
             }
-            // the two that are never offered, only kept
-            if (a.command != RoutineCommand.FOLLOW_TRIGGER && a.command != RoutineCommand.COLOR &&
+            // never offered, only kept
+            if (a.command != RoutineCommand.FOLLOW_TRIGGER &&
                 offered(row)?.contains(a.command) == false
             ) add(RoutineIssue.Problem.COMMAND_NOT_OFFERED, row.key)
             if (refused(row)) add(RoutineIssue.Problem.REFUSED_TARGET, row.key)

@@ -11,6 +11,8 @@ import nl.hnogames.domoticz.triggers.run.MemberResult
 import nl.hnogames.domoticz.ui.device.DeviceFixtures
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
+import nl.hnogames.domoticz.ui.device.color.ColorJsonSupport
+import nl.hnogames.domoticz.ui.device.color.ColorSendPlan
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.DomoticzValues
 import org.junit.Assert.assertEquals
@@ -169,8 +171,55 @@ class RoutineActionPlannerTest {
         }
     }
 
-    @Test fun colourIsRefusedForNow() {
-        assertEquals(refused(RoutineRefusal.COLOR_NOT_YET), plan(action(RoutineCommand.COLOR), device(7)))
+    private fun lampOf(sub: String, extra: org.json.JSONObject.() -> Unit = {}) =
+        DeviceFixtures.device(type = "Color Switch", subType = sub, switchTypeVal = 7) {
+            put("Color", "{}")
+            put("MaxDimLevel", 100)
+            extra()
+        }
+
+    private fun colour(color: String?, value: Double? = 80.0) =
+        RoutineAction(1, "Test", false, RoutineCommand.COLOR, value, color = color)
+
+    private fun colourStep(plan: ColorSendPlan, level: Int? = null) = RoutinePlan.Step(PlannedStep.Colour(plan, level))
+
+    @Test fun colourIsSentAsTheColourSheetSendsIt() {
+        ColorJsonSupport.clear()
+        assertEquals(colourStep(ColorSendPlan.Json(255, 0, 0, 80)), plan(colour("rgb:FF0000"), lampOf("RGBWW")))
+        assertEquals(colourStep(ColorSendPlan.Hue(0, 80, true)), plan(colour("rgb:FFFFFF"), lampOf("RGBWW")))
+        // a white temperature is followed by the level, on the scale of the lamp
+        assertEquals(
+            colourStep(ColorSendPlan.Kelvin(30), 12),
+            plan(colour("kelvin:30"), lampOf("WW") { put("MaxDimLevel", 15) }),
+        )
+        // the hue for a lamp whose JSON was refused before
+        ColorJsonSupport.markFailed("s1", 1)
+        val onS1 = RoutineActionPlanner.plan(
+            colour("rgb:00FF00"), TriggerKind.NFC, TriggerEvent.FIRE, lampOf("RGBWW"), mapper, bounds, Locale.ENGLISH,
+            DeviceFixtures.FakeLabels, serverId = "s1",
+        )
+        assertEquals(colourStep(ColorSendPlan.Hue(120, 80, false)), onS1)
+        ColorJsonSupport.clear()
+    }
+
+    @Test fun colourIsRefusedWhenTheLampCannotTakeIt() {
+        val bad = refused(RoutineRefusal.BAD_VALUE)
+        for (color in listOf(null, "", "{}", "rgb:12345", "rgb:GG0000", "kelvin:101", "kelvin:-1", "kelvin:NaN")) {
+            assertEquals(color, bad, plan(colour(color), lampOf("RGBWW")))
+        }
+        for (value in listOf(null, 0.0, 101.0, 50.5, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertEquals("$value", bad, plan(colour("rgb:FF0000", value), lampOf("RGBWW")))
+        }
+        val changed = refused(RoutineRefusal.CHANGED)
+        assertEquals(changed, plan(colour("rgb:FF0000"), lampOf("WW")))
+        assertEquals(changed, plan(colour("kelvin:30"), lampOf("RGB")))
+        assertEquals(changed, plan(colour("rgb:FF0000"), device(7)))
+        assertEquals(refused(RoutineRefusal.PROTECTED), plan(colour("rgb:FF0000"), lampOf("RGB") { put("Protected", true) }))
+        assertEquals(changed, plan(colour("rgb:FF0000").copy(name = "Other"), lampOf("RGB")))
+        assertEquals(
+            refused(RoutineRefusal.UNSUPPORTED),
+            plan(colour("rgb:FF0000").copy(isSceneOrGroup = true), scene()),
+        )
     }
 
     @Test fun followTriggerIsWhatTheTriggerWouldSend() {

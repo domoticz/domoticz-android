@@ -13,6 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.device.color.ColorValue
 
 /** Something that can be done with a row; [accessible] ones are also TalkBack actions. */
 data class EditorMenu(val label: String, val accessible: Boolean = false, val run: () -> Unit)
@@ -27,7 +28,7 @@ data class EditorRow(
     val onClick: (() -> Unit)? = null,
     val menu: List<EditorMenu> = emptyList(),
     /** Shows a handle to drag the row's card with. */
-    val draggable: Boolean = false,
+    val draggable: Boolean = false, val swatch: ColorValue? = null,
 )
 
 data class EditorButton(val label: String, val run: () -> Unit)
@@ -49,7 +50,7 @@ data class EditorCard(
     val drawn: List<Any?>
         get() = listOf(
             id, title, hint, error, buttons.map { it.label },
-            rows.map { r -> listOf(r.key, r.title, r.sub, r.note, r.error, r.onClick != null, r.menu.map { it.label }, r.draggable) },
+            rows.map { r -> listOf(r.key, r.title, r.sub, r.note, r.error, r.onClick != null, r.menu.map { it.label }, r.draggable, r.swatch) },
         )
 }
 
@@ -164,6 +165,7 @@ class RoutineEditorAdapter : RecyclerView.Adapter<RoutineEditorAdapter.Holder>()
             text(view.findViewById(R.id.row_sub), row.sub)
             text(view.findViewById(R.id.row_note), row.note)
             text(view.findViewById(R.id.row_error), row.error)
+            showSwatch(view, row.swatch)
             val drag = view.findViewById<View>(R.id.row_drag)
             drag.visibility = if (row.draggable) View.VISIBLE else View.GONE
             if (row.draggable) drag.setOnTouchListener { _, event ->

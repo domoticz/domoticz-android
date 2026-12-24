@@ -7,6 +7,7 @@ import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
+import nl.hnogames.domoticz.ui.device.color.ColorNames
 import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -56,7 +57,7 @@ object RoutineEditorStrings {
         RoutineIssue.Problem.BAD_LEVEL -> c.getString(R.string.routine_issue_level)
         RoutineIssue.Problem.BAD_SETPOINT -> c.getString(R.string.routine_issue_setpoint)
         RoutineIssue.Problem.NO_SELECTOR_LEVEL -> c.getString(R.string.routine_issue_selector)
-        RoutineIssue.Problem.READ_ONLY_COMMAND -> c.getString(R.string.routine_issue_read_only)
+        RoutineIssue.Problem.BAD_COLOR -> c.getString(R.string.routine_issue_color)
         RoutineIssue.Problem.BAD_SENSOR_RANGE -> c.getString(R.string.routine_issue_sensor_range)
         RoutineIssue.Problem.BAD_NIGHT_OFFSET -> c.getString(R.string.routine_issue_night_offset)
         RoutineIssue.Problem.COMMAND_NOT_OFFERED -> c.getString(R.string.routine_issue_command)
@@ -116,11 +117,12 @@ object RoutineEditorStrings {
                 off = raw(R.string.routine_command_off),
                 toggle = raw(R.string.routine_command_toggle),
                 followTrigger = raw(R.string.routine_command_follow),
-                color = raw(R.string.routine_command_color),
                 noValue = raw(R.string.routine_no_value),
+                colorValue = raw(R.string.routine_value_color),
             ),
             locale,
             DateFormat.is24HourFormat(c),
+            colorName = { c.getString(ColorNames.of(it)) },
         )
     }
 }

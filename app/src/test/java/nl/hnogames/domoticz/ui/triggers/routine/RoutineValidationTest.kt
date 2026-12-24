@@ -8,6 +8,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineIssue.Problem
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 
 class RoutineValidationTest {
     private val valid = RoutineDraft.of(RoutineFixtures.routine())
@@ -78,12 +79,21 @@ class RoutineValidationTest {
     }
 
     @Test
-    fun aColourAction_blocksOnlyWhenChanged() {
+    fun aColourAction_needsAColourTheLampTakes() {
         val routine = RoutineFixtures.routine()
-        val colour = routine.actions[0].copy(command = RoutineCommand.COLOR, color = "{}")
-        val stored = RoutineDraft.of(routine.copy(actions = listOf(colour)))
-        assertEquals(emptyList<Problem>(), problems(stored))
-        val renamed = RoutineEditReducer.reduce(stored, RoutineEdit.ReplaceTarget(2, 5, "Other name", false))
-        assertEquals(listOf(Problem.READ_ONLY_COMMAND), problems(renamed))
+        fun problems(color: String?, value: Double?, mode: ColorLightMode?): List<Problem> {
+            val action = routine.actions[0].copy(command = RoutineCommand.COLOR, color = color, value = value)
+            val draft = RoutineDraft.of(routine.copy(actions = listOf(action)))
+            return RoutineValidation.check(draft, colourMode = { mode }).map { it.problem }
+        }
+        assertEquals(emptyList<Problem>(), problems("rgb:FF0000", 80.0, ColorLightMode.RGB))
+        assertEquals(emptyList<Problem>(), problems("kelvin:50", 1.0, ColorLightMode.RGBWW))
+        // the lamp was not read
+        assertEquals(emptyList<Problem>(), problems("kelvin:50", 100.0, null))
+        for (bad in listOf(
+            problems("{}", 80.0, null), problems(null, 80.0, null), problems("rgb:FF0000", null, null),
+            problems("rgb:FF0000", 0.0, null), problems("rgb:FF0000", 80.0, ColorLightMode.WW),
+            problems("kelvin:50", 80.0, ColorLightMode.RGB),
+        )) assertEquals(listOf(Problem.BAD_COLOR), bad)
     }
 }

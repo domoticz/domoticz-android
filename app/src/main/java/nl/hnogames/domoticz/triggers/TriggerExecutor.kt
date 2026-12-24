@@ -5,6 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import nl.hnogames.domoticz.speech.SwitchResponse
+import nl.hnogames.domoticz.ui.device.color.ColorJsonSupport
+import nl.hnogames.domoticz.ui.device.color.ColorSendPlan
 import nl.hnogames.domoticz.widgets.WidgetCommandResult
 import nl.hnogames.domoticz.widgets.WidgetDeadline
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
@@ -12,9 +14,11 @@ import nl.hnogames.domoticz.widgets.WidgetServers
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Domoticz
+import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.SceneDevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
+import nl.hnogames.domoticzapi.Utils.ColorJson
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.util.ArrayList
 import java.util.concurrent.atomic.AtomicBoolean
@@ -93,6 +97,9 @@ object TriggerExecutor {
         /** Send one set command; a [doubleValue] picks the double overload of setAction. */
         data class Send(val jsonUrl: Int, val jsonAction: Int, val value: Int, val doubleValue: Double? = null) : PlannedStep()
 
+        /** Set a colour ([ColorSendPlan]); [level] is the raw dim level sent after it, null when the colour carries it. */
+        data class Colour(val plan: ColorSendPlan, val level: Int?) : PlannedStep()
+
         /** Nothing is to be sent (the caller's plan found nothing to do). */
         object NoOp : PlannedStep()
 
@@ -100,10 +107,10 @@ object TriggerExecutor {
         object Refuse : PlannedStep()
     }
 
-    /** The outcome a step ends in without a send; null for [PlannedStep.Send] (the server answer decides). */
+    /** The outcome a step ends in without a send; null when something is sent (the server answer decides). */
     @JvmStatic
     internal fun outcomeOf(step: PlannedStep): TriggerOutcome? = when (step) {
-        is PlannedStep.Send -> null
+        is PlannedStep.Send, is PlannedStep.Colour -> null
         PlannedStep.NoOp -> TriggerOutcome.NOTHING_TO_SEND
         PlannedStep.Refuse -> TriggerOutcome.REFUSED
     }
@@ -209,12 +216,12 @@ object TriggerExecutor {
                 throw e
             }
         }, send = { step ->
-            if (onBlockedMember == null || !target.isSceneOrGroup) sendStep(domoticz, kind, target, step, done)
+            if (onBlockedMember == null || !target.isSceneOrGroup) sendStep(domoticz, kind, target, step, once::get, done)
             else SceneMemberGuard.sendChecked(
                 isDone = once::get,
                 readMembers = { result -> readMembers(domoticz, target.idx, result) },
                 readDevices = { ids, result -> readDevices(domoticz, ids, result) },
-                send = { sendStep(domoticz, kind, target, step, done) },
+                send = { sendStep(domoticz, kind, target, step, once::get, done) },
                 blocked = { block ->
                     Log.w(TAG, "$kind trigger for idx ${target.idx}: scene not switched: $block")
                     onBlockedMember(block)
@@ -254,10 +261,95 @@ object TriggerExecutor {
         }, ids)
     }
 
-    private fun sendStep(
-        domoticz: Domoticz, kind: TriggerKind, target: TriggerTarget, step: PlannedStep.Send,
+    /** One command of a [PlannedStep.Colour]: [error] is a transport error, else [body] is what the server said. */
+    internal data class Reply(val error: Boolean, val body: String?)
+
+    /**
+     * Send [step] as the colour sheet does: a refused JSON colour is tried once more as a hue and remembered by
+     * [jsonFailed], and a level follows a colour that was taken. Nothing more is sent once the run [isDone].
+     */
+    internal fun sendColour(
+        step: PlannedStep.Colour,
+        isDone: () -> Boolean,
+        colour: (ColorSendPlan, (Reply) -> Unit) -> Unit,
+        level: (Int, (Reply) -> Unit) -> Unit,
+        jsonFailed: () -> Unit,
         done: (TriggerOutcome, String?) -> Unit,
     ) {
+        fun finish(reply: Reply) {
+            val outcome = if (reply.error) TriggerOutcome.FAILED else outcomeOf(reply.body)
+            val reason = if (outcome == TriggerOutcome.SENT || reply.error) null
+            else SwitchResponse.reason(reply.body).takeIf { it.isNotEmpty() }
+            done(outcome, reason)
+        }
+
+        fun send(plan: ColorSendPlan) {
+            colour(plan) { reply ->
+                val fallback = ColorSendPlan.fallback(plan)
+                    ?.takeIf { ColorSendPlan.shouldFallBack(reply.error, reply.body) }
+                if (fallback != null) {
+                    jsonFailed()
+                    if (isDone()) finish(reply) else send(fallback)
+                } else if (step.level != null && !reply.error && outcomeOf(reply.body) == TriggerOutcome.SENT && !isDone()) {
+                    level(step.level) { finish(it) }
+                } else {
+                    finish(reply)
+                }
+            }
+        }
+        send(step.plan)
+    }
+
+    private fun sendColourStep(
+        domoticz: Domoticz, kind: TriggerKind, target: TriggerTarget, step: PlannedStep.Colour,
+        isDone: () -> Boolean, done: (TriggerOutcome, String?) -> Unit,
+    ) {
+        fun receiver(reply: (Reply) -> Unit) = object : setCommandReceiver {
+            override fun onReceiveResult(result: String?) = reply(Reply(false, result))
+
+            override fun onError(error: Exception?) {
+                Log.w(TAG, "$kind trigger for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
+                reply(Reply(true, null))
+            }
+        }
+        sendColour(
+            step, isDone,
+            colour = { plan, reply ->
+                when (plan) {
+                    is ColorSendPlan.Kelvin -> domoticz.setAction(
+                        target.idx, DomoticzValues.Json.Url.Set.KELVIN, DomoticzValues.Device.Dimmer.Action.KELVIN,
+                        plan.value, target.password, receiver(reply)
+                    )
+                    is ColorSendPlan.Json -> domoticz.setColorAction(
+                        target.idx, ColorJson.build(3, 0, plan.r, plan.g, plan.b, 0, 0), plan.brightness,
+                        target.password, receiver(reply)
+                    )
+                    is ColorSendPlan.Hue -> domoticz.setRGBColorAction(
+                        target.idx, DomoticzValues.Json.Url.Set.RGBCOLOR, plan.hue.toLong(), plan.brightness, plan.white,
+                        target.password, receiver(reply)
+                    )
+                }
+            },
+            level = { raw, reply ->
+                domoticz.setAction(
+                    target.idx, DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Dimmer.Action.DIM_LEVEL,
+                    raw, target.password, receiver(reply)
+                )
+            },
+            jsonFailed = { ColorJsonSupport.markFailed(target.serverId.orEmpty(), target.idx) },
+            done = { outcome, reason ->
+                Log.d(TAG, "$kind trigger for idx ${target.idx}: $outcome")
+                done(outcome, reason)
+            },
+        )
+    }
+
+    private fun sendStep(
+        domoticz: Domoticz, kind: TriggerKind, target: TriggerTarget, step: PlannedStep,
+        isDone: () -> Boolean, done: (TriggerOutcome, String?) -> Unit,
+    ) {
+        if (step is PlannedStep.Colour) return sendColourStep(domoticz, kind, target, step, isDone, done)
+        if (step !is PlannedStep.Send) return
         val receiver = object : setCommandReceiver {
             override fun onReceiveResult(result: String?) {
                 val outcome = outcomeOf(result)
@@ -285,7 +377,7 @@ object TriggerExecutor {
 internal class PlannedRun(
     private val isDone: () -> Boolean,
     private val planner: (DevicesInfo) -> TriggerExecutor.PlannedStep,
-    private val send: (TriggerExecutor.PlannedStep.Send) -> Unit,
+    private val send: (TriggerExecutor.PlannedStep) -> Unit,
     private val done: (TriggerOutcome, String?) -> Unit,
     private val onNoDevice: () -> Unit = {},
 ) {
@@ -302,8 +394,9 @@ internal class PlannedRun(
             done(TriggerOutcome.FAILED, null)
             return
         }
-        if (step !is TriggerExecutor.PlannedStep.Send) {
-            done(TriggerExecutor.outcomeOf(step) ?: TriggerOutcome.FAILED, null)
+        val unsent = TriggerExecutor.outcomeOf(step)
+        if (unsent != null) {
+            done(unsent, null)
             return
         }
         if (isDone()) return

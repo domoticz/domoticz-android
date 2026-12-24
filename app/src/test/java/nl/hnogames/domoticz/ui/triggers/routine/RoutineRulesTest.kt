@@ -12,6 +12,7 @@ import nl.hnogames.domoticz.ui.triggers.routine.RoutineSourceRules.Refusal
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import nl.hnogames.domoticz.ui.device.color.ColorLightMode
 
 class RoutineRulesTest {
     private val mapper = DeviceFixtures.mapper()
@@ -87,6 +88,10 @@ class RoutineRulesTest {
         val switch = listOf(on, off, RoutineCommand.TOGGLE)
         assertEquals(switch, commands(lamp))
         assertEquals(switch + RoutineCommand.LEVEL, commands(DeviceFixtures.device(switchTypeVal = 7)))
+        val white = offered(DeviceFixtures.device(type = "Color Switch", subType = "WW", switchTypeVal = 7))
+            as RoutineActionRules.Result.Offered
+        assertEquals(switch + RoutineCommand.LEVEL + RoutineCommand.COLOR, white.commands)
+        assertEquals(ColorLightMode.WW, white.colour)
         assertEquals(listOf(on), commands(DeviceFixtures.device(switchTypeVal = 9)))
         assertEquals(listOf(off), commands(DeviceFixtures.device(switchTypeVal = 10)))
         assertEquals(listOf(on), commands(DeviceFixtures.device(type = "Scene", subType = null, switchType = null)))

@@ -101,6 +101,8 @@ class RoutineEditReducerTest {
         assertEquals(null, cleared.value)
         assertEquals(null, cleared.levelName)
         assertEquals(three, three.edit(RoutineEdit.SetCommand(1, RoutineCommand.FOLLOW_TRIGGER)))
+        val red = level.edit(RoutineEdit.SetColor(1, "rgb:FF0000", 60)).actions[0].action
+        assertEquals(Triple(RoutineCommand.COLOR, "rgb:FF0000", 60.0), Triple(red.command, red.color, red.value))
         assertEquals(level, level.edit(RoutineEdit.ReplaceTarget(1, 1, "A", false)))
         val replaced = level.edit(RoutineEdit.ReplaceTarget(1, 9, "Z", false)).actions[0]
         assertEquals(1 to RoutineCommand.ON, replaced.key to replaced.action.command)

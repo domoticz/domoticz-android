@@ -425,6 +425,23 @@ class RoutineEditorControllerTest {
         assertEquals(OpenCommand(c.action().key, RoutineCommand.LEVEL), c.open)
     }
 
+    @Test fun aColourIsPickedAndSurvivesTheProcess() {
+        val lamp = DeviceFixtures.device(idx = 5, name = "Lamp", type = "Color Switch", subType = "RGBWW", switchTypeVal = 7)
+        env.answer = { DeviceRead.Found(lamp, null) }
+        val c = filled()
+        val key = c.action().key
+        c.commandPicked(key, RoutineCommand.COLOR)
+        assertEquals(OpenCommand(key, RoutineCommand.COLOR), c.open)
+        // the sheet answers, possibly before the device is read again
+        env.answer = null
+        val later = editor()
+        later.setColor(key, "nonsense", 80)
+        assertEquals(RoutineCommand.ON, later.action().action.command)
+        later.setColor(key, "rgb:FF0000", 80)
+        val action = editor().action().action
+        assertEquals(Triple(RoutineCommand.COLOR, "rgb:FF0000", 80.0), Triple(action.command, action.color, action.value))
+    }
+
     @Test fun aLevelPickedWhileTheDeviceIsReadIsAppliedLater() {
         val selector = DeviceFixtures.device(idx = 5, name = "Lamp", switchTypeVal = 18) {
             put("LevelNames", "Off|Low|High")

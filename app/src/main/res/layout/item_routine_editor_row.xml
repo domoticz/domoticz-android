@@ -20,6 +20,14 @@
         app:tint="?attr/colorOnSurfaceVariant"
         tools:ignore="ContentDescription" />
 
+    <ImageView
+        android:id="@+id/row_swatch"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="12dp"
+        android:visibility="gone"
+        tools:ignore="ContentDescription" />
+
     <LinearLayout
         android:id="@+id/row_text"
         android:layout_width="0dp"

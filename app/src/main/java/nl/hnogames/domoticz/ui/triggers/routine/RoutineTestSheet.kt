@@ -32,6 +32,7 @@ import nl.hnogames.domoticz.triggers.routine.RoutineRunLog
 import nl.hnogames.domoticz.triggers.routine.RoutineRuns
 import nl.hnogames.domoticz.triggers.routine.RunRequest
 import nl.hnogames.domoticz.triggers.routine.RunUpdate
+import nl.hnogames.domoticz.ui.device.color.ColorValue
 import nl.hnogames.domoticz.utils.UsefulBits
 import java.time.ZoneId
 import java.util.Locale
@@ -180,7 +181,7 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
                 TestPhase.FINISHED -> line.result?.let { result(it) } ?: getString(R.string.routine_test_not_started)
                 TestPhase.READY, TestPhase.INTERRUPTED -> null
             }
-        })
+        }, v.actions.map { it.action.swatch })
 
         val run = root.findViewById<MaterialButton>(R.id.test_run)
         run.visibility = if (ready) View.VISIBLE else View.GONE
@@ -194,7 +195,7 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
     }
 
     /** One row per title and state; a row that changes is read out. */
-    private fun rows(group: LinearLayout, lines: List<Pair<String, String?>>) {
+    private fun rows(group: LinearLayout, lines: List<Pair<String, String?>>, swatches: List<ColorValue?> = emptyList()) {
         while (group.childCount > lines.size) group.removeViewAt(group.childCount - 1)
         val inflater = LayoutInflater.from(group.context)
         lines.forEachIndexed { i, (title, state) ->
@@ -208,6 +209,7 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
                 ViewCompat.setAccessibilityLiveRegion(body, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
                 group.addView(it)
             }
+            showSwatch(row, swatches.getOrNull(i))
             val name = row.findViewById<TextView>(R.id.row_title)
             if (name.text.toString() != title) name.text = title
             val note = row.findViewById<TextView>(R.id.row_note)

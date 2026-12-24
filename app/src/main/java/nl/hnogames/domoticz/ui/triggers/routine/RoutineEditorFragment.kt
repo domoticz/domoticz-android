@@ -116,6 +116,12 @@ class RoutineEditorFragment : Fragment() {
                 ?: return@setFragmentResultListener
             editor.setValue(b.getInt(RoutineValueSheet.RESULT_KEY), command, b.getDouble(RoutineValueSheet.RESULT_VALUE))
         }
+        fm.setFragmentResultListener(RoutineColorSheet.REQUEST_KEY, viewLifecycleOwner) { _, b ->
+            val color = b.getString(RoutineColorSheet.RESULT_COLOR) ?: return@setFragmentResultListener
+            editor.setColor(
+                b.getInt(RoutineColorSheet.RESULT_KEY), color, b.getInt(RoutineColorSheet.RESULT_BRIGHTNESS),
+            )
+        }
         // a picker shown before a rotation lost its listeners
         fm.fragments.filterIsInstance<MaterialTimePicker>().forEach { attach(it) }
     }
@@ -183,6 +189,10 @@ class RoutineEditorFragment : Fragment() {
             RoutineCommand.SELECTOR_LEVEL -> ChoiceDialogFragment.show(
                 childFragmentManager, "$CHOOSE_LEVEL|$key|${choice.levels.joinToString(",") { it.level.toString() }}", title, choice.levels.map { it.label },
                 intArrayOf(choice.levels.indexOfFirst { it.level.toDouble() == action.value }), false,
+            )
+            RoutineCommand.COLOR -> RoutineColorSheet.show(
+                childFragmentManager, key, title, choice.colour ?: return, editor.draft?.serverId.orEmpty(),
+                action.color, action.value,
             )
             else -> editor.setCommand(key, command)
         }
@@ -479,6 +489,7 @@ class RoutineEditorFragment : Fragment() {
                 onClick = if (item.readOnly) null else ({ chooseCommand(item.key) }),
                 menu = menu,
                 draggable = item.canUp || item.canDown,
+                swatch = item.action.swatch,
             )
             // the other cards have small ids
             EditorCard(ACTION_IDS + item.key, rows = listOf(row), dragKey = item.key)

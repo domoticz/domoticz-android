@@ -1,13 +1,10 @@
 package nl.hnogames.domoticz.ui.device.color
 
-import android.annotation.SuppressLint
 import android.content.DialogInterface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -150,7 +147,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 showHeader(view, controller.chosen)
             }
         })
-        keepTouches(picker)
+        keepTouches(picker, ::behavior) { controller?.release() }
 
         val kelvinWrapper = view.findViewById<View>(R.id.color_kelvin_wrapper)
         setUpKelvinTrack(view, kelvin)
@@ -195,7 +192,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 controller.release()
             }
         })
-        keepTouches(kelvin)
+        keepTouches(kelvin, ::behavior)
         showHeader(view, controller.chosen ?: deviceColor)
         showChips()
 
@@ -216,7 +213,7 @@ class ColorLightSheet : BottomSheetDialogFragment() {
                 controller.brightnessReleased()
             }
         })
-        keepTouches(brightness)
+        keepTouches(brightness, ::behavior)
 
         view.findViewById<MaterialButton>(R.id.color_night).setOnClickListener { startLight(view) { commands.night(it, controller.lightOutcome) } }
         view.findViewById<MaterialButton>(R.id.color_full).setOnClickListener { startLight(view) { commands.full(it, controller.lightOutcome) } }
@@ -260,52 +257,6 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         )
     }
 
-    /** The gradient behind the transparent kelvin track: inset by the side padding of the slider, mirrored in RTL. */
-    private fun setUpKelvinTrack(root: View, slider: Slider) {
-        val track = root.findViewById<View>(R.id.color_kelvin_track)
-        // the view's own direction is not resolved yet in onViewCreated; the configuration's is
-        val rtl = root.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val stops = intArrayOf(0, 25, 50, 75, 100).map { KelvinColors.at(it) }.toIntArray()
-        track.background = GradientDrawable(
-            if (rtl) GradientDrawable.Orientation.RIGHT_LEFT else GradientDrawable.Orientation.LEFT_RIGHT, stops
-        ).apply { cornerRadius = 8f * root.resources.displayMetrics.density }
-        slider.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val pad = slider.trackSidePadding
-            val lp = track.layoutParams as ViewGroup.MarginLayoutParams
-            if (lp.marginStart != pad || lp.marginEnd != pad) {
-                lp.marginStart = pad
-                lp.marginEnd = pad
-                track.layoutParams = lp
-            }
-        }
-    }
-
-    /**
-     * The sheet drags, and so does the scroll view in it, on every vertical move: a drag on the palette moved the sheet
-     * and the palette got ACTION_CANCEL, so the selection stopped following the finger. While a finger is on the
-     * palette or the slider the sheet is not draggable and the parents do not intercept; the handle still drags.
-     * The end of the touch is a release: the chosen value goes out as the final one.
-     */
-    @SuppressLint("ClickableViewAccessibility")
-    private fun keepTouches(target: View) {
-        target.setOnTouchListener { v, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    v.parent?.requestDisallowInterceptTouchEvent(true)
-                    behavior()?.isDraggable = false
-                }
-                MotionEvent.ACTION_UP -> {
-                    behavior()?.isDraggable = true
-                    // after the view took the event, so its last position is the chosen colour
-                    // the slider releases from its own touch listener
-                    if (v !is Slider) v.post { controller?.release() }
-                }
-                MotionEvent.ACTION_CANCEL -> behavior()?.isDraggable = true
-            }
-            false
-        }
-    }
-
     private fun startLight(root: View, command: (DevicesInfo) -> Unit) {
         val device = device() ?: return
         controller?.startLight()
@@ -313,15 +264,9 @@ class ColorLightSheet : BottomSheetDialogFragment() {
         command(device)
     }
 
-    /** The always visible current colour: the dot and its name (a kelvin value shows the colour of its track). */
-    private fun showHeader(root: View, value: ColorValue?) {
-        val dot = ColorChipRow.dot(root, value?.let { ColorChipRow.swatchColor(it) })
-        root.findViewById<ImageView>(R.id.color_swatch).setImageDrawable(dot)
-        val name = if (value == null) getString(R.string.color_unknown) else getString(ColorNames.of(value))
-        val text = getString(R.string.color_current, name)
-        root.findViewById<TextView>(R.id.color_current).text = text
-        root.findViewById<ImageView>(R.id.color_swatch).contentDescription = text
-    }
+    /** The always visible current colour. */
+    private fun showHeader(root: View, value: ColorValue?) =
+        showColorHeader(root, value) { getString(R.string.color_current, it) }
 
     private fun behavior() = (dialog as? BottomSheetDialog)?.behavior
 

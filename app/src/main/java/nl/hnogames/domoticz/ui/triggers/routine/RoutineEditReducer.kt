@@ -28,6 +28,9 @@ sealed class RoutineEdit {
     data class SetCommand(val key: Int, val command: RoutineCommand) : RoutineEdit()
     data class SetValue(val key: Int, val value: Double?) : RoutineEdit()
     data class SetSelectorLevel(val key: Int, val level: Int, val name: String) : RoutineEdit()
+
+    /** [color] as [nl.hnogames.domoticz.triggers.routine.RoutineColor] stores it; command and colour change together. */
+    data class SetColor(val key: Int, val color: String, val brightness: Int) : RoutineEdit()
     data class RemoveAction(val key: Int) : RoutineEdit()
 
     /** [by] places later in the list, earlier when negative; it stops at the ends. */
@@ -77,7 +80,7 @@ object RoutineEditReducer {
             else RoutineAction(edit.idx, edit.name, edit.isSceneOrGroup, edit.command, extra = it.extra)
         }
         is RoutineEdit.SetCommand -> action(d, edit.key) {
-            // follow-trigger and colour are kept when stored, never newly chosen
+            // follow-trigger is kept when stored, never newly chosen; colour comes with its value (SetColor)
             if (edit.command == it.command || edit.command == RoutineCommand.FOLLOW_TRIGGER ||
                 edit.command == RoutineCommand.COLOR
             ) it
@@ -90,6 +93,9 @@ object RoutineEditReducer {
         is RoutineEdit.SetSelectorLevel -> action(d, edit.key) {
             if (it.command != RoutineCommand.SELECTOR_LEVEL) it
             else it.copy(value = edit.level.toDouble(), levelName = edit.name)
+        }
+        is RoutineEdit.SetColor -> action(d, edit.key) {
+            it.copy(command = RoutineCommand.COLOR, color = edit.color, value = edit.brightness.toDouble(), levelName = null)
         }
         is RoutineEdit.RemoveAction -> d.actions.indexOfFirst { it.key == edit.key }.let { at ->
             if (at < 0) d else d.copy(actions = d.actions - d.actions[at], removed = RemovedRow.Action(at, d.actions[at]))

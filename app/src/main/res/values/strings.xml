@@ -1611,6 +1611,7 @@
     <string name="routine_window">%1$s-%2$s</string>
     <string name="routine_window_next_day">%1$s, next day</string>
     <string name="routine_value_line">%1$s: %2$s</string>
+    <string name="routine_value_color">%1$s, %2$s</string>
     <string name="routine_value_percent">%1$s%%</string>
     <string name="routine_value_degrees">%1$s°</string>
     <string name="routine_command_on">On</string>
@@ -1646,7 +1647,7 @@
     <string name="routine_issue_level">Choose a level from 0 to 100.</string>
     <string name="routine_issue_setpoint">Choose a temperature the device accepts.</string>
     <string name="routine_issue_selector">Choose a level.</string>
-    <string name="routine_issue_read_only">This command cannot be changed here.</string>
+    <string name="routine_issue_color">Choose a colour this light can show.</string>
     <string name="routine_claim_title">Save routine?</string>
     <string name="routine_claim_stops">These triggers stop doing their own action: %1$s</string>
     <string name="routine_claim_returns">These triggers do their own action again: %1$s</string>
