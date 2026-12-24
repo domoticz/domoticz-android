@@ -19,7 +19,7 @@ sealed class RoutineEntry {
     /** The sources this entry names, as far as they can be read. */
     abstract val sources: List<RoutineSource>
 
-    /** False when the entry may name sources that are not in [sources]; no claim is released while one is stored. */
+    /** False when the entry may name sources that are not in [sources]. */
     abstract val sourcesComplete: Boolean
 
     data class Ready(val routine: Routine) : RoutineEntry() {

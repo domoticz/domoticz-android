@@ -183,7 +183,7 @@ internal object RoutineMigration {
     fun migrate(input: MigrationInput): MigrationResult {
         if (input.lists.isEmpty() && input.claims == null) return MigrationResult.Wait(MigrationWait.NOTHING_TO_MIGRATE)
         val stored = RoutineJson.read(input.routines)
-        // a claim-free store never writes the claims: nothing is unknown when the routines name all their sources
+        // the store never writes claims: nothing is unknown when the routines name all their sources
         val claims = if (input.claims == null && namesAll(stored)) StoredClaims.Ok(emptyMap(), JsonObject())
         else RoutineClaims.read(input.claims)
         if (stored is RoutineList.Unreadable) {

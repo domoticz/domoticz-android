@@ -93,7 +93,7 @@ fun <T> queueThen(log: RoutineRunLog, routineId: String, queued: QueuedRun, enqu
     }
 }
 
-/** [enqueue]s every routine; one that fails is reported to [failed], as the claimed action of its source does not run. */
+/** [enqueue]s every routine; one that fails is reported to [failed], as nothing else runs in its place. */
 fun <T> queueAll(routineIds: List<String>, enqueue: (String) -> T, failed: (String, Exception) -> Unit): List<T> =
     routineIds.mapNotNull { id ->
         try {

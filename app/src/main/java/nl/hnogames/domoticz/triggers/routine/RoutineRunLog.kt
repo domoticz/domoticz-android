@@ -155,7 +155,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
     fun unqueue(routineId: String): Boolean = write(QUEUED + routineId) { "" }
 
     /**
-     * [tell]s the user that the claims cannot be told, unless that was done a short while ago. Only remembered when [tell]
+     * [tell]s the user that it cannot be told what an event starts, unless that was done a short while ago. Only remembered when [tell]
      * says it could be shown.
      */
     fun takeUnknownNotice(now: Long, tell: () -> Boolean): Boolean {

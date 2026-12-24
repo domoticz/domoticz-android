@@ -114,6 +114,6 @@ object RoutineTexts {
         return c.getString(R.string.trigger_last_run, text, age)
     }
 
-    /** The kind of a claim as its name; [kind] is a [TriggerKind] name. */
+    /** A starter as "kind: name"; [kind] is a [TriggerKind]. */
     fun claim(c: Context, kind: TriggerKind, name: String): String = c.getString(R.string.routine_claim_line, TriggerTexts.kindName(c, kind), name)
 }
