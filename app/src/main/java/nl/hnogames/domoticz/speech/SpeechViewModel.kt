@@ -15,7 +15,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
+import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.permissions.Feature
@@ -43,6 +45,7 @@ import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.triggers.RoutineTexts
+import nl.hnogames.domoticz.ui.triggers.TriggerRepository
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetDeadline
@@ -125,6 +128,40 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         gen++
         pendingWait?.cancel()
         pendingWait = null
+    }
+
+    /** The dialog for the phrase is shown: the offer is kept, should the process die meanwhile. */
+    fun saving(): VoiceSaveOffer? {
+        val offer = (current as? SpeechUiState.Sent)?.save ?: return null
+        handle[SAVE_KEY] = VoiceSaveAs.encode(offer)
+        return offer
+    }
+
+    /** The phrase the user confirmed in the dialog. Stores a voice trigger as the add flow does; sends nothing. */
+    fun saveAs(raw: String) {
+        val offer = VoiceSaveAs.decode(handle.remove<String>(SAVE_KEY)) ?: return
+        val ctx = localized()
+        val repo = TriggerRepository.create(app)
+        val claimed = runCatching { RoutineStore.of(app).usedSources(TriggerKind.SPEECH) }.getOrNull() ?: return
+        when (val result = saveAsRules(ctx).check(raw, offer, repo.rows(TriggerKind.SPEECH), claimed)) {
+            is VoiceSaveCheck.Ok -> {
+                repo.add(TriggerKind.SPEECH, result.entry)
+                val note = ctx.getString(R.string.speech_save_as_done, result.entry.id, offer.word)
+                post(SpeechEvent.Saved(offer, note, saved = true))
+            }
+            is VoiceSaveCheck.Exists ->
+                post(SpeechEvent.Saved(offer, ctx.getString(R.string.speech_save_as_exists, result.phrase), saved = false))
+            is VoiceSaveCheck.Unusable ->
+                post(SpeechEvent.Saved(offer, ctx.getString(R.string.speech_save_as_unusable, result.phrase), saved = false))
+        }
+    }
+
+    private fun saveAsRules(ctx: Context): VoiceSaveAs {
+        val locale = UsefulBits.getDisplayLocale(app)
+        return VoiceSaveAs(
+            ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), grammar(ctx, locale), locale,
+            SpeechMatcher("", "", locale)::normalize,
+        )
     }
 
     /** The context of the display locale, for texts the sheet shows that the model also puts in a state. */
@@ -271,7 +308,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             return
         }
         post(SpeechEvent.Run(choice.name, if (action == VoiceAction.Off) SpeechAction.OFF else SpeechAction.ON, value?.display()))
-        sendTemplate(VoiceStep(choice.key, choice.name, action), asking.serverId, asking.serverName)
+        sendTemplate(VoiceStep(choice.key, choice.name, action), asking.serverId, asking.serverName, asking.heard)
     }
 
     private fun chooseAnswer(which: SpeechUiState.Which, index: Int) {
@@ -543,7 +580,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     }
 
     /** A command made from a template: the device is fetched, checked against what was heard, and only then sent. */
-    private fun sendTemplate(step: VoiceStep, serverId: String?, serverName: String?) {
+    private fun sendTemplate(step: VoiceStep, serverId: String?, serverName: String?, heard: String) {
         val ctx = localized()
         val texts = VoiceSendTexts(
             ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.speech_refused_protected),
@@ -573,6 +610,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 VoiceWork.main.postDelayed(expireUndo, window)
                 post(SpeechEvent.SendOkUndo(SystemClock.elapsedRealtime() + window))
             } else post(event)
+            // the hub's premium gate
+            if (event == SpeechEvent.SendOk && !cleared && (!BuildConfig.NEW_VERSION || EntitlementRepository.isPremium())) {
+                saveAsRules(ctx).offer(heard, step, serverId, serverName)?.let { post(SpeechEvent.SaveOffer(it)) }
+            }
             if (decision === VoiceSendDecision.Changed) VoiceCatalogLoader.invalidate()
             if (event == SpeechEvent.SendOk) _sent.value = true
         }
@@ -638,10 +679,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     private fun invalidText(ctx: Context, invalid: VoiceSendDecision.Invalid): String =
         SpeechValueTexts.of(ctx, invalid.problem, invalid.spec)
 
-    /** What was heard matched no saved phrase: the built-in commands read it against the catalog of the server. */
-    private fun interpret(matches: List<String>?, match: SpeechMatch.NotFound, ctx: Context, locale: Locale) {
-        val g = gen
-        val grammar = VoiceTemplates.grammar(
+    private fun grammar(ctx: Context, locale: Locale): VoiceGrammar = VoiceTemplates.grammar(
             ctx.getString(R.string.speech_tpl_on), ctx.getString(R.string.speech_tpl_off),
             ctx.getString(R.string.speech_tpl_level), ctx.getString(R.string.speech_tpl_set), ctx.getString(R.string.speech_tpl_fillers),
             ctx.getString(R.string.button_state_on), ctx.getString(R.string.button_state_off), locale,
@@ -653,6 +691,11 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             VoiceTemplates.units(ctx.getString(R.string.speech_tpl_unit_percent), ctx.getString(R.string.speech_tpl_unit_degrees)),
             ctx.getString(R.string.speech_tpl_room_lights), ctx.getString(R.string.speech_tpl_room_all),
         )
+
+    /** What was heard matched no saved phrase: the built-in commands read it against the catalog of the server. */
+    private fun interpret(matches: List<String>?, match: SpeechMatch.NotFound, ctx: Context, locale: Locale) {
+        val g = gen
+        val grammar = grammar(ctx, locale)
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared) return@get
             if (catalog == null) {
@@ -678,7 +721,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                     }
                     (current as? SpeechUiState.Sending)?.let {
                         val step = (plan as? VoicePlan.Run)?.steps?.firstOrNull() ?: return@post
-                        sendTemplate(step, catalog.serverId, catalog.serverName)
+                        sendTemplate(step, catalog.serverId, catalog.serverName, match.heard)
                     }
                 }
             }
@@ -794,5 +837,9 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         override fun onError(error: Int) {
             if (live()) this@SpeechViewModel.onError(error)
         }
+    }
+
+    private companion object {
+        const val SAVE_KEY = "speech_save"
     }
 }

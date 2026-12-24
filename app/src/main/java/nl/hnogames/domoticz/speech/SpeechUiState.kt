@@ -14,7 +14,13 @@ sealed interface SpeechUiState {
     data class Sending(val name: String, val action: SpeechAction, val value: String? = null) : SpeechUiState
 
     /** [undoUntil] is the end of the time an undo is offered, on the elapsed-realtime clock; null when there is no undo (or it ran out). */
-    data class Sent(val name: String, val action: SpeechAction, val value: String? = null, val undoUntil: Long? = null) : SpeechUiState
+    data class Sent(
+        val name: String, val action: SpeechAction, val value: String? = null, val undoUntil: Long? = null,
+        /** The command can be kept as a phrase. */
+        val save: VoiceSaveOffer? = null,
+        /** What became of saving it. */
+        val note: String? = null,
+    ) : SpeechUiState
 
     /** The command is being taken back. */
     data class UndoSending(val name: String, val value: String? = null) : SpeechUiState
@@ -118,6 +124,12 @@ sealed interface SpeechEvent {
     data class Routine(val message: String, val tone: RoutineTone) : SpeechEvent
     data class Heard(val match: SpeechMatch) : SpeechEvent
 
+    /** The command that was just sent can be saved as a phrase. */
+    data class SaveOffer(val offer: VoiceSaveOffer) : SpeechEvent
+
+    /** Saving was tried: [note] says what became of it; [offer] is kept when nothing was saved. */
+    data class Saved(val offer: VoiceSaveOffer, val note: String, val saved: Boolean) : SpeechEvent
+
     /** The next state of a question: only a question state is taken. */
     data class Question(val next: SpeechUiState) : SpeechEvent
     data class RecognizerError(val kind: SpeechErrorKind) : SpeechEvent
@@ -191,6 +203,16 @@ object SpeechReducer {
             }
             SpeechEvent.RoomChecking ->
                 if (state is SpeechUiState.Asking) state.copy(checking = true, changed = false) else state
+            is SpeechEvent.SaveOffer -> if (state is SpeechUiState.Sent) state.copy(save = event.offer) else state
+            is SpeechEvent.Saved -> {
+                val keep = event.offer.takeUnless { event.saved }
+                when (state) {
+                    is SpeechUiState.Sent -> state.copy(save = keep, note = event.note)
+                    // the process died while the dialog was open
+                    SpeechUiState.Idle -> SpeechUiState.Sent(event.offer.name, SpeechAction.TOGGLE, save = keep, note = event.note)
+                    else -> state
+                }
+            }
             is SpeechEvent.Question ->
                 if ((state.recognizing() || state.question) && event.next.question) event.next else state
             SpeechEvent.NoRecognizer -> SpeechUiState.Unavailable

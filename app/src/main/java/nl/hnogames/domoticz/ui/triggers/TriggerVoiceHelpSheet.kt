@@ -94,6 +94,7 @@ class TriggerVoiceHelpSheet : BottomSheetDialogFragment() {
                 is VoiceHelpLine.Grammar -> tv.text = getString(R.string.trigger_voice_help_grammar, line.on, line.off)
                 is VoiceHelpLine.Builtin -> tv.text = getString(R.string.trigger_voice_help_builtin, line.on, line.off)
                 is VoiceHelpLine.BuiltinValue -> tv.text = getString(R.string.trigger_voice_help_builtin_value, line.example)
+                is VoiceHelpLine.SaveAs -> tv.text = getString(R.string.trigger_voice_help_save_as, line.on)
                 is VoiceHelpLine.Rooms -> {} // added once the rooms are known
                 is VoiceHelpLine.Questions -> {} // added once the devices are known
                 VoiceHelpLine.Safety -> {

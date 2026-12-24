@@ -1550,6 +1550,12 @@
     <string name="speech_value_set_description">%1$s set to %2$s</string>
     <string name="speech_result_error_description">Error</string>
     <string name="speech_undo">Undo</string>
+    <string name="speech_save_as">Save as phrase</string>
+    <string name="speech_save_as_hint">Phrase</string>
+    <string name="speech_save_as_explain">Saves a voice command for %1$s. Say your phrase followed by “%2$s” to do this again. The phrase alone toggles it.</string>
+    <string name="speech_save_as_done">Saved. Say “%1$s %2$s”.</string>
+    <string name="speech_save_as_exists">“%1$s” is already a voice command. Nothing was saved.</string>
+    <string name="speech_save_as_unusable">Nothing was saved. “%1$s” cannot be used: choose other words, without on or off.</string>
     <string name="speech_undone">Undone</string>
     <string name="speech_undo_failed">Could not undo</string>
     <string name="speech_undo_changed">The device changed since; nothing was undone</string>
@@ -1573,6 +1579,7 @@
     <string name="speech_routine_unknown">Could not check whether a routine uses this phrase; nothing was run</string>
     <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->
     <string name="trigger_voice_help_builtin_value">Set a dimmer or thermostat, for example “%1$s”.</string>
+    <string name="trigger_voice_help_save_as">After such a command, tap Save as phrase to use your own words. Save “movie light” for a lamp you switched on, then say “movie light %1$s”.</string>
     <string name="routine_section">Routines</string>
     <string name="routine_none">No routines yet. Create one, or open the menu of a trigger and choose “Make this a routine”.</string>
     <string name="routine_make">Make this a routine</string>

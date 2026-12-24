@@ -30,6 +30,7 @@ import com.google.android.material.progressindicator.CircularProgressIndicator
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.permissions.PermissionManager
+import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.TalkBackUtil
 import java.util.Locale
@@ -50,7 +51,13 @@ class SpeechSheet : BottomSheetDialogFragment() {
     /** The state before the one shown had an undo on offer (it ran out, or was taken). */
     private var undoWasOffered = false
     private val startPulse = Runnable { pulseOn() }
-    private val closeAfterSent = Runnable { dismissAllowingStateLoss() }
+    private val closeAfterSent = object : Runnable {
+        override fun run() {
+            // the dialog for a phrase is a child of this sheet: wait for it
+            if (isAdded && childFragmentManager.findFragmentByTag(TAG_SAVE) != null) handler.postDelayed(this, VoiceUndoPlan.WINDOW_MS)
+            else dismissAllowingStateLoss()
+        }
+    }
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
@@ -74,6 +81,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
         model = ViewModelProvider(this)[SpeechViewModel::class.java]
         val capture = arguments?.getBoolean(ARG_CAPTURE) == true
         model.captureMode = capture
+        val saveButton = view.findViewById<MaterialButton>(R.id.speech_save_as)
+        saveButton.setOnClickListener { showSaveAs() }
+        TextInputDialogFragment.listen(childFragmentManager, viewLifecycleOwner, KEY_SAVE) { model.saveAs(it) }
         // delivered through the view's lifecycle, so the model never holds an activity; a send that ends while
         // there is no view (rotation) is delivered by the next view
         model.sent.observe(viewLifecycleOwner) { pending ->
@@ -245,6 +255,7 @@ class SpeechSheet : BottomSheetDialogFragment() {
                 is SpeechUiState.Reading -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Which -> getString(R.string.speech_heard, state.heard)
                 is SpeechUiState.Answer -> listOfNotNull(state.age, getString(R.string.speech_heard, state.heard)).joinToString("\n")
+                is SpeechUiState.Sent -> state.note.orEmpty()
                 else -> if (listening) model.partial.value.orEmpty() else ""
             }
             if (partial.text.toString() != partialText) partial.text = partialText
@@ -285,9 +296,12 @@ class SpeechSheet : BottomSheetDialogFragment() {
                     icon.setColorFilter(MaterialColors.getColor(icon, androidx.appcompat.R.attr.colorPrimary))
                     icon.visibility = View.VISIBLE
                     // an offered undo keeps the sheet open until it runs out; the sheet closes as soon as it does
+                    val sent = state as? SpeechUiState.Sent
                     val closeIn = when {
                         state is SpeechUiState.Sent && state.undoUntil != null -> state.undoUntil - SystemClock.elapsedRealtime()
                         undoWasOffered -> 0L
+                        // time to take up the offer, or to read what became of it
+                        sent?.save != null || sent?.note != null -> VoiceUndoPlan.WINDOW_MS
                         else -> CLOSE_AFTER_SENT_MS
                     }
                     handler.postDelayed(closeAfterSent, closeIn.coerceAtLeast(0L))
@@ -329,6 +343,9 @@ class SpeechSheet : BottomSheetDialogFragment() {
             if (routine != null) speak(routine.message)
             if (done != null) speak("$statusText. $partialText")
             if (issue != null) speak(statusText.toString())
+            (state as? SpeechUiState.Sent)?.note?.let { if (partial.tag != it) speak(it) }
+            partial.tag = (state as? SpeechUiState.Sent)?.note
+            saveButton.visibility = if ((state as? SpeechUiState.Sent)?.save != null) View.VISIBLE else View.GONE
             roomProgress.text = many?.let { getString(R.string.speech_room_progress, it.done, it.total) }.orEmpty()
             roomProgress.visibility = if (many != null) View.VISIBLE else View.GONE
             stopRoom.visibility = if (many != null) View.VISIBLE else View.GONE
@@ -415,6 +432,15 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
         // a rotation keeps the recognizer that runs; a sheet that is restored without it starts idle
         if (savedInstanceState == null) model.start()
+    }
+
+    private fun showSaveAs() {
+        val offer = model.saving() ?: return
+        TextInputDialogFragment.show(
+            childFragmentManager, TAG_SAVE, KEY_SAVE, getString(R.string.speech_save_as),
+            getString(R.string.speech_save_as_explain, offer.name, offer.word), getString(R.string.speech_save_as_hint),
+            offer.phrase, requireNonBlank = true, phraseRule = true,
+        )
     }
 
     private fun roomChipText(label: String, scope: VoiceRoomScope, choice: VoiceChoice): String {
@@ -529,6 +555,8 @@ class SpeechSheet : BottomSheetDialogFragment() {
         const val CAPTURE_KEY = "speech_captured"
         const val EXTRA_TEXT = "text"
         private const val ARG_CAPTURE = "capture"
+        private const val TAG_SAVE = "speech_save_dialog"
+        private const val KEY_SAVE = "speech:saveas"
         private const val MAX_COMMANDS = 8
         private const val NO_LEVEL_MS = 600L
         private const val CLOSE_AFTER_SENT_MS = 1500L
