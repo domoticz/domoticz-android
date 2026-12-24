@@ -81,10 +81,13 @@ class RoutineRemoved internal constructor(
     internal val claimsBefore: String?,
     internal val routinesAfter: String?,
     internal val claimsAfter: String?,
+    /** The passcodes of the deleted routine. */
+    internal val codes: Map<String, RoutineCode>,
 )
 
 /**
- * The routines and their claims under their two keys. A change to the routines writes both in one commit;
+ * The routines and their claims under their two keys, and the passcodes of actions under a third ([RoutineCodes]). A
+ * change to the routines writes them in one commit;
  * [resolveUnknown] and [release] write only the claims. Reads never write. A value that cannot
  * be read is copied to "<key>_unparsed_backup" before it is overwritten; TriggerStore.isBackupKey keeps those out of
  * the settings export and import.
@@ -105,6 +108,32 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
     /** See [RoutineSnapshot.isNewer]. */
     fun isNewer(): Boolean = snapshot().isNewer()
+
+    /** The passcode to send with [action] of [routine]; null when none is stored for this very device and server. */
+    fun code(routine: Routine, action: RoutineAction): String? {
+        val id = action.id ?: return null
+        val stored = RoutineCodes.read(prefs.getString(CODES_KEY))?.get(routine.id)?.get(id) ?: return null
+        return stored.code.takeIf { stored.fits(routine, action) }
+    }
+
+    /** Stores the passcode of [action], or removes it when [code] is null or empty. An action needs an id to have one. */
+    fun setCode(routine: Routine, action: RoutineAction, code: String?): RoutineWrite = synchronized(lock) {
+        val id = action.id ?: return@synchronized RoutineWrite.INVALID
+        val raw = prefs.getString(CODES_KEY)
+        if (RoutineCodes.isNewer(raw)) return@synchronized RoutineWrite.NEWER_VERSION
+        val stored = RoutineCodes.read(raw)
+        // removing one code is no reason to replace codes that cannot be read
+        if (stored == null && code.isNullOrEmpty()) return@synchronized RoutineWrite.BLOCKED
+        val next = stored.orEmpty().toMutableMap()
+        val actions = next[routine.id].orEmpty().toMutableMap()
+        if (code.isNullOrEmpty()) actions.remove(id)
+        else actions[id] = RoutineCode(action.idx, action.isSceneOrGroup, routine.serverId, routine.serverName, code)
+        next[routine.id] = actions
+        val values = LinkedHashMap<String, String>()
+        if (stored == null) backUp(values, CODES_KEY, raw, prefs.getString(backupKey(CODES_KEY)))
+        values[CODES_KEY] = RoutineCodes.write(next)
+        commit(values)
+    }
 
     /** The source ids of [kind] that a stored routine names or a claim holds. */
     fun usedSources(kind: TriggerKind): Set<String> {
@@ -260,9 +289,10 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         val claimsBefore = prefs.getString(CLAIMS_KEY)
         val index = (RoutineJson.read(before) as? RoutineList.Ok)?.entries.orEmpty().indexOfFirst { same(it, entry) }
         if (before == null || index < 0) return@synchronized RoutineWrite.INVALID to null
+        val codes = idOf(entry)?.let { RoutineCodes.read(prefs.getString(CODES_KEY))?.get(it) }.orEmpty()
         val result = delete(entry)
         if (result != RoutineWrite.OK) return@synchronized result to null
-        result to RoutineRemoved(entry, index, before, claimsBefore, prefs.getString(KEY), prefs.getString(CLAIMS_KEY))
+        result to RoutineRemoved(entry, index, before, claimsBefore, prefs.getString(KEY), prefs.getString(CLAIMS_KEY), codes)
     }
 
     /**
@@ -272,10 +302,14 @@ class RoutineStore(private val prefs: RoutinePrefs) {
      */
     fun restore(removed: RoutineRemoved): RoutineWrite = synchronized(lock) {
         val claims = removed.claimsBefore
+        val codes = idOf(removed.entry)?.takeIf { removed.codes.isNotEmpty() }?.let { mapOf(it to removed.codes) }.orEmpty()
         if (claims != null && prefs.getString(KEY) == removed.routinesAfter && prefs.getString(CLAIMS_KEY) == removed.claimsAfter) {
-            return@synchronized commit(mapOf(KEY to removed.routinesBefore, CLAIMS_KEY to claims))
+            val values = mutableMapOf(KEY to removed.routinesBefore, CLAIMS_KEY to claims)
+            val stored = RoutineCodes.read(prefs.getString(CODES_KEY))
+            if (stored != null && codes.isNotEmpty()) values[CODES_KEY] = RoutineCodes.write(codes + stored)
+            return@synchronized commit(values)
         }
-        change { entries ->
+        change(restored = codes) { entries ->
             if (removed.entry in entries) return@change RoutineWrite.OK
             val id = idOf(removed.entry)
             if (id != null && entries.any { idOf(it) == id }) return@change RoutineWrite.BLOCKED
@@ -303,7 +337,10 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         is RoutineEntry.Blocked -> entry.id
     }
 
-    private fun change(discarding: Boolean = false, edit: (MutableList<RoutineEntry>) -> RoutineWrite): RoutineWrite = synchronized(lock) {
+    /** [restored] are the codes of a routine that [edit] brings back. */
+    private fun change(
+        discarding: Boolean = false, restored: RoutineCodeMap = emptyMap(), edit: (MutableList<RoutineEntry>) -> RoutineWrite,
+    ): RoutineWrite = synchronized(lock) {
         val raw = prefs.getString(KEY)
         val list = RoutineJson.read(raw)
         val rawClaims = prefs.getString(CLAIMS_KEY)
@@ -322,6 +359,13 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         values[KEY] = RoutineJson.write(entries, ok?.extra ?: JsonObject())
         // judged on what was stored: rewriting must not turn "cannot tell" into "free"
         values[CLAIMS_KEY] = RoutineClaims.next(claims, entries, ok != null, RoutineClaims.cannotTell(list, claims))
+        // codes that cannot be read stay as they are
+        RoutineCodes.read(prefs.getString(CODES_KEY))?.let { stored ->
+            val left = entries.mapNotNull { idOf(it) }.toSet()
+            val deleted = ok?.entries.orEmpty().mapNotNull { idOf(it) }.toSet() - left
+            val codes = RoutineCodes.prune((restored.filterKeys { it in left } + stored) - deleted, entries)
+            if (codes != stored) values[CODES_KEY] = RoutineCodes.write(codes)
+        }
         commit(values)
     }
 
@@ -337,11 +381,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
         const val KEY = "routines"
         const val CLAIMS_KEY = "routine_claims"
+        const val CODES_KEY = "routine_codes"
 
         fun backupKey(key: String) = key + "_unparsed_backup"
 
         @JvmStatic
-        fun isRoutineKey(key: String?): Boolean = key == KEY || key == CLAIMS_KEY
+        fun isRoutineKey(key: String?): Boolean = key == KEY || key == CLAIMS_KEY || key == CODES_KEY
 
         private fun backUp(values: MutableMap<String, String>, key: String, old: String?, backup: String?) {
             if (old != null && old != "null" && old.isNotBlank() && old != backup) values[backupKey(key)] = old
@@ -358,14 +403,18 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             value !is String && TriggerKind.values().any { it.prefKey == key }
 
         /**
-         * What a settings import writes for the two routine keys. An export without routines leaves the current ones
+         * What a settings import writes for the routine keys. Codes only come in with the routines of the same file,
+         * see [importCodes]. An export without routines leaves the current ones
          * and their claims in place; claims or the incomplete marker in it are still added. The current routines are also kept when the imported ones cannot be read or either
          * side is of a newer version; the claims are then only added to. Claims of a kind whose trigger list is not
          * imported are never dropped. Current claims of a newer version are not touched, nor are the routines then.
          * Unreadable current values are backed up before they are replaced.
          */
         @JvmStatic
-        fun importValues(imported: Map<String, *>, current: String?, currentClaims: String?): Map<String, String> {
+        @JvmOverloads
+        fun importValues(
+            imported: Map<String, *>, current: String?, currentClaims: String?, currentCodes: String? = null,
+        ): Map<String, String> {
             val routines = imported[KEY] as? String
             val theirs = RoutineClaims.read(imported[CLAIMS_KEY] as? String)
             val saysNothing = theirs == StoredClaims.Missing ||
@@ -385,9 +434,33 @@ class RoutineStore(private val prefs: RoutinePrefs) {
             if (replaces && routines != null) {
                 if (now is RoutineList.Unreadable) backUp(values, KEY, current, null)
                 values[KEY] = routines
+                importCodes(values, incoming as RoutineList.Ok, imported[CODES_KEY] as? String, currentCodes)
             }
             values[CLAIMS_KEY] = RoutineClaims.merge(now, stored, incoming, theirs, replaces, replacedKinds)
             return values
+        }
+
+        /**
+         * The codes that go with the imported routines: the file's own, else the current one of the same routine and
+         * action while that is still for the same device and server.
+         */
+        private fun importCodes(
+            values: MutableMap<String, String>, incoming: RoutineList.Ok, imported: String?, current: String?,
+        ) {
+            if (RoutineCodes.isNewer(current)) return
+            val theirs = RoutineCodes.read(imported).orEmpty()
+            val mine = RoutineCodes.read(current)
+            if (mine == null && theirs.isEmpty()) return
+            val ids = incoming.entries.mapNotNull {
+                when (it) {
+                    is RoutineEntry.Ready -> it.routine.id
+                    is RoutineEntry.Blocked -> it.id
+                }
+            }.toSet()
+            val merged = ids.associateWith { mine?.get(it).orEmpty() + theirs[it].orEmpty() }.filterValues { it.isNotEmpty() }
+            val next = RoutineCodes.prune(merged, incoming.entries)
+            if (mine == null) backUp(values, CODES_KEY, current, null)
+            if (current != null || next.isNotEmpty()) values[CODES_KEY] = RoutineCodes.write(next)
         }
 
         /** Whether a stored routine holds a source, read at each call. */

@@ -427,4 +427,31 @@ class RoutineExecutionTest {
         say(SpeechAction.OFF)
         assertEquals(2, sent.size)
     }
+
+    private val exactLock = RoutineAction(5, "Door", false, RoutineCommand.FOLLOW_TRIGGER, exact = true)
+
+    @Test
+    fun aCheckThatFailsOrCannotBeRead_blocksExactAndAllowedActions() {
+        val actions = arrayOf(exactLock, action(6).copy(allowGuarded = true))
+        val night = RoutineCheck.Night()
+        for (checks in listOf(listOf<RoutineCheck>(RoutineCheck.TimeWindow(100, 200)), listOf(night))) {
+            add(*actions) { it.copy(checks = checks) }
+            run(eventTime = time)
+            time += RoutineExecution.SCAN_DEBOUNCE_MS
+        }
+        // facts that never come
+        factsAnswer = {}
+        run()
+        timers.toList().forEach { it.second() }
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals(3, finished)
+    }
+
+    @Test
+    fun anUncheckedExactRun_readsNothingAndSendsOnce() {
+        add(exactLock)
+        run()
+        assertEquals(emptyList<Pair<String?, FactsNeeded>>(), reads)
+        assertEquals(listOf(5), sent)
+    }
 }

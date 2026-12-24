@@ -75,9 +75,10 @@ sealed class RoutinePlan {
 }
 
 /**
- * Pure decision of what one routine action sends, judged on the freshly fetched device. No passcode is ever used: locks,
- * security panels and protected devices, scenes and groups are always refused. The members of a scene or group are
- * checked before the send by [nl.hnogames.domoticz.triggers.SceneMemberGuard].
+ * Pure decision of what one routine action sends, judged on the freshly fetched device. Locks, security panels and
+ * protected devices, scenes and groups are refused unless the action is [RoutineAction.exact] or
+ * [RoutineAction.allowGuarded]; a voice phrase never operates a lock or security panel. The passcode is not part of the
+ * decision. See [checksMembers] for scenes and groups.
  */
 object RoutineActionPlanner {
     /**
@@ -105,8 +106,12 @@ object RoutineActionPlanner {
         val sceneOrGroup = type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP
         // a device and a scene number their idx apart
         if (sceneOrGroup != action.isSceneOrGroup) return refused(RoutineRefusal.CHANGED)
-        VoiceSendGuard.refusal(device)?.let { return refused(refusalOf(it)) }
-        if (!RoutineChecks.sameName(device.name, action.name, locale)) return refused(RoutineRefusal.CHANGED)
+        val exact = isExact(action)
+        val allowed = exact || action.allowGuarded
+        VoiceSendGuard.refusal(device)?.let {
+            if (!allowed || (it == VoiceRefusal.LOCK && kind == TriggerKind.SPEECH)) return refused(refusalOf(it))
+        }
+        if (!exact && !RoutineChecks.sameName(device.name, action.name, locale)) return refused(RoutineRefusal.CHANGED)
 
         val command = action.command
         if (command == RoutineCommand.COLOR) return colour(action, device, sceneOrGroup, mapper, serverId)
@@ -135,7 +140,8 @@ object RoutineActionPlanner {
         )
 
         fun voice(voiceAction: VoiceAction) =
-            of(VoiceSend.decide(device, key, action.name, voiceAction, facts, bounds, locale))
+            // the guard above has decided about a lock or protected device
+            of(VoiceSend.decide(device, key, action.name, voiceAction, facts, bounds, locale, guardAllowed = allowed))
 
         return when (command) {
             RoutineCommand.ON -> voice(VoiceAction.On)
@@ -151,6 +157,15 @@ object RoutineActionPlanner {
             RoutineCommand.COLOR, RoutineCommand.FOLLOW_TRIGGER -> refused(RoutineRefusal.UNSUPPORTED)
         }
     }
+
+    /** An old trigger's own action; a changed command is no longer what the trigger did. */
+    private fun isExact(action: RoutineAction) = action.exact && action.command == RoutineCommand.FOLLOW_TRIGGER
+
+    /**
+     * Whether the members of a scene or group are read and judged by [nl.hnogames.domoticz.triggers.SceneMemberGuard]
+     * before it is switched: always, except for an old trigger's own action that no voice phrase starts.
+     */
+    fun checksMembers(action: RoutineAction, kind: TriggerKind): Boolean = kind == TriggerKind.SPEECH || !isExact(action)
 
     /**
      * What the runner makes of the outcome of a planned send. [reason] is what the server said, if anything. A timeout or
@@ -247,10 +262,11 @@ object RoutineActionPlanner {
         if (action.value != null) return refused(RoutineRefusal.BAD_VALUE)
         val levelName = action.levelName
         // a scene or group has no levels
-        if (levelName != null && sceneOrGroup) return refused(RoutineRefusal.BAD_VALUE)
-        val levelNames = levelName?.let { labels.levelNames(device) }
-        // the trigger's own plan would send a level past the last one for a name that is gone
-        if (levelName != null && levelNames?.contains(levelName) != true) return refused(RoutineRefusal.NO_SUCH_LEVEL)
+        val exact = isExact(action)
+        if (!exact && levelName != null && sceneOrGroup) return refused(RoutineRefusal.BAD_VALUE)
+        val levelNames = if (exact || levelName != null) labels.levelNames(device) else null
+        // the trigger's own plan would send a level past the last one for a name that is gone; an exact action keeps that
+        if (!exact && levelName != null && levelNames?.contains(levelName) != true) return refused(RoutineRefusal.NO_SUCH_LEVEL)
         val sceneType = if (sceneOrGroup) device.type else null
         val command = if (kind == TriggerKind.SPEECH && event == TriggerEvent.FIRE) {
             SwitchCommandPlan.plan(

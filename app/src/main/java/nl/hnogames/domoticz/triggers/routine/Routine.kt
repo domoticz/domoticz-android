@@ -7,7 +7,7 @@ import java.util.UUID
 
 /*
  * A routine: WHEN any of its triggers, ONLY IF all of its checks pass, DO its actions in order.
- * No passcode is ever part of it. `extra` holds the stored fields this version does not know, so a save keeps them.
+ * No passcode is ever part of it (see [RoutineCodes]). `extra` holds the stored fields this version does not know, so a save keeps them.
  * The toString of each class leaves out ids, names and device data, so nothing is logged by accident.
  */
 data class Routine(
@@ -32,7 +32,8 @@ data class Routine(
      * schema 2 and read as needing a newer version, so it never runs.
      */
     val usesSchema2: Boolean
-        get() = note != null || activeServer || actions.isEmpty() || actions.any { it.exact } ||
+        get() = note != null || activeServer || actions.isEmpty() ||
+            actions.any { it.exact || it.allowGuarded || it.id != null } ||
             triggers.any { it.name != null || !it.enabled || it.data != null }
 
     override fun toString() =
@@ -126,6 +127,10 @@ data class RoutineAction(
     val extra: JsonObject = JsonObject(),
     /** Send exactly what the trigger this came from sent. */
     val exact: Boolean = false,
+    /** Names this action within its routine; a passcode is stored under it. */
+    val id: String? = null,
+    /** The user allowed this action on a lock, security panel or protected device. */
+    val allowGuarded: Boolean = false,
 ) {
     override fun toString() = "RoutineAction($command)"
 }

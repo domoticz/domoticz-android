@@ -32,6 +32,11 @@ object RoutineRuns {
         app: Context, thread: Handler, find: (String) -> Routine? = { stored(app, it) }, progress: (RunUpdate) -> Unit = {},
     ): RoutineExecution {
         val prefs = SharedPrefUtil(app)
+        // a routine of the active server keeps the one of its first request, for its checks and every action
+        var pinned: ServerInfo? = null
+        val serverOf = { routine: Routine ->
+            if (!routine.activeServer) server(app, routine) else pinned ?: server(app, routine).also { pinned = it }
+        }
         return RoutineExecution(
             log = RoutineRunLog.of(app),
             find = find,
@@ -46,10 +51,10 @@ object RoutineRuns {
                     TriggerKind.SPEECH -> prefs.isSpeechEnabled
                 }
             },
-            facts = { routine, needed, done -> readFacts(app, thread, routine, needed, done) },
+            facts = { routine, needed, done -> readFacts(app, thread, routine, needed, serverOf, done) },
             port = { routine, request, action, timeoutMs, done ->
                 // the answer comes on the main thread
-                send(app, routine, request, action, timeoutMs) { answer ->
+                send(app, routine, serverOf, request, action, timeoutMs) { answer ->
                     if (thread.looper == Looper.myLooper()) done(answer) else thread.post { done(answer) }
                 }
             },
@@ -72,12 +77,19 @@ object RoutineRuns {
      * Reads what the checks need from the routine's own server, through its pinned instance. Nothing is kept for another
      * run. [done] is called on [thread]; a caller sets its own time limit.
      */
-    fun readFacts(app: Context, thread: Handler, routine: Routine, needed: FactsNeeded, done: (CheckFacts) -> Unit) {
+    fun readFacts(
+        app: Context, thread: Handler, routine: Routine, needed: FactsNeeded, done: (CheckFacts) -> Unit,
+    ) = readFacts(app, thread, routine, needed, { server(app, it) }, done)
+
+    private fun readFacts(
+        app: Context, thread: Handler, routine: Routine, needed: FactsNeeded, serverOf: (Routine) -> ServerInfo?,
+        done: (CheckFacts) -> Unit,
+    ) {
         val answer: (CheckFacts) -> Unit = { facts -> thread.post { done(facts) } }
         // Domoticz instances are made on the main thread
         Handler(Looper.getMainLooper()).post {
             try {
-                val server = server(app, routine)
+                val server = serverOf(routine)
                 if (server == null) answer(CheckFacts())
                 else RoutineFactsRead.read(needed, DomoticzFactsSource(app, server), System::currentTimeMillis, answer)
             } catch (e: Exception) {
@@ -98,23 +110,27 @@ object RoutineRuns {
             .filterIsInstance<RoutineEntry.Ready>()
             .firstOrNull { it.routine.id == id }?.routine
 
-    /** On the routine's own server, through its pinned instance; no passcode, so protected devices stay refused. */
+    /** On the routine's own server, through its pinned instance, with the passcode stored for this action, if any. */
     private fun send(
-        app: Context, routine: Routine, request: RunRequest, action: RoutineAction, timeoutMs: Long,
-        done: (ActionAnswer) -> Unit,
+        app: Context, routine: Routine, serverOf: (Routine) -> ServerInfo?, request: RunRequest, action: RoutineAction,
+        timeoutMs: Long, done: (ActionAnswer) -> Unit,
     ) {
+        val pinned = if (routine.activeServer) serverOf(routine) else null
+        val serverId = if (routine.activeServer) pinned?.serverUniqueId else routine.serverId
+        val serverName = if (routine.activeServer) pinned?.serverName else routine.serverName
+        val code = runCatching { RoutineStore.of(app).code(routine, action) }.getOrNull()
         var refusal: RoutineRefusal? = null
         var missing = false
         var planned = false
         TriggerExecutor.runPlanned(
             app, request.kind, request.event,
-            TriggerTarget(action.idx, null, null, action.isSceneOrGroup, routine.serverId, routine.serverName),
+            TriggerTarget(action.idx, code, null, action.isSceneOrGroup, serverId, serverName),
             timeoutMs,
             planner = { device ->
                 planned = true
                 val plan = RoutineActionPlanner.plan(
                     action, request.kind, request.event, device, DeviceUiMapper(MapperConfig()),
-                    bounds(app, routine), Locale.getDefault(), serverId = routine.serverId.orEmpty(), spoken = request.spoken,
+                    bounds(app, serverOf(routine)), Locale.getDefault(), serverId = serverId.orEmpty(), spoken = request.spoken,
                 )
                 when (plan) {
                     is RoutinePlan.Step -> plan.step
@@ -125,7 +141,7 @@ object RoutineRuns {
                 }
             },
             onNoDevice = { missing = true },
-            onBlockedMember = { block ->
+            onBlockedMember = if (!RoutineActionPlanner.checksMembers(action, request.kind)) null else { block ->
                 refusal = when (block) {
                     SceneBlock.GUARDED -> RoutineRefusal.MEMBER_GUARDED
                     SceneBlock.UNREADABLE -> RoutineRefusal.MEMBERS_UNREADABLE
@@ -135,8 +151,8 @@ object RoutineRuns {
     }
 
     /** The temperature set preferences of the unit of the routine's server. */
-    private fun bounds(app: Context, routine: Routine): VoiceSetpointBounds {
-        val sign = runCatching { server(app, routine)?.getConfigInfo(app)?.tempSign }.getOrNull()
+    private fun bounds(app: Context, server: ServerInfo?): VoiceSetpointBounds {
+        val sign = runCatching { server?.getConfigInfo(app)?.tempSign }.getOrNull()
             .orEmpty().ifEmpty { "C" }
         val prefs = SharedPrefUtil(app)
         return VoiceSetpointBounds(prefs.getTemperatureSetMin(sign).toDouble(), prefs.getTemperatureSetMax(sign).toDouble())

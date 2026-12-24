@@ -343,4 +343,88 @@ class RoutineActionPlannerTest {
         assertEquals(send(sw, OFF), spoken(follow, device(status = "Off"), SpeechAction.OFF))
         for (word in SpeechAction.values()) assertEquals(send(sw, ON), spoken(action(RoutineCommand.ON), device(), word))
     }
+
+    private val lockType = DomoticzValues.Device.Type.Value.DOORLOCK
+
+    private fun lock(protected: Boolean = false) = DeviceFixtures.device(switchTypeVal = lockType, status = "Locked") {
+        put("Protected", protected)
+    }
+
+    private fun alarm() = DeviceFixtures.device(
+        subType = DomoticzValues.Device.SubType.Name.SECURITYPANEL,
+        switchType = DomoticzValues.Device.Type.Name.SECURITY, status = "Normal",
+    )
+
+    private fun protectedSwitch() = device { put("Protected", true) }
+
+    private val follow = action(RoutineCommand.FOLLOW_TRIGGER)
+    private val exact = follow.copy(exact = true)
+
+    /** What [nl.hnogames.domoticz.triggers.TriggerExecutor.run] sends for this device. */
+    private fun asTrigger(d: DevicesInfo, kind: TriggerKind, event: TriggerEvent, value: String? = null): RoutinePlan {
+        val facts = TriggerDevice(d.switchTypeVal, d.statusBoolean, d.status, d.levelNames, null)
+        val c = TriggerCommandPlan.plan(kind, event, facts, false, value) ?: return RoutinePlan.Step(PlannedStep.NoOp)
+        return send(c.jsonUrl, c.jsonAction, c.jsonValue)
+    }
+
+    @Test fun anActionNotMarked_stillRefusesLocksAlarmsAndProtectedDevices() {
+        for (kind in TriggerKind.values()) {
+            assertEquals(refused(RoutineRefusal.LOCK), plan(follow, lock(), kind))
+            assertEquals(refused(RoutineRefusal.LOCK), plan(action(RoutineCommand.ON), lock(), kind))
+            assertEquals(refused(RoutineRefusal.LOCK), plan(follow, alarm(), kind))
+            assertEquals(refused(RoutineRefusal.PROTECTED), plan(follow, protectedSwitch(), kind))
+        }
+    }
+
+    @Test fun exact_sendsWhatTheTriggerSent() {
+        val devices = listOf(lock(), lock(protected = true), alarm(), protectedSwitch(), device(), device(status = "On"))
+        for (d in devices) for (kind in TriggerKind.values().filter { it != TriggerKind.SPEECH }) for (event in TriggerEvent.values()) {
+            assertEquals(asTrigger(d, kind, event), plan(exact, d, kind, event))
+        }
+    }
+
+    @Test fun exact_skipsTheRenameAndMissingLevelRefusals() {
+        val renamed = exact.copy(name = "Old name")
+        assertEquals(asTrigger(device(), TriggerKind.NFC, TriggerEvent.FIRE), plan(renamed, device()))
+        assertEquals(refused(RoutineRefusal.CHANGED), plan(follow.copy(name = "Old name"), device()))
+        val selector = DeviceFixtures.device(switchTypeVal = DomoticzValues.Device.Type.Value.SELECTOR, status = "Off")
+        assertEquals(
+            asTrigger(selector, TriggerKind.NFC, TriggerEvent.FIRE, "Gone"),
+            plan(exact.copy(levelName = "Gone"), selector),
+        )
+        assertEquals(refused(RoutineRefusal.NO_SUCH_LEVEL), plan(follow.copy(levelName = "Gone"), selector))
+        // a changed command is no longer the trigger's own
+        assertEquals(refused(RoutineRefusal.LOCK), plan(action(RoutineCommand.ON).copy(exact = true), lock()))
+    }
+
+    @Test fun voiceNeverRunsALockOrAlarm_butMayRunAProtectedDevice() {
+        for (a in listOf(exact, follow.copy(allowGuarded = true), action(RoutineCommand.ON).copy(allowGuarded = true))) {
+            for (d in listOf(lock(), lock(protected = true), alarm())) {
+                assertEquals(refused(RoutineRefusal.LOCK), plan(a, d, TriggerKind.SPEECH))
+            }
+            val sent = plan(a, protectedSwitch(), TriggerKind.SPEECH) as RoutinePlan.Step
+            assertEquals(sw, (sent.step as PlannedStep.Send).jsonUrl)
+        }
+    }
+
+    @Test fun allowGuarded_runsALockOrProtectedDevice_withTheOtherRefusalsKept() {
+        val on = action(RoutineCommand.ON).copy(allowGuarded = true)
+        assertEquals(send(sw, ON), plan(on, lock()))
+        assertEquals(send(sw, ON), plan(on, protectedSwitch()))
+        assertEquals(refused(RoutineRefusal.CHANGED), plan(on.copy(name = "Old name"), lock()))
+        val dimmer = DeviceFixtures.device(switchTypeVal = DomoticzValues.Device.Type.Value.DIMMER) {
+            put("Protected", true)
+            put("MaxDimLevel", 100)
+        }
+        val level = action(RoutineCommand.LEVEL, 40.0)
+        assertEquals(send(sw, DIM, 40), plan(level.copy(allowGuarded = true), dimmer))
+        assertEquals(refused(RoutineRefusal.PROTECTED), plan(level, dimmer))
+    }
+
+    @Test fun membersAreReadForAllButAnExactActionNotStartedByVoice() {
+        for (kind in TriggerKind.values()) {
+            assertEquals(kind == TriggerKind.SPEECH, RoutineActionPlanner.checksMembers(exact, kind))
+            assertEquals(true, RoutineActionPlanner.checksMembers(follow.copy(allowGuarded = true), kind))
+        }
+    }
 }

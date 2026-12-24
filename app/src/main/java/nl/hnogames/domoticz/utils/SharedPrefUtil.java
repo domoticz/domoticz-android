@@ -1343,9 +1343,10 @@ public class SharedPrefUtil {
                     }
                 }
             }
-            // routines and their claims only go in together
+            // routines, their claims and their codes only go in together
             for (Map.Entry<String, String> entry : RoutineStore.importValues(entries,
-                    prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null)).entrySet())
+                    prefs.getString(RoutineStore.KEY, null), prefs.getString(RoutineStore.CLAIMS_KEY, null),
+                    prefs.getString(RoutineStore.CODES_KEY, null)).entrySet())
                 editor.putString(entry.getKey(), entry.getValue());
             res = editor.commit();
         } catch (FileNotFoundException e) {

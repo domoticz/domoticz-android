@@ -65,12 +65,14 @@ object VoiceSend {
     @JvmStatic
     fun decide(
         device: DevicesInfo, key: VoiceKey, name: String, action: VoiceAction, facts: VoiceDeviceFacts, bounds: VoiceSetpointBounds, locale: Locale,
+        /** True only for a routine action that may operate a lock or protected device; a command from a template never is. */
+        guardAllowed: Boolean = false,
     ): VoiceSendDecision {
         if (action !is VoiceAction.Value) {
             val intent = if (action == VoiceAction.On) VoiceIntent.ON else VoiceIntent.OFF
-            return withUndo(decide(device, key, name, intent, facts.family, locale), device, key, name, action, facts)
+            return withUndo(decide(device, key, name, intent, facts.family, locale, guardAllowed), device, key, name, action, facts)
         }
-        VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
+        if (!guardAllowed) VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
         if (VoiceText.fold(device.name, locale) != VoiceText.fold(name, locale)) return VoiceSendDecision.Changed
         if (!VoicePolicy.controllable(action.intent, facts.family)) return VoiceSendDecision.Changed
         val decision = when (VoicePolicy.valueIntent(action.intent, facts.family)) {
@@ -107,8 +109,12 @@ object VoiceSend {
 
     /** Refused first (lock, protected), then a changed name or family; only then the plan of the plain switch command. */
     @JvmStatic
-    fun decide(device: DevicesInfo, key: VoiceKey, name: String, intent: VoiceIntent, family: DeviceFamily, locale: Locale): VoiceSendDecision {
-        VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
+    @JvmOverloads
+    fun decide(
+        device: DevicesInfo, key: VoiceKey, name: String, intent: VoiceIntent, family: DeviceFamily, locale: Locale,
+        guardAllowed: Boolean = false,
+    ): VoiceSendDecision {
+        if (!guardAllowed) VoiceSendGuard.refusal(device)?.let { return VoiceSendDecision.Refused(it) }
         if (VoiceText.fold(device.name, locale) != VoiceText.fold(name, locale)) return VoiceSendDecision.Changed
         if (!VoicePolicy.controllable(intent, family)) return VoiceSendDecision.Changed
         // a value goes through the overload with a [VoiceAction]
