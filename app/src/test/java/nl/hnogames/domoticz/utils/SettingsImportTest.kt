@@ -139,10 +139,12 @@ class SettingsImportTest {
     @Test
     fun refusedWhileMigrationWaits() {
         for (kind in TriggerKind.values()) {
-            val refused = plan(oldFile, mapOf(kind.prefKey to "[]"))
+            val refused = plan(oldFile, mapOf(kind.prefKey to "[{}]"))
             assertEquals(ImportPlan.Refused(ImportRefusal.NOT_CONVERTED), refused)
         }
-        assertTrue(plan(oldFile, mapOf("nfc_tags" to "[]"), ownStarters = false) is ImportPlan.Write)
+        assertTrue(plan(oldFile, mapOf("nfc_tags" to "[{}]"), ownStarters = false) is ImportPlan.Write)
+        // an empty list is nothing to convert
+        assertTrue(plan(oldFile, mapOf("nfc_tags" to "[]")) is ImportPlan.Write)
     }
 
     @Test

@@ -3,12 +3,17 @@ package nl.hnogames.domoticz.triggers.routine
 import android.content.Context
 import android.util.Log
 import androidx.preference.PreferenceManager
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.triggers.TriggerJson
 import nl.hnogames.domoticz.triggers.TriggerKind
 import nl.hnogames.domoticz.triggers.TriggerMigration
 import nl.hnogames.domoticz.triggers.TriggerRunLog
+import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters
+import nl.hnogames.domoticz.utils.NotificationUtil
 import nl.hnogames.domoticz.utils.UsefulBits
+import nl.hnogames.domoticz.containers.NotificationInfo
+import java.util.Date
 
 /** The default preferences as the upgrade needs them. */
 internal interface UpgradePrefs {
@@ -38,9 +43,19 @@ internal sealed class UpgradeResult {
     object Failed : UpgradeResult()
 }
 
+/** What the user is told while the conversion waits for [this]. */
+internal val UpgradeWait.text: Int
+    get() = when (this) {
+        UpgradeWait.NO_SERVER -> R.string.routine_upgrade_no_server
+        UpgradeWait.SERVERS_UNREADABLE -> R.string.routine_upgrade_servers
+        UpgradeWait.ROUTINES_UNREADABLE -> R.string.routine_upgrade_damaged
+        UpgradeWait.NEWER -> R.string.routine_upgrade_newer
+    }
+
 /**
  * Converts the stored trigger lists into routines, once. Everything changes in one commit under the lock of
- * [RoutineStore]. Nothing calls it yet.
+ * [RoutineStore]. With routines owning their starters it is called when the process starts, before every store that
+ * is built, before an import and from the hub.
  *
  * "lastWifiConnection" becomes the Wi-Fi memory of routines ([WifiMemories]) in the same commit.
  */
@@ -60,6 +75,12 @@ internal class RoutineUpgrade(
     private var nothingLeft = false
     private var running = false
     private var retryAt = Long.MIN_VALUE
+
+    /** Old data may be back, as after an import: the next call looks again. */
+    fun reset() = RoutineStore.locked {
+        nothingLeft = false
+        retryAt = Long.MIN_VALUE
+    }
 
     /**
      * [register] registers the places of the converted routines. It is called outside the lock and answers through
@@ -128,7 +149,7 @@ internal class RoutineUpgrade(
         result as MigrationResult.Done
 
         // before the commit: a rerun gives the same ids and finds these
-        result.runs.forEach { (id, run) -> if (runLog.last(id) == null) runLog.record(id, run) }
+        runLog.recordMissing(result.runs)
         val values = LinkedHashMap(result.values)
         val repairs = result.repairs.toMutableList()
         val remove = result.remove.toMutableSet()
@@ -253,6 +274,32 @@ internal class RoutineUpgrade(
 
         @Volatile
         private var instance: RoutineUpgrade? = null
+
+        /**
+         * When the process starts: converts, when routines own their starters, before anything can fire. A conversion
+         * that waits for the user is told once by a notification, besides the banner of the hub.
+         */
+        @JvmStatic
+        fun atStart(context: Context) {
+            if (!RoutineStarters.OWN_STARTERS) return
+            val app = context.applicationContext
+            val waiting = ensure(app) as? UpgradeResult.Waiting ?: return
+            RoutineRunLog.of(app).takeWaitingNotice(waiting.reason.name) {
+                NotificationUtil.sendSimpleNotification(
+                    NotificationInfo(
+                        -1, app.getString(R.string.routine_upgrade_notice_title), app.getString(waiting.reason.text), 0,
+                        Date(),
+                    ),
+                    app,
+                )
+            }
+        }
+
+        /** See [reset]. */
+        @JvmStatic
+        fun restored() {
+            instance?.reset()
+        }
 
         /**
          * On the default preferences. Converting builds no SharedPrefUtil and no store, which may come to call this; the

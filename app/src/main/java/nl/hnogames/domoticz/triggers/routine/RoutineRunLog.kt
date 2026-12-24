@@ -57,6 +57,9 @@ interface RoutineRunStore {
 
     /** Writes [value] and commits it. False when that failed. */
     fun put(key: String, value: String): Boolean
+
+    /** As [put] for several, in one commit where the store can. */
+    fun putAll(values: Map<String, String>): Boolean = values.map { put(it.key, it.value) }.all { it }
 }
 
 /**
@@ -84,10 +87,20 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         null
     }
 
-    fun record(routineId: String, run: RoutineRunRecord): Boolean = write(RUN + routineId) {
+    /** Records the [runs], by routine id, of the routines that have none yet, together. */
+    fun recordMissing(runs: Map<String, RoutineRunRecord>): Boolean = try {
+        val values = runs.filterKeys { last(it) == null }.map { (id, run) -> RUN + id to json(run) }.toMap()
+        values.isEmpty() || store.putAll(values)
+    } catch (e: Exception) {
+        false
+    }
+
+    fun record(routineId: String, run: RoutineRunRecord): Boolean = write(RUN + routineId) { json(run) }
+
+    private fun json(run: RoutineRunRecord): String {
         val actions = JSONArray()
         for (a in run.actions) actions.put(JSONObject().put("status", a.status.name).putOpt("reason", a.reason))
-        JSONObject().put("work", run.workId).put("time", run.eventTime).put("event", run.event.name)
+        return JSONObject().put("work", run.workId).put("time", run.eventTime).put("event", run.event.name)
             .put("state", run.state.name).put("actions", actions).put("blocked", JSONArray(run.blocked)).putSpoken(run.spoken).toString()
     }
 
@@ -158,6 +171,17 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         return true
     }
 
+    /** [tell]s the user that the conversion waits for [reason], once per reason. */
+    fun takeWaitingNotice(reason: String, tell: () -> Unit) {
+        try {
+            if (store.get(WAITING_NOTICE) == reason) return
+            tell()
+        } catch (e: Exception) {
+            return
+        }
+        write(WAITING_NOTICE) { reason }
+    }
+
     /** Entries written without a spoken word, and ones with a word this version does not know, have none. */
     private fun spoken(o: JSONObject) =
         SpeechAction.values().firstOrNull { it.name == o.optString("spoken") } ?: SpeechAction.TOGGLE
@@ -188,6 +212,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         private const val DROPPED = "dropped|"
         private const val QUEUED = "queued|"
         private const val UNKNOWN_NOTICE = "unknown_notified"
+        private const val WAITING_NOTICE = "upgrade_waiting_notified"
 
         @JvmStatic
         fun of(context: Context): RoutineRunLog {
@@ -195,6 +220,8 @@ class RoutineRunLog(private val store: RoutineRunStore) {
             return RoutineRunLog(object : RoutineRunStore {
                 override fun get(key: String): String? = prefs.getString(key, null)
                 override fun put(key: String, value: String): Boolean = prefs.edit().putString(key, value).commit()
+                override fun putAll(values: Map<String, String>): Boolean =
+                    prefs.edit().apply { values.forEach { (key, value) -> putString(key, value) } }.commit()
             })
         }
     }

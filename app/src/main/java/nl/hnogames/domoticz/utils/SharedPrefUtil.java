@@ -65,6 +65,7 @@ import nl.hnogames.domoticz.triggers.routine.LostCodes;
 import nl.hnogames.domoticz.triggers.routine.RoutineImport;
 import nl.hnogames.domoticz.triggers.routine.RoutineRepairs;
 import nl.hnogames.domoticz.triggers.routine.RoutineStore;
+import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
@@ -197,7 +198,9 @@ public class SharedPrefUtil {
         }, gson);
         migrateWizardRemoval();
         migrateEnergyNav();
-        migrateTriggerServers();
+        // with routines owning their starters RoutineUpgrade binds the entries while it converts them
+        if (!RoutineStarters.OWN_STARTERS)
+            migrateTriggerServers();
     }
 
     public boolean addPlansToDashboard() {
@@ -1380,6 +1383,8 @@ public class SharedPrefUtil {
         try (InputStream inputStream = mContext.getContentResolver().openInputStream(src)) {
             // the whole file is read and checked before the first key is written
             Map<String, ?> entries = SettingsImport.read(inputStream);
+            // lists that are still here are converted first, so they do not stand in the way
+            RoutineUpgrade.atStart(mContext);
             res = RoutineSideEffects.of(mContext).around(() -> RoutineImport.apply(
                     entries, prefs, RoutineStarters.OWN_STARTERS, this::voiceNormalizer, outcome));
             if (res) {
@@ -1400,6 +1405,7 @@ public class SharedPrefUtil {
             Log.w(TAG, "The settings file is too much to read");
         }
         if (res) {
+            RoutineUpgrade.restored();
             try {
                 // the cached servers are from before the import
                 StaticHelper.getServerUtil(mContext, true);

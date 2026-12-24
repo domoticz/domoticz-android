@@ -60,6 +60,10 @@ object RoutineImport {
 
     private fun isList(key: String) = TriggerKind.values().any { it.prefKey == key }
 
+    /** Whether a stored list is more than an empty one; one that cannot be read counts. */
+    private fun holdsEntries(value: Any?) = value is String && value.isNotBlank() && value.trim() != "null" &&
+        TriggerJson.parseArray(value)?.size() != 0
+
     /** A file never brings these once routines own their starters. */
     private fun isNeverWritten(key: String) =
         isList(key) || key == LAST_WIFI || key == TriggerMigration.FLAG || key == RoutineStore.CLAIMS_KEY
@@ -105,8 +109,8 @@ object RoutineImport {
     internal fun plan(
         file: Map<String, Any?>, device: Map<String, Any?>, ownStarters: Boolean, normalize: () -> (String?) -> String,
     ): ImportPlan {
-        // a list on the device means the conversion is still to come
-        if (ownStarters && TriggerKind.values().any { device[it.prefKey] is String }) {
+        // entries on the device mean the conversion is still to come
+        if (ownStarters && TriggerKind.values().any { holdsEntries(device[it.prefKey]) }) {
             return ImportPlan.Refused(ImportRefusal.NOT_CONVERTED)
         }
         val values = LinkedHashMap<String, Any>()

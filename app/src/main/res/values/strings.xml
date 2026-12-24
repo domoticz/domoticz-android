@@ -1700,11 +1700,13 @@
     <string name="trigger_refused_lists_closed">Triggers are now part of routines. Open Triggers to create or change a routine.</string>
     <string name="routine_master_needed">Turn on %1$s under Triggers, or this routine does not start.</string>
     <string name="routine_none_only">No routines yet.</string>
-    <string name="routine_upgrade_no_server">Your triggers are not moved to routines yet, because no server is set up. Add a server, then restart the app.</string>
-    <string name="routine_upgrade_servers">Your triggers are not moved to routines yet, because the saved servers cannot be read. Check the server settings, then restart the app.</string>
-    <string name="routine_upgrade_damaged">Your triggers are not moved to routines yet, because the stored routines are damaged. Remove the damaged data, then restart the app.</string>
+    <string name="routine_upgrade_no_server">Your triggers are not moved to routines yet, because no server is set up. Add a server, then open Triggers.</string>
+    <string name="routine_upgrade_servers">Your triggers are not moved to routines yet, because the saved servers cannot be read. Check the server settings, then open Triggers.</string>
+    <string name="routine_upgrade_damaged">Your triggers are not moved to routines yet, because the stored routines are damaged. Remove the damaged data in Triggers.</string>
     <string name="routine_upgrade_newer">Your triggers are not moved to routines, because the routines were saved by a newer version of the app. Update the app.</string>
-    <string name="routine_upgrade_failed">Moving your triggers to routines failed. Nothing was lost. Restart the app to try again.</string>
+    <string name="routine_upgrade_failed">Moving your triggers to routines failed. Nothing was lost.</string>
+    <string name="routine_upgrade_retry">Try again</string>
+    <string name="routine_upgrade_notice_title">Triggers need your attention</string>
     <plurals name="routine_waiting_confirm">
         <item quantity="one">%1$d routine waits until you allow its actions.</item>
         <item quantity="other">%1$d routines wait until you allow their actions.</item>

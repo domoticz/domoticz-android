@@ -30,12 +30,14 @@ import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
+import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.triggers.routine.RoutineSideEffects
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.routine.RepairProblem
 import nl.hnogames.domoticz.triggers.routine.StoredRepair
 import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade
 import nl.hnogames.domoticz.triggers.routine.UpgradeWait
+import nl.hnogames.domoticz.triggers.routine.text
 import nl.hnogames.domoticz.ServerListSettingsActivity
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
@@ -170,7 +172,18 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
 
     override fun onResume() {
         super.onResume()
+        convert()
         reload()
+    }
+
+    /**
+     * With routines owning their starters: tries the conversion that waits or failed, and monitors the beacons of what
+     * it brought. The banners of [reload] tell how it went.
+     */
+    private fun convert() {
+        if (!repo.listsClosed) return
+        RoutineUpgrade.ensure(requireContext())
+        runCatching { AppController.getInstance().updateRoutineBeacons() }
     }
 
     // ---- list ----------------------------------------------------------------------------------------------
@@ -573,7 +586,12 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
             // after the list has closed, so the confirmation can use the same dialog tag
             ACTION_PICK_CLAIM -> view?.post { if (isAdded) confirmRelease(payload) }
             ACTION_RESOLVE -> repaired(routines.resolveUnknown())
-            ACTION_DISCARD -> repaired(effects.around { routines.discardUnreadable() })
+            ACTION_DISCARD -> {
+                val result = effects.around { routines.discardUnreadable() }
+                // the conversion waited for this
+                convert()
+                repaired(result)
+            }
             ACTION_RELEASE -> {
                 val kind = TriggerKind.values().firstOrNull { it.name == payload.substringBefore('\n') } ?: return
                 repaired(routines.release(kind, payload.substringAfter('\n')))
@@ -661,23 +679,17 @@ class TriggerHubFragment : Fragment(R.layout.fragment_trigger_hub), TriggerHubHo
         button.visibility = View.VISIBLE
         when (notice) {
             is RoutineNotice.Waiting -> {
-                text.setText(
-                    when (notice.reason) {
-                        UpgradeWait.NO_SERVER -> R.string.routine_upgrade_no_server
-                        UpgradeWait.SERVERS_UNREADABLE -> R.string.routine_upgrade_servers
-                        UpgradeWait.ROUTINES_UNREADABLE -> R.string.routine_upgrade_damaged
-                        UpgradeWait.NEWER -> R.string.routine_upgrade_newer
-                    }
-                )
+                text.setText(notice.reason.text)
+                // coming back from the server settings tries again
                 if (notice.reason == UpgradeWait.NO_SERVER || notice.reason == UpgradeWait.SERVERS_UNREADABLE) {
                     action(R.string.perm_sys_open_settings) {
                         startActivity(Intent(requireContext(), ServerListSettingsActivity::class.java))
                     }
-                } else button.visibility = View.GONE
+                } else action(R.string.routine_upgrade_retry) { convert(); reload() }
             }
             RoutineNotice.Failed -> {
                 text.setText(R.string.routine_upgrade_failed)
-                button.visibility = View.GONE
+                action(R.string.routine_upgrade_retry) { convert(); reload() }
             }
             is RoutineNotice.Unconfirmed -> {
                 text.text = resources.getQuantityString(R.plurals.routine_waiting_confirm, notice.count, notice.count)

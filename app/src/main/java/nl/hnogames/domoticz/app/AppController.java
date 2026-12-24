@@ -60,6 +60,7 @@ import nl.hnogames.domoticz.triggers.routine.BeaconRegions;
 import nl.hnogames.domoticz.triggers.routine.BeaconRegistration;
 import nl.hnogames.domoticz.triggers.routine.FiringPath;
 import nl.hnogames.domoticz.triggers.routine.RoutineStarts;
+import nl.hnogames.domoticz.triggers.routine.RoutineUpgrade;
 import nl.hnogames.domoticz.ui.triggers.routine.RoutineStarters;
 import nl.hnogames.domoticz.triggers.routine.StartIndex;
 import nl.hnogames.domoticz.triggers.routine.TodaysStarts;
@@ -148,6 +149,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         // This must happen before FirebaseInstanceIdService tries to get the default instance
         mInstance = this;
         mSharedPrefs = new SharedPrefUtil(this);
+        // before any receiver, tile, widget or service of this process can fire
+        RoutineUpgrade.atStart(this);
         ThemeManager.applyNightMode(this);
         SerializableManager.removeUnreadCaches(this);
         initializeUserFirebase();

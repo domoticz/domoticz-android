@@ -78,7 +78,7 @@ internal object RoutineRegistrations {
      */
     fun register(context: Context, done: (Boolean) -> Unit) {
         val app = context.applicationContext
-        val places = placeEntries(RoutineStore.of(app).list()) ?: return done(false)
+        val places = placeEntries(RoutineStore.unconverted(app).list()) ?: return done(false)
         if (!SharedPrefUtil(app).isGeofenceEnabled) return done(true)
         // without the permission it waits for a later try
         if (!PermissionGate.isUsable(app, Feature.GEOFENCE) ||
