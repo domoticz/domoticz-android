@@ -556,6 +556,9 @@ class RoutineStore(private val prefs: RoutinePrefs, private val claimFree: Boole
         /** One lock for all instances: they share the preferences. */
         private val lock = Any()
 
+        /** For another writer of the same keys. */
+        internal fun <T> locked(block: () -> T): T = synchronized(lock, block)
+
         /** The baseline of an edit of [routine], for [saveEdited]. */
         fun baselineOf(routine: Routine): String = RoutineJson.toJson(routine).toString()
 

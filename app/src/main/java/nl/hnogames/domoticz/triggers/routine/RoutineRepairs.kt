@@ -31,7 +31,7 @@ object RoutineRepairs {
 
     /** A key that belongs to this device alone. */
     @JvmStatic
-    fun isPrivateKey(key: String?): Boolean = key == KEY
+    fun isPrivateKey(key: String?): Boolean = key == KEY || key == RoutineUpgrade.MARKER
 
     internal fun read(raw: String?): List<StoredRepair> = array(raw)?.mapNotNull { item(it) }.orEmpty()
 

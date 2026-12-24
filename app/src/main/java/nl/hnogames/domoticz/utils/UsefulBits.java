@@ -193,7 +193,13 @@ public class UsefulBits {
      * @return Returns the display locale
      */
     public static Locale getDisplayLocale(Context context) {
-        String lang = new SharedPrefUtil(context).getDisplayLanguage();
+        return getDisplayLocale(context, new SharedPrefUtil(context).getDisplayLanguage());
+    }
+
+    /**
+     * {@link #getDisplayLocale(Context)} for a caller that must not create a SharedPrefUtil.
+     */
+    public static Locale getDisplayLocale(Context context, String lang) {
         if (isEmpty(lang))
             return context.getResources().getConfiguration().getLocales().get(0);
         if (lang.equals("zh_CN"))
