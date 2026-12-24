@@ -1,0 +1,179 @@
+package nl.hnogames.domoticz.ui.triggers.routine
+
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.ActionRecord
+import nl.hnogames.domoticz.triggers.routine.ActionStatus
+import nl.hnogames.domoticz.triggers.routine.CheckFacts
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineFixtures
+import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
+import nl.hnogames.domoticz.triggers.routine.RoutineTrigger
+import nl.hnogames.domoticz.triggers.routine.RunMode
+import nl.hnogames.domoticz.triggers.routine.RunRequest
+import nl.hnogames.domoticz.triggers.routine.RunState
+import nl.hnogames.domoticz.triggers.routine.RunUpdate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.ZoneId
+import java.util.Locale
+
+class RoutineTestTest {
+    private class State : EditorState {
+        val map = HashMap<String, String?>()
+        override fun get(key: String) = map[key]
+        override fun set(key: String, value: String?) {
+            map[key] = value
+        }
+    }
+
+    private class Env : RoutineTestEnv {
+        var lines = emptyList<CheckLine>()
+        var last: RoutineRunRecord? = null
+        val started = mutableListOf<RunRequest>()
+        lateinit var update: (RunUpdate) -> Unit
+        lateinit var done: () -> Unit
+        var stopped = 0
+
+        override fun now() = 1_000_000L
+        override fun checks(routine: Routine, at: Long) = lines
+        override fun lastRun(routineId: String) = last
+        override fun start(routine: Routine, request: RunRequest, update: (RunUpdate) -> Unit, done: () -> Unit): () -> Unit {
+            started += request
+            this.update = update
+            this.done = done
+            return { stopped++ }
+        }
+    }
+
+    private val env = Env()
+    private val state = State()
+    private val test = RoutineTest(state, env) {}
+    private val routine = RoutineFixtures.routine()
+    private val sent = ActionRecord(ActionStatus.SENT)
+    private val window = RoutineCheck.TimeWindow(0, 1)
+
+    @Test
+    fun nothingIsSentBeforeRun_andADoubleTapSendsOnce() {
+        test.open(routine)
+        assertTrue(env.started.isEmpty())
+        test.run()
+        test.run()
+        assertEquals(listOf(RunMode.TEST), env.started.map { it.mode })
+        env.update(RunUpdate.Action(0, sent, 1))
+        env.update(RunUpdate.Finished(listOf(sent)))
+        env.done()
+        assertEquals(TestPhase.FINISHED, test.view!!.phase)
+        assertEquals(sent, test.view!!.actions[0].result)
+        test.run()
+        assertEquals(1, env.started.size)
+    }
+
+    @Test
+    fun blockingChecks_meanRunAnyway() {
+        env.lines = listOf(CheckLine(window, CheckStatus.UNREADABLE))
+        test.open(routine)
+        assertTrue(test.view!!.anyway)
+        test.run()
+        assertEquals(RunMode.TEST_WITHOUT_CHECKS, env.started.single().mode)
+    }
+
+    @Test
+    fun checksThatStartToBlock_sendNothingAndAskAgain() {
+        test.open(routine)
+        test.run()
+        env.lines = listOf(CheckLine(window, CheckStatus.BLOCKS))
+        env.update(RunUpdate.ChecksBlocked(false))
+        env.done()
+        assertEquals(TestPhase.READY, test.view!!.phase)
+        assertEquals(TestBlock.AT_START, test.view!!.block)
+        assertTrue(test.view!!.anyway)
+        assertEquals(1, env.started.size)
+    }
+
+    @Test
+    fun theEventIsAskedOnlyWhenTheTriggersDiffer() {
+        test.open(routine)
+        assertEquals(1, test.view!!.choices.size)
+        test.close()
+        val wifi = listOf(TriggerEvent.CONNECT, TriggerEvent.DISCONNECT).map { RoutineTrigger(TriggerKind.WIFI, "home", it) }
+        test.open(routine.copy(triggers = wifi))
+        test.choose(1)
+        test.run()
+        assertEquals(TriggerEvent.DISCONNECT, env.started.single().event)
+        assertEquals(TriggerKind.WIFI, env.started.single().kind)
+    }
+
+    @Test
+    fun aRecentRunOfTheRoutine_disablesRun() {
+        env.last = RoutineRunRecord("w", 999_000L, TriggerEvent.FIRE, RunState.RUNNING)
+        test.open(routine)
+        assertFalse(test.view!!.canRun)
+        test.run()
+        assertTrue(env.started.isEmpty())
+        assertFalse(RoutineTest.running(env.last, 999_000L + RoutineTest.RECENT_MS))
+        assertFalse(RoutineTest.running(env.last!!.copy(state = RunState.DONE), 1_000_000L))
+    }
+
+    @Test
+    fun aRunThatStartsWhileTheSheetIsOpen_isSeenAtTheTap() {
+        test.open(routine)
+        env.last = RoutineRunRecord("w", 999_000L, TriggerEvent.FIRE, RunState.RUNNING)
+        test.run()
+        assertTrue(env.started.isEmpty())
+        assertTrue(test.view!!.busy)
+    }
+
+    @Test
+    fun closingMidRun_stopsAndKeepsTheRunUntilItEnds() {
+        test.open(routine)
+        test.run()
+        test.close()
+        assertEquals(1, env.stopped)
+        assertTrue(test.view!!.stopping)
+        test.open(routine)
+        test.run()
+        assertEquals(1, env.started.size)
+        env.update(RunUpdate.Finished(listOf(ActionRecord(ActionStatus.NOT_STARTED))))
+        env.done()
+        assertEquals(TestPhase.FINISHED, test.view!!.phase)
+        test.close()
+        assertNull(test.view)
+    }
+
+    @Test
+    fun aProcessThatDiedMidRun_saysSoAndSendsNothing() {
+        test.open(routine)
+        test.run()
+        val again = RoutineTest(state, env) {}
+        assertEquals(TestPhase.INTERRUPTED, again.view!!.phase)
+        again.open(routine)
+        again.run()
+        assertEquals(TestPhase.INTERRUPTED, again.view!!.phase)
+        assertEquals(1, env.started.size)
+        again.close()
+        again.open(routine)
+        assertEquals(TestPhase.READY, again.view!!.phase)
+    }
+
+    @Test
+    fun checkLines_tellPassBlockUnreadableAndNotChecked() {
+        val zone = ZoneId.of("UTC")
+        val sensor = RoutineCheck.SensorRange(3, "Hall", "Temp", null, 20.0)
+        fun statuses(vararg checks: RoutineCheck) =
+            RoutineTest.checkLines(checks.toList(), 12 * 3_600_000L, zone, { CheckFacts() }, Locale.US).map { it.status }
+        // noon on a Thursday
+        assertEquals(
+            listOf(CheckStatus.PASSES, CheckStatus.UNREADABLE),
+            statuses(RoutineCheck.Weekdays(setOf(4)), sensor),
+        )
+        assertEquals(
+            listOf(CheckStatus.BLOCKS, CheckStatus.NOT_CHECKED, CheckStatus.NOT_CHECKED),
+            statuses(window, sensor, RoutineCheck.Night(0, 0)),
+        )
+    }
+}

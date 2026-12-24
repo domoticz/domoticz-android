@@ -4,8 +4,12 @@ import android.content.Context
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineRefusal
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 import java.util.Locale
 
 /** The sentences of the editor for the values of the pure classes. */
@@ -78,6 +82,21 @@ object RoutineEditorStrings {
             RoutineCommand.FOLLOW_TRIGGER -> R.string.routine_command_follow
         }
     )
+
+    /** A check in one line. */
+    fun check(c: Context, check: RoutineCheck, texts: RoutineEditorTexts, locale: Locale): String = when (check) {
+        is RoutineCheck.TimeWindow -> c.getString(R.string.routine_time_title, texts.window(check))
+        is RoutineCheck.Weekdays -> c.getString(
+            R.string.routine_days_title,
+            weekOrder(locale).filter { it.value in check.days }.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale) },
+        )
+        is RoutineCheck.Night -> c.getString(R.string.routine_night_title)
+        is RoutineCheck.SensorRange -> c.getString(R.string.routine_check_sensor, check.name)
+    }
+
+    fun weekOrder(locale: Locale): List<DayOfWeek> = WeekFields.of(locale).firstDayOfWeek.let { first ->
+        (0L..6L).map { first.plus(it) }
+    }
 
     fun texts(c: Context, locale: Locale): RoutineEditorTexts {
         // the formats are filled in by RoutineEditorTexts

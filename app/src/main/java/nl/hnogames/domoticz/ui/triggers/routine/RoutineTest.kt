@@ -1,0 +1,212 @@
+package nl.hnogames.domoticz.ui.triggers.routine
+
+import nl.hnogames.domoticz.triggers.TriggerEvent
+import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.ActionRecord
+import nl.hnogames.domoticz.triggers.routine.CheckFacts
+import nl.hnogames.domoticz.triggers.routine.CheckReason
+import nl.hnogames.domoticz.triggers.routine.FactsNeeded
+import nl.hnogames.domoticz.triggers.routine.Routine
+import nl.hnogames.domoticz.triggers.routine.RoutineAction
+import nl.hnogames.domoticz.triggers.routine.RoutineCheck
+import nl.hnogames.domoticz.triggers.routine.RoutineChecks
+import nl.hnogames.domoticz.triggers.routine.RoutineRunRecord
+import nl.hnogames.domoticz.triggers.routine.RunMode
+import nl.hnogames.domoticz.triggers.routine.RunRequest
+import nl.hnogames.domoticz.triggers.routine.RunState
+import nl.hnogames.domoticz.triggers.routine.RunUpdate
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+import java.util.UUID
+
+enum class CheckStatus { PASSES, BLOCKS, UNREADABLE, NOT_CHECKED }
+
+data class CheckLine(val check: RoutineCheck, val status: CheckStatus)
+
+/** A trigger event a test can pretend happened. */
+data class EventChoice(val kind: TriggerKind, val event: TriggerEvent)
+
+data class ActionLine(val action: RoutineAction, val result: ActionRecord? = null)
+
+enum class TestPhase { READY, RUNNING, FINISHED, INTERRUPTED }
+
+/** The checks changed after they were shown: before anything was sent, or between two actions. */
+enum class TestBlock { AT_START, DURING }
+
+data class TestView(
+    val phase: TestPhase,
+    val choices: List<EventChoice> = emptyList(),
+    val chosen: Int = 0,
+    val checks: List<CheckLine> = emptyList(),
+    val actions: List<ActionLine> = emptyList(),
+    /** The stored routine is running right now. */
+    val busy: Boolean = false,
+    /** Stopped, but the action being sent has not answered yet. */
+    val stopping: Boolean = false,
+    val block: TestBlock? = null,
+) {
+    /** The checks do not all pass, so running means running without them. */
+    val anyway: Boolean get() = checks.any { it.status == CheckStatus.BLOCKS || it.status == CheckStatus.UNREADABLE }
+    val canRun: Boolean get() = phase == TestPhase.READY && !busy
+}
+
+interface RoutineTestEnv {
+    fun now(): Long
+    fun checks(routine: Routine, at: Long): List<CheckLine>
+    fun lastRun(routineId: String): RoutineRunRecord?
+
+    /** Runs [routine] as [request] says; [update] and [done] are called on the caller's thread. Returns how to stop it. */
+    fun start(routine: Routine, request: RunRequest, update: (RunUpdate) -> Unit, done: () -> Unit): () -> Unit
+}
+
+/**
+ * "Test now" for one draft. Nothing is sent before [run], and nothing is ever started again by itself: after the process
+ * died only the fact that a test was interrupted is left. Without Android; everything on one thread.
+ */
+class RoutineTest(private val state: EditorState, private val env: RoutineTestEnv, private val changed: () -> Unit) {
+    var view: TestView? = null
+        private set
+
+    private var routine: Routine? = null
+    private var stop: (() -> Unit)? = null
+
+    init {
+        if (state[RUNNING] != null) {
+            state[RUNNING] = null
+            view = TestView(TestPhase.INTERRUPTED)
+        }
+    }
+
+    /** Shows [draft], which must be valid. A test that runs, or one that was interrupted, stays. */
+    fun open(draft: Routine) {
+        val phase = view?.phase
+        if (phase == TestPhase.RUNNING || phase == TestPhase.INTERRUPTED) return
+        routine = draft
+        val choices = draft.triggers.distinctBy { it.event }.map { EventChoice(it.kind, it.event) }
+        view = TestView(
+            TestPhase.READY, choices, checks = env.checks(draft, env.now()), actions = draft.actions.map { ActionLine(it) },
+            busy = busy(draft),
+        )
+        changed()
+    }
+
+    fun choose(index: Int) {
+        val v = view ?: return
+        if (v.phase != TestPhase.READY || index == v.chosen || index !in v.choices.indices) return
+        view = v.copy(chosen = index)
+        changed()
+    }
+
+    fun run() {
+        val v = view ?: return
+        val routine = routine ?: return
+        val id = routine.id ?: return
+        val choice = v.choices.getOrNull(v.chosen) ?: return
+        if (!v.canRun) return
+        if (busy(routine)) {
+            view = v.copy(busy = true)
+            changed()
+            return
+        }
+        val mode = if (v.anyway) RunMode.TEST_WITHOUT_CHECKS else RunMode.TEST
+        state[RUNNING] = "1"
+        view = v.copy(phase = TestPhase.RUNNING, block = null)
+        changed()
+        var blocked = false
+        var sending = false
+        var finished = false
+        val request = RunRequest(id, choice.kind, choice.event, env.now(), "test-" + UUID.randomUUID(), mode)
+        stop = env.start(routine, request, { update ->
+            when (update) {
+                is RunUpdate.Action -> {
+                    sending = true
+                    result(update.index, update.record)
+                }
+                is RunUpdate.Finished -> {
+                    finished = true
+                    update.actions.forEachIndexed { i, record -> result(i, record) }
+                }
+                is RunUpdate.ChecksBlocked -> blocked = true
+                RunUpdate.NoRoutine -> Unit
+            }
+        }) { done(routine, blocked, sending || finished, finished) }
+    }
+
+    private fun result(index: Int, record: ActionRecord) {
+        val v = view ?: return
+        view = v.copy(actions = v.actions.mapIndexed { i, line -> if (i == index) line.copy(result = record) else line })
+        changed()
+    }
+
+    private fun done(routine: Routine, blocked: Boolean, acted: Boolean, finished: Boolean) {
+        stop = null
+        state[RUNNING] = null
+        val v = view ?: return
+        view = when {
+            blocked && !acted -> v.copy(
+                phase = TestPhase.READY, stopping = false, block = TestBlock.AT_START,
+                checks = env.checks(routine, env.now()),
+            )
+            finished -> v.copy(phase = TestPhase.FINISHED, stopping = false, block = TestBlock.DURING.takeIf { blocked })
+            else -> v.copy(phase = TestPhase.INTERRUPTED, stopping = false)
+        }
+        changed()
+    }
+
+    /** The user closed the test: an action being sent finishes, no other one is started. */
+    fun close() {
+        val v = view ?: return
+        if (v.phase == TestPhase.RUNNING) {
+            view = v.copy(stopping = true)
+            stop?.invoke()
+        } else {
+            view = null
+            routine = null
+        }
+        changed()
+    }
+
+    /** The screen is gone for good. */
+    fun clear() {
+        stop?.invoke()
+    }
+
+    private fun busy(routine: Routine): Boolean =
+        routine.id?.let { running(env.lastRun(it), env.now()) } == true
+
+    companion object {
+        private const val RUNNING = "test.running"
+
+        /** A run that has said nothing for this long is not running any more. */
+        const val RECENT_MS = 5 * 60 * 1000L
+
+        fun running(last: RoutineRunRecord?, now: Long): Boolean =
+            last != null && last.state == RunState.RUNNING && now - last.eventTime < RECENT_MS
+
+        /** How each of [checks] stands at [at], judged with the same facts as a run. */
+        fun checkLines(
+            checks: List<RoutineCheck>, at: Long, zone: ZoneId, facts: (FactsNeeded) -> CheckFacts, locale: Locale,
+        ): List<CheckLine> = try {
+            val instant = Instant.ofEpochMilli(at)
+            val needed = RoutineChecks.needed(checks, instant, zone)
+            val result = RoutineChecks.evaluate(checks, instant, zone, facts(needed), locale)
+            checks.mapIndexed { i, check ->
+                val reason: CheckReason? = result.blocks.firstOrNull { it.index == i }?.reason
+                val skipped = needed == FactsNeeded.NOTHING &&
+                    (check is RoutineCheck.Night || check is RoutineCheck.SensorRange)
+                CheckLine(
+                    check,
+                    when {
+                        reason?.unreadable == true -> CheckStatus.UNREADABLE
+                        reason != null -> CheckStatus.BLOCKS
+                        skipped -> CheckStatus.NOT_CHECKED
+                        else -> CheckStatus.PASSES
+                    },
+                )
+            }
+        } catch (e: Exception) {
+            checks.map { CheckLine(it, CheckStatus.UNREADABLE) }
+        }
+    }
+}

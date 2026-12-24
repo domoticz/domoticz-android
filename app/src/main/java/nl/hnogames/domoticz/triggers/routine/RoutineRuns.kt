@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.triggers.routine
 
 import android.content.Context
 import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import nl.hnogames.domoticz.speech.VoiceSetpointBounds
@@ -23,11 +24,11 @@ object RoutineRuns {
     private const val TAG = "RoutineWorker"
 
     /**
-     * The run of one routine, used on [main]'s thread only. [find] gives the routine to run, by default the stored one;
+     * The run of one routine, used on [thread]'s thread only. [find] gives the routine to run, by default the stored one;
      * [progress] hears about a test.
      */
     fun execution(
-        app: Context, main: Handler, find: (String) -> Routine? = { stored(app, it) }, progress: (RunUpdate) -> Unit = {},
+        app: Context, thread: Handler, find: (String) -> Routine? = { stored(app, it) }, progress: (RunUpdate) -> Unit = {},
     ): RoutineExecution {
         val prefs = SharedPrefUtil(app)
         return RoutineExecution(
@@ -44,14 +45,18 @@ object RoutineRuns {
                     TriggerKind.SPEECH -> false
                 }
             },
-            // no sun or sensor reader yet: checks that need one block the run
-            facts = { CheckFacts() },
-            port = { routine, request, action, timeoutMs, done -> send(app, routine, request, action, timeoutMs, done) },
+            facts = ::facts,
+            port = { routine, request, action, timeoutMs, done ->
+                // the answer comes on the main thread
+                send(app, routine, request, action, timeoutMs) { answer ->
+                    if (thread.looper == Looper.myLooper()) done(answer) else thread.post { done(answer) }
+                }
+            },
             notify = { RoutineNotifications.show(app, it) },
             scheduler = RunScheduler { delayMs, task ->
                 val runnable = Runnable { task() }
-                main.postDelayed(runnable, delayMs)
-                return@RunScheduler { main.removeCallbacks(runnable) }
+                thread.postDelayed(runnable, delayMs)
+                return@RunScheduler { thread.removeCallbacks(runnable) }
             },
             now = System::currentTimeMillis,
             clock = SystemClock::elapsedRealtime,
@@ -61,6 +66,9 @@ object RoutineRuns {
             progress = progress,
         )
     }
+
+    /** What the checks of a run are judged on. No sun or sensor reader yet: checks that need one block the run. */
+    fun facts(needed: FactsNeeded): CheckFacts = CheckFacts()
 
     private fun stored(app: Context, id: String): Routine? =
         (RoutineStore.of(app).list() as? RoutineList.Ok)?.entries.orEmpty()

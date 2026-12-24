@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.triggers.routine
 import nl.hnogames.domoticz.triggers.SceneBlock
 import nl.hnogames.domoticz.triggers.TriggerEvent
 import nl.hnogames.domoticz.triggers.TriggerKind
+import nl.hnogames.domoticz.triggers.routine.Routine
 import nl.hnogames.domoticz.triggers.routine.RoutineCheck
 import nl.hnogames.domoticz.triggers.routine.RoutineCommand
 import nl.hnogames.domoticz.triggers.routine.RoutineEntry
@@ -259,6 +260,22 @@ class RoutineEditorController(
 
     fun errorShown() {
         pointAtError = false
+    }
+
+    /** The draft as a routine to test, without saving it. Null, with the reason shown, when it is not valid. */
+    fun testRoutine(): Routine? {
+        val d = draft ?: return null
+        if (pick != null) {
+            tell(EditorNotice.StillReading)
+            return null
+        }
+        if (issues(d).isNotEmpty()) {
+            showIssues = true
+            pointAtError = true
+            changed()
+            return null
+        }
+        return d.toRoutine()
     }
 
     private fun update(d: RoutineDraft) {

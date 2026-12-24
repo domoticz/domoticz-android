@@ -17,6 +17,7 @@ import androidx.core.view.MenuProvider
 import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -37,7 +38,6 @@ import nl.hnogames.domoticz.ui.triggers.TriggerTexts
 import nl.hnogames.domoticz.utils.UsefulBits
 import java.time.DayOfWeek
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 /** The routine editor: draws [RoutineEditorController] and asks the dialogs it needs. */
@@ -195,9 +195,7 @@ class RoutineEditorFragment : Fragment() {
         )
     }
 
-    private fun weekOrder(): List<DayOfWeek> = WeekFields.of(locale).firstDayOfWeek.let { first ->
-        (0L..6L).map { first.plus(it) }
-    }
+    private fun weekOrder(): List<DayOfWeek> = RoutineEditorStrings.weekOrder(locale)
 
     private fun chooseDays(key: Int, days: Set<Int>) {
         val order = weekOrder()
@@ -311,7 +309,7 @@ class RoutineEditorFragment : Fragment() {
         }
         val view = editor.view() ?: return
         requireActivity().setTitle(if (view.isNew) R.string.routine_new else R.string.routine_edit_title)
-        val cards = listOf(head(view), whenCard(view), onlyIfCard(view), doCard(view))
+        val cards = listOf(head(view), whenCard(view), onlyIfCard(view), doCard(view), testCard())
         adapter.submit(cards)
         if (editor.pointAtError) {
             editor.errorShown()
@@ -405,9 +403,10 @@ class RoutineEditorFragment : Fragment() {
         val texts = RoutineEditorStrings.texts(c, locale)
         val rows = view.checks.map { item ->
             val remove = EditorMenu(getString(R.string.routine_remove)) { editor.removeCheck(item.key) }
+            val title = RoutineEditorStrings.check(c, item.check, texts, locale)
             when (val check = item.check) {
                 is RoutineCheck.TimeWindow -> EditorRow(
-                    getString(R.string.routine_time_title, texts.window(check)), error = issues(item.issues),
+                    title, error = issues(item.issues),
                     menu = listOf(
                         EditorMenu(getString(R.string.routine_time_start)) { chooseTime(item.key, true, check.startMinute) },
                         EditorMenu(getString(R.string.routine_time_end)) { chooseTime(item.key, false, check.endMinute) },
@@ -415,19 +414,12 @@ class RoutineEditorFragment : Fragment() {
                     ),
                 )
                 is RoutineCheck.Weekdays -> EditorRow(
-                    getString(
-                        R.string.routine_days_title,
-                        weekOrder().filter { it.value in check.days }.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale) },
-                    ),
-                    error = issues(item.issues),
+                    title, error = issues(item.issues),
                     onClick = { chooseDays(item.key, check.days) },
                     menu = listOf(EditorMenu(getString(R.string.routine_change_days)) { chooseDays(item.key, check.days) }, remove),
                 )
-                is RoutineCheck.Night ->
-                    EditorRow(getString(R.string.routine_night_title), error = issues(item.issues), menu = listOf(remove))
-                is RoutineCheck.SensorRange -> EditorRow(
-                    getString(R.string.routine_check_sensor, check.name), error = issues(item.issues), menu = listOf(remove),
-                )
+                is RoutineCheck.Night, is RoutineCheck.SensorRange ->
+                    EditorRow(title, error = issues(item.issues), menu = listOf(remove))
             }
         }
         val buttons = ArrayList<EditorButton>()
@@ -477,6 +469,17 @@ class RoutineEditorFragment : Fragment() {
             if (view.canAddAction) listOf(EditorButton(getString(R.string.routine_add_action)) { pickDevice(null) })
             else emptyList(),
         )
+    }
+
+    private fun testCard() = EditorCard(
+        5, buttons = listOf(EditorButton(getString(R.string.routine_test_now)) { test() }),
+    )
+
+    private fun test() {
+        if (childFragmentManager.isStateSaved || childFragmentManager.findFragmentByTag(RoutineTestSheet.TAG) != null) return
+        val draft = editor.testRoutine() ?: return
+        ViewModelProvider(this)[RoutineTestViewModel::class.java].test.open(draft)
+        RoutineTestSheet().show(childFragmentManager, RoutineTestSheet.TAG)
     }
 
     private fun notice() {
