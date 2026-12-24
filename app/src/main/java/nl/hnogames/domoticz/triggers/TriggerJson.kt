@@ -69,7 +69,7 @@ object TriggerJson {
      */
     fun <T : Any> serialize(gson: Gson, items: List<T>, previousRaw: String?, kind: TriggerKind, carried: List<JsonObject> = emptyList()): String {
         val known = knownFields(kind.dtoClass)
-        val leftovers = HashMap<String, ArrayDeque<JsonObject>>()
+        val leftovers = HashMap<String, MutableList<Stored>>()
         val raws = ArrayList<JsonObject>()
         parseArray(previousRaw)?.forEach { e -> if (e != null && e.isJsonObject) raws.add(e.asJsonObject) }
         raws.addAll(carried)
@@ -78,21 +78,37 @@ object TriggerJson {
             for ((k, v) in obj.entrySet()) if (k !in known) extra.add(k, v)
             // queued even when empty: of entries with the same id, each keeps its own place
             val id = idOf(obj, kind)
-            if (id != null) leftovers.getOrPut(id) { ArrayDeque() }.addLast(extra)
+            if (id != null) {
+                // as the DTO reads it, so that it compares with an item that was not changed
+                val read = runCatching { gson.toJsonTree(gson.fromJson(obj, kind.dtoClass)) }.getOrNull()
+                leftovers.getOrPut(id) { ArrayList() }.add(Stored(read, extra))
+            }
+        }
+        val trees = items.map { gson.toJsonTree(it) }
+        val extras = arrayOfNulls<JsonObject>(trees.size)
+        // of entries with the same id first those that did not change, so that deleting one does not move another's
+        // unknown fields; then the others by order
+        for (unchanged in booleanArrayOf(true, false)) {
+            for ((index, tree) in trees.withIndex()) {
+                if (extras[index] != null || !tree.isJsonObject) continue
+                val candidates = idOf(tree.asJsonObject, kind)?.let { leftovers[it] } ?: continue
+                val at = candidates.indexOfFirst { !unchanged || it.read == tree }
+                if (at >= 0) extras[index] = candidates.removeAt(at).extra
+            }
         }
         val out = JsonArray()
-        for (item in items) {
-            val tree = gson.toJsonTree(item)
-            if (tree.isJsonObject) {
+        for ((index, tree) in trees.withIndex()) {
+            val extra = extras[index]
+            if (extra != null) {
                 val obj = tree.asJsonObject
-                val id = idOf(obj, kind)
-                val extra = if (id != null) leftovers[id]?.removeFirstOrNull() else null
-                if (extra != null) for ((k, v) in extra.entrySet()) if (!obj.has(k)) obj.add(k, v)
+                for ((k, v) in extra.entrySet()) if (!obj.has(k)) obj.add(k, v)
             }
             out.add(tree)
         }
         return gson.toJson(out)
     }
+
+    private class Stored(val read: JsonElement?, val extra: JsonObject)
 
     private fun idOf(obj: JsonObject, kind: TriggerKind): String? {
         val v = obj.get(kind.idField) ?: return null

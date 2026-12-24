@@ -20,7 +20,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 
 import nl.hnogames.domoticz.Adapter.ListAdapter;
 import nl.hnogames.domoticz.Domoticz.Domoticz;
@@ -107,7 +106,7 @@ public class WearActivity extends DomoticzActivity
 
     @Override
     public void onMessageReceived(MessageEvent messageEvent) {
-        Log.d(TAG, "Receive: " + messageEvent.getPath() + " - " + Arrays.toString(messageEvent.getData()));
+        Log.d(TAG, "Receive: " + messageEvent.getPath());
         if (messageEvent.getPath().equalsIgnoreCase(SEND_DATA)) {
             String[] rawData = new Gson().fromJson(new String(messageEvent.getData()), String[].class);
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);

@@ -10,6 +10,21 @@ import org.junit.Test
 
 class AdminAccessTest {
     @Test
+    fun aSecondRefreshSharesThePendingRightsCheck() {
+        var loads = 0
+        val asked = mutableListOf<AfterRights>()
+        val page = RightsBeforeLoad({ _, _ -> }, { loads++ }) { asked.add(it) }
+        page.refresh()
+        page.refresh()
+        assertEquals(1, asked.size)
+        asked.single().start()
+        assertEquals(1, loads)
+        // answered: the next refresh asks again
+        page.refresh()
+        assertEquals(2, asked.size)
+    }
+
+    @Test
     fun theLoadStartsOnceAfterTheAnswerOrAfterTheTimeout() {
         var loads = 0
         val timeouts = mutableListOf<Runnable>()

@@ -46,6 +46,8 @@ class AfterRights(post: (Runnable, Long) -> Unit, private val load: Runnable) {
         post(Runnable { start() }, TIMEOUT_MILLIS)
     }
 
+    val isWaiting: Boolean get() = !started
+
     fun start() {
         if (started) return
         started = true
@@ -54,5 +56,21 @@ class AfterRights(post: (Runnable, Long) -> Unit, private val load: Runnable) {
 
     companion object {
         const val TIMEOUT_MILLIS = 30_000L
+    }
+}
+
+/** The refreshes of one page: one that comes while the rights are still asked for shares that question and its load. */
+class RightsBeforeLoad(private val post: (Runnable, Long) -> Unit, private val load: Runnable, private val ask: Ask) {
+    fun interface Ask {
+        fun ask(then: AfterRights)
+    }
+
+    private var waiting: AfterRights? = null
+
+    fun refresh() {
+        if (waiting?.isWaiting == true) return
+        val next = AfterRights(post, load)
+        waiting = next
+        ask.ask(next)
     }
 }

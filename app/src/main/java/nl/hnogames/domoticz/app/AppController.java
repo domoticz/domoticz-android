@@ -42,6 +42,7 @@ import org.altbeacon.beacon.powersave.BackgroundPowerSaver;
 import org.altbeacon.beacon.service.RunningAverageRssiFilter;
 import org.altbeacon.beacon.startup.BootstrapNotifier;
 
+import java.io.File;
 import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Date;
@@ -68,6 +69,7 @@ import nl.hnogames.domoticz.triggers.TriggerFire;
 import nl.hnogames.domoticz.triggers.TriggerRunId;
 import nl.hnogames.domoticz.triggers.TriggerRunLog;
 import nl.hnogames.domoticz.triggers.TriggerKind;
+import nl.hnogames.domoticz.utils.VolleyCacheCleanup;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.SerializableManager;
@@ -152,6 +154,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         // open the last-run file once off the main thread, so the first trigger run does not read the disk there
         new Thread(() -> TriggerRunLog.of(this), "trigger-run-log-warmup").start();
+        new Thread(() -> VolleyCacheCleanup.clearOnce(getCacheDir(), new File(getNoBackupFilesDir(), "volley_cache_cleared")),
+                "volley-cache-cleanup").start();
     }
 
     public void HandleSubscriptions() {

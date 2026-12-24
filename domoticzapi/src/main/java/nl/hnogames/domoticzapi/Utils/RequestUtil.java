@@ -114,7 +114,8 @@ public class RequestUtil {
                     }
                 };
 
-        jsonObjReq.setShouldCache(!noCache);
+        // the URL is the cache key, which is written to disk: a command's URL can carry a passcode
+        jsonObjReq.setShouldCache(!noCache && !setCommand);
 
         // Adding request to request queue
         addToRequestQueue(jsonObjReq, queue);

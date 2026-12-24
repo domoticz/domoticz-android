@@ -28,6 +28,13 @@ public class NoCacheRequestTest {
     }
 
     @Test
+    public void aCommandIsNeverCachedAsItsUrlCanCarryAPasscode() {
+        Kept queue = new Kept();
+        RequestUtil.makeJsonGetRequest(null, "http://host/json.htm?passcode=1", null, "u", "p", false, queue, true);
+        assertEquals(java.util.Collections.singletonList(false), queue.cached);
+    }
+
+    @Test
     public void aRequestThatMustComeFromTheServerIsNotCached() {
         Kept queue = new Kept();
         RequestUtil.makeJsonGetRequest(null, "http://host/json.htm", null, "u", "p", false, queue, false, true);

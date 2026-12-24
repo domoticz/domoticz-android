@@ -68,10 +68,15 @@ class StartIndex(private val sources: StartSources) {
     /** The entry of the region [name], switched on or not: a beacon that is still monitored fires either way. */
     fun beacon(name: String?): BeaconInfo? = sources.beacons()?.let { TriggerMatch.beacon(it, name) }
 
-    /** The beacons to monitor, each region once. The region is known by its name, its identifiers may differ. */
+    /**
+     * The beacons to monitor, each region once, the last of equal ones: the system keeps the last registration of a
+     * name. The region is known by its name, its identifiers may differ.
+     */
     fun beaconRegistrations(): List<BeaconInfo> = sources.beacons().orEmpty()
         .filter { it.isEnabled }
+        .asReversed()
         .distinctBy { listOf(it.name, it.id, it.major, it.minor) }
+        .asReversed()
 
     /** The place to act on; null for none, or when the one that counts is switched off. */
     fun place(id: Int): LocationInfo? = sources.places()?.let { TriggerMatch.place(it, id) }?.takeIf { it.enabled }

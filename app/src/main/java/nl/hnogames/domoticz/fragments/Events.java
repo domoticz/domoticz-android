@@ -21,6 +21,7 @@ import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticz.utils.AdminAccess;
 import nl.hnogames.domoticz.utils.AfterRights;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
+import nl.hnogames.domoticz.utils.RightsBeforeLoad;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.EventInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
@@ -35,6 +36,13 @@ public class Events extends DomoticzRecyclerFragment implements DomoticzFragment
     private String filter = "";
     private boolean itemDecorationAdded = false;
     private AdminAccess.State access;
+    private final RightsBeforeLoad rightsThenLoad = new RightsBeforeLoad((task, millis) -> {
+        new Handler(Looper.getMainLooper()).postDelayed(task, millis);
+        return Unit.INSTANCE;
+    }, () -> {
+        if (isAdded() && getView() != null)
+            GetEvents();
+    }, this::checkRights);
 
     @Override
     public void initViews(View root) {
@@ -95,14 +103,7 @@ public class Events extends DomoticzRecyclerFragment implements DomoticzFragment
         try {
             startSwipeRefreshing();
             // after the rights: asking for them can log in again, which drops the session of requests next to it
-            AfterRights load = new AfterRights((task, millis) -> {
-                new Handler(Looper.getMainLooper()).postDelayed(task, millis);
-                return Unit.INSTANCE;
-            }, () -> {
-                if (isAdded() && getView() != null)
-                    GetEvents();
-            });
-            checkRights(load);
+            rightsThenLoad.refresh();
         } catch (Exception ex) {
         }
     }

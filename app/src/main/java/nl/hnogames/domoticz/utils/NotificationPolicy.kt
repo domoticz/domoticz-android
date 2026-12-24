@@ -32,4 +32,14 @@ object NotificationPolicy {
 
     @JvmStatic
     fun isSilent(priority: Int): Boolean = priority < 0
+
+    /**
+     * [sound] comes first and on the calling thread: a notification [withDevice] is only shown once the server
+     * answers, and the alarm must not wait for that. A sound that fails does not lose the notification.
+     */
+    @JvmStatic
+    fun present(withDevice: Boolean, sound: Runnable, showWithDevice: Runnable, showPlain: Runnable) {
+        runCatching { sound.run() }
+        if (withDevice) showWithDevice.run() else showPlain.run()
+    }
 }

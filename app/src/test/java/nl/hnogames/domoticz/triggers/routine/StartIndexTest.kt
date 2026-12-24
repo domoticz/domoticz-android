@@ -119,6 +119,14 @@ class StartIndexTest {
     }
 
     @Test
+    fun ofEqualBeaconsTheLastIsRegistered_inItsPlace() {
+        val beacons = listOf(beaconOf("Hall", "a"), beaconOf("Hall", "b"), beaconOf("Hall", "a"))
+        val registered = StartIndex(Sources(beacons = beacons)).beaconRegistrations()
+        assertEquals(listOf("b", "a"), registered.map { it.id })
+        assertSame(beacons[2], registered[1])
+    }
+
+    @Test
     fun leaving_usesTheRememberedCopy_alsoWhenTheEntryIsOffOrGone() {
         val remembered = network("Home")
         for (stored in listOf(listOf(network("Home", false)), emptyList())) {

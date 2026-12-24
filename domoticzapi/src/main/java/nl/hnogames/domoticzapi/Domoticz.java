@@ -451,7 +451,8 @@ public class Domoticz {
         url += "&senderid=" + SenderId;
         url += "&name=" + Build.MODEL.replace(" ", "");
         url += "&devicetype=Android" + Build.VERSION.SDK_INT;
-        GetRequest(parser, url, true);
+        // the URL carries the push token: never cached, see RequestUtil
+        GetRequest(parser, url, true, false, true);
     }
 
     /**

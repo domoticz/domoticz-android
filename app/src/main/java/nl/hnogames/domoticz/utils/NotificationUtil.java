@@ -53,9 +53,8 @@ public class NotificationUtil {
             return false;
 
         SharedPrefUtil prefUtil = new SharedPrefUtil(context);
-        String loggedNotification = notification.getTitle();
-        if (notification.getTitle().equals(context.getString(R.string.app_name_domoticz)))
-            loggedNotification = notification.getText();
+        final String loggedNotification = notification.getTitle().equals(context.getString(R.string.app_name_domoticz))
+                ? notification.getText() : notification.getTitle();
 
         prefUtil.addUniqueReceivedNotification(loggedNotification);
         prefUtil.addLoggedNotification(notification);
@@ -77,13 +76,13 @@ public class NotificationUtil {
                 NOTIFICATION_ID = NotificationPolicy.notificationId(prefUtil.OverWriteNotifications(),
                         notification.getText(), LATEST_ONLY_ID);
 
-                // Check if we have a device idx - if so, fetch device info first for actionable notification
-                if (notification.getIdx() > 0) {
-                    buildActionableNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, NOTIFICATION_ID);
-                } else {
-                    // No device idx - show standard notification immediately
-                    showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, NOTIFICATION_ID);
-                }
+                // The alarm does not wait for the device: the caller counts its hold from the return of this method.
+                // With a device idx its info is fetched first, for the actionable notification.
+                final int notificationId = NOTIFICATION_ID;
+                NotificationPolicy.present(notification.getIdx() > 0,
+                        () -> HandleAlarmSounds(context, loggedNotification, alarmNot),
+                        () -> buildActionableNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId),
+                        () -> showStandardNotification(context, notification, prefUtil, loggedNotification, alarmNot, mNotificationManager, notificationId));
                 return soundsAlarm(prefUtil, loggedNotification, alarmNot);
             }
         } catch (Exception ex) {
@@ -108,8 +107,6 @@ public class NotificationUtil {
 
         if (mNotificationManager != null)
             mNotificationManager.notify(notificationId, builder.build());
-
-        HandleAlarmSounds(context, loggedNotification, alarmNot);
     }
 
     /**
@@ -154,8 +151,6 @@ public class NotificationUtil {
                 // Show the notification
                 if (mNotificationManager != null)
                     mNotificationManager.notify(notificationId, builder.build());
-
-                HandleAlarmSounds(context, loggedNotification, alarmNot);
             }
 
             @Override
@@ -165,7 +160,9 @@ public class NotificationUtil {
 
             @Override
             public void onError(Exception error) {
-                Log.e("NotificationUtil", "Error fetching device, showing standard notification", error);
+                // the message can quote the request or the server: the kind only
+                Log.e("NotificationUtil", "Error fetching device, showing standard notification: "
+                        + (error == null ? "unknown" : error.getClass().getSimpleName()));
                 showStandardNotification(context, notification, prefUtil, loggedNotification,
                                        alarmNot, mNotificationManager, notificationId);
             }

@@ -1,10 +1,28 @@
 package nl.hnogames.domoticz.utils
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationPolicyTest {
+    @Test
+    fun theAlarmDoesNotWaitForTheDevice() {
+        val done = mutableListOf<String>()
+        var answer: Runnable? = null
+        NotificationPolicy.present(true, { done.add("sound") }, { answer = Runnable { done.add("shown") } }) { done.add("plain") }
+        assertEquals(listOf("sound"), done)
+        answer!!.run()
+        assertEquals(listOf("sound", "shown"), done)
+    }
+
+    @Test
+    fun aFailingAlarmStillShowsTheNotification() {
+        val done = mutableListOf<String>()
+        NotificationPolicy.present(false, { throw IllegalStateException() }, { done.add("device") }) { done.add("plain") }
+        assertEquals(listOf("plain"), done)
+    }
+
     private fun show(muted: List<String>?, title: String = "Door", text: String = "Door opened", enabled: Boolean = true) =
         NotificationPolicy.shouldShow(enabled, muted, title, text, APP)
 

@@ -25,6 +25,7 @@ import nl.hnogames.domoticz.interfaces.UserVariablesClickListener;
 import nl.hnogames.domoticz.utils.AdminAccess;
 import nl.hnogames.domoticz.utils.AfterRights;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
+import nl.hnogames.domoticz.utils.RightsBeforeLoad;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.UserVariableInfo;
 import nl.hnogames.domoticzapi.Interfaces.UserVariablesReceiver;
@@ -38,6 +39,13 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
     private String filter = "";
     private boolean itemDecorationAdded = false;
     private AdminAccess.State access;
+    private final RightsBeforeLoad rightsThenLoad = new RightsBeforeLoad((task, millis) -> {
+        new Handler(Looper.getMainLooper()).postDelayed(task, millis);
+        return Unit.INSTANCE;
+    }, () -> {
+        if (isAdded() && getView() != null)
+            GetVars();
+    }, this::checkRights);
 
     @Override
     public void initViews(View root) {
@@ -97,14 +105,7 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
     private void processUserVariables() {
         startSwipeRefreshing();
         // after the rights: asking for them can log in again, which drops the session of requests next to it
-        AfterRights load = new AfterRights((task, millis) -> {
-            new Handler(Looper.getMainLooper()).postDelayed(task, millis);
-            return Unit.INSTANCE;
-        }, () -> {
-            if (isAdded() && getView() != null)
-                GetVars();
-        });
-        checkRights(load);
+        rightsThenLoad.refresh();
     }
 
     private void checkRights(AfterRights load) {
