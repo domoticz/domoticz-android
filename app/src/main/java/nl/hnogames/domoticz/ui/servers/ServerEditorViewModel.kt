@@ -33,7 +33,7 @@ class ServerEditorViewModel(app: Application, handle: SavedStateHandle) : Androi
     }
 }
 
-private class AndroidServerEditorEnv(private val app: Application) : ServerEditorEnv {
+internal class AndroidServerEditorEnv(private val app: Application) : ServerEditorEnv {
     private val tester by lazy { ConnectionTester(app) }
 
     /** Read anew each time: others save servers too, and a later save elsewhere must not bring back an old list. */

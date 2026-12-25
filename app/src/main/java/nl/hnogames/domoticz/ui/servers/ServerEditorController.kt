@@ -130,6 +130,10 @@ class ServerEditorController(
     var missing = false
         private set
 
+    /** The server as the last successful save stored it. */
+    var storedAs: ServerInfo? = null
+        private set
+
     var testing: TestedAddress? = null
         private set
     var results: Map<TestedAddress, ConnectionTestResult> = emptyMap()
@@ -291,13 +295,30 @@ class ServerEditorController(
         return validate().any { it.field == field && it.code == ServerDraftValidator.Code.HTTP_PUBLIC }
     }
 
-    fun test() {
+    /** Judges [fields] alone, as for a step of a form filled in over several screens; false shows their errors. */
+    fun check(fields: Set<ServerDraftValidator.Field>): Boolean {
+        commitAddresses()
+        issues = validate().filter { it.field in fields }
+        if (issues.any { it.blocks }) {
+            showErrors()
+            return false
+        }
+        changed()
+        return true
+    }
+
+    /** Tests the addresses of the form, or [only] that one. */
+    fun test(only: TestedAddress? = null) {
         if (finished != null || testing != null) return
         commitAddresses()
         results = emptyMap()
-        val sides = if (draft.localDiffers) TestedAddress.values().toList() else listOf(TestedAddress.REMOTE)
+        val sides = only?.let { listOf(it) }
+            ?: if (draft.localDiffers) TestedAddress.values().toList() else listOf(TestedAddress.REMOTE)
         // a test needs no name
         issues = validate(homeMayStay = false).filter { it.field != ServerDraftValidator.Field.NAME }
+        if (only == TestedAddress.REMOTE) issues = issues.filter {
+            it.field == ServerDraftValidator.Field.REMOTE_ADDRESS || it.field == ServerDraftValidator.Field.REMOTE_PORT
+        }
         when {
             issues.any { it.blocks } -> showErrors()
             sides.any { needsRetype(it) } -> tell(EditorNotice.ENTER_PASSWORD)
@@ -350,6 +371,7 @@ class ServerEditorController(
         when (result) {
             ServerUtil.Result.OK -> {
                 finished = true
+                storedAs = edited
                 env.saved(current, edited)
             }
             ServerUtil.Result.DUPLICATE_NAME -> {

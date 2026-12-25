@@ -1954,6 +1954,8 @@
     <string name="server_list_replace_message">Only %1$s stays. All other stored servers are lost, with their addresses, passwords and home networks. Routines and widgets for them stop working.</string>
     <string name="server_list_replace_message_empty">The new list starts empty. All stored servers are lost, with their addresses, passwords and home networks. Routines and widgets for them stop working.</string>
     <string name="server_list_replace_failed">The list could not be replaced. Nothing was removed.</string>
+    <string name="onboarding_server_name">Domoticz</string>
+    <string name="onboarding_demo_name">Demo</string>
     <string name="server_editor_title_add">Add server</string>
     <string name="server_editor_title_edit">Edit server</string>
     <string name="server_editor_close">Close</string>
