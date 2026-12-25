@@ -321,6 +321,7 @@ class RoutineActionPlannerTest {
             RunOutcome.SERVER_MISSING to MemberResult.MissingServer,
             RunOutcome.NOTHING_TO_SEND to MemberResult.AlreadyInState,
             RunOutcome.REFUSED to MemberResult.Refused("why"),
+            RunOutcome.SIGN_IN_NEEDED to MemberResult.Refused(RoutineRefusal.SIGN_IN.name),
         )
         assertEquals(RunOutcome.values().toSet(), expected.keys)
         for ((outcome, result) in expected) assertEquals(result, RoutineActionPlanner.memberResult(outcome, "why"))

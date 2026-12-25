@@ -37,6 +37,7 @@ class ServerEditorFragment : Fragment() {
     private var views: Views? = null
     private var form: ServerFormBinder? = null
     private var dialog: AlertDialog? = null
+    private val codePrompt = CodePrompt()
     private var moreOpen = false
 
     private class Views(root: View) {
@@ -119,6 +120,7 @@ class ServerEditorFragment : Fragment() {
         dialog?.setOnDismissListener(null)
         dialog?.dismiss()
         dialog = null
+        codePrompt.dismiss()
         form?.let {
             moreOpen = it.moreOpen
             it.destroy()
@@ -139,6 +141,7 @@ class ServerEditorFragment : Fragment() {
         form?.render()
         renderTest(v, draft)
         renderDialog()
+        codePrompt.render(requireContext(), editor, editor.draft.name)
         editor.focus?.let {
             editor.focusShown()
             form?.showField(it)

@@ -25,6 +25,7 @@ class ServerEditorControllerTest {
         var saves = 0
         val updatedNames = mutableListOf<String>()
         val tests = mutableListOf<Pair<TestedAddress, (ConnectionTestResult) -> Unit>>()
+        val codes = mutableListOf<String?>()
         var cancels = 0
 
         override fun find(id: String, name: String) =
@@ -46,9 +47,11 @@ class ServerEditorControllerTest {
         }
 
         override fun test(
-            draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, done: (ConnectionTestResult) -> Unit,
+            draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, code: String?,
+            done: (ConnectionTestResult) -> Unit,
         ) {
             tests += tested to done
+            codes += code
         }
 
         override fun cancelTest() {
@@ -84,6 +87,33 @@ class ServerEditorControllerTest {
         editor.setLocalDiffers(false)
 
         assertTrue(editor.replacesHome)
+    }
+
+    @Test fun aCodeIsAskedForOnceAndOnlyPassedOn() {
+        env.stored = server()
+        val editor = ServerEditorController(state, env) {}
+        editor.start("id-1", "Home")
+        editor.test()
+        env.tests[0].second(ConnectionTestResult.CodeNeeded(false))
+        assertEquals(ConnectionTestResult.CodeNeeded(false), editor.codeAsk)
+        assertNull(editor.testing)
+
+        editor.submitCode("123456")
+        editor.submitCode("123456")
+
+        assertEquals(listOf(null, "123456"), env.codes)
+        assertNull(editor.codeAsk)
+        env.tests[1].second(ConnectionTestResult.CodeNeeded(true))
+        assertEquals(true, editor.codeAsk?.wrong)
+
+        editor.cancelCode()
+
+        assertNull(editor.codeAsk)
+        assertNull(editor.testing)
+        assertEquals(ConnectionTestResult.CodeNeeded(true), editor.results[TestedAddress.REMOTE])
+        assertEquals(2, env.tests.size)
+        // nothing of the code is kept, also not for a process death
+        assertFalse(state.map.values.any { "123456" in it.orEmpty() })
     }
 
     private fun server() = ServerInfo().apply {

@@ -2058,4 +2058,13 @@
     <string name="server_editor_gone_title">This server no longer exists</string>
     <string name="server_editor_gone_message">Add it again as a new server?</string>
     <string name="server_editor_gone_add">Add</string>
+    <string name="sign_in_code_title">Sign-in code</string>
+    <string name="sign_in_code_message">Enter the code from your authenticator app for %1$s.</string>
+    <string name="sign_in_code_hint">6-digit code</string>
+    <string name="sign_in_code_wrong">Wrong code or login. Try again.</string>
+    <string name="sign_in_code_unreachable">Cannot reach the server.</string>
+    <string name="sign_in_action">Sign in</string>
+    <string name="sign_in_notification">Tap to sign in to %1$s.</string>
+    <string name="server_editor_test_code">The server asks for a sign-in code.</string>
+    <string name="routine_refused_sign_in">Sign in needed</string>
 </resources>

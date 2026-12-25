@@ -177,6 +177,9 @@ public class MainActivity extends AppCompatAssistActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        nl.hnogames.domoticz.ui.signin.SignIn.opened(getIntent());
+        getSupportFragmentManager().setFragmentResultListener(
+                nl.hnogames.domoticz.ui.signin.SignInDialogFragment.RESULT, this, (key, result) -> retryConnection());
         super.onCreate(savedInstanceState);
         if (currentTitle == null && savedInstanceState != null)
             currentTitle = savedInstanceState.getString(STATE_TITLE);
@@ -458,6 +461,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
     @Override
     protected void onNewIntent(Intent intent) {
+        nl.hnogames.domoticz.ui.signin.SignIn.opened(intent);
         super.onNewIntent(intent);
         handleShortcutAction(intent);
     }
@@ -1574,6 +1578,7 @@ public class MainActivity extends AppCompatAssistActivity {
     public void retryConnection() {
         // the user is in the app already: no new unlock
         fromSettings = true;
+        nl.hnogames.domoticz.ui.signin.SignIn.retry();
         reloadFromScratch();
     }
 
@@ -1800,6 +1805,7 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
     public void onResume() {
         super.onResume();
+        nl.hnogames.domoticz.ui.signin.SignIn.resumed(this);
 
         // the system may have switched dark/light while the app was not running
         nl.hnogames.domoticz.widgets.WidgetNightSync.onSystemUiMode(getApplicationContext());
@@ -1858,6 +1864,7 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
 
     public void onPause() {
+        nl.hnogames.domoticz.ui.signin.SignIn.paused(this);
         if (oTalkBackUtil != null) {
             oTalkBackUtil.Stop();
             oTalkBackUtil = null;

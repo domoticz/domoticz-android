@@ -107,6 +107,8 @@ import nl.hnogames.domoticzapi.Utils.RequestUtil;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticzapi.Utils.SessionUtil;
 import nl.hnogames.domoticzapi.Utils.UsefulBits;
+import nl.hnogames.domoticzapi.Utils.SignInNeededException;
+import nl.hnogames.domoticzapi.Utils.TwoFactor;
 import nl.hnogames.domoticzapi.Utils.VolleyUtil;
 
 public class Domoticz {
@@ -124,6 +126,7 @@ public class Domoticz {
     private final HomeNetwork mHomeNetwork = new HomeNetwork(this::createWifi);
     private Context mContext;
     private boolean freshRequests;
+    private boolean pinned;
 
     public Domoticz(Context mContext, RequestQueue queue) {
         this.mContext = mContext;
@@ -151,6 +154,7 @@ public class Domoticz {
         this.queue = queue;
         this.mSessionUtil = new SessionUtil(mContext, sessionScope);
         this.mServerUtil = new ServerUtil(mContext, pinned);
+        this.pinned = true;
         this.mDomoticzUrls = new DomoticzUrls(this);
     }
 
@@ -337,6 +341,8 @@ public class Domoticz {
             VolleyError volleyError = (VolleyError) error;
             errorMessage = mVolleyUtil.getVolleyErrorMessage(volleyError);
         }
+        if (error instanceof SignInNeededException)
+            errorMessage = mContext.getString(R.string.sign_in_needed);
         if (UsefulBits.isEmpty(errorMessage))
             errorMessage = error.getMessage();
         return errorMessage;
@@ -520,22 +526,111 @@ public class Domoticz {
         CommandRequest(parser, url);
     }
 
+    /** The login of a screen which starts. A session made with a two-factor code is kept. */
     public void checkLogin(LoginReceiver loginReceiver) {
-        if (!login().mayLogIn()) {
+        String server = serverName();
+        TwoFactor.State state = mSessionUtil.getSecondFactor(server);
+        if (state == TwoFactor.State.SESSION) mSessionUtil.adoptSession(server);
+        if (TwoFactor.keepsSession(state, !mSessionUtil.getSessionCookie().isEmpty())) {
             loginReceiver.OnReceive(new LoginInfo());
+            return;
+        }
+        logIn(loginReceiver);
+    }
+
+    private String serverName() {
+        ServerInfo server = getServerUtil().getActiveServer();
+        return server == null || server.getServerName() == null ? "" : server.getServerName();
+    }
+
+    private void logIn(final LoginReceiver loginReceiver) {
+        final String server = serverName();
+        LoginReceiver judged = new LoginReceiver() {
+            @Override
+            public void OnReceive(LoginInfo info) {
+                TwoFactor.State before = mSessionUtil.getSecondFactor(server);
+                TwoFactor.State after = TwoFactor.afterLogin(before, info.getStatus(), info.getRequire2FA());
+                if (after != before) mSessionUtil.setSecondFactor(server, after);
+                if (info.getRequire2FA()) onError(signInNeeded(server));
+                else loginReceiver.OnReceive(info);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                loginReceiver.onError(error);
+            }
+        };
+        postLogin(null, judged, new LoginParser(judged));
+    }
+
+    /**
+     * Logs in with a two-factor [code] and asks for a long session. The code is only sent, never kept or logged.
+     */
+    public void signIn(String code, final TwoFactor.SignInReceiver receiver) {
+        final String server = serverName();
+        postLogin(code, new LoginReceiver() {
+            @Override
+            public void OnReceive(LoginInfo info) {
+                TwoFactor.CodeResult result = TwoFactor.judge(info.getStatus(), info.getRequire2FA());
+                if (result == TwoFactor.CodeResult.SIGNED_IN)
+                    mSessionUtil.setSecondFactor(server, TwoFactor.State.SESSION);
+                receiver.onResult(result);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                receiver.onResult(TwoFactor.judgeError(error));
+            }
+        }, null);
+    }
+
+    private SignInNeededException signInNeeded(String server) {
+        TwoFactor.Listener listener = TwoFactor.listener;
+        if (listener != null) listener.onSignInNeeded(server, pinned);
+        return new SignInNeededException();
+    }
+
+    /** Logs in again for a failed request, or says why not. [resend] runs after a successful login. */
+    private void logInAgain(Exception error, final JSONParserInterface parser, final Runnable resend) {
+        String server = serverName();
+        TwoFactor.OnFailure next = TwoFactor.onFailure(mSessionUtil.getSecondFactor(server),
+                RequestRules.isSessionRefused(error));
+        if (!login().mayLogIn() || next != TwoFactor.OnFailure.LOG_IN) {
+            Exception told = next == TwoFactor.OnFailure.SIGN_IN_NEEDED ? signInNeeded(server) : error;
+            if (parser != null)
+                parser.onError(told);
+            return;
+        }
+        logIn(new LoginReceiver() {
+            @Override
+            public void OnReceive(LoginInfo mLoginInfo) {
+                resend.run();
+            }
+
+            @Override
+            public void onError(Exception error) {
+                if (parser != null)
+                    parser.onError(error);
+            }
+        });
+    }
+
+    /** [parser] gets the reply of a login without a code, where a failed one still counts for basic auth. */
+    private void postLogin(String code, LoginReceiver receiver, LoginParser parser) {
+        if (!login().mayLogIn()) {
+            receiver.OnReceive(new LoginInfo());
             return;
         }
         mSessionUtil.clearSessionCookie();
         String baseUsername = getUserCredentials(Authentication.USERNAME);
         String basePassword = getUserCredentials(Authentication.PASSWORD);
         if (UsefulBits.isEmpty(baseUsername) || UsefulBits.isEmpty(basePassword)) {
-            loginReceiver.OnReceive(new LoginInfo());
+            receiver.OnReceive(new LoginInfo());
             return;
         }
 
         String username = UsefulBits.encodeBase64(getUserCredentials(Authentication.USERNAME));
         String password = UsefulBits.getMd5String(getUserCredentials(Authentication.PASSWORD));
-        LoginParser parser = new LoginParser(loginReceiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CHECKLOGIN);
         Log.v(TAG, "Url: " + LogRedactor.redactUrl(url));
 
@@ -543,9 +638,15 @@ public class Domoticz {
         try {
             params.put("username", URLEncoder.encode(username, "UTF-8"));
             params.put("password", URLEncoder.encode(password, "UTF-8"));
-            LoginPostRequest(parser, url, params);
+            if (code == null) {
+                LoginPostRequest(parser, url, params);
+            } else {
+                params.put("2fatotp", URLEncoder.encode(code, "UTF-8"));
+                params.put("rememberme", "true");
+                CodePostRequest(receiver, url, params);
+            }
         } catch (Exception e) {
-            e.printStackTrace();
+            receiver.onError(e);
         }
     }
 
@@ -1148,29 +1249,17 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                if (!login().mayLogIn() || !RequestRules.mayResend(setCommand, error)) {
+                if (!RequestRules.mayResend(setCommand, error)) {
                     if (parser != null)
                         parser.onError(error);
                     return;
                 }
-                //retry after login
-                checkLogin(new LoginReceiver() {
-                    @Override
-                    public void OnReceive(LoginInfo mLoginInfo) {
-                        RequestUtil.makeJsonGetRequest(defaultListener, url, mSessionUtil,
-                                login(),
-                                BasicAuthDetected,
-                                queue,
-                                setCommand,
-                                noCache || freshRequests);
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        if (parser != null)
-                            parser.onError(error);
-                    }
-                });
+                logInAgain(error, parser, () -> RequestUtil.makeJsonGetRequest(defaultListener, url, mSessionUtil,
+                        login(),
+                        BasicAuthDetected,
+                        queue,
+                        setCommand,
+                        noCache || freshRequests));
             }
         };
 
@@ -1256,27 +1345,10 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                if (!login().mayLogIn()) {
-                    if (parser != null)
-                        parser.onError(error);
-                    return;
-                }
-                //retry after login
-                checkLogin(new LoginReceiver() {
-                    @Override
-                    public void OnReceive(LoginInfo mLoginInfo) {
-                        RequestUtil.makeJsonGetResultRequest(defaultListener,
-                                url, mSessionUtil,
-                                login(),
-                                BasicAuthDetected, queue, noCache || freshRequests);
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        if (parser != null)
-                            parser.onError(error);
-                    }
-                });
+                logInAgain(error, parser, () -> RequestUtil.makeJsonGetResultRequest(defaultListener,
+                        url, mSessionUtil,
+                        login(),
+                        BasicAuthDetected, queue, noCache || freshRequests));
             }
         };
 
@@ -1311,6 +1383,24 @@ public class Domoticz {
                 freshRequests);
     }
 
+    private void CodePostRequest(final LoginReceiver receiver, final String url, final Map<String, String> params) {
+        RequestUtil.makeJsonPostRequest(new VolleyErrorListener() {
+            @Override
+            public void onDone(JSONObject response) {
+                try {
+                    receiver.OnReceive(response == null ? new LoginInfo() : new LoginInfo(response));
+                } catch (JSONException e) {
+                    receiver.onError(e);
+                }
+            }
+
+            @Override
+            public void onError(Exception error) {
+                receiver.onError(error);
+            }
+        }, url, params, mSessionUtil, login(), BasicAuthDetected, queue, true);
+    }
+
     private void PostRequest(@Nullable final JSONParserInterface parser,
                              final String url,
                              final Map<String, String> params,
@@ -1338,27 +1428,10 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                if (!login().mayLogIn()) {
-                    if (parser != null)
-                        parser.onError(error);
-                    return;
-                }
-                //retry after login
-                checkLogin(new LoginReceiver() {
-                    @Override
-                    public void OnReceive(LoginInfo mLoginInfo) {
-                        RequestUtil.makeJsonPostRequest(defaultListener,
-                                url, params, mSessionUtil,
-                                login(),
-                                BasicAuthDetected, queue);
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        if (parser != null)
-                            parser.onError(error);
-                    }
-                });
+                logInAgain(error, parser, () -> RequestUtil.makeJsonPostRequest(defaultListener,
+                        url, params, mSessionUtil,
+                        login(),
+                        BasicAuthDetected, queue));
             }
         };
 

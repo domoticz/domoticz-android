@@ -33,6 +33,7 @@ object RoutineEditorStrings {
             RoutineRefusal.MEMBERS_UNREADABLE -> R.string.routine_refused_members_read
             RoutineRefusal.UNSUPPORTED -> R.string.routine_refused_unsupported
             RoutineRefusal.CODE_SERVER -> R.string.routine_refused_code_server
+            RoutineRefusal.SIGN_IN -> R.string.routine_refused_sign_in
             else -> R.string.routine_refused_other
         }
     )

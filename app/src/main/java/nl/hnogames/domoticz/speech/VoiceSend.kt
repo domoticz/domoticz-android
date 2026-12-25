@@ -47,7 +47,7 @@ data class VoiceDeviceFacts(val family: DeviceFamily, val setpoint: DeviceContro
 data class VoiceSetpointBounds(val prefMin: Double, val prefMax: Double)
 
 /** The texts a finished voice send needs. */
-data class VoiceSendTexts(val refusedLock: String, val refusedProtected: String, val changed: String, val serverMissing: String)
+data class VoiceSendTexts(val refusedLock: String, val refusedProtected: String, val changed: String, val serverMissing: String, val signInNeeded: String = "")
 
 /** Pure decisions of sending a command made from a template: which server, whether the device is still the one heard, what to send. */
 object VoiceSend {
@@ -151,7 +151,7 @@ object VoiceSend {
                 }
             )
         }
-        return SpeechSend.event(outcome, reason, SpeechSendTexts(texts.refusedLock, texts.serverMissing))
+        return SpeechSend.event(outcome, reason, SpeechSendTexts(texts.refusedLock, texts.serverMissing, texts.signInNeeded))
     }
 
     /** The names to show; a name that more than one choice has gets its idx, so that they can be told apart. */

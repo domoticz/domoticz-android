@@ -12,6 +12,7 @@ import nl.hnogames.domoticz.widgets.WidgetCommandResult
 import nl.hnogames.domoticz.widgets.WidgetDeadline
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticz.widgets.WidgetServers
+import nl.hnogames.domoticzapi.Utils.SignInNeededException
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Domoticz
@@ -51,6 +52,9 @@ enum class RunOutcome {
     /** No answer, no device, a network error or a timeout. */
     FAILED,
 
+    /** The server asks for a two-factor code: nothing was sent. */
+    SIGN_IN_NEEDED,
+
     /** The entry's server is no longer configured: kept, not fired. */
     SERVER_MISSING,
 
@@ -82,6 +86,11 @@ object SwitchExecutor {
         val server = resolution.server ?: return TargetServer.Missing
         return TargetServer.Found(server, resolution.legacy)
     }
+
+    /** The outcome of a request which failed with [error]. */
+    @JvmStatic
+    fun failureOf(error: Exception?): RunOutcome =
+        if (error is SignInNeededException) RunOutcome.SIGN_IN_NEEDED else RunOutcome.FAILED
 
     /** The server answer to an outcome. [body] is what the set command returned. */
     @JvmStatic
@@ -228,7 +237,7 @@ object SwitchExecutor {
                 Log.w(TAG, "$kind starter for idx ${target.idx}: device lookup failed: ${error?.javaClass?.simpleName}")
                 // a reply without a result: the server has no device with this idx
                 if (!once.get() && error != null && Domoticz.isMissingResult(error)) onNoDevice()
-                done(RunOutcome.FAILED, null)
+                done(failureOf(error), null)
             }
         }, target.idx, target.isSceneOrGroup)
     }
@@ -335,7 +344,7 @@ object SwitchExecutor {
 
             override fun onError(error: Exception?) {
                 Log.w(TAG, "$kind starter for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
-                done(RunOutcome.FAILED, null)
+                done(failureOf(error), null)
             }
         }
         if (step.doubleValue != null)

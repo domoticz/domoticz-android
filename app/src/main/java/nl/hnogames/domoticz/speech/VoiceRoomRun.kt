@@ -52,7 +52,8 @@ object VoiceRoomRun {
                 if (decision === VoiceSendDecision.Changed || blocked == SceneBlock.UNREADABLE) null
                 else skip(decision, blocked).name
             )
-            RunOutcome.REJECTED, RunOutcome.WRONG_CODE, RunOutcome.NOTHING_TO_SEND -> MemberResult.Refused(null)
+            RunOutcome.REJECTED, RunOutcome.WRONG_CODE, RunOutcome.NOTHING_TO_SEND, RunOutcome.SIGN_IN_NEEDED ->
+                MemberResult.Refused(null)
             RunOutcome.FAILED -> if (found) MemberResult.NoAnswer else MemberResult.Refused(null)
             RunOutcome.SERVER_MISSING -> MemberResult.MissingServer
         }

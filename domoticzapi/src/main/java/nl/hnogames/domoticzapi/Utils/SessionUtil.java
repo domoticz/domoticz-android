@@ -10,6 +10,8 @@ import java.util.Map;
 
 public class SessionUtil {
     private static final String SET_COOKIE_KEY = "Set-Cookie";
+    private static final String SECOND_FACTOR_KEY = "TFA_";
+    private static final String SECOND_FACTOR_NOTIFIED_KEY = "TFA_NOTIFIED_";
     private static final String OLD_SESSION_COOKIE = "SID";
     private static final String NEW_SESSION_COOKIE = "DMZSID";
     private static final String DEFAULT_COOKIE_EXPIRE_KEY = "CookieExpire";
@@ -51,7 +53,44 @@ public class SessionUtil {
         prefs.edit()
                 .remove(DEFAULT_PREF_SESSION_COOKIE + "_" + scope)
                 .remove(DEFAULT_COOKIE_EXPIRE_KEY + "_" + scope)
+                .remove(SECOND_FACTOR_KEY + scope)
+                .remove(SECOND_FACTOR_NOTIFIED_KEY + scope)
                 .apply();
+    }
+
+    public final TwoFactor.State getSecondFactor(String serverName) {
+        String stored = prefs.getString(SECOND_FACTOR_KEY + serverScope(serverName), null);
+        for (TwoFactor.State state : TwoFactor.State.values())
+            if (state.name().equals(stored)) return state;
+        return TwoFactor.State.NONE;
+    }
+
+    public final void setSecondFactor(String serverName, TwoFactor.State state) {
+        String scope = serverScope(serverName);
+        if (state == TwoFactor.State.NONE) editor.remove(SECOND_FACTOR_KEY + scope);
+        else editor.putString(SECOND_FACTOR_KEY + scope, state.name());
+        if (state != TwoFactor.State.NEEDED) editor.remove(SECOND_FACTOR_NOTIFIED_KEY + scope);
+        editor.commit();
+    }
+
+    /** True the first time it is asked while the server waits for a code. */
+    public final boolean claimSignInNotice(String serverName) {
+        String key = SECOND_FACTOR_NOTIFIED_KEY + serverScope(serverName);
+        if (prefs.getBoolean(key, false)) return false;
+        editor.putBoolean(key, true);
+        editor.commit();
+        return true;
+    }
+
+    public final void putSessionCookie(String cookie) {
+        editor.putString(PREF_SESSION_COOKIE, cookie);
+        editor.commit();
+    }
+
+    /** Takes over the session of [serverName]'s own scope when this one has none. */
+    public final void adoptSession(String serverName) {
+        String cookie = prefs.getString(DEFAULT_PREF_SESSION_COOKIE + "_" + serverScope(serverName), "");
+        if (getSessionCookie().isEmpty() && !cookie.isEmpty()) putSessionCookie(cookie);
     }
 
     /** Removes every stored session whose scope starts with [scopePrefix]. */

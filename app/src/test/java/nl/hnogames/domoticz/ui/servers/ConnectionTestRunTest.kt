@@ -2,6 +2,8 @@ package nl.hnogames.domoticz.ui.servers
 
 import com.android.volley.TimeoutError
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -12,7 +14,7 @@ class ConnectionTestRunTest {
         val calls = mutableListOf<String>()
         var throwOn: String? = null
         lateinit var blocked: (Boolean) -> Unit
-        lateinit var login: () -> Unit
+        lateinit var login: (TestLogin) -> Unit
         lateinit var version: (String?, Exception?) -> Unit
         lateinit var devices: (Int, Exception?) -> Unit
 
@@ -22,7 +24,7 @@ class ConnectionTestRunTest {
         }
 
         override fun blocked(done: (Boolean) -> Unit) { blocked = done; called("blocked") }
-        override fun login(done: () -> Unit) { login = done; called("login") }
+        override fun login(done: (TestLogin) -> Unit) { login = done; called("login") }
         override fun version(done: (String?, Exception?) -> Unit) { version = done; called("version") }
         override fun devices(done: (Int, Exception?) -> Unit) { devices = done; called("devices") }
     }
@@ -36,8 +38,39 @@ class ConnectionTestRunTest {
     private fun toDevices(version: String? = "2025.1") {
         run.start()
         client.blocked(false)
-        client.login()
+        client.login(TestLogin.DONE)
         client.version(version, null)
+    }
+
+    @Test fun aServerWhichAsksForACodeEndsTheTestBeforeAnyRead() {
+        for (login in listOf(TestLogin.CODE_NEEDED, TestLogin.CODE_WRONG)) {
+            val client = Client()
+            val told = mutableListOf<ConnectionTestResult>()
+            ConnectionTestRun(client, {}, {}) { told += it }.start()
+            client.blocked(false)
+            client.login(login)
+            assertEquals(listOf("blocked", "login"), client.calls)
+            assertEquals(listOf<ConnectionTestResult>(ConnectionTestResult.CodeNeeded(login == TestLogin.CODE_WRONG)), told)
+        }
+    }
+
+    @Test fun aCodeSessionIsOnlyForTheSameAddressAndLogin() {
+        fun server(change: ServerInfo.() -> Unit = {}) = ServerInfo().apply {
+            remoteServerUrl = "host"
+            remoteServerUsername = "me"
+            remoteServerPassword = "pw"
+            setLocalSameAddressAsRemote()
+            change()
+        }
+        assertTrue(sameSignIn(server(), server()))
+        assertFalse(sameSignIn(server(), server { remoteServerUrl = "other" }))
+        assertFalse(sameSignIn(server(), server { remoteServerPassword = "new" }))
+        val home = server { remoteServerUrl = "192.168.0.2" }
+        assertFalse(sameSignIn(home, server { localServerUrl = "192.168.0.2" }))
+        assertTrue(sameSignIn(home, server {
+            localServerUrl = "192.168.0.2"
+            setIsLocalServerAddressDifferent(true)
+        }))
     }
 
     private fun missingResult() = JSONException("No value for result")
@@ -74,7 +107,7 @@ class ConnectionTestRunTest {
     @Test fun aFailedVersionStops() {
         run.start()
         client.blocked(false)
-        client.login()
+        client.login(TestLogin.DONE)
         client.version(null, TimeoutError())
         assertEquals(listOf("blocked", "login", "version"), client.calls)
         assertEquals(ConnectionTestResult.CannotReach, results.single())
@@ -94,7 +127,7 @@ class ConnectionTestRunTest {
         run.cancel()
         assertEquals(1, cleanups)
         assertEquals(1, restores)
-        client.login()
+        client.login(TestLogin.DONE)
         assertEquals(2, cleanups)
         // shared state may belong to a newer test by now
         assertEquals(1, restores)
@@ -106,7 +139,7 @@ class ConnectionTestRunTest {
         client.throwOn = "version"
         run.start()
         client.blocked(false)
-        client.login()
+        client.login(TestLogin.DONE)
         assertEquals(ConnectionTestResult.Failed, results.single())
         assertEquals(1, cleanups)
     }

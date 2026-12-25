@@ -7,11 +7,13 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil
 /** Which address of a draft is tested, with its own login. */
 enum class TestedAddress { REMOTE, LOCAL }
 
+enum class TestLogin { DONE, CODE_NEEDED, CODE_WRONG }
+
 /** The reads a test does. Every call answers through its callback. */
 interface ConnectionTestClient {
     /** True when a missing permission keeps the app from reaching the address. */
     fun blocked(done: (Boolean) -> Unit)
-    fun login(done: () -> Unit)
+    fun login(done: (TestLogin) -> Unit)
     fun version(done: (version: String?, error: Exception?) -> Unit)
     fun devices(done: (count: Int, error: Exception?) -> Unit)
 }
@@ -35,7 +37,12 @@ class ConnectionTestRun(
         client.blocked { blocked ->
             answer(0) {
                 if (blocked) finish(ConnectionTestResult.LocalNetworkPermission)
-                else client.login { answer(1) { readVersion() } }
+                else client.login { login ->
+                    answer(1) {
+                        if (login == TestLogin.DONE) readVersion()
+                        else finish(ConnectionTestResult.CodeNeeded(wrong = login == TestLogin.CODE_WRONG))
+                    }
+                }
             }
         }
     }
@@ -97,6 +104,19 @@ class ConnectionTestRun(
         restore()
         cleanup()
     }
+}
+
+/** Whether [saved] signs in with one of its addresses as the [tested] server of a test did. */
+fun sameSignIn(tested: ServerInfo, saved: ServerInfo): Boolean {
+    fun ServerInfo.remote() = listOf(
+        remoteServerUrl, remoteServerPort, remoteServerDirectory, remoteServerSecure,
+        remoteServerUsername, remoteServerPassword,
+    )
+    val home = listOf(
+        saved.localServerUrl, saved.localServerPort, saved.localServerDirectory, saved.localServerSecure,
+        saved.localServerUsername, saved.localServerPassword,
+    )
+    return tested.remote() == saved.remote() || saved.isLocalServerAddressDifferent && tested.remote() == home
 }
 
 /**

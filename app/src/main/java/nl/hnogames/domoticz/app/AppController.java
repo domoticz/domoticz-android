@@ -148,6 +148,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         SerializableManager.removeUnreadCaches(this);
         initializeUserFirebase();
 
+        nl.hnogames.domoticz.ui.signin.SignIn.init(this);
         registerActivityLifecycleCallbacks(new AppLifecycleTracker());
         registerActivityLifecycleCallbacks(new ThirdPartyThemeCallbacks());
 

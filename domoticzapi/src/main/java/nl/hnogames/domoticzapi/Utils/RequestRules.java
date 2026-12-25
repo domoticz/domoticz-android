@@ -46,6 +46,15 @@ public final class RequestRules {
         return false;
     }
 
+    /** A 401: the server does not know the session. A 403 is a right which the user lacks, so the session stays. */
+    public static boolean isSessionRefused(Throwable error) {
+        if (error instanceof VolleyError) {
+            VolleyError volley = (VolleyError) error;
+            if (volley.networkResponse != null && volley.networkResponse.statusCode == 403) return false;
+        }
+        return isAuthFailure(error);
+    }
+
     /**
      * Delivers a POST reply to the listener exactly once: the reply when it has a status, an error for status ERROR, else
      * null. Returns that error, so the caller can log it.

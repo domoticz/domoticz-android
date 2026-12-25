@@ -72,7 +72,8 @@ class OnboardingControllerTest {
         override fun saved(before: ServerInfo?, after: ServerInfo) = Unit
 
         override fun test(
-            draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, done: (ConnectionTestResult) -> Unit,
+            draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, code: String?,
+            done: (ConnectionTestResult) -> Unit,
         ) {
             tests += tested to done
         }

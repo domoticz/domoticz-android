@@ -22,6 +22,9 @@ sealed class ConnectionTestResult {
     object NoRights : ConnectionTestResult()
     object LocalNetworkPermission : ConnectionTestResult()
 
+    /** The server asks for a two-factor code; [wrong] when the one which was given did not do. */
+    data class CodeNeeded(val wrong: Boolean) : ConnectionTestResult()
+
     /** It answered, but the request failed. */
     object Failed : ConnectionTestResult()
 

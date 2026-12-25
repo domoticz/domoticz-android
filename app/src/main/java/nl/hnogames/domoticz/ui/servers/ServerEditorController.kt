@@ -22,7 +22,10 @@ interface ServerEditorEnv {
     fun saved(before: ServerInfo?, after: ServerInfo)
 
     /** Tries an address without storing anything; [done] is called once, unless [cancelTest] comes first. */
-    fun test(draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, done: (ConnectionTestResult) -> Unit)
+    fun test(
+        draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, code: String?,
+        done: (ConnectionTestResult) -> Unit,
+    )
     fun cancelTest()
 }
 
@@ -138,6 +141,11 @@ class ServerEditorController(
         private set
     var results: Map<TestedAddress, ConnectionTestResult> = emptyMap()
         private set
+
+    /** The code which a test waits for; kept in memory only, a process death ends the question. */
+    var codeAsk: ConnectionTestResult.CodeNeeded? = null
+        private set
+    private var waitingSides: List<TestedAddress> = emptyList()
 
     val isNew: Boolean get() = id == null
 
@@ -324,6 +332,7 @@ class ServerEditorController(
         if (finished != null || testing != null) return
         commitAddresses()
         results = emptyMap()
+        codeAsk = null
         val sides = only?.let { listOf(it) }
             ?: if (draft.localDiffers) TestedAddress.values().toList() else listOf(TestedAddress.REMOTE)
         // a test needs no name
@@ -345,14 +354,31 @@ class ServerEditorController(
         changed()
     }
 
-    private fun run(sides: List<TestedAddress>) {
+    /** Runs the test which asked for a code again, with [code]. */
+    fun submitCode(code: String) {
+        if (codeAsk == null || testing != null) return
+        codeAsk = null
+        run(waitingSides, code)
+    }
+
+    fun cancelCode() {
+        if (codeAsk == null) return
+        codeAsk = null
+        changed()
+    }
+
+    private fun run(sides: List<TestedAddress>, code: String? = null) {
         val side = sides.first()
         testing = side
         changed()
-        env.test(draft, original, side) { result ->
+        env.test(draft, original, side, code) { result ->
             results = results + (side to result)
             testing = null
-            if (sides.size > 1) run(sides.drop(1)) else changed()
+            if (result is ConnectionTestResult.CodeNeeded) {
+                codeAsk = result
+                waitingSides = sides
+                changed()
+            } else if (sides.size > 1) run(sides.drop(1)) else changed()
         }
     }
 
@@ -508,6 +534,7 @@ class ServerEditorController(
             // a result is of what was tested
             cancelTest()
             results = emptyMap()
+            codeAsk = null
             issues = emptyList()
         }
         persist()

@@ -64,6 +64,9 @@ enum class RoutineRefusal {
     SETPOINT_STEP,
     NOT_SETTABLE,
 
+    /** The server asks for a two-factor code. */
+    SIGN_IN,
+
     /** The selector no longer has this level. */
     NO_SUCH_LEVEL,
 
@@ -180,6 +183,7 @@ object RoutineActionPlanner {
         RunOutcome.SENT -> MemberResult.Sent
         RunOutcome.NOTHING_TO_SEND -> MemberResult.AlreadyInState
         RunOutcome.WRONG_CODE, RunOutcome.REJECTED, RunOutcome.REFUSED -> MemberResult.Refused(reason)
+        RunOutcome.SIGN_IN_NEEDED -> MemberResult.Refused(RoutineRefusal.SIGN_IN.name)
         RunOutcome.FAILED -> MemberResult.NoAnswer
         RunOutcome.SERVER_MISSING -> MemberResult.MissingServer
     }

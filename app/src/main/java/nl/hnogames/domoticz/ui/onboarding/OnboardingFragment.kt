@@ -23,6 +23,7 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.ui.routines.RoutineConfirmDialog
 import nl.hnogames.domoticz.ui.routines.editor.RoutineReviewActivity
+import nl.hnogames.domoticz.ui.servers.CodePrompt
 import nl.hnogames.domoticz.ui.servers.ConnectionTestResult
 import nl.hnogames.domoticz.ui.servers.EditorNotice
 import nl.hnogames.domoticz.ui.servers.ServerEditorController
@@ -40,6 +41,7 @@ import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil
  * cards of the server editor.
  */
 class OnboardingFragment : Fragment() {
+    private val codePrompt = CodePrompt()
     private val model: OnboardingViewModel by viewModels()
     private val controller get() = model.controller
 
@@ -143,6 +145,7 @@ class OnboardingFragment : Fragment() {
     override fun onDestroyView() {
         views?.result?.removeCallbacks(stillWaiting)
         waiting = false
+        codePrompt.dismiss()
         form?.let {
             moreOpen = it.moreOpen
             it.destroy()
@@ -172,6 +175,7 @@ class OnboardingFragment : Fragment() {
         renderTest(v, step, editor)
         if (editor != null) {
             form?.renderDialog(permissions.isIdle())
+            codePrompt.render(requireContext(), editor, editor.draft.name)
             editor.focus?.let {
                 editor.focusShown()
                 form?.showField(it)

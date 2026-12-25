@@ -60,7 +60,11 @@ internal class AndroidServerEditorEnv(private val app: Application) : ServerEdit
         servers().updateServer(id, name, edited)
 
     override fun saved(before: ServerInfo?, after: ServerInfo) {
-        if (before == null || !connectsElsewhere(before, after)) return
+        if (before != null && connectsElsewhere(before, after)) forgetOld(after)
+        tester.handOver(after)
+    }
+
+    private fun forgetOld(after: ServerInfo) {
         // what was fetched is of the old address or login
         after.setConfigInfo(app, null)
         val active = StaticHelper.getServerUtil(app).activeServer
@@ -69,8 +73,9 @@ internal class AndroidServerEditorEnv(private val app: Application) : ServerEdit
     }
 
     override fun test(
-        draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, done: (ConnectionTestResult) -> Unit,
-    ) = tester.test(draft, stored, tested, done)
+        draft: ServerDraft, stored: ServerInfo?, tested: TestedAddress, code: String?,
+        done: (ConnectionTestResult) -> Unit,
+    ) = tester.test(draft, stored, tested, code, done)
 
     override fun cancelTest() = tester.cancel()
 }

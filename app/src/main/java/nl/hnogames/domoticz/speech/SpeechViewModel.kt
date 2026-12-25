@@ -694,6 +694,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val texts = VoiceSendTexts(
             ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.speech_refused_protected),
             ctx.getString(R.string.speech_tpl_changed), ctx.getString(R.string.starter_server_missing),
+            ctx.getString(nl.hnogames.domoticzapi.R.string.sign_in_needed),
         )
         val locale = UsefulBits.getDisplayLocale(app)
         val bounds = setpointBounds(serverId, serverName)
@@ -747,6 +748,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val texts = VoiceSendTexts(
             ctx.getString(R.string.speech_refused_lock), ctx.getString(R.string.speech_refused_protected),
             ctx.getString(R.string.speech_undo_changed), ctx.getString(R.string.starter_server_missing),
+            ctx.getString(nl.hnogames.domoticzapi.R.string.sign_in_needed),
         )
         val locale = UsefulBits.getDisplayLocale(app)
         var decision: VoiceSendDecision? = null

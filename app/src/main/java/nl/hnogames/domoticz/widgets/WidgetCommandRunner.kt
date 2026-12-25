@@ -8,6 +8,7 @@ import android.util.Log
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.widgets.data.WidgetEntity
 import nl.hnogames.domoticz.widgets.data.WidgetStore
+import nl.hnogames.domoticzapi.Utils.SignInNeededException
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
@@ -183,7 +184,10 @@ object WidgetCommandRunner {
 
                 override fun onError(error: Exception?) {
                     Log.e(TAG, "Command failed for ${device.name}", error)
-                    failed(R.string.widget_command_failed)
+                    failed(
+                        if (error is SignInNeededException) nl.hnogames.domoticzapi.R.string.sign_in_needed
+                        else R.string.widget_command_failed
+                    )
                 }
             }
             try {

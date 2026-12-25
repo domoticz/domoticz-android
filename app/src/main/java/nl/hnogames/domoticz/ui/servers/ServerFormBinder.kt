@@ -269,4 +269,6 @@ internal fun Context.describe(result: ConnectionTestResult): String = when (resu
     ConnectionTestResult.NoRights -> getString(R.string.server_editor_test_no_rights)
     ConnectionTestResult.LocalNetworkPermission -> getString(R.string.server_editor_test_permission)
     ConnectionTestResult.Failed -> getString(R.string.server_editor_test_failed)
+    is ConnectionTestResult.CodeNeeded ->
+        getString(if (result.wrong) R.string.sign_in_code_wrong else R.string.server_editor_test_code)
 }
