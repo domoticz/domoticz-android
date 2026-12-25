@@ -643,7 +643,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
             val message = when {
                 unknown -> ctx.getString(RoutineVoice.Status.UNKNOWN.text)
                 off.isEmpty() -> ctx.getString(RoutineVoice.Status.NONE.text)
-                else -> off.joinToString("\n") { ctx.getString(RoutineVoice.Status.OFF.text, it.name) }
+                else -> off.joinToString("\n") { ctx.getString(RoutineVoice.Status.OFF.text, RoutineTexts.name(ctx, it.name)) }
             }
             post(SpeechEvent.Routine(message, RoutineTone.PROBLEM))
             return
@@ -680,7 +680,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     }
 
     private fun routineText(ctx: Context, routine: Routine?, status: RoutineVoice.Status, record: RoutineRunRecord?): String {
-        val name = routine?.name.orEmpty()
+        val name = RoutineTexts.shown(routine?.name).orEmpty()
         if (status != RoutineVoice.Status.NOT_MATCHED && status != RoutineVoice.Status.UNREADABLE)
             return ctx.getString(status.text, name)
         val checks = record?.blocked.orEmpty().mapNotNull { routine?.checks?.getOrNull(it) }

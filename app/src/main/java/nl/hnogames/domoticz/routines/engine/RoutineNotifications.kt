@@ -29,7 +29,7 @@ object RoutineNotifications {
 
     /** A success is only told for the kinds that have a notification setting, and then follows it. */
     fun show(context: Context, notice: RoutineNotice) {
-        val name = notice.routine.name
+        val name = RoutineTexts.name(context, notice.routine.name)
         val text = when (notice) {
             is RoutineNotice.Succeeded -> {
                 if (!successWanted(context, notice.kind)) return

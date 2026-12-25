@@ -85,7 +85,7 @@ object RoutineJson {
 
     private val routineKeys2 = routineKeys + "note"
     private val serverKeys2 = serverKeys + "active"
-    private val starterKeys2 = setOf("kind", "source", "events", "name", "enabled", "data")
+    private val starterKeysSchema2 = setOf("kind", "source", "events", "name", "enabled", "data")
     private val actionKeys2 = actionKeys + setOf("exact", "id", "allowGuarded", "unconfirmed")
 
     private class Damaged : Exception()
@@ -158,7 +158,7 @@ object RoutineJson {
         val serverName = optionalString(server, "name")
         val named = !serverId.isNullOrEmpty() || !serverName.isNullOrEmpty()
         if (active == named) throw Damaged()
-        val starters = array(o, "when").flatMap { readStarters2(obj(it)) }
+        val starters = array(o, "when").flatMap { readStartersSchema2(obj(it)) }
         val checks = array(o, "checks").map { readCheck(obj(it)) }
         val actions = array(o, "actions").map { element ->
             val action = obj(element)
@@ -179,13 +179,13 @@ object RoutineJson {
     }
 
     /** One stored starter lists its events; each becomes a RoutineStarter. */
-    private fun readStarters2(o: JsonObject): List<RoutineStarter> {
+    private fun readStartersSchema2(o: JsonObject): List<RoutineStarter> {
         val kind = known(StarterKind.values(), string(o, "kind"))
         val source = nonEmpty(o, "source")
         val name = optionalString(o, "name")
         val enabled = boolean(o, "enabled")
         val data = if (o.has("data")) obj(o.get("data")) else null
-        val extra = without(o, starterKeys2)
+        val extra = without(o, starterKeysSchema2)
         val events = array(o, "events")
         if (events.isEmpty()) throw Damaged()
         return events.map {
@@ -332,7 +332,7 @@ object RoutineJson {
         }
         add("when", arrayOf(starters) { events ->
             val t = events[0]
-            without(t.extra, starterKeys2).apply {
+            without(t.extra, starterKeysSchema2).apply {
                 addProperty("kind", t.kind.name)
                 addProperty("source", t.source)
                 add("events", arrayOf(events) { JsonPrimitive(it.event.name) })

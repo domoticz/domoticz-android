@@ -60,7 +60,7 @@ What can start a routine:
 - **Wi-Fi:** connecting to or leaving a network
 - **Bluetooth:** connecting to or disconnecting from a device
 - **Beacons:** a beacon (iBeacon/AltBeacon for example) coming in or going out of range
-- **Voice:** saying a phrase or the name of the routine to the microphone button of the app
+- **Voice:** saying its phrase, or the name you gave that voice command, to the microphone button of the app
 
 A routine can have conditions, which must match before it runs: time of day, weekday, night and the value of a sensor.
 

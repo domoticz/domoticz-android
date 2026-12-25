@@ -71,7 +71,6 @@ import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
 import nl.hnogames.domoticz.routines.StarterEvent;
-import nl.hnogames.domoticz.routines.StarterRunLog;
 import nl.hnogames.domoticz.utils.VolleyCacheCleanup;
 import nl.hnogames.domoticz.utils.FirebaseConfigHelper;
 import nl.hnogames.domoticz.utils.NotificationUtil;
@@ -157,8 +156,6 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         HandleSubscriptions();
         RoutineLapsed.atStart(this);
 
-        // open the last-run file once off the main thread, so the first starter run does not read the disk there
-        new Thread(() -> StarterRunLog.of(this), "starter-run-log-warmup").start();
         new Thread(() -> VolleyCacheCleanup.clearOnce(getCacheDir(), new File(getNoBackupFilesDir(), "volley_cache_cleared")),
                 "volley-cache-cleanup").start();
     }

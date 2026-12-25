@@ -518,7 +518,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
         val rows = ArrayList<EditorRow>()
         rows.add(
             EditorRow(
-                null, getString(R.string.routine_name), view.name.ifEmpty { getString(R.string.routine_name_empty) },
+                null, getString(R.string.routine_name), RoutineTexts.shown(view.name) ?: getString(R.string.routine_name_empty),
                 onClick = {
                     TextInputDialogFragment.show(
                         childFragmentManager, NAME_TAG, NAME_KEY, getString(R.string.routine_name), null,

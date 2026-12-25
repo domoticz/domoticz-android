@@ -13,7 +13,10 @@ import nl.hnogames.domoticz.routines.engine.RoutineReason
 
 /** The strings of the routine model. */
 object RoutineTexts {
-    fun name(c: Context, name: String?): String = name?.takeIf { it.isNotBlank() } ?: c.getString(R.string.routine_unnamed)
+    fun name(c: Context, name: String?): String = shown(name) ?: c.getString(R.string.routine_unnamed)
+
+    /** A routine name as put on screen: it may come from an import, see [StarterDisplayText]. Null when there is none. */
+    fun shown(name: String?): String? = name?.takeIf { it.isNotBlank() }?.let { StarterDisplayText.of(it) }
 
     fun name(c: Context, entry: RoutineEntry): String = name(
         c, when (entry) {
@@ -93,7 +96,7 @@ object RoutineTexts {
         RoutineMigration.NOTE_OFF_IN_USE -> c.getString(R.string.routine_reason_off_starter_in_use)
         RoutineMigration.NOTE_OFF_UNKNOWN -> c.getString(R.string.routine_reason_off_starter_unknown)
         RoutineMigration.NOTE_REPLACED, RoutineMigration.NOTE_REPLACED_BY ->
-            r.other?.takeIf { it.isNotBlank() }?.let { c.getString(R.string.routine_reason_replaced_by, it) }
+            shown(r.other)?.let { c.getString(R.string.routine_reason_replaced_by, it) }
                 ?: c.getString(R.string.routine_reason_replaced)
         else -> c.getString(R.string.routine_reason_other)
     }
