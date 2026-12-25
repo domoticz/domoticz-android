@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
 import nl.hnogames.domoticz.routines.engine.WifiRun;
 import nl.hnogames.domoticz.routines.engine.WifiSend;
@@ -129,7 +130,8 @@ public class WifiReceiver extends Worker {
         routines.whenQueued(queued::countDown);
     }
 
-    private void notifyNetwork(int id, String name, boolean connected) {
+    private void notifyNetwork(int id, String stored, boolean connected) {
+        final String name = StarterDisplayText.INSTANCE.of(stored, StarterDisplayText.MAX);
         NotificationUtil.sendSimpleNotification(new NotificationInfo(id,
                 String.format(context.getString(connected ? R.string.wifi_connected_to : R.string.wifi_disconnected_to), name),
                 context.getString(connected ? R.string.wifi_connected_to_text : R.string.wifi_disconnected_to_text),

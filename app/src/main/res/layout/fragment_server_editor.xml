@@ -426,6 +426,24 @@
                             android:textAppearance="?attr/textAppearanceBodyMedium"
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:text="@string/server_editor_wifi_hint" />
+                        <TextView
+                            android:id="@+id/server_wifi_permission"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:accessibilityLiveRegion="polite"
+                            android:paddingTop="8dp"
+                            android:text="@string/server_editor_wifi_no_location"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?attr/colorError"
+                            android:visibility="gone" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/server_wifi_allow"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="@string/server_editor_allow"
+                            android:visibility="gone" />
                         <com.google.android.material.chip.ChipGroup
                             android:id="@+id/server_wifi_chips"
                             android:layout_width="match_parent"

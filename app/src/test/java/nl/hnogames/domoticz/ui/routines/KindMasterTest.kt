@@ -15,6 +15,21 @@ class KindMasterTest {
         assertEquals(listOf("pref GEOFENCE true", "effect GEOFENCE true"), events)
     }
 
+    @Test fun onlyTheSwitchesAnImportChangedAreActedOn() {
+        val events = ArrayList<String>()
+        val effects = object : StarterSideEffects {
+            override fun masterChanged(kind: StarterKind, on: Boolean) {
+                events.add("${kind.name} $on")
+                if (kind == StarterKind.WIFI) error("no scheduler")
+            }
+        }
+        KindMaster.follow(
+            setOf(StarterKind.BEACON, StarterKind.NFC), setOf(StarterKind.WIFI, StarterKind.GEOFENCE, StarterKind.NFC),
+            effects,
+        ) { events.add("failed") }
+        assertEquals(listOf("WIFI true", "failed", "BEACON false", "GEOFENCE true").sorted(), events.sorted())
+    }
+
     /** A tile or screen that writes the pref itself leaves out what goes with it, as forgetting the state of places. */
     @Test fun nothingElseWritesAMasterPref() {
         val write = Regex("""\.set(NFC|QRCode|Wifi|Bluetooth|Beacon|Geofence|Speech)Enabled\(""")

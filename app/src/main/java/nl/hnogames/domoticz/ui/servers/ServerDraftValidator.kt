@@ -21,12 +21,21 @@ object ServerDraftValidator {
         val blocks: Boolean get() = code != Code.HTTP_PUBLIC
     }
 
-    /** [stored] is the draft as loaded: what was not edited since is not judged for its form. */
-    fun validate(draft: ServerDraft, stored: ServerDraft? = null): List<Issue> {
+    /**
+     * [stored] is the draft as loaded: what was not edited since is not judged for its form. With [homeMayStay] a home
+     * address that was stored incomplete and is still as it was is let through, so that it does not block other changes.
+     */
+    fun validate(draft: ServerDraft, stored: ServerDraft? = null, homeMayStay: Boolean = true): List<Issue> {
         val issues = mutableListOf<Issue>()
         if (draft.name.isBlank()) issues += Issue(Field.NAME, Code.MISSING)
         check(draft.remote, stored?.remote, Field.REMOTE_ADDRESS, Field.REMOTE_PORT, issues)
-        if (draft.localDiffers) check(draft.local, stored?.local, Field.LOCAL_ADDRESS, Field.LOCAL_PORT, issues)
+        if (draft.localDiffers) {
+            val home = mutableListOf<Issue>()
+            check(draft.local, stored?.local, Field.LOCAL_ADDRESS, Field.LOCAL_PORT, home)
+            val untouched = homeMayStay && stored?.localDiffers == true &&
+                draft.local.url == stored.local.url && draft.local.port == stored.local.port
+            issues += if (untouched) home.filter { it.code != Code.MISSING } else home
+        }
         return issues
     }
 

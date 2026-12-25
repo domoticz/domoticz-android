@@ -1103,7 +1103,7 @@ public class MainActivity extends AppCompatAssistActivity {
         QrStart start = RoutineStarts.qr(this, code);
         switch (start.getOutcome()) {
             case STARTED:
-                Toast.makeText(this, getString(R.string.qrcode) + " " + start.getName(), Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.qrcode) + " " + StarterDisplayText.INSTANCE.of(start.getName(), StarterDisplayText.MAX), Toast.LENGTH_SHORT).show();
                 break;
             case OFF:
                 Toast.makeText(this, getString(R.string.qr_code_disabled), Toast.LENGTH_SHORT).show();

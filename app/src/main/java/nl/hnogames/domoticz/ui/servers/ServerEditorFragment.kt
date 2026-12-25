@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.servers
 
 import android.app.Activity
+import android.graphics.Rect
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -28,6 +29,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.ui.servers.ServerDraftValidator.Code
 import nl.hnogames.domoticz.ui.servers.ServerDraftValidator.Field
@@ -94,6 +96,8 @@ class ServerEditorFragment : Fragment() {
         val wifi: View = root.findViewById(R.id.server_wifi)
         val chips: ChipGroup = root.findViewById(R.id.server_wifi_chips)
         val addNetwork: View = root.findViewById(R.id.server_wifi_add)
+        val wifiPermission: View = root.findViewById(R.id.server_wifi_permission)
+        val wifiAllow: View = root.findViewById(R.id.server_wifi_allow)
         val useOnlyLocal: MaterialSwitch = root.findViewById(R.id.server_use_only_local)
         val test: TextView = root.findViewById(R.id.server_test)
         val progress: View = root.findViewById(R.id.server_test_progress)
@@ -135,6 +139,7 @@ class ServerEditorFragment : Fragment() {
         }
         v.localDiffers.setOnCheckedChangeListener { _, on -> if (!rendering) editor.setLocalDiffers(on) }
         v.addNetwork.setOnClickListener { editor.askNetwork() }
+        v.wifiAllow.setOnClickListener { permissions.request(Feature.LOCAL_SSID) }
         v.useOnlyLocal.setOnCheckedChangeListener { _, on -> if (!rendering) editor.setUseOnlyLocal(on) }
         v.more.setOnClickListener {
             moreOpen = true
@@ -187,6 +192,12 @@ class ServerEditorFragment : Fragment() {
             if (granted) editor.useCurrentNetwork(PhoneConnectionUtil(requireContext()).currentSsid)
             render()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // access can have been given in the system settings
+        render()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -251,6 +262,10 @@ class ServerEditorFragment : Fragment() {
         renderTest(v, draft)
         rendering = false
         renderDialog()
+        editor.focus?.let {
+            editor.focusShown()
+            showField(v, it)
+        }
         editor.notice?.let {
             editor.noticeShown()
             val message = when (it) {
@@ -258,6 +273,21 @@ class ServerEditorFragment : Fragment() {
                 EditorNotice.ENTER_PASSWORD -> R.string.server_editor_enter_password
             }
             Snackbar.make(requireView(), message, Snackbar.LENGTH_LONG).show()
+        }
+    }
+
+    /** Brings a field with an error into view, its message included. */
+    private fun showField(v: Views, field: Field) {
+        val view = when (field) {
+            Field.NAME -> v.name
+            Field.REMOTE_ADDRESS -> v.remote.address
+            Field.REMOTE_PORT -> v.remote.port
+            Field.LOCAL_ADDRESS -> v.local.address
+            Field.LOCAL_PORT -> v.local.port
+        }
+        view.post {
+            view.editText?.requestFocus()
+            view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height))
         }
     }
 
@@ -296,6 +326,9 @@ class ServerEditorFragment : Fragment() {
         // stored networks show also while no home address uses them
         v.wifi.isVisible = draft.localDiffers || draft.ssids.isNotEmpty()
         wifi?.renderChips(v.chips)
+        val noLocation = v.wifi.isVisible && !PermissionGate.isUsable(requireContext(), Feature.LOCAL_SSID)
+        v.wifiPermission.isVisible = noLocation
+        v.wifiAllow.isVisible = noLocation
         v.useOnlyLocal.isVisible = editor.offersUseOnlyLocal
         v.useOnlyLocal.isChecked = draft.useOnlyLocal
     }

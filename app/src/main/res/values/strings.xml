@@ -1984,6 +1984,7 @@
     <string name="server_editor_home_password">Password at home</string>
     <string name="server_editor_wifi">Home Wi-Fi</string>
     <string name="server_editor_wifi_hint">On these networks the address at home is used.</string>
+    <string name="server_editor_wifi_no_location">The app cannot recognise your home network until location access is allowed.</string>
     <string name="server_editor_add_network">Add network</string>
     <string name="server_editor_network_name">Network name</string>
     <string name="server_editor_network_add">Add</string>

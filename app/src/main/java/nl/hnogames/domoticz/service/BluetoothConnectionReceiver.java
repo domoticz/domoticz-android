@@ -8,6 +8,7 @@ import android.content.Intent;
 
 import java.util.Date;
 
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
 import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
@@ -65,7 +66,8 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
     private void notifyDevice(Context context, String name) {
         NotificationUtil.sendSimpleNotification(new NotificationInfo(-1,
                 context.getString(R.string.bluetooth),
-                String.format(context.getString(R.string.bluetooth_event_triggered), name),
+                String.format(context.getString(R.string.bluetooth_event_triggered),
+                        StarterDisplayText.INSTANCE.of(name, StarterDisplayText.MAX)),
                 0, new Date()), context);
     }
 }

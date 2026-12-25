@@ -41,9 +41,9 @@ private class AndroidServerEditorEnv(private val app: Application) : ServerEdito
 
     override fun find(id: String, name: String): ServerInfo? {
         val servers = servers()
-        fun matches(s: ServerInfo) = s.serverUniqueId == id && s.serverName == name
         // the one in use can be missing from the list
-        val found = servers.serverList.firstOrNull(::matches) ?: servers.activeServer?.takeIf(::matches)
+        val found = findServer(servers.serverList, id, name)
+            ?: findServer(listOfNotNull(servers.activeServer), id, name)
         return found?.let { ServerUtil.copyOf(it) }
     }
 
@@ -66,17 +66,6 @@ private class AndroidServerEditorEnv(private val app: Application) : ServerEdito
         val active = StaticHelper.getServerUtil(app).activeServer
         if (active?.serverUniqueId == after.serverUniqueId) SessionUtil(app).clearSessionCookie()
         WidgetUpdateHelper.requestImmediateReload(app)
-    }
-
-    private fun connectsElsewhere(before: ServerInfo, after: ServerInfo): Boolean {
-        fun connection(s: ServerInfo) = listOf(
-            s.remoteServerUrl, s.remoteServerPort, s.remoteServerSecure, s.remoteServerDirectory,
-            s.remoteServerUsername, s.remoteServerPassword,
-            s.localServerUrl, s.localServerPort, s.localServerSecure, s.localServerDirectory,
-            s.localServerUsername, s.localServerPassword,
-            s.getIsLocalServerAddressDifferent(), s.useOnlyLocal,
-        )
-        return connection(before) != connection(after)
     }
 
     override fun test(

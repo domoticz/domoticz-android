@@ -105,7 +105,7 @@ class StarterDisplayTextTest {
     @Test fun theShownNameAndDetailOfWifiAndBluetoothAreSafeAndTheOthersUntouched() {
         assertEquals("Home⟨U+200E⟩", StarterKindUi.shownName(StarterKind.WIFI, "Home\u200E"))
         assertEquals("Car⟨U+202E⟩", StarterKindUi.shownName(StarterKind.BLUETOOTH, "Car\u202E"))
-        assertEquals("Mine\u200E", StarterKindUi.shownName(StarterKind.NFC, "Mine\u200E"))
+        assertEquals("Mine⟨U+200E⟩", StarterKindUi.shownName(StarterKind.NFC, "Mine\u200E"))
         assertEquals("Home", StarterKindUi.shownName(StarterKind.WIFI, "Home"))
         assertFalse(StarterKindUi.shownName(StarterKind.WIFI, "Home\u200E") == "Home")
     }

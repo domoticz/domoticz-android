@@ -73,5 +73,5 @@ class StarterAddVoiceTest {
     @Test fun voiceNamesAreShownSanitizedButStoredRaw() {
         val raw = "Lights\u202E on"
         assertEquals("Lights⟨U+202E⟩ on", StarterKindUi.shownName(nl.hnogames.domoticz.routines.StarterKind.SPEECH, raw))
-        assertEquals(raw, StarterKindUi.shownName(nl.hnogames.domoticz.routines.StarterKind.NFC, raw))
+        assertEquals("Lights⟨U+202E⟩ on", StarterKindUi.shownName(nl.hnogames.domoticz.routines.StarterKind.NFC, raw))
     }}

@@ -8,9 +8,8 @@ import nl.hnogames.domoticz.routines.StarterKind
 
 /** Icon and name of each kind. */
 object StarterKindUi {
-    /** The name of an entry as shown: a Wi-Fi or Bluetooth name may come from another device and a voice phrase can be pasted or heard (see [StarterDisplayText]), the others are the user's own. */
-    fun shownName(kind: StarterKind, name: String): String =
-        if (kind == StarterKind.BLUETOOTH || kind == StarterKind.WIFI || kind == StarterKind.SPEECH) StarterDisplayText.of(name) else name
+    /** The name of an entry as shown: it may come from another device, a pasted or heard phrase or an imported file, see [StarterDisplayText]. */
+    fun shownName(kind: StarterKind, name: String): String = StarterDisplayText.of(name)
 
     @DrawableRes
     fun icon(kind: StarterKind): Int = when (kind) {

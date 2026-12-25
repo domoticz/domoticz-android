@@ -23,11 +23,12 @@ class ServerEditorControllerTest {
         val added = mutableListOf<ServerInfo>()
         val updated = mutableListOf<ServerInfo>()
         var saves = 0
+        val updatedNames = mutableListOf<String>()
         val tests = mutableListOf<Pair<TestedAddress, (ConnectionTestResult) -> Unit>>()
         var cancels = 0
 
         override fun find(id: String, name: String) =
-            stored?.takeIf { it.serverUniqueId == id && it.serverName == name }?.let { ServerUtil.copyOf(it) }
+            findServer(listOfNotNull(stored), id, name)?.let { ServerUtil.copyOf(it) }
 
         override fun add(server: ServerInfo): ServerUtil.Result {
             added += server
@@ -35,6 +36,7 @@ class ServerEditorControllerTest {
         }
 
         override fun update(id: String, name: String, edited: ServerInfo): ServerUtil.Result {
+            updatedNames += name
             updated += edited
             return answer
         }
@@ -307,8 +309,9 @@ class ServerEditorControllerTest {
     @Test fun anEmptyStoredHomeAddressCanBeFilledIn() {
         env.stored = withHome().apply { localServerUrl = "" }
         val editor = editing()
-        editor.save()
-        assertTrue(env.updated.isEmpty())
+        editor.test()
+        assertTrue(env.tests.isEmpty())
+        assertEquals(ServerDraftValidator.Field.LOCAL_ADDRESS, editor.focus)
         editor.setAddress(local, "192.168.0.6")
         editor.save()
         assertEquals("192.168.0.6", env.updated.single().localServerUrl)
@@ -357,5 +360,190 @@ class ServerEditorControllerTest {
         assertEquals(EditorStep.NONE, editor.step)
         editor.removeNetwork("Attic")
         assertTrue(editor.draft.ssids.isEmpty())
+    }
+
+    @Test fun anUntouchedIncompleteHomeAddressDoesNotBlockARename() {
+        env.stored = withHome().apply { localServerPort = "" }
+        val editor = editing()
+        editor.setName("House")
+        editor.save()
+        assertEquals("House", env.updated.single().serverName)
+    }
+
+    @Test fun anIncompleteHomeAddressIsDroppedBySwitchingItOff() {
+        env.stored = withHome().apply { localServerUrl = "" }
+        val editor = editing()
+        editor.setLocalDiffers(false)
+        editor.save()
+        assertFalse(env.updated.single().getIsLocalServerAddressDifferent())
+    }
+
+    @Test fun aSaveThatFailsIsTold() {
+        env.answer = ServerUtil.Result.values().first {
+            it != ServerUtil.Result.OK && it != ServerUtil.Result.DUPLICATE_NAME && it != ServerUtil.Result.NOT_FOUND
+        }
+        val editor = editing()
+        editor.setName("House")
+        editor.save()
+        assertEquals(EditorNotice.NOT_SAVED, editor.notice)
+        assertNull(editor.finished)
+        assertEquals(0, env.saves)
+    }
+
+    @Test fun onlyEditedFieldsGoOntoAServerThatChanged() {
+        val editor = editing()
+        env.stored = server().apply {
+            remoteServerUsername = "bob"
+            remoteServerPassword = "p2"
+            remoteServerSecure = false
+            useOnlyLocal = true
+            setIsLocalServerAddressDifferent(true)
+            localServerUrl = "10.0.0.9"
+            localServerPort = "8080"
+            setLocalServerSsid(linkedSetOf("Attic"))
+        }
+        editor.setName("House")
+        editor.save()
+        with(env.updated.single()) {
+            assertEquals("House", serverName)
+            assertEquals("bob", remoteServerUsername)
+            assertEquals("p2", remoteServerPassword)
+            assertFalse(remoteServerSecure)
+            assertTrue(useOnlyLocal && getIsLocalServerAddressDifferent())
+            assertEquals("10.0.0.9", localServerUrl)
+            assertEquals(setOf("Attic"), localServerSsid)
+        }
+    }
+
+    @Test fun onlyEditedFieldsGoOntoAServerThatChangedWhileTheProcessWasDead() {
+        editing().setName("House")
+        env.stored = server().apply {
+            remoteServerUsername = "bob"
+            remoteServerPassword = "p2"
+            remoteServerPort = "8443"
+        }
+        val editor = restored()
+        editor.save()
+        with(env.updated.single()) {
+            assertEquals("House", serverName)
+            assertEquals("bob", remoteServerUsername)
+            assertEquals("p2", remoteServerPassword)
+            assertEquals("8443", remoteServerPort)
+        }
+    }
+
+    @Test fun anEditedUserNeverGetsThePasswordOfAnotherVersion() {
+        val editor = editing()
+        editor.setUsername(remote, "carol")
+        env.stored = server().apply { remoteServerPassword = "p2" }
+        editor.save()
+        assertTrue(env.updated.isEmpty())
+        assertEquals(EditorNotice.ENTER_PASSWORD, editor.notice)
+        assertEquals(PasswordView.RETYPE, editor.passwordView(remote))
+        // keeping the saved password keeps its user name with it
+        editor.keepPassword(remote)
+        editor.save()
+        assertEquals("me", env.updated.single().remoteServerUsername)
+        assertEquals("p2", env.updated.single().remoteServerPassword)
+    }
+
+    @Test fun anEditedUserNeedsThePasswordAgainAfterTheProcessDied() {
+        editing().setUsername(remote, "carol")
+        val editor = restored()
+        editor.save()
+        assertTrue(env.updated.isEmpty())
+        assertEquals(PasswordView.RETYPE, editor.passwordView(remote))
+        editor.setPassword(remote, "new")
+        editor.save()
+        assertEquals("carol", env.updated.single().remoteServerUsername)
+        assertEquals("new", env.updated.single().remoteServerPassword)
+    }
+
+    @Test fun aTypedPasswordKeepsItsUserName() {
+        val editor = editing()
+        editor.changePassword(remote)
+        editor.setPassword(remote, "typed")
+        env.stored = server().apply { remoteServerUsername = "bob" }
+        editor.save()
+        assertEquals("me", env.updated.single().remoteServerUsername)
+        assertEquals("typed", env.updated.single().remoteServerPassword)
+    }
+
+    @Test fun aRenamedServerIsFoundById() {
+        val editor = editing()
+        env.stored = server().apply { serverName = "Renamed" }
+        editor.setPort(remote, "8443")
+        editor.save()
+        assertEquals(EditorStep.NONE, editor.step)
+        assertEquals("Renamed", env.updatedNames.single())
+        assertEquals("Renamed", env.updated.single().serverName)
+        state.map.clear()
+        assertFalse(restored().missing)
+    }
+
+    @Test fun aSharedIdDoesNotFindAnotherName() {
+        val two = listOf(server().apply { serverName = "A" }, server().apply { serverName = "B" })
+        assertNull(findServer(two, "id-1", "Home"))
+        assertEquals("B", findServer(two, "id-1", "B")?.serverName)
+    }
+
+    @Test fun aRetypeTypedAndErasedStillHasToBeTyped() {
+        editing().apply {
+            changePassword(remote)
+            setPassword(remote, "typed")
+        }
+        val editor = restored()
+        editor.setPassword(remote, "x")
+        editor.setPassword(remote, "")
+        assertEquals(PasswordView.RETYPE, editor.passwordView(remote))
+        editor.save()
+        assertTrue(env.updated.isEmpty())
+    }
+
+    @Test fun aChangedPortOrSchemeIsToldAboutTheStoredPassword() {
+        val editor = editing()
+        editor.setPort(remote, "8443")
+        assertTrue(editor.passwordMoves(remote))
+        editor.setPort(remote, "443")
+        assertFalse(editor.passwordMoves(remote))
+        env.stored = server().apply { remoteServerSecure = true }
+        state.map.clear()
+        val secure = editing()
+        secure.setSecure(remote, false)
+        secure.setPort(remote, "443")
+        assertTrue(secure.passwordMoves(remote))
+    }
+
+    @Test fun theHomePasswordCanBeTypedForAServerThatIsGone() {
+        env.stored = withHome()
+        editing().setName("House")
+        env.stored = null
+        val editor = restored()
+        editor.addAsNew()
+        assertEquals(PasswordView.RETYPE, editor.passwordView(local))
+        editor.setPassword(remote, "a")
+        editor.setPassword(local, "b")
+        editor.addAsNew()
+        assertEquals("b", env.added.single().localServerPassword)
+        assertEquals("a", env.added.single().remoteServerPassword)
+    }
+
+    @Test fun aHalfTypedLoginInAnAddressIsNotSaved() {
+        for (typed in listOf("https://bob:1234", "bob:pa", "http://bob:12/34x@", "https://bob:pa/ss")) {
+            state.map.clear()
+            editing().setAddress(remote, typed)
+            assertFalse(typed, state.map.values.joinToString().contains("bob"))
+        }
+        for (typed in listOf("ho st", "https://", "dz.example.org:8080/dz", "[fe80::1]:8080", "dz..example")) {
+            state.map.clear()
+            editing().setAddress(remote, typed)
+            assertEquals(typed, restored().draft.remote.url)
+        }
+    }
+
+    @Test fun onlyAChangedConnectionDropsWhatWasFetched() {
+        assertFalse(connectsElsewhere(server(), server().apply { serverName = "House" }))
+        assertTrue(connectsElsewhere(server(), server().apply { remoteServerPort = "8443" }))
+        assertTrue(connectsElsewhere(server(), server().apply { remoteServerPassword = "other" }))
     }
 }

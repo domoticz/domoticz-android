@@ -25,6 +25,8 @@ sealed class Password {
     }
 }
 
+private fun <T> pick(mine: T, base: T, fresh: T): T = if (mine != base) mine else fresh
+
 /** How the app signs in to a server. A new way is another value here, with its own fields in the form. */
 enum class SignInMethod { PASSWORD }
 
@@ -58,6 +60,16 @@ data class Endpoint(
         )
     }
 
+    internal fun rebased(base: Endpoint, fresh: Endpoint, ownLogin: Boolean) = Endpoint(
+        url = pick(url, base.url, fresh.url),
+        port = pick(port, base.port, fresh.port),
+        secure = pick(secure, base.secure, fresh.secure),
+        directory = pick(directory, base.directory, fresh.directory),
+        username = if (ownLogin) username else fresh.username,
+        password = if (ownLogin) password else fresh.password,
+        signIn = pick(signIn, base.signIn, fresh.signIn),
+    )
+
     override fun toString() = "Endpoint(url=${url.substringAfterLast('@')}, port=$port, secure=$secure, " +
         "directory=${directory.substringAfterLast('@')}, username=$username, password=$password)"
 
@@ -77,6 +89,19 @@ data class ServerDraft(
     val useOnlyLocal: Boolean = false,
     val ssids: List<String> = emptyList(),
 ) {
+    /**
+     * What was edited since [base], put onto [fresh]: the server as stored by now. A field that was not edited is the
+     * stored one. User name and password stay together: for the sides in [logins] both are taken from this form.
+     */
+    fun rebased(base: ServerDraft, fresh: ServerDraft, logins: Set<TestedAddress>): ServerDraft = ServerDraft(
+        name = pick(name, base.name, fresh.name),
+        remote = remote.rebased(base.remote, fresh.remote, TestedAddress.REMOTE in logins),
+        localDiffers = pick(localDiffers, base.localDiffers, fresh.localDiffers),
+        local = local.rebased(base.local, fresh.local, TestedAddress.LOCAL in logins),
+        useOnlyLocal = pick(useOnlyLocal, base.useOnlyLocal, fresh.useOnlyLocal),
+        ssids = pick(ssids, base.ssids, fresh.ssids),
+    )
+
     /**
      * Writes the edited fields into [copy], a copy of the server the draft was made from (see [ServerUtil.copyOf]), and
      * returns it. What the form does not show (id, enabled, authentication methods) stays.

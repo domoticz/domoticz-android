@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
 import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
@@ -105,7 +106,7 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
             if (notify && !routines.getNames().isEmpty())
                 NotificationUtil.sendSimpleNotification(new NotificationInfo(-1,
                         String.format(context.getString(entering ? R.string.geofence_location_entering : R.string.geofence_location_leaving),
-                                routines.getNames().get(0)),
+                                StarterDisplayText.INSTANCE.of(routines.getNames().get(0), StarterDisplayText.MAX)),
                         context.getString(entering ? R.string.geofence_location_entering_text : R.string.geofence_location_leaving_text),
                         0, new Date()), context);
         }

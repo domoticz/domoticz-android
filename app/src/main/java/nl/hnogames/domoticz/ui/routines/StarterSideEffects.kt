@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.routines
 
 import android.content.Context
+import android.util.Log
 import nl.hnogames.domoticz.routines.KindFeatureSwitch
 import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.routines.engine.RoutineRegistrations
@@ -24,6 +25,33 @@ object KindMaster {
     @JvmStatic
     fun set(context: Context, kind: StarterKind, on: Boolean) =
         set(kind, on, { k, v -> KindMasterPrefs.set(context, k, v) }, AndroidStarterSideEffects(context))
+
+    /** The kinds that are switched on, for [follow]. */
+    @JvmStatic
+    fun on(context: Context): Set<StarterKind> = StarterKind.values().filter { KindMasterPrefs.isOn(context, it) }.toSet()
+
+    /**
+     * After something else wrote the master prefs (a settings import): sets in motion what the switches that differ from
+     * [before] ask for. Nothing is stored here, and being on a network or in a place already is not arriving there.
+     */
+    @JvmStatic
+    fun follow(context: Context, before: Set<StarterKind>) =
+        follow(before, on(context), AndroidStarterSideEffects(context)) {
+            Log.w("KindMaster", "An effect failed: ${it.javaClass.simpleName}")
+        }
+
+    internal fun follow(
+        before: Set<StarterKind>, after: Set<StarterKind>, effects: StarterSideEffects, failed: (Exception) -> Unit,
+    ) {
+        for (kind in StarterKind.values()) {
+            if ((kind in before) == (kind in after)) continue
+            try {
+                effects.masterChanged(kind, kind in after)
+            } catch (e: Exception) {
+                failed(e)
+            }
+        }
+    }
 
     internal fun set(kind: StarterKind, on: Boolean, store: (StarterKind, Boolean) -> Unit, effects: StarterSideEffects) {
         store(kind, on)

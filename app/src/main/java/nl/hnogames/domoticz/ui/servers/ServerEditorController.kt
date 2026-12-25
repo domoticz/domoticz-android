@@ -26,6 +26,23 @@ interface ServerEditorEnv {
     fun cancelTest()
 }
 
+/** The server meant by [id] and [name]; a renamed one is still found by its id when no other has it. */
+internal fun findServer(servers: List<ServerInfo>, id: String, name: String): ServerInfo? =
+    servers.firstOrNull { it.serverUniqueId == id && it.serverName == name }
+        ?: servers.takeIf { id.isNotEmpty() }?.filter { it.serverUniqueId == id }?.singleOrNull()
+
+/** Whether what is fetched from [after] can differ from what was fetched from [before]. */
+internal fun connectsElsewhere(before: ServerInfo, after: ServerInfo): Boolean {
+    fun connection(s: ServerInfo) = listOf(
+        s.remoteServerUrl, s.remoteServerPort, s.remoteServerSecure, s.remoteServerDirectory,
+        s.remoteServerUsername, s.remoteServerPassword,
+        s.localServerUrl, s.localServerPort, s.localServerSecure, s.localServerDirectory,
+        s.localServerUsername, s.localServerPassword,
+        s.getIsLocalServerAddressDifferent(), s.useOnlyLocal,
+    )
+    return connection(before) != connection(after)
+}
+
 /** What the password of one address shows. */
 enum class PasswordView {
     /** One is stored and stays. It is not filled into a field. */
@@ -78,7 +95,12 @@ class ServerEditorController(
     var draft: ServerDraft = ServerDraft.create()
         private set
     private val changing = mutableSetOf<TestedAddress>()
-    private val retype = mutableSetOf<TestedAddress>()
+
+    /** The sides where the stored password may only be kept by choice: a new one was typed and lost, or see [stale]. */
+    private val required = mutableSetOf<TestedAddress>()
+
+    /** The sides where the stored login is not the one the form was filled from: keeping keeps its user name too. */
+    private val stale = mutableSetOf<TestedAddress>()
 
     /** The sides that had a stored password, so that losing the server does not turn "keep" into "empty". */
     private val hadPassword = mutableSetOf<TestedAddress>()
@@ -88,6 +110,10 @@ class ServerEditorController(
     var step = EditorStep.NONE
         private set
     var notice: EditorNotice? = null
+        private set
+
+    /** The field with the first error of a save or a test, to be shown once. */
+    var focus: ServerDraftValidator.Field? = null
         private set
 
     /** What is typed for [EditorStep.ADD_NETWORK]. */
@@ -112,7 +138,7 @@ class ServerEditorController(
     val isNew: Boolean get() = id == null
 
     val isDirty: Boolean
-        get() = draft != baseline || retype.isNotEmpty()
+        get() = draft != baseline || required.isNotEmpty()
 
     fun start(serverId: String?, serverName: String?) {
         if (started) return
@@ -147,7 +173,8 @@ class ServerEditorController(
         if (next == endpoint(side)) return
         if (parsed.address.password != null) {
             changing += side
-            retype -= side
+            required -= side
+            stale -= side
         }
         endpoint(side) { next }
     }
@@ -204,7 +231,6 @@ class ServerEditorController(
     fun setPassword(side: TestedAddress, text: String) {
         // a field that shows nothing may report so: that changes nothing
         if (text == (endpoint(side).password as? Password.Set)?.value.orEmpty()) return
-        retype -= side
         changing += side
         // an empty field keeps what is stored; removing is its own action
         endpoint(side) { it.copy(password = if (text.isEmpty()) Password.Keep else Password.Set(text)) }
@@ -218,19 +244,23 @@ class ServerEditorController(
 
     fun removePassword(side: TestedAddress) {
         changing -= side
-        retype -= side
+        required -= side
+        stale -= side
         endpoint(side) { it.copy(password = Password.Clear) }
     }
 
     /** Back to the stored password. */
     fun keepPassword(side: TestedAddress) {
         changing -= side
-        retype -= side
-        endpoint(side) { it.copy(password = Password.Keep) }
+        required -= side
+        val wholeLogin = stale.remove(side)
+        endpoint(side) {
+            it.copy(password = Password.Keep, username = if (wholeLogin) endpoint(baseline, side).username else it.username)
+        }
     }
 
     fun passwordView(side: TestedAddress): PasswordView = when {
-        side in retype -> PasswordView.RETYPE
+        needsRetype(side) -> PasswordView.RETYPE
         endpoint(side).password == Password.Clear -> PasswordView.REMOVED
         side !in changing && endpoint(side).password == Password.Keep && stored(side).isNotEmpty() -> PasswordView.SAVED
         else -> PasswordView.FIELD
@@ -239,11 +269,16 @@ class ServerEditorController(
     /** Whether there is a stored password to go back to. */
     fun hasStoredPassword(side: TestedAddress): Boolean = stored(side).isNotEmpty()
 
-    /** The stored password would be sent to another host than the one it was stored for. */
+    private fun needsRetype(side: TestedAddress) = side in required && endpoint(side).password == Password.Keep
+
+    /** The stored password would be sent somewhere else, or less protected, than what it was stored for. */
     fun passwordMoves(side: TestedAddress): Boolean {
-        if (endpoint(side).password != Password.Keep || side in retype || stored(side).isEmpty()) return false
-        val now = host(endpoint(side).url)
-        return now.isNotEmpty() && now != host(endpoint(baseline, side).url)
+        val now = endpoint(side)
+        if (now.password != Password.Keep || needsRetype(side) || stored(side).isEmpty()) return false
+        val was = endpoint(baseline, side)
+        val host = host(now.url)
+        return host.isNotEmpty() &&
+            (host != host(was.url) || now.port.trim() != was.port.trim() || was.secure && !now.secure)
     }
 
     /** Whether "always use this address" is offered: only a server that had it on can turn it off. */
@@ -262,10 +297,10 @@ class ServerEditorController(
         results = emptyMap()
         val sides = if (draft.localDiffers) TestedAddress.values().toList() else listOf(TestedAddress.REMOTE)
         // a test needs no name
-        issues = validate().filter { it.field != ServerDraftValidator.Field.NAME }
+        issues = validate(homeMayStay = false).filter { it.field != ServerDraftValidator.Field.NAME }
         when {
-            issues.any { it.blocks } -> changed()
-            sides.any { it in retype } -> tell(EditorNotice.ENTER_PASSWORD)
+            issues.any { it.blocks } -> showErrors()
+            sides.any { needsRetype(it) } -> tell(EditorNotice.ENTER_PASSWORD)
             else -> run(sides)
         }
     }
@@ -294,35 +329,78 @@ class ServerEditorController(
         if (finished != null) return
         cancelTest()
         commitAddresses()
-        issues = validate()
-        if (issues.any { it.blocks }) return changed()
         val wanted = id?.takeUnless { asNew }
         val current = wanted?.let { env.find(it, name) }
+        if (current != null) takeOver(current)
+        issues = validate()
+        if (issues.any { it.blocks }) return showErrors()
         if (wanted != null && current == null) {
             step = EditorStep.GONE
             return changed()
         }
         val base = current ?: original
         // without the stored server there is no password to keep
-        if (base == null) for (side in hadPassword) if (endpoint(side).password == Password.Keep) retype += side
+        if (base == null) for (side in hadPassword) if (endpoint(side).password == Password.Keep) required += side
         val sides = if (draft.localDiffers) TestedAddress.values().toList() else listOf(TestedAddress.REMOTE)
-        if (sides.any { it in retype }) return tell(EditorNotice.ENTER_PASSWORD)
+        if (sides.any { needsRetype(it) }) return tell(EditorNotice.ENTER_PASSWORD)
 
         val edited = draft.applyTo(if (base != null) ServerUtil.copyOf(base) else ServerInfo())
-        val result = if (wanted != null) env.update(wanted, name, edited) else env.add(edited)
+        val result = if (current != null) env.update(current.serverUniqueId, current.serverName, edited)
+        else env.add(edited)
         when (result) {
             ServerUtil.Result.OK -> {
                 finished = true
                 env.saved(current, edited)
             }
-            ServerUtil.Result.DUPLICATE_NAME -> issues = issues + ServerDraftValidator.Issue(
-                ServerDraftValidator.Field.NAME, ServerDraftValidator.Code.DUPLICATE,
-            )
+            ServerUtil.Result.DUPLICATE_NAME -> {
+                issues = issues + ServerDraftValidator.Issue(
+                    ServerDraftValidator.Field.NAME, ServerDraftValidator.Code.DUPLICATE,
+                )
+                focus = ServerDraftValidator.Field.NAME
+            }
             ServerUtil.Result.NOT_FOUND -> step = EditorStep.GONE
             else -> return tell(EditorNotice.NOT_SAVED)
         }
         persist()
         changed()
+    }
+
+    /** Whether the user name or the password of [side] was edited since [base]. */
+    private fun loginEdited(side: TestedAddress, base: ServerDraft) = side in required ||
+        endpoint(side).password != Password.Keep || endpoint(side).username != endpoint(base, side).username
+
+    /**
+     * Moves the form onto [server], the stored one by now. An edited user name with the password kept needs that
+     * password typed when the stored login is another one: the two are never put together from different versions.
+     */
+    private fun takeOver(server: ServerInfo) {
+        val before = original
+        val logins = TestedAddress.values().filter { loginEdited(it, baseline) }.toSet()
+        val moved = logins.filter {
+            endpoint(it).password == Password.Keep && (before == null || login(before, it) != login(server, it))
+        }
+        original = server
+        val fresh = ServerDraft.from(server)
+        draft = draft.rebased(baseline, fresh, logins)
+        baseline = fresh
+        for (side in TestedAddress.values()) if (stored(side).isNotEmpty()) hadPassword += side
+        for (side in moved) if (stored(side).isNotEmpty()) {
+            required += side
+            stale += side
+        }
+    }
+
+    private fun login(server: ServerInfo, side: TestedAddress) =
+        if (side == TestedAddress.REMOTE) server.remoteServerUsername.orEmpty() to server.remoteServerPassword.orEmpty()
+        else server.localServerUsername.orEmpty() to server.localServerPassword.orEmpty()
+
+    private fun showErrors() {
+        focus = issues.firstOrNull { it.blocks }?.field
+        changed()
+    }
+
+    fun focusShown() {
+        focus = null
     }
 
     /** The answer yes to [EditorStep.GONE]. */
@@ -362,8 +440,8 @@ class ServerEditorController(
         changed()
     }
 
-    private fun validate() =
-        ServerDraftValidator.validate(draft, baseline.takeUnless { isNew })
+    private fun validate(homeMayStay: Boolean = true) =
+        ServerDraftValidator.validate(draft, baseline.takeUnless { isNew }, homeMayStay)
 
     private fun commitAddresses() {
         commitAddress(TestedAddress.REMOTE)
@@ -404,60 +482,118 @@ class ServerEditorController(
 
     private fun persist() {
         val json = JSONObject()
-            .put("name", draft.name)
-            .put("remote", write(draft.remote, TestedAddress.REMOTE))
-            .put("local", write(draft.local, TestedAddress.LOCAL))
-            .put("localDiffers", draft.localDiffers)
-            .put("useOnlyLocal", draft.useOnlyLocal)
-            .put("ssids", JSONArray(draft.ssids))
+            .put("form", write(draft, baseline))
+            .put("base", write(baseline, null))
             .put("step", step.name)
             .put("networkName", networkName)
+        for (side in TestedAddress.values()) {
+            val typed = endpoint(side).password
+            json.put(
+                side.name,
+                JSONObject()
+                    .put("clear", typed == Password.Clear)
+                    .put("typed", typed is Password.Set || side in required)
+                    .put("changing", side in changing)
+                    .put("had", side in hadPassword)
+                    .put("stale", side in stale),
+            )
+        }
         finished?.let { json.put("finished", it) }
         state[KEY] = json.toString()
     }
 
-    private fun write(endpoint: Endpoint, side: TestedAddress) = JSONObject()
-        .put("url", safe(endpoint.url))
-        .put("port", endpoint.port)
-        .put("secure", endpoint.secure)
-        .put("directory", endpoint.directory)
-        .put("username", endpoint.username)
-        .put("signIn", endpoint.signIn.name)
-        .put("clear", endpoint.password == Password.Clear)
-        .put("typed", endpoint.password is Password.Set || side in retype)
-        .put("changing", side in changing)
-        .put("had", side in hadPassword)
+    /** [form] without its passwords; with [base], an address that is the one of [base] is only noted as such. */
+    private fun write(form: ServerDraft, base: ServerDraft?): JSONObject {
+        fun endpoint(it: Endpoint, baseUrl: String?) = JSONObject()
+            .put("sameUrl", it.url == baseUrl)
+            // a null leaves the key out
+            .put("url", it.url.takeIf(::mayBeSaved))
+            .put("port", it.port)
+            .put("secure", it.secure)
+            .put("directory", it.directory)
+            .put("username", it.username)
+            .put("signIn", it.signIn.name)
+        return JSONObject()
+            .put("name", form.name)
+            .put("remote", endpoint(form.remote, base?.remote?.url))
+            .put("local", endpoint(form.local, base?.local?.url))
+            .put("localDiffers", form.localDiffers)
+            .put("useOnlyLocal", form.useOnlyLocal)
+            .put("ssids", JSONArray(form.ssids))
+    }
 
-    /** An address that may hold a password, as a URL with a login not yet split off, is not saved. */
-    private fun safe(url: String): String = when {
-        '@' in url -> ""
-        ':' !in url -> url
-        ServerAddressParser.parse(url) is ServerAddressParser.Result.Ok -> url
-        else -> ""
+    /** False for an address that holds a password, or a half typed URL that may still turn out to hold one. */
+    private fun mayBeSaved(url: String): Boolean {
+        if ('@' in url) return false
+        val rest = url.substringAfter("://")
+        val end = rest.indexOfAny(charArrayOf('/', '?', '#'))
+        val authority = if (end < 0) rest else rest.substring(0, end)
+        // a user name cannot start with a bracket
+        if (authority.startsWith("[") || ':' !in authority) return true
+        // "name:1234" can still be followed by "@": only a path says that it was a port
+        return end >= 0 && authority.substringAfterLast(':').all { it.isDigit() }
+    }
+
+    /** [fallback] gives the addresses that were too doubtful to save. */
+    private fun read(o: JSONObject, base: ServerDraft?, fallback: ServerDraft?): ServerDraft {
+        fun endpoint(e: JSONObject, baseUrl: String?, other: String?) = Endpoint(
+            url = when {
+                e.getBoolean("sameUrl") && baseUrl != null -> baseUrl
+                e.has("url") -> e.getString("url")
+                else -> other.orEmpty()
+            },
+            port = e.getString("port"),
+            secure = e.getBoolean("secure"),
+            directory = e.getString("directory"),
+            username = e.getString("username"),
+            signIn = SignInMethod.valueOf(e.getString("signIn")),
+        )
+        val ssids = o.getJSONArray("ssids")
+        return ServerDraft(
+            o.getString("name"),
+            endpoint(o.getJSONObject("remote"), base?.remote?.url, fallback?.remote?.url),
+            o.getBoolean("localDiffers"),
+            endpoint(o.getJSONObject("local"), base?.local?.url, fallback?.local?.url),
+            o.getBoolean("useOnlyLocal"),
+            List(ssids.length()) { ssids.getString(it) },
+        )
     }
 
     /** False when there is nothing saved. */
     private fun restore(): Boolean {
         val json = state[KEY]?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return false
-        fun read(key: String, side: TestedAddress): Endpoint {
-            val o = json.getJSONObject(key)
-            if (o.getBoolean("typed")) retype += side
+        val stored = id?.let { env.find(it, name) }
+        original = stored
+        val fresh = stored?.let { ServerDraft.from(it) }
+        val base = read(json.getJSONObject("base"), null, fresh ?: ServerDraft.create())
+        baseline = base
+        var form = read(json.getJSONObject("form"), base, null)
+        for (side in TestedAddress.values()) {
+            val o = json.getJSONObject(side.name)
+            if (o.getBoolean("typed")) required += side
             if (o.getBoolean("changing")) changing += side
             if (o.getBoolean("had")) hadPassword += side
-            return Endpoint(
-                o.getString("url"), o.getString("port"), o.getBoolean("secure"), o.getString("directory"),
-                o.getString("username"), if (o.getBoolean("clear")) Password.Clear else Password.Keep,
-                SignInMethod.valueOf(o.getString("signIn")),
-            )
+            if (o.getBoolean("stale")) stale += side
+            if (o.getBoolean("clear")) {
+                form = if (side == TestedAddress.REMOTE) form.copy(remote = form.remote.copy(password = Password.Clear))
+                else form.copy(local = form.local.copy(password = Password.Clear))
+            }
         }
-        original = id?.let { env.find(it, name) }
-        original?.let { baseline = ServerDraft.from(it) }
-        val ssids = json.getJSONArray("ssids")
-        draft = ServerDraft(
-            json.getString("name"), read("remote", TestedAddress.REMOTE), json.getBoolean("localDiffers"),
-            read("local", TestedAddress.LOCAL), json.getBoolean("useOnlyLocal"),
-            List(ssids.length()) { ssids.getString(it) },
-        )
+        draft = form
+        if (fresh != null) {
+            // what the store held before the process died is not known: an edited user name needs its password again
+            val logins = TestedAddress.values().filter { loginEdited(it, base) }.toSet()
+            draft = form.rebased(base, fresh, logins)
+            baseline = fresh
+            for (side in logins) {
+                val renamed = endpoint(side).username != endpoint(base, side).username ||
+                    endpoint(fresh, side).username != endpoint(base, side).username
+                if (renamed && endpoint(side).password == Password.Keep && (stored(side).isNotEmpty() || side in hadPassword)) {
+                    required += side
+                    stale += side
+                }
+            }
+        }
         step = EditorStep.valueOf(json.getString("step"))
         networkName = json.getString("networkName")
         if (json.has("finished")) finished = json.getBoolean("finished")

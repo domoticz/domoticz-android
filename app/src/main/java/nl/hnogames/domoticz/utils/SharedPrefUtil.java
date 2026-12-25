@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import nl.hnogames.domoticz.ui.routines.KindMaster;
+import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.routines.engine.RoutineSideEffects;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
 import nl.hnogames.domoticz.BuildConfig;
@@ -1150,12 +1152,14 @@ public class SharedPrefUtil {
         importRefusal = null;
         importWayOut = ImportWayOut.NONE;
         ImportOutcome outcome = new ImportOutcome();
+        Set<StarterKind> switchedOn = null;
         //noinspection TryWithIdenticalCatches
         try (InputStream inputStream = mContext.getContentResolver().openInputStream(src)) {
             // the whole file is read and checked before the first key is written
             Map<String, ?> entries = SettingsImport.read(inputStream);
             // lists that are still here are converted first, so they do not stand in the way
             RoutineUpgrade.atStart(mContext);
+            switchedOn = KindMaster.on(mContext);
             res = RoutineSideEffects.of(mContext).around(() -> RoutineImport.apply(
                     entries, prefs, this::voiceNormalizer, outcome));
             if (res) {
@@ -1185,6 +1189,8 @@ public class SharedPrefUtil {
             } catch (Exception ex) {
                 Log.w(TAG, "Could not reload the servers after the import");
             }
+            // the workers, scans and places of the switches the file changed
+            KindMaster.follow(mContext, switchedOn);
         }
         return res;
     }

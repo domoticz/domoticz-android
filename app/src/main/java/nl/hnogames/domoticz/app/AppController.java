@@ -57,6 +57,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
 
 import de.duenndns.ssl.MemorizingTrustManager;
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText;
 import nl.hnogames.domoticz.routines.engine.BeaconRegions;
 import nl.hnogames.domoticz.routines.engine.BeaconRegistration;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
@@ -438,7 +439,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     private void notifyBeacon(String name, StarterEvent event) {
         final boolean entering = event == StarterEvent.ENTER;
-        String title = String.format(getString(entering ? R.string.beacon_entering : R.string.beacon_leaving), name);
+        String title = String.format(getString(entering ? R.string.beacon_entering : R.string.beacon_leaving),
+                StarterDisplayText.INSTANCE.of(name, StarterDisplayText.MAX));
         String description = getString(entering ? R.string.beacon_entering_text : R.string.beacon_leaving_text);
         NotificationUtil.sendSimpleNotification(new NotificationInfo(-1, title, description, 0, new Date()), this);
     }

@@ -76,10 +76,10 @@ class StarterAddBluetoothTest {
         assertEquals("Drive", e.name)
     }
 
-    @Test fun shownNameIsMadeSafeForBluetoothAndWifiOnly() {
+    @Test fun shownNameIsMadeSafeForEveryKind() {
         assertEquals("⟨U+202E⟩Car", StarterKindUi.shownName(StarterKind.BLUETOOTH, "\u202ECar"))
         assertEquals("⟨U+202E⟩Car", StarterKindUi.shownName(StarterKind.WIFI, "\u202ECar"))
-        assertEquals("\u202ECar", StarterKindUi.shownName(StarterKind.NFC, "\u202ECar"))
+        assertEquals("⟨U+202E⟩Car", StarterKindUi.shownName(StarterKind.NFC, "\u202ECar"))
     }
 
     @Test fun addFlowStaysOnTheCaptureStepUntilADeviceIsChosen() {
