@@ -27,6 +27,10 @@ data class StoreAnswer(
  * by no answer or by an error. An older answer never undoes a newer one.
  */
 object EntitlementRules {
+    /** Whether a switch of a premium feature may change: turning off never needs premium. */
+    @JvmStatic
+    fun mayChange(premium: Boolean, turningOn: Boolean): Boolean = premium || !turningOn
+
     /** A renewal can be processed late. */
     const val MARGIN_MS = 24 * 60 * 60 * 1000L
 

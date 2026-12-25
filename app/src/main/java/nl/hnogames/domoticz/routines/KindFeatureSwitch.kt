@@ -4,6 +4,7 @@ import android.content.Context
 import android.nfc.NfcAdapter
 import android.os.RemoteException
 import nl.hnogames.domoticz.app.AppController
+import nl.hnogames.domoticz.billing.EntitlementRules
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.service.WifiReceiverManager
 import nl.hnogames.domoticz.routines.engine.RoutineSideEffects
@@ -25,7 +26,7 @@ object KindSwitchRules {
         /** The change may go through. */
         ALLOW,
 
-        /** The kind is premium and the user is not. */
+        /** The kind is premium, the user is not and wants it on. */
         PREMIUM_REQUIRED,
 
         /** Turning on needs a permission that is not usable yet: ask for it, and switch on once granted. */
@@ -60,13 +61,14 @@ object KindSwitchRules {
 
     /**
      * What happens when the user flips the switch of [kind] (the order of the old settings screen: premium first).
-     * NFC checks the hardware on every change; every other kind asks for its permission only when [turningOn].
+     * Turning off is always allowed; premium, hardware and permission matter only when [turningOn].
      */
     @JvmStatic
     fun verdict(kind: StarterKind, premium: Boolean, turningOn: Boolean, permissionUsable: Boolean, nfcSupported: Boolean): Verdict = when {
-        !premium -> Verdict.PREMIUM_REQUIRED
+        !EntitlementRules.mayChange(premium, turningOn) -> Verdict.PREMIUM_REQUIRED
+        !turningOn -> Verdict.ALLOW
         kind == StarterKind.NFC -> if (nfcSupported) Verdict.ALLOW else Verdict.NFC_UNSUPPORTED
-        turningOn && !permissionUsable -> Verdict.NEEDS_PERMISSION
+        !permissionUsable -> Verdict.NEEDS_PERMISSION
         else -> Verdict.ALLOW
     }
 }

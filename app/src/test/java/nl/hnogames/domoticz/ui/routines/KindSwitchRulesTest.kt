@@ -16,9 +16,15 @@ class KindSwitchRulesTest {
         for (k in StarterKind.values()) assertEquals(Verdict.PREMIUM_REQUIRED, v(k, premium = false, perm = false, nfc = false))
     }
 
-    @Test fun nfcNeedsHardwareOnEveryChange() {
+    @Test fun turningOffAlwaysWorks() {
+        for (k in StarterKind.values()) {
+            assertEquals(Verdict.ALLOW, v(k, premium = false, on = false, perm = false, nfc = false))
+        }
+    }
+
+    @Test fun nfcNeedsHardwareToTurnOn() {
         assertEquals(Verdict.NFC_UNSUPPORTED, v(StarterKind.NFC, on = true, nfc = false))
-        assertEquals(Verdict.NFC_UNSUPPORTED, v(StarterKind.NFC, on = false, nfc = false))
+        assertEquals(Verdict.ALLOW, v(StarterKind.NFC, on = false, nfc = false))
         assertEquals(Verdict.ALLOW, v(StarterKind.NFC, perm = false))
     }
 

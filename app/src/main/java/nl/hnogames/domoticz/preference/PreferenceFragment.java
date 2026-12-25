@@ -2,6 +2,7 @@
 package nl.hnogames.domoticz.preference;
 
 import nl.hnogames.domoticz.billing.EntitlementRepository;
+import nl.hnogames.domoticz.billing.EntitlementRules;
 import static android.content.Context.KEYGUARD_SERVICE;
 
 import android.Manifest;
@@ -318,7 +319,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (customSortProperty != null)
             customSortProperty.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
+                if (!EntitlementRules.mayChange(EntitlementRepository.isPremium(), (Boolean) newValue)) {
                     showPremiumSnackbar(getString(R.string.sort_custom_on));
                     return false;
                 } else {
@@ -340,7 +341,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (CameraPreference != null)
             CameraPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
+                if (!EntitlementRules.mayChange(EntitlementRepository.isPremium(), (Boolean) newValue)) {
                     showPremiumSnackbar(getString(R.string.dashboard_camera));
                     return false;
                 }
@@ -349,7 +350,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (MultiServerPreference != null)
             MultiServerPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
+                if (!EntitlementRules.mayChange(EntitlementRepository.isPremium(), (Boolean) newValue)) {
                     showPremiumSnackbar(getString(R.string.multi_server));
                     return false;
                 }
@@ -421,7 +422,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (EnableTalkBackPreference != null)
             EnableTalkBackPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
+                if (!EntitlementRules.mayChange(EntitlementRepository.isPremium(), (Boolean) newValue)) {
                     showPremiumSnackbar(getString(R.string.category_talk_back));
                     return false;
                 }
@@ -430,7 +431,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (WearPreference != null)
             WearPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
+                if (!EntitlementRules.mayChange(EntitlementRepository.isPremium(), (Boolean) newValue)) {
                     showPremiumSnackbar(getString(R.string.category_wear));
                     return false;
                 }
@@ -439,7 +440,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (AlwaysOnPreference != null)
             AlwaysOnPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
+                if (!EntitlementRules.mayChange(EntitlementRepository.isPremium(), (Boolean) newValue)) {
                     showPremiumSnackbar(getString(R.string.always_on_title));
                     return false;
                 }
@@ -448,7 +449,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (RefreshScreenPreference != null)
             RefreshScreenPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-                if (!EntitlementRepository.isPremium()) {
+                if (!EntitlementRules.mayChange(EntitlementRepository.isPremium(), (Boolean) newValue)) {
                     showPremiumSnackbar(getString(R.string.always_auto_refresh));
                     return false;
                 }

@@ -97,4 +97,12 @@ class EntitlementRulesTest {
         // a phone clock that was set back asks too: the answer brings the server's time
         assertTrue(shouldAsk(asked, asked - day, null))
     }
+
+    @Test
+    fun onlyTurningOnNeedsPremium() {
+        assertFalse(EntitlementRules.mayChange(premium = false, turningOn = true))
+        assertTrue(EntitlementRules.mayChange(premium = false, turningOn = false))
+        assertTrue(EntitlementRules.mayChange(premium = true, turningOn = true))
+        assertTrue(EntitlementRules.mayChange(premium = true, turningOn = false))
+    }
 }
