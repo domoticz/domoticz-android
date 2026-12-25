@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.routines.engine.OldPin
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.routines.engine.LonePhrase
 import nl.hnogames.domoticz.routines.engine.RoutineCommand
@@ -215,6 +216,25 @@ class VoiceSplitTest {
 
         assertEquals(VoiceSplitProblem.PHRASE, problem(read(setOf("isi"))))
         assertEquals(listOf(2 to VoiceAction.On, 1 to VoiceAction.Off), sends(read(emptySet())))
+    }
+
+    @Test fun aPhraseStoredWithASharedIdIsAPartOnTheServerWhichHadItUnderThatName_only() {
+        val commands = listOf(saved("movie light", 2).apply { serverId = "x"; serverName = "admin" })
+        val routine = lonePhrase("movie", 2, serverId = "x").copy(serverName = "admin")
+        val index = VoiceIndex(VoiceCatalog("new-admin", candidates, 0L, "admin"), en)
+        fun read(heard: String, old: OldPin?, phrases: List<LonePhrase> = emptyList(), held: Set<String> = emptySet()) =
+            VoiceSplit(
+                grammar, index, "and", SpeechMatcher("on", "off", en), commands, held, { false }, phrases, old,
+            ).plan(listOf(heard), VoicePlan.None(heard))
+        val saved = "movie light on and kitchen off"
+        val lone = "movie on and kitchen off"
+
+        assertTrue(read(saved, OldPin("x", "admin")) is VoicePlan.Several)
+        assertTrue(read(lone, OldPin("x", "admin"), listOf(routine), setOf("movie")) is VoicePlan.Several)
+        for (old in listOf(null, OldPin("x", "guest"))) {
+            assertEquals(VoiceSplitProblem.PHRASE, problem(read(saved, old)))
+            assertEquals(VoiceSplitProblem.PHRASE, problem(read(lone, old, listOf(routine), setOf("movie"))))
+        }
     }
 
     private fun lonePhrase(

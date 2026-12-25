@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText
 
 /** A card for each server, below a banner when the stored list has a problem. */
 internal class ServerCardAdapter(private val listener: Listener) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -77,7 +78,8 @@ internal class ServerCardAdapter(private val listener: Listener) : RecyclerView.
         val context = view.context
         // a damaged list is not written to, so nothing but looking is offered
         val writable = problem != ListProblem.DAMAGED
-        view.findViewById<TextView>(R.id.server_card_name).text = row.name
+        val name = StarterDisplayText.of(row.name)
+        view.findViewById<TextView>(R.id.server_card_name).text = name
         view.findViewById<TextView>(R.id.server_card_address).text = row.address
         view.findViewById<View>(R.id.server_card_active).isVisible = row.active
         view.setOnClickListener { listener.edit(row) }
@@ -87,12 +89,12 @@ internal class ServerCardAdapter(private val listener: Listener) : RecyclerView.
         enabled.setOnCheckedChangeListener(null)
         enabled.isChecked = row.enabled
         enabled.isEnabled = ServerListModel.switchEnabled(row, problem)
-        enabled.contentDescription = context.getString(R.string.server_list_enabled, row.name)
+        enabled.contentDescription = context.getString(R.string.server_list_enabled, name)
         enabled.setOnCheckedChangeListener { _, on -> listener.enable(row, on) }
 
         val more = view.findViewById<View>(R.id.server_card_more)
         more.isVisible = writable
-        more.contentDescription = context.getString(R.string.server_list_more, row.name)
+        more.contentDescription = context.getString(R.string.server_list_more, name)
         more.setOnClickListener { listener.menu(it, row) }
     }
 }

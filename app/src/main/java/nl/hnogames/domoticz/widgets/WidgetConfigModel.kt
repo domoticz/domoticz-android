@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.widgets
 
+import nl.hnogames.domoticz.routines.engine.OldPin
 import nl.hnogames.domoticz.ui.device.GraphSensorResolver
 import nl.hnogames.domoticz.ui.device.detail.GraphRange
 import nl.hnogames.domoticz.widgets.data.WidgetEntity
@@ -178,10 +179,11 @@ object WidgetConfigModel {
      * server; a different entity gets none.
      */
     @JvmStatic
-    fun keptCustomValue(previous: WidgetEntity?, pick: WidgetSelection): String? {
+    fun keptCustomValue(previous: WidgetEntity?, pick: WidgetSelection, pickOld: OldPin? = null): String? {
         if (previous == null) return null
         val same = previous.entityIdx == pick.entityIdx && previous.isScene == pick.isScene &&
-            previous.serverId == pick.serverId && previous.serverName == pick.serverName
+            (previous.serverId == pick.serverId && previous.serverName == pick.serverName ||
+                pickOld?.means(previous.serverId, previous.serverName) == true)
         return if (same) previous.customValue else null
     }
 

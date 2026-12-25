@@ -17,7 +17,8 @@ public final class ServerMatch {
 
     /**
      * Index of the meant server, else -1. A unique id wins, also after a rename. A shared id only counts together with
-     * the name. An unknown id falls back to the name.
+     * the name, and by name alone only moves on to a server at the address it was made from. An unknown id falls back to the
+     * name.
      */
     public static int indexOf(List<ServerInfo> servers, String serverId, String serverName) {
         if (servers == null || servers.isEmpty())
@@ -53,12 +54,21 @@ public final class ServerMatch {
             return -1;
         for (int i = 0; i < servers.size(); i++) {
             ServerInfo s = servers.get(i);
-            // one which shared this id was renamed to the name of another: that is not the meant one
+            // a shared id was made from an address: only a server there, added again, may be found by name alone; one
+            // which shared it and was renamed, or one from elsewhere renamed to that name, is not the meant one
             if (s != null && serverName.equals(s.getServerName())
-                    && !(shared && serverId.equals(s.getSharedServerId())))
+                    && (!shared || !serverId.equals(s.getSharedServerId()) && serverId.equals(s.createUniqueServerId())))
                 return i;
         }
         return -1;
+    }
+
+    /**
+     * Whether [id] and [name], stored before the server got an id of its own, mean the server which had the shared id
+     * [sharedId] under the name [pinName]. The id alone never does.
+     */
+    public static boolean isSharedPin(String sharedId, String pinName, String id, String name) {
+        return !UsefulBits.isEmpty(id) && !UsefulBits.isEmpty(name) && id.equals(sharedId) && name.equals(pinName);
     }
 
     /**

@@ -135,13 +135,13 @@ class RoutineStore(private val prefs: RoutinePrefs) {
      * to decide; a repair item says so.
      */
     internal fun changeWifi(
-        ssid: String, activeId: String?, activeName: String?, now: Long = System.currentTimeMillis(),
+        ssid: String, activeId: String?, activeName: String?, now: Long = System.currentTimeMillis(), activeOld: OldPin? = null,
     ): WifiUpdate = synchronized(lock) {
         val list = list()
         if (list is RoutineList.Unreadable || list is RoutineList.Ok && list.newer) return@synchronized WifiUpdate.Unreadable
         val last = WifiMemories.read(prefs.getString(WifiMemories.KEY), prefs.getString(WifiMemories.CODES_KEY))
         val codes = RoutineCodes.read(prefs.getString(CODES_KEY)).orEmpty()
-        var change = WifiMemories.change(ready(), codes, ssid, last, activeId, activeName)
+        var change = WifiMemories.change(ready(), codes, ssid, last, activeId, activeName, activeOld)
         val notes = prefs.getString(RoutineFresh.KEY)
         val used = RoutineFresh.hasWifi(notes)
         val (fresh, notesLeft) = RoutineFresh.wifi(notes, ssid, change.leave, now)
@@ -213,10 +213,11 @@ class RoutineStore(private val prefs: RoutinePrefs) {
     /** The passcode to send with [action] of [routine] to the server [serverId] / [serverName]. */
     internal fun code(
         routine: Routine, action: RoutineAction, serverId: String? = routine.serverId, serverName: String? = routine.serverName,
+        old: OldPin? = null,
     ): CodeLookup {
         val id = action.id ?: return CodeLookup.None
         val stored = RoutineCodes.read(prefs.getString(CODES_KEY))?.get(routine.id)?.get(id) ?: return CodeLookup.None
-        return stored.lookup(routine, action, serverId, serverName)
+        return stored.lookup(routine, action, serverId, serverName, old)
     }
 
     /**

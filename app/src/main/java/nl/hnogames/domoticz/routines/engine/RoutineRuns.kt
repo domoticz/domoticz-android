@@ -125,7 +125,7 @@ object RoutineRuns {
     ) {
         val pinned = if (routine.activeServer) serverOf(routine) else null
         val gate = SendGate.of(routine, pinned?.let { it.serverUniqueId to it.serverName }) { serverId, serverName ->
-            runCatching { RoutineStore.of(app).code(routine, action, serverId, serverName) }.getOrDefault(CodeLookup.None)
+            runCatching { RoutineStore.of(app).code(routine, action, serverId, serverName, OldPin.of(pinned)) }.getOrDefault(CodeLookup.None)
         }
         if (gate is SendGate.Stop) {
             // posted: the answer of a send never comes inside the call

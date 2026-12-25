@@ -17,6 +17,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
 import nl.hnogames.domoticz.routines.engine.Observed
+import nl.hnogames.domoticz.routines.engine.OldPin
 import nl.hnogames.domoticz.routines.engine.RoutineSideEffects
 import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
@@ -818,6 +819,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         val phrases = routinePhrases()
         val lone = lonePhrases()
         val questions = questions(ctx, locale)
+        val active = StaticHelper.getServerUtil(app).activeServer
         pendingWait = VoiceCatalogLoader.get(app) { catalog ->
             if (g != gen || cleared) return@get
             if (catalog == null) {
@@ -828,7 +830,10 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 val plan = try {
                     val idx = indexOf(catalog, locale)
                     val whole = VoiceInterpreter.interpret(matches.orEmpty(), grammar, idx)
-                    VoiceSplit(grammar, idx, andWords, matcher, saved, phrases, { questions.read(listOf(it)) != null }, lone)
+                    VoiceSplit(
+                        grammar, idx, andWords, matcher, saved, phrases, { questions.read(listOf(it)) != null }, lone,
+                        OldPin.of(active?.takeIf { it.serverUniqueId == catalog.serverId }),
+                    )
                         .plan(matches.orEmpty(), whole)
                 } catch (e: Exception) {
                     VoicePlan.None(match.heard)

@@ -65,6 +65,16 @@ object ServerListModel {
             servers.any { same(it, a.serverUniqueId, a.serverName) }
     }
 
+    /**
+     * Whether a server added now becomes the active one: there is none to use, or it is the blank placeholder of a fresh
+     * or skipped setup, which has no name and no address.
+     */
+    fun addedTakesOver(servers: List<ServerInfo>, active: ServerInfo?): Boolean {
+        val current = editTarget(servers, active) ?: return true
+        return current.serverName.isNullOrEmpty() && current.remoteServerUrl.isNullOrEmpty() &&
+            current.localServerUrl.isNullOrEmpty()
+    }
+
     /** The one in use stays on. */
     fun switchEnabled(row: ServerRow, problem: ListProblem): Boolean =
         problem != ListProblem.DAMAGED && !(row.active && row.enabled)

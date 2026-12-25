@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
+import nl.hnogames.domoticz.routines.engine.OldPin
 import nl.hnogames.domoticz.routines.engine.RoutineSideEffects
 import nl.hnogames.domoticz.routines.SwitchExecutor
 import nl.hnogames.domoticz.routines.StarterKind
@@ -59,7 +60,7 @@ private class AndroidEditorEnv(private val app: Application) : RoutineEditorEnv 
 
     override fun activeServer(): EditorServer? = repo.activeServer()?.toEditor()
 
-    private fun ServerInfo.toEditor() = EditorServer(serverUniqueId, serverName)
+    private fun ServerInfo.toEditor() = EditorServer(serverUniqueId, serverName, OldPin.of(this))
 
     private fun server(id: String?, name: String?): ServerInfo? =
         (SwitchExecutor.resolveServer(repo.serverList(), id, name, repo.activeServer()) as? TargetServer.Found)?.server

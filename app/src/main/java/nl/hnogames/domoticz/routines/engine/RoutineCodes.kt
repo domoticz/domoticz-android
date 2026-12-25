@@ -21,13 +21,17 @@ internal data class RoutineCode(
     fun fits(routine: Routine, action: RoutineAction) = sameDevice(action) &&
         (routine.activeServer || serverId == routine.serverId && serverName == routine.serverName)
 
-    /** The code for a send of [action] to the server [toId] / [toName]. A code is only sent to the server it was stored for. */
-    fun lookup(routine: Routine, action: RoutineAction, toId: String?, toName: String?): CodeLookup = when {
+    /**
+     * The code for a send of [action] to the server [toId] / [toName], which [toOld] knows by its former id. A code is only
+     * sent to the server it was stored for.
+     */
+    fun lookup(routine: Routine, action: RoutineAction, toId: String?, toName: String?, toOld: OldPin? = null): CodeLookup = when {
         !fits(routine, action) -> CodeLookup.None
         !routine.activeServer -> CodeLookup.Send(code)
         serverId.isNullOrEmpty() && serverName.isNullOrEmpty() -> CodeLookup.WrongServer
         // a server without a stored id is known by its name; the app makes up an id for it when it sends
         serverName == toName && (serverId.isNullOrEmpty() || serverId == toId) -> CodeLookup.Send(code)
+        toOld?.means(serverId, serverName) == true -> CodeLookup.Send(code)
         else -> CodeLookup.WrongServer
     }
 

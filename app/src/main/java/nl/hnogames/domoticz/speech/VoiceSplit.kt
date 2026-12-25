@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.speech
 
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.routines.engine.LonePhrase
+import nl.hnogames.domoticz.routines.engine.OldPin
 import nl.hnogames.domoticz.routines.engine.RoutineChecks
 import nl.hnogames.domoticz.routines.engine.RoutineCommand
 import nl.hnogames.domoticz.routines.engine.RoutinePhrases
@@ -52,6 +53,8 @@ class VoiceSplit(
     private val routinePhrases: Set<String>?,
     private val isQuestion: (String) -> Boolean,
     private val lone: List<LonePhrase> = emptyList(),
+    /** What entries stored before know the catalog's server by. */
+    private val oldPin: OldPin? = null,
 ) {
     private val ands = andWords.split('|').map { VoiceText.fold(it, index.locale) }.filter { it.isNotEmpty() }.toSet()
     private val routinePhrasesFolded = routinePhrases.orEmpty().map(::fold).toSet()
@@ -273,7 +276,9 @@ class VoiceSplit(
         if (enabled.distinctBy { it.switchIdx to it.isSceneOrGroup }.size != 1) return no
         val info = enabled.first()
         if (!info.value.isNullOrEmpty() || !info.switchPassword.isNullOrEmpty()) return no
-        if (info.serverId != null && info.serverId != index.catalog.serverId) return no
+        if (info.serverId != null && info.serverId != index.catalog.serverId &&
+            oldPin?.means(info.serverId, info.serverName) != true
+        ) return no
         val target = target(info) ?: return no
         target.refused?.let { return Part.No(refusal(it)) }
         return switching(target, saved.action == SpeechAction.ON)
@@ -303,7 +308,8 @@ class VoiceSplit(
 
     /** A server known by name only may be any server of that name: such a routine is not a part. */
     private fun onItsServer(phrase: LonePhrase) = phrase.serverId != null && phrase.serverId == index.catalog.serverId &&
-        (phrase.serverName == null || phrase.serverName == index.catalog.serverName)
+        (phrase.serverName == null || phrase.serverName == index.catalog.serverName) ||
+        oldPin?.means(phrase.serverId, phrase.serverName) == true
 
     private fun switching(target: VoiceCandidate, on: Boolean): Part {
         val no = Part.No(VoiceSplitProblem.PHRASE)

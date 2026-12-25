@@ -302,7 +302,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
         val servers = editor.chooseServer() ?: return
         ChoiceDialogFragment.show(
             childFragmentManager, CHOOSE_SERVER, getString(R.string.routine_server), servers.map { it.name.orEmpty() },
-            intArrayOf(servers.indexOfFirst { it.id == d.serverId && it.name == d.serverName }), false,
+            intArrayOf(servers.indexOfFirst { it.isMeantBy(d.serverId, d.serverName) }), false,
         )
     }
 

@@ -6,6 +6,7 @@ import com.google.gson.JsonParser
 import nl.hnogames.domoticz.routines.SceneBlock
 import nl.hnogames.domoticz.routines.StarterEvent
 import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.routines.engine.OldPin
 import nl.hnogames.domoticz.routines.engine.Routine
 import nl.hnogames.domoticz.routines.engine.RoutineAction
 import nl.hnogames.domoticz.routines.engine.RoutineCheck
@@ -44,8 +45,12 @@ import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.routines.engine.RoutineMigration
 import nl.hnogames.domoticz.routines.engine.RoutineStarter
 
-/** A configured server, as the editor shows it. */
-data class EditorServer(val id: String?, val name: String?)
+/** A configured server, as the editor shows it. [old] is what entries stored before it got its own id know it by. */
+data class EditorServer(val id: String?, val name: String?, val old: OldPin? = null) {
+    /** Whether [serverId] / [serverName], as a routine keeps them, mean this server. */
+    fun isMeantBy(serverId: String?, serverName: String?) =
+        id == serverId && name == serverName || old?.means(serverId, serverName) == true
+}
 
 /** The answer to reading one device, scene or group. */
 sealed class DeviceRead {
@@ -462,7 +467,7 @@ class RoutineEditorController(
         if (!d.activeServer || codeStatus(d, row) != CodeStatus.SAVED) return null
         val routine = d.toRoutine()
         val active = env.activeServer()
-        if (env.store.code(routine, row.action, active?.id, active?.name) is CodeLookup.Send) return null
+        if (env.store.code(routine, row.action, active?.id, active?.name, active?.old) is CodeLookup.Send) return null
         return env.store.codeServer(routine, row.action)
     }
 

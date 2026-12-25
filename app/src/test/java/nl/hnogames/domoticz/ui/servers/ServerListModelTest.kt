@@ -95,6 +95,13 @@ class ServerListModelTest {
         )
     }
 
+    @Test fun aServerAddedNextToTheBlankPlaceholderTakesOver() {
+        val blank = ServerInfo()
+        assertTrue(ServerListModel.addedTakesOver(listOf(blank), blank))
+        assertTrue(ServerListModel.addedTakesOver(emptyList(), null))
+        assertFalse(ServerListModel.addedTakesOver(all, a))
+    }
+
     @Test fun routinesWhichCannotBeReadAreNotCounted() {
         assertEquals(emptyList<Any>(), ServerListModel.routinePins(RoutineList.Missing))
         assertNull(ServerListModel.routinePins(RoutineList.Unreadable(false)))

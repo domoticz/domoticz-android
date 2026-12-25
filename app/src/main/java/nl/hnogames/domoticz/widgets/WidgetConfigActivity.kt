@@ -23,6 +23,7 @@ import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.routines.engine.OldPin
 import nl.hnogames.domoticz.utils.DeviceIconBinder
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.theme.ThemeManager
@@ -433,7 +434,7 @@ class WidgetConfigActivity : AppCompatActivity() {
             entity = WidgetEntity(
                 widgetId, pick.entityIdx, pick.entityName, pick.entityType, pick.isScene,
                 previous?.layoutStyle ?: "auto", previous?.themeStyle ?: "auto", now, pick.password,
-                WidgetConfigModel.keptCustomValue(previous, pick)
+                WidgetConfigModel.keptCustomValue(previous, pick, OldPin.of(target))
             )
             entity.serverId = pick.serverId
             entity.serverName = pick.serverName

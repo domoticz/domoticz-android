@@ -113,7 +113,9 @@ internal class RoutineEvents<D>(private val start: (Observed, StarterEvent, Bool
         start(Observed.Source(StarterKind.GEOFENCE, id.toString()), event, announced, emptySet())
 
     /** Stores in [store] what is to be remembered of the network [ssid], then starts for leaving and joining. */
-    fun wifi(store: RoutineStore, ssid: String, activeId: String?, activeName: String?, announced: Boolean): WifiStarted<D> {
+    fun wifi(
+        store: RoutineStore, ssid: String, activeId: String?, activeName: String?, announced: Boolean, activeOld: OldPin? = null,
+    ): WifiStarted<D> {
         val update = store.changeWifi(ssid, activeId, activeName)
         val (leaving, joining) = WifiStep.of(update, ssid, announced)
         fun run(step: WifiStep) =
@@ -193,7 +195,9 @@ object RoutineStarts {
         val app = context.applicationContext
         val active = ServerUtil(app).activeServer
         val started =
-            events(app).wifi(RoutineStore.of(app), ssid, active?.serverUniqueId, active?.serverName, announced)
+            events(app).wifi(
+                RoutineStore.of(app), ssid, active?.serverUniqueId, active?.serverName, announced, OldPin.of(active),
+            )
         val update = started.update
         val leave = started.leave
         val join = started.join

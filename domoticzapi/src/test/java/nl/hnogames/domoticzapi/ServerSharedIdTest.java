@@ -69,16 +69,29 @@ public class ServerSharedIdTest {
 
     @Test
     public void aServerAddedAgainAtThatAddressIsFoundByItsNameAlone() {
-        ServerUtil util = new ServerUtil(prefs);
+        // the shared id is the one of that address, as old versions made it
+        String shared = server("admin", null, "a").createUniqueServerId();
+        ServerUtil util = new ServerUtil(FakePrefs.with(server("admin", shared, "a"), server("guest", shared, "a")));
         util.deleteServer(util.getServerInfo("admin").getServerUniqueId(), "admin");
         ServerInfo again = server("admin", null, "a");
         again.setServerUniqueId(again.createUniqueServerId());
-        String fromAddress = again.getServerUniqueId();
 
         assertEquals(Result.OK, util.addServer(again));
 
-        assertNotEquals(fromAddress, again.getServerUniqueId());
-        assertEquals("admin", meant(util, "x", "admin"));
+        assertNotEquals(shared, again.getServerUniqueId());
+        assertEquals("admin", meant(util, shared, "admin"));
+    }
+
+    @Test
+    public void aServerFromElsewhereRenamedToTheNameGetsNoPinsOfTheSharedId() {
+        ServerUtil util = new ServerUtil(prefs);
+        util.deleteServer(util.getServerInfo("admin").getServerUniqueId(), "admin");
+        ServerInfo other = ServerUtil.copyOf(util.getServerInfo("other"));
+        other.setServerName("admin");
+
+        assertEquals(Result.OK, util.updateServer("o", "other", other));
+
+        assertNull(meant(util, "x", "admin"));
     }
 
     @Test

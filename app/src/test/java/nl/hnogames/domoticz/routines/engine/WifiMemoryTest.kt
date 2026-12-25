@@ -32,6 +32,19 @@ class WifiMemoryTest {
 
     private val lampOff = WifiSend(5, false, null, "s1", "Home", "")
 
+    @Test fun aCodeBoundToASharedIdIsSentToTheServerWhichHadItUnderThatName_only() {
+        val follows = wifi().copy(serverId = null, serverName = null, activeServer = true)
+        val last = joined(follows, mapOf("r1" to mapOf("a1" to RoutineCode(5, false, "x", "admin", "1234"))))
+        fun off(id: String, name: String, old: OldPin?) =
+            WifiMemories.change(emptyList(), emptyMap(), "x", last, id, name, old).off
+        assertEquals(
+            listOf(WifiSend(5, false, null, "new-admin", "admin", "1234")),
+            off("new-admin", "admin", OldPin("x", "admin")),
+        )
+        assertEquals(emptyList<WifiSend>(), off("new-guest", "guest", OldPin("x", "guest")))
+        assertEquals(emptyList<WifiSend>(), off("other", "admin", null))
+    }
+
     @Test fun joiningRemembers_andRejoiningDoesNothing() {
         val first = change(listOf(wifi()), "home", null)
         assertEquals("home", first.join)

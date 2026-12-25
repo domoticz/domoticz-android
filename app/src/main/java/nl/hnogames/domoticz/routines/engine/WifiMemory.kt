@@ -200,7 +200,7 @@ internal object WifiMemories {
      */
     fun change(
         routines: List<Routine>, codes: RoutineCodeMap, ssid: String, last: Remembered?, activeId: String?,
-        activeName: String?,
+        activeName: String?, activeOld: OldPin? = null,
     ): WifiChange {
         val previous = last?.memory
         val plan = WifiTransition.plan(facts(routines, ssid), previous?.let { WifiFacts(it.ssid, it.enabled) })
@@ -213,7 +213,7 @@ internal object WifiMemories {
             val on = routines.filter { it.enabled }.map { it.id }.toSet()
             previous!!.leaving.mapIndexedNotNull { i, action ->
                 if (action.routineId in on || covered(dispatched, action, activeId, activeName)) null
-                else send(action, last.codes[i.toString()], activeId, activeName)
+                else send(action, last.codes[i.toString()], activeId, activeName, activeOld)
             }
                 // one with its passcode goes before one without
                 .sortedBy { it.password.isEmpty() }
@@ -281,7 +281,9 @@ internal object WifiMemories {
     }
 
     /** Null when the code of the action is for another server than it would go to: nothing may be sent. */
-    private fun send(action: WifiLeaving, code: RoutineCode?, activeId: String?, activeName: String?): WifiSend? {
+    private fun send(
+        action: WifiLeaving, code: RoutineCode?, activeId: String?, activeName: String?, activeOld: OldPin?,
+    ): WifiSend? {
         if (code == null) {
             return WifiSend(action.idx, action.isSceneOrGroup, action.value, action.serverId, action.serverName, "")
         }
@@ -290,7 +292,8 @@ internal object WifiMemories {
         val toName = if (follows) activeName else action.serverName
         val bound = !code.serverId.isNullOrEmpty() || !code.serverName.isNullOrEmpty()
         val fits = bound && code.idx == action.idx && code.isSceneOrGroup == action.isSceneOrGroup &&
-            code.serverName == toName && (code.serverId.isNullOrEmpty() || code.serverId == toId)
+            (code.serverName == toName && (code.serverId.isNullOrEmpty() || code.serverId == toId) ||
+                follows && activeOld?.means(code.serverId, code.serverName) == true)
         // the server is named, so the code cannot go to one that becomes active meanwhile
         return if (fits) WifiSend(action.idx, action.isSceneOrGroup, action.value, toId, toName, code.code) else null
     }

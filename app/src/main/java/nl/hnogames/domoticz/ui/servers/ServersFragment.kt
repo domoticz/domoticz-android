@@ -20,6 +20,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ServerSettingsActivity
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.routines.engine.RoutineStore
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper
 import nl.hnogames.domoticz.widgets.data.WidgetStore
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -173,13 +174,13 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
             successor?.let {
                 getString(
                     if (it.switchedOn) R.string.server_list_delete_successor_on else R.string.server_list_delete_successor,
-                    it.name,
+                    StarterDisplayText.of(it.name),
                 )
             },
         ).joinToString("\n\n")
         ask(
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle(getString(R.string.server_list_delete_title, name))
+                .setTitle(getString(R.string.server_list_delete_title, StarterDisplayText.of(name)))
                 .setMessage(message)
                 .setPositiveButton(R.string.delete) { _, _ -> delete() }
                 .setNegativeButton(R.string.cancel, null)

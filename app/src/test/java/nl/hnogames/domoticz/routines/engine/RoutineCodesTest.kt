@@ -182,6 +182,17 @@ class RoutineCodesTest {
     }
 
     @Test
+    fun aCodeBoundToASharedId_isSentToTheServerWhichHadItUnderThatName_only() {
+        val r = followsActive
+        put(r)
+        assertEquals(RoutineWrite.OK, store.setCode(r, door, secret, "x", "admin"))
+        fun code(id: String, name: String, old: OldPin?) = store.code(r, door, id, name, old)
+        assertEquals(CodeLookup.Send(secret), code("new-admin", "admin", OldPin("x", "admin")))
+        assertEquals(CodeLookup.WrongServer, code("new-guest", "guest", OldPin("x", "guest")))
+        assertEquals(CodeLookup.WrongServer, code("other", "admin", null))
+    }
+
+    @Test
     fun aCodeWhoseServerIsNotKnown_isNeverSent() {
         val r = followsActive
         put(r)
