@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.servers
 
 import com.android.volley.TimeoutError
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.SignInNeededException
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.json.JSONException
@@ -32,8 +33,7 @@ class ConnectionTestRunTest {
     private val client = Client()
     private var cleanups = 0
     private val results = mutableListOf<ConnectionTestResult>()
-    private var restores = 0
-    private val run = ConnectionTestRun(client, { cleanups++ }, { restores++ }) { results += it }
+    private val run = ConnectionTestRun(client, { cleanups++ }) { results += it }
 
     private fun toDevices(version: String? = "2025.1") {
         run.start()
@@ -42,16 +42,19 @@ class ConnectionTestRunTest {
         client.version(version, null)
     }
 
-    @Test fun aServerWhichAsksForACodeEndsTheTestBeforeAnyRead() {
-        for (login in listOf(TestLogin.CODE_NEEDED, TestLogin.CODE_WRONG)) {
-            val client = Client()
-            val told = mutableListOf<ConnectionTestResult>()
-            ConnectionTestRun(client, {}, {}) { told += it }.start()
-            client.blocked(false)
-            client.login(login)
-            assertEquals(listOf("blocked", "login"), client.calls)
-            assertEquals(listOf<ConnectionTestResult>(ConnectionTestResult.CodeNeeded(login == TestLogin.CODE_WRONG)), told)
-        }
+    @Test fun aWrongCodeEndsTheTestBeforeAnyRead() {
+        run.start()
+        client.blocked(false)
+        client.login(TestLogin.CODE_WRONG)
+        assertEquals(listOf("blocked", "login"), client.calls)
+        assertEquals(listOf<ConnectionTestResult>(ConnectionTestResult.CodeNeeded(true)), results)
+    }
+
+    @Test fun aReadRefusedForWantOfACodeAsksForIt() {
+        toDevices()
+        client.devices(0, SignInNeededException())
+        assertEquals(listOf<ConnectionTestResult>(ConnectionTestResult.CodeNeeded(false)), results)
+        assertEquals(1, cleanups)
     }
 
     @Test fun aCodeSessionIsOnlyForTheSameAddressAndLogin() {
@@ -126,11 +129,8 @@ class ConnectionTestRunTest {
         client.blocked(false)
         run.cancel()
         assertEquals(1, cleanups)
-        assertEquals(1, restores)
         client.login(TestLogin.DONE)
         assertEquals(2, cleanups)
-        // shared state may belong to a newer test by now
-        assertEquals(1, restores)
         assertEquals(listOf("blocked", "login"), client.calls)
         assertEquals(emptyList<ConnectionTestResult>(), results)
     }

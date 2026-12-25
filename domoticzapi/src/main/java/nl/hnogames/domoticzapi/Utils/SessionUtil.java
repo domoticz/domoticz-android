@@ -14,6 +14,10 @@ public class SessionUtil {
     private static final String SET_COOKIE_KEY = "Set-Cookie";
     private static final String SECOND_FACTOR_KEY = "TFA_";
     private static final String SECOND_FACTOR_NOTIFIED_KEY = "TFA_NOTIFIED_";
+    private static final String SECOND_FACTOR_AT_KEY = "TFA_AT_";
+    /** How long "waits for a code" is believed: after that one login without a code is tried again. */
+    static final long NEEDED_LASTS_MILLIS = 6 * 60 * 60 * 1000L;
+    private static final Object COOKIE_LOCK = new Object();
     private static final String OLD_SESSION_COOKIE = "SID";
     private static final String NEW_SESSION_COOKIE = "DMZSID";
     private static final String DEFAULT_COOKIE_EXPIRE_KEY = "CookieExpire";
@@ -34,10 +38,21 @@ public class SessionUtil {
      * Scoped session: the cookie is stored under "SID_" + scope so it does not share the global SID.
      */
     public SessionUtil(Context mContext, String scope) {
-        PREF_SESSION_COOKIE = DEFAULT_PREF_SESSION_COOKIE + "_" + scope;
-        COOKIE_EXPIRE_KEY = DEFAULT_COOKIE_EXPIRE_KEY + "_" + scope;
-        prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
+        this(PreferenceManager.getDefaultSharedPreferences(mContext), scope);
+    }
+
+    /** Reads and writes the given preferences; a null [scope] is the unscoped session of the active server. */
+    public SessionUtil(SharedPreferences preferences, String scope) {
+        String suffix = scope == null ? "" : "_" + scope;
+        PREF_SESSION_COOKIE = DEFAULT_PREF_SESSION_COOKIE + suffix;
+        COOKIE_EXPIRE_KEY = DEFAULT_COOKIE_EXPIRE_KEY + suffix;
+        prefs = preferences;
         editor = prefs.edit();
+    }
+
+    /** Which stored session this is. */
+    public final String sessionKey() {
+        return PREF_SESSION_COOKIE;
     }
 
     /**
@@ -63,7 +78,7 @@ public class SessionUtil {
         if (scope == null)
             return Arrays.asList(DEFAULT_PREF_SESSION_COOKIE, DEFAULT_COOKIE_EXPIRE_KEY);
         return Arrays.asList(DEFAULT_PREF_SESSION_COOKIE + "_" + scope, DEFAULT_COOKIE_EXPIRE_KEY + "_" + scope,
-                SECOND_FACTOR_KEY + scope, SECOND_FACTOR_NOTIFIED_KEY + scope);
+                SECOND_FACTOR_KEY + scope, SECOND_FACTOR_NOTIFIED_KEY + scope, SECOND_FACTOR_AT_KEY + scope);
     }
 
     /**
@@ -77,17 +92,42 @@ public class SessionUtil {
     }
 
     public final TwoFactor.State getSecondFactor(String serverName) {
-        String stored = prefs.getString(SECOND_FACTOR_KEY + serverScope(serverName), null);
+        String scope = serverScope(serverName);
+        String stored = prefs.getString(SECOND_FACTOR_KEY + scope, null);
         for (TwoFactor.State state : TwoFactor.State.values())
-            if (state.name().equals(stored)) return state;
+            if (state.name().equals(stored))
+                return state == TwoFactor.State.NEEDED && neededExpired(scope) ? TwoFactor.State.NONE : state;
         return TwoFactor.State.NONE;
+    }
+
+    private boolean neededExpired(String scope) {
+        long since;
+        try {
+            since = Long.parseLong(prefs.getString(SECOND_FACTOR_AT_KEY + scope, "0"));
+        } catch (NumberFormatException e) {
+            return true;
+        }
+        // either way, so that a clock which was set back cannot keep it for ever
+        return Math.abs(System.currentTimeMillis() - since) > NEEDED_LASTS_MILLIS;
+    }
+
+    /** Whether the server was last seen waiting for a code, or a notice about it may still be shown. */
+    public final boolean isSignInAwaited(String serverName) {
+        String scope = serverScope(serverName);
+        return TwoFactor.State.NEEDED.name().equals(prefs.getString(SECOND_FACTOR_KEY + scope, null))
+                || prefs.getBoolean(SECOND_FACTOR_NOTIFIED_KEY + scope, false);
     }
 
     public final void setSecondFactor(String serverName, TwoFactor.State state) {
         String scope = serverScope(serverName);
         if (state == TwoFactor.State.NONE) editor.remove(SECOND_FACTOR_KEY + scope);
         else editor.putString(SECOND_FACTOR_KEY + scope, state.name());
-        if (state != TwoFactor.State.NEEDED) editor.remove(SECOND_FACTOR_NOTIFIED_KEY + scope);
+        if (state == TwoFactor.State.NEEDED)
+            editor.putString(SECOND_FACTOR_AT_KEY + scope, Long.toString(System.currentTimeMillis()));
+        else {
+            editor.remove(SECOND_FACTOR_AT_KEY + scope);
+            editor.remove(SECOND_FACTOR_NOTIFIED_KEY + scope);
+        }
         editor.commit();
     }
 
@@ -124,8 +164,17 @@ public class SessionUtil {
     }
 
     public final void clearSessionCookie() {
-        editor.putString(PREF_SESSION_COOKIE, "");
-        editor.commit();
+        synchronized (COOKIE_LOCK) {
+            editor.putString(PREF_SESSION_COOKIE, "");
+            editor.commit();
+        }
+    }
+
+    /** Clears the session which a refused request sent, unless another one was stored since. */
+    public final void clearIfStill(String sent) {
+        synchronized (COOKIE_LOCK) {
+            if (!sent.isEmpty() && sent.equals(getSessionCookie())) clearSessionCookie();
+        }
     }
 
     /**
@@ -133,8 +182,9 @@ public class SessionUtil {
      * if it finds it.
      *
      * @param headers Response Headers.
+     * @return whether they held one
      */
-    public final void checkSessionCookie(Map<String, String> headers) {
+    public final boolean checkSessionCookie(Map<String, String> headers) {
         if (headers.containsKey(SET_COOKIE_KEY) &&
                 (headers.get(SET_COOKIE_KEY).startsWith(OLD_SESSION_COOKIE) || headers.get(SET_COOKIE_KEY).startsWith(NEW_SESSION_COOKIE))) {
             String cookie = headers.get(SET_COOKIE_KEY);
@@ -143,8 +193,10 @@ public class SessionUtil {
             if (cookie.length() > 0) {
                 String[] splitCookie = cookie.split(";");
                 cookie = splitCookie[0];
-                editor.putString(PREF_SESSION_COOKIE, cookie);
-                editor.commit();
+                synchronized (COOKIE_LOCK) {
+                    editor.putString(PREF_SESSION_COOKIE, cookie);
+                    editor.commit();
+                }
 
                 for (String s : splitCookie) {
                     if (s.indexOf("Expires") > 0) {
@@ -154,8 +206,10 @@ public class SessionUtil {
                         editor.commit();
                     }
                 }
+                return true;
             }
         }
+        return false;
     }
 
     /**

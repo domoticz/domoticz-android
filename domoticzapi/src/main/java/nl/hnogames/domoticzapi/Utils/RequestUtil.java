@@ -20,7 +20,6 @@ import org.json.JSONObject;
 
 import java.util.Map;
 
-import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.Interfaces.VolleyErrorListener;
 
 public class RequestUtil {
@@ -31,68 +30,73 @@ public class RequestUtil {
         VolleyLog.DEBUG = false;
     }
 
-    public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
-                                          final String url,
-                                          final SessionUtil sessionUtil,
-                                          final LoginHeaders login,
-                                          final boolean useBasicAuth,
-                                          final RequestQueue queue) {
-        makeJsonGetRequest(listener, url, sessionUtil, login, useBasicAuth, queue, false);
+    /**
+     * What one request was sent with and how it first failed, over its retry with basic authentication.
+     */
+    public static final class Attempt {
+        private String cookie;
+        private Exception firstError;
+
+        /** The session cookie of the first try, empty when there was none. */
+        public String cookie() {
+            return cookie == null ? "" : cookie;
+        }
+
+        /** Whether the server did not know who was asking when it first refused. */
+        public boolean wasRefused() {
+            return RequestRules.isSessionRefused(firstError);
+        }
     }
 
     /**
      * @param setCommand the request changes something on the server: it is only sent again after an authentication failure
+     * @param noCache    the answer must come from the server, also when an earlier one is still cached
      */
     public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
                                           final String url,
                                           final SessionUtil sessionUtil,
                                           final LoginHeaders login,
-                                          final boolean useBasicAuth,
-                                          final RequestQueue queue,
-                                          final boolean setCommand) {
-        makeJsonGetRequest(listener, url, sessionUtil, login, useBasicAuth, queue, setCommand, false);
-    }
-
-    /**
-     * @param noCache the answer must come from the server, also when an earlier one is still cached
-     */
-    public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
-                                          final String url,
-                                          final SessionUtil sessionUtil,
-                                          final LoginHeaders login,
-                                          final boolean useBasicAuth,
                                           final RequestQueue queue,
                                           final boolean setCommand,
-                                          final boolean noCache) {
+                                          final boolean noCache,
+                                          final Attempt attempt) {
+        jsonGet(listener, url, sessionUtil, login, false, queue, setCommand, noCache, attempt);
+    }
+
+    private static void jsonGet(@Nullable final VolleyErrorListener listener,
+                                final String url,
+                                final SessionUtil sessionUtil,
+                                final LoginHeaders login,
+                                final boolean retryWithBasic,
+                                final RequestQueue queue,
+                                final boolean setCommand,
+                                final boolean noCache,
+                                final Attempt attempt) {
+        final String cookie = cookie(sessionUtil, login);
+        if (attempt.cookie == null) attempt.cookie = cookie;
+        final boolean basic = retryWithBasic || BasicOrigins.sendAtOnce(url, cookie);
 
         SafeJsonRequest jsonObjReq =
                 new SafeJsonRequest(Request.Method.GET,
                         url, response -> {
-                    if (useBasicAuth)
-                        Domoticz.BasicAuthDetected = useBasicAuth;
+                    succeeded(url, retryWithBasic, attempt);
                     if (listener != null)
                         listener.onDone(response);
                 }, volleyError -> {
-                    if (!login.mayRetryWithBasic(useBasicAuth) || !RequestRules.mayResend(setCommand, volleyError)) {
+                    failed(volleyError, url, basic, cookie, sessionUtil, attempt);
+                    if (!login.mayRetryWithBasic(basic) || (setCommand && !RequestRules.mayResend(true, volleyError))) {
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
                     } else {
                         //try again with basic auth
-                        makeJsonGetRequest(listener,
-                                url,
-                                sessionUtil,
-                                login,
-                                true,
-                                queue,
-                                setCommand,
-                                noCache);
+                        jsonGet(listener, url, sessionUtil, login, true, queue, setCommand, noCache, attempt);
                     }
                 }) {
 
                     @Override
                     public Map<String, String> getHeaders() throws AuthFailureError {
-                        return login.addTo(super.getHeaders(), sessionUtil.getSessionCookie(), useBasicAuth, RequestUtil::base64);
+                        return login.addTo(super.getHeaders(), cookie, basic, RequestUtil::base64);
                     }
 
                     @Override
@@ -117,76 +121,15 @@ public class RequestUtil {
                                                 final String url,
                                                 final SessionUtil sessionUtil,
                                                 final LoginHeaders login,
-                                                final boolean useBasicAuth,
-                                                final RequestQueue queue) {
-        makeJsonGetResultRequest(listener, url, sessionUtil, login, useBasicAuth, queue, false);
-    }
-
-    public static void makeJsonGetResultRequest(@Nullable final VolleyErrorListener listener,
-                                                final String url,
-                                                final SessionUtil sessionUtil,
-                                                final LoginHeaders login,
-                                                final boolean useBasicAuth,
                                                 final RequestQueue queue,
-                                                final boolean noCache) {
-
-        SafeJsonRequest jsonObjReq =
-                new SafeJsonRequest(Request.Method.GET,
-                        url, response -> {
-                    if (useBasicAuth)
-                        Domoticz.BasicAuthDetected = useBasicAuth;
-                    if (listener != null)
-                        listener.onDone(response);
-                }, volleyError -> {
-                    if (!login.mayRetryWithBasic(useBasicAuth)) {
-                        errorHandling(volleyError);
-                        if (listener != null)
-                            listener.onError(volleyError);
-                    } else {
-                        //try again with basic auth
-                        makeJsonGetResultRequest(listener,
-                                url,
-                                sessionUtil,
-                                login,
-                                true,
-                                queue,
-                                noCache);
-                    }
-                }) {
-
-                    @Override
-                    public Map<String, String> getHeaders() throws AuthFailureError {
-                        return login.addTo(super.getHeaders(), sessionUtil.getSessionCookie(), useBasicAuth, RequestUtil::base64);
-                    }
-
-                    @Override
-                    protected Response<JSONObject> parseNetworkResponse(NetworkResponse response) {
-                        if (login.usesCookie())
-                            sessionUtil.checkSessionCookie(response.headers);
-                        return super.parseNetworkResponse(response);
-                    }
-                };
-
-        jsonObjReq.setShouldCache(!noCache);
-
-        // Adding request to request queue
-        addToRequestQueue(jsonObjReq, queue);
+                                                final boolean noCache,
+                                                final Attempt attempt) {
+        jsonGet(listener, url, sessionUtil, login, false, queue, false, noCache, attempt);
     }
 
     /**
      * Method to put a JSON object to a url
-     */
-    public static void makeJsonPostRequest(@Nullable final VolleyErrorListener listener,
-                                           final String url,
-                                           final Map<String, String> params,
-                                           final SessionUtil sessionUtil,
-                                           final LoginHeaders login,
-                                           final boolean useBasicAuth,
-                                           final RequestQueue queue) {
-        makeJsonPostRequest(listener, url, params, sessionUtil, login, useBasicAuth, queue, false);
-    }
-
-    /**
+     *
      * @param noCache the answer must come from the server, also when an earlier one is still cached
      */
     public static void makeJsonPostRequest(@Nullable final VolleyErrorListener listener,
@@ -194,34 +137,39 @@ public class RequestUtil {
                                            final Map<String, String> params,
                                            final SessionUtil sessionUtil,
                                            final LoginHeaders login,
-                                           final boolean useBasicAuth,
                                            final RequestQueue queue,
-                                           final boolean noCache) {
+                                           final boolean noCache,
+                                           final Attempt attempt) {
+        jsonPost(listener, url, params, sessionUtil, login, false, queue, noCache, attempt);
+    }
+
+    private static void jsonPost(@Nullable final VolleyErrorListener listener,
+                                 final String url,
+                                 final Map<String, String> params,
+                                 final SessionUtil sessionUtil,
+                                 final LoginHeaders login,
+                                 final boolean retryWithBasic,
+                                 final RequestQueue queue,
+                                 final boolean noCache,
+                                 final Attempt attempt) {
+        final String cookie = cookie(sessionUtil, login);
+        if (attempt.cookie == null) attempt.cookie = cookie;
+        final boolean basic = retryWithBasic || BasicOrigins.sendAtOnce(url, cookie);
 
         SafeStringRequest jsonObjReq =
                 new SafeStringRequest(Request.Method.POST, url,
                         jsonObject -> {
-                            if (useBasicAuth)
-                                Domoticz.BasicAuthDetected = useBasicAuth;
-                            Exception error = RequestRules.deliverReply(jsonObject, listener);
-                            // the message is text from the server: not logged
-                            if (error != null)
-                                Log.e(TAG, "The server answered with an error");
+                            succeeded(url, retryWithBasic, attempt);
+                            deliver(jsonObject, listener);
                         }, volleyError -> {
-                    if (!login.mayRetryWithBasic(useBasicAuth)) {
+                    failed(volleyError, url, basic, cookie, sessionUtil, attempt);
+                    if (!login.mayRetryWithBasic(basic)) {
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
                     } else {
                         //try again with basic auth
-                        makeJsonPostRequest(listener,
-                                url,
-                                params,
-                                sessionUtil,
-                                login,
-                                true,
-                                queue,
-                                noCache);
+                        jsonPost(listener, url, params, sessionUtil, login, true, queue, noCache, attempt);
                     }
                 }) {
                     @Override
@@ -231,7 +179,7 @@ public class RequestUtil {
 
                     @Override
                     public Map<String, String> getHeaders() throws AuthFailureError {
-                        return login.addTo(super.getHeaders(), sessionUtil.getSessionCookie(), useBasicAuth, RequestUtil::base64);
+                        return login.addTo(super.getHeaders(), cookie, basic, RequestUtil::base64);
                     }
 
                     @Override
@@ -246,6 +194,66 @@ public class RequestUtil {
 
         // Adding request to request queue
         addToRequestQueue(jsonObjReq, queue);
+    }
+
+    /**
+     * A login: without basic authentication and without the stored cookie, never cached and never sent again. The
+     * cookie of the answer is stored.
+     *
+     * @param onSessionCookie runs when the answer brought a session
+     */
+    public static void makeLoginRequest(final VolleyErrorListener listener,
+                                        final String url,
+                                        final Map<String, String> params,
+                                        final SessionUtil sessionUtil,
+                                        final LoginHeaders login,
+                                        final RequestQueue queue,
+                                        final Runnable onSessionCookie) {
+        SafeStringRequest request =
+                new SafeStringRequest(Request.Method.POST, url,
+                        reply -> deliver(reply, listener),
+                        volleyError -> {
+                            errorHandling(volleyError);
+                            listener.onError(volleyError);
+                        }) {
+                    @Override
+                    protected Map<String, String> getParams() {
+                        return params;
+                    }
+
+                    @Override
+                    protected Response<String> parseNetworkResponse(NetworkResponse response) {
+                        if (login.usesCookie() && sessionUtil.checkSessionCookie(response.headers))
+                            onSessionCookie.run();
+                        return super.parseNetworkResponse(response);
+                    }
+                };
+        request.setShouldCache(false);
+        addToRequestQueue(request, queue);
+    }
+
+    private static void deliver(String reply, @Nullable VolleyErrorListener listener) {
+        // the message is text from the server: not logged
+        if (RequestRules.deliverReply(reply, listener) != null)
+            Log.e(TAG, "The server answered with an error");
+    }
+
+    private static String cookie(SessionUtil sessionUtil, LoginHeaders login) {
+        return sessionUtil == null || !login.usesCookie() ? "" : sessionUtil.getSessionCookie();
+    }
+
+    /** An address is remembered as asking for basic authentication when that is what helped after a refusal. */
+    private static void succeeded(String url, boolean retryWithBasic, Attempt attempt) {
+        if (retryWithBasic && attempt.wasRefused()) BasicOrigins.add(url);
+    }
+
+    private static void failed(VolleyError error, String url, boolean basic, String cookie, SessionUtil sessionUtil,
+                               Attempt attempt) {
+        if (attempt.firstError == null) attempt.firstError = error;
+        if (!RequestRules.isSessionRefused(error)) return;
+        // a refused basic login ends the request before the cookie is looked at: that says nothing about the session
+        if (basic) BasicOrigins.remove(url);
+        else if (!cookie.isEmpty()) sessionUtil.clearIfStill(cookie);
     }
 
     private static String base64(byte[] bytes) {

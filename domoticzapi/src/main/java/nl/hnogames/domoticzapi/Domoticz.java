@@ -108,6 +108,10 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticzapi.Utils.SessionUtil;
 import nl.hnogames.domoticzapi.Utils.UsefulBits;
 import nl.hnogames.domoticzapi.Utils.SignInNeededException;
+import nl.hnogames.domoticzapi.Utils.LoginGate;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
+import android.util.Base64;
 import nl.hnogames.domoticzapi.Utils.TwoFactor;
 import nl.hnogames.domoticzapi.Utils.VolleyUtil;
 
@@ -117,8 +121,6 @@ public class Domoticz {
     public static final int DOMOTICZ_FAKE_ID = 99999;
     public static final String HIDDEN_CHARACTER = "$";
     private static final String TAG = "DomoticzAPI";
-    // Shared by all instances, including pinned ones: a pinned instance may cause one extra auth retry.
-    public static boolean BasicAuthDetected = false;
     private final SessionUtil mSessionUtil;
     private final DomoticzUrls mDomoticzUrls;
     private final RequestQueue queue;
@@ -127,6 +129,8 @@ public class Domoticz {
     private Context mContext;
     private boolean freshRequests;
     private boolean pinned;
+    /** How the user name of a login is written. Replaced by tests, which have no android.util.Base64. */
+    private LoginHeaders.Encoder userNameEncoder = bytes -> Base64.encodeToString(bytes, Base64.DEFAULT);
 
     public Domoticz(Context mContext, RequestQueue queue) {
         this.mContext = mContext;
@@ -155,6 +159,14 @@ public class Domoticz {
         this.mSessionUtil = new SessionUtil(mContext, sessionScope);
         this.mServerUtil = new ServerUtil(mContext, pinned);
         this.pinned = true;
+        this.mDomoticzUrls = new DomoticzUrls(this);
+    }
+
+    Domoticz(RequestQueue queue, ServerUtil serverUtil, SessionUtil sessionUtil, LoginHeaders.Encoder userNameEncoder) {
+        this.queue = queue;
+        this.mSessionUtil = sessionUtil;
+        this.mServerUtil = serverUtil;
+        this.userNameEncoder = userNameEncoder;
         this.mDomoticzUrls = new DomoticzUrls(this);
     }
 
@@ -548,11 +560,8 @@ public class Domoticz {
         LoginReceiver judged = new LoginReceiver() {
             @Override
             public void OnReceive(LoginInfo info) {
-                TwoFactor.State before = mSessionUtil.getSecondFactor(server);
-                TwoFactor.State after = TwoFactor.afterLogin(before, info.getStatus(), info.getRequire2FA());
-                if (after != before) mSessionUtil.setSecondFactor(server, after);
-                if (info.getRequire2FA()) onError(signInNeeded(server));
-                else loginReceiver.OnReceive(info);
+                loggedIn(server, info);
+                loginReceiver.OnReceive(info);
             }
 
             @Override
@@ -560,7 +569,24 @@ public class Domoticz {
                 loginReceiver.onError(error);
             }
         };
-        postLogin(null, judged, new LoginParser(judged));
+        postLogin(null, judged, new LoginParser(judged), null);
+    }
+
+    /** Keeps what a login without a code told about [server]. */
+    private void loggedIn(String server, LoginInfo info) {
+        TwoFactor.State before = mSessionUtil.getSecondFactor(server);
+        TwoFactor.State after = TwoFactor.afterLogin(before, info.getStatus(), info.getRequire2FA());
+        boolean success = "OK".equalsIgnoreCase(info.getStatus()) && !info.getRequire2FA();
+        // the stored state, as an expired "needed" reads as none
+        boolean settles = mSessionUtil.isSignInAwaited(server) && (success || info.getRequire2FA());
+        if (after != before || settles) setSecondFactor(server, after);
+    }
+
+    private void setSecondFactor(String server, TwoFactor.State state) {
+        boolean awaited = mSessionUtil.isSignInAwaited(server);
+        mSessionUtil.setSecondFactor(server, state);
+        TwoFactor.Listener listener = TwoFactor.listener;
+        if (awaited && state != TwoFactor.State.NEEDED && listener != null) listener.onSettled(server);
     }
 
     /**
@@ -568,12 +594,14 @@ public class Domoticz {
      */
     public void signIn(String code, final TwoFactor.SignInReceiver receiver) {
         final String server = serverName();
+        final AtomicBoolean session = new AtomicBoolean();
         postLogin(code, new LoginReceiver() {
             @Override
             public void OnReceive(LoginInfo info) {
                 TwoFactor.CodeResult result = TwoFactor.judge(info.getStatus(), info.getRequire2FA());
+                // a trusted network says OK without giving a session
                 if (result == TwoFactor.CodeResult.SIGNED_IN)
-                    mSessionUtil.setSecondFactor(server, TwoFactor.State.SESSION);
+                    setSecondFactor(server, session.get() ? TwoFactor.State.SESSION : TwoFactor.State.NONE);
                 receiver.onResult(result);
             }
 
@@ -581,7 +609,7 @@ public class Domoticz {
             public void onError(Exception error) {
                 receiver.onResult(TwoFactor.judgeError(error));
             }
-        }, null);
+        }, null, () -> session.set(true));
     }
 
     private SignInNeededException signInNeeded(String server) {
@@ -590,38 +618,78 @@ public class Domoticz {
         return new SignInNeededException();
     }
 
-    /** Logs in again for a failed request, or says why not. [resend] runs after a successful login. */
-    private void logInAgain(Exception error, final JSONParserInterface parser, final Runnable resend) {
-        String server = serverName();
-        TwoFactor.OnFailure next = TwoFactor.onFailure(mSessionUtil.getSecondFactor(server),
-                RequestRules.isSessionRefused(error));
-        if (!login().mayLogIn() || next != TwoFactor.OnFailure.LOG_IN) {
+    /** Whether a session was stored since a request which sent [cookie]. */
+    private boolean signedInSince(String cookie) {
+        String stored = mSessionUtil.getSessionCookie();
+        return !stored.isEmpty() && !stored.equals(cookie);
+    }
+
+    /**
+     * Logs in again for a failed request, or says why not. [resend] runs when the request can be sent again. Requests
+     * which fail while a login runs share its answer.
+     */
+    private void logInAgain(RequestUtil.Attempt attempt, Exception error, final JSONParserInterface parser,
+                            final Runnable resend) {
+        final String server = serverName();
+        final boolean refused = attempt.wasRefused();
+        final boolean mayLogIn = login().mayLogIn();
+        if (mayLogIn && refused && signedInSince(attempt.cookie())) {
+            resend.run();
+            return;
+        }
+        TwoFactor.OnFailure next = TwoFactor.onFailure(mSessionUtil.getSecondFactor(server), refused);
+        if (!mayLogIn || next != TwoFactor.OnFailure.LOG_IN) {
             Exception told = next == TwoFactor.OnFailure.SIGN_IN_NEEDED ? signInNeeded(server) : error;
             if (parser != null)
                 parser.onError(told);
             return;
         }
-        logIn(new LoginReceiver() {
-            @Override
-            public void OnReceive(LoginInfo mLoginInfo) {
+
+        final String key = mSessionUtil.sessionKey() + '\n'
+                + mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CHECKLOGIN) + '\n'
+                + getUserCredentials(Authentication.USERNAME);
+        boolean first = LoginGate.enter(key, (needsCode, failure) -> {
+            if (failure != null) {
+                if (parser != null)
+                    parser.onError(failure);
+            } else if (!needsCode || !refused || signedInSince(attempt.cookie())) {
                 resend.run();
+            } else {
+                setSecondFactor(server, TwoFactor.State.NEEDED);
+                Exception told = signInNeeded(server);
+                if (parser != null)
+                    parser.onError(told);
+            }
+        });
+        if (!first) return;
+
+        LoginReceiver answer = new LoginReceiver() {
+            @Override
+            public void OnReceive(LoginInfo info) {
+                // one which asks for a code is judged by each waiting request
+                if (!info.getRequire2FA()) loggedIn(server, info);
+                LoginGate.release(key, info.getRequire2FA(), null);
             }
 
             @Override
-            public void onError(Exception error) {
-                if (parser != null)
-                    parser.onError(error);
+            public void onError(Exception failure) {
+                LoginGate.release(key, false, failure);
             }
-        });
+        };
+        try {
+            postLogin(null, answer, new LoginParser(answer), null);
+        } catch (RuntimeException e) {
+            // nobody may be left waiting
+            if (!LoginGate.release(key, false, e)) throw e;
+        }
     }
 
     /** [parser] gets the reply of a login without a code, where a failed one still counts for basic auth. */
-    private void postLogin(String code, LoginReceiver receiver, LoginParser parser) {
+    private void postLogin(String code, LoginReceiver receiver, LoginParser parser, Runnable onSessionCookie) {
         if (!login().mayLogIn()) {
             receiver.OnReceive(new LoginInfo());
             return;
         }
-        mSessionUtil.clearSessionCookie();
         String baseUsername = getUserCredentials(Authentication.USERNAME);
         String basePassword = getUserCredentials(Authentication.PASSWORD);
         if (UsefulBits.isEmpty(baseUsername) || UsefulBits.isEmpty(basePassword)) {
@@ -629,7 +697,8 @@ public class Domoticz {
             return;
         }
 
-        String username = UsefulBits.encodeBase64(getUserCredentials(Authentication.USERNAME));
+        String username = userNameEncoder.base64(getUserCredentials(Authentication.USERNAME)
+                .getBytes(StandardCharsets.UTF_8));
         String password = UsefulBits.getMd5String(getUserCredentials(Authentication.PASSWORD));
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CHECKLOGIN);
         Log.v(TAG, "Url: " + LogRedactor.redactUrl(url));
@@ -643,7 +712,7 @@ public class Domoticz {
             } else {
                 params.put("2fatotp", URLEncoder.encode(code, "UTF-8"));
                 params.put("rememberme", "true");
-                CodePostRequest(receiver, url, params);
+                CodePostRequest(receiver, url, params, onSessionCookie);
             }
         } catch (Exception e) {
             receiver.onError(e);
@@ -1226,6 +1295,7 @@ public class Domoticz {
                             boolean retry,
                             final boolean setCommand,
                             final boolean noCache) {
+        final RequestUtil.Attempt attempt = new RequestUtil.Attempt();
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1254,19 +1324,20 @@ public class Domoticz {
                         parser.onError(error);
                     return;
                 }
-                logInAgain(error, parser, () -> RequestUtil.makeJsonGetRequest(defaultListener, url, mSessionUtil,
+                logInAgain(attempt, error, parser, () -> RequestUtil.makeJsonGetRequest(defaultListener, url,
+                        mSessionUtil,
                         login(),
-                        BasicAuthDetected,
                         queue,
                         setCommand,
-                        noCache || freshRequests));
+                        noCache || freshRequests,
+                        new RequestUtil.Attempt()));
             }
         };
 
         RequestUtil.makeJsonGetRequest(retry ? listener : defaultListener,
                 url, mSessionUtil,
                 login(),
-                BasicAuthDetected, queue, setCommand, noCache || freshRequests);
+                queue, setCommand, noCache || freshRequests, attempt);
     }
 
     /**
@@ -1298,6 +1369,7 @@ public class Domoticz {
                                   final String url,
                                   boolean retry,
                                   final boolean noCache) {
+        final RequestUtil.Attempt attempt = new RequestUtil.Attempt();
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1345,17 +1417,17 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                logInAgain(error, parser, () -> RequestUtil.makeJsonGetResultRequest(defaultListener,
+                logInAgain(attempt, error, parser, () -> RequestUtil.makeJsonGetResultRequest(defaultListener,
                         url, mSessionUtil,
                         login(),
-                        BasicAuthDetected, queue, noCache || freshRequests));
+                        queue, noCache || freshRequests, new RequestUtil.Attempt()));
             }
         };
 
         RequestUtil.makeJsonGetResultRequest(retry ? listener : defaultListener,
                 url, mSessionUtil,
                 login(),
-                BasicAuthDetected, queue, noCache || freshRequests);
+                queue, noCache || freshRequests, attempt);
     }
 
     private void LoginPostRequest(@Nullable final JSONParserInterface parser,
@@ -1375,16 +1447,13 @@ public class Domoticz {
             }
         };
 
-        RequestUtil.makeJsonPostRequest(defaultListener,
-                url, params, mSessionUtil,
-                login(),
-                BasicAuthDetected,
-                queue,
-                freshRequests);
+        RequestUtil.makeLoginRequest(defaultListener, url, params, mSessionUtil, login(), queue, () -> {
+        });
     }
 
-    private void CodePostRequest(final LoginReceiver receiver, final String url, final Map<String, String> params) {
-        RequestUtil.makeJsonPostRequest(new VolleyErrorListener() {
+    private void CodePostRequest(final LoginReceiver receiver, final String url, final Map<String, String> params,
+                                 final Runnable onSessionCookie) {
+        RequestUtil.makeLoginRequest(new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
                 try {
@@ -1398,13 +1467,14 @@ public class Domoticz {
             public void onError(Exception error) {
                 receiver.onError(error);
             }
-        }, url, params, mSessionUtil, login(), BasicAuthDetected, queue, true);
+        }, url, params, mSessionUtil, login(), queue, onSessionCookie);
     }
 
     private void PostRequest(@Nullable final JSONParserInterface parser,
                              final String url,
                              final Map<String, String> params,
                              boolean retry) {
+        final RequestUtil.Attempt attempt = new RequestUtil.Attempt();
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1428,18 +1498,17 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                logInAgain(error, parser, () -> RequestUtil.makeJsonPostRequest(defaultListener,
+                logInAgain(attempt, error, parser, () -> RequestUtil.makeJsonPostRequest(defaultListener,
                         url, params, mSessionUtil,
                         login(),
-                        BasicAuthDetected, queue));
+                        queue, false, new RequestUtil.Attempt()));
             }
         };
 
         RequestUtil.makeJsonPostRequest(retry ? listener : defaultListener,
                 url, params, mSessionUtil,
                 login(),
-                BasicAuthDetected,
-                queue);
+                queue, false, attempt);
     }
 
     /** How requests to the server in use say who is asking. Every server signs in with a password for now. */

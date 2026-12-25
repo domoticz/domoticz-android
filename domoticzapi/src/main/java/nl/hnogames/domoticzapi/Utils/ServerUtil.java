@@ -31,7 +31,6 @@ import java.util.UUID;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
-import nl.hnogames.domoticzapi.Domoticz;
 
 public class ServerUtil {
 
@@ -807,7 +806,6 @@ public class ServerUtil {
                 mServerList.add(copyOf(edited));
             if (active) {
                 mActiveServer = copyOf(edited);
-                Domoticz.BasicAuthDetected = false;
             }
             write();
             return Result.OK;
@@ -834,7 +832,8 @@ public class ServerUtil {
                 ServerInfo next = mServerList.get(successorIndex(mServerList, i));
                 next.setEnabled(true);
                 mActiveServer = next;
-                Domoticz.BasicAuthDetected = false;
+                // the unscoped session was the deleted server's: it is not sent to the next one
+                SessionUtil.removeSession(prefs, null);
             }
             write();
             return Result.OK;
@@ -999,7 +998,6 @@ public class ServerUtil {
     public void setActiveServer(ServerInfo mActiveServer) {
         synchronized (LOCK) {
             this.mActiveServer = mActiveServer;
-            Domoticz.BasicAuthDetected = false;
             if (pinned)
                 return; // in memory only
             save(false, true);

@@ -44,7 +44,9 @@ public class TwoFactorTest {
     @Test
     public void aServerWaitingForACodeIsNotLoggedInToAgain() {
         assertEquals(OnFailure.SIGN_IN_NEEDED, TwoFactor.onFailure(State.NEEDED, true));
-        assertEquals(State.NEEDED, TwoFactor.afterLogin(State.NONE, "OK", true));
+        // that a code exists is no reason to ask for it
+        assertEquals(State.NONE, TwoFactor.afterLogin(State.NONE, "OK", true));
+        assertEquals(State.NONE, TwoFactor.afterLogin(State.NEEDED, "OK", true));
         assertEquals(State.NEEDED, TwoFactor.afterLogin(State.NEEDED, null, false));
         assertEquals(State.NONE, TwoFactor.afterLogin(State.NEEDED, "OK", false));
     }
@@ -54,7 +56,7 @@ public class TwoFactorTest {
         assertEquals(CodeResult.SIGNED_IN, TwoFactor.judge("OK", false));
         assertEquals(CodeResult.WRONG, TwoFactor.judge("OK", true));
         assertEquals(CodeResult.WRONG, TwoFactor.judge("ERR", false));
-        assertEquals(CodeResult.UNREACHABLE, TwoFactor.judge(null, false));
+        assertEquals(CodeResult.WRONG, TwoFactor.judge(null, false));
         assertEquals(CodeResult.WRONG, TwoFactor.judgeError(new Exception("Failed: ")));
         assertEquals(CodeResult.WRONG, TwoFactor.judgeError(new AuthFailureError()));
         assertEquals(CodeResult.UNREACHABLE, TwoFactor.judgeError(new TimeoutError()));

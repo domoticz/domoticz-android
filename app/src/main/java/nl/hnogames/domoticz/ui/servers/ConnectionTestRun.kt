@@ -3,11 +3,12 @@ package nl.hnogames.domoticz.ui.servers
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.Utils.ServerUtil
+import nl.hnogames.domoticzapi.Utils.SignInNeededException
 
 /** Which address of a draft is tested, with its own login. */
 enum class TestedAddress { REMOTE, LOCAL }
 
-enum class TestLogin { DONE, CODE_NEEDED, CODE_WRONG }
+enum class TestLogin { DONE, CODE_WRONG }
 
 /** The reads a test does. Every call answers through its callback. */
 interface ConnectionTestClient {
@@ -20,14 +21,12 @@ interface ConnectionTestClient {
 
 /**
  * One test: permission, login, version, devices. [cleanup] runs when it ends or is cancelled, and again for an answer
- * that arrives afterwards, as its request may have stored a session. [restore] puts shared state back and runs only when
- * the test ends or is cancelled: a late answer must not change it under a newer test. [onResult] is not called after
- * [cancel].
+ * that arrives afterwards, as its request may have stored a session. [onResult] is not called after [cancel]. A read
+ * which the server refuses for want of a code ends the test with a request for one.
  */
 class ConnectionTestRun(
     private val client: ConnectionTestClient,
     private val cleanup: () -> Unit,
-    private val restore: () -> Unit,
     private val onResult: (ConnectionTestResult) -> Unit,
 ) {
     private var over = false
@@ -40,7 +39,7 @@ class ConnectionTestRun(
                 else client.login { login ->
                     answer(1) {
                         if (login == TestLogin.DONE) readVersion()
-                        else finish(ConnectionTestResult.CodeNeeded(wrong = login == TestLogin.CODE_WRONG))
+                        else finish(ConnectionTestResult.CodeNeeded(wrong = true))
                     }
                 }
             }
@@ -54,7 +53,8 @@ class ConnectionTestRun(
 
     private fun readVersion() = client.version { version, error ->
         answer(2) {
-            if (error != null) finish(ConnectionTestResult.ofError(error, domoticz = false))
+            if (error is SignInNeededException) finish(ConnectionTestResult.CodeNeeded(wrong = false))
+            else if (error != null) finish(ConnectionTestResult.ofError(error, domoticz = false))
             else readDevices(version?.takeIf { it.isNotEmpty() })
         }
     }
@@ -64,6 +64,7 @@ class ConnectionTestRun(
             finish(
                 when {
                     error == null -> ConnectionTestResult.Ok(version, count)
+                    error is SignInNeededException -> ConnectionTestResult.CodeNeeded(wrong = false)
                     // Domoticz leaves "result" out when there is no device; another page has no version either
                     Domoticz.isMissingResult(error) ->
                         if (version != null) ConnectionTestResult.Ok(version, 0) else ConnectionTestResult.NotDomoticz
@@ -101,7 +102,6 @@ class ConnectionTestRun(
 
     private fun end() {
         over = true
-        restore()
         cleanup()
     }
 }

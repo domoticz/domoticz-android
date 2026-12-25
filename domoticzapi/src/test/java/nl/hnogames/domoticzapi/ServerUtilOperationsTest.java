@@ -368,4 +368,11 @@ public class ServerUtilOperationsTest {
         assertEquals(" pw ", ServerUtil.typedValue(" pw ", " pw "));
         assertEquals("new", ServerUtil.typedValue(" new ", " pw "));
     }
+
+    @Test
+    public void theSessionOfADeletedActiveServerIsNotSentToTheNext() {
+        prefs.map.put("SID", "SID=a");
+        new ServerUtil(prefs).deleteServer("id-a", "A");
+        assertEquals(null, prefs.map.get("SID"));
+    }
 }

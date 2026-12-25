@@ -17,6 +17,7 @@ import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.helpers.DefaultHeadersInterceptor;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticzapi.Domoticz;
+import nl.hnogames.domoticzapi.Utils.BasicOrigins;
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
 import okhttp3.internal.platform.Platform;
@@ -68,11 +69,13 @@ public class PicassoUtil {
     private static ImageHttp.Login login(Context context) {
         try {
             Domoticz domoticz = StaticHelper.getDomoticz(context);
-            return new ImageHttp.Login(domoticz.getSnapshotUrl(0),
-                    domoticz.getSessionUtil().getSessionCookie(),
+            String url = domoticz.getSnapshotUrl(0);
+            String cookie = domoticz.getSessionUtil().getSessionCookie();
+            return new ImageHttp.Login(url,
+                    cookie,
                     domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
                     domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD),
-                    Domoticz.BasicAuthDetected);
+                    BasicOrigins.sendAtOnce(url, cookie));
         } catch (RuntimeException e) {
             // no server to sign in to
             return null;

@@ -23,6 +23,10 @@ public final class TwoFactor {
     public interface Listener {
         /** A request of [serverName] failed for want of a code. [background] for an instance pinned to one server. */
         void onSignInNeeded(String serverName, boolean background);
+
+        /** [serverName] no longer waits for a code: what asked for one can go. */
+        default void onSettled(String serverName) {
+        }
     }
 
     public static volatile Listener listener;
@@ -42,15 +46,18 @@ public final class TwoFactor {
         return state == State.SESSION && hasCookie;
     }
 
-    /** The state after a login without a code. An answer without a status says nothing. */
+    /**
+     * The state after a login without a code. An answer without a status says nothing. That the server has a second
+     * factor is no reason to ask for the code: only a refused request is.
+     */
     public static State afterLogin(State before, String status, boolean require2fa) {
-        if (require2fa) return State.NEEDED;
+        if (require2fa) return before == State.NEEDED ? State.NONE : before;
         return "OK".equalsIgnoreCase(status) ? State.NONE : before;
     }
 
     /** The answer to a login with a code. */
     public static CodeResult judge(String status, boolean require2fa) {
-        if (status == null) return CodeResult.UNREACHABLE;
+        // a wrong code can be answered without any status
         return "OK".equalsIgnoreCase(status) && !require2fa ? CodeResult.SIGNED_IN : CodeResult.WRONG;
     }
 
