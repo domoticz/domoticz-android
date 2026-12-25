@@ -80,10 +80,7 @@ public class Camera extends Fragment {
         this.mContext = context;
         mSharedPrefs = new SharedPrefUtil(context);
         this.domoticz = StaticHelper.getDomoticz(mContext);
-        picasso = new PicassoUtil().getPicasso(mContext,
-                domoticz.getSessionUtil().getSessionCookie(),
-                domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
-                domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD));
+        picasso = new PicassoUtil().getPicasso(mContext);
     }
 
     @Override

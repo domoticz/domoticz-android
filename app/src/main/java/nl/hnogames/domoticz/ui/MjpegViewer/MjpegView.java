@@ -10,8 +10,12 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.util.concurrent.TimeUnit;
+
+import nl.hnogames.domoticz.utils.PicassoUtil;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 
 /**
  * Created by YJ Kim on 2017-02-23.
@@ -164,12 +168,15 @@ public class MjpegView extends SurfaceView implements SurfaceHolder.Callback {
                 state = State.CONNECTION_PROGRESS;
                 alertState();
 
-                URL obj = new URL(urls[0]);
-                HttpURLConnection conn = (HttpURLConnection) obj.openConnection();
-                conn.setConnectTimeout(5000);
-                conn.setReadTimeout(5000);
+                OkHttpClient client = new PicassoUtil().providesOkHttpClient(getContext(), chain -> chain.proceed(chain.request()))
+                        .newBuilder()
+                        .connectTimeout(5, TimeUnit.SECONDS)
+                        .readTimeout(5, TimeUnit.SECONDS)
+                        .build();
+                Response response = client.newCall(new Request.Builder().url(urls[0]).build()).execute();
 
-                if (conn.getResponseCode() != 200) {
+                if (response.code() != 200) {
+                    response.close();
                     state = State.CONNECTION_ERROR;
                     alertState();
                     return null;
@@ -179,7 +186,7 @@ public class MjpegView extends SurfaceView implements SurfaceHolder.Callback {
                 state = State.CONNECTED;
                 alertState();
 
-                mIn = new MjpegInputStream(conn.getInputStream());
+                mIn = new MjpegInputStream(response.body().byteStream());
                 thread.setInputStream(mIn);
                 return null;
             } catch (Exception e) {

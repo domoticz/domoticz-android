@@ -1,9 +1,7 @@
 package nl.hnogames.domoticz.utils;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.net.Uri;
-import android.os.StatFs;
 import android.util.Log;
 
 import com.ihsanbal.logging.Level;
@@ -11,88 +9,29 @@ import com.ihsanbal.logging.LoggingInterceptor;
 import com.squareup.picasso.OkHttp3Downloader;
 import com.squareup.picasso.Picasso;
 
-import java.io.File;
-import java.security.KeyManagementException;
-import java.security.NoSuchAlgorithmException;
-import java.security.cert.CertificateException;
-import java.util.Collections;
 import java.util.concurrent.Executors;
 
-import javax.net.ssl.HostnameVerifier;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLSession;
-import javax.net.ssl.SSLSocketFactory;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
-
+import de.duenndns.ssl.MemorizingTrustManager;
 import nl.hnogames.domoticz.BuildConfig;
+import nl.hnogames.domoticz.app.AppController;
 import nl.hnogames.domoticz.helpers.DefaultHeadersInterceptor;
+import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticzapi.Domoticz;
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
-import okhttp3.Protocol;
 import okhttp3.internal.platform.Platform;
 
 public class PicassoUtil {
     public static final String TAG = PicassoUtil.class.getSimpleName();
-    private static final String BIG_CACHE_PATH = "picasso-big-cache";
-    private static final int MIN_DISK_CACHE_SIZE = 16 * 1024 * 1024; // 16MB
-    private static final int MAX_DISK_CACHE_SIZE = 512 * 1024 * 1024; // 512MB
-    private static final float MAX_AVAILABLE_SPACE_USE_FRACTION = 0.9f;
-    private static final float MAX_TOTAL_SPACE_USE_FRACTION = 0.25f;
 
-    private static File createDefaultCacheDir(Context context, String path) {
-        File cacheDir = context.getApplicationContext().getExternalCacheDir();
-        if (cacheDir == null)
-            cacheDir = context.getApplicationContext().getCacheDir();
-        File cache = new File(cacheDir, path);
-        if (!cache.exists()) {
-            cache.mkdirs();
-        }
-        return cache;
-    }
-
-    /**
-     * Calculates bonded min max cache size. Min value is
-     * {@link #MIN_DISK_CACHE_SIZE}
-     *
-     * @param dir cache dir
-     * @return disk space in bytes
-     */
-    private static long calculateDiskCacheSize(File dir) {
-        long size = Math.min(calculateAvailableCacheSize(dir), MAX_DISK_CACHE_SIZE);
-        return Math.max(size, MIN_DISK_CACHE_SIZE);
-    }
-
-    /**
-     * Calculates minimum of available or total fraction of disk space
-     *
-     * @param dir
-     * @return space in bytes
-     */
-    private static long calculateAvailableCacheSize(File dir) {
-        long size = 0;
-        try {
-            StatFs statFs = new StatFs(dir.getAbsolutePath());
-            long availableBytes = statFs.getAvailableBytes();
-            long totalBytes = statFs.getTotalBytes();
-            // Target at least 90% of available or 25% of total space
-            size = (long) Math.min(availableBytes * MAX_AVAILABLE_SPACE_USE_FRACTION, totalBytes
-                    * MAX_TOTAL_SPACE_USE_FRACTION);
-        } catch (Exception e) {
-            // ignored
-        }
-        return size;
-    }
-
-    public Picasso getPicasso(Context context, final String cookie, String username, String password) {
+    public Picasso getPicasso(Context context) {
         OkHttpClient okHttpClient = providesOkHttpClient(context, new LoggingInterceptor.Builder()
                 .loggable(BuildConfig.DEBUG)
                 .setLevel(Level.BASIC)
                 .log(Platform.INFO)
                 .request("Picasso Request")
                 .response("Picasso Response")
-                .build(), cookie, username, password);
+                .build());
         OkHttp3Downloader okHttpDownloader = providesPicassoOkHttpClient(okHttpClient);
         Picasso picasso = providesCustomPicasso(context, okHttpDownloader);
         return picasso;
@@ -115,59 +54,28 @@ public class PicassoUtil {
         return new OkHttp3Downloader(okHttpClient);
     }
 
-    public OkHttpClient providesOkHttpClient(Context context, Interceptor loggingInterceptor, String cookie, String username, String password) {
-        File cacheDir = createDefaultCacheDir(context, BIG_CACHE_PATH);
-        long cacheSize = calculateDiskCacheSize(cacheDir);
-        // Create a trust manager that does not validate certificate chains
-        final TrustManager[] trustAllCerts = new TrustManager[]{
-                new X509TrustManager() {
-                    @Override
-                    public void checkClientTrusted(java.security.cert.X509Certificate[] chain, String authType) throws CertificateException {
-                    }
-
-                    @Override
-                    public void checkServerTrusted(java.security.cert.X509Certificate[] chain, String authType) throws CertificateException {
-                    }
-
-                    @Override
-                    public java.security.cert.X509Certificate[] getAcceptedIssuers() {
-                        return new java.security.cert.X509Certificate[]{};
-                    }
-                }
-        };
-
-        SSLSocketFactory sslSocketFactory = null;
-        // Install the all-trusting trust manager
-        final SSLContext sslContext;
-        try {
-            sslContext = SSLContext.getInstance("SSL");
-
-            if (sslContext != null) {
-                sslContext.init(null, trustAllCerts, new java.security.SecureRandom());
-                // Create an ssl socket factory with our all-trusting manager
-                sslSocketFactory = sslContext.getSocketFactory();
-            }
-        } catch (NoSuchAlgorithmException e) {
-            e.printStackTrace();
-        } catch (KeyManagementException e) {
-            e.printStackTrace();
-        }
-
-        return new OkHttpClient.Builder()
-                .protocols(Collections.singletonList(Protocol.HTTP_1_1))
-                .hostnameVerifier(new TrustAllHostnameVerifier())
-                .sslSocketFactory(sslSocketFactory, (X509TrustManager) trustAllCerts[0])
-                //.addNetworkInterceptor(new DefaultHeadersInterceptor(context, cookie, username, password, Domoticz.BasicAuthDetected))
-                .addInterceptor(new DefaultHeadersInterceptor(context, cookie, username, password, Domoticz.BasicAuthDetected))
+    public OkHttpClient providesOkHttpClient(Context context, Interceptor loggingInterceptor) {
+        final Context app = context.getApplicationContext();
+        final MemorizingTrustManager certificates = AppController.getInstance().getCertificates();
+        return ImageHttp.INSTANCE.client(certificates.getNonInteractive(),
+                        certificates::getCertificate,
+                        () -> login(app))
+                .addInterceptor(new DefaultHeadersInterceptor(app))
                 .addInterceptor(loggingInterceptor)
                 .build();
     }
 
-    @SuppressLint("BadHostnameVerifier")
-    private static class TrustAllHostnameVerifier implements HostnameVerifier {
-        @Override
-        public boolean verify(String hostname, SSLSession session) {
-            return true;
+    private static ImageHttp.Login login(Context context) {
+        try {
+            Domoticz domoticz = StaticHelper.getDomoticz(context);
+            return new ImageHttp.Login(domoticz.getSnapshotUrl(0),
+                    domoticz.getSessionUtil().getSessionCookie(),
+                    domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
+                    domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD),
+                    Domoticz.BasicAuthDetected);
+        } catch (RuntimeException e) {
+            // no server to sign in to
+            return null;
         }
     }
 }

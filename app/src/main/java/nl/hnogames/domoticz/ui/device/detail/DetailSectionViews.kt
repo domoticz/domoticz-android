@@ -318,12 +318,7 @@ internal object CameraSectionBinder : DetailSectionBinder {
 
         val domoticz = StaticHelper.getDomoticz(context)
         val state = (view.tag as? SnapshotState) ?: SnapshotState(
-            PicassoUtil().getPicasso(
-                context,
-                domoticz.sessionUtil.sessionCookie,
-                domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
-                domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD)
-            )
+            PicassoUtil().getPicasso(context)
         ).also { view.tag = it }
         // a state change of the device does not fetch the picture again; a new camera does
         if (state.cameraIdx == cameraIdx) {

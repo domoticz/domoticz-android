@@ -850,10 +850,7 @@ public abstract class DeviceCardListAdapter extends RecyclerView.Adapter<Recycle
         final ImageView view = holder.card.getSnapshot();
         if (picasso == null) {
             domoticz = StaticHelper.getDomoticz(context);
-            picasso = new PicassoUtil().getPicasso(context,
-                    domoticz.getSessionUtil().getSessionCookie(),
-                    domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
-                    domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD));
+            picasso = new PicassoUtil().getPicasso(context);
         }
         final String imageUrl = domoticz.getSnapshotUrl(cameraIdx);
         Drawable cache = CameraUtil.getDrawable(imageUrl);

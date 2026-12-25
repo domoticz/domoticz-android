@@ -96,6 +96,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     public BeaconManager beaconManager;
     int socketTimeout = 1000 * 5;               // 5 seconds
     private RequestQueue mRequestQueue;
+    private MemorizingTrustManager certificates;
     private Tracker mTracker;
     private SharedPrefUtil mSharedPrefs;
     private BackgroundPowerSaver backgroundPowerSaver;
@@ -346,13 +347,20 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         notificationManager.createNotificationChannel(channel);
     }
 
+    /** The certificates the app trusts: the system's and the ones the user accepted. */
+    public synchronized MemorizingTrustManager getCertificates() {
+        if (certificates == null)
+            certificates = new MemorizingTrustManager(getApplicationContext());
+        return certificates;
+    }
+
     public RequestQueue getRequestQueue() {
         SSLContext sc;
         if (mRequestQueue == null) {
             Context context = getApplicationContext();
             try {
                 Log.d(TAG, "Initializing SSL");
-                MemorizingTrustManager mtm = new MemorizingTrustManager(context);
+                MemorizingTrustManager mtm = getCertificates();
                 sc = SSLContext.getInstance("TLS");
                 sc.init(null, new X509TrustManager[]{mtm}, new java.security.SecureRandom());
                 HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());
