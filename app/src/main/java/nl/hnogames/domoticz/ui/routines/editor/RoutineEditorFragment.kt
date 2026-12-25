@@ -575,7 +575,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
                 note = listOfNotNull(
                     note.takeUnless { s.blocked }, off,
                     s.alsoUsedBy.takeIf { it.isNotEmpty() }
-                        ?.let { getString(R.string.routine_also_used_by, it.joinToString(", ")) },
+                        ?.let { getString(R.string.routine_also_used_by, RoutineTexts.names(c, it)) },
                 ).joinToString("\n").ifEmpty { null },
                 error = listOfNotNull(note.takeIf { s.blocked }, issues(s.issues)).joinToString("\n").ifEmpty { null },
                 menu = menu,
@@ -779,7 +779,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
             EditorNotice.ServerWaitsForDevice -> getString(R.string.routine_server_still_reading)
             EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
             EditorNotice.OldTrigger -> getString(R.string.routine_old_trigger)
-            is EditorNotice.PhraseTaken -> getString(R.string.routine_phrase_used_by, notice.routine)
+            is EditorNotice.PhraseTaken -> getString(R.string.routine_phrase_used_by, RoutineTexts.name(requireContext(), notice.routine))
             is EditorNotice.SourceRefused -> RoutineEditorStrings.source(requireContext(), notice.reason)
             EditorNotice.StoreUnreadable -> getString(R.string.routine_no_list)
             EditorNotice.StoreNewer -> getString(R.string.routine_repair_newer)

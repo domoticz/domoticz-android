@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.routines.RoutineTexts
 import nl.hnogames.domoticz.ui.routines.StarterTexts
 
 /**
@@ -41,10 +42,10 @@ class RoutineSourceSheet : BottomSheetDialogFragment() {
             row.findViewById<TextView>(R.id.row_sub).text = listOfNotNull(
                 StarterTexts.kindName(view.context, choice.kind),
                 choice.alsoUsedBy.takeIf { it.isNotEmpty() }
-                    ?.let { getString(R.string.routine_also_used_by, it.joinToString(", ")) },
+                    ?.let { getString(R.string.routine_also_used_by, RoutineTexts.names(view.context, it)) },
             ).joinToString("\n")
             val note = row.findViewById<TextView>(R.id.row_note)
-            val why = choice.phraseUsedBy?.let { getString(R.string.routine_phrase_used_by, it) }
+            val why = choice.phraseUsedBy?.let { getString(R.string.routine_phrase_used_by, RoutineTexts.name(view.context, it)) }
             note.text = why
             note.visibility = if (why == null) View.GONE else View.VISIBLE
             row.findViewById<View>(R.id.row_error).visibility = View.GONE
