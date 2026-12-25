@@ -45,12 +45,26 @@ enum class HubSetting(val kind: StarterKind) {
     VOICE_HELP(StarterKind.SPEECH),
 }
 
+/** A heading of the hub list, over a group of sections. */
+enum class HubHeading {
+    /** "What can start a routine", over the sections of the kinds. */
+    KINDS,
+
+    /** Voice, which also works without routines, has its own section. */
+    VOICE,
+}
+
 /** One item of the hub list. [key] is the stable DiffUtil identity. */
 sealed class HubItem {
     abstract val key: String
 
-    data class Header(val kind: StarterKind, val count: Int, val masterOn: Boolean) : HubItem() {
+    /** [available] is false for a kind this phone cannot do (NFC without the hardware). */
+    data class Header(val kind: StarterKind, val count: Int, val masterOn: Boolean, val available: Boolean = true) : HubItem() {
         override val key: String get() = "h:${kind.name}"
+    }
+
+    data class Heading(val heading: HubHeading) : HubItem() {
+        override val key: String get() = "t:${heading.name}"
     }
 
     /** A row of the section of [setting]'s kind, right under its header, [checked] is the switch state, null for a row with no switch. */
@@ -63,7 +77,8 @@ sealed class HubItem {
         override val key: String get() = "rh"
     }
 
-    data class NoRoutines(val canCreate: Boolean = false) : HubItem() {
+    /** [empty] says of what there is none: of all, or of the kind of the filter. */
+    data class NoRoutines(val canCreate: Boolean = false, val empty: HubEmpty = HubEmpty.All) : HubItem() {
         override val key: String get() = "rn"
     }
 
@@ -83,19 +98,19 @@ sealed class HubItem {
     }
 }
 
-/** What the hub shows instead of a list. */
+/** Whether there are no routines to show, and of what. */
 sealed class HubEmpty {
     object None : HubEmpty()
     object All : HubEmpty()
     data class Filtered(val kind: StarterKind) : HubEmpty()
 }
 
-/** Pure building of the hub list: the routines, then sections by kind. */
+/** Pure building of the hub list: the routines, then what can start them, then voice. */
 object HubSections {
     /**
-     * After the routines, a section for each kind that [filter] lets through and that a routine starts from or whose master
-     * switch is on, in display order: the header, then the kind's [HubSetting] rows. A kind that is on and unused keeps its
-     * header, so its master switch can still be turned off; a kind that is off and unused is hidden.
+     * After the routines, a section for each kind that [filter] lets through, in display order: the header, then the
+     * kind's [HubSetting] rows. A section stays when its kind is off or unused, so it can be turned on and set up there.
+     * The kinds sit under one heading and voice, which also works without routines, under its own.
      */
     fun build(
         filter: StarterKind?,
@@ -105,26 +120,28 @@ object HubSections {
         wired: Set<StarterKind> = HubKinds.WIRED,
         settingChecked: (HubSetting) -> Boolean? = { null },
         routines: RoutineHubInput? = null,
+        available: (StarterKind) -> Boolean = { true },
     ): List<HubItem> {
         val out = ArrayList<HubItem>()
         if (routines != null) out.addAll(RoutineHubSection.build(filter, routines, masterOn, serverCount, now))
+        var heading: HubHeading? = null
+        // voice is last in the display order, so its heading closes the kinds
         for (kind in HubKinds.kinds(wired)) {
             if (filter != null && filter != kind) continue
+            val group = if (kind == StarterKind.SPEECH) HubHeading.VOICE else HubHeading.KINDS
+            if (group != heading) out.add(HubItem.Heading(group))
+            heading = group
             // the starters of the routines, each source once
             val used = routines?.let { RoutineHubSection.sources(it.list, kind) } ?: 0
-            val on = masterOn(kind)
-            if (used == 0 && !on) continue
-            out.add(HubItem.Header(kind, used, on))
+            out.add(HubItem.Header(kind, used, masterOn(kind), available(kind)))
             for (setting in HubSetting.values()) if (setting.kind == kind) out.add(HubItem.Setting(setting, settingChecked(setting)))
         }
         return out
     }
 
-    fun emptyState(items: List<HubItem>, filter: StarterKind?): HubEmpty = when {
-        items.any { it is HubItem.Header || it is HubItem.RoutineCard } -> HubEmpty.None
-        filter != null -> HubEmpty.Filtered(filter)
-        else -> HubEmpty.All
-    }
+    /** The "no routines yet" the list has to say, [HubEmpty.None] when it has routines or cannot read them. */
+    fun emptyState(items: List<HubItem>): HubEmpty =
+        items.filterIsInstance<HubItem.NoRoutines>().firstOrNull()?.empty ?: HubEmpty.None
 }
 
 /** What the one-tap fix of a banner does. */

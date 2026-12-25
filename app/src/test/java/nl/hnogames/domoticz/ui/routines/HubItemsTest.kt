@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.routines
 
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.routines.StarterKind
 import org.junit.Assert.assertEquals
@@ -36,24 +37,25 @@ class HubItemsTest {
         assertEquals(StarterKind.NFC, HubKinds.parseFilter("NFC", allKinds))
     }
 
-    @Test fun sectionsFollowOrderAndSkipKindsThatAreOff() {
-        val on = setOf(StarterKind.QR, StarterKind.NFC)
-        val items = HubSections.build(null, { it in on }, 1, 0, allKinds)
-        assertEquals(listOf("h:NFC", "h:QR"), items.map { it.key })
-        assertEquals(HubItem.Header(StarterKind.QR, 0, true), items[1])
-        val filtered = HubSections.build(StarterKind.QR, { it in on }, 1, 0, allKinds)
-        assertEquals(listOf("h:QR"), filtered.map { it.key })
+    private val kindKeys = listOf("t:KINDS", "h:NFC", "h:QR", "h:WIFI", "h:BLUETOOTH", "h:BEACON", "h:GEOFENCE")
+    private val voiceKeys = listOf("t:VOICE", "h:SPEECH", "s:VOICE_TEMPLATES", "s:VOICE_HELP")
+
+    @Test fun everyKindKeepsItsSectionOnOrOff() {
+        for (on in listOf(true, false)) {
+            val items = HubSections.build(null, { on }, 1, 0, allKinds)
+            assertEquals(kindKeys + voiceKeys, items.map { it.key })
+            assertTrue(items.filterIsInstance<HubItem.Header>().all { it.masterOn == on && it.count == 0 && it.available })
+        }
     }
 
     @Test fun unwiredKindsNeverShow() {
         val items = HubSections.build(null, { true }, 1, 0, setOf(StarterKind.QR))
-        assertEquals(listOf("h:QR"), items.map { it.key })
+        assertEquals(listOf("t:KINDS", "h:QR"), items.map { it.key })
     }
 
-    @Test fun emptyStates() {
-        val none = emptyList<HubItem>()
-        assertEquals(HubEmpty.All, HubSections.emptyState(none, null))
-        assertEquals(HubEmpty.Filtered(StarterKind.QR), HubSections.emptyState(none, StarterKind.QR))
+    @Test fun aKindThePhoneCannotDoIsMarkedAndKeepsItsStoredChoice() {
+        val items = HubSections.build(StarterKind.NFC, { true }, 1, 0, allKinds, available = { it != StarterKind.NFC })
+        assertEquals(HubItem.Header(StarterKind.NFC, 0, true, false), items[1])
     }
 
     @Test fun bannerFixes() {
@@ -68,50 +70,30 @@ class HubItemsTest {
         assertEquals(BannerFix.RequestNotifications, BannerFix.of(StarterBanner(StarterBannerType.NOTIFICATIONS_DENIED)))
     }
 
-    @Test fun theVoiceRowsSitUnderTheVoiceHeader() {
-        val on = setOf(StarterKind.QR, StarterKind.SPEECH)
-        val items = HubSections.build(null, { it in on }, 1, 0, allKinds)
-        assertEquals(listOf("h:QR", "h:SPEECH", "s:VOICE_TEMPLATES", "s:VOICE_HELP"), items.map { it.key })
-        assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[3])
-        assertTrue(HubSections.build(StarterKind.SPEECH, { false }, 1, 0, allKinds).isEmpty())
-        assertTrue(HubSections.build(null, { it == StarterKind.QR }, 1, 0, allKinds).none { it is HubItem.Setting })
-    }
-
-    @Test fun aKindThatIsOffAndUnusedShowsNothing() {
-        assertTrue(HubSections.build(null, { false }, 1, 0, allKinds).isEmpty())
-    }
-
-    @Test fun voiceOnShowsHeaderAndHelpRow() {
-        val items = HubSections.build(null, { it == StarterKind.SPEECH }, 1, 0, allKinds)
-        assertEquals(listOf("h:SPEECH", "s:VOICE_TEMPLATES", "s:VOICE_HELP"), items.map { it.key })
-        assertEquals(HubItem.Setting(HubSetting.VOICE_HELP), items[2])
+    @Test fun voiceHasItsOwnSectionAlsoWhenOff() {
+        val items = HubSections.build(StarterKind.SPEECH, { false }, 1, 0, allKinds)
+        assertEquals(voiceKeys, items.map { it.key })
+        assertEquals(HubItem.Header(StarterKind.SPEECH, 0, false), items[1])
+        assertTrue(HubSections.build(StarterKind.QR, { true }, 1, 0, allKinds).none { it is HubItem.Setting })
     }
 
     @Test fun theCheckedStateIsPassedToTheTemplatesRowOnly() {
         for (on in listOf(true, false)) {
             val items = HubSections.build(
-                null, { it == StarterKind.SPEECH }, 1, 0, allKinds,
+                StarterKind.SPEECH, { true }, 1, 0, allKinds,
                 settingChecked = { if (it == HubSetting.VOICE_TEMPLATES) on else null },
             )
-            assertEquals(HubItem.Setting(HubSetting.VOICE_TEMPLATES, on), items[1])
-            assertEquals(HubItem.Setting(HubSetting.VOICE_HELP, null), items[2])
-            assertEquals("s:VOICE_TEMPLATES", items[1].key)
+            assertEquals(HubItem.Setting(HubSetting.VOICE_TEMPLATES, on), items[2])
+            assertEquals(HubItem.Setting(HubSetting.VOICE_HELP, null), items[3])
         }
     }
 
-    @Test fun aFilteredKindThatIsOnShowsItsHeader() {
-        assertEquals(listOf("h:BEACON"), HubSections.build(StarterKind.BEACON, { true }, 1, 0, allKinds).map { it.key })
-        assertTrue(HubSections.build(StarterKind.BEACON, { false }, 1, 0, allKinds).isEmpty())
-    }
-
-    @Test fun aHeaderOnlyListIsNotEmpty() {
-        val items = HubSections.build(null, { it == StarterKind.WIFI }, 1, 0, allKinds)
-        assertEquals(HubEmpty.None, HubSections.emptyState(items, null))
-        assertEquals(HubEmpty.None, HubSections.emptyState(items, StarterKind.WIFI))
-    }
-
-    @Test fun aSettingRowIsNotACardForTheEmptyState() {
-        assertEquals(HubEmpty.All, HubSections.emptyState(listOf(HubItem.Setting(HubSetting.VOICE_HELP)), null))
+    @Test fun theSwitchTextsSayWhatTheyControl() {
+        for (kind in StarterKind.values()) {
+            val extra = kind == StarterKind.QR || kind == StarterKind.SPEECH
+            assertEquals(extra, StarterKindUi.note(kind) != null)
+            assertEquals(!extra, StarterKindUi.masterLabel(kind) == R.string.starter_kind_master)
+        }
     }
 
     @Test fun everySettingBelongsToAWiredKind() {

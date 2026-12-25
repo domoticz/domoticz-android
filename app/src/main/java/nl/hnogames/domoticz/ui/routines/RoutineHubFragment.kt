@@ -13,7 +13,6 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.location.LocationManagerCompat
@@ -29,7 +28,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.app.AppController
@@ -119,7 +117,6 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
         buildChips(view)
         val add = View.OnClickListener { onRoutineCreate() }
         view.findViewById<View>(R.id.routine_fab).setOnClickListener(add)
-        view.findViewById<View>(R.id.empty_add).setOnClickListener(add)
         requireActivity().addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, inflater: MenuInflater) = inflater.inflate(R.menu.menu_routines, menu)
 
@@ -195,37 +192,12 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
             filter, master::isOn, repo.serverList().size, System.currentTimeMillis(),
             settingChecked = { if (it == HubSetting.VOICE_TEMPLATES) SharedPrefUtil(ctx).isSpeechTemplatesEnabled else null },
             routines = routineInput(stored),
+            available = { StarterKindUi.isAvailable(ctx, it) },
         )
         adapter.submitList(items)
-        showEmpty(view, HubSections.emptyState(items, filter))
         showBanners(view, stored)
         // an open settings sheet shows the same switches; a refused one must not stay as tapped
         (childFragmentManager.findFragmentByTag(StarterKindSheet.TAG) as? StarterKindSheet)?.refresh()
-    }
-
-    private fun showEmpty(view: View, empty: HubEmpty) {
-        val list = view.findViewById<View>(R.id.routine_list)
-        val state = view.findViewById<View>(R.id.empty_state)
-        list.visibility = if (empty == HubEmpty.None) View.VISIBLE else View.GONE
-        state.visibility = if (empty == HubEmpty.None) View.GONE else View.VISIBLE
-        if (empty == HubEmpty.None) return
-        val icons = view.findViewById<LinearLayout>(R.id.empty_icons)
-        icons.removeAllViews()
-        val kinds = (empty as? HubEmpty.Filtered)?.let { listOf(it.kind) } ?: HubKinds.kinds()
-        val size = (32 * resources.displayMetrics.density).toInt()
-        val gap = (8 * resources.displayMetrics.density).toInt()
-        val tint = MaterialColors.getColor(icons, com.google.android.material.R.attr.colorOnSecondaryContainer)
-        for (k in kinds) {
-            icons.addView(ImageView(requireContext()).apply {
-                setImageResource(StarterKindUi.icon(k))
-                setColorFilter(tint)
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                layoutParams = LinearLayout.LayoutParams(size, size).apply { marginStart = gap; marginEnd = gap }
-            })
-        }
-        view.findViewById<TextView>(R.id.empty_text).setText(
-            (empty as? HubEmpty.Filtered)?.let { StarterKindUi.emptyText(it.kind) } ?: R.string.starter_empty_text
-        )
     }
 
     // ---- banners -------------------------------------------------------------------------------------------

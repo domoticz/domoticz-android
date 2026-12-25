@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.routines.KindFeatureSwitch
 import nl.hnogames.domoticz.routines.StarterKind
 
 /** Icon and name of each kind. */
@@ -44,6 +45,26 @@ object StarterKindUi {
         StarterKind.GEOFENCE -> R.string.starter_kind_help_places
         StarterKind.SPEECH -> R.string.starter_kind_help_voice
     }
+
+    /** What the header of the kind says its switch also controls, null when it is only about routines. */
+    @StringRes
+    fun note(kind: StarterKind): Int? = when (kind) {
+        StarterKind.QR -> R.string.starter_kind_note_qr
+        StarterKind.SPEECH -> R.string.starter_kind_note_voice
+        else -> null
+    }
+
+    /** The label of the kind's switch in its settings sheet. */
+    @StringRes
+    fun masterLabel(kind: StarterKind): Int = when (kind) {
+        StarterKind.QR -> R.string.starter_kind_master_qr
+        StarterKind.SPEECH -> R.string.starter_kind_master_voice
+        else -> R.string.starter_kind_master
+    }
+
+    /** False for a kind this phone has no hardware for. */
+    fun isAvailable(context: Context, kind: StarterKind): Boolean =
+        kind != StarterKind.NFC || KindFeatureSwitch.isNfcSupported(context)
 
     /** The empty text of a filtered hub. */
     @StringRes

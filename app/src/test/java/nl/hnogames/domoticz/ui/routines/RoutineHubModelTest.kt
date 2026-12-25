@@ -52,10 +52,10 @@ class RoutineHubModelTest {
 
     @Test fun masterRows() {
         val items = HubSections.build(null, { it == StarterKind.SPEECH }, 1, 0L, routines = input(ready(routine("tag"))))
-        assertEquals(
-            listOf(HubItem.Header(StarterKind.NFC, 1, false), HubItem.Header(StarterKind.SPEECH, 0, true)),
-            items.filterIsInstance<HubItem.Header>(),
-        )
+        val headers = items.filterIsInstance<HubItem.Header>().associateBy { it.kind }
+        assertEquals(HubKinds.kinds(), headers.keys.toList())
+        assertEquals(HubItem.Header(StarterKind.NFC, 1, false), headers[StarterKind.NFC])
+        assertEquals(HubItem.Header(StarterKind.SPEECH, 0, true), headers[StarterKind.SPEECH])
         assertTrue(RoutineNotice.starts(listOf(routine("tag")), StarterKind.NFC))
         assertTrue(!RoutineNotice.starts(listOf(routine("tag", enabled = false)), StarterKind.NFC))
     }
@@ -73,13 +73,17 @@ class RoutineHubModelTest {
         assertTrue(RoutineNotice.of(emptyList(), emptyList(), null).isEmpty())
     }
 
-    @Test fun noneYetIsShownOnTopWithoutAFilterOnly() {
+    @Test fun noneYetIsShownOnTopAlsoUnderEachFilter() {
         val items = build(input())
         assertEquals(listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines(true)), items.take(2))
-        assertTrue(build(input(), filter = StarterKind.NFC).none { it is HubItem.NoRoutines || it is HubItem.RoutineHeader })
-        // the empty routine section does not count as content
-        val bare = listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines(true))
-        assertEquals(HubEmpty.All, HubSections.emptyState(bare, null))
+        // the sections of the kinds are there too, and the list still says there are none
+        assertEquals(HubEmpty.All, HubSections.emptyState(items))
+        for (kind in HubKinds.kinds()) {
+            val filtered = build(input(), filter = kind)
+            assertEquals(HubItem.RoutineHeader(0), filtered[0])
+            assertEquals(HubEmpty.Filtered(kind), HubSections.emptyState(filtered))
+            assertEquals(listOf(kind), filtered.filterIsInstance<HubItem.Header>().map { it.kind })
+        }
     }
 
     @Test fun createIsOfferedOnce() {
@@ -96,13 +100,14 @@ class RoutineHubModelTest {
         assertEquals(listOf(RoutineStarterLine(StarterKind.NFC, "tag", listOf(StarterEvent.FIRE))), card.starters)
         assertEquals(emptyList<RoutineNote>(), card.notes)
         assertNull(card.run)
-        assertEquals(HubEmpty.None, HubSections.emptyState(build(input(ready(routine("tag"))), masterOn = false), null))
+        assertEquals(HubEmpty.None, HubSections.emptyState(build(input(ready(routine("tag"))), masterOn = false)))
     }
 
     @Test fun aFilterShowsOnlyRoutinesOfThatKind() {
         val input = input(ready(routine("tag")))
         assertEquals(1, build(input, filter = StarterKind.NFC).count { it is HubItem.RoutineCard })
         assertEquals(0, build(input, filter = StarterKind.QR).count { it is HubItem.RoutineCard })
+        assertEquals(HubEmpty.Filtered(StarterKind.QR), HubSections.emptyState(build(input, filter = StarterKind.QR)))
     }
 
     @Test fun damagedAndNewerRoutinesAreShownAsSuch() {

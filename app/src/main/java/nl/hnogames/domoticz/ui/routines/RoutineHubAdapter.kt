@@ -38,6 +38,7 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
     override fun getItemViewType(position: Int) = when (getItem(position)) {
         is HubItem.Header -> TYPE_HEADER
         is HubItem.Setting -> TYPE_SETTING
+        is HubItem.Heading -> TYPE_HEADING
         is HubItem.RoutineHeader -> TYPE_ROUTINE_HEADER
         is HubItem.NoRoutines -> TYPE_NO_ROUTINES
         is HubItem.RoutineCard -> TYPE_ROUTINE
@@ -48,6 +49,7 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
         return when (viewType) {
             TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_starter_header, parent, false))
             TYPE_SETTING -> SettingHolder(inflater.inflate(R.layout.item_starter_setting, parent, false))
+            TYPE_HEADING -> HeadingHolder(inflater.inflate(R.layout.item_hub_heading, parent, false))
             TYPE_ROUTINE_HEADER -> CreateHolder(inflater.inflate(R.layout.item_routine_header, parent, false))
             TYPE_NO_ROUTINES -> CreateHolder(inflater.inflate(R.layout.item_routine_none, parent, false))
             else -> RoutineHolder(inflater.inflate(R.layout.item_routine_card, parent, false))
@@ -60,14 +62,29 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
             is HubItem.Setting -> (holder as SettingHolder).bind(item)
             is HubItem.RoutineCard -> (holder as RoutineHolder).bind(item)
             is HubItem.RoutineHeader -> (holder as CreateHolder).bind(item.canCreate)
-            is HubItem.NoRoutines -> (holder as CreateHolder).bind(item.canCreate)
+            is HubItem.NoRoutines -> (holder as CreateHolder).bind(item.canCreate, item.empty)
+            is HubItem.Heading -> (holder as HeadingHolder).bind(item.heading)
+        }
+    }
+
+    private class HeadingHolder(view: View) : RecyclerView.ViewHolder(view) {
+        fun bind(heading: HubHeading) {
+            (itemView as TextView).setText(
+                if (heading == HubHeading.VOICE) R.string.starter_kind_voice else R.string.routine_starts_section
+            )
         }
     }
 
     private inner class CreateHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val create = view.findViewById<View>(R.id.routine_create)
 
-        fun bind(canCreate: Boolean) {
+        private val none = view.findViewById<TextView>(R.id.routine_none_text)
+
+        fun bind(canCreate: Boolean, empty: HubEmpty? = null) {
+            val c = itemView.context
+            if (empty is HubEmpty.Filtered) {
+                none?.text = c.getString(R.string.routine_none_filtered, c.getString(R.string.routine_none_only), c.getString(StarterKindUi.emptyText(empty.kind)))
+            } else none?.setText(R.string.routine_none_only)
             create?.visibility = if (canCreate) View.VISIBLE else View.GONE
             create?.setOnClickListener { actions.onRoutineCreate() }
         }
@@ -134,11 +151,18 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
 
         fun bind(h: HubItem.Header) {
             val c = itemView.context
-            val kindName = StarterTexts.kindName(c, h.kind)
+            val kindName = if (h.kind == StarterKind.SPEECH) c.getString(R.string.voice_section_title) else StarterTexts.kindName(c, h.kind)
             icon.setImageResource(StarterKindUi.icon(h.kind))
             name.text = kindName
             val n = c.resources.getQuantityString(R.plurals.starter_section_count, h.count, h.count)
-            count.text = if (h.masterOn) n else c.getString(R.string.starter_section_count_off, n)
+            // an unused kind stays compact: its switch already says on or off
+            val lines = listOfNotNull(
+                if (h.count == 0) null else if (h.masterOn) n else c.getString(R.string.starter_section_count_off, n),
+                if (h.available) StarterKindUi.note(h.kind)?.let { c.getString(it) } else c.getString(R.string.starter_kind_unavailable),
+            )
+            count.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
+            count.text = lines.joinToString("\n")
+            master.isEnabled = h.available
             master.contentDescription = kindName
             // clear the listener, set the state, then listen again, so binding never counts as a tap
             master.setOnCheckedChangeListener(null)
@@ -199,5 +223,6 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
         const val TYPE_ROUTINE_HEADER = 3
         const val TYPE_NO_ROUTINES = 4
         const val TYPE_ROUTINE = 5
+        const val TYPE_HEADING = 6
     }
 }

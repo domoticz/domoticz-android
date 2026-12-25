@@ -62,7 +62,11 @@ class StarterKindSheet : BottomSheetDialogFragment() {
     fun refresh() {
         val view = view ?: return
         val master = view.findViewById<MaterialSwitch>(R.id.kind_master)
-        master.contentDescription = getString(R.string.starter_kind_master) + ", " + StarterTexts.kindName(requireContext(), kind)
+        val available = StarterKindUi.isAvailable(requireContext(), kind)
+        val label = getString(if (available) StarterKindUi.masterLabel(kind) else R.string.starter_kind_unavailable)
+        view.findViewById<TextView>(R.id.kind_master_label).text = label
+        master.contentDescription = label + ", " + StarterTexts.kindName(requireContext(), kind)
+        master.isEnabled = available
         master.setOnCheckedChangeListener(null)
         master.isChecked = host()?.isMasterOn(kind) == true
         master.setOnCheckedChangeListener { _, on -> host()?.requestMaster(kind, on) }
