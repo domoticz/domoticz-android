@@ -218,8 +218,8 @@ object SwitchExecutor {
             if (onBlockedMember == null || !target.isSceneOrGroup) sendStep(domoticz, kind, target, step, once::get, done)
             else SceneMemberGuard.sendChecked(
                 isDone = once::get,
-                readMembers = { result -> readMembers(domoticz, target.idx, result) },
-                readDevices = { ids, result -> readDevices(domoticz, ids, result) },
+                readMembers = { result -> readMembers(domoticz, target.idx, result, done) },
+                readDevices = { ids, result -> readDevices(domoticz, ids, result, done) },
                 send = { sendStep(domoticz, kind, target, step, once::get, done) },
                 blocked = { block ->
                     Log.w(TAG, "$kind starter for idx ${target.idx}: scene not switched: $block")
@@ -242,26 +242,39 @@ object SwitchExecutor {
         }, target.idx, target.isSceneOrGroup)
     }
 
-    private fun readMembers(domoticz: Domoticz, sceneIdx: Int, result: (List<Int>?) -> Unit) {
+    /** A read of a scene which wants a code ends the run as that, not as a scene which cannot be read. */
+    private fun unread(error: Exception?, done: (RunOutcome, String?) -> Unit, unreadable: () -> Unit) {
+        if (failureOf(error) == RunOutcome.SIGN_IN_NEEDED) done(RunOutcome.SIGN_IN_NEEDED, null) else unreadable()
+    }
+
+    private fun readMembers(
+        domoticz: Domoticz, sceneIdx: Int, result: (List<Int>?) -> Unit, done: (RunOutcome, String?) -> Unit,
+    ) {
         domoticz.getSceneDevices(object : SceneDevicesReceiver {
             override fun onReceiveSceneDevices(deviceIds: List<Int>?) = result(deviceIds)
 
-            override fun onError(error: Exception?) = result(null)
+            override fun onError(error: Exception?) = unread(error, done) { result(null) }
         }, sceneIdx)
     }
 
-    private fun readDevices(domoticz: Domoticz, ids: List<Int>, result: (List<DevicesInfo>?) -> Unit) {
+    private fun readDevices(
+        domoticz: Domoticz, ids: List<Int>, result: (List<DevicesInfo>?) -> Unit,
+        done: (RunOutcome, String?) -> Unit,
+    ) {
         domoticz.getDevicesByIds(object : DevicesReceiver {
             override fun onReceiveDevices(mDevicesInfo: ArrayList<DevicesInfo>?) = result(mDevicesInfo)
 
             override fun onReceiveDevice(device: DevicesInfo?) {}
 
-            override fun onError(error: Exception?) = result(null)
+            override fun onError(error: Exception?) = unread(error, done) { result(null) }
         }, ids)
     }
 
-    /** One command of a [PlannedStep.Colour]: [error] is a transport error, else [body] is what the server said. */
-    internal data class Reply(val error: Boolean, val body: String?)
+    /**
+     * One command of a [PlannedStep.Colour]: [error] is a transport error, with [outcome] as what it comes to, else
+     * [body] is what the server said.
+     */
+    internal data class Reply(val error: Boolean, val body: String?, val outcome: RunOutcome = RunOutcome.FAILED)
 
     /**
      * Send [step] as the colour sheet does: a refused JSON colour is tried once more as a hue and remembered by
@@ -276,7 +289,7 @@ object SwitchExecutor {
         done: (RunOutcome, String?) -> Unit,
     ) {
         fun finish(reply: Reply) {
-            val outcome = if (reply.error) RunOutcome.FAILED else outcomeOf(reply.body)
+            val outcome = if (reply.error) reply.outcome else outcomeOf(reply.body)
             val reason = if (outcome == RunOutcome.SENT || reply.error) null
             else SwitchResponse.reason(reply.body).takeIf { it.isNotEmpty() }
             done(outcome, reason)
@@ -308,7 +321,7 @@ object SwitchExecutor {
 
             override fun onError(error: Exception?) {
                 Log.w(TAG, "$kind starter for idx ${target.idx} failed: ${error?.javaClass?.simpleName}")
-                reply(Reply(true, null))
+                reply(Reply(true, null, failureOf(error)))
             }
         }
         sendColour(

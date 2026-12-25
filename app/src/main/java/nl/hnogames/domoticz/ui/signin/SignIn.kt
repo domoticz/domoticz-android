@@ -32,8 +32,18 @@ object SignIn {
     @JvmStatic
     fun init(context: Context) {
         val app = context.applicationContext
-        TwoFactor.listener = TwoFactor.Listener { server, background -> main.post { handle(app, server, background) } }
+        TwoFactor.listener = object : TwoFactor.Listener {
+            override fun onSignInNeeded(serverName: String, background: Boolean) {
+                main.post { handle(app, serverName, background) }
+            }
+
+            override fun onSettled(serverName: String) {
+                main.post { settled(app, serverName) }
+            }
+        }
     }
+
+    private fun locked(activity: FragmentActivity?) = (activity as? MainActivity)?.isAppLocked == true
 
     private fun server(context: Context, name: String): ServerInfo? {
         val servers = ServerUtil(context)
@@ -51,7 +61,8 @@ object SignIn {
             if (!showing) desk.dropped()
         }
         val session = SessionUtil(app)
-        when (desk.needed(name, background, activity != null) { session.claimSignInNotice(name) }) {
+        val claim = { session.claimSignInNotice(name) }
+        when (desk.needed(name, background, activity != null, claim, locked(activity))) {
             SignInAction.PROMPT -> show(activity ?: return, name)
             SignInAction.NOTIFY -> notify(app, name)
             SignInAction.NOTHING -> Unit
@@ -68,6 +79,8 @@ object SignIn {
     @JvmStatic
     fun resumed(activity: FragmentActivity) {
         screen = WeakReference(activity)
+        // what the notification asked for is kept until the unlock
+        if (locked(activity)) return
         val app = activity.applicationContext
         val name = wanted ?: ServerUtil(app).activeServer?.serverName ?: return
         wanted = null
@@ -95,8 +108,16 @@ object SignIn {
 
     fun signedIn(context: Context, name: String) {
         desk.signedIn(name)
-        NotificationManagerCompat.from(context).cancel(CHANNEL, name.hashCode())
+        cancelNotice(context, name)
     }
+
+    private fun settled(context: Context, name: String) {
+        desk.settled(name)
+        cancelNotice(context, name)
+    }
+
+    private fun cancelNotice(context: Context, name: String) =
+        NotificationManagerCompat.from(context).cancel(CHANNEL, name.hashCode())
 
     private fun notify(app: Context, name: String) {
         val manager = NotificationManagerCompat.from(app)

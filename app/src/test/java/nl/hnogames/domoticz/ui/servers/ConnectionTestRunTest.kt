@@ -50,6 +50,15 @@ class ConnectionTestRunTest {
         assertEquals(listOf<ConnectionTestResult>(ConnectionTestResult.CodeNeeded(true)), results)
     }
 
+    @Test fun aServerWhichAlsoTakesACodeOffersItAfterASuccess() {
+        run.start()
+        client.blocked(false)
+        client.login(TestLogin.CODE_OFFERED)
+        client.version("2025.1", null)
+        client.devices(3, null)
+        assertEquals(listOf<ConnectionTestResult>(ConnectionTestResult.Ok("2025.1", 3, codeOffered = true)), results)
+    }
+
     @Test fun aReadRefusedForWantOfACodeAsksForIt() {
         toDevices()
         client.devices(0, SignInNeededException())

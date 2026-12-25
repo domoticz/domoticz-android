@@ -116,6 +116,26 @@ class ServerEditorControllerTest {
         assertFalse(state.map.values.any { "123456" in it.orEmpty() })
     }
 
+    @Test fun aCodeWhichIsOnlyOfferedIsAskedForWhenChosen() {
+        env.stored = server()
+        val editor = ServerEditorController(state, env) {}
+        editor.start("id-1", "Home")
+        editor.offerCode()
+        assertNull(editor.codeAsk)
+        editor.test()
+        env.tests[0].second(ConnectionTestResult.Ok("2026.1", 3, codeOffered = true))
+        assertNull(editor.codeAsk)
+        assertTrue(editor.offersCode)
+
+        editor.offerCode()
+        assertFalse(editor.offersCode)
+        editor.submitCode("123456")
+
+        assertEquals(listOf(null, "123456"), env.codes)
+        env.tests[1].second(ConnectionTestResult.Ok("2026.1", 3))
+        assertFalse(editor.offersCode)
+    }
+
     private fun server() = ServerInfo().apply {
         serverUniqueId = "id-1"
         serverName = "Home"

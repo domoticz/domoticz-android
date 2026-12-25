@@ -93,7 +93,8 @@ class ConnectionTester(
 
         override fun login(done: (TestLogin) -> Unit) {
             if (code == null) domoticz.checkLogin(object : LoginReceiver {
-                override fun OnReceive(mLoginInfo: LoginInfo?) = done(TestLogin.DONE)
+                override fun OnReceive(mLoginInfo: LoginInfo?) =
+                    done(if (mLoginInfo?.require2FA == true) TestLogin.CODE_OFFERED else TestLogin.DONE)
 
                 // the reads that follow tell what is wrong
                 override fun onError(error: Exception?) = done(TestLogin.DONE)

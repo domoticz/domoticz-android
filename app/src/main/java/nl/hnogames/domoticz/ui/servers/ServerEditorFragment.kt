@@ -44,6 +44,7 @@ class ServerEditorFragment : Fragment() {
         val progress: View = root.findViewById(R.id.server_test_progress)
         val result: TextView = root.findViewById(R.id.server_test_result)
         val allow: View = root.findViewById(R.id.server_test_allow)
+        val signIn: View = root.findViewById(R.id.server_test_sign_in)
     }
 
     /** A certificate question can keep a test waiting; say so after a while. */
@@ -72,6 +73,7 @@ class ServerEditorFragment : Fragment() {
         }
         form = ServerFormBinder(view, { editor }, { permissions }, ::render).also { it.moreOpen = moreOpen }
         v.test.setOnClickListener { if (editor.testing != null) editor.cancelTest() else editor.test() }
+        v.signIn.setOnClickListener { editor.offerCode() }
         v.allow.setOnClickListener { permissions.request(Feature.LOCAL_NETWORK) }
 
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
@@ -170,6 +172,7 @@ class ServerEditorFragment : Fragment() {
             v.result.showText(lines.joinToString("\n"))
         }
         v.result.isVisible = v.result.text.isNotEmpty()
+        v.signIn.isVisible = editor.offersCode
         v.allow.isVisible = testing == null && ConnectionTestResult.LocalNetworkPermission in editor.results.values
     }
 

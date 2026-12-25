@@ -363,6 +363,21 @@ class ServerEditorController(
         run(waitingSides, code)
     }
 
+    /** A test succeeded without a code at a server which also takes one. */
+    val offersCode: Boolean
+        get() = testing == null && codeAsk == null && offeringSides().isNotEmpty()
+
+    private fun offeringSides() =
+        TestedAddress.values().filter { (results[it] as? ConnectionTestResult.Ok)?.codeOffered == true }
+
+    /** The user chose to sign in with a code. */
+    fun offerCode() {
+        if (!offersCode) return
+        waitingSides = offeringSides()
+        codeAsk = ConnectionTestResult.CodeNeeded(wrong = false)
+        changed()
+    }
+
     fun cancelCode() {
         if (codeAsk == null) return
         codeAsk = null

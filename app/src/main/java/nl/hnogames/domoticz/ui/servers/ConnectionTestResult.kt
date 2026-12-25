@@ -14,7 +14,7 @@ import javax.net.ssl.SSLProtocolException
 /** How a connection test ended. It carries no error text, so nothing of the address or login can leak with it. */
 sealed class ConnectionTestResult {
     /** [version] is null when the server did not tell it. */
-    data class Ok(val version: String?, val devices: Int) : ConnectionTestResult()
+    data class Ok(val version: String?, val devices: Int, val codeOffered: Boolean = false) : ConnectionTestResult()
     object CannotReach : ConnectionTestResult()
     object CertificateRefused : ConnectionTestResult()
     object WrongCredentials : ConnectionTestResult()

@@ -8,7 +8,8 @@ import nl.hnogames.domoticzapi.Utils.SignInNeededException
 /** Which address of a draft is tested, with its own login. */
 enum class TestedAddress { REMOTE, LOCAL }
 
-enum class TestLogin { DONE, CODE_WRONG }
+/** [CODE_OFFERED]: done without a code, at a server which also takes one. */
+enum class TestLogin { DONE, CODE_OFFERED, CODE_WRONG }
 
 /** The reads a test does. Every call answers through its callback. */
 interface ConnectionTestClient {
@@ -38,8 +39,8 @@ class ConnectionTestRun(
                 if (blocked) finish(ConnectionTestResult.LocalNetworkPermission)
                 else client.login { login ->
                     answer(1) {
-                        if (login == TestLogin.DONE) readVersion()
-                        else finish(ConnectionTestResult.CodeNeeded(wrong = true))
+                        if (login == TestLogin.CODE_WRONG) finish(ConnectionTestResult.CodeNeeded(wrong = true))
+                        else readVersion(codeOffered = login == TestLogin.CODE_OFFERED)
                     }
                 }
             }
@@ -51,23 +52,23 @@ class ConnectionTestRun(
         end()
     }
 
-    private fun readVersion() = client.version { version, error ->
+    private fun readVersion(codeOffered: Boolean) = client.version { version, error ->
         answer(2) {
             if (error is SignInNeededException) finish(ConnectionTestResult.CodeNeeded(wrong = false))
             else if (error != null) finish(ConnectionTestResult.ofError(error, domoticz = false))
-            else readDevices(version?.takeIf { it.isNotEmpty() })
+            else readDevices(version?.takeIf { it.isNotEmpty() }, codeOffered)
         }
     }
 
-    private fun readDevices(version: String?) = client.devices { count, error ->
+    private fun readDevices(version: String?, codeOffered: Boolean) = client.devices { count, error ->
         answer(3) {
             finish(
                 when {
-                    error == null -> ConnectionTestResult.Ok(version, count)
+                    error == null -> ConnectionTestResult.Ok(version, count, codeOffered)
                     error is SignInNeededException -> ConnectionTestResult.CodeNeeded(wrong = false)
                     // Domoticz leaves "result" out when there is no device; another page has no version either
                     Domoticz.isMissingResult(error) ->
-                        if (version != null) ConnectionTestResult.Ok(version, 0) else ConnectionTestResult.NotDomoticz
+                        if (version != null) ConnectionTestResult.Ok(version, 0, codeOffered) else ConnectionTestResult.NotDomoticz
                     else -> ConnectionTestResult.ofError(error, domoticz = version != null)
                 }
             )

@@ -2084,5 +2084,6 @@
     <string name="sign_in_action">Sign in</string>
     <string name="sign_in_notification">Tap to sign in to %1$s.</string>
     <string name="server_editor_test_code">The server asks for a sign-in code.</string>
+    <string name="server_editor_sign_in_code">Sign in with a code</string>
     <string name="routine_refused_sign_in">Sign in needed</string>
 </resources>

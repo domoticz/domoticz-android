@@ -24,6 +24,21 @@ class SignInDeskTest {
         assertEquals(null, desk.prompting)
     }
 
+    @Test fun nothingWhileTheAppIsLockedAndAPromptAfterTheUnlock() {
+        assertEquals(SignInAction.NOTHING, desk.needed("a", false, true, once, locked = true))
+        assertEquals(SignInAction.NOTHING, desk.needed("a", true, true, once, locked = true))
+        assertEquals(0, notices)
+        assertEquals(SignInAction.PROMPT, needed())
+    }
+
+    @Test fun aSettledServerFreesItsPromptOnly() {
+        needed()
+        desk.settled("b")
+        assertEquals("a", desk.prompting)
+        desk.settled("a")
+        assertEquals(null, desk.prompting)
+    }
+
     @Test fun aCancelledPromptStaysAwayUntilAskedFor() {
         needed()
         desk.cancelled("a")

@@ -129,6 +129,12 @@ class PlannedRunTest {
     }
 
     @Test
+    fun colour_whichWantsACodeSaysSo() {
+        colour(PlannedStep.Colour(json, null), SwitchExecutor.Reply(true, null, RunOutcome.SIGN_IN_NEEDED))
+        assertEquals(listOf(RunOutcome.SIGN_IN_NEEDED), finished)
+    }
+
+    @Test
     fun colour_kelvinIsFollowedByTheLevelOnlyWhenTaken() {
         val step = PlannedStep.Colour(ColorSendPlan.Kelvin(5), 40)
         colour(step, ok, err)

@@ -529,6 +529,10 @@ public class MainActivity extends AppCompatAssistActivity {
     private static final String STATE_ROUTINES_FROM_NOTICE = "triggersFromNotice";
     private boolean routinesFromNotice;
 
+    public boolean isAppLocked() {
+        return mainState != null && mainState.getAuthPending();
+    }
+
     /** Never while the app lock is pending. */
     private void maybeOpenRoutines() {
         if (!RoutinesOpenGate.open(routinesPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
@@ -750,6 +754,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 runOnUiThread(() -> {
                     maybeStartListen();
                     maybeOpenRoutines();
+                    nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
                 });
             }
 
@@ -784,6 +789,7 @@ public class MainActivity extends AppCompatAssistActivity {
                         mainState.setAuthPending(false);
                         maybeStartListen();
                         maybeOpenRoutines();
+                        nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
                         return;
                     }
                     else {
