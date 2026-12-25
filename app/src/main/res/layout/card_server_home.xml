@@ -30,6 +30,16 @@
             android:text="@string/server_editor_home_switch"
             android:textAppearance="?attr/textAppearanceBodyLarge"
             android:textColor="?attr/colorOnSurface" />
+        <TextView
+            android:id="@+id/server_home_replaced"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:paddingTop="8dp"
+            android:text="@string/server_editor_home_replaced"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorError"
+            android:visibility="gone" />
         <LinearLayout
             android:id="@+id/server_home"
             android:layout_width="match_parent"
@@ -152,6 +162,7 @@
                 android:text="@string/server_editor_password_moves" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/server_home_password_change"
+                android:contentDescription="@string/server_editor_change_home"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -159,6 +170,7 @@
                 android:text="@string/server_editor_change" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/server_home_password_keep"
+                android:contentDescription="@string/server_editor_keep_home"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -166,6 +178,7 @@
                 android:text="@string/server_editor_keep_password" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/server_home_password_remove"
+                android:contentDescription="@string/server_editor_remove_home"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

@@ -79,6 +79,8 @@ class ServerFormBinder(
     private val loginPassword: View = root.findViewById(R.id.server_login_password)
     private val localDiffers: MaterialSwitch = root.findViewById(R.id.server_local_differs)
     private val home: View = root.findViewById(R.id.server_home)
+    private val homeReplaced: View = root.findViewById(R.id.server_home_replaced)
+    private val wifiHint: View = root.findViewById(R.id.server_wifi_hint)
     private val wifi: View = root.findViewById(R.id.server_wifi)
     private val chips: ChipGroup = root.findViewById(R.id.server_wifi_chips)
     private val addNetwork: View = root.findViewById(R.id.server_wifi_add)
@@ -87,7 +89,8 @@ class ServerFormBinder(
     private val useOnlyLocal: MaterialSwitch = root.findViewById(R.id.server_use_only_local)
 
     private val wifiSection = HomeWifiSection(context, editorOf) {
-        permissions().request(Feature.LOCAL_SSID)
+        // reading the name once needs no background access
+        permissions().request(Feature.LOCAL_SSID, includeBackground = false)
         // the dialog waits while the permission is asked for
         refresh()
     }
@@ -217,10 +220,12 @@ class ServerFormBinder(
     private fun renderHome(draft: ServerDraft) {
         localDiffers.isChecked = draft.localDiffers
         home.isVisible = draft.localDiffers
+        homeReplaced.isVisible = editor.replacesHome
+        wifiHint.isVisible = draft.localDiffers
         // stored networks show also while no home address uses them
         wifi.isVisible = draft.localDiffers || draft.ssids.isNotEmpty()
         wifiSection.renderChips(chips)
-        val noLocation = wifi.isVisible && !PermissionGate.isUsable(context, Feature.LOCAL_SSID)
+        val noLocation = draft.localDiffers && !PermissionGate.isUsable(context, Feature.LOCAL_SSID)
         wifiPermission.isVisible = noLocation
         wifiAllow.isVisible = noLocation
         useOnlyLocal.isVisible = editor.offersUseOnlyLocal

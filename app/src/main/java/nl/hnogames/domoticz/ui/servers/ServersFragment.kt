@@ -12,6 +12,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
@@ -49,6 +50,8 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
         view.findViewById<RecyclerView>(R.id.server_list).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = this@ServersFragment.adapter
+            // a changed card keeps its view, and with it the focus
+            (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
         add = view.findViewById<FloatingActionButton>(R.id.server_add).apply {
             setOnClickListener { startActivity(ServerEditorActivity.intent(requireContext())) }
@@ -84,7 +87,7 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
         val servers = servers()
         val problem = ServerListModel.problem(servers.isServerListDamaged, servers.hasUnreadableServers())
         adapter.show(ServerListModel.rows(servers.serverList, servers.activeServer), problem)
-        add?.isVisible = problem != ListProblem.DAMAGED
+        add?.isVisible = ServerListModel.offersAdd(problem)
     }
 
     private fun find(servers: ServerUtil, row: ServerRow): ServerInfo? =
@@ -103,7 +106,7 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
     override fun menu(anchor: View, row: ServerRow) {
         PopupMenu(anchor.context, anchor).apply {
             menu.add(Menu.NONE, MENU_EDIT, Menu.NONE, R.string.server_list_edit)
-            if (!row.active && row.enabled) menu.add(Menu.NONE, MENU_ACTIVE, Menu.NONE, R.string.server_list_make_active)
+            if (ServerListModel.offersMakeActive(row)) menu.add(Menu.NONE, MENU_ACTIVE, Menu.NONE, R.string.server_list_make_active)
             menu.add(Menu.NONE, MENU_DELETE, Menu.NONE, R.string.delete)
             setOnMenuItemClickListener {
                 when (it.itemId) {
@@ -143,19 +146,36 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
         }
     }
 
-    /** Routines and widgets of this server; null when they cannot be read. */
-    private fun used(context: Context, servers: List<ServerInfo>, id: String, name: String): Pair<Int, Int>? =
-        runCatching {
-            val routines = RoutineStore.of(context).ready().filterNot { it.activeServer }.map { it.serverId to it.serverName }
-            val widgets = WidgetStore.dao(context).all.map { it.serverId to it.serverName }
-            ServerListModel.uses(servers, id, name, routines) to ServerListModel.uses(servers, id, name, widgets)
-        }.getOrNull()
+    /** How many routines and widgets are of this server; null for those which cannot be read. */
+    private fun used(context: Context, servers: List<ServerInfo>, id: String, name: String): Pair<Int?, Int?> {
+        val routines = runCatching { ServerListModel.routinePins(RoutineStore.of(context).list()) }.getOrNull()
+        val widgets = runCatching { WidgetStore.dao(context).all.map { it.serverId to it.serverName } }.getOrNull()
+        return routines?.let { ServerListModel.uses(servers, id, name, it) } to
+            widgets?.let { ServerListModel.uses(servers, id, name, it) }
+    }
 
-    private fun confirmDelete(name: String, successor: String?, used: Pair<Int, Int>?) {
+    private fun usedText(used: Pair<Int?, Int?>): String {
+        val routines = used.first?.let { resources.getQuantityString(R.plurals.server_list_routines, it, it) }
+        val widgets = used.second?.let { resources.getQuantityString(R.plurals.server_list_widgets, it, it) }
+        val known = if (routines != null && widgets != null) getString(R.string.server_list_delete_used, routines, widgets)
+        else (routines ?: widgets)?.let { getString(R.string.server_list_delete_used_one, it) }
+        return listOfNotNull(
+            known,
+            if (routines == null) getString(R.string.server_list_routines_unknown) else null,
+            if (widgets == null) getString(R.string.server_list_widgets_unknown) else null,
+        ).joinToString("\n")
+    }
+
+    private fun confirmDelete(name: String, successor: Successor?, used: Pair<Int?, Int?>) {
         val message = listOfNotNull(
             getString(R.string.server_list_delete_message),
-            used?.let { getString(R.string.server_list_delete_used, it.first, it.second) },
-            successor?.let { getString(R.string.server_list_delete_successor, it) },
+            usedText(used),
+            successor?.let {
+                getString(
+                    if (it.switchedOn) R.string.server_list_delete_successor_on else R.string.server_list_delete_successor,
+                    it.name,
+                )
+            },
         ).joinToString("\n\n")
         ask(
             MaterialAlertDialogBuilder(requireContext())
@@ -202,7 +222,8 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
     private fun replace() {
         val replaced = servers().replaceDamagedList()
         reload()
-        if (!replaced) tell(getString(R.string.server_list_replace_failed))
+        if (replaced) WidgetUpdateHelper.requestImmediateReload(requireContext().applicationContext)
+        else tell(getString(R.string.server_list_replace_failed))
     }
 
     private fun ask(builder: MaterialAlertDialogBuilder, closed: () -> Unit) {
@@ -219,6 +240,8 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
 
     private fun refused(result: ServerUtil.Result) {
         reload()
+        // a switch which was not saved goes back
+        adapter.rebind()
         tell(getString(ServerSettingsActivity.errorMessage(result)))
     }
 

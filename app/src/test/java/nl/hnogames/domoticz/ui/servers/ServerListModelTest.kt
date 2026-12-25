@@ -1,9 +1,13 @@
 package nl.hnogames.domoticz.ui.servers
 
+import nl.hnogames.domoticz.routines.engine.RoutineJson
+import nl.hnogames.domoticz.routines.engine.RoutineList
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ServerListModelTest {
@@ -33,9 +37,68 @@ class ServerListModelTest {
     }
 
     @Test fun theNextEnabledServerTakesOverFromTheActiveOne() {
-        assertEquals("c", ServerListModel.successor(all, a, "1", "a"))
-        assertEquals("a", ServerListModel.successor(all, c, "3", "c"))
+        assertEquals(Successor("c", false), ServerListModel.successor(all, a, "1", "a"))
+        assertEquals(Successor("a", false), ServerListModel.successor(all, c, "3", "c"))
         assertNull(ServerListModel.successor(all, a, "3", "c"))
+    }
+
+    @Test fun aSwitchedOffSuccessorIsSaidToBeSwitchedOn() {
+        assertEquals(Successor("b", true), ServerListModel.successor(listOf(a, b), a, "1", "a"))
+        assertNull(ServerListModel.successor(listOf(a), a, "1", "a"))
+        assertNull(ServerListModel.successor(all, a, "9", "a"))
+        assertNull(ServerListModel.successor(all, null, "1", "a"))
+    }
+
+    @Test fun pinsOfARenamedAndOfASharedId() {
+        assertEquals(1, ServerListModel.uses(all, "1", "a", listOf("1" to "old name")))
+        assertEquals(1, ServerListModel.uses(all, "2", "b", listOf("gone" to "b", null to "b").take(1)))
+        val x = server("n1", "admin").apply { setSharedIdentity("x", "admin") }
+        val y = server("n2", "guest").apply { setSharedIdentity("x", "guest") }
+        val pins = listOf("x" to "admin", "x" to "guest", "x" to "guest", "x" to "boss")
+        assertEquals(1, ServerListModel.uses(listOf(x, y), "n1", "admin", pins))
+        assertEquals(2, ServerListModel.uses(listOf(x, y), "n2", "guest", pins))
+        assertEquals(2, ServerListModel.uses(listOf(y), "n2", "guest", pins))
+    }
+
+    @Test fun theServerInUseIsEditedAlsoWithoutANameOrAnAddress() {
+        val nameless = ServerInfo().apply { remoteServerUrl = "host" }
+        assertSame(nameless, ServerListModel.editTarget(emptyList(), nameless))
+        val blank = ServerInfo()
+        assertSame(blank, ServerListModel.editTarget(listOf(blank), blank))
+        assertNull(ServerListModel.editTarget(listOf(a), ServerInfo()))
+        assertNull(ServerListModel.editTarget(emptyList(), null))
+    }
+
+    @Test fun whatACardOffers() {
+        val (first, second, third) = ServerListModel.rows(all, a)
+        assertFalse(ServerListModel.switchEnabled(first, ListProblem.NONE))
+        assertTrue(ServerListModel.switchEnabled(second, ListProblem.INCOMPLETE))
+        assertFalse(ServerListModel.switchEnabled(third, ListProblem.DAMAGED))
+        assertFalse(ServerListModel.offersMakeActive(first))
+        assertFalse(ServerListModel.offersMakeActive(second))
+        assertTrue(ServerListModel.offersMakeActive(third))
+        assertTrue(ServerListModel.offersAdd(ListProblem.INCOMPLETE))
+        assertFalse(ServerListModel.offersAdd(ListProblem.DAMAGED))
+    }
+
+    @Test fun serversAtOneHostShowPortAndFolder() {
+        fun at(name: String, port: String, folder: String) = ServerInfo().apply {
+            serverName = name
+            remoteServerUrl = "home.example.org"
+            remoteServerPort = port
+            remoteServerDirectory = folder
+        }
+        val rows = ServerListModel.rows(listOf(at("h", "443", "house"), at("g", "443", "/garage/"), a), null)
+        assertEquals(
+            listOf("home.example.org:443/house", "home.example.org:443/garage", "a.example.org"),
+            rows.map { it.address },
+        )
+    }
+
+    @Test fun routinesWhichCannotBeReadAreNotCounted() {
+        assertEquals(emptyList<Any>(), ServerListModel.routinePins(RoutineList.Missing))
+        assertNull(ServerListModel.routinePins(RoutineList.Unreadable(false)))
+        assertNull(ServerListModel.routinePins(RoutineJson.read("{\"version\":1,\"routines\":[{\"id\":\"r\"}]}")))
     }
 
     @Test fun onlyPinsOfThisServerCount() {

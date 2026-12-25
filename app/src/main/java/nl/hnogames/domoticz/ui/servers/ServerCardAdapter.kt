@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
@@ -21,11 +22,31 @@ internal class ServerCardAdapter(private val listener: Listener) : RecyclerView.
     private var rows: List<ServerRow> = emptyList()
     private var problem = ListProblem.NONE
 
+    /** Only what changed is bound again, so that TalkBack keeps its place. */
     fun show(rows: List<ServerRow>, problem: ListProblem) {
+        val old = items()
+        // a damaged list changes what every card offers
+        val all = (problem == ListProblem.DAMAGED) != (this.problem == ListProblem.DAMAGED)
         this.rows = rows
         this.problem = problem
-        notifyDataSetChanged()
+        val new = items()
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = new.size
+            override fun areItemsTheSame(a: Int, b: Int): Boolean {
+                val before = old[a]
+                val after = new[b]
+                return if (before is ServerRow && after is ServerRow) before.id == after.id && before.name == after.name
+                else before is ListProblem && after is ListProblem
+            }
+
+            override fun areContentsTheSame(a: Int, b: Int) = !all && old[a] == new[b]
+        }).dispatchUpdatesTo(this)
     }
+
+    fun rebind() = notifyItemRangeChanged(0, itemCount)
+
+    private fun items(): List<Any> = (if (problem == ListProblem.NONE) emptyList<Any>() else listOf(problem)) + rows
 
     private val banners get() = if (problem == ListProblem.NONE) 0 else 1
 
@@ -65,8 +86,7 @@ internal class ServerCardAdapter(private val listener: Listener) : RecyclerView.
         val enabled = view.findViewById<MaterialSwitch>(R.id.server_card_enabled)
         enabled.setOnCheckedChangeListener(null)
         enabled.isChecked = row.enabled
-        // the one in use stays on
-        enabled.isEnabled = writable && !(row.active && row.enabled)
+        enabled.isEnabled = ServerListModel.switchEnabled(row, problem)
         enabled.contentDescription = context.getString(R.string.server_list_enabled, row.name)
         enabled.setOnCheckedChangeListener { _, on -> listener.enable(row, on) }
 

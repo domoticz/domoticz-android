@@ -2,7 +2,7 @@ package nl.hnogames.domoticz.widgets
 
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
-import nl.hnogames.domoticzapi.Utils.UsefulBits
+import nl.hnogames.domoticzapi.Utils.SessionUtil
 
 /**
  * [server] is where the widget fetches from, null when it cannot be resolved. [legacy] marks a widget that was
@@ -31,16 +31,7 @@ object WidgetServers {
         return ServerResolution(ServerMatch.find(list, serverId, serverName), legacy = false)
     }
 
-    /**
-     * The scope of a widget server's session cookie (the "SID_<scope>" and "CookieExpire_<scope>" keys).
-     *
-     * ServerInfo.getServerUniqueId() is not a stable key: a server saved without an id gets one generated in
-     * memory (an MD5 of its URLs), so it changes when the URLs are edited and is not in the persisted list.
-     * The server name is the one thing the persisted list always has and keeps unique, so the scope is a hash
-     * of it. Nothing is written to the server list for this, and the scope is the same on every refresh and
-     * in every process. Renaming a server starts a new session (one more key, one new login).
-     */
+    /** The scope of a widget server's session cookie, see [SessionUtil.serverScope]. */
     @JvmStatic
-    fun sessionScope(serverName: String?): String =
-        if (serverName.isNullOrEmpty()) "default" else "n" + UsefulBits.getMd5String(serverName)
+    fun sessionScope(serverName: String?): String = SessionUtil.serverScope(serverName)
 }

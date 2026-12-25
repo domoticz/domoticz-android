@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText
 import nl.hnogames.domoticz.ui.routines.RoutineTexts
 import nl.hnogames.domoticz.ui.routines.StarterTexts
 
@@ -38,7 +39,7 @@ class RoutineSourceSheet : BottomSheetDialogFragment() {
         val inflater = LayoutInflater.from(view.context)
         for (choice in choices) {
             val row = inflater.inflate(R.layout.item_routine_editor_row, rows, false)
-            row.findViewById<TextView>(R.id.row_title).text = choice.name
+            row.findViewById<TextView>(R.id.row_title).text = StarterDisplayText.of(choice.name)
             row.findViewById<TextView>(R.id.row_sub).text = listOfNotNull(
                 StarterTexts.kindName(view.context, choice.kind),
                 choice.alsoUsedBy.takeIf { it.isNotEmpty() }

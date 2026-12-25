@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.routines.editor
 
 import android.content.Context
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText
 import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.routines.engine.RoutineAction
 import nl.hnogames.domoticz.routines.engine.RoutineCheck
@@ -50,7 +51,7 @@ object RoutineGuardTexts {
 
     fun server(c: Context, activeServer: Boolean, serverName: String?): String =
         if (activeServer) c.getString(R.string.routine_guard_server_active)
-        else c.getString(R.string.routine_guard_server, serverName.orEmpty())
+        else c.getString(R.string.routine_guard_server, StarterDisplayText.of(serverName))
 
     /** All of [checks] with their values, or that there is none. */
     fun conditions(c: Context, checks: List<RoutineCheck>): String {
@@ -63,8 +64,8 @@ object RoutineGuardTexts {
 
     // the line of the editor names the colour
     private fun action(c: Context, a: RoutineAction, texts: RoutineEditorTexts): String =
-        if (a.command == RoutineCommand.COLOR) texts.action(a)
-        else c.getString(R.string.routine_guard_command, a.name, command(c, a))
+        if (a.command == RoutineCommand.COLOR) texts.action(a.copy(name = StarterDisplayText.of(a.name)))
+        else c.getString(R.string.routine_guard_command, StarterDisplayText.of(a.name), command(c, a))
 
     private fun check(c: Context, check: RoutineCheck, texts: RoutineEditorTexts, locale: Locale): String {
         val title = RoutineEditorStrings.check(c, check, texts, locale)
@@ -79,7 +80,7 @@ object RoutineGuardTexts {
     }
 
     private fun command(c: Context, a: RoutineAction): String {
-        val value = a.levelName ?: a.value?.let { RoutineCheckInput.plain(it) }
+        val value = a.levelName?.let { StarterDisplayText.of(it) } ?: a.value?.let { RoutineCheckInput.plain(it) }
         return listOfNotNull(RoutineEditorStrings.command(c, a.command), value).joinToString(" ")
     }
 

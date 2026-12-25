@@ -17,7 +17,7 @@ class ServersActivity : AppCompatAssistActivity() {
         setContentView(R.layout.activity_servers)
         setSupportActionBar(findViewById<Toolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        setTitle(R.string.server_settings)
+        setTitle(R.string.server_list_title)
         if (supportFragmentManager.findFragmentById(R.id.servers_container) == null) {
             supportFragmentManager.beginTransaction()
                 .replace(R.id.servers_container, ServersFragment())

@@ -60,6 +60,32 @@ class ServerEditorControllerTest {
     private val state = State()
     private val remote = TestedAddress.REMOTE
 
+    @Test fun theHomeAddressStartsAsTheMainOneWasEdited() {
+        env.stored = server().apply { setLocalSameAddressAsRemote() }
+        val editor = ServerEditorController(state, env) {}
+        editor.start("id-1", "Home")
+        editor.setAddress(remote, "new.example.org")
+
+        editor.setLocalDiffers(true)
+
+        assertEquals("new.example.org", editor.draft.local.url)
+        assertFalse(editor.replacesHome)
+    }
+
+    @Test fun switchingOffAHomeAddressSaysThatItIsReplaced() {
+        env.stored = server().apply {
+            setIsLocalServerAddressDifferent(true)
+            localServerUrl = "192.168.1.2"
+        }
+        val editor = ServerEditorController(state, env) {}
+        editor.start("id-1", "Home")
+        assertFalse(editor.replacesHome)
+
+        editor.setLocalDiffers(false)
+
+        assertTrue(editor.replacesHome)
+    }
+
     private fun server() = ServerInfo().apply {
         serverUniqueId = "id-1"
         serverName = "Home"

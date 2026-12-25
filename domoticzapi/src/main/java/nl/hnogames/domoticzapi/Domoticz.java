@@ -97,6 +97,7 @@ import nl.hnogames.domoticzapi.Parsers.UtilitiesParser;
 import nl.hnogames.domoticzapi.Parsers.VersionParser;
 import nl.hnogames.domoticzapi.Parsers.WeatherParser;
 import nl.hnogames.domoticzapi.Parsers.setCommandParser;
+import nl.hnogames.domoticzapi.Utils.HomeNetwork;
 import nl.hnogames.domoticzapi.Utils.LogRedactor;
 import nl.hnogames.domoticzapi.Utils.QueryEncoder;
 import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil;
@@ -119,7 +120,7 @@ public class Domoticz {
     private final DomoticzUrls mDomoticzUrls;
     private final RequestQueue queue;
     private ServerUtil mServerUtil;
-    private PhoneConnectionUtil mPhoneConnectionUtil;
+    private final HomeNetwork mHomeNetwork = new HomeNetwork(this::createWifi);
     private Context mContext;
     private boolean freshRequests;
 
@@ -129,11 +130,6 @@ public class Domoticz {
         this.mSessionUtil = new SessionUtil(mContext);
         this.mServerUtil = new ServerUtil(mContext);
         this.mDomoticzUrls = new DomoticzUrls(this);
-
-        if (!getServerUtil().getActiveServer().getUseOnlyLocal()) {
-            mPhoneConnectionUtil = new PhoneConnectionUtil(mContext, entries -> {
-            });
-        }
     }
 
     /**
@@ -155,11 +151,6 @@ public class Domoticz {
         this.mSessionUtil = new SessionUtil(mContext, sessionScope);
         this.mServerUtil = new ServerUtil(mContext, pinned);
         this.mDomoticzUrls = new DomoticzUrls(this);
-
-        if (!getServerUtil().getActiveServer().getUseOnlyLocal()) {
-            mPhoneConnectionUtil = new PhoneConnectionUtil(mContext, entries -> {
-            });
-        }
     }
 
     /**
@@ -179,27 +170,22 @@ public class Domoticz {
     }
 
     public boolean isUserOnLocalWifi() {
-        boolean userIsLocal = false;
-        if (getServerUtil().getActiveServer().getUseOnlyLocal())
-            return true;
-        else {
-            if (getServerUtil().getActiveServer().getIsLocalServerAddressDifferent()) {
-                Set<String> localSsid = getServerUtil().getActiveServer().getLocalServerSsid();
+        return mHomeNetwork.isLocal(getServerUtil().getActiveServer());
+    }
 
-                if (mPhoneConnectionUtil.isWifiConnected() && localSsid != null && localSsid.size() > 0) {
-                    String currentSsid = normalizeSsid(mPhoneConnectionUtil.getCurrentSsid());
-                    if (!UsefulBits.isEmpty(currentSsid)) {
-                        for (String ssid : localSsid) {
-                            if (normalizeSsid(ssid).equals(currentSsid)) {
-                                userIsLocal = true;
-                                break;
-                            }
-                        }
-                    }
-                }
+    private HomeNetwork.Wifi createWifi() {
+        final PhoneConnectionUtil phone = new PhoneConnectionUtil(mContext);
+        return new HomeNetwork.Wifi() {
+            @Override
+            public boolean isConnected() {
+                return phone.isWifiConnected();
             }
-        }
-        return userIsLocal;
+
+            @Override
+            public String currentSsid() {
+                return phone.getCurrentSsid();
+            }
+        };
     }
 
     public boolean isConnectionDataComplete(ServerInfo server) {
@@ -219,25 +205,6 @@ public class Domoticz {
             }
         }
         return result;
-    }
-
-    private String normalizeSsid(String ssid) {
-        if (UsefulBits.isEmpty(ssid)) {
-            return "";
-        }
-
-        String normalizedSsid = ssid.trim();
-        if (normalizedSsid.length() > 1
-                && normalizedSsid.startsWith("\"")
-                && normalizedSsid.endsWith("\"")) {
-            normalizedSsid = normalizedSsid.substring(1, normalizedSsid.length() - 1);
-        }
-
-        if ("<unknown ssid>".equalsIgnoreCase(normalizedSsid)) {
-            return "";
-        }
-
-        return normalizedSsid;
     }
 
     public String isConnectionDataComplete(ServerInfo server, boolean validatePorts) {

@@ -18,6 +18,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -212,7 +214,44 @@ public class ServerUtil {
             mActiveServer = standIn;
             mServerList.add(standIn);
         }
+        if (!serverListDamaged)
+            splitSharedIds(mServerList, mActiveServer, unreadableEntries);
         seenActive = activeAsJson();
+    }
+
+    /**
+     * Gives every server whose id another stored entry has too an id of its own, which is the same on every load, and
+     * notes what entries stored before mean it by ({@link ServerMatch}). The next save stores it.
+     */
+    private static void splitSharedIds(List<ServerInfo> servers, ServerInfo active, List<String> unreadable) {
+        List<String> ids = new ArrayList<>();
+        for (ServerInfo server : servers)
+            ids.add(server.getServerUniqueId());
+        for (String raw : unreadable) {
+            try {
+                ids.add(new JSONObject(raw).optString("SERVER_UNIQUE_ID", ""));
+            } catch (JSONException ignored) {
+                // no object: it has no id
+            }
+        }
+        for (ServerInfo server : servers) {
+            String id = server.getServerUniqueId();
+            if (Collections.frequency(ids, id) > 1) {
+                server.setSharedIdentity(id, server.getServerName());
+                server.setServerUniqueId(UsefulBits.getMd5String(id + "\n" + server.getServerName()));
+            }
+        }
+        if (active == null)
+            return;
+        // the active server is stored on its own, also with the id of before
+        for (ServerInfo server : servers) {
+            if (active != server && active.getServerUniqueId().equals(server.getSharedServerId())
+                    && active.getServerName().equals(server.getServerName())) {
+                active.setServerUniqueId(server.getServerUniqueId());
+                active.setSharedIdentity(server.getSharedServerId(), server.getPinName());
+                return;
+            }
+        }
     }
 
     /**
@@ -348,6 +387,7 @@ public class ServerUtil {
             now = reader.mServerList.get(0);
         else
             reader.takeListName(now, storedNames);
+        splitSharedIds(reader.mServerList, now, reader.unreadableEntries);
         return new StoredServers(reader.mServerList, now, readable, rejected);
     }
 
@@ -430,6 +470,8 @@ public class ServerUtil {
             server.setServerName(json.getString("SERVER_NAME"));
             if (!json.isNull("SERVER_UNIQUE_ID"))
                 server.setServerUniqueId(json.getString("SERVER_UNIQUE_ID"));
+            if (!json.isNull("SHARED_SERVER_ID"))
+                server.setSharedIdentity(json.getString("SHARED_SERVER_ID"), string(json, "PIN_NAME"));
             server.setRemoteServerUsername(string(json, "REMOTE_SERVER_USERNAME"));
             server.setRemoteServerPassword(string(json, "REMOTE_SERVER_PASSWORD"));
             server.setRemoteServerUrl(string(json, "REMOTE_SERVER_URL"));
@@ -703,14 +745,16 @@ public class ServerUtil {
                 return Result.NOT_SAVED;
             if (isNameTaken(server.getServerName(), -1))
                 return Result.DUPLICATE_NAME;
-            for (ServerInfo s : mServerList) {
-                if (s.getServerUniqueId().equals(server.getServerUniqueId())) {
-                    server.setServerUniqueId(UUID.randomUUID().toString());
-                    break;
-                }
-            }
+            // an id made from the address would be that of a deleted server at this address, and pick up its routines
+            boolean taken = server.getServerUniqueId().equals(server.createUniqueServerId());
+            for (ServerInfo s : mServerList)
+                taken |= s.getServerUniqueId().equals(server.getServerUniqueId());
+            if (taken)
+                server.setServerUniqueId(UUID.randomUUID().toString());
+            server.setSharedIdentity(null, null);
             mServerList.add(copyOf(server));
             write();
+            forgetSession(server.getServerName());
             return Result.OK;
         }
     }
@@ -747,7 +791,13 @@ public class ServerUtil {
                 return Result.DUPLICATE_NAME;
 
             edited.setServerUniqueId(current.getServerUniqueId());
+            edited.setSharedIdentity(current.getSharedServerId(), current.getPinName());
             edited.setEnabled(current.isEnabled());
+            // a stored cookie is for that name, address and login alone
+            if (!sessionTarget(current).equals(sessionTarget(edited))) {
+                forgetSession(current.getServerName());
+                forgetSession(edited.getServerName());
+            }
             if (i >= 0)
                 mServerList.set(i, copyOf(edited));
             else
@@ -775,7 +825,7 @@ public class ServerUtil {
             if (mServerList.size() <= 1)
                 return Result.LAST_SERVER;
             boolean active = i == activeIndex();
-            mServerList.remove(i);
+            forgetSession(mServerList.remove(i).getServerName());
             if (active) {
                 int size = mServerList.size();
                 ServerInfo next = mServerList.get(successorIndex(mServerList, i));
@@ -786,6 +836,18 @@ public class ServerUtil {
             write();
             return Result.OK;
         }
+    }
+
+    private void forgetSession(String serverName) {
+        SessionUtil.removeSession(prefs, SessionUtil.serverScope(serverName));
+    }
+
+    private static List<Object> sessionTarget(ServerInfo s) {
+        return Arrays.asList(s.getServerName(), s.getRemoteServerUrl(), s.getRemoteServerPort(),
+                s.getRemoteServerDirectory(), s.getRemoteServerSecure(), s.getRemoteServerUsername(),
+                s.getRemoteServerPassword(), s.getIsLocalServerAddressDifferent(), s.getUseOnlyLocal(),
+                s.getLocalServerUrl(), s.getLocalServerPort(), s.getLocalServerDirectory(),
+                s.getLocalServerSecure(), s.getLocalServerUsername(), s.getLocalServerPassword());
     }
 
     /**

@@ -188,7 +188,19 @@ class ServerEditorController(
     fun setDirectory(side: TestedAddress, text: String) = endpoint(side) { it.copy(directory = text) }
     fun setUsername(side: TestedAddress, text: String) = endpoint(side) { it.copy(username = text) }
     fun setUseOnlyLocal(on: Boolean) = edit { it.copy(useOnlyLocal = on) }
-    fun setLocalDiffers(on: Boolean) = edit { it.copy(localDiffers = on) }
+    fun setLocalDiffers(on: Boolean) {
+        // the address at home was a copy of the main one until now: it starts as the main one is in the form
+        val seed = on && !baseline.localDiffers && !baseline.useOnlyLocal && draft.local == baseline.local &&
+            draft.remote != baseline.remote
+        if (seed && draft.remote.password == Password.Keep &&
+            original?.remoteServerPassword.orEmpty() != stored(TestedAddress.LOCAL)
+        ) required += TestedAddress.LOCAL
+        edit { it.copy(localDiffers = on, local = if (seed) it.remote else it.local) }
+    }
+
+    /** Saving replaces the address and login used at home, which the server had, with the main ones. */
+    val replacesHome: Boolean
+        get() = baseline.localDiffers && !draft.localDiffers && baseline.local.url.isNotBlank()
 
     fun askNetwork() {
         if (finished != null) return

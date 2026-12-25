@@ -20,4 +20,8 @@ class SsidRulesTest {
         assertEquals(SsidRules.Refusal.DUPLICATE, SsidRules.refusal("Home", listOf("\"Home\"")))
         assertNull(SsidRules.refusal("home", listOf("Home")))
     }
+
+    @Test fun aNameWithSpacesAroundItIsTheSameNetwork() {
+        assertEquals(SsidRules.Refusal.DUPLICATE, SsidRules.refusal("Attic", listOf("Attic ")))
+    }
 }

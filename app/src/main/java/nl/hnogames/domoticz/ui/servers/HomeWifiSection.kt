@@ -12,6 +12,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.routines.StarterDisplayText
 
 /**
  * The home networks of the form: a chip for each and the dialog that adds one. A name can always be typed;
@@ -34,9 +35,15 @@ internal class HomeWifiSection(
         chips.removeAllViews()
         for (ssid in ssids) {
             chips.addView(Chip(chips.context).apply {
-                text = ssid
+                val shown = StarterDisplayText.of(ssid)
+                text = shown
                 isCloseIconVisible = true
-                closeIconContentDescription = context.getString(R.string.server_editor_network_remove, ssid)
+                closeIconContentDescription = context.getString(R.string.server_editor_network_remove, shown)
+                // 48dp to remove: the icon and its padding
+                val padding = (48 * resources.displayMetrics.density - closeIconSize) / 2
+                closeIconStartPadding = padding
+                closeIconEndPadding = padding
+                chipEndPadding = 0f
                 setOnCloseIconClickListener { editor.removeNetwork(ssid) }
             })
         }

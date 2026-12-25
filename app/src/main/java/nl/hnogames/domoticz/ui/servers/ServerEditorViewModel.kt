@@ -50,7 +50,7 @@ internal class AndroidServerEditorEnv(private val app: Application) : ServerEdit
     override fun add(server: ServerInfo): ServerUtil.Result {
         val servers = servers()
         // without a server in use the added one takes that place
-        val none = servers.activeServer?.serverName.isNullOrEmpty()
+        val none = ServerListModel.editTarget(servers.serverList, servers.activeServer) == null
         val result = servers.addServer(server)
         if (result == ServerUtil.Result.OK && none) servers.setActiveServer(server)
         return result

@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.routines.engine
 
 import com.google.gson.Gson
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerMatch
 import com.google.gson.JsonParser
 import nl.hnogames.domoticz.containers.BeaconInfo
 import nl.hnogames.domoticz.containers.BluetoothInfo
@@ -17,6 +19,8 @@ import nl.hnogames.domoticz.routines.TriggerMigration
 import nl.hnogames.domoticz.routines.WifiPrimary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -57,6 +61,20 @@ class RoutineMigrationTest {
         """{"enabled":true,"id":"$id","name":"N","switchIdx":4,"switchName":"Door","switchPassword":"$password"$extra}"""
 
     private fun nfc(vararg entries: String) = mapOf(StarterKind.NFC to "[${entries.joinToString()}]")
+
+    @Test
+    fun anEntryOfASharedId_stillMeansTheServerItNamed() {
+        val entry = entry(""","serverId":"x","serverName":"admin"""")
+        val r = of(done(input(nfc(entry))), StarterKind.NFC, 0)
+        val guest = ServerInfo().apply {
+            serverUniqueId = "n2"
+            serverName = "guest"
+            setSharedIdentity("x", "guest")
+        }
+        assertNull(ServerMatch.find(listOf(guest), r.serverId, r.serverName))
+        guest.setSharedIdentity("x", "admin")
+        assertSame(guest, ServerMatch.find(listOf(guest), r.serverId, r.serverName))
+    }
 
     @Test
     fun anEntry_becomesAnExactActionOfItsOwnRoutine() {

@@ -18,7 +18,7 @@ object SsidRules {
     fun refusal(name: String, list: List<String>): Refusal? = when {
         name.isBlank() -> Refusal.EMPTY
         name.equals(UNKNOWN_SSID, ignoreCase = true) -> Refusal.UNKNOWN
-        list.any { clean(it) == name } -> Refusal.DUPLICATE
+        list.any { clean(it).trim() == name.trim() } -> Refusal.DUPLICATE
         else -> null
     }
 }

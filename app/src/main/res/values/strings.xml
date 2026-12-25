@@ -1945,8 +1945,21 @@
     <string name="server_list_make_active">Make active</string>
     <string name="server_list_delete_title">Delete %1$s?</string>
     <string name="server_list_delete_message">Routines and widgets for this server stop working. They are not moved to another server.</string>
-    <string name="server_list_delete_used">Using it now: %1$d routines, %2$d widgets.</string>
-    <string name="server_list_delete_successor">%1$s becomes the active server.</string>
+    <string name="server_list_title">Servers</string>
+    <string name="server_list_delete_used">Using it now: %1$s, %2$s.</string>
+    <string name="server_list_delete_used_one">Using it now: %1$s.</string>
+    <plurals name="server_list_routines">
+        <item quantity="one">%1$d routine</item>
+        <item quantity="other">%1$d routines</item>
+    </plurals>
+    <plurals name="server_list_widgets">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="other">%1$d widgets</item>
+    </plurals>
+    <string name="server_list_routines_unknown">It can\'t be told which routines use it.</string>
+    <string name="server_list_widgets_unknown">It can\'t be told which widgets use it.</string>
+    <string name="server_list_delete_successor">%1$s becomes the active server. Routines and widgets that follow the active server go to it.</string>
+    <string name="server_list_delete_successor_on">%1$s is switched on and becomes the active server. Routines and widgets that follow the active server go to it.</string>
     <string name="server_list_banner_damaged">The stored server list could not be read. Nothing was removed, and nothing is saved until you replace the list.</string>
     <string name="server_list_banner_incomplete">Some stored servers could not be read and are not shown. Nothing was removed.</string>
     <string name="server_list_replace">Replace list</string>
@@ -2005,6 +2018,10 @@
     <string name="server_editor_home_folder">Folder at home</string>
     <string name="server_editor_home_username">User name at home</string>
     <string name="server_editor_home_password">Password at home</string>
+    <string name="server_editor_home_replaced">Saving replaces the address and sign-in at home with the ones above.</string>
+    <string name="server_editor_change_home">Change the password at home</string>
+    <string name="server_editor_keep_home">Keep the saved password at home</string>
+    <string name="server_editor_remove_home">Remove the password at home</string>
     <string name="server_editor_wifi">Home Wi-Fi</string>
     <string name="server_editor_wifi_hint">On these networks the address at home is used.</string>
     <string name="server_editor_wifi_no_location">The app cannot recognise your home network until location access is allowed.</string>

@@ -62,10 +62,30 @@ public class ServerInfo {
     private boolean LOCAL_SERVER_AUTHENTICATION_METHOD = false;
     @Expose
     private Set<String> LOCAL_SERVER_SSID;
+    /* Set on servers which shared an id with another one, see ServerMatch */
+    @Expose
+    private String SHARED_SERVER_ID;
+    @Expose
+    private String PIN_NAME;
 
     /* Saved in a separate file because GSON can't serialize this */
     private ServerUpdateInfo serverUpdateInfo;
     private ConfigInfo configInfo;
+
+    /** The id this server once had together with another one, or null. */
+    public String getSharedServerId() {
+        return SHARED_SERVER_ID;
+    }
+
+    /** The name this server had when it got an id of its own. */
+    public String getPinName() {
+        return PIN_NAME;
+    }
+
+    public void setSharedIdentity(String sharedServerId, String pinName) {
+        SHARED_SERVER_ID = sharedServerId;
+        PIN_NAME = pinName;
+    }
 
     /**
      * Getter for this server unique ID

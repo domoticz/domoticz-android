@@ -52,19 +52,22 @@ object RoutineTexts {
                 is RoutineCheck.TimeWindow -> c.getString(R.string.routine_check_time)
                 is RoutineCheck.Weekdays -> c.getString(R.string.routine_check_days)
                 is RoutineCheck.Night -> c.getString(R.string.routine_check_night)
-                is RoutineCheck.SensorRange -> c.getString(R.string.routine_check_sensor, it.name)
+                is RoutineCheck.SensorRange -> c.getString(R.string.routine_check_sensor, StarterDisplayText.of(it.name))
             }
         }
 
-    fun action(c: Context, a: RoutineAction): String = when (a.command) {
+    fun action(c: Context, a: RoutineAction): String {
+        val name = StarterDisplayText.of(a.name)
+        return when (a.command) {
         RoutineCommand.FOLLOW_TRIGGER ->
-            a.levelName?.let { c.getString(R.string.routine_action_follow_level, a.name, it) }
-                ?: c.getString(R.string.routine_action_follow, a.name)
-        RoutineCommand.ON -> c.getString(R.string.routine_action_on, a.name)
-        RoutineCommand.OFF -> c.getString(R.string.routine_action_off, a.name)
-        RoutineCommand.TOGGLE -> c.getString(R.string.routine_action_toggle, a.name)
+            a.levelName?.let { c.getString(R.string.routine_action_follow_level, name, StarterDisplayText.of(it)) }
+                ?: c.getString(R.string.routine_action_follow, name)
+        RoutineCommand.ON -> c.getString(R.string.routine_action_on, name)
+        RoutineCommand.OFF -> c.getString(R.string.routine_action_off, name)
+        RoutineCommand.TOGGLE -> c.getString(R.string.routine_action_toggle, name)
         RoutineCommand.LEVEL, RoutineCommand.SETPOINT, RoutineCommand.SELECTOR_LEVEL, RoutineCommand.COLOR ->
-            c.getString(R.string.routine_action_set, a.name)
+            c.getString(R.string.routine_action_set, name)
+    }
     }
 
     fun note(c: Context, n: RoutineNote, offKinds: List<StarterKind>): String = if (n == RoutineNote.MASTER_KINDS_OFF) {

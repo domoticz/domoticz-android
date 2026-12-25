@@ -3,6 +3,8 @@ package nl.hnogames.domoticz;
 import nl.hnogames.domoticz.routines.engine.QrStart;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
 import nl.hnogames.domoticz.ui.servers.ServerEditorActivity;
+import nl.hnogames.domoticz.ui.servers.ServerListModel;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticz.ui.routines.editor.RoutineEditorActivity;
 import nl.hnogames.domoticz.routines.engine.TodaysStarts;
 import nl.hnogames.domoticz.app.AppController;
@@ -1578,7 +1580,9 @@ public class MainActivity extends AppCompatAssistActivity {
     /** Opens the server editor for the server in use. */
     public void openServerSettings() {
         stopCameraTimer();
-        startActivityForResult(ServerEditorActivity.Companion.intent(this, StaticHelper.getServerUtil(this).getActiveServer()),
+        ServerUtil servers = StaticHelper.getServerUtil(this);
+        startActivityForResult(ServerEditorActivity.Companion.intent(this,
+                        ServerListModel.editTarget(servers.getServerList(), servers.getActiveServer())),
                 iServerEditorResultCode);
     }
 

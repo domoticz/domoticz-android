@@ -50,7 +50,9 @@ import nl.hnogames.domoticz.NotificationSettingsActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ui.servers.ServersActivity;
 import nl.hnogames.domoticz.ui.servers.ServerEditorActivity;
+import nl.hnogames.domoticz.ui.servers.ServerListModel;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticz.SettingsActivity;
 import nl.hnogames.domoticz.UserVariablesActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
@@ -357,10 +359,10 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         if (ServerSettings != null)
             ServerSettings.setOnPreferenceClickListener(preference -> {
                 if (!MultiServerPreference.isChecked()) {
-                    ServerInfo active = StaticHelper.getServerUtil(mContext).getActiveServer();
+                    ServerUtil servers = StaticHelper.getServerUtil(mContext);
                     // without a stored server the editor adds one
                     startActivity(ServerEditorActivity.Companion.intent(mContext,
-                            UsefulBits.isEmpty(active.getServerName()) ? null : active));
+                            ServerListModel.editTarget(servers.getServerList(), servers.getActiveServer())));
                 } else {
                     Intent intent = new Intent(mContext, ServersActivity.class);
                     startActivity(intent);

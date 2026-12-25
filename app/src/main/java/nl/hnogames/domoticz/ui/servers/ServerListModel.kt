@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.ui.servers
 
+import nl.hnogames.domoticz.routines.engine.RoutineEntry
+import nl.hnogames.domoticz.routines.engine.RoutineList
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -13,6 +15,11 @@ data class ServerRow(
     val enabled: Boolean,
 ) {
     override fun toString() = "ServerRow(active=$active, enabled=$enabled)"
+}
+
+/** The server which takes over when the active one is deleted; [switchedOn]: it was off. */
+data class Successor(val name: String, val switchedOn: Boolean) {
+    override fun toString() = "Successor(switchedOn=$switchedOn)"
 }
 
 /** What the stored list could not give. */
@@ -32,10 +39,49 @@ object ServerListModel {
         ServerRow(
             id = it.serverUniqueId.orEmpty(),
             name = it.serverName.orEmpty(),
-            address = it.remoteServerUrl.orEmpty().substringAfterLast('@'),
+            address = address(it, servers),
             active = active != null && same(it, active.serverUniqueId, active.serverName),
             enabled = it.isEnabled,
         )
+    }
+
+    /** The host; port and folder too when another server has the same one. */
+    private fun address(server: ServerInfo, all: List<ServerInfo>): String {
+        fun host(s: ServerInfo) = s.remoteServerUrl.orEmpty().substringAfterLast('@')
+        val host = host(server)
+        if (host.isEmpty() || all.count { host(it).equals(host, ignoreCase = true) } < 2) return host
+        val port = server.remoteServerPort.orEmpty().let { if (it.isEmpty()) "" else ":$it" }
+        val folder = server.remoteServerDirectory.orEmpty().trim('/').let { if (it.isEmpty()) "" else "/$it" }
+        return host + port + folder
+    }
+
+    /**
+     * The server the settings open for the server in use, or null to add one: any stored server is edited, also one
+     * without a name (the old settings never had one) or without an address yet.
+     */
+    @JvmStatic
+    fun editTarget(servers: List<ServerInfo>, active: ServerInfo?): ServerInfo? = active?.takeIf { a ->
+        !a.serverName.isNullOrEmpty() || !a.remoteServerUrl.isNullOrEmpty() || !a.localServerUrl.isNullOrEmpty() ||
+            servers.any { same(it, a.serverUniqueId, a.serverName) }
+    }
+
+    /** The one in use stays on. */
+    fun switchEnabled(row: ServerRow, problem: ListProblem): Boolean =
+        problem != ListProblem.DAMAGED && !(row.active && row.enabled)
+
+    fun offersMakeActive(row: ServerRow): Boolean = !row.active && row.enabled
+
+    fun offersAdd(problem: ListProblem): Boolean = problem != ListProblem.DAMAGED
+
+    /**
+     * The server ids and names of the routines that name a server; null when the routines, or one of them, cannot be
+     * read.
+     */
+    fun routinePins(list: RoutineList): List<Pair<String?, String?>>? = when (list) {
+        RoutineList.Missing -> emptyList()
+        is RoutineList.Unreadable -> null
+        is RoutineList.Ok -> list.entries.map { (it as? RoutineEntry.Ready)?.routine ?: return null }
+            .filterNot { it.activeServer }.map { it.serverId to it.serverName }
     }
 
     fun problem(damaged: Boolean, unreadable: Boolean): ListProblem = when {
@@ -44,12 +90,13 @@ object ServerListModel {
         else -> ListProblem.NONE
     }
 
-    /** The name of the server that becomes active when this one is deleted; null when this one is not active. */
-    fun successor(servers: List<ServerInfo>, active: ServerInfo?, id: String, name: String): String? {
+    /** Who becomes active when this server is deleted; null when this one is not active. */
+    fun successor(servers: List<ServerInfo>, active: ServerInfo?, id: String, name: String): Successor? {
         val index = servers.indexOfFirst { same(it, id, name) }
         if (index < 0 || servers.size < 2 || active == null || !same(active, id, name)) return null
         val remaining = servers.filterIndexed { i, _ -> i != index }
-        return remaining[ServerUtil.successorIndex(remaining, index)].serverName
+        val next = remaining[ServerUtil.successorIndex(remaining, index)]
+        return Successor(next.serverName.orEmpty(), !next.isEnabled)
     }
 
     /**

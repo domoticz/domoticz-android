@@ -37,6 +37,16 @@ public class SessionUtil {
         editor = prefs.edit();
     }
 
+    /**
+     * The scope of a pinned server's session cookie (the "SID_<scope>" and "CookieExpire_<scope>" keys).
+     * <p>
+     * The server id is not a stable key: a server saved without one gets one generated in memory from its URLs. The
+     * server name is the one thing the persisted list always has and keeps unique, so the scope is a hash of it.
+     */
+    public static String serverScope(String serverName) {
+        return UsefulBits.isEmpty(serverName) ? "default" : "n" + UsefulBits.getMd5String(serverName);
+    }
+
     /** Removes the stored session of [scope], unlike {@link #clearSessionCookie()}, which keeps an empty one. */
     public static void removeSession(SharedPreferences prefs, String scope) {
         prefs.edit()
