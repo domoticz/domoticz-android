@@ -15,18 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      # JDK 21 because leku ships Java 21 class files. The modules still target Java 17.
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # gradle.properties hard-codes org.gradle.java.home to a Windows path.
-      # A -D system property on the command line takes precedence over it,
-      # so point Gradle at the JDK installed above. No secrets are needed:
+      # A -D system property on the command line takes precedence over any
+      # org.gradle.java.home in gradle.properties, so Gradle uses the JDK
+      # installed above. No secrets are needed:
       # unset environment variables end up as the literal string "null" in the resValues.
       - name: Build phone app and wear app, run unit tests
         run: >
