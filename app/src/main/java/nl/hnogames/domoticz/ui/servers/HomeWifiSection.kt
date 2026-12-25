@@ -19,9 +19,10 @@ import nl.hnogames.domoticz.R
  */
 internal class HomeWifiSection(
     private val context: Context,
-    private val editor: ServerEditorController,
+    private val editorOf: () -> ServerEditorController,
     private val askCurrent: () -> Unit,
 ) {
+    private val editor get() = editorOf()
     private var dialog: AlertDialog? = null
     private var field: TextInputLayout? = null
 

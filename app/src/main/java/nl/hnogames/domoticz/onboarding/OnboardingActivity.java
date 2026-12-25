@@ -5,21 +5,17 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
-import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.NavController;
-import androidx.navigation.fragment.NavHostFragment;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.theme.ThemeManager;
+import nl.hnogames.domoticz.ui.onboarding.OnboardingFragment;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
 public class OnboardingActivity extends AppCompatActivity {
 
-    private OnboardingViewModel viewModel;
-    private NavController navController;
     private SharedPrefUtil sharedPrefs;
 
     @Override
@@ -38,29 +34,16 @@ public class OnboardingActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_onboarding);
 
-        // Initialize ViewModel
-        viewModel = new ViewModelProvider(this).get(OnboardingViewModel.class);
-
-        // Setup Navigation
-        NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager()
-                .findFragmentById(R.id.nav_host_fragment);
-        if (navHostFragment != null) {
-            navController = navHostFragment.getNavController();
+        if (getSupportFragmentManager().findFragmentById(R.id.onboarding_container) == null) {
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.onboarding_container, new OnboardingFragment())
+                    .commit();
         }
-
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (navController != null && !navController.popBackStack()) {
-                    // If we can't go back in navigation, finish with no result
-                    finishOnboarding(false);
-                }
-            }
-        });
     }
 
+    /** Only for the previous screens, which nothing starts any more. */
     public OnboardingViewModel getViewModel() {
-        return viewModel;
+        return new ViewModelProvider(this).get(OnboardingViewModel.class);
     }
 
     public void finishOnboarding(boolean success) {

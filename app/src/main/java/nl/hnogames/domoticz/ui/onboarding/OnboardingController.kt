@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.onboarding
 
 import nl.hnogames.domoticz.ui.servers.ConnectionTestResult
+import nl.hnogames.domoticz.ui.servers.EditorStep
 import nl.hnogames.domoticz.ui.servers.PasswordView
 import nl.hnogames.domoticz.ui.servers.ServerDraftValidator.Field
 import nl.hnogames.domoticz.ui.servers.ServerEditorController
@@ -109,6 +110,8 @@ class OnboardingController(
             OnboardingStep.TEST -> if (passed) store()
             OnboardingStep.HOME -> {
                 form?.save()
+                // the server is gone by now: the user asked to save, so it is added
+                if (form?.step == EditorStep.GONE) form.addAsNew()
                 if (form?.finished == true) go(OnboardingStep.DONE) else changed()
             }
             OnboardingStep.DONE -> finish(true)
@@ -194,7 +197,7 @@ class OnboardingController(
         val form = editor ?: return
         form.save()
         // the server that was edited is gone: the user asked to save, so it is added
-        if (form.finished == null && form.step == nl.hnogames.domoticz.ui.servers.EditorStep.GONE) form.addAsNew()
+        if (form.finished == null && form.step == EditorStep.GONE) form.addAsNew()
         val stored = form.storedAs
         if (form.finished == true && stored != null) {
             env.setCompleted(true)
