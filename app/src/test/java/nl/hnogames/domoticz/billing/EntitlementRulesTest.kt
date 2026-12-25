@@ -105,4 +105,11 @@ class EntitlementRulesTest {
         assertTrue(EntitlementRules.mayChange(premium = true, turningOn = true))
         assertTrue(EntitlementRules.mayChange(premium = true, turningOn = false))
     }
+
+    @Test
+    fun aPausedChoiceIsOffAndReturns() {
+        assertFalse(EntitlementRules.effective(stored = true, paused = true))
+        assertTrue(EntitlementRules.effective(stored = true, paused = false))
+        assertFalse(EntitlementRules.effective(stored = false, paused = false))
+    }
 }

@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
+import nl.hnogames.domoticz.billing.EntitlementRules;
 import nl.hnogames.domoticz.ui.routines.KindMaster;
 import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.routines.engine.RoutineSideEffects;
@@ -182,7 +184,7 @@ public class SharedPrefUtil {
     }
 
     public boolean addCameraToDashboard() {
-        return prefs.getBoolean(PREF_DASHBOARD_CAMERA, false);
+        return premiumChoice(PREF_DASHBOARD_CAMERA);
     }
 
     /** Whether the sidebar next to the content is open on wide windows (default: the icon rail). */
@@ -221,7 +223,12 @@ public class SharedPrefUtil {
     }
 
     public boolean isMultiServerEnabled() {
-        return prefs.getBoolean(PREF_MULTI_SERVER, false);
+        return premiumChoice(PREF_MULTI_SERVER);
+    }
+
+    /** A stored choice of a premium feature: off while premium has ended, and kept for when it returns. */
+    private boolean premiumChoice(String key) {
+        return EntitlementRules.effective(prefs.getBoolean(key, false), EntitlementRepository.isPaused());
     }
 
     public boolean isStartupSecurityEnabled() {
@@ -242,7 +249,7 @@ public class SharedPrefUtil {
     }
 
     public boolean enableCustomSorting() {
-        return prefs.getBoolean(PREF_SORT_CUSTOM, false);
+        return premiumChoice(PREF_SORT_CUSTOM);
     }
 
     public boolean isCustomSortingLocked() {
@@ -250,11 +257,11 @@ public class SharedPrefUtil {
     }
 
     public boolean getAlwaysOn() {
-        return prefs.getBoolean(PREF_ALWAYS_ON, false);
+        return premiumChoice(PREF_ALWAYS_ON);
     }
 
     public boolean getAutoRefresh() {
-        return prefs.getBoolean(PREF_AUTO_REFRESH, false);
+        return premiumChoice(PREF_AUTO_REFRESH);
     }
 
     public int getAutoRefreshTimer() {
@@ -877,7 +884,7 @@ public class SharedPrefUtil {
     }
 
     public boolean showCustomWear() {
-        return prefs.getBoolean(PREF_CUSTOM_WEAR, false);
+        return premiumChoice(PREF_CUSTOM_WEAR);
     }
 
     public boolean showCustomAndroidAuto() {
@@ -988,7 +995,7 @@ public class SharedPrefUtil {
     }
 
     public boolean isTalkBackEnabled() {
-        return prefs.getBoolean(PREF_TALK_BACK, false);
+        return premiumChoice(PREF_TALK_BACK);
     }
 
     public boolean isQRCodeEnabled() {

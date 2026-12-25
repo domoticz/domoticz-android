@@ -10,6 +10,7 @@ import androidx.core.view.WindowCompat
 import androidx.preference.PreferenceManager
 import com.google.android.material.color.DynamicColors
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.ui.device.DeviceColors
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper
 
@@ -28,10 +29,14 @@ object ThemeManager {
 
     @JvmStatic
     fun getCurrentTheme(context: Context): AppTheme {
-        val theme = AppTheme.fromIndex(prefs(context).getInt(KEY_THEME, AppTheme.DEFAULT.index))
+        val stored = AppTheme.fromIndex(prefs(context).getInt(KEY_THEME, AppTheme.DEFAULT.index))
+        val theme = themeFor(stored, EntitlementRepository.isPaused())
         // A stored dynamic theme (restore/import from another device) falls back to the default on unsupported devices.
         return if (theme.isAvailable()) theme else AppTheme.DEFAULT
     }
+
+    /** A chosen theme is premium: the default is shown while premium has ended, and the choice stays stored. */
+    internal fun themeFor(stored: AppTheme, paused: Boolean): AppTheme = if (paused) AppTheme.DEFAULT else stored
 
     @JvmStatic
     @JvmOverloads

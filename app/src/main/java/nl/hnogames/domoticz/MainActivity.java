@@ -175,12 +175,16 @@ public class MainActivity extends AppCompatAssistActivity {
         return mConfigInfo;
     }
 
+    /** The premium state this screen was built with. */
+    private boolean shownPaused;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         nl.hnogames.domoticz.ui.signin.SignIn.opened(getIntent());
         getSupportFragmentManager().setFragmentResultListener(
                 nl.hnogames.domoticz.ui.signin.SignInDialogFragment.RESULT, this, (key, result) -> retryConnection());
         super.onCreate(savedInstanceState);
+        shownPaused = EntitlementRepository.isPaused();
         if (currentTitle == null && savedInstanceState != null)
             currentTitle = savedInstanceState.getString(STATE_TITLE);
         mainState = new ViewModelProvider(this).get(MainStateViewModel.class);
@@ -1812,6 +1816,12 @@ public class MainActivity extends AppCompatAssistActivity {
     public void onResume() {
         super.onResume();
         nl.hnogames.domoticz.ui.signin.SignIn.resumed(this);
+        // premium ended or returned while away: build the screen again, never while it is in view
+        if (shownPaused != EntitlementRepository.isPaused()) {
+            shownPaused = EntitlementRepository.isPaused();
+            reloadFromScratch();
+            return;
+        }
 
         // the system may have switched dark/light while the app was not running
         nl.hnogames.domoticz.widgets.WidgetNightSync.onSystemUiMode(getApplicationContext());

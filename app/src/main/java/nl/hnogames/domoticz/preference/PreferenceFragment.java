@@ -359,7 +359,8 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
 
         if (ServerSettings != null)
             ServerSettings.setOnPreferenceClickListener(preference -> {
-                if (!MultiServerPreference.isChecked()) {
+                // not the switch: its stored value stays on while premium has ended
+                if (!mSharedPrefs.isMultiServerEnabled()) {
                     ServerUtil servers = StaticHelper.getServerUtil(mContext);
                     // without a stored server the editor adds one
                     startActivity(ServerEditorActivity.Companion.intent(mContext,

@@ -31,6 +31,10 @@ object EntitlementRules {
     @JvmStatic
     fun mayChange(premium: Boolean, turningOn: Boolean): Boolean = premium || !turningOn
 
+    /** What a stored premium choice does now. It is never written back. */
+    @JvmStatic
+    fun effective(stored: Boolean, paused: Boolean): Boolean = stored && !paused
+
     /** A renewal can be processed late. */
     const val MARGIN_MS = 24 * 60 * 60 * 1000L
 

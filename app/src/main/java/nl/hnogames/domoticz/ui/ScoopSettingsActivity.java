@@ -22,6 +22,7 @@ import nl.hnogames.domoticz.theme.AppTheme;
 import nl.hnogames.domoticz.theme.ThemeManager;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.adapters.FlavorRecyclerAdapter;
 
 public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRecyclerAdapter.OnItemClickListener {
@@ -143,6 +144,11 @@ public class ScoopSettingsActivity extends AppCompatActivity implements FlavorRe
 
     @Override
     public void onItemClicked(View view, AppTheme item, int position) {
+        // premium ended with the picker open: the stored theme stays
+        if (EntitlementRepository.isPaused()) {
+            finish();
+            return;
+        }
         if (item.equals(mInitialFlavor)) {
             // Nothing changed: stay in the picker.
             setResult(RESULT_CANCELED);
