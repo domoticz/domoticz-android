@@ -293,4 +293,69 @@ class ServerEditorControllerTest {
         assertNull(editor.testing)
         assertEquals(1, env.cancels)
     }
+
+    private val local = TestedAddress.LOCAL
+
+    private fun withHome() = server().apply {
+        setIsLocalServerAddressDifferent(true)
+        localServerUrl = "192.168.0.5"
+        localServerPort = "8080"
+        localServerUsername = "home-user"
+        localServerPassword = "home-secret"
+    }
+
+    @Test fun anEmptyStoredHomeAddressCanBeFilledIn() {
+        env.stored = withHome().apply { localServerUrl = "" }
+        val editor = editing()
+        editor.save()
+        assertTrue(env.updated.isEmpty())
+        editor.setAddress(local, "192.168.0.6")
+        editor.save()
+        assertEquals("192.168.0.6", env.updated.single().localServerUrl)
+        assertEquals("home-secret", env.updated.single().localServerPassword)
+    }
+
+    @Test fun theHomePasswordIsKeptReplacedOrRemovedAndNeverSaved() {
+        env.stored = withHome()
+        val editor = editing()
+        assertEquals(PasswordView.SAVED, editor.passwordView(local))
+        editor.setAddress(local, "192.168.0.9")
+        assertTrue(editor.passwordMoves(local))
+        assertFalse(editor.passwordMoves(remote))
+        editor.setPassword(local, "typed-home")
+        assertFalse(state.map.values.joinToString().contains("secret"))
+        assertFalse(state.map.values.joinToString().contains("typed-home"))
+        assertEquals(PasswordView.RETYPE, restored().passwordView(local))
+        editor.removePassword(local)
+        editor.save()
+        assertEquals("", env.updated.single().localServerPassword)
+        assertEquals("stored-secret", env.updated.single().remoteServerPassword)
+    }
+
+    @Test fun aHomeAddressCanBeTurnedOn() {
+        val editor = editing()
+        editor.setLocalDiffers(true)
+        editor.setAddress(local, "cabin.local")
+        editor.setPort(local, "8080")
+        editor.save()
+        assertTrue(env.updated.single().getIsLocalServerAddressDifferent())
+        assertEquals("cabin.local", env.updated.single().localServerUrl)
+    }
+
+    @Test fun networksAreAddedAndRemoved() {
+        val editor = editing()
+        editor.askNetwork()
+        editor.addNetwork()
+        assertEquals(SsidRules.Refusal.EMPTY, editor.networkRefusal)
+        assertEquals(EditorStep.ADD_NETWORK, editor.step)
+        editor.useCurrentNetwork("<unknown ssid>")
+        assertEquals(SsidRules.Refusal.UNKNOWN, editor.networkRefusal)
+        editor.useCurrentNetwork("\"Attic\"")
+        assertEquals("Attic", restored().networkName)
+        editor.addNetwork()
+        assertEquals(listOf("Attic"), editor.draft.ssids)
+        assertEquals(EditorStep.NONE, editor.step)
+        editor.removeNetwork("Attic")
+        assertTrue(editor.draft.ssids.isEmpty())
+    }
 }

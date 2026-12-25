@@ -47,7 +47,14 @@ private class AndroidServerEditorEnv(private val app: Application) : ServerEdito
         return found?.let { ServerUtil.copyOf(it) }
     }
 
-    override fun add(server: ServerInfo): ServerUtil.Result = servers().addServer(server)
+    override fun add(server: ServerInfo): ServerUtil.Result {
+        val servers = servers()
+        // without a server in use the added one takes that place
+        val none = servers.activeServer?.serverName.isNullOrEmpty()
+        val result = servers.addServer(server)
+        if (result == ServerUtil.Result.OK && none) servers.setActiveServer(server)
+        return result
+    }
 
     override fun update(id: String, name: String, edited: ServerInfo): ServerUtil.Result =
         servers().updateServer(id, name, edited)

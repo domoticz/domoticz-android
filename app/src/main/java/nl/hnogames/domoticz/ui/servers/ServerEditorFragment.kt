@@ -20,6 +20,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
@@ -30,45 +31,69 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.ui.servers.ServerDraftValidator.Code
 import nl.hnogames.domoticz.ui.servers.ServerDraftValidator.Field
+import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil
 
 /**
  * The server form: address, login and a connection test. What it shows and does is decided by [ServerEditorController].
- * A separate address for home use is only shown here; it is kept as it is.
+ * The address used at home has its own fields and login; [HomeWifiSection] has the networks that count as home.
  *
  * No field saves its view state: the controller holds the text, and keeps passwords out of the saved state.
  */
 class ServerEditorFragment : Fragment() {
     private val model: ServerEditorViewModel by viewModels()
     private val editor get() = model.editor
-    private val side = TestedAddress.REMOTE
 
     private lateinit var permissions: PermissionManager
     private var views: Views? = null
+    private var wifi: HomeWifiSection? = null
     private var dialog: AlertDialog? = null
     private var rendering = false
     private var moreOpen = false
 
+    /** The fields of one address and its login. */
+    private class SideViews(
+        val side: TestedAddress,
+        val address: TextInputLayout,
+        val port: TextInputLayout,
+        val secure: MaterialSwitch,
+        val httpWarning: TextView,
+        val folder: TextInputLayout,
+        val username: TextInputLayout,
+        val passwordStatus: TextView,
+        val password: TextInputLayout,
+        val passwordMoves: TextView,
+        val passwordChange: View,
+        val passwordKeep: View,
+        val passwordRemove: View,
+    )
+
     private class Views(root: View) {
         val name: TextInputLayout = root.findViewById(R.id.server_name)
-        val address: TextInputLayout = root.findViewById(R.id.server_address)
-        val port: TextInputLayout = root.findViewById(R.id.server_port)
-        val secure: MaterialSwitch = root.findViewById(R.id.server_secure)
-        val httpWarning: TextView = root.findViewById(R.id.server_http_warning)
+        val remote = SideViews(
+            TestedAddress.REMOTE,
+            root.findViewById(R.id.server_address), root.findViewById(R.id.server_port),
+            root.findViewById(R.id.server_secure), root.findViewById(R.id.server_http_warning),
+            root.findViewById(R.id.server_folder), root.findViewById(R.id.server_username),
+            root.findViewById(R.id.server_password_status), root.findViewById(R.id.server_password),
+            root.findViewById(R.id.server_password_moves), root.findViewById(R.id.server_password_change),
+            root.findViewById(R.id.server_password_keep), root.findViewById(R.id.server_password_remove),
+        )
+        val local = SideViews(
+            TestedAddress.LOCAL,
+            root.findViewById(R.id.server_home_address), root.findViewById(R.id.server_home_port),
+            root.findViewById(R.id.server_home_secure), root.findViewById(R.id.server_home_http_warning),
+            root.findViewById(R.id.server_home_folder), root.findViewById(R.id.server_home_username),
+            root.findViewById(R.id.server_home_password_status), root.findViewById(R.id.server_home_password),
+            root.findViewById(R.id.server_home_password_moves), root.findViewById(R.id.server_home_password_change),
+            root.findViewById(R.id.server_home_password_keep), root.findViewById(R.id.server_home_password_remove),
+        )
         val more: View = root.findViewById(R.id.server_more)
-        val folder: TextInputLayout = root.findViewById(R.id.server_folder)
         val loginPassword: View = root.findViewById(R.id.server_login_password)
-        val username: TextInputLayout = root.findViewById(R.id.server_username)
-        val passwordStatus: TextView = root.findViewById(R.id.server_password_status)
-        val password: TextInputLayout = root.findViewById(R.id.server_password)
-        val passwordMoves: TextView = root.findViewById(R.id.server_password_moves)
-        val passwordChange: View = root.findViewById(R.id.server_password_change)
-        val passwordKeep: View = root.findViewById(R.id.server_password_keep)
-        val passwordRemove: View = root.findViewById(R.id.server_password_remove)
-        val homeCard: View = root.findViewById(R.id.server_home_card)
+        val localDiffers: MaterialSwitch = root.findViewById(R.id.server_local_differs)
         val home: View = root.findViewById(R.id.server_home)
-        val homeAddress: TextView = root.findViewById(R.id.server_home_address)
-        val homeError: TextView = root.findViewById(R.id.server_home_error)
-        val homePasswordRemove: View = root.findViewById(R.id.server_home_password_remove)
+        val wifi: View = root.findViewById(R.id.server_wifi)
+        val chips: ChipGroup = root.findViewById(R.id.server_wifi_chips)
+        val addNetwork: View = root.findViewById(R.id.server_wifi_add)
         val useOnlyLocal: MaterialSwitch = root.findViewById(R.id.server_use_only_local)
         val test: TextView = root.findViewById(R.id.server_test)
         val progress: View = root.findViewById(R.id.server_test_progress)
@@ -85,7 +110,7 @@ class ServerEditorFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         moreOpen = savedInstanceState?.getBoolean(STATE_MORE) == true
-        permissions = PermissionManager.forFragment(this) { _, granted -> if (granted) editor.test() }
+        permissions = PermissionManager.forFragment(this) { feature, granted -> onPermission(feature, granted) }
         editor.start(arguments?.getString(ARG_ID), arguments?.getString(ARG_NAME))
     }
 
@@ -101,26 +126,21 @@ class ServerEditorFragment : Fragment() {
             return
         }
         bind(v.name) { editor.setName(it) }
-        bind(v.address) { editor.setAddress(side, it) }
-        bind(v.port) { editor.setPort(side, it) }
-        bind(v.folder) { editor.setDirectory(side, it) }
-        bind(v.username) { editor.setUsername(side, it) }
-        bind(v.password) { editor.setPassword(side, it) }
-        splitAddress(v.address.editText as TextInputEditText)
-        v.secure.setOnCheckedChangeListener { _, on -> if (!rendering) editor.setSecure(side, on) }
+        bindSide(v.remote)
+        bindSide(v.local)
+        wifi = HomeWifiSection(requireContext(), editor) {
+            permissions.request(Feature.LOCAL_SSID)
+            // the dialog waits while the permission is asked for
+            render()
+        }
+        v.localDiffers.setOnCheckedChangeListener { _, on -> if (!rendering) editor.setLocalDiffers(on) }
+        v.addNetwork.setOnClickListener { editor.askNetwork() }
         v.useOnlyLocal.setOnCheckedChangeListener { _, on -> if (!rendering) editor.setUseOnlyLocal(on) }
         v.more.setOnClickListener {
             moreOpen = true
             render()
-            v.folder.requestFocus()
+            v.remote.folder.requestFocus()
         }
-        v.passwordChange.setOnClickListener {
-            editor.changePassword(side)
-            v.password.requestFocus()
-        }
-        v.passwordKeep.setOnClickListener { editor.keepPassword(side) }
-        v.passwordRemove.setOnClickListener { editor.removePassword(side) }
-        v.homePasswordRemove.setOnClickListener { editor.removePassword(TestedAddress.LOCAL) }
         v.test.setOnClickListener { if (editor.testing != null) editor.cancelTest() else editor.test() }
         v.allow.setOnClickListener { permissions.request(Feature.LOCAL_NETWORK) }
 
@@ -143,6 +163,32 @@ class ServerEditorFragment : Fragment() {
         model.changes.observe(viewLifecycleOwner) { render() }
     }
 
+    private fun bindSide(s: SideViews) {
+        val side = s.side
+        bind(s.address) { editor.setAddress(side, it) }
+        bind(s.port) { editor.setPort(side, it) }
+        bind(s.folder) { editor.setDirectory(side, it) }
+        bind(s.username) { editor.setUsername(side, it) }
+        bind(s.password) { editor.setPassword(side, it) }
+        splitAddress(side, s.address.editText as TextInputEditText)
+        s.secure.setOnCheckedChangeListener { _, on -> if (!rendering) editor.setSecure(side, on) }
+        s.passwordChange.setOnClickListener {
+            editor.changePassword(side)
+            s.password.requestFocus()
+        }
+        s.passwordKeep.setOnClickListener { editor.keepPassword(side) }
+        s.passwordRemove.setOnClickListener { editor.removePassword(side) }
+    }
+
+    private fun onPermission(feature: Feature, granted: Boolean) {
+        if (feature == Feature.LOCAL_NETWORK) {
+            if (granted) editor.test()
+        } else if (feature == Feature.LOCAL_SSID) {
+            if (granted) editor.useCurrentNetwork(PhoneConnectionUtil(requireContext()).currentSsid)
+            render()
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_MORE, moreOpen)
@@ -154,6 +200,8 @@ class ServerEditorFragment : Fragment() {
         dialog?.setOnDismissListener(null)
         dialog?.dismiss()
         dialog = null
+        wifi?.destroy()
+        wifi = null
         views = null
         super.onDestroyView()
     }
@@ -169,7 +217,7 @@ class ServerEditorFragment : Fragment() {
     }
 
     /** A URL is split over the fields when the field is left, or right away when it was pasted. */
-    private fun splitAddress(field: TextInputEditText) {
+    private fun splitAddress(side: TestedAddress, field: TextInputEditText) {
         field.setOnFocusChangeListener { _, focused -> if (!focused && views != null) editor.commitAddress(side) }
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -191,17 +239,14 @@ class ServerEditorFragment : Fragment() {
         }
         rendering = true
         val draft = editor.draft
-        val address = draft.remote
         text(v.name, draft.name, error(Field.NAME))
-        text(v.address, address.url, error(Field.REMOTE_ADDRESS))
-        text(v.port, address.port, error(Field.REMOTE_PORT))
-        text(v.folder, address.directory, null)
-        v.secure.isChecked = address.secure
-        v.httpWarning.isVisible = editor.isPlainPublic(side)
-        val more = moreOpen || address.directory.isNotEmpty()
+        renderSide(v.remote, draft.remote, Field.REMOTE_ADDRESS, Field.REMOTE_PORT)
+        renderSide(v.local, draft.local, Field.LOCAL_ADDRESS, Field.LOCAL_PORT)
+        val more = moreOpen || draft.remote.directory.isNotEmpty()
         v.more.isVisible = !more
-        v.folder.isVisible = more
-        renderLogin(v, address)
+        v.remote.folder.isVisible = more
+        // one block for each way to sign in
+        v.loginPassword.isVisible = draft.remote.signIn == SignInMethod.PASSWORD
         renderHome(v, draft)
         renderTest(v, draft)
         rendering = false
@@ -216,9 +261,13 @@ class ServerEditorFragment : Fragment() {
         }
     }
 
-    private fun renderLogin(v: Views, address: Endpoint) {
-        // one block for each way to sign in
-        v.loginPassword.isVisible = address.signIn == SignInMethod.PASSWORD
+    private fun renderSide(v: SideViews, address: Endpoint, addressField: Field, portField: Field) {
+        val side = v.side
+        text(v.address, address.url, error(addressField))
+        text(v.port, address.port, error(portField))
+        text(v.folder, address.directory, null)
+        v.secure.isChecked = address.secure
+        v.httpWarning.isVisible = editor.isPlainPublic(side)
         text(v.username, address.username, null)
         val stored = editor.hasStoredPassword(side)
         var view = editor.passwordView(side)
@@ -242,22 +291,11 @@ class ServerEditorFragment : Fragment() {
     }
 
     private fun renderHome(v: Views, draft: ServerDraft) {
-        v.homeCard.isVisible = draft.localDiffers || draft.ssids.isNotEmpty() || editor.offersUseOnlyLocal
-        v.home.isVisible = draft.localDiffers || draft.ssids.isNotEmpty()
-        val lines = mutableListOf<String>()
-        if (draft.localDiffers) {
-            val local = draft.local
-            val scheme = if (local.secure) "https" else "http"
-            val folder = if (local.directory.isEmpty()) "" else "/" + local.directory
-            lines += "$scheme://${local.url}:${local.port}$folder"
-            if (local.username.isNotEmpty()) lines += getString(R.string.server_editor_home_user, local.username)
-        }
-        if (draft.ssids.isNotEmpty()) lines += getString(R.string.server_editor_home_wifi, draft.ssids.joinToString())
-        v.homeAddress.text = lines.joinToString("\n")
-        val error = error(Field.LOCAL_ADDRESS) ?: error(Field.LOCAL_PORT)
-        v.homeError.isVisible = error != null
-        error?.let { show(v.homeError, getString(it)) }
-        v.homePasswordRemove.isVisible = editor.passwordView(TestedAddress.LOCAL) == PasswordView.RETYPE
+        v.localDiffers.isChecked = draft.localDiffers
+        v.home.isVisible = draft.localDiffers
+        // stored networks show also while no home address uses them
+        v.wifi.isVisible = draft.localDiffers || draft.ssids.isNotEmpty()
+        wifi?.renderChips(v.chips)
         v.useOnlyLocal.isVisible = editor.offersUseOnlyLocal
         v.useOnlyLocal.isChecked = draft.useOnlyLocal
     }
@@ -327,7 +365,8 @@ class ServerEditorFragment : Fragment() {
 
     private fun renderDialog() {
         val step = editor.step
-        if (step == EditorStep.NONE) {
+        wifi?.renderDialog(permissions.isIdle())
+        if (step == EditorStep.NONE || step == EditorStep.ADD_NETWORK) {
             dialog?.setOnDismissListener(null)
             dialog?.dismiss()
             dialog = null

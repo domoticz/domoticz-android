@@ -7,6 +7,7 @@ import android.view.MenuItem
 import androidx.appcompat.widget.Toolbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
+import nl.hnogames.domoticz.utils.InsetsUtil
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -31,6 +32,12 @@ class ServerEditorActivity : AppCompatAssistActivity() {
                 )
                 .commit()
         }
+    }
+
+    override fun applyWindowInsets() {
+        super.applyWindowInsets()
+        // the form also has to stay above the keyboard
+        InsetsUtil.padFormForIme(findViewById(R.id.server_editor_container))
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

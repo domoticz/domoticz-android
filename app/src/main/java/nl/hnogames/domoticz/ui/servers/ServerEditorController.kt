@@ -49,6 +49,9 @@ enum class EditorStep {
 
     /** The server that was edited is no longer stored. */
     GONE,
+
+    /** The name of a home network is asked for. */
+    ADD_NETWORK,
 }
 
 enum class EditorNotice { NOT_SAVED, ENTER_PASSWORD }
@@ -85,6 +88,12 @@ class ServerEditorController(
     var step = EditorStep.NONE
         private set
     var notice: EditorNotice? = null
+        private set
+
+    /** What is typed for [EditorStep.ADD_NETWORK]. */
+    var networkName = ""
+        private set
+    var networkRefusal: SsidRules.Refusal? = null
         private set
 
     /** Set when the editor is done: true when the server was stored. */
@@ -148,6 +157,49 @@ class ServerEditorController(
     fun setDirectory(side: TestedAddress, text: String) = endpoint(side) { it.copy(directory = text) }
     fun setUsername(side: TestedAddress, text: String) = endpoint(side) { it.copy(username = text) }
     fun setUseOnlyLocal(on: Boolean) = edit { it.copy(useOnlyLocal = on) }
+    fun setLocalDiffers(on: Boolean) = edit { it.copy(localDiffers = on) }
+
+    fun askNetwork() {
+        if (finished != null) return
+        networkName = ""
+        networkRefusal = null
+        step = EditorStep.ADD_NETWORK
+        persist()
+        changed()
+    }
+
+    fun setNetworkName(text: String) {
+        if (text == networkName) return
+        networkName = text
+        networkRefusal = null
+        persist()
+        changed()
+    }
+
+    /** Fills in the network the phone is on; [ssid] as Android names it. */
+    fun useCurrentNetwork(ssid: String?) {
+        if (step != EditorStep.ADD_NETWORK) return
+        val name = SsidRules.clean(ssid)
+        // nothing to compare with: a name that is in the list already is told at the adding
+        if (SsidRules.refusal(name, emptyList()) != null) networkRefusal = SsidRules.Refusal.UNKNOWN
+        else {
+            networkName = name
+            networkRefusal = null
+        }
+        persist()
+        changed()
+    }
+
+    fun addNetwork() {
+        if (step != EditorStep.ADD_NETWORK) return
+        val name = SsidRules.clean(networkName)
+        networkRefusal = SsidRules.refusal(name, draft.ssids)
+        if (networkRefusal != null) return changed()
+        step = EditorStep.NONE
+        edit { it.copy(ssids = it.ssids + name) }
+    }
+
+    fun removeNetwork(ssid: String) = edit { it.copy(ssids = it.ssids - ssid) }
 
     fun setPassword(side: TestedAddress, text: String) {
         // a field that shows nothing may report so: that changes nothing
@@ -359,6 +411,7 @@ class ServerEditorController(
             .put("useOnlyLocal", draft.useOnlyLocal)
             .put("ssids", JSONArray(draft.ssids))
             .put("step", step.name)
+            .put("networkName", networkName)
         finished?.let { json.put("finished", it) }
         state[KEY] = json.toString()
     }
@@ -406,6 +459,7 @@ class ServerEditorController(
             List(ssids.length()) { ssids.getString(it) },
         )
         step = EditorStep.valueOf(json.getString("step"))
+        networkName = json.getString("networkName")
         if (json.has("finished")) finished = json.getBoolean("finished")
         return true
     }

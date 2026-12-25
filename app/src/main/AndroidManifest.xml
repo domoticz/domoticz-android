@@ -119,7 +119,8 @@
 
         <activity
             android:name="nl.hnogames.domoticz.ui.servers.ServerEditorActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name="nl.hnogames.domoticz.ui.routines.editor.RoutineEditorActivity"

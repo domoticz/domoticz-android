@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.ListView;
-import android.widget.TextView;
 
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
@@ -22,6 +21,7 @@ import nl.hnogames.domoticz.interfaces.ServerClickListener;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
+import nl.hnogames.domoticz.ui.servers.ServerEditorActivity;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 
@@ -81,20 +81,8 @@ public class ServerListSettingsActivity extends AppCompatAssistActivity {
 
         ListView listView = findViewById(R.id.listView);
         listView.setAdapter(adapter);
-        listView.setOnItemClickListener((adapterView, view, item, id) -> {
-            String servername = String.valueOf(((TextView) view.findViewById(R.id.server_name)).getText());
-            boolean active = false;
-            for (ServerInfo s : mServerList) {
-                if (s.getServerName().equals(servername)) {
-                    if (StaticHelper.getServerUtil(getApplicationContext()).getActiveServer().getServerName().equals(servername)) {
-                        active = true;
-                        break;
-                    }
-                }
-            }
-
-            showEditServerActivity(servername, active);
-        });
+        listView.setOnItemClickListener((adapterView, view, position, id) ->
+                showEditServerActivity(mServerList.get(position)));
     }
 
     @Override
@@ -116,18 +104,11 @@ public class ServerListSettingsActivity extends AppCompatAssistActivity {
     }
 
     public void showAddServerActivity() {
-        Intent i = new Intent(ServerListSettingsActivity.this, ServerSettingsActivity.class);
-        //noinspection SpellCheckingInspection
-        i.putExtra("ADDSERVER", true);
-        startActivityForResult(i, REQUEST_ADD_SERVER);
+        startActivityForResult(ServerEditorActivity.Companion.intent(this, null), REQUEST_ADD_SERVER);
     }
 
-    public void showEditServerActivity(String name, boolean active) {
-        Intent i = new Intent(ServerListSettingsActivity.this, ServerSettingsActivity.class);
-        i.putExtra("ADDSERVER", false);
-        i.putExtra("SERVERNAME", name);
-        i.putExtra("SERVERACTIVE", active);
-        startActivityForResult(i, REQUEST_EDIT_SERVER);
+    public void showEditServerActivity(ServerInfo server) {
+        startActivityForResult(ServerEditorActivity.Companion.intent(this, server), REQUEST_EDIT_SERVER);
     }
 
     @Override
