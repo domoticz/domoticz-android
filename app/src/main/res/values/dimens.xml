@@ -48,6 +48,5 @@
     <dimen name="nav_sidebar_width">240dp</dimen>
     <!-- The logo on the first and the last page of the onboarding -->
     <dimen name="onboarding_mark_size">144dp</dimen>
-    <dimen name="onboarding_mark_inset">-52dp</dimen>
     <dimen name="onboarding_art_top">32dp</dimen>
 </resources>

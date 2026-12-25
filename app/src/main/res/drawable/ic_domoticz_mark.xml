@@ -1,15 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The round Domoticz mark. The launcher foreground has the wide margin of an adaptive icon, hence the negative insets (a dimension: it goes with the size of the image). -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="oval">
-            <solid android:color="@color/ic_launcher_background" />
-        </shape>
-    </item>
-    <item
-        android:bottom="@dimen/onboarding_mark_inset"
-        android:drawable="@mipmap/ic_launcher_foreground"
-        android:left="@dimen/onboarding_mark_inset"
-        android:right="@dimen/onboarding_mark_inset"
-        android:top="@dimen/onboarding_mark_inset" />
-</layer-list>
+<!-- The round Domoticz mark, self-contained: a white D on the blue circle of the logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="144dp"
+    android:height="144dp"
+    android:viewportWidth="247"
+    android:viewportHeight="247">
+    <path android:pathData="M123.5,0C191.7,0 247,55.3 247,123.5C247,191.7 191.7,247 123.5,247C55.3,247 0,191.7 0,123.5C0,55.3 55.3,0 123.5,0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="123.5"
+                android:endY="247"
+                android:startX="123.5"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#00B4E5" android:offset="0" />
+                <item android:color="#0078C1" android:offset="0.5" />
+                <item android:color="#003E9C" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group
+        android:translateX="-85"
+        android:translateY="-91">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M172,149L216,149C253,149 282.5,178 282.5,214.5C282.5,251 253,280 216,280L171,280C159.5,280 150.5,271 150.5,260.5C150.5,250 159.5,241 171,241L218,241C232,241 244.5,229 244.5,214.5C244.5,201 232,190.5 218,190.5L172,190.5C160.5,190.5 151,181 151,170C151,159 160.5,149 172,149Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M204,199L217,199C225.5,199 232.5,206 232.5,214.5C232.5,223 225.5,230 217,230L204,230C201,230 199,228 199,225L199,204C199,201 201,199 204,199Z" />
+    </group>
+</vector>
