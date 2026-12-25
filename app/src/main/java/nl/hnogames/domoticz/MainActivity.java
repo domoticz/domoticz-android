@@ -2,6 +2,7 @@ package nl.hnogames.domoticz;
 
 import nl.hnogames.domoticz.routines.engine.QrStart;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
+import nl.hnogames.domoticz.ui.servers.ServerEditorActivity;
 import nl.hnogames.domoticz.ui.routines.editor.RoutineEditorActivity;
 import nl.hnogames.domoticz.routines.engine.TodaysStarts;
 import nl.hnogames.domoticz.app.AppController;
@@ -133,6 +134,7 @@ public class MainActivity extends AppCompatAssistActivity {
     private final int iQRResultCode = 775;
     private final int iWelcomeResultCode = 885;
     private final int iSettingsResultCode = 995;
+    private final int iServerEditorResultCode = 996;
     private MainStateViewModel mainState;
     // Page to show after the config loaded, set when the process died while another page was open
     private String restoreFragmentName = null;
@@ -1065,6 +1067,15 @@ public class MainActivity extends AppCompatAssistActivity {
             super.onActivityResult(requestCode, resultCode, data);
             return;
         }
+        // the editor returns no data; OK means the server was stored
+        if (requestCode == iServerEditorResultCode) {
+            if (resultCode == RESULT_OK) {
+                retryConnection();
+                SerializableManager.cleanAllSerializableObjects(this);
+            }
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
         if (data != null && resultCode == RESULT_OK) {
             switch (requestCode) {
                 case iWelcomeResultCode:
@@ -1555,6 +1566,20 @@ public class MainActivity extends AppCompatAssistActivity {
             public void onCancel() {
             }
         });
+    }
+
+    /** Loads the app anew, which connects again. */
+    public void retryConnection() {
+        // the user is in the app already: no new unlock
+        fromSettings = true;
+        reloadFromScratch();
+    }
+
+    /** Opens the server editor for the server in use. */
+    public void openServerSettings() {
+        stopCameraTimer();
+        startActivityForResult(ServerEditorActivity.Companion.intent(this, StaticHelper.getServerUtil(this).getActiveServer()),
+                iServerEditorResultCode);
     }
 
     public void OpenSettings() {

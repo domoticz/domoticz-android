@@ -3,14 +3,29 @@ package nl.hnogames.domoticz.fragments;
 
 import android.content.Context;
 import android.os.Bundle;
+import android.view.View;
 
 import nl.hnogames.domoticz.MainActivity;
+import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 
 public class Error extends DomoticzRecyclerFragment implements DomoticzFragmentListener {
     @Override
     public void onConnectionFailed() {
+    }
+
+    @Override
+    public void initViews(View root) {
+        super.initViews(root);
+        if (!(getActivity() instanceof MainActivity))
+            return;
+        MainActivity main = (MainActivity) getActivity();
+        View tryAgain = root.findViewById(R.id.btnTryAgain);
+        tryAgain.setVisibility(View.VISIBLE);
+        tryAgain.setOnClickListener(v -> main.retryConnection());
+        btnCheckSettings.setText(R.string.server_check_settings);
+        btnCheckSettings.setOnClickListener(v -> main.openServerSettings());
     }
 
     @Override

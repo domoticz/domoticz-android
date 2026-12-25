@@ -1963,6 +1963,7 @@
     <string name="onboarding_no_login">My server has no login</string>
     <string name="onboarding_test_title">Connection test</string>
     <string name="server_try_again">Try again</string>
+    <string name="server_check_settings">Check server settings</string>
     <string name="onboarding_change_address">Change address</string>
     <string name="onboarding_change_login">Change login</string>
     <string name="onboarding_save_anyway">Save anyway</string>
