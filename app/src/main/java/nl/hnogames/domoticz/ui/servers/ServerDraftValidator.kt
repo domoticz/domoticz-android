@@ -10,6 +10,9 @@ object ServerDraftValidator {
         MISSING,
         INVALID,
 
+        /** Another server has the name; only a save can tell. */
+        DUPLICATE,
+
         /** A warning: the login travels unencrypted over the internet. */
         HTTP_PUBLIC,
     }

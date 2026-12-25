@@ -25,6 +25,9 @@ sealed class Password {
     }
 }
 
+/** How the app signs in to a server. A new way is another value here, with its own fields in the form. */
+enum class SignInMethod { PASSWORD }
+
 /** One address with its login. [url] is the host only, an IPv6 one in brackets; [directory] has no outer slashes. */
 data class Endpoint(
     val url: String = "",
@@ -33,6 +36,7 @@ data class Endpoint(
     val directory: String = "",
     val username: String = "",
     val password: Password = Password.Keep,
+    val signIn: SignInMethod = SignInMethod.PASSWORD,
 ) {
     /** Switches HTTPS; the port follows only while it is empty or still the default of the other one. */
     fun withSecure(on: Boolean): Endpoint {
@@ -87,8 +91,12 @@ data class ServerDraft(
         copy.remoteServerPort = typed(remote.port, copy.remoteServerPort)
         copy.remoteServerSecure = remote.secure
         copy.remoteServerDirectory = typed(remote.directory, copy.remoteServerDirectory)
-        copy.remoteServerUsername = typed(remote.username, copy.remoteServerUsername)
-        copy.remoteServerPassword = remote.password.resolve(copy.remoteServerPassword)
+        when (remote.signIn) {
+            SignInMethod.PASSWORD -> {
+                copy.remoteServerUsername = typed(remote.username, copy.remoteServerUsername)
+                copy.remoteServerPassword = remote.password.resolve(copy.remoteServerPassword)
+            }
+        }
         copy.setIsLocalServerAddressDifferent(localDiffers)
         copy.useOnlyLocal = useOnlyLocal
 
@@ -97,8 +105,12 @@ data class ServerDraft(
             copy.localServerPort = typed(local.port, copy.localServerPort)
             copy.localServerSecure = local.secure
             copy.localServerDirectory = typed(local.directory, copy.localServerDirectory)
-            copy.localServerUsername = typed(local.username, copy.localServerUsername)
-            copy.localServerPassword = local.password.resolve(copy.localServerPassword)
+            when (local.signIn) {
+                SignInMethod.PASSWORD -> {
+                    copy.localServerUsername = typed(local.username, copy.localServerUsername)
+                    copy.localServerPassword = local.password.resolve(copy.localServerPassword)
+                }
+            }
         } else if (wasDifferent || remoteOf(copy) != remoteBefore || copy.remoteServerPassword != passwordBefore) {
             // only then: an untouched server keeps its local fields, which "always use this address" reads
             copy.setLocalSameAddressAsRemote()
