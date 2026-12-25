@@ -23,6 +23,9 @@ interface OnboardingEnv : ServerEditorEnv {
     /** Makes a stored server the one in use. */
     fun activate(server: ServerInfo)
 
+    /** The stored server list could not be read: nothing is written until it is replaced in the server list. */
+    fun listDamaged(): Boolean
+
     /** Whether the app has a server to start with. */
     fun setCompleted(done: Boolean)
 }
@@ -67,6 +70,8 @@ class OnboardingController(
     val passed: Boolean
         get() = editor?.let { it.testing == null && it.results[TestedAddress.REMOTE] is ConnectionTestResult.Ok } == true
 
+    val listDamaged: Boolean get() = env.listDamaged()
+
     fun start() {
         if (started) return
         started = true
@@ -85,8 +90,10 @@ class OnboardingController(
 
     fun tryDemo() {
         if (finished != null) return
-        val existing = env.servers().firstOrNull(::isDemo)
-        if (existing != null) {
+        val stored = env.servers().filter(::isDemo)
+        val existing = stored.firstOrNull { it.isEnabled } ?: stored.firstOrNull()
+        // a switched off server is never used: it is switched on first
+        if (existing != null && enable(existing)) {
             env.activate(existing)
             env.setCompleted(true)
             return finish(true)
@@ -98,6 +105,12 @@ class OnboardingController(
         form.setUsername(side, DEMO_LOGIN)
         form.setPassword(side, DEMO_PASSWORD)
         test()
+    }
+
+    private fun enable(server: ServerInfo): Boolean {
+        if (server.isEnabled) return true
+        server.isEnabled = true
+        return env.update(server.serverUniqueId, server.serverName.orEmpty(), server) == ServerUtil.Result.OK
     }
 
     fun next() {
@@ -122,8 +135,7 @@ class OnboardingController(
     /** The server has no login: nothing of an earlier one is sent. */
     fun withoutLogin() {
         val form = editor ?: return
-        form.setUsername(TestedAddress.REMOTE, "")
-        form.removePassword(TestedAddress.REMOTE)
+        form.removeLogin(TestedAddress.REMOTE)
         test()
     }
 
@@ -304,12 +316,18 @@ class OnboardingController(
         if (step == OnboardingStep.TEST && finished == null) test()
     }
 
-    private companion object {
-        const val KEY = "onboarding"
+    companion object {
+        /** The step whose card holds [field]: an error can only be shown there. */
+        fun stepOf(field: Field): OnboardingStep = when (field) {
+            Field.NAME, Field.REMOTE_ADDRESS, Field.REMOTE_PORT -> OnboardingStep.ADDRESS
+            Field.LOCAL_ADDRESS, Field.LOCAL_PORT -> OnboardingStep.HOME
+        }
+
+        private const val KEY = "onboarding"
 
         /** The public demo server of Domoticz, with its published login. */
-        const val DEMO_HOST = "gandalf.domoticz.com"
-        const val DEMO_LOGIN = "demo"
-        const val DEMO_PASSWORD = "@domoticz"
+        private const val DEMO_HOST = "gandalf.domoticz.com"
+        private const val DEMO_LOGIN = "demo"
+        private const val DEMO_PASSWORD = "@domoticz"
     }
 }

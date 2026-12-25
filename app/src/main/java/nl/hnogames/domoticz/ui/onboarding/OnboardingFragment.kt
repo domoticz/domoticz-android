@@ -28,13 +28,13 @@ import nl.hnogames.domoticz.ui.servers.ConnectionTestResult
 import nl.hnogames.domoticz.ui.servers.EditorNotice
 import nl.hnogames.domoticz.ui.servers.ServerEditorController
 import nl.hnogames.domoticz.ui.servers.ServerFormBinder
+import nl.hnogames.domoticz.ui.servers.ServersActivity
 import nl.hnogames.domoticz.ui.servers.TestedAddress
 import nl.hnogames.domoticz.ui.servers.describe
 import nl.hnogames.domoticz.ui.servers.showText
 import nl.hnogames.domoticz.routines.engine.ImportWayOut
 import nl.hnogames.domoticz.utils.InsetsUtil
 import nl.hnogames.domoticz.utils.SharedPrefUtil
-import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil
 
 /**
  * The pages of the first start, one for each [OnboardingStep] of the [OnboardingController]. The form pages show the
@@ -75,6 +75,8 @@ class OnboardingFragment : Fragment() {
         val changeAddress: View = root.findViewById(R.id.onboarding_change_address)
         val changeLogin: View = root.findViewById(R.id.onboarding_change_login)
         val saveAnyway: View = root.findViewById(R.id.onboarding_save_anyway)
+        val damaged: View = root.findViewById(R.id.onboarding_damaged)
+        val servers: View = root.findViewById(R.id.onboarding_servers)
         val noLogin: View = root.findViewById(R.id.onboarding_no_login)
         val skip: View = root.findViewById(R.id.onboarding_skip)
         val back: View = root.findViewById(R.id.onboarding_back)
@@ -111,6 +113,7 @@ class OnboardingFragment : Fragment() {
         v.skip.setOnClickListener { controller.skip() }
         v.back.setOnClickListener { controller.back() }
         v.allow.setOnClickListener { permissions.request(Feature.LOCAL_NETWORK) }
+        v.servers.setOnClickListener { startActivity(Intent(requireContext(), ServersActivity::class.java)) }
 
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = controller.back()
@@ -126,7 +129,7 @@ class OnboardingFragment : Fragment() {
         if (feature == Feature.LOCAL_NETWORK) {
             if (granted) controller.test()
         } else if (feature == Feature.LOCAL_SSID) {
-            if (granted) controller.editor?.useCurrentNetwork(PhoneConnectionUtil(requireContext()).currentSsid)
+            // the networks to choose from can be read now
             render()
         }
     }
@@ -176,7 +179,8 @@ class OnboardingFragment : Fragment() {
         if (editor != null) {
             form?.renderDialog(permissions.isIdle())
             codePrompt.render(requireContext(), editor, editor.draft.name)
-            editor.focus?.let {
+            // kept until the card of the field is the one on screen
+            editor.focus?.takeIf { OnboardingController.stepOf(it) == step }?.let {
                 editor.focusShown()
                 form?.showField(it)
             }
@@ -204,6 +208,10 @@ class OnboardingFragment : Fragment() {
         v.connect.isVisible = welcome
         v.demo.isVisible = welcome
         v.restore.isVisible = welcome
+        // the way out of a list that nothing is written to
+        val damaged = step != OnboardingStep.WELCOME && step != OnboardingStep.DONE && controller.listDamaged
+        v.damaged.isVisible = damaged
+        v.servers.isVisible = damaged
         v.noLogin.isVisible = step == OnboardingStep.LOGIN
         v.skip.isVisible = step == OnboardingStep.HOME
         v.back.isVisible = step == OnboardingStep.ADDRESS || step == OnboardingStep.LOGIN || step == OnboardingStep.TEST

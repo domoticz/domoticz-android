@@ -44,6 +44,7 @@ import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.QRCodeCaptureActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticz.utils.WifiReader
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.speech.SpeechSheet
@@ -441,7 +442,7 @@ class AddStarterFlowFragment : DialogFragment() {
     /** The networks are read from the last scan results when the step shows (no scan is started; Android throttles it). */
     private fun renderWifi(view: View) {
         val ctx = requireContext()
-        val snap = StarterWifiReader.read(ctx)
+        val snap = WifiReader.read(ctx, Feature.WIFI_TRIGGER)
         val o = StarterAddWifi.options(snap.wifiOn, snap.locationGranted, snap.connectedRaw, snap.scanRaw)
         val connected = view.findViewById<LinearLayout>(R.id.wifi_connected)
         val list = view.findViewById<LinearLayout>(R.id.wifi_list)

@@ -201,10 +201,10 @@
     <!-- Modern Onboarding Strings -->
     <string name="back">Back</string>
     <string name="get_started">Get Started</string>
-    <string name="restore_backup">Restore from Backup</string>
+    <string name="restore_backup">Restore from backup</string>
     <string name="setup_method_title">Choose Setup Method</string>
     <string name="setup_method_subtitle">How would you like to set up your Domoticz server?</string>
-    <string name="demo_server">Try Demo Server</string>
+    <string name="demo_server">Try demo server</string>
     <string name="demo_server_description">Test the app with our demo server</string>
     <string name="scan_qr_code">Scan QR Code</string>
     <string name="scan_qr_description">Quick setup from your Domoticz web interface</string>
@@ -1990,6 +1990,8 @@
     <string name="onboarding_done">Start</string>
     <string name="onboarding_server_name">Domoticz</string>
     <string name="onboarding_demo_name">Demo</string>
+    <string name="onboarding_tagline">Control at your fingertips.</string>
+    <string name="onboarding_open_servers">Open server list</string>
     <string name="server_editor_title_add">Add server</string>
     <string name="server_editor_title_edit">Edit server</string>
     <string name="server_editor_close">Close</string>
@@ -2028,7 +2030,14 @@
     <string name="server_editor_add_network">Add network</string>
     <string name="server_editor_network_name">Network name</string>
     <string name="server_editor_network_add">Add</string>
-    <string name="server_editor_current_network">Use current network</string>
+    <string name="server_editor_network_connected">%1$s (Connected)</string>
+    <string name="server_editor_network_added">%1$s (Added)</string>
+    <string name="server_editor_network_connected_added">%1$s (Connected, added)</string>
+    <string name="server_editor_networks_none">No networks found. Type the name instead.</string>
+    <string name="server_editor_networks_location">Allow location access to choose from the networks around you.</string>
+    <string name="server_editor_networks_services">Location is switched off, so the networks around you cannot be listed.</string>
+    <string name="server_editor_networks_services_button">Open location settings</string>
+    <string name="server_editor_network_done">Done</string>
     <string name="server_editor_network_duplicate">This network is already in the list</string>
     <string name="server_editor_network_unknown">The current network has no readable name</string>
     <string name="server_editor_network_remove">Remove %1$s</string>

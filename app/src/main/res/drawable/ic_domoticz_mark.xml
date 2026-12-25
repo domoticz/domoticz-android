@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The round Domoticz mark. The launcher foreground has the wide margin of an adaptive icon, hence the negative insets (a dimension: it goes with the size of the image). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/ic_launcher_background" />
+        </shape>
+    </item>
+    <item
+        android:bottom="@dimen/onboarding_mark_inset"
+        android:drawable="@mipmap/ic_launcher_foreground"
+        android:left="@dimen/onboarding_mark_inset"
+        android:right="@dimen/onboarding_mark_inset"
+        android:top="@dimen/onboarding_mark_inset" />
+</layer-list>

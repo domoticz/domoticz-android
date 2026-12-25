@@ -1,4 +1,7 @@
 <resources>
     <!-- Landscape: Material 3 medium app bar height so the content keeps its room -->
     <dimen name="app_bar_expanded_height">112dp</dimen>
+    <dimen name="onboarding_mark_size">80dp</dimen>
+    <dimen name="onboarding_mark_inset">-29dp</dimen>
+    <dimen name="onboarding_art_top">8dp</dimen>
 </resources>

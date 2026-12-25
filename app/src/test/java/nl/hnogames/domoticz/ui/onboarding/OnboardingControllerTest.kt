@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.onboarding
 import nl.hnogames.domoticz.ui.servers.ConnectionTestResult
 import nl.hnogames.domoticz.ui.servers.PasswordView
 import nl.hnogames.domoticz.ui.servers.ServerDraft
+import nl.hnogames.domoticz.ui.servers.ServerDraftValidator.Field
 import nl.hnogames.domoticz.ui.servers.ServerEditorState
 import nl.hnogames.domoticz.ui.servers.TestedAddress
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -43,6 +44,9 @@ class OnboardingControllerTest {
         override fun activate(server: ServerInfo) {
             activeId = server.serverUniqueId
         }
+
+        var damaged = false
+        override fun listDamaged() = damaged
 
         override fun setCompleted(done: Boolean) {
             completed = done
@@ -266,6 +270,128 @@ class OnboardingControllerTest {
         assertEquals(true, c.finished)
         assertEquals("demo", env.activeId)
         assertEquals(2, env.list.size)
+    }
+
+    @Test fun aSwitchedOffDemoServerIsSwitchedOnBeforeItIsUsed() {
+        env.put(real(), active = true)
+        env.put(real("demo", "Demo", "gandalf.domoticz.com").apply { remoteServerUsername = "demo"; isEnabled = false })
+        val c = onboarding()
+        c.tryDemo()
+        assertEquals(true, c.finished)
+        assertEquals("demo", env.activeId)
+        assertTrue(env.inUse().isEnabled)
+    }
+
+    @Test fun keepingThePasswordAfterNoLoginBringsTheUserNameBack() {
+        env.put(real(), active = true)
+        val c = onboarding()
+        c.connect()
+        c.next()
+        c.withoutLogin()
+        c.changeLogin()
+        c.editor!!.keepPassword(remote)
+        assertEquals("me", c.editor!!.draft.remote.username)
+        c.next()
+        env.answer()
+        c.next()
+        assertEquals("me", env.inUse().remoteServerUsername)
+        assertEquals("stored-secret", env.inUse().remoteServerPassword)
+    }
+
+    @Test fun aRerunWithAnotherAddressKeepsTheStoredPassword() {
+        env.put(real(), active = true)
+        val c = onboarding()
+        c.connect()
+        c.editor!!.setAddress(remote, "new.example.org")
+        c.next()
+        c.next()
+        env.answer()
+        c.next()
+        assertEquals("new.example.org", env.inUse().remoteServerUrl)
+        assertEquals("stored-secret", env.inUse().remoteServerPassword)
+        assertEquals(1, env.list.size)
+    }
+
+    @Test fun aServerWithoutNameIsEditedNotAddedAgain() {
+        env.put(real(name = ""), active = true)
+        val c = onboarding()
+        c.connect()
+        assertEquals("Domoticz", c.editor!!.draft.name)
+        c.next()
+        c.next()
+        env.answer()
+        c.next()
+        assertEquals("Domoticz", env.list.single().serverName)
+    }
+
+    @Test fun afterTheProcessDiedAtHomeAndAtTheEndTheStepAndTheServerStay() {
+        freshInstall()
+        val c = onboarding()
+        toTest(c)
+        env.answer()
+        c.next()
+
+        val home = onboarding()
+        assertEquals(OnboardingStep.HOME, home.step)
+        assertEquals("cabin.local", home.editor!!.draft.remote.url)
+        home.skip()
+
+        val done = onboarding()
+        assertEquals(OnboardingStep.DONE, done.step)
+        done.next()
+        assertEquals(true, done.finished)
+        assertEquals(1, env.list.size)
+    }
+
+    @Test fun anEditedServerThatIsGoneIsAddedWithItsTypedPassword() {
+        env.put(real(), active = true)
+        val c = onboarding()
+        c.connect()
+        c.next()
+        c.editor!!.setPassword(remote, "typed-secret")
+        c.next()
+        env.list.clear()
+        env.answer()
+        c.next()
+        assertEquals(OnboardingStep.HOME, c.step)
+        assertEquals("typed-secret", env.list.single().remoteServerPassword)
+    }
+
+    @Test fun aFailedDemoCanBeLeftOrSavedAnyway() {
+        freshInstall()
+        val c = onboarding()
+        c.tryDemo()
+        env.answer(ConnectionTestResult.CannotReach)
+        c.back()
+        assertEquals(OnboardingStep.WELCOME, c.step)
+        assertEquals(0, env.writes)
+        c.tryDemo()
+        env.answer(ConnectionTestResult.CannotReach)
+        c.saveAnyway()
+        assertEquals(OnboardingStep.DONE, c.step)
+        assertEquals("gandalf.domoticz.com", env.list.single().remoteServerUrl)
+    }
+
+    @Test fun aBackupWithOnlyASwitchedOffServerAsksForTheAddress() {
+        env.put(blank(), active = true)
+        env.put(real().apply { isEnabled = false })
+        val c = onboarding()
+        c.imported(notice = false)
+        assertEquals(OnboardingStep.ADDRESS, c.step)
+        assertEquals(false, env.completed)
+        assertEquals("blank", env.activeId)
+    }
+
+    @Test fun aDamagedListIsTold() {
+        freshInstall()
+        env.damaged = true
+        assertTrue(onboarding().listDamaged)
+    }
+
+    @Test fun eachFieldErrorBelongsToTheStepThatShowsTheField() {
+        assertEquals(OnboardingStep.ADDRESS, OnboardingController.stepOf(Field.REMOTE_ADDRESS))
+        assertEquals(OnboardingStep.ADDRESS, OnboardingController.stepOf(Field.NAME))
+        assertEquals(OnboardingStep.HOME, OnboardingController.stepOf(Field.LOCAL_PORT))
     }
 
     @Test fun aRestoredBackupWithAServerEndsOnboarding() {

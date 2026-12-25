@@ -23,7 +23,6 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionManager
-import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil
 
 /**
  * The server form: address, login and a connection test. What it shows and does is decided by [ServerEditorController],
@@ -98,7 +97,7 @@ class ServerEditorFragment : Fragment() {
         if (feature == Feature.LOCAL_NETWORK) {
             if (granted) editor.test()
         } else if (feature == Feature.LOCAL_SSID) {
-            if (granted) editor.useCurrentNetwork(PhoneConnectionUtil(requireContext()).currentSsid)
+            // the networks to choose from can be read now
             render()
         }
     }

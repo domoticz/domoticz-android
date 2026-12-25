@@ -227,18 +227,12 @@ class ServerEditorController(
         changed()
     }
 
-    /** Fills in the network the phone is on; [ssid] as Android names it. */
-    fun useCurrentNetwork(ssid: String?) {
+    /** Adds a network chosen from the list; the dialog stays open for more. */
+    fun pickNetwork(ssid: String) {
         if (step != EditorStep.ADD_NETWORK) return
         val name = SsidRules.clean(ssid)
-        // nothing to compare with: a name that is in the list already is told at the adding
-        if (SsidRules.refusal(name, emptyList()) != null) networkRefusal = SsidRules.Refusal.UNKNOWN
-        else {
-            networkName = name
-            networkRefusal = null
-        }
-        persist()
-        changed()
+        if (SsidRules.refusal(name, draft.ssids) != null) return
+        edit { it.copy(ssids = it.ssids + name) }
     }
 
     fun addNetwork() {
@@ -271,6 +265,14 @@ class ServerEditorController(
         required -= side
         stale -= side
         endpoint(side) { it.copy(password = Password.Clear) }
+    }
+
+    /** No user name and no password. Keeping the stored password later brings the stored user name back with it. */
+    fun removeLogin(side: TestedAddress) {
+        setUsername(side, "")
+        removePassword(side)
+        if (stored(side).isNotEmpty()) stale += side
+        persist()
     }
 
     /** Back to the stored password. */
@@ -571,7 +573,8 @@ class ServerEditorController(
             .put("url", it.url.takeIf(::mayBeSaved))
             .put("port", it.port)
             .put("secure", it.secure)
-            .put("directory", it.directory)
+            // a folder pasted as "user:password@host/folder" is not saved with the password
+            .put("directory", it.directory.substringAfterLast('@'))
             .put("username", it.username)
             .put("signIn", it.signIn.name)
         return JSONObject()

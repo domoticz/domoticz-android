@@ -401,16 +401,32 @@ class ServerEditorControllerTest {
         assertEquals("cabin.local", env.updated.single().localServerUrl)
     }
 
+    @Test fun severalNetworksAreChosenFromTheListWhileTheDialogStays() {
+        val editor = editing()
+        editor.askNetwork()
+        editor.pickNetwork("Attic")
+        editor.pickNetwork("Shed")
+        editor.pickNetwork("Attic")
+        editor.pickNetwork("<unknown ssid>")
+        assertEquals(EditorStep.ADD_NETWORK, editor.step)
+        assertEquals(listOf("Attic", "Shed"), restored().draft.ssids)
+    }
+
+    @Test fun aPasswordInAFolderIsNotSaved() {
+        val editor = editing()
+        editor.setDirectory(remote, "me:hidden-secret@host/dz")
+        assertFalse(state.map.values.any { it?.contains("hidden-secret") == true })
+        assertEquals("host/dz", restored().draft.remote.directory)
+    }
+
     @Test fun networksAreAddedAndRemoved() {
         val editor = editing()
         editor.askNetwork()
         editor.addNetwork()
         assertEquals(SsidRules.Refusal.EMPTY, editor.networkRefusal)
         assertEquals(EditorStep.ADD_NETWORK, editor.step)
-        editor.useCurrentNetwork("<unknown ssid>")
-        assertEquals(SsidRules.Refusal.UNKNOWN, editor.networkRefusal)
-        editor.useCurrentNetwork("\"Attic\"")
-        assertEquals("Attic", restored().networkName)
+        editor.setNetworkName("\"Attic\"")
+        assertEquals("\"Attic\"", restored().networkName)
         editor.addNetwork()
         assertEquals(listOf("Attic"), editor.draft.ssids)
         assertEquals(EditorStep.NONE, editor.step)

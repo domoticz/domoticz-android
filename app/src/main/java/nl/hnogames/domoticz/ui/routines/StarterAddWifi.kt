@@ -1,13 +1,9 @@
 package nl.hnogames.domoticz.ui.routines
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.net.wifi.WifiManager
 import nl.hnogames.domoticz.containers.WifiInfo
-import nl.hnogames.domoticz.permissions.Feature
-import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.routines.WifiTransition
+import nl.hnogames.domoticz.utils.WifiNetworks
 
 /**
  * The pure parts of adding a Wi-Fi starter: the SSID the worker will match, what the "Choose a network" step offers, the
@@ -33,10 +29,9 @@ object StarterAddWifi {
      */
     fun options(wifiOn: Boolean, locationGranted: Boolean, connectedRaw: String?, scanRaw: List<String?>): Options {
         val readable = wifiOn && locationGranted
-        val connected = if (readable) normalize(connectedRaw) else null
-        val networks = if (!readable) emptyList()
-        else scanRaw.mapNotNull(::normalize).distinct().filter { it != connected }.sortedWith(String.CASE_INSENSITIVE_ORDER)
-        return Options(connected, networks, !wifiOn, !locationGranted)
+        val seen = if (readable) WifiNetworks.visible(connectedRaw, scanRaw, ::normalize)
+        else WifiNetworks.Visible(null, emptyList())
+        return Options(seen.connected, seen.nearby, !wifiOn, !locationGranted)
     }
 
     /** Why a typed network name is refused (see [validateTyped]). */
@@ -80,31 +75,4 @@ object StarterAddWifi {
             ssid = s.captured
             name = s.name.trim()
         }
-}
-
-/** Reads what the system shows about Wi-Fi, once per call: no scan is started (Android 10+ throttles it), only the last results are used. */
-object StarterWifiReader {
-    class Snapshot(val wifiOn: Boolean, val locationGranted: Boolean, val connectedRaw: String?, val scanRaw: List<String?>)
-
-    // guarded by PermissionGate
-    @SuppressLint("MissingPermission")
-    @Suppress("DEPRECATION")
-    fun read(context: Context): Snapshot {
-        val app = context.applicationContext
-        val wifi = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        val granted = PermissionGate.hasForeground(app, Feature.WIFI_TRIGGER)
-        val on = wifi?.isWifiEnabled == true
-        if (wifi == null || !on || !granted) return Snapshot(on, granted, null, emptyList())
-        val connected = try {
-            wifi.connectionInfo?.ssid
-        } catch (e: RuntimeException) {
-            null
-        }
-        val scans = try {
-            wifi.scanResults.map { it.SSID }
-        } catch (e: RuntimeException) {
-            emptyList()
-        }
-        return Snapshot(true, true, connected, scans)
-    }
 }

@@ -267,7 +267,7 @@ public class DomoticzRecyclerFragment extends Fragment {
             listener.onConnectionOk();
         } else {
             listener.onConnectionFailed();
-            setErrorMessage(getString(R.string.error_notConnected));
+            showNotConnected();
         }
     }
 
@@ -312,6 +312,27 @@ public class DomoticzRecyclerFragment extends Fragment {
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).Talk(R.string.error_notConnected);
             }
+            // what is on screen stays; an empty screen gets the way on
+            if (gridView == null || gridView.getAdapter() == null || gridView.getAdapter().getItemCount() == 0)
+                showNotConnected();
+        }
+    }
+
+    /** The error layout for "no network", with "Try again" and "Check server settings". */
+    private void showNotConnected() {
+        setErrorMessage(getString(R.string.error_notConnected));
+        if (root == null || !(getActivity() instanceof MainActivity))
+            return;
+        MainActivity main = (MainActivity) getActivity();
+        View tryAgain = root.findViewById(R.id.btnTryAgain);
+        if (tryAgain != null) {
+            tryAgain.setVisibility(View.VISIBLE);
+            tryAgain.setOnClickListener(v -> main.retryConnection());
+        }
+        if (btnCheckSettings != null) {
+            btnCheckSettings.setVisibility(View.VISIBLE);
+            btnCheckSettings.setText(R.string.server_check_settings);
+            btnCheckSettings.setOnClickListener(v -> main.openServerSettings());
         }
     }
 
