@@ -13,20 +13,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      # JDK 21 because leku ships Java 21 class files. The modules still target Java 17.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
+      # The basic cache provider is the open source one. The default since v6 is
+      # proprietary and falls under Gradle's terms of use.
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
-      # gradle.properties hard-codes org.gradle.java.home to a Windows path.
-      # A -D system property on the command line takes precedence over it,
-      # so point Gradle at the JDK installed above. No secrets are needed:
+      # A -D system property on the command line takes precedence over any
+      # org.gradle.java.home in gradle.properties, so Gradle uses the JDK
+      # installed above. No secrets are needed:
       # unset environment variables end up as the literal string "null" in the resValues.
       - name: Build phone app and wear app, run unit tests
         run: >
