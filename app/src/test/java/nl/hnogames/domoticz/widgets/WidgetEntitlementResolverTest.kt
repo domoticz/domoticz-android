@@ -57,6 +57,15 @@ class WidgetEntitlementResolverTest {
     }
 
     @Test
+    fun anAnswerThatLeftItUnknownIsNotFree() {
+        val unsure = WidgetEntitlementResolver(
+            { false }, { true }, { ok, _ -> ok() }, { _, _ -> }, unknown = { true }
+        )
+        unsure.resolve { results.add(it) }
+        assertEquals(listOf(WidgetPremium.UNKNOWN), results)
+    }
+
+    @Test
     fun errorIsUnknown() {
         resolve()
         onError!!()

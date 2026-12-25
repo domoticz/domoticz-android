@@ -8,6 +8,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.google.common.util.concurrent.ListenableFuture
+import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.speech.SpeechAction
 import nl.hnogames.domoticz.routines.StarterEvent
 import nl.hnogames.domoticz.routines.StarterKind
@@ -51,6 +52,7 @@ object RoutineDispatcher {
         spoken: SpeechAction = SpeechAction.TOGGLE, announced: Boolean = false, skip: Set<String> = emptySet(),
     ): Dispatched {
         val app = context.applicationContext
+        AppController.refreshEntitlementIfOld()
         val decision = try {
             val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
             StartDecision.of(RoutineStore.of(app), observed, event, normalize).without(skip)

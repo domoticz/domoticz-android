@@ -8,7 +8,10 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.preference.PreferenceManager;
 import android.util.Log;
 
@@ -25,6 +28,7 @@ import com.android.volley.RetryPolicy;
 import com.android.volley.toolbox.Volley;
 import com.google.android.gms.analytics.GoogleAnalytics;
 import com.google.android.gms.analytics.Tracker;
+import com.revenuecat.purchases.CacheFetchPolicy;
 import com.revenuecat.purchases.CustomerInfo;
 import com.revenuecat.purchases.Offerings;
 import com.revenuecat.purchases.Purchases;
@@ -68,6 +72,8 @@ import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
+import nl.hnogames.domoticz.billing.EntitlementRules;
+import nl.hnogames.domoticz.billing.PrefsEntitlementStore;
 import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.interfaces.SubscriptionsListener;
@@ -101,12 +107,16 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     private SharedPrefUtil mSharedPrefs;
     private BackgroundPowerSaver backgroundPowerSaver;
     private boolean beaconScanningStarted = false;
+    private static final long ENTITLEMENT_EVERY_MS = 6 * 60 * 60 * 1000L;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public static synchronized AppController getInstance() {
         return mInstance;
     }
 
     public static void HandleRestoreSubscriptions(SubscriptionsListener listener) {
+        if (!Purchases.isConfigured())
+            return;
         Purchases.getSharedInstance().restorePurchases(new ReceiveCustomerInfoCallback() {
             @Override
             public void onReceived(@NonNull CustomerInfo customerInfo) {
@@ -144,6 +154,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         mInstance = this;
         mSharedPrefs = new SharedPrefUtil(this);
         // before any receiver, tile, widget or service of this process can fire
+        EntitlementRepository.load(PrefsEntitlementStore.of(this));
         RoutineUpgrade.atStart(this);
         ThemeManager.applyNightMode(this);
         SerializableManager.removeUnreadCaches(this);
@@ -166,8 +177,15 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     public void HandleSubscriptions() {
         Purchases.setDebugLogsEnabled(BuildConfig.DEBUG);
         String key = getString(R.string.revenuecat_apikey);
+        // a build without a key: configure would throw, and the last known state stays
+        if (key.trim().isEmpty()) {
+            Log.w(TAG, "No purchase service key");
+            return;
+        }
 
         Purchases.configure(new PurchasesConfiguration.Builder(this, key).build());
+        // answers the SDK gets on its own, such as a renewal or an end
+        Purchases.getSharedInstance().setUpdatedCustomerInfoListener(AppController::HandleCustomerInfo);
         Purchases.getSharedInstance().getOfferings(new ReceiveOfferingsCallback() {
             @Override
             public void onReceived(@NonNull Offerings offerings) {
@@ -195,6 +213,45 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             }
         });
     }
+
+    /** When this process last asked, in elapsed time; 0 for never. */
+    private static volatile long entitlementAsked;
+
+    /** Asks the store in the background; nothing waits for it and no answer changes nothing. */
+    private static void refreshEntitlement(CacheFetchPolicy policy) {
+        if (!Purchases.isConfigured())
+            return;
+        entitlementAsked = SystemClock.elapsedRealtime();
+        Purchases.getSharedInstance().getCustomerInfo(policy, new ReceiveCustomerInfoCallback() {
+            @Override
+            public void onReceived(@NonNull CustomerInfo customerInfo) {
+                HandleCustomerInfo(customerInfo);
+            }
+
+            @Override
+            public void onError(@NonNull PurchasesError purchasesError) {
+            }
+        });
+    }
+
+    /** For a routine or widget that runs: a process can live for days without the app being opened. */
+    public static void refreshEntitlementIfOld() {
+        if (mInstance == null)
+            return;
+        long asked = entitlementAsked;
+        if (EntitlementRules.INSTANCE.shouldAsk(EntitlementRepository.INSTANCE.requestDate(), System.currentTimeMillis(),
+                asked == 0 ? null : SystemClock.elapsedRealtime() - asked))
+            refreshEntitlement(CacheFetchPolicy.FETCH_CURRENT);
+    }
+
+    /** While the app is on screen, also on a tablet on the wall that never leaves it. */
+    private final Runnable foregroundRefresh = new Runnable() {
+        @Override
+        public void run() {
+            refreshEntitlement(CacheFetchPolicy.NOT_STALE_CACHED_OR_CURRENT);
+            mainHandler.postDelayed(this, ENTITLEMENT_EVERY_MS);
+        }
+    };
 
     /** The regions registered in this process. */
     private final List<Region> monitoredRegions = new ArrayList<>();
@@ -549,6 +606,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
                     }
                 }
                 isInBackground = false;
+                mainHandler.removeCallbacks(foregroundRefresh);
+                foregroundRefresh.run();
             }
             numStarted++;
             appInForeground = true;
@@ -560,6 +619,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             if (numStarted == 0) {
                 isInBackground = true;
                 appInForeground = false;
+                mainHandler.removeCallbacks(foregroundRefresh);
             }
         }
 

@@ -1,48 +1,79 @@
 package nl.hnogames.domoticz.billing
 
 import com.revenuecat.purchases.CustomerInfo
+import com.revenuecat.purchases.VerificationResult
 import nl.hnogames.domoticz.BuildConfig
 
-/** Single holder of the premium state. */
+/** Single holder of the premium state. The paid flavour is premium by its build. */
 object EntitlementRepository {
     const val ENTITLEMENT_ID = "premium"
 
     @Volatile
-    private var premium = false
+    internal var paid = !BuildConfig.NEW_VERSION
 
+    @Volatile
+    private var known = Entitlement()
+
+    private var store: EntitlementStore? = null
+
+    /** Once, at the start of the process. */
     @JvmStatic
-    fun isPremium(): Boolean = premium
-
-    @JvmStatic
-    fun showAds(): Boolean = !premium
-
-    @JvmStatic
-    fun onCustomerInfo(info: CustomerInfo) {
-        applyCustomerInfo(!BuildConfig.NEW_VERSION, isActive(info))
-    }
-
-    @JvmStatic
-    fun onPurchaseCompleted(info: CustomerInfo) {
-        applyPurchase(isActive(info))
-    }
-
-    // Atomic read-compute-write: a true can never be overwritten by a concurrent update.
     @Synchronized
-    internal fun applyCustomerInfo(isPaidFlavor: Boolean, premiumActive: Boolean) {
-        premium = EntitlementRules.afterCustomerInfo(premium, isPaidFlavor, premiumActive)
+    fun load(from: EntitlementStore) {
+        store = from
+        known = from.load()
     }
 
+    @JvmStatic
+    fun isPremium(): Boolean = paid || known.state == PremiumState.PREMIUM
+
+    /** The store has said that there is no premium. Not knowing is not that. */
+    @JvmStatic
+    fun isPaused(): Boolean = !paid && known.state == PremiumState.FREE
+
+    /** The store never gave a definite answer. */
+    fun isUnknown(): Boolean = !paid && known.state == PremiumState.UNKNOWN
+
+    /** The server time of the last answer that counted, 0 for none. */
+    fun requestDate(): Long = known.requestDate
+
+    @JvmStatic
+    fun showAds(): Boolean = !isPremium()
+
+    @JvmStatic
+    fun onCustomerInfo(info: CustomerInfo) = apply(answer(info))
+
+    @JvmStatic
+    fun onPurchaseCompleted(info: CustomerInfo) = applyPurchase(answer(info))
+
     @Synchronized
-    internal fun applyPurchase(premiumActive: Boolean) {
-        premium = EntitlementRules.afterPurchase(premium, premiumActive)
+    internal fun apply(answer: StoreAnswer) = keep(EntitlementRules.next(known, answer))
+
+    @Synchronized
+    internal fun applyPurchase(answer: StoreAnswer) = keep(EntitlementRules.purchased(known, answer))
+
+    private fun keep(next: Entitlement) {
+        if (next == known) return
+        known = next
+        store?.save(next)
     }
 
     @Synchronized
     internal fun resetForTest() {
-        premium = false
+        paid = !BuildConfig.NEW_VERSION
+        known = Entitlement()
+        store = null
     }
 
-    // A missing entitlement means "not active".
-    private fun isActive(info: CustomerInfo): Boolean =
-        info.entitlements.get(ENTITLEMENT_ID)?.isActive == true
+    private fun answer(info: CustomerInfo): StoreAnswer {
+        val entitlement = info.entitlements[ENTITLEMENT_ID]
+        return StoreAnswer(
+            requestDate = info.requestDate.time,
+            present = entitlement != null,
+            active = entitlement?.isActive == true,
+            expiry = entitlement?.expirationDate?.time,
+            sandbox = entitlement?.isSandbox == true,
+            onDevice = info.entitlements.verification == VerificationResult.VERIFIED_ON_DEVICE,
+        )
+    }
 }

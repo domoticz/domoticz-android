@@ -8,6 +8,7 @@ import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.PurchasesError
 import com.revenuecat.purchases.interfaces.ReceiveCustomerInfoCallback
 import nl.hnogames.domoticz.BuildConfig
+import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.billing.EntitlementRepository
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -29,7 +30,9 @@ class WidgetEntitlementResolver(
     /** Applies the customer info to the repository itself, then calls exactly one of the two. */
     private val fetch: (onSuccess: () -> Unit, onError: () -> Unit) -> Unit,
     private val schedule: (delayMs: Long, task: Runnable) -> Unit,
-    private val timeoutMs: Long = WidgetEntitlement.TIMEOUT_MS
+    private val timeoutMs: Long = WidgetEntitlement.TIMEOUT_MS,
+    /** The store never gave a definite answer, so "not premium" after a fetch is no answer either. */
+    private val unknown: () -> Boolean = { false }
 ) {
     companion object {
         /** The paid flavour is premium by build, so it never waits on RevenueCat (offline paid users keep their widgets). */
@@ -54,7 +57,15 @@ class WidgetEntitlementResolver(
         schedule(timeoutMs, Runnable { complete(WidgetPremium.UNKNOWN) })
         try {
             fetch(
-                { complete(if (isPremium()) WidgetPremium.PREMIUM else WidgetPremium.FREE) },
+                {
+                    complete(
+                        when {
+                            isPremium() -> WidgetPremium.PREMIUM
+                            unknown() -> WidgetPremium.UNKNOWN
+                            else -> WidgetPremium.FREE
+                        }
+                    )
+                },
                 { complete(WidgetPremium.UNKNOWN) }
             )
         } catch (e: Exception) {
@@ -75,7 +86,7 @@ object WidgetEntitlement {
         WidgetEntitlementResolver.premiumCheck(paidFlavour = !BuildConfig.NEW_VERSION) { EntitlementRepository.isPremium() }
     )
 
-    /** Knows nothing about flavours: premium is what [EntitlementRepository] says once the store has answered. */
+    /** Premium is what [EntitlementRepository] says. */
     private val repositoryResolver = resolver { EntitlementRepository.isPremium() }
 
     private fun resolver(isPremium: () -> Boolean) = WidgetEntitlementResolver(
@@ -94,12 +105,16 @@ object WidgetEntitlement {
                 }
             })
         },
-        schedule = { delay, task -> main.postDelayed(task, delay) }
+        schedule = { delay, task -> main.postDelayed(task, delay) },
+        unknown = { EntitlementRepository.isUnknown() }
     )
 
     /** [callback] runs once, on whichever thread answers first (usually main). */
     @JvmStatic
-    fun resolve(callback: WidgetPremiumCallback) = resolver.resolve(callback)
+    fun resolve(callback: WidgetPremiumCallback) {
+        AppController.refreshEntitlementIfOld()
+        resolver.resolve(callback)
+    }
 
     /** [resolve] for screens gated on [EntitlementRepository.isPremium] alone. */
     fun resolveRepository(callback: WidgetPremiumCallback) = repositoryResolver.resolve(callback)

@@ -552,7 +552,9 @@ public class UsefulBits {
     }
 
     public static void openPremiumAppStore(Context context, SubscriptionsListener listener) {
-        if (AppController.premiumPackage == null) {
+        // no key, no network or no product: say so instead of doing nothing
+        if (AppController.premiumPackage == null || !Purchases.isConfigured()) {
+            Toast.makeText(context, R.string.premium_store_unavailable, Toast.LENGTH_LONG).show();
             return;
         }
 
