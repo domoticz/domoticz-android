@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.ServerListSettingsActivity
+import nl.hnogames.domoticz.ui.servers.ServersActivity
 import nl.hnogames.domoticz.ui.routines.RoutinesActivity
 import nl.hnogames.domoticz.routines.TriggerJson
 import nl.hnogames.domoticz.routines.StarterKind
@@ -47,7 +47,7 @@ enum class ImportWayOut {
 
     fun intent(context: Context): Intent? = when (this) {
         NONE -> null
-        SERVERS -> Intent(context, ServerListSettingsActivity::class.java)
+        SERVERS -> Intent(context, ServersActivity::class.java)
         ROUTINES -> Intent(context, RoutinesActivity::class.java)
     }
 }

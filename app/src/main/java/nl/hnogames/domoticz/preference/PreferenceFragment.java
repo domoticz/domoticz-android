@@ -48,7 +48,7 @@ import nl.hnogames.domoticz.EventsActivity;
 import nl.hnogames.domoticz.LogsActivity;
 import nl.hnogames.domoticz.NotificationSettingsActivity;
 import nl.hnogames.domoticz.R;
-import nl.hnogames.domoticz.ServerListSettingsActivity;
+import nl.hnogames.domoticz.ui.servers.ServersActivity;
 import nl.hnogames.domoticz.ui.servers.ServerEditorActivity;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticz.SettingsActivity;
@@ -362,7 +362,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     startActivity(ServerEditorActivity.Companion.intent(mContext,
                             UsefulBits.isEmpty(active.getServerName()) ? null : active));
                 } else {
-                    Intent intent = new Intent(mContext, ServerListSettingsActivity.class);
+                    Intent intent = new Intent(mContext, ServersActivity.class);
                     startActivity(intent);
                 }
                 return true;

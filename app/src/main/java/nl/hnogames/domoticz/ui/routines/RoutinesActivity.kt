@@ -12,7 +12,7 @@ import androidx.appcompat.widget.Toolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.ServerListSettingsActivity
+import nl.hnogames.domoticz.ui.servers.ServersActivity
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.routines.StarterKind
@@ -166,7 +166,7 @@ class RoutinesActivity : AppCompatAssistActivity() {
         when (RoutineNotice.statusAction(notice, routines.list() is RoutineList.Unreadable)) {
             StatusAction.NONE -> add(text)
             StatusAction.SERVER_SETTINGS -> add(text, R.string.perm_sys_open_settings) {
-                startActivity(Intent(this, ServerListSettingsActivity::class.java))
+                startActivity(Intent(this, ServersActivity::class.java))
             }
             StatusAction.RETRY -> add(text, R.string.routine_upgrade_retry) {
                 RoutineUpgrade.retry(applicationContext)

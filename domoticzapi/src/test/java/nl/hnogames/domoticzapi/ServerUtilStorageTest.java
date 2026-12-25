@@ -92,6 +92,7 @@ public class ServerUtilStorageTest {
             ServerUtil util = new ServerUtil(prefs);
             assertEquals(2, util.getServerList().size());
             assertFalse(util.isServerListDamaged());
+            assertTrue(util.hasUnreadableServers());
             util.saveDomoticzServers(true);
 
             JSONArray written = stored(prefs);

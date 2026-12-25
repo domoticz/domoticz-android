@@ -118,6 +118,11 @@
         </activity>
 
         <activity
+            android:name="nl.hnogames.domoticz.ui.servers.ServersActivity"
+            android:exported="false"
+            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity" />
+
+        <activity
             android:name="nl.hnogames.domoticz.ui.servers.ServerEditorActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

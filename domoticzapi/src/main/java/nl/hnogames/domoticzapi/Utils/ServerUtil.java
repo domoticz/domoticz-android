@@ -544,6 +544,13 @@ public class ServerUtil {
     }
 
     /**
+     * True when some stored entries could not be read. They are not in the list and are kept as stored.
+     */
+    public boolean hasUnreadableServers() {
+        return !unreadableEntries.isEmpty();
+    }
+
+    /**
      * Replaces a damaged stored list with the servers in memory. Only for an explicit user choice.
      * The stored text is first copied to the no-backup folder; that copy holds passwords and must
      * never be exported, logged or backed up.
@@ -771,14 +778,7 @@ public class ServerUtil {
             mServerList.remove(i);
             if (active) {
                 int size = mServerList.size();
-                ServerInfo next = mServerList.get(i % size);
-                for (int n = 0; n < size; n++) {
-                    ServerInfo candidate = mServerList.get((i + n) % size);
-                    if (candidate.isEnabled()) {
-                        next = candidate;
-                        break;
-                    }
-                }
+                ServerInfo next = mServerList.get(successorIndex(mServerList, i));
                 next.setEnabled(true);
                 mActiveServer = next;
                 Domoticz.BasicAuthDetected = false;
@@ -786,6 +786,20 @@ public class ServerUtil {
             write();
             return Result.OK;
         }
+    }
+
+    /**
+     * The place in {@code remaining} of the server that takes over when the active one, which was at
+     * {@code removed}, is deleted.
+     */
+    public static int successorIndex(List<ServerInfo> remaining, int removed) {
+        int size = remaining.size();
+        for (int n = 0; n < size; n++) {
+            int i = (removed + n) % size;
+            if (remaining.get(i).isEnabled())
+                return i;
+        }
+        return removed % size;
     }
 
     /**

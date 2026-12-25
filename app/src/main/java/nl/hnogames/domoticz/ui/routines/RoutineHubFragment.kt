@@ -41,7 +41,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineUpgrade
 import nl.hnogames.domoticz.routines.engine.UpgradeDiscard
 import nl.hnogames.domoticz.routines.engine.UpgradeWait
 import nl.hnogames.domoticz.routines.engine.text
-import nl.hnogames.domoticz.ServerListSettingsActivity
+import nl.hnogames.domoticz.ui.servers.ServersActivity
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
@@ -585,7 +585,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
                 // coming back from the server settings tries again
                 if (notice.reason == UpgradeWait.NO_SERVER || notice.reason == UpgradeWait.SERVERS_UNREADABLE) {
                     action(R.string.perm_sys_open_settings) {
-                        startActivity(Intent(requireContext(), ServerListSettingsActivity::class.java))
+                        startActivity(Intent(requireContext(), ServersActivity::class.java))
                     }
                 } else action(R.string.routine_upgrade_retry) { retryUpgrade() }
             }

@@ -111,6 +111,7 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.TalkBackUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticz.utils.WidgetUtils;
+import nl.hnogames.domoticz.ui.servers.ServerSwitcher;
 import nl.hnogames.domoticz.widgets.WidgetEntitlement;
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper;
 import nl.hnogames.domoticz.onboarding.OnboardingActivity;
@@ -1711,10 +1712,7 @@ public class MainActivity extends AppCompatAssistActivity {
         String message = String.format(getString(R.string.switch_to_server),
                 s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
         showSnackbar(message);
-        StaticHelper.getServerUtil(MainActivity.this).setActiveServer(s);
-        // widgets without a pinned server follow the active server: forced, so the redraw throttle cannot skip it
-        WidgetUpdateHelper.requestImmediateReload(getApplicationContext());
-        StaticHelper.getDomoticz(MainActivity.this).getSessionUtil().clearSessionCookie();
+        ServerSwitcher.switchTo(MainActivity.this, s);
 
         fromSettings = true;
         reloadFromScratch();
