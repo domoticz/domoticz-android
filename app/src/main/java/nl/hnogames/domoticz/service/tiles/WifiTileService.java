@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.service.tiles;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMaster;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
@@ -7,7 +9,6 @@ import android.service.quicksettings.TileService;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.TilePermissions;
-import nl.hnogames.domoticz.routines.KindFeatureSwitch;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -32,8 +33,7 @@ public class WifiTileService extends TileService {
         if (isEnabled && !TilePermissions.ensure(this, Feature.WIFI_TRIGGER))
             return;
 
-        mSharedPrefUtil.setWifiEnabled(isEnabled);
-        KindFeatureSwitch.applyWifi(this, isEnabled);
+        KindMaster.set(this, StarterKind.WIFI, isEnabled);
 
         updateTile(isEnabled);
     }

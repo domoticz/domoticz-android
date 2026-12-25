@@ -31,7 +31,6 @@ class StarterRepository(
      * After the master switch of [kind] was stored. No permission checks are done here: callers must run
      * [nl.hnogames.domoticz.routines.KindSwitchRules.verdict] first.
      */
-    fun masterChanged(kind: StarterKind, on: Boolean) = effects.masterChanged(kind, on)
 
     companion object {
         /** The app's repository. Reads servers from the shared server util (no new ServerUtil). */

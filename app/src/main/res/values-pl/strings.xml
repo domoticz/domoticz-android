@@ -249,8 +249,6 @@
     <string name="qrcode_not_supported">Kod QR nie jest wspierany na tym urządzeniu</string>
     <string name="qrcode_desc">Skanuj kod QR</string>
     <string name="qrcode">Kod QR</string>
-    <string name="qrcode_new_found">Nowy kod QR wykryty, proszę skonfigurować za pomocą ustawień.</string>
-    <string name="qr_code_disabled">Kod QR wyłączony, proszę skonfigurować za pomocą ustawień.</string>
     <string name="permission_camera_rationale">Dostęp do aparatu jest wymagany dla detekcji</string>
     <string name="low_storage_error">Zależności dla kodu QR nie można pobrać ze względu na małą ilość pamięci urządzenia</string>
     <string name="no_camera_permission">Nie można uruchomić tej aplikacji, ponieważ nie posiada uprawnień do aparatu. Aplikacja zakończy działanie.</string>
@@ -461,7 +459,6 @@
     <string name="Speech_not_supported">Polecenia głosowe nie są obsługiwane na tym urządzeniu</string>
     <string name="Speech_exists">Polecenia głosowe jest już zarejestrowane. </string>
     <string name="Speech_desc">Utwórz nowe polecenie głosowe.</string>
-    <string name="Speech_disabled">Polecenia głosowe wyłączone, proszę ustaw je poprzez ustawienia.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Przełączniki</string>

@@ -247,8 +247,6 @@
     <string name="qrcode_not_supported">QR codis no és compatible amb aquest dispositiu</string>
     <string name="qrcode_desc">Escaneja un codi QR. </string>
     <string name="qrcode">Codi QR</string>
-    <string name="qrcode_new_found">Nou codi QR detectat, configura a tavés de Ajustaments.</string>
-    <string name="qr_code_disabled">Codi QR deshabilitat, configura a tavés de Ajustaments.</string>
     <string name="permission_camera_rationale">Es necessita accès a la cámara per la detecció</string>
     <string name="low_storage_error">No es poden descarregar les depèndencies del codi QR degut al baix espai d\'emmatzegament del dispositiu</string>
     <string name="no_camera_permission">Aquesta aplicació no es pot executar per que no tè permis de la cámera. La aplicació finalitzará tot seguit.</string>
@@ -459,7 +457,6 @@
     <string name="Speech_not_supported">Funció de veu no suportada en aquest dispositiu</string>
     <string name="Speech_exists">Comandament de veu ja registrat. </string>
     <string name="Speech_desc">Fés un nou comandament de veu. </string>
-    <string name="Speech_disabled">Comandament de veu deshabilitat, canvie-ho a la configuració.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Interruptors</string>

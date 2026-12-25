@@ -49,7 +49,7 @@ object KindMasterPrefs {
 
 /**
  * Turns the master switch of a kind on or off the way the settings screen does ([KindSwitchRules.verdict] first, then
- * the permission flow, then the stored pref and [StarterRepository.masterChanged]). Create it in `onCreate` of [fragment]
+ * the permission flow, then [KindMaster.set]). Create it in `onCreate` of [fragment]
  * (the permission manager needs that). [message] shows text with an optional action; [onChanged] runs after anything
  * that may have changed what the screen shows.
  */
@@ -157,8 +157,7 @@ class KindMasterController(
     }
 
     private fun apply(kind: StarterKind, on: Boolean) {
-        KindMasterPrefs.set(context, kind, on)
-        repo.masterChanged(kind, on)
+        KindMaster.set(context, kind, on)
         onChanged()
     }
 

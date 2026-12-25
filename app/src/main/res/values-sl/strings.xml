@@ -249,8 +249,6 @@
     <string name="qrcode_not_supported">QR ni podprt na tej napravi</string>
     <string name="qrcode_desc">Skeniraj QR kodo. </string>
     <string name="qrcode">Qr koda</string>
-    <string name="qrcode_new_found">Zaznana nova QR koda, dodajte jo v nastavitvah.</string>
-    <string name="qr_code_disabled">QR koda onemogočena, omogočite v nastavitvah.</string>
     <string name="permission_camera_rationale">Dostop do kamere je potreben za zaznavo</string>
     <string name="low_storage_error">Odvisnosti QR kode ne morejo biti prenesene zaradi pomanjkanja prostora na napravi</string>
     <string name="no_camera_permission">Aplikacija ne more delovati ker nima dostopa do kamere. Izhod iz aplikacije.</string>
@@ -461,7 +459,6 @@
     <string name="Speech_not_supported">Govor v tej napravi ni podprt</string>
     <string name="Speech_exists">Govorni ukaz je že registriran. </string>
     <string name="Speech_desc">Ustvarite nov govorni ukaz.</string>
-    <string name="Speech_disabled">Govorni ukaz onemogočen, prosim nastavite v nastavitvah.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Stikala</string>

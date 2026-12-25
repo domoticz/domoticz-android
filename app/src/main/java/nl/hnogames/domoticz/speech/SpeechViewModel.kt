@@ -31,6 +31,7 @@ import nl.hnogames.domoticz.routines.SwitchExecutor
 import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.routines.TargetServer
 import nl.hnogames.domoticz.routines.KindSwitchRules
+import nl.hnogames.domoticz.ui.routines.KindMaster
 import nl.hnogames.domoticz.ui.routines.KindMasterPrefs
 import nl.hnogames.domoticz.routines.run.RunListener
 import nl.hnogames.domoticz.routines.run.RunReport
@@ -55,7 +56,6 @@ import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.routines.RoutineTexts
-import nl.hnogames.domoticz.ui.routines.StarterRepository
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.widgets.WidgetDeadline
@@ -216,8 +216,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
                 PermissionGate.isUsable(app, Feature.SPEECH), true,
             )
             if (verdict == KindSwitchRules.Verdict.ALLOW) {
-                KindMasterPrefs.set(app, StarterKind.SPEECH, true)
-                StarterRepository.create(app).masterChanged(StarterKind.SPEECH, true)
+                KindMaster.set(app, StarterKind.SPEECH, true)
             } else {
                 note += " " + ctx.getString(R.string.speech_save_as_off)
                 toast = ctx.getString(R.string.speech_save_as_off_toast)

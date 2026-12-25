@@ -25,14 +25,21 @@ internal data class FreshWifi(val join: Set<String>, val leave: Set<String>)
  * Pure: saving a routine never starts it. A starter that becomes active while what it waits for is already so is noted
  * here, and the report of the phone that would say so again leaves its routine out, once. Kept on this device only.
  *
- * A network: the next check of the network leaves it out. A beacon: the first detection within [BEACON_SETTLE_MS] of the
- * registration of its region, so that someone who comes home later is still told.
+ * A network: the next check of the network leaves it out, when it comes within [WIFI_LIMIT_MS]; later, as when the
+ * permission is granted days after the save, a join is a real one. A beacon: the first detection within
+ * [BEACON_SETTLE_MS] of the registration of its region, so that someone who comes home later is still told.
  */
 internal object RoutineFresh {
     const val KEY = "routine_fresh_starters"
 
     /** Two scan cycles of 40 s and a little: a beacon that is in range is found in the first. */
     const val BEACON_SETTLE_MS = 90_000L
+
+    /** The network is checked every minute; this leaves room for a check that is late. */
+    const val WIFI_LIMIT_MS = 5 * 60_000L
+
+    /** A region registered again this soon, as after the process died, still has its first report to come. */
+    const val BEACON_RESTART_MS = 5 * 60_000L
 
     /** The starters of [list] that can start something, of the kinds that are [on]. */
     fun active(list: RoutineList, on: (StarterKind) -> Boolean): Set<StarterKey> {
@@ -96,7 +103,7 @@ internal object RoutineFresh {
      * when it cannot be read. A beacon whose region is [monitored] already is not reported again, so it needs no note.
      */
     fun arm(
-        raw: String?, started: Set<StarterKey>, ssid: String?,
+        raw: String?, started: Set<StarterKey>, ssid: String?, now: Long,
         monitored: (BeaconRegistration) -> Boolean = { false },
     ): String? {
         val old = read(raw)
@@ -107,11 +114,11 @@ internal object RoutineFresh {
             it.kind == StarterKind.WIFI && when (it.event) {
                 // joined already, or that cannot be told
                 StarterEvent.CONNECT -> ssid == null || ssid == it.source
-                // left already
-                StarterEvent.DISCONNECT -> ssid != null && ssid != it.source
+                // left already, or that cannot be told
+                StarterEvent.DISCONNECT -> ssid == null || ssid != it.source
                 else -> false
             }
-        }.map { Note(it.routineId, it.source, it.event) }
+        }.map { Note(it.routineId, it.source, it.event, now) }
         val beacon = started.filter {
             it.kind == StarterKind.BEACON && it.event == StarterEvent.ENTER && it.beacon != null && !monitored(it.beacon)
         }.map { Note(it.routineId, it.source, it.event) }
@@ -123,25 +130,36 @@ internal object RoutineFresh {
 
     /**
      * What to leave out of a change from [left] (null when none is left) to [ssid], and what to keep: every note of a
-     * network is used up by the first check.
+     * network is used up by the first check, and one older than [WIFI_LIMIT_MS] leaves nothing out.
      */
-    fun wifi(raw: String?, ssid: String, left: String?): Pair<FreshWifi, String?> {
+    fun wifi(raw: String?, ssid: String, left: String?, now: Long): Pair<FreshWifi, String?> {
         val notes = read(raw)
+        val recent = notes.wifi.filter { it.since != null && now - it.since in 0..WIFI_LIMIT_MS }
         fun ids(source: String?, event: StarterEvent) =
-            notes.wifi.filter { it.source == source && it.event == event }.map { it.routine }.toSet()
+            recent.filter { it.source == source && it.event == event }.map { it.routine }.toSet()
         return FreshWifi(ids(ssid, StarterEvent.CONNECT), ids(left, StarterEvent.DISCONNECT)) to
             write(notes.copy(wifi = emptyList()))
     }
 
     fun hasWifi(raw: String?) = read(raw).wifi.isNotEmpty()
 
-    /** [raw] with the settle time of [region] started at [now]; null when nothing changes. */
+    /**
+     * [raw] with the settle time of [region] started at [now], again for one that started less than
+     * [BEACON_RESTART_MS] ago and has no report yet; null when nothing changes.
+     */
     fun registered(raw: String?, region: String, now: Long): String? {
         val notes = read(raw)
-        if (notes.beacon.none { it.source == region && it.since == null }) return null
-        return write(notes.copy(beacon = notes.beacon.map {
-            if (it.source == region && it.since == null) it.copy(since = now) else it
-        }))
+        fun starts(note: Note) =
+            note.source == region && (note.since == null || now - note.since in 1..BEACON_RESTART_MS)
+        if (notes.beacon.none(::starts)) return null
+        return write(notes.copy(beacon = notes.beacon.map { if (starts(it)) it.copy(since = now) else it }))
+    }
+
+    /** [raw] without the notes of routines that are not in [routines]; null when nothing is left. */
+    fun prune(raw: String?, routines: Set<String>): String? {
+        val notes = read(raw)
+        val left = Notes(notes.wifi.filter { it.routine in routines }, notes.beacon.filter { it.routine in routines })
+        return if (left == notes) raw else write(left)
     }
 
     /**

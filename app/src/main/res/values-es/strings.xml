@@ -307,8 +307,6 @@
     <string name="qrcode_not_supported">Codigo QR no es compatible con este dispositivo</string>
     <string name="qrcode_desc">Escanea un código QR. </string>
     <string name="qrcode">Código QR</string>
-    <string name="qrcode_new_found">Nuevo código QR detectado, por favor ajustarlo mediante el menu de configuración.</string>
-    <string name="qr_code_disabled">Código QR deshabilitado, por favor ajustar mediante el menu de configuración.</string>
     <string name="permission_camera_rationale">Se requiere acceso a la cámara para detección</string>
     <string name="low_storage_error">Dependencias de el código QR no se pueden descargar debido a poco almacenamiento del dispositivo</string>
     <string name="no_camera_permission">Esta aplicación no se puede ejecutar porque no tiene el permiso de la cámara.  Ahora saldras de la aplicación.</string>
@@ -519,7 +517,6 @@
     <string name="Speech_not_supported">Discurso no es compatible con este dispositivo</string>
     <string name="Speech_exists">Comando de voz ya registrado. </string>
     <string name="Speech_desc">Haz un nuevo comando de voz. </string>
-    <string name="Speech_disabled">Comando de voz deshabilitado, por favor ajustar mediante el menu de configuración.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Interruptores</string>

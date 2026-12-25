@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.service.tiles;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMaster;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
@@ -32,7 +34,7 @@ public class NFCTileService extends TileService {
             }
         }
 
-        mSharedPrefUtil.setNFCEnabled(isEnabled);
+        KindMaster.set(this, StarterKind.NFC, isEnabled);
         updateTile(isEnabled);
     }
 

@@ -562,7 +562,7 @@
         <service
             android:name="nl.hnogames.domoticz.service.tiles.GeofenceTileService"
             android:icon="@drawable/tileset_geofence"
-            android:label="@string/geofence"
+            android:label="@string/tile_places"
             android:exported="true"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -573,7 +573,7 @@
         <service
             android:name="nl.hnogames.domoticz.service.tiles.NFCTileService"
             android:icon="@drawable/tileset_nfc"
-            android:label="@string/nfc"
+            android:label="@string/tile_nfc"
             android:exported="true"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.service.tiles;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMaster;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
@@ -7,7 +9,6 @@ import android.service.quicksettings.TileService;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.TilePermissions;
-import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 
@@ -32,11 +33,7 @@ public class GeofenceTileService extends TileService {
         if (isEnabled && !TilePermissions.ensure(this, Feature.GEOFENCE))
             return;
 
-        mSharedPrefUtil.setGeofenceEnabled(isEnabled);
-        if (isEnabled)
-            new GeoUtils(this, null).AddGeofences();
-        else
-            new GeoUtils(this, null).RemoveGeofences();
+        KindMaster.set(this, StarterKind.GEOFENCE, isEnabled);
         updateTile(isEnabled);
     }
 

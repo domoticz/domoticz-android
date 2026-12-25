@@ -247,8 +247,6 @@
     <string name="qrcode_not_supported">Den här enheten saknar stöd för QR-koder</string>
     <string name="qrcode_desc">Skanna QR-kod. </string>
     <string name="qrcode">QR-kod</string>
-    <string name="qrcode_new_found">Ny QR-kod hittad, vänligen ställ in via inställningar.</string>
-    <string name="qr_code_disabled">QR-kod inaktiverad, vänligen ställ in i inställningar.</string>
     <string name="permission_camera_rationale">Tillgång till kameran behövs för avläsning</string>
     <string name="low_storage_error">Det finns för lite plats på enheten för att kunna hämta avläsningsverktyg för QR-koder</string>
     <string name="no_camera_permission">Detta program kan inte köras eftersom den inte har behörighet till kameran. Programmet kommer nu att avslutas.</string>
@@ -459,7 +457,6 @@
     <string name="Speech_not_supported">Tal stöds inte på denna enhet</string>
     <string name="Speech_exists">Röstkommando redan registrerat. </string>
     <string name="Speech_desc">Gör ett nytt röstkommando. </string>
-    <string name="Speech_disabled">Röstkommando inaktiverat, vänligen ställ in via inställningar.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Brytare</string>

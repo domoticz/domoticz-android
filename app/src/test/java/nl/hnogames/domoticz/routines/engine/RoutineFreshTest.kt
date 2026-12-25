@@ -215,6 +215,86 @@ class RoutineFreshTest {
         assertEquals(listOf(emptySet<Int>()), forgotten)
     }
 
+    private fun noteNow(network: String?, at: Long) {
+        write(arrayOf(routine("r1", wifi("home"))))
+        store.arm(store.activeStarters { true }, network, at)
+    }
+
+    private fun joinedAt(at: Long) = (store.changeWifi("home", "s1", "Home", at) as WifiUpdate.Changed).change.skipJoin
+
+    @Test fun aNetworkNoteLastsAFewMinutes() {
+        noteNow("home", 1000)
+        assertEquals(setOf("r1"), joinedAt(1000 + RoutineFresh.WIFI_LIMIT_MS))
+        noteNow("home", 1000)
+        // as when the permission came days later: the join is a real one
+        assertEquals(emptySet<String>(), joinedAt(1001 + RoutineFresh.WIFI_LIMIT_MS))
+        assertNull(prefs.map[RoutineFresh.KEY])
+    }
+
+    @Test fun aNetworkThatCannotBeReadCountsAsLeftToo() {
+        ssid = null
+        save(routine("r1", *both))
+        prefs.map.putAll(WifiMemories.write(Remembered(WifiMemory("home", false, "", emptyList()))).first)
+        assertEquals(none, poll("cafe"))
+    }
+
+    /** The save of [routine] as the screens do it, with the process gone before anything after the commit. */
+    private fun saveAndDie(routine: Routine) {
+        val before = store.activeStarters(on)
+        RoutineStore.noting({ list, notes ->
+            RoutineFresh.arm(notes, RoutineFresh.active(list, on) - before, ssid, System.currentTimeMillis())
+        }) { assertEquals(RoutineWrite.OK, store.save(routine)) }
+    }
+
+    @Test fun theNoteIsWrittenInTheCommitOfTheRoutine() {
+        saveAndDie(routine("r1", wifi("home")))
+        assertEquals(true, prefs.commits.single().containsAll(listOf(RoutineStore.KEY, RoutineFresh.KEY)))
+        assertEquals(none, poll("home"))
+    }
+
+    @Test fun aSaveThatFailsLeavesNoNote() {
+        prefs.fail = true
+        RoutineStore.noting({ list, notes -> RoutineFresh.arm(notes, RoutineFresh.active(list, on), ssid, 0) }) {
+            assertEquals(RoutineWrite.COMMIT_FAILED, store.save(routine("r1", wifi("home"))))
+        }
+        assertNull(prefs.map[RoutineFresh.KEY])
+        assertEquals(true, prefs.commits.all { RoutineFresh.KEY in it && RoutineStore.KEY in it })
+    }
+
+    @Test fun aChangeThroughTheEffectsAsksTheStoreToNoteIt() {
+        var asked: Set<StarterKey>? = null
+        RoutineSideEffects(
+            { emptyList() }, {}, { emptyList() }, {}, {}, active = { store.activeStarters(on) },
+            locked = { before, change -> asked = before(); change() },
+        ).around {}
+        assertEquals(emptySet<StarterKey>(), asked)
+    }
+
+    @Test fun theNotesOfADeletedRoutineAreDropped() {
+        save(routine("r1", beacon("Hall")), routine("r2", beacon("Porch")))
+        val gone = (store.list() as RoutineList.Ok).entries.first()
+        assertEquals(RoutineWrite.OK, store.delete(gone))
+        assertEquals(false, prefs.map[RoutineFresh.KEY]!!.contains("Hall"))
+        assertEquals(true, prefs.map[RoutineFresh.KEY]!!.contains("Porch"))
+    }
+
+    @Test fun aRegionRegisteredAgainSoonStillLeavesTheNewRoutineOut() {
+        save(routine("r1", beacon("Hall")))
+        store.beaconRegistered("Hall", 1000)
+        // the process died before the first report and started again
+        val again = 1000 + 2 * RoutineFresh.BEACON_SETTLE_MS
+        store.beaconRegistered("Hall", again)
+        assertEquals(setOf("r1"), store.freshBeacon("Hall", StarterEvent.ENTER, again + 1000))
+    }
+
+    @Test fun aRegionRegisteredAgainMuchLaterEnters() {
+        save(routine("r1", beacon("Hall")))
+        store.beaconRegistered("Hall", 1000)
+        val again = 1001 + RoutineFresh.BEACON_RESTART_MS
+        store.beaconRegistered("Hall", again)
+        assertEquals(emptySet<String>(), store.freshBeacon("Hall", StarterEvent.ENTER, again + 1000))
+    }
+
     @Test fun theNotesAreOfThisDeviceAlone() {
         assertEquals(true, RoutineRepairs.isPrivateKey(RoutineFresh.KEY))
     }

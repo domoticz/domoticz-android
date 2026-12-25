@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.service.tiles;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMaster;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
@@ -31,7 +33,7 @@ public class QRCodeTileService extends TileService {
         if (isEnabled && !TilePermissions.ensure(this, Feature.QR_SCAN))
             return;
 
-        mSharedPrefUtil.setQRCodeEnabled(isEnabled);
+        KindMaster.set(this, StarterKind.QR, isEnabled);
 
         updateTile(isEnabled);
     }

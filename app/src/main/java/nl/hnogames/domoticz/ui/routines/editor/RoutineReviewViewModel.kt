@@ -20,7 +20,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineWrite
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
-import nl.hnogames.domoticz.ui.routines.KindMasterPrefs
+import nl.hnogames.domoticz.ui.routines.KindMaster
 import nl.hnogames.domoticz.ui.routines.StarterRepository
 
 /** Reads the devices of the routines to review and keeps what is chosen over a rotation and a new process. */
@@ -113,8 +113,7 @@ class RoutineReviewViewModel(app: Application, private val handle: SavedStateHan
             kind != StarterKind.NFC || KindFeatureSwitch.isNfcSupported(app),
         ) == KindSwitchRules.Verdict.ALLOW
         if (allowed) {
-            KindMasterPrefs.set(app, kind, true)
-            repo.masterChanged(kind, true)
+            KindMaster.set(app, kind, true)
         }
         allowed
     }

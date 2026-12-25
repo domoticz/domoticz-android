@@ -247,8 +247,6 @@
     <string name="qrcode_not_supported">A QR kód nem támogatott ezen a készüléken</string>
     <string name="qrcode_desc">Olvass be egy QR kódot. </string>
     <string name="qrcode">QR kód</string>
-    <string name="qrcode_new_found">Új QR kód észlelve, állítsd be a Beállításokon keresztül.</string>
-    <string name="qr_code_disabled">QR kód letiltva, állítsd be a Beállításokon keresztül.</string>
     <string name="permission_camera_rationale">Kamera hozzáférés szükséges az azonosításhoz</string>
     <string name="low_storage_error">Nem lehet letölteni a QR kód függőségeket, nincs elég szabad hely az eszközön</string>
     <string name="no_camera_permission">Az alkalmazás nem tud lefutni, mert nincs meghatalmazása kamera használatára. Az alkalmazás bezárul.</string>
@@ -459,7 +457,6 @@
     <string name="Speech_not_supported">A hangutasítás nem támogatott ezen az eszközön</string>
     <string name="Speech_exists">Ez a hangutasítás már rögzítve lett. </string>
     <string name="Speech_desc">Vegyél fel egy új hangutasítást. </string>
-    <string name="Speech_disabled">Hangutasítás kikapcsolva, kapcsold be a beállításokban.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Kapcsolók</string>

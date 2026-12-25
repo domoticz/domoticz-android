@@ -18,6 +18,19 @@ interface StarterSideEffects {
     fun masterChanged(kind: StarterKind, on: Boolean)
 }
 
+/** The one way the master switch of a kind changes: the pref is stored, then what that sets in motion. */
+object KindMaster {
+    /** No permission checks, see [StarterSideEffects.masterChanged]. */
+    @JvmStatic
+    fun set(context: Context, kind: StarterKind, on: Boolean) =
+        set(kind, on, { k, v -> KindMasterPrefs.set(context, k, v) }, AndroidStarterSideEffects(context))
+
+    internal fun set(kind: StarterKind, on: Boolean, store: (StarterKind, Boolean) -> Unit, effects: StarterSideEffects) {
+        store(kind, on)
+        effects.masterChanged(kind, on)
+    }
+}
+
 /**
  * The real effects, the same as the old screens did them; the Wi-Fi worker is stopped or started as
  * [KindFeatureSwitch.applyWifi] does.

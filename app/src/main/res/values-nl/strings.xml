@@ -307,8 +307,6 @@
     <string name="qrcode_not_supported">De QR-Code scanner wordt niet ondersteund op dit apparaat.</string>
     <string name="qrcode_desc">Scan een QR-Code. </string>
     <string name="qrcode">QR-Code</string>
-    <string name="qrcode_new_found">Nieuwe QR-Code gedetecteerd! Stel deze in via het instellingen menu.</string>
-    <string name="qr_code_disabled">QR-Code functionaliteit uitgeschakeld. Activeer deze functie via het instellingen menu.</string>
     <string name="permission_camera_rationale">Er is toegang nodig tot de camera om te kunnen scannen!</string>
     <string name="low_storage_error">Hulpbronnen voor de QR-Code functionaliteit kunnen niet worden gedownload wegens te weinig opslag capaciteit.</string>
     <string name="no_camera_permission">Deze toepassing kan niet worden uitgevoerd omdat het niet over de machtiging van de camera beschikt. De toepassing wordt nu afgesloten.</string>
@@ -520,7 +518,6 @@
     <string name="Speech_not_supported">Spraakherkenning wordt niet ondersteund op dit apparaat</string>
     <string name="Speech_exists">Spraak opdracht is al geregistreerd. </string>
     <string name="Speech_desc">Geef een spraakopdracht. </string>
-    <string name="Speech_disabled">Spraak opdrachten uitgeschakeld, inschakelen via de systeem instellingen.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Schakelaar weergave</string>

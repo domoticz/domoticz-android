@@ -249,8 +249,6 @@
     <string name="qrcode_not_supported">QR-код не поддерживается на этом устройстве</string>
     <string name="qrcode_desc">Сканировать QR-код. </string>
     <string name="qrcode">QR-код</string>
-    <string name="qrcode_new_found">Обнаружен новый QR-код, пожалуйста настройте его.</string>
-    <string name="qr_code_disabled">QR-код отключен, пожалуйста настройте его.</string>
     <string name="permission_camera_rationale">Необходим доступ к камере для считывания штрих-кода</string>
     <string name="low_storage_error">QR-код зависимости не могут быть загружены из-за нехватки памяти</string>
     <string name="no_camera_permission">Это приложение невозможно запустить, поскольку оно не имеет доступа к камере.  Приложение завершит работу.</string>
@@ -461,7 +459,6 @@
     <string name="Speech_not_supported">Голосовые команды не поддерживаются на этом устройстве</string>
     <string name="Speech_exists">Голосовая команда уже зарегистрирована. </string>
     <string name="Speech_desc">Создать новую голосовую команду. </string>
-    <string name="Speech_disabled">Голосовые команды отключены, пожалуйста настройте через меню установок.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Переключатели</string>

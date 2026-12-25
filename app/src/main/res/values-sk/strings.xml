@@ -249,8 +249,6 @@
     <string name="qrcode_not_supported">QR kód nie je na tomto zariadení podporovaný</string>
     <string name="qrcode_desc">Naskenujte QR kód. </string>
     <string name="qrcode">QR kód</string>
-    <string name="qrcode_new_found">Bol zistený nový QR kód, prosím, nastavte ho v nastaveniach.</string>
-    <string name="qr_code_disabled">QR kód vypnutý, prosím, nastavte ho v nastaveniach.</string>
     <string name="permission_camera_rationale">Prístup ku kamere je potrebný pre detekciu</string>
     <string name="low_storage_error">QR kód nemožno stiahnuť z dôvodu malého množstva pamäte</string>
     <string name="no_camera_permission">Táto aplikácia sa nedá spustiť, pretože nemá povolenie pre kameru.  Aplikácia sa teraz ukončí.</string>
@@ -461,7 +459,6 @@
     <string name="Speech_not_supported">Toto zariadenie nepodporuje rozpoznávanie reči</string>
     <string name="Speech_exists">Hlasový povel bol už zaregistrovaný. </string>
     <string name="Speech_desc">Zadať nový hlasový povel. </string>
-    <string name="Speech_disabled">Bol zistený nový hlasový povel, prosím, nastavte ho v nastaveniach.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Prepínače</string>

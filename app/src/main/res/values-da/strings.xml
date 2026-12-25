@@ -247,8 +247,6 @@
     <string name="qrcode_not_supported">QR kode understøttes ikke på denne enhed</string>
     <string name="qrcode_desc">Scan a QR Code. </string>
     <string name="qrcode">QR kode</string>
-    <string name="qrcode_new_found">Ny QR kode fundet, venligst tilpas via indstillinger.</string>
-    <string name="qr_code_disabled">QR kode deaktiveret, venligst tilpas via indstillinger.</string>
     <string name="permission_camera_rationale">Adgang til kameraet er nødvendig for registrering</string>
     <string name="low_storage_error">QR kode afhængigheder kan ikke hentes på grund af lav enheds plads</string>
     <string name="no_camera_permission">Dette program kan ikke køre, fordi det ikke har tilladelser til kameraet.  Programmet vil nu afslutte.</string>
@@ -459,7 +457,6 @@
     <string name="Speech_not_supported">Speech is not supported on this device</string>
     <string name="Speech_exists">Speech Command already registered. </string>
     <string name="Speech_desc">Do a new voice command. </string>
-    <string name="Speech_disabled">Speech Command disabled, please setup via settings.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Switche</string>

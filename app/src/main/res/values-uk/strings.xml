@@ -249,8 +249,6 @@
     <string name="qrcode_not_supported">QR-код на цьому пристрої не підтримується</string>
     <string name="qrcode_desc">Скануйте QR-код. </string>
     <string name="qrcode">QR-код</string>
-    <string name="qrcode_new_found">Виявлено новий QR-код, будь ласка, використай його в налаштуваннях.</string>
-    <string name="qr_code_disabled">QR-код деактивовано, будь ласка, змініть налаштування.</string>
     <string name="permission_camera_rationale">Доступ до камери, необхідний для виявлення</string>
     <string name="low_storage_error">Недостатньо місця в памяті телефона для використання QR-кодів</string>
     <string name="no_camera_permission">Цей застосунок не можна запустити, тому що він не має дозвіл на використання камери.  Роботу додатку буде завершено.</string>
@@ -461,7 +459,6 @@
     <string name="Speech_not_supported">Голосові команди на цьому пристрої не підтримуються</string>
     <string name="Speech_exists">Голосова команда вже зареєстрована. </string>
     <string name="Speech_desc">Створити нову голосову команду. </string>
-    <string name="Speech_disabled">Голосові команди відключенні, будь ласка змініть параметри через меню налаштуваннь.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Перемикачі</string>

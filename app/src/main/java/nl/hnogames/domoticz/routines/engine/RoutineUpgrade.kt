@@ -264,7 +264,7 @@ internal class RoutineUpgrade(
         val forgotten = MigrationRepair(StarterKind.WIFI, -1, RepairProblem.ENTRY_UNREADABLE) in repairs
         val started = added.filter { it.kind == StarterKind.BEACON || it.kind == StarterKind.WIFI && forgotten }.toSet()
         if (started.isEmpty()) return null
-        return RoutineFresh.arm(all[RoutineFresh.KEY] as? String, started, null)
+        return RoutineFresh.arm(all[RoutineFresh.KEY] as? String, started, null, System.currentTimeMillis())
     }
 
     /** No list and no claims are left, but the remembered network is. */

@@ -249,8 +249,6 @@
     <string name="qrcode_not_supported">QR kod nije podržana na ovom uređaju</string>
     <string name="qrcode_desc">Skeniraj QR kod. </string>
     <string name="qrcode">QR kod</string>
-    <string name="qrcode_new_found">Otkriven je novi QR kod, postavite putem postavki.</string>
-    <string name="qr_code_disabled">QR kod onemogućen, molimo postavite putem postavki.</string>
     <string name="permission_camera_rationale">Pristup kameri je potrebno za otkrivanje</string>
     <string name="low_storage_error">QR kod ovisnosti nije moguće preuzeti zbog premalo mjesta za pohranu</string>
     <string name="no_camera_permission">Ovaj program se ne može pokrenuti jer nema dozvolu za kamera.  Aplikacija će se sada zatvoriti.</string>
@@ -461,7 +459,6 @@
     <string name="Speech_not_supported">Prepoznavanje govora nije podržano na ovom uređaju</string>
     <string name="Speech_exists">Govorna komanda je već registrovana. </string>
     <string name="Speech_desc">Izvrši novu govornu komandu. </string>
-    <string name="Speech_disabled">Glasovne komande onemogućene, postavite putem postavki.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Prekidači</string>

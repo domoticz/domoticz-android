@@ -307,8 +307,6 @@
     <string name="qrcode_not_supported">Il QR Code non è supportato in questo dispositivo</string>
     <string name="qrcode_desc">Scansione QR Code. </string>
     <string name="qrcode">QR Code</string>
-    <string name="qrcode_new_found">Nuovo QR Code trovato, si prega settarlo tramite le impostazioni.</string>
-    <string name="qr_code_disabled">QR Code disabilitato, si prega di settarlo tramite le impostazioni.</string>
     <string name="permission_camera_rationale">L\'accesso alla fotocamera è necessario per il rilevamento</string>
     <string name="low_storage_error">Le dipendenze del QR Code non possono essere scaricare a causa del poco spazio d\'archiviazione</string>
     <string name="no_camera_permission">Questa applicazione non funzionerà, non ha il permesso di utilizzare la fotocamera. L\'applicazione verrà chiusa.</string>
@@ -519,7 +517,6 @@
     <string name="Speech_not_supported">Riconoscimento vocale non supportato in questo dispositivo</string>
     <string name="Speech_exists">Comando vocale già registrato. </string>
     <string name="Speech_desc">Esegui un nuovo comando vocale. </string>
-    <string name="Speech_disabled">Comando vocale disabilitato, per favore verificare le impostazioni.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Interruttori</string>

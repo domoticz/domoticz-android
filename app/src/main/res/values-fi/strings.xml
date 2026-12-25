@@ -274,8 +274,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="qrcode_not_supported">Tämä laite ei tue QR-koodia</string>
     <string name="qrcode_desc">Lue QR-koodi. </string>
     <string name="qrcode">QR-koodi</string>
-    <string name="qrcode_new_found">Uusi QR-koodi tunnistettu, määritä asetukset.</string>
-    <string name="qr_code_disabled">QR-koodi poistettu käytöstä, määritä asetukset.</string>
     <string name="permission_camera_rationale">Tunnistaminen vaatii käyttöoikeuden kameraan</string>
     <string name="low_storage_error">QR-koodien riippuvuuksia ei voitu ladata, koska tallennustila on vähissä</string>
     <string name="no_camera_permission">Sovellus ei voi käynnistyä, koska sillä ei ole käyttöoikeutta kameraan. Sovellus pysäytetään.</string>
@@ -486,7 +484,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="Speech_not_supported">Tämä laite ei tue puheentunnistusta</string>
     <string name="Speech_exists">Puhekomento on jo määritetty. </string>
     <string name="Speech_desc">Luo uusi puhekomento. </string>
-    <string name="Speech_disabled">Puhekomento poistettu käytöstä, määritä asetukset.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Kytkimet</string>

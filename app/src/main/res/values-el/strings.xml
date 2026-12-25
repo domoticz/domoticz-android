@@ -247,8 +247,6 @@
     <string name="qrcode_not_supported">QR Code is not supported on this device</string>
     <string name="qrcode_desc">Scan a QR Code. </string>
     <string name="qrcode">QR Code</string>
-    <string name="qrcode_new_found">New QR Code detected, please setup via settings.</string>
-    <string name="qr_code_disabled">QR Code disabled, please setup via settings.</string>
     <string name="permission_camera_rationale">Access to the camera is needed for detection</string>
     <string name="low_storage_error">QR Code dependencies cannot be downloaded due to low device storage</string>
     <string name="no_camera_permission">This application cannot run because it does not have the camera permission.  The application will now exit.</string>
@@ -459,7 +457,6 @@
     <string name="Speech_not_supported">Speech is not supported on this device</string>
     <string name="Speech_exists">Speech Command already registered. </string>
     <string name="Speech_desc">Do a new voice command. </string>
-    <string name="Speech_disabled">Speech Command disabled, please setup via settings.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Switches</string>

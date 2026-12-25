@@ -249,8 +249,6 @@
     <string name="qrcode_not_supported">QR kód není v tomto zařízení podporován</string>
     <string name="qrcode_desc">Skenování QR kódu.</string>
     <string name="qrcode">QR kód</string>
-    <string name="qrcode_new_found">Zjištěn nový QR kód, nastavte ho pomocí nastavení.</string>
-    <string name="qr_code_disabled">QR kód zakázán, prosím nastavte ho pomocí nastavení.</string>
     <string name="permission_camera_rationale">Pro detekci je zapotřebí přístup k fotoaparátu</string>
     <string name="low_storage_error">QR kód závislost nelze stáhnou kvůli nedostatku místa v zařízení</string>
     <string name="no_camera_permission">Tuto aplikaci nelze spustit, protože nemá oprávnění k fotoaparátu.  Aplikace bude nyní ukončena.</string>
@@ -461,7 +459,6 @@
     <string name="Speech_not_supported">Rozpoznávání řeči není v tomto zařízení podporováno</string>
     <string name="Speech_exists">Hlasový příkaz je již zaznamenán. </string>
     <string name="Speech_desc">Proveďte nový hlasový příkaz.</string>
-    <string name="Speech_disabled">Hlasový příkaz zakázán, prosím povolte jej v nastavení.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Přepínače</string>

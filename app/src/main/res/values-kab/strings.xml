@@ -247,8 +247,6 @@
     <string name="qrcode_not_supported">Tangalt QR ur tettusefrak ara deg allal agi</string>
     <string name="qrcode_desc">Semḍen tangalt QR.</string>
     <string name="qrcode">Tangalt QR</string>
-    <string name="qrcode_new_found">Tangalt tamaynut tettwaf-ed,ttxil-ek swel seg iɣewwaren.</string>
-    <string name="qr_code_disabled">Tangalt QR tettwaf-ed,ttxil-ek swel seg iɣewwaren.</string>
     <string name="permission_camera_rationale">Anekcum ɣer kameṛa yesefk-as i tifin</string>
     <string name="low_storage_error">Tiglin n tangalt QR ur zmirent ara ad ttwazedment fell ǧǧal  unamum n waḥraz n wallal</string>
     <string name="no_camera_permission">Asnas agi ur yezmir ara ad yeselkem acku ur yesɛa ara turagt n kameṛa.asnas tura ad yeǧǧ.</string>
@@ -459,7 +457,6 @@
     <string name="Speech_not_supported">Awal ur i-teddu yara ɣef wallal agi</string>
     <string name="Speech_exists">Tanila n wawal tettwasekles</string>
     <string name="Speech_desc">Eg anezḍay amaynut n taɣect </string>
-    <string name="Speech_disabled"> Anezḍay n wawal yettwassens,twila t-ed iɣewwaren</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Isenfalen</string>

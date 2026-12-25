@@ -246,8 +246,6 @@
     <string name="qrcode_not_supported">此设备不支持二维码</string>
     <string name="qrcode_desc">扫描二维码。</string>
     <string name="qrcode">二维码</string>
-    <string name="qrcode_new_found">检测到新的二维码，请通过设置安装。</string>
-    <string name="qr_code_disabled">二维码已禁用，请通过设置安装。</string>
     <string name="permission_camera_rationale">检测需要相机权限</string>
     <string name="low_storage_error">由于设备存储空间不足，无法下载二维码依赖项</string>
     <string name="no_camera_permission">没有相机权限此程序将不能运行。 应用程序现在将退出。</string>
@@ -458,7 +456,6 @@
     <string name="Speech_not_supported">此设备上不支持语音</string>
     <string name="Speech_exists">语音指令已经注册。</string>
     <string name="Speech_desc">做一个新的语音指令。</string>
-    <string name="Speech_disabled">语音指令已禁用，请通过设置开启。</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">开关</string>

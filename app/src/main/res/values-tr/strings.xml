@@ -247,8 +247,6 @@
     <string name="qrcode_not_supported">QR kodu bu aygıtta desteklenmiyor</string>
     <string name="qrcode_desc">QR Kodu Tara</string>
     <string name="qrcode">QR kodu</string>
-    <string name="qrcode_new_found">Yeni QR kodu tespit, lütfen ayarlar ile kurulum yapın</string>
-    <string name="qr_code_disabled">QR Kod devre dışı, lütfen ayarlar ile kurulum yapın</string>
     <string name="permission_camera_rationale">Kamerayı kullanmak için erişim gereklidir</string>
     <string name="low_storage_error">Düşük cihaz depolaması nedeniyle QR Code bağımlılıkları indirilemiyor</string>
     <string name="no_camera_permission">Bu uygulama kamera iznine sahip olmadığından çalışmıyor. Uygulamadan şimdi çıkacaktır.</string>
@@ -459,7 +457,6 @@
     <string name="Speech_not_supported">Speech is not supported on this device</string>
     <string name="Speech_exists">Speech Command already registered. </string>
     <string name="Speech_desc">Do a new voice command. </string>
-    <string name="Speech_disabled">Speech Command disabled, please setup via settings.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Switches</string>

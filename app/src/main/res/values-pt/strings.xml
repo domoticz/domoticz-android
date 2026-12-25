@@ -247,8 +247,6 @@
     <string name="qrcode_not_supported">Código QR não é suportado neste dispositivo</string>
     <string name="qrcode_desc">Digitalizar um QR Code. </string>
     <string name="qrcode">Código QR</string>
-    <string name="qrcode_new_found">Novo código QR detetado, por favor, configurar através de configurações.</string>
-    <string name="qr_code_disabled">Código QR desabilitado, por favor configurar através de definições</string>
     <string name="permission_camera_rationale">Acesso à câmara é necessário para deteção</string>
     <string name="low_storage_error">Dependências do codigo QR não podem ser descarregadas devido ao pouco espaço de armazenamento</string>
     <string name="no_camera_permission">Este aplicativo não pode executar porque não tem a permissão de câmera.  O aplicativo vai sair agora.</string>
@@ -459,7 +457,6 @@
     <string name="Speech_not_supported">Comando de voz não é suportado neste dispositivo</string>
     <string name="Speech_exists">Comando de voz já registado. </string>
     <string name="Speech_desc">Fazer um novo comando de voz. </string>
-    <string name="Speech_disabled">Comando de voz desligado, por favor ative nas definições.</string>
     <!-- Switches -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="title_switches">Interruptores</string>

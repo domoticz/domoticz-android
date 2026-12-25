@@ -461,7 +461,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
 
     private fun deleteBackups() {
         val done = RoutineUpgrade.deleteBackups(requireContext())
-        val text = if (done) R.string.routine_backups_deleted else R.string.routine_not_saved
+        val text = if (done) R.string.routine_backups_deleted else R.string.routine_backups_not_deleted
         Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
         requireActivity().invalidateMenu()
     }

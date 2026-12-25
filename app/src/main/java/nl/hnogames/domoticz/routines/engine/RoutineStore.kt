@@ -134,7 +134,9 @@ class RoutineStore(private val prefs: RoutinePrefs) {
      * is sent. Next to a routine that cannot be read nothing remembered is sent, then or later, as it may be that one's
      * to decide; a repair item says so.
      */
-    internal fun changeWifi(ssid: String, activeId: String?, activeName: String?): WifiUpdate = synchronized(lock) {
+    internal fun changeWifi(
+        ssid: String, activeId: String?, activeName: String?, now: Long = System.currentTimeMillis(),
+    ): WifiUpdate = synchronized(lock) {
         val list = list()
         if (list is RoutineList.Unreadable || list is RoutineList.Ok && list.newer) return@synchronized WifiUpdate.Unreadable
         val last = WifiMemories.read(prefs.getString(WifiMemories.KEY), prefs.getString(WifiMemories.CODES_KEY))
@@ -142,7 +144,7 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         var change = WifiMemories.change(ready(), codes, ssid, last, activeId, activeName)
         val notes = prefs.getString(RoutineFresh.KEY)
         val used = RoutineFresh.hasWifi(notes)
-        val (fresh, notesLeft) = RoutineFresh.wifi(notes, ssid, change.leave)
+        val (fresh, notesLeft) = RoutineFresh.wifi(notes, ssid, change.leave, now)
         change = change.copy(skipJoin = fresh.join, skipLeave = fresh.leave)
         var repair = emptyMap<String, String>()
         // codes of a newer version are left as they are, and it cannot be told which action needs one of them
@@ -174,11 +176,12 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
     /** Notes that [started] became active, see [RoutineFresh.arm]. */
     internal fun arm(
-        started: Set<StarterKey>, ssid: String?, monitored: (BeaconRegistration) -> Boolean = { false },
+        started: Set<StarterKey>, ssid: String?, now: Long = System.currentTimeMillis(),
+        monitored: (BeaconRegistration) -> Boolean = { false },
     ) = synchronized(lock) {
         if (started.isEmpty()) return@synchronized
         val raw = prefs.getString(RoutineFresh.KEY)
-        keepNotes(raw, RoutineFresh.arm(raw, started, ssid, monitored))
+        keepNotes(raw, RoutineFresh.arm(raw, started, ssid, now, monitored))
     }
 
     /** The region of the beacon [region] is registered now. */
@@ -558,8 +561,22 @@ class RoutineStore(private val prefs: RoutinePrefs) {
     /**
      * A failed commit is tried once more: SharedPreferences has the values in memory by then, so only the file is behind.
      */
-    private fun commit(values: Map<String, String>) =
-        if (prefs.commit(values) || prefs.commit(values)) RoutineWrite.OK else RoutineWrite.COMMIT_FAILED
+    private fun commit(changed: Map<String, String>): RoutineWrite {
+        val values = LinkedHashMap(changed)
+        val removals = HashSet<String>()
+        // the notes go into the commit of their routines, so that the end of the process cannot part them
+        changed[KEY]?.let { routines ->
+            val old = prefs.getString(RoutineFresh.KEY)
+            val list = RoutineJson.read(routines)
+            var notes = old
+            if (list is RoutineList.Ok) notes = RoutineFresh.prune(notes, list.entries.mapNotNull { idOf(it) }.toSet())
+            // a failed note must not stop the save
+            noter?.let { note -> notes = runCatching { note(list, notes) }.getOrDefault(notes) }
+            if (notes != old) notes?.let { values[RoutineFresh.KEY] = it } ?: removals.add(RoutineFresh.KEY)
+        }
+        return if (prefs.commit(values, removals) || prefs.commit(values, removals)) RoutineWrite.OK
+        else RoutineWrite.COMMIT_FAILED
+    }
 
     /** What a migration or import could not carry over, until the user dismisses it. */
     internal fun repairs(): List<StoredRepair> = RoutineRepairs.read(prefs.getString(RoutineRepairs.KEY))
@@ -576,6 +593,23 @@ class RoutineStore(private val prefs: RoutinePrefs) {
 
         /** For another writer of the same keys. */
         internal fun <T> locked(block: () -> T): T = synchronized(lock, block)
+
+        /** Set only inside [noting], under [lock]. */
+        private var noter: ((RoutineList, String?) -> String?)? = null
+
+        /**
+         * Runs [block] under the lock. Each change of the routines in it asks [note] what the notes of
+         * [RoutineFresh] are to be, from the new list and the notes so far, and writes them in the same commit.
+         */
+        internal fun <T> noting(note: (RoutineList, String?) -> String?, block: () -> T): T = synchronized(lock) {
+            val outer = noter
+            noter = note
+            try {
+                block()
+            } finally {
+                noter = outer
+            }
+        }
 
         /** The baseline of an edit of [routine], for [saveEdited]. */
         fun baselineOf(routine: Routine): String = RoutineJson.toJson(routine).toString()

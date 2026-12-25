@@ -31,8 +31,11 @@ class RoutineSideEffects internal constructor(
     private val arm: (Set<StarterKey>) -> Unit = {},
     /** Whether places are switched on at all. */
     private val placesOn: () -> Boolean = { true },
-    /** No check of the network comes between a change and its notes. */
-    private val locked: (() -> Unit) -> Unit = { it() },
+    /**
+     * Runs a change so that no check of the network comes between it and its notes, and so that what became active
+     * beyond [before] is noted in the commit of the change itself.
+     */
+    private val locked: (before: () -> Set<StarterKey>, change: () -> Unit) -> Unit = { _, change -> change() },
 ) {
     fun <T> around(change: () -> T): T {
         var before: List<LocationInfo>? = null
@@ -49,7 +52,7 @@ class RoutineSideEffects internal constructor(
         quietly { wereOn = placesOn() }
         var result: Result<T>? = null
         try {
-            locked {
+            locked({ started }) {
                 try {
                     result = Result.success(change())
                 } finally {
@@ -98,9 +101,13 @@ class RoutineSideEffects internal constructor(
         /** Notes the starters of [started], which became active just now. */
         internal fun arm(app: Context, started: Set<StarterKey>) {
             if (started.isEmpty()) return
-            val ssid = if (started.none { it.kind == StarterKind.WIFI }) null else WifiReceiver.currentSsid(app)
-            RoutineStore.of(app).arm(started, ssid) { AppController.getInstance()?.isMonitoring(it) == true }
+            RoutineStore.of(app).arm(started, ssid(app, started)) { monitored(it) }
         }
+
+        private fun ssid(app: Context, started: Set<StarterKey>) =
+            if (started.none { it.kind == StarterKind.WIFI }) null else WifiReceiver.currentSsid(app)
+
+        private fun monitored(beacon: BeaconRegistration) = AppController.getInstance()?.isMonitoring(beacon) == true
 
         /** The master switch of [kind] was turned on: all its starters became active. Call before anything looks. */
         @JvmStatic
@@ -132,7 +139,14 @@ class RoutineSideEffects internal constructor(
                 active = { RoutineStore.of(app).activeStarters { KindMasterPrefs.isOn(app, it) } },
                 arm = { arm(app, it) },
                 placesOn = { KindMasterPrefs.isOn(app, StarterKind.GEOFENCE) },
-                locked = { block -> RoutineStore.locked(block) },
+                locked = { before, change ->
+                    RoutineStore.noting({ list, notes ->
+                        val new = RoutineFresh.active(list) { KindMasterPrefs.isOn(app, it) } - before()
+                        if (new.isEmpty()) notes else RoutineFresh.arm(
+                            notes, new, ssid(app, new), System.currentTimeMillis(), ::monitored,
+                        )
+                    }, change)
+                },
             )
         }
     }
