@@ -22,6 +22,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Set;
 import java.util.UUID;
 
@@ -836,6 +839,46 @@ public class ServerUtil {
             write();
             return Result.OK;
         }
+    }
+
+    /**
+     * The session keys which must go when the stored server list and active server are replaced: those of every server
+     * whose name, address or login is not the same before and after, and the unscoped session when that holds for the
+     * active server. When one of the two cannot be read, nothing tells whose a session is, and all of them go.
+     *
+     * @param stored the keys in the preferences, to find the sessions when a list cannot be read
+     */
+    public static Set<String> staleSessionKeys(Set<String> stored, String oldList, String oldActive, String newList,
+                                               String newActive) {
+        Set<String> stale = new HashSet<>();
+        if (Objects.equals(oldList, newList) && Objects.equals(oldActive, newActive))
+            return stale;
+        StoredServers before = readStored(oldList, oldActive);
+        StoredServers after = readStored(newList, newActive);
+        if (before == null || after == null) {
+            for (String key : stored)
+                if (SessionUtil.isSessionKey(key))
+                    stale.add(key);
+            return stale;
+        }
+        Map<String, List<Object>> old = targets(before);
+        Map<String, List<Object>> now = targets(after);
+        Set<String> names = new HashSet<>(old.keySet());
+        names.addAll(now.keySet());
+        for (String name : names)
+            if (!Objects.equals(old.get(name), now.get(name)))
+                stale.addAll(SessionUtil.sessionKeys(SessionUtil.serverScope(name)));
+        if (!sessionTarget(before.getActive()).equals(sessionTarget(after.getActive())))
+            stale.addAll(SessionUtil.sessionKeys(null));
+        return stale;
+    }
+
+    /** What the session of each stored server is for, by name. */
+    private static Map<String, List<Object>> targets(StoredServers stored) {
+        Map<String, List<Object>> targets = new HashMap<>();
+        for (ServerInfo server : stored.getServers())
+            targets.put(server.getServerName(), sessionTarget(server));
+        return targets;
     }
 
     private void forgetSession(String serverName) {

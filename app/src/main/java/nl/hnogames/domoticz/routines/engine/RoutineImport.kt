@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.routines.engine
 
 import android.content.Context
+import nl.hnogames.domoticzapi.Utils.ServerUtil
+import nl.hnogames.domoticzapi.Utils.SessionUtil
 import android.content.Intent
 import android.content.SharedPreferences
 import nl.hnogames.domoticz.R
@@ -114,7 +116,7 @@ object RoutineImport {
 
     /** Neither exported nor imported. */
     private fun isLocal(key: String) = WIDGETS.any { key.startsWith(it) } || SettingsExport.isMessageHistory(key) ||
-        TriggerStore.isBackupKey(key) || RoutineRepairs.isPrivateKey(key)
+        TriggerStore.isBackupKey(key) || RoutineRepairs.isPrivateKey(key) || SessionUtil.isSessionKey(key)
 
     @JvmStatic
     fun exports(key: String): Boolean = !isLocal(key) && key != LAST_WIFI
@@ -151,6 +153,13 @@ object RoutineImport {
                 outcome.waiting = plan.waiting
                 // an editor of its own, so a failed import leaves nothing pending
                 val editor = prefs.edit()
+                // in the same commit: no session may stay with a server whose address or login the file changes
+                val device = prefs.all
+                fun mine(key: String) = device[key] as? String
+                ServerUtil.staleSessionKeys(
+                    device.keys, mine(SERVERS), mine(ACTIVE),
+                    plan.values[SERVERS] as? String ?: mine(SERVERS), plan.values[ACTIVE] as? String ?: mine(ACTIVE),
+                ).forEach { editor.remove(it) }
                 plan.values.forEach { (key, value) ->
                     when (value) {
                         is Boolean -> editor.putBoolean(key, value)

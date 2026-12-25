@@ -6,6 +6,8 @@ import android.content.SharedPreferences;
 import android.preference.PreferenceManager;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 public class SessionUtil {
@@ -50,12 +52,28 @@ public class SessionUtil {
 
     /** Removes the stored session of [scope], unlike {@link #clearSessionCookie()}, which keeps an empty one. */
     public static void removeSession(SharedPreferences prefs, String scope) {
-        prefs.edit()
-                .remove(DEFAULT_PREF_SESSION_COOKIE + "_" + scope)
-                .remove(DEFAULT_COOKIE_EXPIRE_KEY + "_" + scope)
-                .remove(SECOND_FACTOR_KEY + scope)
-                .remove(SECOND_FACTOR_NOTIFIED_KEY + scope)
-                .apply();
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String key : sessionKeys(scope))
+            editor.remove(key);
+        editor.apply();
+    }
+
+    /** The preference keys which hold the session of [scope]; null for the unscoped one of the active server. */
+    public static List<String> sessionKeys(String scope) {
+        if (scope == null)
+            return Arrays.asList(DEFAULT_PREF_SESSION_COOKIE, DEFAULT_COOKIE_EXPIRE_KEY);
+        return Arrays.asList(DEFAULT_PREF_SESSION_COOKIE + "_" + scope, DEFAULT_COOKIE_EXPIRE_KEY + "_" + scope,
+                SECOND_FACTOR_KEY + scope, SECOND_FACTOR_NOTIFIED_KEY + scope);
+    }
+
+    /**
+     * True for a preference which holds a session or says how it was made. It belongs to this phone alone, so it is
+     * never part of a settings file.
+     */
+    public static boolean isSessionKey(String key) {
+        return key.equals(DEFAULT_PREF_SESSION_COOKIE) || key.equals(DEFAULT_COOKIE_EXPIRE_KEY)
+                || key.startsWith(DEFAULT_PREF_SESSION_COOKIE + "_") || key.startsWith(DEFAULT_COOKIE_EXPIRE_KEY + "_")
+                || key.startsWith(SECOND_FACTOR_KEY);
     }
 
     public final TwoFactor.State getSecondFactor(String serverName) {
