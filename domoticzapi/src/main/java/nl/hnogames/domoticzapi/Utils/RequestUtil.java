@@ -18,8 +18,6 @@ import com.android.volley.VolleyLog;
 
 import org.json.JSONObject;
 
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.Map;
 
 import nl.hnogames.domoticzapi.Domoticz;
@@ -36,11 +34,10 @@ public class RequestUtil {
     public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
                                           final String url,
                                           final SessionUtil sessionUtil,
-                                          final String username,
-                                          final String password,
+                                          final LoginHeaders login,
                                           final boolean useBasicAuth,
                                           final RequestQueue queue) {
-        makeJsonGetRequest(listener, url, sessionUtil, username, password, useBasicAuth, queue, false);
+        makeJsonGetRequest(listener, url, sessionUtil, login, useBasicAuth, queue, false);
     }
 
     /**
@@ -49,12 +46,11 @@ public class RequestUtil {
     public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
                                           final String url,
                                           final SessionUtil sessionUtil,
-                                          final String username,
-                                          final String password,
+                                          final LoginHeaders login,
                                           final boolean useBasicAuth,
                                           final RequestQueue queue,
                                           final boolean setCommand) {
-        makeJsonGetRequest(listener, url, sessionUtil, username, password, useBasicAuth, queue, setCommand, false);
+        makeJsonGetRequest(listener, url, sessionUtil, login, useBasicAuth, queue, setCommand, false);
     }
 
     /**
@@ -63,8 +59,7 @@ public class RequestUtil {
     public static void makeJsonGetRequest(@Nullable final VolleyErrorListener listener,
                                           final String url,
                                           final SessionUtil sessionUtil,
-                                          final String username,
-                                          final String password,
+                                          final LoginHeaders login,
                                           final boolean useBasicAuth,
                                           final RequestQueue queue,
                                           final boolean setCommand,
@@ -78,7 +73,7 @@ public class RequestUtil {
                     if (listener != null)
                         listener.onDone(response);
                 }, volleyError -> {
-                    if (useBasicAuth || !RequestRules.mayResend(setCommand, volleyError)) {
+                    if (!login.mayRetryWithBasic(useBasicAuth) || !RequestRules.mayResend(setCommand, volleyError)) {
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
@@ -87,8 +82,7 @@ public class RequestUtil {
                         makeJsonGetRequest(listener,
                                 url,
                                 sessionUtil,
-                                username,
-                                password,
+                                login,
                                 true,
                                 queue,
                                 setCommand,
@@ -98,18 +92,13 @@ public class RequestUtil {
 
                     @Override
                     public Map<String, String> getHeaders() throws AuthFailureError {
-                        Map<String, String> headers = super.getHeaders();
-                        if (headers == null
-                                || headers.equals(Collections.emptyMap())) {
-                            headers = new HashMap<>();
-                        }
-                        sessionUtil.addSessionCookie(headers);
-                        return useBasicAuth ? createBasicAuthHeader(username, password, headers) : headers;
+                        return login.addTo(super.getHeaders(), sessionUtil.getSessionCookie(), useBasicAuth, RequestUtil::base64);
                     }
 
                     @Override
                     protected Response<JSONObject> parseNetworkResponse(NetworkResponse response) {
-                        sessionUtil.checkSessionCookie(response.headers);
+                        if (login.usesCookie())
+                            sessionUtil.checkSessionCookie(response.headers);
                         return super.parseNetworkResponse(response);
                     }
                 };
@@ -127,18 +116,16 @@ public class RequestUtil {
     public static void makeJsonGetResultRequest(@Nullable final VolleyErrorListener listener,
                                                 final String url,
                                                 final SessionUtil sessionUtil,
-                                                final String username,
-                                                final String password,
+                                                final LoginHeaders login,
                                                 final boolean useBasicAuth,
                                                 final RequestQueue queue) {
-        makeJsonGetResultRequest(listener, url, sessionUtil, username, password, useBasicAuth, queue, false);
+        makeJsonGetResultRequest(listener, url, sessionUtil, login, useBasicAuth, queue, false);
     }
 
     public static void makeJsonGetResultRequest(@Nullable final VolleyErrorListener listener,
                                                 final String url,
                                                 final SessionUtil sessionUtil,
-                                                final String username,
-                                                final String password,
+                                                final LoginHeaders login,
                                                 final boolean useBasicAuth,
                                                 final RequestQueue queue,
                                                 final boolean noCache) {
@@ -151,7 +138,7 @@ public class RequestUtil {
                     if (listener != null)
                         listener.onDone(response);
                 }, volleyError -> {
-                    if (useBasicAuth) {
+                    if (!login.mayRetryWithBasic(useBasicAuth)) {
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
@@ -160,8 +147,7 @@ public class RequestUtil {
                         makeJsonGetResultRequest(listener,
                                 url,
                                 sessionUtil,
-                                username,
-                                password,
+                                login,
                                 true,
                                 queue,
                                 noCache);
@@ -170,18 +156,13 @@ public class RequestUtil {
 
                     @Override
                     public Map<String, String> getHeaders() throws AuthFailureError {
-                        Map<String, String> headers = super.getHeaders();
-                        if (headers == null
-                                || headers.equals(Collections.emptyMap())) {
-                            headers = new HashMap<>();
-                        }
-                        sessionUtil.addSessionCookie(headers);
-                        return useBasicAuth ? createBasicAuthHeader(username, password, headers) : headers;
+                        return login.addTo(super.getHeaders(), sessionUtil.getSessionCookie(), useBasicAuth, RequestUtil::base64);
                     }
 
                     @Override
                     protected Response<JSONObject> parseNetworkResponse(NetworkResponse response) {
-                        sessionUtil.checkSessionCookie(response.headers);
+                        if (login.usesCookie())
+                            sessionUtil.checkSessionCookie(response.headers);
                         return super.parseNetworkResponse(response);
                     }
                 };
@@ -199,11 +180,10 @@ public class RequestUtil {
                                            final String url,
                                            final Map<String, String> params,
                                            final SessionUtil sessionUtil,
-                                           final String username,
-                                           final String password,
+                                           final LoginHeaders login,
                                            final boolean useBasicAuth,
                                            final RequestQueue queue) {
-        makeJsonPostRequest(listener, url, params, sessionUtil, username, password, useBasicAuth, queue, false);
+        makeJsonPostRequest(listener, url, params, sessionUtil, login, useBasicAuth, queue, false);
     }
 
     /**
@@ -213,8 +193,7 @@ public class RequestUtil {
                                            final String url,
                                            final Map<String, String> params,
                                            final SessionUtil sessionUtil,
-                                           final String username,
-                                           final String password,
+                                           final LoginHeaders login,
                                            final boolean useBasicAuth,
                                            final RequestQueue queue,
                                            final boolean noCache) {
@@ -229,7 +208,7 @@ public class RequestUtil {
                             if (error != null)
                                 Log.e(TAG, "The server answered with an error");
                         }, volleyError -> {
-                    if (useBasicAuth) {
+                    if (!login.mayRetryWithBasic(useBasicAuth)) {
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
@@ -239,8 +218,7 @@ public class RequestUtil {
                                 url,
                                 params,
                                 sessionUtil,
-                                username,
-                                password,
+                                login,
                                 true,
                                 queue,
                                 noCache);
@@ -253,20 +231,13 @@ public class RequestUtil {
 
                     @Override
                     public Map<String, String> getHeaders() throws AuthFailureError {
-                        Map<String, String> headers = super.getHeaders();
-
-                        if (headers == null
-                                || headers.equals(Collections.emptyMap())) {
-                            headers = new HashMap<>();
-                        }
-
-                        sessionUtil.addSessionCookie(headers);
-                        return useBasicAuth ? createBasicAuthHeader(username, password, headers) : headers;
+                        return login.addTo(super.getHeaders(), sessionUtil.getSessionCookie(), useBasicAuth, RequestUtil::base64);
                     }
 
                     @Override
                     protected Response<String> parseNetworkResponse(NetworkResponse response) {
-                        sessionUtil.checkSessionCookie(response.headers);
+                        if (login.usesCookie())
+                            sessionUtil.checkSessionCookie(response.headers);
                         return super.parseNetworkResponse(response);
                     }
                 };
@@ -277,25 +248,8 @@ public class RequestUtil {
         addToRequestQueue(jsonObjReq, queue);
     }
 
-    /**
-     * Method to create a basic HTTP base64 encrypted authentication header
-     *
-     * @param username Username
-     * @param password Password
-     * @return Base64 encrypted header map
-     */
-    public static Map<String, String> createBasicAuthHeader(String username, String password, Map<String, String> headerMap) {
-
-        if (headerMap == null)
-            headerMap = new HashMap<>();
-
-        if (!UsefulBits.isEmpty(username)) {
-            String credentials = username + ":" + password;
-            String base64EncodedCredentials =
-                    Base64.encodeToString(credentials.getBytes(), Base64.NO_WRAP);
-            headerMap.put("Authorization", "Basic " + base64EncodedCredentials);
-        }
-        return headerMap;
+    private static String base64(byte[] bytes) {
+        return Base64.encodeToString(bytes, Base64.NO_WRAP);
     }
 
     /**

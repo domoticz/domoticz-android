@@ -98,6 +98,7 @@ import nl.hnogames.domoticzapi.Parsers.VersionParser;
 import nl.hnogames.domoticzapi.Parsers.WeatherParser;
 import nl.hnogames.domoticzapi.Parsers.setCommandParser;
 import nl.hnogames.domoticzapi.Utils.HomeNetwork;
+import nl.hnogames.domoticzapi.Utils.LoginHeaders;
 import nl.hnogames.domoticzapi.Utils.LogRedactor;
 import nl.hnogames.domoticzapi.Utils.QueryEncoder;
 import nl.hnogames.domoticzapi.Utils.PhoneConnectionUtil;
@@ -520,6 +521,10 @@ public class Domoticz {
     }
 
     public void checkLogin(LoginReceiver loginReceiver) {
+        if (!login().mayLogIn()) {
+            loginReceiver.OnReceive(new LoginInfo());
+            return;
+        }
         mSessionUtil.clearSessionCookie();
         String baseUsername = getUserCredentials(Authentication.USERNAME);
         String basePassword = getUserCredentials(Authentication.PASSWORD);
@@ -1143,7 +1148,7 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                if (!RequestRules.mayResend(setCommand, error)) {
+                if (!login().mayLogIn() || !RequestRules.mayResend(setCommand, error)) {
                     if (parser != null)
                         parser.onError(error);
                     return;
@@ -1153,8 +1158,7 @@ public class Domoticz {
                     @Override
                     public void OnReceive(LoginInfo mLoginInfo) {
                         RequestUtil.makeJsonGetRequest(defaultListener, url, mSessionUtil,
-                                getUserCredentials(Authentication.USERNAME),
-                                getUserCredentials(Authentication.PASSWORD),
+                                login(),
                                 BasicAuthDetected,
                                 queue,
                                 setCommand,
@@ -1172,8 +1176,7 @@ public class Domoticz {
 
         RequestUtil.makeJsonGetRequest(retry ? listener : defaultListener,
                 url, mSessionUtil,
-                getUserCredentials(Authentication.USERNAME),
-                getUserCredentials(Authentication.PASSWORD),
+                login(),
                 BasicAuthDetected, queue, setCommand, noCache || freshRequests);
     }
 
@@ -1253,14 +1256,18 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
+                if (!login().mayLogIn()) {
+                    if (parser != null)
+                        parser.onError(error);
+                    return;
+                }
                 //retry after login
                 checkLogin(new LoginReceiver() {
                     @Override
                     public void OnReceive(LoginInfo mLoginInfo) {
                         RequestUtil.makeJsonGetResultRequest(defaultListener,
                                 url, mSessionUtil,
-                                getUserCredentials(Authentication.USERNAME),
-                                getUserCredentials(Authentication.PASSWORD),
+                                login(),
                                 BasicAuthDetected, queue, noCache || freshRequests);
                     }
 
@@ -1275,8 +1282,7 @@ public class Domoticz {
 
         RequestUtil.makeJsonGetResultRequest(retry ? listener : defaultListener,
                 url, mSessionUtil,
-                getUserCredentials(Authentication.USERNAME),
-                getUserCredentials(Authentication.PASSWORD),
+                login(),
                 BasicAuthDetected, queue, noCache || freshRequests);
     }
 
@@ -1299,8 +1305,7 @@ public class Domoticz {
 
         RequestUtil.makeJsonPostRequest(defaultListener,
                 url, params, mSessionUtil,
-                getUserCredentials(Authentication.USERNAME),
-                getUserCredentials(Authentication.PASSWORD),
+                login(),
                 BasicAuthDetected,
                 queue,
                 freshRequests);
@@ -1333,14 +1338,18 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
+                if (!login().mayLogIn()) {
+                    if (parser != null)
+                        parser.onError(error);
+                    return;
+                }
                 //retry after login
                 checkLogin(new LoginReceiver() {
                     @Override
                     public void OnReceive(LoginInfo mLoginInfo) {
                         RequestUtil.makeJsonPostRequest(defaultListener,
                                 url, params, mSessionUtil,
-                                getUserCredentials(Authentication.USERNAME),
-                                getUserCredentials(Authentication.PASSWORD),
+                                login(),
                                 BasicAuthDetected, queue);
                     }
 
@@ -1355,10 +1364,15 @@ public class Domoticz {
 
         RequestUtil.makeJsonPostRequest(retry ? listener : defaultListener,
                 url, params, mSessionUtil,
-                getUserCredentials(Authentication.USERNAME),
-                getUserCredentials(Authentication.PASSWORD),
+                login(),
                 BasicAuthDetected,
                 queue);
+    }
+
+    /** How requests to the server in use say who is asking. Every server signs in with a password for now. */
+    private LoginHeaders login() {
+        return LoginHeaders.password(getUserCredentials(Authentication.USERNAME),
+                getUserCredentials(Authentication.PASSWORD));
     }
 
     public interface Authentication {

@@ -10,7 +10,6 @@ import java.util.Map;
 
 public class SessionUtil {
     private static final String SET_COOKIE_KEY = "Set-Cookie";
-    private static final String COOKIE_KEY = "Cookie";
     private static final String OLD_SESSION_COOKIE = "SID";
     private static final String NEW_SESSION_COOKIE = "DMZSID";
     private static final String DEFAULT_COOKIE_EXPIRE_KEY = "CookieExpire";
@@ -99,24 +98,6 @@ public class SessionUtil {
                     }
                 }
             }
-        }
-    }
-
-    /**
-     * Adds session cookie to headers if exists.
-     *
-     * @param headers
-     */
-    public final void addSessionCookie(Map<String, String> headers) {
-        String sessionId = prefs.getString(PREF_SESSION_COOKIE, "");
-        if (sessionId.length() > 0) {
-            StringBuilder builder = new StringBuilder();
-            builder.append(sessionId);
-            if (headers.containsKey(COOKIE_KEY)) {
-                builder.append("; ");
-                builder.append(headers.get(COOKIE_KEY));
-            }
-            headers.put(COOKIE_KEY, builder.toString());
         }
     }
 

@@ -6,6 +6,8 @@ import android.content.pm.PackageManager;
 
 import java.io.IOException;
 
+import nl.hnogames.domoticzapi.Utils.LoginHeaders;
+
 import okhttp3.Credentials;
 import okhttp3.Interceptor;
 import okhttp3.Request;
@@ -17,11 +19,9 @@ public class DefaultHeadersInterceptor implements Interceptor {
     private final String sUsername;
     private final String sPassword;
     private boolean useBasicAuth = false;
-    private boolean useCookie = false;
 
     public DefaultHeadersInterceptor(Context context, String cookie, String username, String password, boolean addBasicAuth) {
         this.mContext = context;
-        useCookie = true;
         this.sCookie = cookie;
         this.sUsername = username;
         this.sPassword = password;
@@ -39,9 +39,10 @@ public class DefaultHeadersInterceptor implements Interceptor {
                 .header("Accept-Encoding", "gzip, deflate, br")
                 //.header("X-Client-Id", getPackageName() + "-" + getVersionName() + "-" + getVersionCode() + "-" + getBuildType())
                 .header("User-Agent", getPackageName() + "-" + getVersionName() + "-" + getVersionCode() + "-" + getBuildType());
-        if (useBasicAuth)
+        LoginHeaders login = LoginHeaders.password(sUsername, sPassword);
+        if (login.sendsBasic(useBasicAuth))
             builder.header("Authorization", Credentials.basic(sUsername, sPassword));
-        if (useCookie)
+        if (login.usesCookie())
             builder.header("Cookie", sCookie);
         return chain.proceed(builder.build());
     }
