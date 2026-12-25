@@ -118,6 +118,10 @@
         </activity>
 
         <activity
+            android:name="nl.hnogames.domoticz.ui.servers.ServerEditorActivity"
+            android:exported="false" />
+
+        <activity
             android:name="nl.hnogames.domoticz.ui.routines.editor.RoutineEditorActivity"
             android:exported="false"
             android:label="@string/routine_edit_title"

@@ -194,6 +194,16 @@ class ServerEditorController(
         return now.isNotEmpty() && now != host(endpoint(baseline, side).url)
     }
 
+    /** Whether "always use this address" is offered: only a server that had it on can turn it off. */
+    val offersUseOnlyLocal: Boolean get() = baseline.useOnlyLocal || draft.useOnlyLocal
+
+    /** The login of this address would travel unencrypted over the internet. */
+    fun isPlainPublic(side: TestedAddress): Boolean {
+        val field = if (side == TestedAddress.REMOTE) ServerDraftValidator.Field.REMOTE_ADDRESS
+        else ServerDraftValidator.Field.LOCAL_ADDRESS
+        return validate().any { it.field == field && it.code == ServerDraftValidator.Code.HTTP_PUBLIC }
+    }
+
     fun test() {
         if (finished != null || testing != null) return
         commitAddresses()

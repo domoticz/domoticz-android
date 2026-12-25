@@ -268,6 +268,24 @@ class ServerEditorControllerTest {
         assertEquals(2, editor.results.size)
     }
 
+    @Test fun alwaysUseThisAddressIsOfferedOnlyWhenItWasOn() {
+        assertFalse(editing().offersUseOnlyLocal)
+        state.map.clear()
+        env.stored = server().apply { useOnlyLocal = true }
+        val editor = editing()
+        editor.setUseOnlyLocal(false)
+        assertTrue(editor.offersUseOnlyLocal)
+    }
+
+    @Test fun plainHttpToAPublicHostIsWarnedAbout() {
+        val editor = editing()
+        assertFalse(editor.isPlainPublic(remote))
+        editor.setSecure(remote, false)
+        assertTrue(editor.isPlainPublic(remote))
+        editor.setAddress(remote, "10.0.0.2")
+        assertFalse(editor.isPlainPublic(remote))
+    }
+
     @Test fun cancellingATestStopsIt() {
         val editor = editing()
         editor.test()
