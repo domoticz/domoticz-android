@@ -754,11 +754,36 @@ public class ServerUtil {
             if (taken)
                 server.setServerUniqueId(UUID.randomUUID().toString());
             server.setSharedIdentity(null, null);
-            mServerList.add(copyOf(server));
+            ServerInfo added = copyOf(server);
+            mServerList.add(added);
+            if (!isPlaceholder(server))
+                dropPlaceholders(added);
             write();
             forgetSession(server.getServerName());
             return Result.OK;
         }
+    }
+
+    /**
+     * Removes the blank entries of a new or skipped setup, which show as empty cards; {@code added} takes over when
+     * one of them was in use.
+     */
+    private void dropPlaceholders(ServerInfo added) {
+        for (int i = mServerList.size() - 1; i >= 0; i--)
+            if (isPlaceholder(mServerList.get(i)))
+                mServerList.remove(i);
+        if (mActiveServer == null || isPlaceholder(mActiveServer))
+            mActiveServer = copyOf(added);
+    }
+
+    /** True when nothing was ever typed for this server: no name, address, login or network. */
+    private static boolean isPlaceholder(ServerInfo s) {
+        for (String typed : new String[]{s.getServerName(), s.getRemoteServerUrl(), s.getRemoteServerDirectory(),
+                s.getRemoteServerUsername(), s.getRemoteServerPassword(), s.getLocalServerUrl(),
+                s.getLocalServerDirectory(), s.getLocalServerUsername(), s.getLocalServerPassword()})
+            if (!UsefulBits.isEmpty(typed))
+                return false;
+        return s.getLocalServerSsid() == null || s.getLocalServerSsid().isEmpty();
     }
 
     /**
@@ -877,6 +902,10 @@ public class ServerUtil {
         Map<String, List<Object>> targets = new HashMap<>();
         for (ServerInfo server : stored.getServers())
             targets.put(server.getServerName(), sessionTarget(server));
+        // the server in use can be missing from the list and still have a session of its own
+        ServerInfo active = stored.getActive();
+        if (!targets.containsKey(active.getServerName()))
+            targets.put(active.getServerName(), sessionTarget(active));
         return targets;
     }
 

@@ -139,7 +139,7 @@ public class DomoticzCardFragment extends Fragment {
             listener.onConnectionOk();
         } else {
             listener.onConnectionFailed();
-            setErrorMessage(getString(R.string.error_notConnected));
+            showNotConnected();
         }
     }
 
@@ -183,11 +183,21 @@ public class DomoticzCardFragment extends Fragment {
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).Talk(R.string.error_notConnected);
             }
+            // what is on screen stays; an empty screen gets the way on
+            RecyclerView list = root == null ? null : root.findViewById(R.id.my_recycler_view);
+            if (list == null || list.getAdapter() == null || list.getAdapter().getItemCount() == 0)
+                showNotConnected();
         }
     }
 
     public ActionBar getActionBar() {
         return ((AppCompatActivity) getActivity()).getSupportActionBar();
+    }
+
+    private void showNotConnected() {
+        hideRecyclerView();
+        setErrorMessage(getString(R.string.error_notConnected));
+        DomoticzRecyclerFragment.offerWayOn(root, getActivity(), btnCheckSettings);
     }
 
     private void setErrorMessage(String message) {
@@ -216,15 +226,13 @@ public class DomoticzCardFragment extends Fragment {
     }
 
     private void setErrorLayoutMessage(String message) {
-        if (mPhoneConnectionUtil.isNetworkAvailable()) {
-            RelativeLayout errorLayout = root.findViewById(R.id.errorLayout);
-            if (errorLayout != null) {
-                errorLayout.setVisibility(View.VISIBLE);
-                TextView errorTextMessage = root.findViewById(R.id.errorTextMessage);
-                errorTextMessage.setText(message);
-            } else throw new RuntimeException(
-                    "Layout should have a RelativeLayout defined with the ID of errorLayout");
-        }
+        RelativeLayout errorLayout = root.findViewById(R.id.errorLayout);
+        if (errorLayout != null) {
+            errorLayout.setVisibility(View.VISIBLE);
+            TextView errorTextMessage = root.findViewById(R.id.errorTextMessage);
+            errorTextMessage.setText(message);
+        } else throw new RuntimeException(
+                "Layout should have a RelativeLayout defined with the ID of errorLayout");
     }
 
     protected void hideMessage() {

@@ -23,6 +23,9 @@ interface OnboardingEnv : ServerEditorEnv {
     /** Makes a stored server the one in use. */
     fun activate(server: ServerInfo)
 
+    /** Switches a stored server on; false when that could not be stored. */
+    fun enable(server: ServerInfo): Boolean
+
     /** The stored server list could not be read: nothing is written until it is replaced in the server list. */
     fun listDamaged(): Boolean
 
@@ -109,8 +112,10 @@ class OnboardingController(
 
     private fun enable(server: ServerInfo): Boolean {
         if (server.isEnabled) return true
+        // an update keeps the stored flag, so it has its own call
+        if (!env.enable(server)) return false
         server.isEnabled = true
-        return env.update(server.serverUniqueId, server.serverName.orEmpty(), server) == ServerUtil.Result.OK
+        return true
     }
 
     fun next() {

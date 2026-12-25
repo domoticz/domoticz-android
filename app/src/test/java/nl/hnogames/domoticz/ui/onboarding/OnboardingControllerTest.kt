@@ -45,6 +45,14 @@ class OnboardingControllerTest {
             activeId = server.serverUniqueId
         }
 
+        override fun enable(server: ServerInfo): Boolean {
+            val stored = list.firstOrNull { it.serverUniqueId == server.serverUniqueId && it.serverName == server.serverName }
+            if (result != ServerUtil.Result.OK || stored == null) return false
+            writes++
+            stored.isEnabled = true
+            return true
+        }
+
         var damaged = false
         override fun listDamaged() = damaged
 
@@ -69,6 +77,8 @@ class OnboardingControllerTest {
             if (i < 0) return ServerUtil.Result.NOT_FOUND
             writes++
             edited.serverUniqueId = id
+            // as the real one: an edit never switches a server on or off
+            edited.isEnabled = list[i].isEnabled
             list[i] = ServerUtil.copyOf(edited)
             return result
         }

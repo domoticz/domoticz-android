@@ -301,7 +301,7 @@ public class DomoticzDashboardFragment extends Fragment {
             listener.onConnectionOk();
         } else {
             listener.onConnectionFailed();
-            setErrorMessage(getString(R.string.error_notConnected));
+            showNotConnected();
         }
     }
 
@@ -347,12 +347,20 @@ public class DomoticzDashboardFragment extends Fragment {
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).Talk(R.string.error_notConnected);
             }
+            // what is on screen stays; an empty screen gets the way on
+            if (gridView == null || gridView.getAdapter() == null || gridView.getAdapter().getItemCount() == 0)
+                showNotConnected();
         }
     }
 
     public void setActionbar(String title) {
         if (getActivity() instanceof MainActivity)
             ((MainActivity) getActivity()).setActionbar(title);
+    }
+
+    private void showNotConnected() {
+        setErrorMessage(getString(R.string.error_notConnected));
+        DomoticzRecyclerFragment.offerWayOn(root, getActivity(), btnCheckSettings);
     }
 
     private void setErrorMessage(String message) {

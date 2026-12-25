@@ -321,9 +321,14 @@ public class DomoticzRecyclerFragment extends Fragment {
     /** The error layout for "no network", with "Try again" and "Check server settings". */
     private void showNotConnected() {
         setErrorMessage(getString(R.string.error_notConnected));
-        if (root == null || !(getActivity() instanceof MainActivity))
+        offerWayOn(root, getActivity(), btnCheckSettings);
+    }
+
+    /** "Try again" and "Check server settings" under the "no network" message, for every list screen. */
+    static void offerWayOn(View root, Activity activity, MaterialButton btnCheckSettings) {
+        if (root == null || !(activity instanceof MainActivity))
             return;
-        MainActivity main = (MainActivity) getActivity();
+        MainActivity main = (MainActivity) activity;
         View tryAgain = root.findViewById(R.id.btnTryAgain);
         if (tryAgain != null) {
             tryAgain.setVisibility(View.VISIBLE);

@@ -53,6 +53,9 @@ private class AndroidOnboardingEnv(private val app: Application, editor: ServerE
 
     override fun activate(server: ServerInfo) = ServerSwitcher.switchTo(app, server)
 
+    override fun enable(server: ServerInfo): Boolean =
+        util().setServerEnabled(server.serverUniqueId, server.serverName, true) == ServerUtil.Result.OK
+
     override fun listDamaged(): Boolean = util().isServerListDamaged
 
     override fun setCompleted(done: Boolean) = SharedPrefUtil(app).setWelcomeWizardSuccess(done)

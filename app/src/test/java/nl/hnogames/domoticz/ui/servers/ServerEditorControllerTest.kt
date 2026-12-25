@@ -454,6 +454,26 @@ class ServerEditorControllerTest {
         assertTrue(editor.draft.ssids.isEmpty())
     }
 
+    @Test fun doneAddsATypedNetworkAndStaysOpenWhenItIsRefused() {
+        val editor = editing()
+        editor.askNetwork()
+        editor.setNetworkName("Attic")
+        editor.closeNetworks()
+        assertEquals(listOf("Attic"), editor.draft.ssids)
+        assertEquals(EditorStep.NONE, editor.step)
+
+        editor.askNetwork()
+        editor.setNetworkName("Attic")
+        editor.closeNetworks()
+        assertEquals(SsidRules.Refusal.DUPLICATE, editor.networkRefusal)
+        assertEquals(EditorStep.ADD_NETWORK, editor.step)
+
+        editor.setNetworkName("  ")
+        editor.closeNetworks()
+        assertEquals(EditorStep.NONE, editor.step)
+        assertEquals(listOf("Attic"), editor.draft.ssids)
+    }
+
     @Test fun anUntouchedIncompleteHomeAddressDoesNotBlockARename() {
         env.stored = withHome().apply { localServerPort = "" }
         val editor = editing()

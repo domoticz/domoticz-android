@@ -10,6 +10,7 @@ import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticzapi.Utils.ServerUtil.Result;
+import nl.hnogames.domoticzapi.Utils.SessionUtil;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,7 +18,9 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class ServerUtilOperationsTest {
 
@@ -25,7 +28,11 @@ public class ServerUtilOperationsTest {
             server("C", "id-c", "uc"));
 
     private List<String> storedNames() throws Exception {
-        JSONArray list = new JSONArray((String) prefs.map.get("remote_servers"));
+        return storedNames(prefs);
+    }
+
+    private static List<String> storedNames(FakePrefs from) throws Exception {
+        JSONArray list = new JSONArray((String) from.map.get("remote_servers"));
         List<String> names = new ArrayList<>();
         for (int i = 0; i < list.length(); i++) names.add(list.getJSONObject(i).getString("SERVER_NAME"));
         return names;
@@ -58,6 +65,52 @@ public class ServerUtilOperationsTest {
 
         assertNotEquals("id-a", added.getServerUniqueId());
         assertEquals(added.getServerUniqueId(), util.getServerInfo("D").getServerUniqueId());
+    }
+
+    @Test
+    public void aRealServerRemovesTheBlankOneAndTakesItsPlace() throws Exception {
+        ServerInfo blank = new ServerInfo();
+        blank.setServerName("");
+        blank.setServerUniqueId("blank");
+        FakePrefs prefs = FakePrefs.with(blank);
+        ServerUtil util = new ServerUtil(prefs);
+
+        assertEquals(Result.OK, util.addServer(server("D", "id-d", "x")));
+
+        assertEquals(1, util.getServerList().size());
+        assertEquals("D", util.getActiveServer().getServerName());
+        assertEquals("D", new JSONObject((String) prefs.map.get("active_server")).getString("SERVER_NAME"));
+    }
+
+    @Test
+    public void anythingTypedIsNeverRemoved() throws Exception {
+        ServerInfo typed = new ServerInfo();
+        typed.setServerName("");
+        typed.setServerUniqueId("half");
+        typed.setRemoteServerPassword("typed");
+        FakePrefs prefs = FakePrefs.with(typed, server("A", "id-a", "ua"));
+        ServerUtil util = new ServerUtil(prefs);
+
+        assertEquals(Result.OK, util.addServer(server("D", "id-d", "x")));
+
+        assertEquals(Arrays.asList("", "A", "D"), storedNames(prefs));
+    }
+
+    @Test
+    public void theSessionOfAServerInUseOutsideTheListGoesWhenItsAddressChanges() {
+        ServerInfo gone = server("Gone", "id-g", "ug");
+        FakePrefs before = FakePrefs.with(server("A", "id-a", "ua"));
+        FakePrefs moved = FakePrefs.with(gone);
+        String active = ((String) moved.map.get("remote_servers"));
+        active = active.substring(1, active.length() - 1);
+        String list = (String) before.map.get("remote_servers");
+
+        Set<String> stale = ServerUtil.staleSessionKeys(new HashSet<>(), list, active, list,
+                active.replace("\"host\"", "\"elsewhere\""));
+
+        assertTrue(stale.containsAll(SessionUtil.sessionKeys(SessionUtil.serverScope("Gone"))));
+        assertFalse(stale.containsAll(SessionUtil.sessionKeys(SessionUtil.serverScope("A"))));
+        assertTrue(ServerUtil.staleSessionKeys(new HashSet<>(), list, active, list, active).isEmpty());
     }
 
     @Test

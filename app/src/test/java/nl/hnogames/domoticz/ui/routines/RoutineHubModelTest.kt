@@ -45,6 +45,9 @@ class RoutineHubModelTest {
         list: RoutineList = RoutineList.Ok(entries.toList(), false, JsonObject()),
     ) = RoutineHubInput(list, { record }, { serverMissing })
 
+    /** The "no routines yet" the list says, null when it says none. */
+    private fun emptyOf(items: List<HubItem>) = items.filterIsInstance<HubItem.NoRoutines>().firstOrNull()?.empty
+
     private fun build(input: RoutineHubInput, filter: StarterKind? = null, masterOn: Boolean = true) =
         HubSections.build(filter, { masterOn }, 1, 0L, routines = input)
 
@@ -77,11 +80,11 @@ class RoutineHubModelTest {
         val items = build(input())
         assertEquals(listOf(HubItem.RoutineHeader(0), HubItem.NoRoutines(true)), items.take(2))
         // the sections of the kinds are there too, and the list still says there are none
-        assertEquals(HubEmpty.All, HubSections.emptyState(items))
+        assertEquals(HubEmpty.All, emptyOf(items))
         for (kind in HubKinds.kinds()) {
             val filtered = build(input(), filter = kind)
             assertEquals(HubItem.RoutineHeader(0), filtered[0])
-            assertEquals(HubEmpty.Filtered(kind), HubSections.emptyState(filtered))
+            assertEquals(HubEmpty.Filtered(kind), emptyOf(filtered))
             assertEquals(listOf(kind), filtered.filterIsInstance<HubItem.Header>().map { it.kind })
         }
     }
@@ -100,14 +103,14 @@ class RoutineHubModelTest {
         assertEquals(listOf(RoutineStarterLine(StarterKind.NFC, "tag", listOf(StarterEvent.FIRE))), card.starters)
         assertEquals(emptyList<RoutineNote>(), card.notes)
         assertNull(card.run)
-        assertEquals(HubEmpty.None, HubSections.emptyState(build(input(ready(routine("tag"))), masterOn = false)))
+        assertNull(emptyOf(build(input(ready(routine("tag"))), masterOn = false)))
     }
 
     @Test fun aFilterShowsOnlyRoutinesOfThatKind() {
         val input = input(ready(routine("tag")))
         assertEquals(1, build(input, filter = StarterKind.NFC).count { it is HubItem.RoutineCard })
         assertEquals(0, build(input, filter = StarterKind.QR).count { it is HubItem.RoutineCard })
-        assertEquals(HubEmpty.Filtered(StarterKind.QR), HubSections.emptyState(build(input, filter = StarterKind.QR)))
+        assertEquals(HubEmpty.Filtered(StarterKind.QR), emptyOf(build(input, filter = StarterKind.QR)))
     }
 
     @Test fun damagedAndNewerRoutinesAreShownAsSuch() {

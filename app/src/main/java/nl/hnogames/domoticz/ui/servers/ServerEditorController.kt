@@ -244,6 +244,12 @@ class ServerEditorController(
         edit { it.copy(ssids = it.ssids + name) }
     }
 
+    /** "Done" in the network dialog: a typed name is added, and a refused one keeps the dialog open. */
+    fun closeNetworks() {
+        if (step != EditorStep.ADD_NETWORK) return
+        if (SsidRules.clean(networkName).isBlank()) dismiss() else addNetwork()
+    }
+
     fun removeNetwork(ssid: String) = edit { it.copy(ssids = it.ssids - ssid) }
 
     fun setPassword(side: TestedAddress, text: String) {

@@ -100,7 +100,6 @@ sealed class HubItem {
 
 /** Whether there are no routines to show, and of what. */
 sealed class HubEmpty {
-    object None : HubEmpty()
     object All : HubEmpty()
     data class Filtered(val kind: StarterKind) : HubEmpty()
 }
@@ -138,10 +137,6 @@ object HubSections {
         }
         return out
     }
-
-    /** The "no routines yet" the list has to say, [HubEmpty.None] when it has routines or cannot read them. */
-    fun emptyState(items: List<HubItem>): HubEmpty =
-        items.filterIsInstance<HubItem.NoRoutines>().firstOrNull()?.empty ?: HubEmpty.None
 }
 
 /** What the one-tap fix of a banner does. */

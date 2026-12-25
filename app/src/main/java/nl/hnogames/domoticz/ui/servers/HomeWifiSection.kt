@@ -199,6 +199,7 @@ internal class HomeWifiSection(
                 show()
                 // set after show: this one keeps the dialog open
                 getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { editor.addNetwork() }
+                getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { editor.closeNetworks() }
             }
     }
 }
