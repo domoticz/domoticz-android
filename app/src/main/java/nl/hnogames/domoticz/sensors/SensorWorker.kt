@@ -1,0 +1,68 @@
+package nl.hnogames.domoticz.sensors
+
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import nl.hnogames.domoticz.app.AppController
+import nl.hnogames.domoticz.billing.EntitlementRepository
+import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticz.permissions.LocalNetwork
+import nl.hnogames.domoticz.permissions.PermissionGate
+import nl.hnogames.domoticz.sensors.source.AndroidPhoneSource
+import nl.hnogames.domoticz.sensors.source.SensorReader
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerMatch
+import nl.hnogames.domoticzapi.Utils.ServerUtil
+
+/** Runs [SensorRun] once. It always succeeds: the next periodic run is the retry. */
+class SensorWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    override fun doWork(): Result {
+        try {
+            // never two runs at once, so that two never create at once
+            synchronized(LOCK) { run() }
+        } catch (e: Exception) {
+            Log.e(TAG, "Sensor run failed: ${e.javaClass.simpleName}")
+        }
+        return Result.success()
+    }
+
+    private fun run() {
+        val context = applicationContext
+        val store = SensorStore.of(context)
+        val state = store.state() ?: return
+        if (!state.on) return
+        Handler(Looper.getMainLooper()).post { AppController.refreshEntitlementIfOld() }
+        val servers: List<ServerInfo> = ServerUtil(context).serverList.orEmpty()
+        val target = state.server?.let { ServerMatch.find(servers, it.id, it.name) }
+        if (target != null && localNetworkMissing(context, target)) {
+            store.setResult(SensorResult.LOCAL_NETWORK, System.currentTimeMillis())
+            return
+        }
+        SensorRun(
+            store = store,
+            servers = servers,
+            connect = { DomoticzVirtualDevices(context, it) },
+            reader = SensorReader(AndroidPhoneSource(context)),
+            defaultPhoneName = Build.MODEL.orEmpty(),
+            paused = { EntitlementRepository.isPaused() },
+            stopped = { isStopped },
+        ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
+    }
+
+    private fun localNetworkMissing(context: Context, server: ServerInfo): Boolean {
+        if (PermissionGate.isUsable(context, Feature.LOCAL_NETWORK)) return false
+        // resolves host names, which the check after it then knows
+        LocalNetwork.isLocalHostResolved(server.localServerUrl)
+        LocalNetwork.isLocalHostResolved(server.remoteServerUrl)
+        return LocalNetwork.usesLocalNetwork(server)
+    }
+
+    private companion object {
+        const val TAG = "SensorWorker"
+        val LOCK = Any()
+    }
+}

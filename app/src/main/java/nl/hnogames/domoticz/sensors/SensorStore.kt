@@ -21,13 +21,29 @@ class ChosenServer(val id: String, val name: String)
 /** How the last run ended. */
 enum class SensorResult {
     OK, SIGN_IN, NO_RIGHTS, NO_CONNECTION, EXISTING_PHONE, DEVICES_MISSING, SERVER_GONE, REFUSED, LOCAL_NETWORK,
-    FAILED,
+    FAILED, HARDWARE_UNKNOWN,
+}
+
+/** Why a stored device gets no values. */
+enum class DeviceProblem { MISSING, DIFFERENT, FORBIDDEN }
+
+/** Hardware of another install, offered to the user. */
+data class FoundPhone(val idx: Int, val name: String) {
+    override fun toString() = "FoundPhone"
 }
 
 /**
  * A device asked for on a server. [name] is stored before the request; [ref] is null until the device was read back.
  */
-data class StoredDevice(val name: String, val ref: DeviceRef? = null, val sent: Sent? = null) {
+data class StoredDevice(
+    val name: String,
+    val ref: DeviceRef? = null,
+    val sent: Sent? = null,
+    val problem: DeviceProblem? = null,
+    /** How often in a row the account was refused this device, and when last. */
+    val refusals: Int = 0,
+    val refusedAt: Long = 0,
+) {
     override fun toString() = "StoredDevice"
 }
 
@@ -41,7 +57,18 @@ data class ServerRecord(
     val failedAt: Long = 0,
     /** The account may not add devices: not tried again until the user asks. */
     val creationRefused: Boolean = false,
+    /** The code of the hardware here when it is not this install's: the user chose to continue with it. */
+    val code: String? = null,
+    /** Hardware of other installs, waiting for the user's answer. */
+    val found: List<FoundPhone> = emptyList(),
+    val addAsNew: Boolean = false,
 ) {
+    fun with(sensor: PhoneSensor, device: StoredDevice) = copy(devices = devices + (sensor to device))
+
+    /** Changes the device of [sensor], if there still is one. */
+    fun changed(sensor: PhoneSensor, change: (StoredDevice) -> StoredDevice): ServerRecord =
+        devices[sensor]?.let { with(sensor, change(it)) } ?: this
+
     override fun toString() = "ServerRecord"
 }
 
@@ -195,7 +222,15 @@ class SensorStore(private val prefs: SensorPrefs) {
             authFailures = if (json.has(FAILURES)) json.getInt(FAILURES) else 0,
             failedAt = if (json.has(FAILED_AT)) json.getLong(FAILED_AT) else 0,
             creationRefused = json.has(REFUSED) && json.getBoolean(REFUSED),
+            code = if (json.has(CODE)) json.getString(CODE) else null,
+            found = if (json.has(FOUND)) found(json.getJSONArray(FOUND)) else emptyList(),
+            addAsNew = json.has(AS_NEW) && json.getBoolean(AS_NEW),
         )
+    }
+
+    private fun found(array: JSONArray): List<FoundPhone> = (0 until array.length()).map {
+        val json = array.getJSONObject(it)
+        FoundPhone(json.getInt(IDX), json.getString(NAME))
     }
 
     private fun device(json: JSONObject) = StoredDevice(
@@ -210,6 +245,9 @@ class SensorStore(private val prefs: SensorPrefs) {
         } else {
             null
         },
+        problem = DeviceProblem.values().firstOrNull { it.name == json.optString(PROBLEM) },
+        refusals = json.optInt(REFUSALS),
+        refusedAt = json.optLong(REFUSED_AT),
     )
 
     /** Writes [record] into [json], keeping what this version does not know. */
@@ -235,11 +273,18 @@ class SensorStore(private val prefs: SensorPrefs) {
             } else {
                 stored.put(SENT, JSONObject().put(NVALUE, sent.nvalue).put(SVALUE, sent.svalue).put(AT, sent.at))
             }
+            stored.remove(PROBLEM)
+            stored.putOpt(PROBLEM, device.problem?.name)
+                .put(REFUSALS, device.refusals).put(REFUSED_AT, device.refusedAt)
             devices.put(sensor.id, stored)
         }
         // putOpt leaves a null out, so what was there has to go first
         json.remove(HARDWARE_NAME)
         json.remove(HARDWARE)
+        json.remove(CODE)
+        json.putOpt(CODE, record.code).put(AS_NEW, record.addAsNew).put(
+            FOUND, JSONArray(record.found.map { JSONObject().put(IDX, it.idx).put(NAME, it.name) }),
+        )
         return json.putOpt(HARDWARE_NAME, record.hardwareName).putOpt(HARDWARE, record.hardwareIdx)
             .put(DEVICES, devices).put(FAILURES, record.authFailures).put(FAILED_AT, record.failedAt)
             .put(REFUSED, record.creationRefused)
@@ -278,6 +323,11 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val NVALUE = "n"
         private const val SVALUE = "s"
         private const val AT = "t"
+        private const val PROBLEM = "problem"
+        private const val REFUSALS = "refusals"
+        private const val REFUSED_AT = "refusedAt"
+        private const val FOUND = "found"
+        private const val AS_NEW = "asNew"
 
         fun of(context: Context): SensorStore {
             val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)

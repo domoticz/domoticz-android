@@ -1,0 +1,29 @@
+package nl.hnogames.domoticz.sensors
+
+import nl.hnogames.domoticzapi.Containers.HardwareInfo
+
+/** Why a request did not do what it should. */
+enum class DeviceFailure { SIGN_IN, FORBIDDEN, REJECTED, NO_CONNECTION, FAILED }
+
+/** Only the kind of failure: a server's message can quote names and values. */
+class DeviceException(val failure: DeviceFailure) : Exception(failure.name)
+
+/** What a run asks of one server. Every call blocks and throws [DeviceException]. */
+interface VirtualDevices {
+    /** A two-factor code is being waited for: then nothing is sent at all. */
+    fun signInAwaited(): Boolean
+
+    fun hardware(): List<HardwareInfo>
+
+    /** Those of [idx] which exist. */
+    fun devices(idx: List<Int>): List<ListedDevice>
+
+    fun allDevices(): List<ListedDevice>
+
+    /** Adds virtual hardware and gives its idx. */
+    fun addHardware(name: String): Int
+
+    fun createDevice(hardwareIdx: Int, name: String, type: SensorDeviceType): Int
+
+    fun update(idx: Int, value: SensorValue)
+}

@@ -1,0 +1,418 @@
+package nl.hnogames.domoticz.sensors
+
+import nl.hnogames.domoticz.sensors.source.AlarmRaw
+import nl.hnogames.domoticz.sensors.source.BatteryRaw
+import nl.hnogames.domoticz.sensors.source.NetworkRaw
+import nl.hnogames.domoticz.sensors.source.PhoneSource
+import nl.hnogames.domoticz.sensors.source.SensorReader
+import nl.hnogames.domoticzapi.Containers.HardwareInfo
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.util.Random
+
+class SensorRunTest {
+    /** The process is gone. */
+    private class Died : Error()
+
+    private class Prefs : SensorPrefs {
+        var value: String? = null
+        var writes = 0
+        var dieAtWrite = 0
+
+        override fun get(key: String): String? = value
+
+        override fun put(key: String, value: String): Boolean {
+            this.value = value
+            if (++writes == dieAtWrite) throw Died()
+            return true
+        }
+    }
+
+    private class Device(var idx: Int, var hardwareIdx: Int, var name: String, var type: String, var subType: String)
+
+    /** A server which does what it is asked, and can lose the reply or die with the process afterwards. */
+    private class Server : VirtualDevices {
+        val hardware = ArrayList<Pair<Int, String>>()
+        var hardwareType = 15
+        val devices = ArrayList<Device>()
+        val calls = ArrayList<String>()
+        val updates = ArrayList<Pair<Int, String>>()
+        var awaited = false
+        var fail: Pair<String, DeviceFailure>? = null
+        var dieAtCall = 0
+        var onCall: (String) -> Unit = {}
+        private var next = 10
+
+        private fun <T> call(name: String, effect: () -> T): T {
+            calls += name
+            fail?.let { if (name.startsWith(it.first)) throw DeviceException(it.second) }
+            val result = effect()
+            onCall(name)
+            if (calls.size == dieAtCall) throw Died()
+            return result
+        }
+
+        override fun signInAwaited() = awaited
+
+        override fun hardware() = call("hardware") { hardware.map { HardwareInfo(it.first, it.second, hardwareType) } }
+
+        private fun listed(of: List<Device>) = of.map { device ->
+            ListedDevice(
+                device.idx, device.hardwareIdx, hardware.first { it.first == device.hardwareIdx }.second,
+                device.name, device.type, device.subType,
+            )
+        }
+
+        override fun devices(idx: List<Int>) = call("read") { listed(devices.filter { it.idx in idx }) }
+
+        override fun allDevices() = call("all") { listed(devices) }
+
+        override fun addHardware(name: String) = call("addHardware") { next++.also { hardware += it to name } }
+
+        override fun createDevice(hardwareIdx: Int, name: String, type: SensorDeviceType) = call("createDevice") {
+            next++.also { devices += Device(it, hardwareIdx, name, type.replyType, type.replySubType) }
+        }
+
+        override fun update(idx: Int, value: SensorValue) = call("update $idx") {
+            updates += idx to "${value.nvalue}|${value.svalue}"
+            Unit
+        }
+
+        fun count(name: String) = calls.count { it.startsWith(name) }
+
+        fun device(sensor: PhoneSensor) = devices.first { it.name.endsWith(sensor.deviceLabel) }
+    }
+
+    private class Phone : PhoneSource {
+        var level = 80
+        override fun battery() = BatteryRaw(level = level, scale = 100, status = 2, plugged = 1)
+        override fun network() = NetworkRaw(wifi = true)
+        override fun freeBytes(): Long? = null
+        override fun ringerMode(): Int? = null
+        override fun interruptionFilter(): Int? = null
+        override fun powerSaving(): Boolean? = null
+        override fun nextAlarm(): AlarmRaw? = null
+    }
+
+    private val prefs = Prefs()
+    private val store = SensorStore(prefs)
+    private val server = Server()
+    private val phone = Phone()
+    private var now = 1_000_000_000L
+    private var paused = false
+    private val home = ServerInfo().apply {
+        serverName = "Home"
+        setServerUniqueId("h")
+    }
+    private val servers = listOf(home)
+    private val free = listOf(PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGING, PhoneSensor.CONNECTION)
+
+    @Before
+    fun turnOn() {
+        store.setOn(true)
+        store.setServer("h", "Home")
+        store.setPhoneName("Pixel")
+    }
+
+    private fun run(force: Boolean = false, on: Server = server, list: List<ServerInfo> = servers) = SensorRun(
+        store, list, { on }, SensorReader(phone), "Model", { paused }, { now }, Random(1),
+    ).run(force)
+
+    private fun record() = store.record(home, servers)!!
+    private fun result() = store.state()!!.lastResult
+    private fun code() = store.state()!!.installCode!!
+    private fun foreignName() = "Phone sensors: Old [zzzzzz]"
+
+    /** Nothing was made twice, and each sensor writes to its own device. */
+    private fun assertSetUpOnce() {
+        assertEquals(1, server.hardware.size)
+        assertEquals(free.map { "Pixel ${it.deviceLabel}" }, server.devices.map { it.name })
+        for (sensor in free) assertEquals(server.device(sensor).idx, record().devices.getValue(sensor).ref!!.idx)
+    }
+
+    @Test
+    fun theFirstRunMakesTheDevicesAndSends() {
+        run()
+        assertSetUpOnce()
+        assertEquals(listOf("0|80", "1|", "0|Wi-Fi"), server.updates.map { it.second })
+        assertEquals(SensorResult.OK, result())
+
+        server.calls.clear()
+        server.updates.clear()
+        now += 60_000
+        phone.level = 79
+        run()
+        assertEquals(listOf("read", "update ${server.device(PhoneSensor.BATTERY_LEVEL).idx}"), server.calls)
+    }
+
+    @Test
+    fun sendNowRepeatsNumbersButNeverASwitchOrAText() {
+        run()
+        server.updates.clear()
+        run(force = true)
+        assertEquals(listOf("0|80"), server.updates.map { it.second })
+    }
+
+    @Test
+    fun aDeathAfterAnyRequestLeadsToNoSecondDevice() {
+        for (at in 1..15) {
+            setUpAgain()
+            server.dieAtCall = at
+            try {
+                run()
+            } catch (e: Died) {
+                // as meant
+            }
+            server.dieAtCall = 0
+            run()
+            assertSetUpOnce()
+        }
+    }
+
+    @Test
+    fun aDeathAfterAnyStoredStepLeadsToNoSecondDevice() {
+        for (at in 1..20) {
+            setUpAgain()
+            prefs.dieAtWrite = prefs.writes + at
+            try {
+                run()
+            } catch (e: Died) {
+                // as meant
+            }
+            prefs.dieAtWrite = 0
+            run()
+            assertSetUpOnce()
+        }
+    }
+
+    private fun setUpAgain() {
+        server.hardware.clear()
+        server.devices.clear()
+        server.calls.clear()
+        prefs.value = null
+        turnOn()
+    }
+
+    @Test
+    fun aLostReplyLeadsToNoSecondDevice() {
+        for (lost in listOf("addHardware", "createDevice")) {
+            setUpAgain()
+            server.onCall = { if (it == lost) throw DeviceException(DeviceFailure.NO_CONNECTION) }
+            run()
+            assertEquals(SensorResult.NO_CONNECTION, result())
+            server.onCall = {}
+            run()
+            assertSetUpOnce()
+        }
+    }
+
+    @Test
+    fun hardwareOfAnotherInstallIsAskedAboutAndCanBeContinued() {
+        server.hardware += 1 to foreignName()
+        server.devices += Device(2, 1, "Old Battery level", "General", "Percentage")
+        run()
+        assertEquals(SensorResult.EXISTING_PHONE, result())
+        assertEquals(0, server.count("add") + server.count("create") + server.count("update"))
+
+        store.update(home, servers) { SensorActions.continueWith(it, it.found.single()) }
+        run()
+        assertEquals(1, server.hardware.size)
+        assertEquals(3, server.devices.size)
+        assertEquals(2, record().devices.getValue(PhoneSensor.BATTERY_LEVEL).ref!!.idx)
+        assertEquals("Old Charging", server.devices[1].name)
+        assertEquals(3, server.updates.size)
+    }
+
+    @Test
+    fun addingAsANewPhoneLeavesTheOtherHardwareAlone() {
+        server.hardware += 1 to foreignName()
+        server.devices += Device(2, 1, "Pixel Battery level", "General", "Percentage")
+        run()
+        store.update(home, servers, SensorActions::addAsNewPhone)
+        run()
+        assertEquals(2, server.hardware.size)
+        assertEquals(4, server.devices.size)
+        assertTrue(server.updates.none { it.first == 2 })
+    }
+
+    @Test
+    fun aDeletedDeviceIsOnlyMadeAgainWhenAsked() {
+        run()
+        server.devices.remove(server.device(PhoneSensor.CHARGING))
+        run()
+        assertEquals(2, server.devices.size)
+        assertEquals(SensorResult.DEVICES_MISSING, result())
+        assertEquals(DeviceProblem.MISSING, record().devices.getValue(PhoneSensor.CHARGING).problem)
+
+        store.update(home, servers) { SensorActions.createAgain(it, PhoneSensor.CHARGING) }
+        run()
+        assertEquals(3, server.devices.size)
+        assertEquals(SensorResult.OK, result())
+    }
+
+    /** The database was restored: the user's own things now have the stored numbers. */
+    @Test
+    fun aRestoredServerGetsNothingWrittenOrCreatedInAForeignIdx() {
+        run()
+        server.hardware[0] = server.hardware[0].first to "Dummy"
+        for (device in server.devices) device.name = "Kitchen"
+        server.updates.clear()
+        store.update(home, servers) { SensorActions.createAgain(it, PhoneSensor.CONNECTION) }
+        val before = server.count("create") + server.count("add")
+        phone.level = 10
+        run(force = true)
+        assertTrue(server.updates.isEmpty())
+        assertEquals(before, server.count("create") + server.count("add"))
+        assertEquals(SensorResult.HARDWARE_UNKNOWN, result())
+    }
+
+    @Test
+    fun hardwareOfAnotherTypeGetsNoDevices() {
+        run()
+        server.hardwareType = 94
+        store.update(home, servers) { SensorActions.createAgain(it, PhoneSensor.CONNECTION) }
+        server.devices.remove(server.device(PhoneSensor.CONNECTION))
+        run()
+        assertEquals(2, server.devices.size)
+        assertEquals(SensorResult.HARDWARE_UNKNOWN, result())
+    }
+
+    @Test
+    fun renamedHardwareStillTakesANewDevice() {
+        run()
+        server.hardware[0] = server.hardware[0].first to "My phone"
+        server.devices.remove(server.device(PhoneSensor.CONNECTION))
+        store.update(home, servers) { SensorActions.createAgain(it, PhoneSensor.CONNECTION) }
+        run()
+        assertSetUpOnce()
+        assertEquals(SensorResult.OK, result())
+    }
+
+    @Test
+    fun aRefusedSignInWaitsLonger() {
+        server.fail = "hardware" to DeviceFailure.SIGN_IN
+        run()
+        assertEquals(SensorResult.SIGN_IN, result())
+        assertEquals(1, record().authFailures)
+        server.calls.clear()
+        now += 59 * 60_000
+        run(force = true)
+        assertTrue(server.calls.isEmpty())
+        server.fail = null
+        store.update(home, servers, SensorActions::tryAgain)
+        run()
+        assertSetUpOnce()
+        assertEquals(0, record().authFailures)
+    }
+
+    @Test
+    fun anAccountWhichMayNotAddDevicesIsNotAskedAgain() {
+        server.fail = "addHardware" to DeviceFailure.FORBIDDEN
+        run()
+        assertEquals(SensorResult.NO_RIGHTS, result())
+        server.calls.clear()
+        run()
+        assertTrue(server.calls.isEmpty())
+        assertEquals(SensorResult.NO_RIGHTS, result())
+        server.fail = null
+        store.update(home, servers, SensorActions::tryAgain)
+        run()
+        assertSetUpOnce()
+    }
+
+    @Test
+    fun aRefusedDeviceEndsTheRunOnceAndTheOthersGoOn() {
+        run()
+        val battery = server.device(PhoneSensor.BATTERY_LEVEL).idx
+        server.fail = "update $battery" to DeviceFailure.FORBIDDEN
+        server.updates.clear()
+        server.calls.clear()
+        phone.level = 50
+        run(force = true)
+        assertEquals(listOf("read", "update $battery"), server.calls)
+        assertEquals(DeviceProblem.FORBIDDEN, record().devices.getValue(PhoneSensor.BATTERY_LEVEL).problem)
+        assertEquals(SensorResult.OK, result())
+        assertEquals(0, record().authFailures)
+
+        store.update(home, servers) { record ->
+            record.changed(PhoneSensor.CONNECTION) { it.copy(sent = null) }
+        }
+        server.calls.clear()
+        now += 30 * 60_000
+        run()
+        assertEquals(listOf("read", "update ${server.device(PhoneSensor.CONNECTION).idx}"), server.calls)
+        assertEquals(DeviceProblem.FORBIDDEN, record().devices.getValue(PhoneSensor.BATTERY_LEVEL).problem)
+
+        server.fail = null
+        now += 31 * 60_000
+        server.updates.clear()
+        run()
+        assertEquals("0|50", server.updates.first().second)
+        assertNull(record().devices.getValue(PhoneSensor.BATTERY_LEVEL).problem)
+    }
+
+    @Test
+    fun aRejectedUpdateGoesOnAndIsSentAgain() {
+        run()
+        val battery = server.device(PhoneSensor.BATTERY_LEVEL).idx
+        server.fail = "update $battery" to DeviceFailure.REJECTED
+        store.update(home, servers) { record -> record.changed(PhoneSensor.CONNECTION) { it.copy(sent = null) } }
+        server.updates.clear()
+        phone.level = 50
+        run()
+        assertEquals(listOf("0|Wi-Fi"), server.updates.map { it.second })
+        assertNull(record().devices.getValue(PhoneSensor.BATTERY_LEVEL).sent)
+    }
+
+    @Test
+    fun aTimeoutEndsTheRunWithoutAPause() {
+        server.fail = "hardware" to DeviceFailure.NO_CONNECTION
+        run()
+        assertEquals(SensorResult.NO_CONNECTION, result())
+        assertEquals(0, record().authFailures)
+    }
+
+    @Test
+    fun turningOffOrASensorOffCountsAtTheNextRequest() {
+        server.onCall = { if (it == "addHardware") store.setOn(false) }
+        run()
+        assertEquals(listOf("hardware", "addHardware"), server.calls)
+
+        setUpAgain()
+        server.onCall = { if (it == "createDevice") store.setChoice(PhoneSensor.CHARGING, false) }
+        run()
+        assertEquals(listOf("Pixel Battery level", "Pixel Connection type"), server.devices.map { it.name })
+    }
+
+    @Test
+    fun nothingIsAskedWhileACodeIsAwaitedOrTheServerIsGone() {
+        server.awaited = true
+        run()
+        assertEquals(SensorResult.SIGN_IN, result())
+        run(list = emptyList())
+        assertEquals(SensorResult.SERVER_GONE, result())
+        assertTrue(server.calls.isEmpty())
+    }
+
+    @Test
+    fun premiumSensorsNeedPremiumNotBeingPaused() {
+        store.setChoice(PhoneSensor.CHARGER, true)
+        paused = true
+        run()
+        assertEquals(3, server.devices.size)
+        paused = false
+        run()
+        assertEquals("Pixel Charger type", server.devices.last().name)
+    }
+
+    @Test
+    fun damagedDataAsksNothing() {
+        prefs.value = "{"
+        run()
+        assertTrue(server.calls.isEmpty())
+    }
+}

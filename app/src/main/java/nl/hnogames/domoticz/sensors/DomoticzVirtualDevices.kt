@@ -1,0 +1,132 @@
+package nl.hnogames.domoticz.sensors
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import com.android.volley.AuthFailureError
+import com.android.volley.NetworkError
+import com.android.volley.TimeoutError
+import com.android.volley.VolleyError
+import nl.hnogames.domoticz.widgets.WidgetDomoticz
+import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import nl.hnogames.domoticzapi.Containers.HardwareInfo
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Domoticz
+import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
+import nl.hnogames.domoticzapi.Interfaces.HardwareReceiver
+import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver
+import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
+import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
+import nl.hnogames.domoticzapi.Utils.SessionUtil
+import nl.hnogames.domoticzapi.Utils.SignInNeededException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * The requests through the server's pinned instance, shared with widgets and routines, so the app's active server is
+ * never touched. Not for the main thread: each call waits for its answer.
+ */
+class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) : VirtualDevices {
+    private val app = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+
+    override fun signInAwaited(): Boolean = SessionUtil(app).isSignInAwaited(server.serverName)
+
+    override fun hardware(): List<HardwareInfo> = ask { domoticz, answer ->
+        domoticz.getHardwareFresh(object : HardwareReceiver {
+            override fun onReceiveHardware(hardware: ArrayList<HardwareInfo>) = answer.done(hardware)
+            override fun onError(error: Exception?) = answer.failed(error)
+        })
+    }
+
+    override fun devices(idx: List<Int>): List<ListedDevice> =
+        list { domoticz, receiver -> domoticz.getOwnDevicesFresh(receiver, idx) }
+
+    override fun allDevices(): List<ListedDevice> =
+        list { domoticz, receiver -> domoticz.getAllDevicesFresh(receiver) }
+
+    override fun addHardware(name: String): Int = ask { domoticz, answer ->
+        domoticz.addVirtualHardware(name, newIdx(answer))
+    }
+
+    override fun createDevice(hardwareIdx: Int, name: String, type: SensorDeviceType): Int = ask { domoticz, answer ->
+        domoticz.createVirtualDevice(hardwareIdx, name, type.mappedType, type.options, newIdx(answer))
+    }
+
+    override fun update(idx: Int, value: SensorValue) = ask<Unit> { domoticz, answer ->
+        domoticz.updateVirtualDevice(idx, value.nvalue, value.svalue, object : setCommandReceiver {
+            override fun onReceiveResult(result: String?) = answer.done(Unit)
+            override fun onError(error: Exception?) = answer.failed(error)
+        })
+    }
+
+    private fun newIdx(answer: Answer<Int>) = object : NewIdxReceiver {
+        override fun onReceiveIdx(idx: Int) = answer.done(idx)
+        override fun onError(error: Exception?) = answer.failed(error)
+    }
+
+    private fun list(request: (Domoticz, DevicesReceiver) -> Unit): List<ListedDevice> = ask { domoticz, answer ->
+        request(domoticz, object : DevicesReceiver {
+            override fun onReceiveDevices(devices: ArrayList<DevicesInfo>?) =
+                answer.done(devices.orEmpty().map { ListedDevice.of(it) })
+
+            override fun onReceiveDevice(device: DevicesInfo?) = answer.failed(null)
+
+            override fun onError(error: Exception?) = answer.failed(error)
+        })
+    }
+
+    /** The first answer counts, and none after the wait is over. */
+    private class Answer<T> {
+        private val result = AtomicReference<Result<T>?>()
+        private val latch = CountDownLatch(1)
+
+        fun done(value: T) = set(Result.success(value))
+
+        fun failed(error: Exception?) = set(Result.failure(DeviceException(failureOf(error))))
+
+        private fun set(value: Result<T>) {
+            if (result.compareAndSet(null, value)) latch.countDown()
+        }
+
+        fun await(): T {
+            try {
+                latch.await(CALL_MS, TimeUnit.MILLISECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            result.compareAndSet(null, Result.failure(DeviceException(DeviceFailure.NO_CONNECTION)))
+            return result.get()!!.getOrThrow()
+        }
+    }
+
+    private fun <T> ask(request: (Domoticz, Answer<T>) -> Unit): T {
+        val answer = Answer<T>()
+        main.post {
+            try {
+                // the instance registers connectivity listeners, so it is made here
+                request(WidgetDomoticz.forServer(app, server), answer)
+            } catch (e: Exception) {
+                answer.failed(e)
+            }
+        }
+        return answer.await()
+    }
+
+    companion object {
+        private const val CALL_MS = 20_000L
+
+        fun failureOf(error: Throwable?): DeviceFailure {
+            val status = (error as? VolleyError)?.networkResponse?.statusCode
+            return when {
+                error is SignInNeededException -> DeviceFailure.SIGN_IN
+                status == 403 -> DeviceFailure.FORBIDDEN
+                status == 401 || error is AuthFailureError -> DeviceFailure.SIGN_IN
+                status == 400 || error is DomoticzStatusException -> DeviceFailure.REJECTED
+                error is NetworkError || error is TimeoutError -> DeviceFailure.NO_CONNECTION
+                else -> DeviceFailure.FAILED
+            }
+        }
+    }
+}

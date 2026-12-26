@@ -1,0 +1,25 @@
+package nl.hnogames.domoticz.sensors
+
+/** What the user's answers on the page change in a server's record. The next run acts on it. */
+object SensorActions {
+    /** The hardware of an earlier install or another phone is used from now on. */
+    fun continueWith(record: ServerRecord, phone: FoundPhone): ServerRecord = record.copy(
+        code = SensorIdentity.codeOf(phone.name), hardwareName = phone.name, hardwareIdx = phone.idx,
+        devices = emptyMap(), found = emptyList(), addAsNew = false, creationRefused = false,
+    )
+
+    fun addAsNewPhone(record: ServerRecord): ServerRecord = record.copy(found = emptyList(), addAsNew = true)
+
+    /** The sensor's device is made, or found again, by the next run. */
+    fun createAgain(record: ServerRecord, sensor: PhoneSensor): ServerRecord =
+        record.copy(devices = record.devices - sensor)
+
+    /** For hardware which is gone or no longer ours. */
+    fun startOver(): ServerRecord = ServerRecord()
+
+    /** Ends every pause: after a refused sign-in, refused creating or a refused device. */
+    fun tryAgain(record: ServerRecord): ServerRecord = record.copy(
+        authFailures = 0, failedAt = 0, creationRefused = false,
+        devices = record.devices.mapValues { it.value.copy(refusals = 0, refusedAt = 0) },
+    )
+}

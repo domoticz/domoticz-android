@@ -1,0 +1,198 @@
+package nl.hnogames.domoticz.sensors
+
+import nl.hnogames.domoticz.sensors.source.SensorReader
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerMatch
+import java.util.Random
+
+/** Ends a run. [result] is what to tell the user, or null when there is nothing to tell. */
+internal class StopRun(val result: SensorResult? = null) : Exception()
+
+/**
+ * What a run works with. The master switch, the chosen server and each sensor's choice are read again before every
+ * request, so that turning something off counts at once.
+ */
+internal class RunContext(
+    val store: SensorStore,
+    val api: VirtualDevices,
+    private val chosen: ChosenServer,
+    private val target: ServerInfo,
+    private val servers: List<ServerInfo>,
+    private val paused: () -> Boolean,
+    private val stopped: () -> Boolean,
+) {
+    /** Throws when nothing may be asked any more. */
+    fun state(): SensorState {
+        val state = store.state()
+        if (stopped() || state == null || !state.on || state.server?.id != chosen.id ||
+            state.server?.name != chosen.name
+        ) throw StopRun()
+        return state
+    }
+
+    fun active(): List<PhoneSensor> {
+        val state = state()
+        val paused = paused()
+        return PhoneSensor.values().filter { SensorPolicy.sends(it, state.chosen(it), paused) }
+    }
+
+    fun sends(sensor: PhoneSensor): Boolean = sensor in active()
+
+    fun mayAsk() {
+        if (active().isEmpty()) throw StopRun()
+    }
+
+    fun record(): ServerRecord = store.record(target, servers) ?: throw StopRun()
+
+    /** Nothing more is asked when what was done cannot be kept. */
+    fun save(change: (ServerRecord) -> ServerRecord) {
+        if (!store.update(target, servers, change)) throw StopRun()
+    }
+}
+
+/**
+ * One run: check the stored devices, make the missing ones, send what is due. A value only ever goes to a device which
+ * proved to be ours in this run.
+ */
+class SensorRun(
+    private val store: SensorStore,
+    private val servers: List<ServerInfo>,
+    private val connect: (ServerInfo) -> VirtualDevices,
+    private val reader: SensorReader,
+    private val defaultPhoneName: String,
+    private val paused: () -> Boolean,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val random: Random = Random(),
+    private val stopped: () -> Boolean = { false },
+) {
+    /** [force] also sends numbers which did not move. A switch or a text is still only sent on a change. */
+    fun run(force: Boolean = false) {
+        val state = store.state() ?: return
+        if (!state.on) return
+        val chosen = state.server ?: return
+        val target = ServerMatch.find(servers, chosen.id, chosen.name)
+        if (target == null) {
+            store.setResult(SensorResult.SERVER_GONE, clock())
+            return
+        }
+        val record = store.record(target, servers) ?: return
+        if (SensorBackoff.waiting(record.authFailures, record.failedAt, clock())) return
+        val context = RunContext(store, connect(target), chosen, target, servers, paused, stopped)
+        val result = try {
+            work(context, force)
+        } catch (e: StopRun) {
+            e.result
+        } catch (e: DeviceException) {
+            failed(context, e.failure)
+        }
+        if (result != null && store.state()?.on == true) store.setResult(result, clock())
+    }
+
+    private fun work(context: RunContext, force: Boolean): SensorResult {
+        context.mayAsk()
+        if (context.api.signInAwaited()) return SensorResult.SIGN_IN
+        val verified = verify(context)
+        val setup = DeviceSetup(context, random)
+        val told = setup.setUp(verified.values.toList(), defaultPhoneName)
+        send(context, verified + setup.made, force)
+        context.save { it.copy(authFailures = 0, failedAt = 0) }
+        if (told != null) return told
+        val gone = context.record().devices.filterKeys { context.sends(it) }.values
+            .any { it.problem == DeviceProblem.MISSING || it.problem == DeviceProblem.DIFFERENT }
+        return if (gone) SensorResult.DEVICES_MISSING else SensorResult.OK
+    }
+
+    /**
+     * Reads the stored devices back and notes which are no longer ours. Also those of sensors which are off: they can
+     * show that renamed hardware is ours.
+     */
+    private fun verify(context: RunContext): Map<PhoneSensor, DeviceRef> {
+        val record = context.record()
+        val stored = record.devices.filterValues { it.ref != null }
+        if (stored.isEmpty()) return emptyMap()
+        val code = record.code ?: store.state()?.installCode ?: throw StopRun()
+        context.mayAsk()
+        val listed = context.api.devices(stored.values.map { it.ref!!.idx })
+        val own = HashMap<PhoneSensor, DeviceRef>()
+        val problems = stored.mapValues { (sensor, device) ->
+            when (SensorIdentity.check(device.ref!!, device.name, code, listed)) {
+                Ownership.OWN -> {
+                    own[sensor] = device.ref
+                    // a refusal stays until an update gets through
+                    device.problem.takeIf { it == DeviceProblem.FORBIDDEN }
+                }
+                Ownership.MISSING -> DeviceProblem.MISSING
+                Ownership.DIFFERENT -> DeviceProblem.DIFFERENT
+            }
+        }
+        context.save { current ->
+            problems.entries.fold(current) { next, (sensor, problem) ->
+                next.changed(sensor) { it.copy(problem = problem) }
+            }
+        }
+        return own
+    }
+
+    private fun send(context: RunContext, verified: Map<PhoneSensor, DeviceRef>, force: Boolean) {
+        for (sensor in PhoneSensor.values()) {
+            val ref = verified[sensor] ?: continue
+            if (!context.sends(sensor)) continue
+            val device = context.record().devices[sensor] ?: continue
+            val now = clock()
+            if (device.problem == DeviceProblem.FORBIDDEN &&
+                SensorBackoff.waiting(device.refusals, device.refusedAt, now)
+            ) continue
+            val value = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } ?: continue
+            val due = force && sensor.threshold != null || SendPlan.isDue(sensor, device.sent, value, now)
+            if (!due || !context.sends(sensor)) continue
+            try {
+                context.api.update(ref.idx, value)
+            } catch (e: DeviceException) {
+                when (e.failure) {
+                    // checked again in the next run
+                    DeviceFailure.REJECTED -> {
+                        context.save { record -> record.changed(sensor) { it.copy(sent = null) } }
+                        continue
+                    }
+                    // the account may not see or operate this one device. It ends the run, as each 403 can start a
+                    // login, and this device waits longer every time.
+                    DeviceFailure.FORBIDDEN -> {
+                        context.save { record ->
+                            record.changed(sensor) {
+                                it.copy(
+                                    sent = null, problem = DeviceProblem.FORBIDDEN,
+                                    refusals = it.refusals + 1, refusedAt = now,
+                                )
+                            }
+                        }
+                        throw StopRun(SensorResult.OK)
+                    }
+                    else -> throw e
+                }
+            }
+            context.save { record ->
+                record.changed(sensor) {
+                    it.copy(sent = Sent(value.nvalue, value.svalue, now), problem = null, refusals = 0, refusedAt = 0)
+                }
+            }
+        }
+    }
+
+    /** A failure which ends the whole run. */
+    private fun failed(context: RunContext, failure: DeviceFailure): SensorResult? {
+        val result = when (failure) {
+            DeviceFailure.NO_CONNECTION -> return SensorResult.NO_CONNECTION
+            DeviceFailure.REJECTED -> return SensorResult.REFUSED
+            DeviceFailure.SIGN_IN -> SensorResult.SIGN_IN
+            DeviceFailure.FORBIDDEN -> SensorResult.NO_RIGHTS
+            // also a login which was refused arrives as this
+            DeviceFailure.FAILED -> SensorResult.FAILED
+        }
+        return try {
+            context.save { it.copy(authFailures = it.authFailures + 1, failedAt = clock()) }
+            result
+        } catch (e: StopRun) {
+            null
+        }
+    }
+}

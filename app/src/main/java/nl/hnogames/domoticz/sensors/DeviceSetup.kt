@@ -1,0 +1,116 @@
+package nl.hnogames.domoticz.sensors
+
+import nl.hnogames.domoticzapi.Containers.HardwareInfo
+import java.util.Random
+
+/**
+ * Makes what a server does not have yet. It looks before it creates, and stores each name before the request and each
+ * idx right after it, so that a lost reply or a process which dies never leads to a second one.
+ */
+internal class DeviceSetup(private val run: RunContext, private val random: Random) {
+    /** The devices made or found again here, each as the server just listed it. */
+    val made = HashMap<PhoneSensor, DeviceRef>()
+
+    /**
+     * Creates the devices of the chosen sensors which have none. [verified] are the stored devices which proved to be
+     * ours just now. Null when nothing is left to say, else what the user has to know.
+     */
+    fun setUp(verified: List<DeviceRef>, defaultPhoneName: String): SensorResult? {
+        val pending = run.active().filter { run.record().devices[it]?.ref == null }
+        if (pending.isEmpty()) return null
+        val record = run.record()
+        if (record.creationRefused) return SensorResult.NO_RIGHTS
+        val code = record.code ?: run.store.installCode(random) ?: throw StopRun()
+        val phone = record.hardwareName?.let(SensorIdentity::phoneNameOf)
+            ?: run.state().phoneName ?: defaultPhoneName
+        run.mayAsk()
+        val hardware = run.api.hardware()
+
+        val hardwareIdx: Int
+        val stored = record.hardwareIdx
+        if (stored != null) {
+            if (!confirmed(hardware.firstOrNull { it.idx == stored }, code, verified)) return SensorResult.HARDWARE_UNKNOWN
+            hardwareIdx = stored
+        } else {
+            val virtual = hardware.filter { it.type == VIRTUAL_HARDWARE }
+            val own = SensorIdentity.ownHardware(virtual, code)
+            if (own != null) {
+                run.save { it.copy(hardwareName = own.name, hardwareIdx = own.idx) }
+                hardwareIdx = own.idx
+            } else {
+                if (record.hardwareName == null && !record.addAsNew) {
+                    val others = SensorIdentity.foreignHardware(virtual, code)
+                    if (others.isNotEmpty()) {
+                        run.save { it.copy(found = others.map { other -> FoundPhone(other.idx, other.name) }) }
+                        return SensorResult.EXISTING_PHONE
+                    }
+                }
+                hardwareIdx = addHardware(SensorIdentity.hardwareName(phone, code))
+            }
+        }
+        if (run.state().phoneName == null) run.store.setPhoneName(phone)
+        return createDevices(pending, hardwareIdx, phone)
+    }
+
+    /** Domoticz does not check where it creates a device, so a stored hardware idx has to prove that it is ours. */
+    private fun confirmed(hardware: HardwareInfo?, code: String, verified: List<DeviceRef>): Boolean {
+        if (hardware == null || hardware.type != VIRTUAL_HARDWARE) return false
+        val found = SensorIdentity.codeOf(hardware.name)
+        // renamed by the user: then a device of ours has to be in it
+        return found == code || (found == null && verified.any { it.hardwareIdx == hardware.idx })
+    }
+
+    private fun addHardware(name: String): Int {
+        run.save { it.copy(hardwareName = name, found = emptyList()) }
+        run.mayAsk()
+        val idx = creating({ record -> record.copy(hardwareName = null) }) { run.api.addHardware(name) }
+        run.save { it.copy(hardwareIdx = idx) }
+        return idx
+    }
+
+    private fun createDevices(pending: List<PhoneSensor>, hardwareIdx: Int, phone: String): SensorResult? {
+        var listed: List<ListedDevice>? = null
+        for (sensor in pending) {
+            if (!run.sends(sensor)) continue
+            val all = listed ?: run.api.allDevices().also { listed = it }
+            val name = run.record().devices[sensor]?.name ?: SensorIdentity.deviceName(phone, sensor)
+            var found = SensorIdentity.existingDevice(all, hardwareIdx, name, sensor)
+            if (found == null) {
+                run.save { it.with(sensor, StoredDevice(name)) }
+                if (!run.sends(sensor)) continue
+                val idx = creating { run.api.createDevice(hardwareIdx, name, sensor.type) }
+                // the next run finds it by its name
+                if (!run.sends(sensor)) continue
+                found = run.api.devices(listOf(idx))
+                    .firstOrNull { !it.isScene && it.idx == idx && it.hardwareIdx == hardwareIdx }
+                    ?: throw StopRun(SensorResult.FAILED)
+            }
+            val ref = DeviceRef(found.idx, found.hardwareIdx, found.type, found.subType)
+            run.save { it.with(sensor, StoredDevice(found.name, ref)) }
+            made[sensor] = ref
+        }
+        return null
+    }
+
+    /** A 403 ends creating until the user asks again. [undo] takes back what was stored before the request. */
+    private fun creating(undo: (ServerRecord) -> ServerRecord = { it }, request: () -> Int): Int = try {
+        request()
+    } catch (e: DeviceException) {
+        when (e.failure) {
+            DeviceFailure.FORBIDDEN -> {
+                run.save { undo(it).copy(creationRefused = true) }
+                throw StopRun(SensorResult.NO_RIGHTS)
+            }
+            DeviceFailure.REJECTED -> {
+                run.save(undo)
+                throw StopRun(SensorResult.REFUSED)
+            }
+            else -> throw e
+        }
+    }
+
+    private companion object {
+        /** The "Dummy" hardware. */
+        const val VIRTUAL_HARDWARE = 15
+    }
+}

@@ -61,6 +61,8 @@ object SensorIdentity {
     /** The install code in a hardware name; null for any other hardware, also one the user renamed. */
     fun codeOf(hardwareName: String): String? = HARDWARE.find(hardwareName)?.groupValues?.get(2)
 
+    fun phoneNameOf(hardwareName: String): String? = HARDWARE.find(hardwareName)?.groupValues?.get(1)
+
     fun ownHardware(hardware: List<HardwareInfo>, code: String): HardwareInfo? =
         hardware.firstOrNull { codeOf(it.name) == code }
 
