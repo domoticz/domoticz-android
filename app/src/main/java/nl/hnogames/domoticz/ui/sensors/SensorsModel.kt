@@ -10,7 +10,7 @@ import nl.hnogames.domoticz.sensors.ServerRecord
 
 /** What needs the user's attention. In the order of urgency: only the first one shows. */
 enum class SensorsBanner {
-    SIGN_IN, NO_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED,
+    SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED,
     PAUSED,
 }
 
@@ -128,6 +128,7 @@ object SensorsModel {
                 when (it) {
                     SensorsBanner.SIGN_IN -> last == SensorResult.SIGN_IN
                     SensorsBanner.NO_RIGHTS -> record.creationRefused || last == SensorResult.NO_RIGHTS
+                    SensorsBanner.NO_SWITCH_RIGHTS -> last == SensorResult.NO_SWITCH_RIGHTS
                     // gone once answered
                     SensorsBanner.EXISTING_PHONE -> record.found.isNotEmpty()
                     SensorsBanner.HARDWARE_UNKNOWN ->

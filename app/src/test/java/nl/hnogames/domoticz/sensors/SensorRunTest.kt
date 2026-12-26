@@ -415,4 +415,129 @@ class SensorRunTest {
         run()
         assertTrue(server.calls.isEmpty())
     }
+
+    @Test
+    fun aRejectedCreateLeavesTheOtherDevicesGoingAndWaits() {
+        run()
+        store.setChoice(PhoneSensor.CHARGER, true)
+        server.fail = "createDevice" to DeviceFailure.REJECTED
+        server.updates.clear()
+        phone.level = 50
+        run()
+        assertEquals(listOf("0|50"), server.updates.map { it.second })
+        assertEquals(SensorResult.REFUSED, result())
+
+        server.calls.clear()
+        now += 30 * 60_000
+        phone.level = 40
+        run()
+        assertEquals(listOf("read", "update ${server.device(PhoneSensor.BATTERY_LEVEL).idx}"), server.calls)
+        assertEquals(SensorResult.REFUSED, result())
+
+        server.fail = null
+        now += 31 * 60_000
+        run()
+        assertEquals("Pixel Charger type", server.devices.last().name)
+        assertEquals(SensorResult.OK, result())
+    }
+
+    @Test
+    fun anAccountWhichMayNotAddAnExtraDeviceStillSends() {
+        run()
+        store.setChoice(PhoneSensor.CHARGER, true)
+        server.fail = "createDevice" to DeviceFailure.FORBIDDEN
+        server.updates.clear()
+        phone.level = 50
+        run()
+        assertEquals(listOf("0|50"), server.updates.map { it.second })
+        assertEquals(SensorResult.NO_RIGHTS, result())
+
+        server.calls.clear()
+        phone.level = 40
+        run()
+        assertEquals(listOf("read", "update ${server.device(PhoneSensor.BATTERY_LEVEL).idx}"), server.calls)
+    }
+
+    @Test
+    fun aDeviceWhichCannotBeReadBackLeavesTheOthersGoing() {
+        run()
+        store.setChoice(PhoneSensor.CHARGER, true)
+        server.onCall = { if (it == "createDevice") server.devices.last().hardwareIdx = 999 }
+        server.hardware += 999 to "Other"
+        server.updates.clear()
+        phone.level = 50
+        run()
+        assertEquals(listOf("0|50"), server.updates.map { it.second })
+        assertEquals(SensorResult.FAILED, result())
+        server.calls.clear()
+        run()
+        assertEquals(0, server.count("create"))
+    }
+
+    @Test
+    fun ownHardwareWithoutARecordKeepsItsPhoneName() {
+        run()
+        val code = code()
+        prefs.value = null
+        turnOn()
+        // the same install code, and another name than the hardware was made with
+        prefs.value = org.json.JSONObject(prefs.value!!).put("code", code).put("phone", "Other").toString()
+        run()
+        assertSetUpOnce()
+    }
+
+    @Test
+    fun anAccountWhichMayNotSendAnythingPausesTheServer() {
+        server.fail = "update" to DeviceFailure.FORBIDDEN
+        run()
+        assertEquals(1, server.count("update"))
+        assertEquals(SensorResult.NO_SWITCH_RIGHTS, result())
+        server.calls.clear()
+        now += 30 * 60_000
+        run(force = true)
+        assertTrue(server.calls.isEmpty())
+        assertEquals(SensorResult.NO_SWITCH_RIGHTS, result())
+
+        // another device gets its turn after the pause
+        now += 31 * 60_000
+        run()
+        assertEquals(listOf("read", "update ${server.device(PhoneSensor.CHARGING).idx}"), server.calls)
+
+        server.fail = null
+        store.update(home, servers, SensorActions::tryAgain)
+        run()
+        assertEquals(3, server.updates.size)
+        assertEquals(SensorResult.OK, result())
+        assertTrue(record().accepted)
+    }
+
+    @Test
+    fun aSignInOrNewSettingsEndThePause() {
+        run()
+        server.fail = "read" to DeviceFailure.SIGN_IN
+        run()
+        assertEquals(1, record().authFailures)
+        assertEquals(false, SensorSignIn.reset(store, servers, "Elsewhere", false))
+        assertEquals(1, record().authFailures)
+
+        assertTrue(SensorSignIn.reset(store, servers, "Home", false))
+        assertEquals(0, record().authFailures)
+        assertTrue(record().accepted)
+
+        assertTrue(SensorSignIn.reset(store, servers, "Home", true))
+        assertEquals(false, record().accepted)
+    }
+
+    @Test
+    fun aRenamedDeviceStaysKnownWhenTheHardwareIsRenamedLater() {
+        run()
+        server.device(PhoneSensor.BATTERY_LEVEL).name = "Battery"
+        run()
+        server.hardware[0] = server.hardware[0].first to "My phone"
+        server.updates.clear()
+        phone.level = 50
+        run()
+        assertEquals(listOf("0|50"), server.updates.map { it.second })
+        assertEquals(SensorResult.OK, result())
+    }
 }

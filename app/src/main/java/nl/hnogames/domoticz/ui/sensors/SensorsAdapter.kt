@@ -90,6 +90,8 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         val text = when (row.banner) {
             SensorsBanner.SIGN_IN -> context.getString(R.string.sensors_banner_sign_in, row.server)
             SensorsBanner.NO_RIGHTS -> context.getString(R.string.sensors_banner_no_rights)
+            SensorsBanner.NO_SWITCH_RIGHTS ->
+                context.getString(R.string.sensors_banner_no_switch_rights, row.server)
             SensorsBanner.EXISTING_PHONE ->
                 context.getString(R.string.sensors_banner_existing, row.server, row.found.joinToString())
             SensorsBanner.HARDWARE_UNKNOWN -> context.getString(R.string.sensors_banner_hardware, row.server)

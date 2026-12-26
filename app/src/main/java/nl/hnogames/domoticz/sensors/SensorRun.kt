@@ -92,7 +92,7 @@ class SensorRun(
         context.mayAsk()
         if (context.api.signInAwaited()) return SensorResult.SIGN_IN
         val verified = verify(context)
-        val setup = DeviceSetup(context, random)
+        val setup = DeviceSetup(context, random, clock)
         val told = setup.setUp(verified.values.toList(), defaultPhoneName)
         send(context, verified + setup.made, force)
         context.save { it.copy(authFailures = 0, failedAt = 0) }
@@ -125,16 +125,28 @@ class SensorRun(
                 Ownership.DIFFERENT -> DeviceProblem.DIFFERENT
             }
         }
+        // while the hardware carries the code, a device which the user renamed is followed: a later rename of the
+        // hardware then still leaves it known
+        val names = own.mapValues { (_, ref) ->
+            listed.first { !it.isScene && it.idx == ref.idx }
+                .takeIf { SensorIdentity.codeOf(it.hardwareName) == code }?.name
+        }
         context.save { current ->
             problems.entries.fold(current) { next, (sensor, problem) ->
-                next.changed(sensor) { it.copy(problem = problem) }
+                next.changed(sensor) { it.copy(problem = problem, name = names[sensor] ?: it.name) }
             }
         }
         return own
     }
 
     private fun send(context: RunContext, verified: Map<PhoneSensor, DeviceRef>, force: Boolean) {
-        for (sensor in PhoneSensor.values()) {
+        // the ones never refused first: after a pause another device gets its turn
+        val devices = context.record().devices
+        val order = PhoneSensor.values().sortedWith(
+            compareBy<PhoneSensor> { devices[it]?.problem == DeviceProblem.FORBIDDEN }
+                .thenBy { devices[it]?.refusals ?: 0 },
+        )
+        for (sensor in order) {
             val ref = verified[sensor] ?: continue
             if (!context.sends(sensor)) continue
             val device = context.record().devices[sensor] ?: continue
@@ -157,6 +169,7 @@ class SensorRun(
                     // the account may not see or operate this one device. It ends the run, as each 403 can start a
                     // login, and this device waits longer every time.
                     DeviceFailure.FORBIDDEN -> {
+                        val nothingAccepted = !context.record().accepted
                         context.save { record ->
                             record.changed(sensor) {
                                 it.copy(
@@ -165,7 +178,10 @@ class SensorRun(
                                 )
                             }
                         }
-                        throw StopRun(SensorResult.OK)
+                        if (!nothingAccepted) throw StopRun(SensorResult.OK)
+                        // an account which may not operate anything: each device would cost a login of its own
+                        context.save { it.copy(authFailures = it.authFailures + 1, failedAt = now) }
+                        throw StopRun(SensorResult.NO_SWITCH_RIGHTS)
                     }
                     else -> throw e
                 }
@@ -173,7 +189,7 @@ class SensorRun(
             context.save { record ->
                 record.changed(sensor) {
                     it.copy(sent = Sent(value.nvalue, value.svalue, now), problem = null, refusals = 0, refusedAt = 0)
-                }
+                }.copy(accepted = true)
             }
         }
     }

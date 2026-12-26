@@ -17,6 +17,10 @@ object SensorActions {
     /** For hardware which is gone or no longer ours. */
     fun startOver(): ServerRecord = ServerRecord()
 
+    /** A sign-in or new server settings. With [newSettings] the account can be another one. */
+    fun signInChanged(record: ServerRecord, newSettings: Boolean): ServerRecord =
+        tryAgain(record).copy(accepted = record.accepted && !newSettings)
+
     /** Ends every pause: after a refused sign-in, refused creating or a refused device. */
     fun tryAgain(record: ServerRecord): ServerRecord = record.copy(
         authFailures = 0, failedAt = 0, creationRefused = false,

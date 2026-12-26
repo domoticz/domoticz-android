@@ -6,6 +6,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.sensors.SensorSignIn
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -60,7 +61,10 @@ internal class AndroidServerEditorEnv(private val app: Application) : ServerEdit
         servers().updateServer(id, name, edited)
 
     override fun saved(before: ServerInfo?, after: ServerInfo) {
-        if (before != null && connectsElsewhere(before, after)) forgetOld(after)
+        if (before != null && connectsElsewhere(before, after)) {
+            forgetOld(after)
+            SensorSignIn.changed(app, after.serverName.orEmpty(), true)
+        }
         tester.handOver(after)
     }
 

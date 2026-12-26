@@ -86,6 +86,7 @@ class SensorsModelTest {
             SensorResult.SIGN_IN to SensorsBanner.SIGN_IN,
             SensorResult.NO_RIGHTS to SensorsBanner.NO_RIGHTS,
             SensorResult.NO_CONNECTION to SensorsBanner.NO_CONNECTION,
+            SensorResult.NO_SWITCH_RIGHTS to SensorsBanner.NO_SWITCH_RIGHTS,
             SensorResult.LOCAL_NETWORK to SensorsBanner.LOCAL_NETWORK,
             SensorResult.REFUSED to SensorsBanner.REFUSED,
             SensorResult.FAILED to SensorsBanner.FAILED,

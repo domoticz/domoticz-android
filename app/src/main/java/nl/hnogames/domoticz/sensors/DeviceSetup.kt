@@ -7,7 +7,10 @@ import java.util.Random
  * Makes what a server does not have yet. It looks before it creates, and stores each name before the request and each
  * idx right after it, so that a lost reply or a process which dies never leads to a second one.
  */
-internal class DeviceSetup(private val run: RunContext, private val random: Random) {
+internal class DeviceSetup(private val run: RunContext, private val random: Random, private val clock: () -> Long) {
+    /** Ends creating, and nothing else: the devices which there already are still get their values. */
+    private class Refused(val result: SensorResult) : Exception()
+
     /** The devices made or found again here, each as the server just listed it. */
     val made = HashMap<PhoneSensor, DeviceRef>()
 
@@ -16,12 +19,28 @@ internal class DeviceSetup(private val run: RunContext, private val random: Rand
      * ours just now. Null when nothing is left to say, else what the user has to know.
      */
     fun setUp(verified: List<DeviceRef>, defaultPhoneName: String): SensorResult? {
-        val pending = run.active().filter { run.record().devices[it]?.ref == null }
-        if (pending.isEmpty()) return null
+        val missing = run.active().filter { run.record().devices[it]?.ref == null }
+        if (missing.isEmpty()) return null
         val record = run.record()
         if (record.creationRefused) return SensorResult.NO_RIGHTS
+        val pending = missing.filterNot { sensor ->
+            record.devices[sensor]?.let { SensorBackoff.waiting(it.refusals, it.refusedAt, clock()) } == true
+        }
+        // what was told when it was refused stays
+        val held = if (run.state().lastResult == SensorResult.FAILED) SensorResult.FAILED else SensorResult.REFUSED
+        if (pending.isEmpty()) return held
+        return try {
+            create(record, pending, verified, defaultPhoneName) ?: held.takeIf { pending.size < missing.size }
+        } catch (e: Refused) {
+            e.result
+        }
+    }
+
+    private fun create(
+        record: ServerRecord, pending: List<PhoneSensor>, verified: List<DeviceRef>, defaultPhoneName: String,
+    ): SensorResult? {
         val code = record.code ?: run.store.installCode(random) ?: throw StopRun()
-        val phone = record.hardwareName?.let(SensorIdentity::phoneNameOf)
+        var phone = record.hardwareName?.let(SensorIdentity::phoneNameOf)
             ?: run.state().phoneName ?: defaultPhoneName
         run.mayAsk()
         val hardware = run.api.hardware()
@@ -35,6 +54,8 @@ internal class DeviceSetup(private val run: RunContext, private val random: Rand
             val virtual = hardware.filter { it.type == VIRTUAL_HARDWARE }
             val own = SensorIdentity.ownHardware(virtual, code)
             if (own != null) {
+                // its devices carry this name, also when the app was told another one since
+                phone = SensorIdentity.phoneNameOf(own.name) ?: phone
                 run.save { it.copy(hardwareName = own.name, hardwareIdx = own.idx) }
                 hardwareIdx = own.idx
             } else {
@@ -49,7 +70,8 @@ internal class DeviceSetup(private val run: RunContext, private val random: Rand
             }
         }
         if (run.state().phoneName == null) run.store.setPhoneName(phone)
-        return createDevices(pending, hardwareIdx, phone)
+        createDevices(pending, hardwareIdx, phone)
+        return null
     }
 
     /** Domoticz does not check where it creates a device, so a stored hardware idx has to prove that it is ours. */
@@ -68,7 +90,7 @@ internal class DeviceSetup(private val run: RunContext, private val random: Rand
         return idx
     }
 
-    private fun createDevices(pending: List<PhoneSensor>, hardwareIdx: Int, phone: String): SensorResult? {
+    private fun createDevices(pending: List<PhoneSensor>, hardwareIdx: Int, phone: String) {
         var listed: List<ListedDevice>? = null
         for (sensor in pending) {
             if (!run.sends(sensor)) continue
@@ -78,32 +100,50 @@ internal class DeviceSetup(private val run: RunContext, private val random: Rand
             if (found == null) {
                 run.save { it.with(sensor, StoredDevice(name)) }
                 if (!run.sends(sensor)) continue
-                val idx = creating { run.api.createDevice(hardwareIdx, name, sensor.type) }
+                val idx = creating(rejected = { waitLonger(sensor) }) {
+                    run.api.createDevice(hardwareIdx, name, sensor.type)
+                }
                 // the next run finds it by its name
                 if (!run.sends(sensor)) continue
                 found = run.api.devices(listOf(idx))
                     .firstOrNull { !it.isScene && it.idx == idx && it.hardwareIdx == hardwareIdx }
-                    ?: throw StopRun(SensorResult.FAILED)
+                if (found == null) {
+                    waitLonger(sensor)
+                    throw Refused(SensorResult.FAILED)
+                }
             }
             val ref = DeviceRef(found.idx, found.hardwareIdx, found.type, found.subType)
             run.save { it.with(sensor, StoredDevice(found.name, ref)) }
             made[sensor] = ref
         }
-        return null
     }
 
-    /** A 403 ends creating until the user asks again. [undo] takes back what was stored before the request. */
-    private fun creating(undo: (ServerRecord) -> ServerRecord = { it }, request: () -> Int): Int = try {
+    /** So that a device which is refused every time is not asked for in every run. */
+    private fun waitLonger(sensor: PhoneSensor) {
+        val now = clock()
+        run.save { record ->
+            record.changed(sensor) { it.copy(refusals = it.refusals + 1, refusedAt = now) }
+        }
+    }
+
+    /**
+     * A 403 ends creating until the user asks again. [undo] takes back what was stored before the request, [rejected]
+     * notes a request which the server turned down.
+     */
+    private fun creating(
+        undo: (ServerRecord) -> ServerRecord = { it }, rejected: () -> Unit = {}, request: () -> Int,
+    ): Int = try {
         request()
     } catch (e: DeviceException) {
         when (e.failure) {
             DeviceFailure.FORBIDDEN -> {
                 run.save { undo(it).copy(creationRefused = true) }
-                throw StopRun(SensorResult.NO_RIGHTS)
+                throw Refused(SensorResult.NO_RIGHTS)
             }
             DeviceFailure.REJECTED -> {
                 run.save(undo)
-                throw StopRun(SensorResult.REFUSED)
+                rejected()
+                throw Refused(SensorResult.REFUSED)
             }
             else -> throw e
         }

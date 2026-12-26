@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.fragment.app.FragmentActivity
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.sensors.SensorSignIn
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import nl.hnogames.domoticzapi.Utils.SessionUtil
@@ -119,11 +120,13 @@ object SignIn {
     fun signedIn(context: Context, name: String) {
         desk.signedIn(name)
         cancelNotice(context, name)
+        SensorSignIn.changed(context, name, false)
     }
 
     private fun settled(context: Context, name: String) {
         desk.settled(name)
         cancelNotice(context, name)
+        SensorSignIn.changed(context, name, false)
     }
 
     private fun cancelNotice(context: Context, name: String) =

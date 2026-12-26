@@ -21,7 +21,7 @@ class ChosenServer(val id: String, val name: String)
 /** How the last run ended. */
 enum class SensorResult {
     OK, SIGN_IN, NO_RIGHTS, NO_CONNECTION, EXISTING_PHONE, DEVICES_MISSING, SERVER_GONE, REFUSED, LOCAL_NETWORK,
-    FAILED, HARDWARE_UNKNOWN,
+    FAILED, HARDWARE_UNKNOWN, NO_SWITCH_RIGHTS,
 }
 
 /** Why a stored device gets no values. */
@@ -62,6 +62,8 @@ data class ServerRecord(
     /** Hardware of other installs, waiting for the user's answer. */
     val found: List<FoundPhone> = emptyList(),
     val addAsNew: Boolean = false,
+    /** The server took a value from this account, so a refusal is about one device. */
+    val accepted: Boolean = false,
 ) {
     fun with(sensor: PhoneSensor, device: StoredDevice) = copy(devices = devices + (sensor to device))
 
@@ -225,6 +227,7 @@ class SensorStore(private val prefs: SensorPrefs) {
             code = if (json.has(CODE)) json.getString(CODE) else null,
             found = if (json.has(FOUND)) found(json.getJSONArray(FOUND)) else emptyList(),
             addAsNew = json.has(AS_NEW) && json.getBoolean(AS_NEW),
+            accepted = json.has(ACCEPTED) && json.getBoolean(ACCEPTED),
         )
     }
 
@@ -287,7 +290,7 @@ class SensorStore(private val prefs: SensorPrefs) {
         )
         return json.putOpt(HARDWARE_NAME, record.hardwareName).putOpt(HARDWARE, record.hardwareIdx)
             .put(DEVICES, devices).put(FAILURES, record.authFailures).put(FAILED_AT, record.failedAt)
-            .put(REFUSED, record.creationRefused)
+            .put(REFUSED, record.creationRefused).put(ACCEPTED, record.accepted)
     }
 
     companion object {
@@ -328,6 +331,7 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val REFUSED_AT = "refusedAt"
         private const val FOUND = "found"
         private const val AS_NEW = "asNew"
+        private const val ACCEPTED = "accepted"
 
         fun of(context: Context): SensorStore {
             val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
