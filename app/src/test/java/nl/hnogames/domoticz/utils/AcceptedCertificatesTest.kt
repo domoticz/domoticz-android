@@ -78,7 +78,69 @@ class AcceptedCertificatesTest {
         }
     }
 
+    /** All of one key and subject, and able to sign others, as openssl makes them by default. */
+    @Test fun aRenewalHasTheSameAlternativeNames() {
+        val first = certificate(SAN_FIRST)
+        fun passes(kept: X509Certificate, presented: String, expired: Boolean) =
+            trusts(accepted(kept), expired, certificate(presented)) ||
+                AcceptedCertificates.vouchesFor(arrayOf(certificate(presented)), accepted(kept))
+        assertTrue(passes(first, SAN_FIRST, false))
+        // the order says nothing
+        assertTrue(AcceptedCertificates.vouchesFor(arrayOf(certificate(SAN_REORDERED)), accepted(first)))
+        for (other in listOf(SAN_WIDER, SAN_OTHER, SAN_NONE)) {
+            assertFalse(passes(first, other, false))
+            assertFalse(passes(first, other, true))
+        }
+        assertFalse(passes(certificate(SAN_NONE), SAN_OTHER, false))
+    }
+
+    @Test fun onlyASelfSignedCertificateIsRenewed() {
+        assertFalse(AcceptedCertificates.vouchesFor(arrayOf(certificate(SAN_FIRST)), accepted(certificate(SIGNED))))
+    }
+
     private companion object {
+        const val SAN_FIRST =
+            "MIIBnjCCAUSgAwIBAgIUGZ0xIAYVeqH8szvvWKuQ31KG2EAwCgYIKoZIzj0EAwIwFTETMBEGA1UEAwwKcmVuZXcudGVzdDAgFw0y" +
+            "NjEyMjYxMzMxMDBaGA8yMTI2MTIwMjEzMzEwMFowFTETMBEGA1UEAwwKcmVuZXcudGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEH" +
+            "A0IABDIrEaSlSHt+zg0R1dK70U9N2HBlAojpm/r3EuMrjWChB6EGGDgbNlYPMngsXjFLVP8bW8Q2KmJa4lsnRWOHO1CjcDBuMB0G" +
+            "A1UdDgQWBBSTuYbNYEgO5ARCCX+5R4S6deXgIDAfBgNVHSMEGDAWgBSTuYbNYEgO5ARCCX+5R4S6deXgIDAPBgNVHRMBAf8EBTAD" +
+            "AQH/MBsGA1UdEQQUMBKCCnJlbmV3LnRlc3SHBMAAAgEwCgYIKoZIzj0EAwIDSAAwRQIgSBGo8Oytux4AhKTztIUzR/Jf47ODpaqf" +
+            "TaJd2EcYqYgCIQCHnxKhZJ23CPib7DuA8KKvoRoo6qhDiPrV7utbU+DFLw=="
+        const val SAN_REORDERED =
+            "MIIBnzCCAUSgAwIBAgIUUXZrzY5saqJLKpTUNDaYFD+G/DUwCgYIKoZIzj0EAwIwFTETMBEGA1UEAwwKcmVuZXcudGVzdDAgFw0y" +
+            "NjEyMjYxMzMxMDBaGA8yMTI2MTIwMjEzMzEwMFowFTETMBEGA1UEAwwKcmVuZXcudGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEH" +
+            "A0IABDIrEaSlSHt+zg0R1dK70U9N2HBlAojpm/r3EuMrjWChB6EGGDgbNlYPMngsXjFLVP8bW8Q2KmJa4lsnRWOHO1CjcDBuMB0G" +
+            "A1UdDgQWBBSTuYbNYEgO5ARCCX+5R4S6deXgIDAfBgNVHSMEGDAWgBSTuYbNYEgO5ARCCX+5R4S6deXgIDAPBgNVHRMBAf8EBTAD" +
+            "AQH/MBsGA1UdEQQUMBKHBMAAAgGCCnJlbmV3LnRlc3QwCgYIKoZIzj0EAwIDSQAwRgIhAKlyKfFTBLLWnyXkC4JlwURGiW5V7yg7" +
+            "JJ5DLmkH4fMBAiEA3AxszV2kLBJtuWcDaUWFHxWzSdhpd8r0PaATGu+v428="
+        const val SAN_WIDER =
+            "MIIBqDCCAU6gAwIBAgIUJVSAoz/OcA48tM1zcPAIqLrhMrUwCgYIKoZIzj0EAwIwFTETMBEGA1UEAwwKcmVuZXcudGVzdDAgFw0y" +
+            "NjEyMjYxMzMxMDBaGA8yMTI2MTIwMjEzMzEwMFowFTETMBEGA1UEAwwKcmVuZXcudGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEH" +
+            "A0IABDIrEaSlSHt+zg0R1dK70U9N2HBlAojpm/r3EuMrjWChB6EGGDgbNlYPMngsXjFLVP8bW8Q2KmJa4lsnRWOHO1CjejB4MB0G" +
+            "A1UdDgQWBBSTuYbNYEgO5ARCCX+5R4S6deXgIDAfBgNVHSMEGDAWgBSTuYbNYEgO5ARCCX+5R4S6deXgIDAPBgNVHRMBAf8EBTAD" +
+            "AQH/MCUGA1UdEQQeMByCCnJlbmV3LnRlc3SHBMAAAgGCCGFueS5ob3N0MAoGCCqGSM49BAMCA0gAMEUCIQCfEl/uehn2LHRUNMFC" +
+            "iTuDl/IfozJVycgwYuhPlJtxRQIgY/oBjID268XSffQ+DSgtOCxLKMH30unWFV7JuG0C4jQ="
+        const val SAN_OTHER =
+            "MIIBljCCATygAwIBAgIUUZiPTeJDJB5oUA1vuSjhrEbq/jgwCgYIKoZIzj0EAwIwFTETMBEGA1UEAwwKcmVuZXcudGVzdDAgFw0y" +
+            "NjEyMjYxMzMxMDBaGA8yMTI2MTIwMjEzMzEwMFowFTETMBEGA1UEAwwKcmVuZXcudGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEH" +
+            "A0IABDIrEaSlSHt+zg0R1dK70U9N2HBlAojpm/r3EuMrjWChB6EGGDgbNlYPMngsXjFLVP8bW8Q2KmJa4lsnRWOHO1CjaDBmMB0G" +
+            "A1UdDgQWBBSTuYbNYEgO5ARCCX+5R4S6deXgIDAfBgNVHSMEGDAWgBSTuYbNYEgO5ARCCX+5R4S6deXgIDAPBgNVHRMBAf8EBTAD" +
+            "AQH/MBMGA1UdEQQMMAqCCGFueS5ob3N0MAoGCCqGSM49BAMCA0gAMEUCIQCdEpGinLGRw4Y+9JxvLHuhjAKE0hA/RvE5QaxWRTZy" +
+            "WQIgbzyOgeHJFk3WHtRNzSzGkph0bPSPZ/g/GJhbsgOpFO0="
+        const val SAN_NONE =
+            "MIIBgTCCASegAwIBAgIUV0PbhSd7NigbN2dC6Tlwn/1jQyowCgYIKoZIzj0EAwIwFTETMBEGA1UEAwwKcmVuZXcudGVzdDAgFw0y" +
+            "NjEyMjYxMzMxMDBaGA8yMTI2MTIwMjEzMzEwMFowFTETMBEGA1UEAwwKcmVuZXcudGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEH" +
+            "A0IABDIrEaSlSHt+zg0R1dK70U9N2HBlAojpm/r3EuMrjWChB6EGGDgbNlYPMngsXjFLVP8bW8Q2KmJa4lsnRWOHO1CjUzBRMB0G" +
+            "A1UdDgQWBBSTuYbNYEgO5ARCCX+5R4S6deXgIDAfBgNVHSMEGDAWgBSTuYbNYEgO5ARCCX+5R4S6deXgIDAPBgNVHRMBAf8EBTAD" +
+            "AQH/MAoGCCqGSM49BAMCA0gAMEUCIAX6UqLfMVOK+ZmwGsdZX+fKvbbZ4wS6A/1fdqZvAxSWAiEAoCsJUtOIivNsn0V0PuKDSsAI" +
+            "CkzueR62LdCUjWLS4Fk="
+        const val SIGNED =
+            "MIIBeDCCAR6gAwIBAgIBBzAKBggqhkjOPQQDAjATMREwDwYDVQQDDAhPdGhlci1DQTAgFw0yNjEyMjYxMzMxMDBaGA8yMTI2MTIw" +
+            "MjEzMzEwMFowFTETMBEGA1UEAwwKcmVuZXcudGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABDIrEaSlSHt+zg0R1dK70U9N" +
+            "2HBlAojpm/r3EuMrjWChB6EGGDgbNlYPMngsXjFLVP8bW8Q2KmJa4lsnRWOHO1CjXzBdMBsGA1UdEQQUMBKCCnJlbmV3LnRlc3SH" +
+            "BMAAAgEwHQYDVR0OBBYEFJO5hs1gSA7kBEIJf7lHhLp15eAgMB8GA1UdIwQYMBaAFJgWS+N8EcVhDkdExDywLWqxxW4OMAoGCCqG" +
+            "SM49BAMCA0gAMEUCICMJ69LqTrJTmVm0BDNH1gNpm4GeeGFavK05lZJO3CjbAiEAxiCEKJL1F1aILqmaEL5hn5uKeVcDWldK7X5b" +
+            "Ewv/Krs="
         const val RENEW_FIRST =
             "MIIBXjCCAQOgAwIBAgIUEOZIzGI8TAWeAOxBUQGif2iws+YwCgYIKoZIzj0EAwIwFTETMBEGA1UEAwwKcmVuZXcudGVzdDAgFw0y" +
             "NjEyMjYxMTQyNTlaGA8yMTI2MTIwMjExNDI1OVowFTETMBEGA1UEAwwKcmVuZXcudGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEH" +

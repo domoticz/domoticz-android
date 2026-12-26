@@ -4,9 +4,11 @@ import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateParsingException;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
@@ -30,8 +32,9 @@ public final class AcceptedCertificates {
 
     /**
      * Whether an accepted certificate stands behind [chain]: its certificate itself, one which may sign others and
-     * signed it, directly or through the chain, or an earlier self-signed certificate of the same key and subject which
-     * it renews. The platform does not ask this of a trust anchor.
+     * signed it, directly or through the chain, or an earlier self-signed certificate of the same key, subject and
+     * alternative names which it renews. A self-signed [chain] passes only as itself or as such a renewal, also when
+     * the earlier one may sign others. The platform does not ask this of a trust anchor.
      */
     public static boolean vouchesFor(X509Certificate[] chain, KeyStore accepted) {
         try {
@@ -41,7 +44,8 @@ public final class AcceptedCertificates {
                 Certificate certificate = accepted.getCertificate(alias);
                 if (certificate instanceof X509Certificate) kept.add((X509Certificate) certificate);
             }
-            if (renews(chain[0], kept)) return true;
+            // the key of a self-signed one is its own: as an "authority" it would pass with any names
+            if (isSelfSigned(chain[0])) return renews(chain[0], kept);
             X509Certificate current = chain[0];
             // as many steps as the chain has, so that a circle ends
             for (int step = 0; step < chain.length; step++) {
@@ -56,23 +60,52 @@ public final class AcceptedCertificates {
     }
 
     /**
-     * Self-signed, within its validity dates, and with the key and subject of an accepted certificate: only the holder
-     * of the accepted key can have made it.
+     * Whether the self-signed [certificate] is within its validity dates and has the key, subject and alternative names
+     * of an accepted self-signed certificate: only the holder of the accepted key can have made it, and it names no
+     * other host.
      */
     private static boolean renews(X509Certificate certificate, List<X509Certificate> accepted) {
-        if (!certificate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal())) return false;
         try {
             certificate.checkValidity();
-            certificate.verify(certificate.getPublicKey());
         } catch (GeneralSecurityException e) {
             return false;
         }
+        List<String> names = alternativeNames(certificate);
+        if (names == null) return false;
         for (X509Certificate kept : accepted) {
             if (kept.getSubjectX500Principal().equals(certificate.getSubjectX500Principal())
-                    && Arrays.equals(kept.getPublicKey().getEncoded(), certificate.getPublicKey().getEncoded()))
+                    && Arrays.equals(kept.getPublicKey().getEncoded(), certificate.getPublicKey().getEncoded())
+                    && isSelfSigned(kept) && names.equals(alternativeNames(kept)))
                 return true;
         }
         return false;
+    }
+
+    private static boolean isSelfSigned(X509Certificate certificate) {
+        if (!certificate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal())) return false;
+        try {
+            certificate.verify(certificate.getPublicKey());
+            return true;
+        } catch (GeneralSecurityException e) {
+            return false;
+        }
+    }
+
+    /** The subject alternative names in a fixed order; empty without any, null when they cannot be read. */
+    private static List<String> alternativeNames(X509Certificate certificate) {
+        try {
+            Collection<List<?>> names = certificate.getSubjectAlternativeNames();
+            // some parsers give null, and not an exception, for names which they cannot read
+            if (names == null) {
+                return certificate.getExtensionValue("2.5.29.17") == null ? new ArrayList<>() : null;
+            }
+            List<String> result = new ArrayList<>();
+            for (List<?> name : names) result.add(Arrays.deepToString(name.toArray()));
+            Collections.sort(result);
+            return result;
+        } catch (CertificateParsingException e) {
+            return null;
+        }
     }
 
     /** The one of [candidates] which signed [certificate] and may sign others. */
@@ -94,14 +127,6 @@ public final class AcceptedCertificates {
     /** An authority, or a self-signed root of version 1, which has no way to say that it is one. */
     private static boolean maySign(X509Certificate certificate) {
         if (certificate.getBasicConstraints() >= 0) return true;
-        if (certificate.getVersion() != 1
-                || !certificate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal()))
-            return false;
-        try {
-            certificate.verify(certificate.getPublicKey());
-            return true;
-        } catch (GeneralSecurityException e) {
-            return false;
-        }
+        return certificate.getVersion() == 1 && isSelfSigned(certificate);
     }
 }
