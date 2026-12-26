@@ -14,7 +14,6 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.slider.Slider
@@ -25,6 +24,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.dialog.DialogFactory
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import java.util.function.Consumer
 
@@ -33,7 +33,7 @@ import java.util.function.Consumer
  * and the Night and Full light buttons. Only the idx is kept in the arguments; the sheet asks its page ([ColorLightHost])
  * for the device again, so it survives a rebuild of the process, and closes when the page or the device is gone.
  */
-class ColorLightSheet : BottomSheetDialogFragment() {
+class ColorLightSheet : AppBottomSheet() {
     private val model by lazy { ViewModelProvider(this)[ColorLightViewModel::class.java] }
     private val controller get() = model.controller
 

@@ -7,17 +7,17 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.lifecycle.ViewModelProvider
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.routines.StarterDisplayText
 import nl.hnogames.domoticz.ui.routines.RoutineTexts
 import nl.hnogames.domoticz.ui.routines.StarterTexts
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 
 /**
  * The starters of other routines that can be added to the routine; a voice phrase that is taken says so. Shown by the
  * editor in its child fragment manager, whose view model it uses.
  */
-class RoutineSourceSheet : BottomSheetDialogFragment() {
+class RoutineSourceSheet : AppBottomSheet() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.sheet_routine_source, container, false)

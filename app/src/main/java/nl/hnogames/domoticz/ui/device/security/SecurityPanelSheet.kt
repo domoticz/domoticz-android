@@ -12,15 +12,13 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 import nl.hnogames.domoticzapi.DomoticzValues
 
 /**
@@ -28,7 +26,7 @@ import nl.hnogames.domoticzapi.DomoticzValues
  * the device (for its name) is asked again from the page ([SecurityPanelHost]). On success the sheet posts [RESULT_KEY]
  * to the page ([listen]) and closes; closing any other way ends a running countdown (when the fragment is cleared, not on a rotation) and sends nothing.
  */
-class SecurityPanelSheet : BottomSheetDialogFragment() {
+class SecurityPanelSheet : AppBottomSheet() {
     private lateinit var model: SecurityPanelViewModel
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
@@ -39,10 +37,6 @@ class SecurityPanelSheet : BottomSheetDialogFragment() {
         val dialog = super.onCreateDialog(savedInstanceState)
         // the PIN field and the buttons stay above the keyboard
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        (dialog as? BottomSheetDialog)?.behavior?.apply {
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-        }
         return dialog
     }
 

@@ -2,7 +2,6 @@ package nl.hnogames.domoticz.speech
 
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
-import android.app.Dialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,9 +17,6 @@ import androidx.core.os.bundleOf
 import androidx.core.view.forEach
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.ViewModelProvider
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -34,6 +30,7 @@ import nl.hnogames.domoticz.ui.routines.StarterTexts
 import nl.hnogames.domoticz.containers.SpeechInfo
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.TalkBackUtil
 import java.util.Locale
@@ -44,7 +41,7 @@ import nl.hnogames.domoticz.ui.device.detail.SheetShow
  * run a command by hand. Listening starts when the sheet opens. The recognizer lives in [SpeechViewModel], so a
  * rotation keeps listening. A sent command posts [RESULT_KEY] to the activity ([listen]) and closes the sheet.
  */
-class SpeechSheet : BottomSheetDialogFragment() {
+class SpeechSheet : AppBottomSheet() {
     private lateinit var model: SpeechViewModel
     private val handler = Handler(Looper.getMainLooper())
     private var pulse: ObjectAnimator? = null
@@ -66,15 +63,6 @@ class SpeechSheet : BottomSheetDialogFragment() {
 
     private var talkBack: TalkBackUtil? = null
     private var readout: SpeechReadout? = null
-
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val dialog = super.onCreateDialog(savedInstanceState)
-        (dialog as? BottomSheetDialog)?.behavior?.apply {
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-        }
-        return dialog
-    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.sheet_speech, container, false)

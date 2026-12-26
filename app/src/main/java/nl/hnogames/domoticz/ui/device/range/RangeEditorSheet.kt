@@ -17,7 +17,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
@@ -32,6 +31,7 @@ import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 import nl.hnogames.domoticz.utils.ServerErrors
 
 /**
@@ -40,7 +40,7 @@ import nl.hnogames.domoticz.utils.ServerErrors
  * and the rows then live in the [RangeEditorViewModel], so a rotation keeps them. While the rows are changed the sheet
  * cannot be dragged away and Back asks before it discards them.
  */
-class RangeEditorSheet : BottomSheetDialogFragment() {
+class RangeEditorSheet : AppBottomSheet() {
     private lateinit var model: RangeEditorViewModel
     private var behavior: BottomSheetBehavior<*>? = null
     private var back: OnBackPressedCallback? = null
@@ -54,11 +54,7 @@ class RangeEditorSheet : BottomSheetDialogFragment() {
         val dialog = super.onCreateDialog(savedInstanceState)
         // the fields and the buttons stay above the keyboard
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        (dialog as? BottomSheetDialog)?.behavior?.apply {
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-            behavior = this
-        }
+        behavior = (dialog as? BottomSheetDialog)?.behavior
         return dialog
     }
 

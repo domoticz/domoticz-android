@@ -9,11 +9,11 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.os.bundleOf
 import androidx.fragment.app.setFragmentResult
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 
 /** Common Material 3 modal bottom sheet for permission explanations. Reports its result via the FragmentResult API. */
-abstract class BasePermissionSheet : BottomSheetDialogFragment() {
+abstract class BasePermissionSheet : AppBottomSheet() {
     private var answered = false
 
     protected val feature: Feature

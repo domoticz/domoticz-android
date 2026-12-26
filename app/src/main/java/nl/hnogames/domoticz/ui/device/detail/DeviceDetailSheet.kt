@@ -16,6 +16,7 @@ import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.KeySource
 import nl.hnogames.domoticz.ui.device.history.UserRights
 import nl.hnogames.domoticz.ui.device.range.RangeEditorSheet
+import nl.hnogames.domoticz.ui.sheet.openSheet
 
 /**
  * The detail sheet of one device: a bottom sheet (half expanded, then draggable up) below 600dp window width, a side
@@ -101,6 +102,7 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
 
     override fun onStart() {
         super.onStart()
+        openSheet(dialog, halfInPortrait = true)
         val key = key()
         val host = host()
         if (key == null || host == null) {

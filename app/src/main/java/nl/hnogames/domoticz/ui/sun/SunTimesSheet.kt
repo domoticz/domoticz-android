@@ -10,12 +10,12 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.color.MaterialColors
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 
 /** Bottom sheet with the 24h sun band and the sun and twilight times as a legend. Times come through the arguments, so it survives rotation. */
-class SunTimesSheet : BottomSheetDialogFragment() {
+class SunTimesSheet : AppBottomSheet() {
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =

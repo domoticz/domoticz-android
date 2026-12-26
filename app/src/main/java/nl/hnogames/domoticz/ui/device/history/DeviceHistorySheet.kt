@@ -15,12 +15,12 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.tabs.TabLayout
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.KeySource
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 import nl.hnogames.domoticz.utils.ServerErrors
 import nl.hnogames.domoticz.utils.UsefulBits
 
@@ -29,12 +29,14 @@ import nl.hnogames.domoticz.utils.UsefulBits
  * is selected. The subject is kept in the arguments only (it survives a rotation and process death); the loader and the
  * selected tab live in [DeviceHistoryViewModel].
  */
-class DeviceHistorySheet : BottomSheetDialogFragment() {
+class DeviceHistorySheet : AppBottomSheet() {
     private lateinit var model: DeviceHistoryViewModel
     private var subject: HistorySubject? = null
     private var shownTab: HistoryTab? = null
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
+
+    override val halfInPortrait: Boolean get() = true
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState)

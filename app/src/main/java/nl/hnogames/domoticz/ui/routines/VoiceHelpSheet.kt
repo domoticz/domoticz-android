@@ -14,13 +14,13 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.FragmentManager
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.color.MaterialColors
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.speech.SpeechMatcher
 import nl.hnogames.domoticz.speech.VoiceTemplates
 import nl.hnogames.domoticz.routines.engine.RoutineStore
 import nl.hnogames.domoticz.routines.engine.TodaysStarts
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 
@@ -28,7 +28,7 @@ import nl.hnogames.domoticz.utils.UsefulBits
  * "What you can say": the enabled voice phrases, the on/off grammar and a tip (see [VoiceHelp]). It takes no arguments: the content is
  * rebuilt from the routines every time the view is created, so a rotation shows the current state.
  */
-class VoiceHelpSheet : BottomSheetDialogFragment() {
+class VoiceHelpSheet : AppBottomSheet() {
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
     private var roomsWait: VoiceCatalogLoader.Wait? = null

@@ -19,7 +19,6 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.radiobutton.MaterialRadioButton
 import nl.hnogames.domoticz.R
@@ -38,6 +37,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineRuns
 import nl.hnogames.domoticz.routines.engine.RunRequest
 import nl.hnogames.domoticz.routines.engine.RunUpdate
 import nl.hnogames.domoticz.ui.device.color.ColorValue
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 import nl.hnogames.domoticz.utils.UsefulBits
 import java.time.Instant
 import java.time.ZoneId
@@ -111,7 +111,7 @@ private class AndroidTestEnv(private val app: Application) : RoutineTestEnv {
  * Shows what "Test now" will do and, after the user says so, what came of it. Shown by the editor in its child fragment
  * manager. Closing it while a test runs stops the test.
  */
-class RoutineTestSheet : BottomSheetDialogFragment() {
+class RoutineTestSheet : AppBottomSheet() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.sheet_routine_test, container, false)

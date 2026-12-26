@@ -10,7 +10,6 @@ import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.slider.Slider
@@ -26,12 +25,13 @@ import nl.hnogames.domoticz.ui.device.color.RecentColorStore
 import nl.hnogames.domoticz.ui.device.color.keepTouches
 import nl.hnogames.domoticz.ui.device.color.setUpKelvinTrack
 import nl.hnogames.domoticz.ui.device.color.showColorHeader
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 
 /**
  * Picks the colour of a routine action on the layout of the colour sheet. Nothing is sent to the lamp: the choice goes
  * back as a fragment result.
  */
-class RoutineColorSheet : BottomSheetDialogFragment() {
+class RoutineColorSheet : AppBottomSheet() {
     private var chosen: ColorValue? = null
     private var brightness = DEFAULT_BRIGHTNESS
     private var whiteTab = false

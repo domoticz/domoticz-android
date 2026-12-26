@@ -8,15 +8,15 @@ import android.widget.TextView
 import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.fragment.app.FragmentManager
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.routines.engine.RoutineCommand
 import nl.hnogames.domoticz.ui.device.detail.SetpointMath
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 
 /** Picks a dim level or a temperature on a slider; answers with a fragment result under [REQUEST_KEY]. */
-class RoutineValueSheet : BottomSheetDialogFragment() {
+class RoutineValueSheet : AppBottomSheet() {
     private var index = 0
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =

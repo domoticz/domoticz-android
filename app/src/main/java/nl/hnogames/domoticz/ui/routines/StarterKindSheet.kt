@@ -8,13 +8,13 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.routines.KindSwitchRules
+import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 
 /** What the kind settings sheet asks of the hub that shows it. */
 interface StarterKindHost {
@@ -33,7 +33,7 @@ interface StarterKindHost {
  * hub in its child fragment manager; the hub owns the logic ([StarterKindHost]) and calls [refresh] when something changed.
  * The "notify when it runs" row is shown for the kinds that have one ([hasNotify]): Wi-Fi, Bluetooth, beacon and place.
  */
-class StarterKindSheet : BottomSheetDialogFragment() {
+class StarterKindSheet : AppBottomSheet() {
     private val kind: StarterKind
         get() = StarterKind.valueOf(requireArguments().getString(ARG_KIND)!!)
 
