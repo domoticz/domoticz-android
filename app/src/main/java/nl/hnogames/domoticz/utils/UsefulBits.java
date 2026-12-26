@@ -585,6 +585,10 @@ public class UsefulBits {
     }
 
     public static void RestoreSubscriptions(Context context, SubscriptionsListener listener) {
+        if (!Purchases.isConfigured()) {
+            Toast.makeText(context, R.string.premium_store_unavailable, Toast.LENGTH_LONG).show();
+            return;
+        }
         AppController.HandleRestoreSubscriptions(listener);
     }
 

@@ -228,6 +228,10 @@ public class SharedPrefUtil {
 
     /** A stored choice of a premium feature: off while premium has ended, and kept for when it returns. */
     private boolean premiumChoice(String key) {
+        return premiumChoice(prefs, key);
+    }
+
+    static boolean premiumChoice(SharedPreferences prefs, String key) {
         return EntitlementRules.effective(prefs.getBoolean(key, false), EntitlementRepository.isPaused());
     }
 

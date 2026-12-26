@@ -248,7 +248,7 @@ public class CustomControlService extends ControlsProviderService {
             if (controlId.equals(prefix + "premium")) {
                 //UsefulBits.openPremiumAppStore(this);
                 consumer.accept(ControlAction.RESPONSE_OK);
-            } else if (!EntitlementRepository.isPremium()) {
+            } else if (DeviceControlGate.refuses()) {
                 // a control added while there was premium
                 consumer.accept(ControlAction.RESPONSE_FAIL);
             } else {

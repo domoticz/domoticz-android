@@ -19,9 +19,9 @@ fun interface WidgetPremiumCallback {
 }
 
 /**
- * Resolves the premium status. [EntitlementRepository] is an in-memory flag that starts false in every process, so
- * in a cold widget process "not premium" is not an answer: RevenueCat is asked, and the result goes through the
- * existing [EntitlementRepository.onCustomerInfo] rules. No answer in time is UNKNOWN, never FREE.
+ * Resolves the premium status. [EntitlementRepository] holds the last definite answer, stored between processes, and
+ * knows nothing before the first one. So "not premium" is not taken as it is: RevenueCat is asked, and the result goes
+ * through the existing [EntitlementRepository.onCustomerInfo] rules. No answer in time is UNKNOWN, never FREE.
  * Pure core: [isPremium], [configured], [fetch] and [schedule] are injected.
  */
 class WidgetEntitlementResolver(

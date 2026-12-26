@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.theme
 
 import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
@@ -28,8 +29,10 @@ object ThemeManager {
         PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
 
     @JvmStatic
-    fun getCurrentTheme(context: Context): AppTheme {
-        val stored = AppTheme.fromIndex(prefs(context).getInt(KEY_THEME, AppTheme.DEFAULT.index))
+    fun getCurrentTheme(context: Context): AppTheme = currentTheme(prefs(context))
+
+    internal fun currentTheme(prefs: SharedPreferences): AppTheme {
+        val stored = AppTheme.fromIndex(prefs.getInt(KEY_THEME, AppTheme.DEFAULT.index))
         val theme = themeFor(stored, EntitlementRepository.isPaused())
         // A stored dynamic theme (restore/import from another device) falls back to the default on unsupported devices.
         return if (theme.isAvailable()) theme else AppTheme.DEFAULT

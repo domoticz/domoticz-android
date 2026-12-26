@@ -186,6 +186,22 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         Purchases.configure(new PurchasesConfiguration.Builder(this, key).build());
         // answers the SDK gets on its own, such as a renewal or an end
         Purchases.getSharedInstance().setUpdatedCustomerInfoListener(AppController::HandleCustomerInfo);
+        fetchOfferings();
+
+        Purchases.getSharedInstance().getCustomerInfo(new ReceiveCustomerInfoCallback() {
+            @Override
+            public void onReceived(@NonNull CustomerInfo customerInfo) {
+                HandleCustomerInfo(customerInfo);
+            }
+
+            @Override
+            public void onError(@NonNull PurchasesError purchasesError) {
+            }
+        });
+    }
+
+    /** What Upgrade sells. Without it, as after a start with no network, it is asked for again. */
+    private static void fetchOfferings() {
         Purchases.getSharedInstance().getOfferings(new ReceiveOfferingsCallback() {
             @Override
             public void onReceived(@NonNull Offerings offerings) {
@@ -195,17 +211,6 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
                         premiumPackage = availablePackages.get(0);
                     }
                 }
-            }
-
-            @Override
-            public void onError(@NonNull PurchasesError purchasesError) {
-            }
-        });
-
-        Purchases.getSharedInstance().getCustomerInfo(new ReceiveCustomerInfoCallback() {
-            @Override
-            public void onReceived(@NonNull CustomerInfo customerInfo) {
-                HandleCustomerInfo(customerInfo);
             }
 
             @Override
@@ -236,7 +241,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     /** For a routine or widget that runs: a process can live for days without the app being opened. */
     public static void refreshEntitlementIfOld() {
-        if (mInstance == null)
+        // the paid flavour is premium by its build
+        if (mInstance == null || !BuildConfig.NEW_VERSION)
             return;
         long asked = entitlementAsked;
         if (EntitlementRules.INSTANCE.shouldAsk(EntitlementRepository.INSTANCE.requestDate(), System.currentTimeMillis(),
@@ -249,6 +255,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         @Override
         public void run() {
             refreshEntitlement(CacheFetchPolicy.NOT_STALE_CACHED_OR_CURRENT);
+            if (premiumPackage == null && Purchases.isConfigured())
+                fetchOfferings();
             mainHandler.postDelayed(this, ENTITLEMENT_EVERY_MS);
         }
     };

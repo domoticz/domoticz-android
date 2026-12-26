@@ -22,9 +22,16 @@ class PremiumDebugReceiverTest {
     }
 
     @Test
-    fun theNextRealAnswerReplacesIt() {
+    fun answersOfTheStoreDoNotReplaceAForcedState() {
+        val answer = StoreAnswer(requestDate = System.currentTimeMillis(), present = true, active = true)
+        val forced = debugEntitlement("free")!!
+        assertEquals(forced, EntitlementRules.next(forced, answer))
+    }
+
+    @Test
+    fun storeEndsForcing() {
         val answer = StoreAnswer(requestDate = 1, present = true, active = true)
-        val after = EntitlementRules.next(debugEntitlement("free")!!, answer)
+        val after = EntitlementRules.next(debugEntitlement("store")!!, answer)
         assertEquals(PremiumState.PREMIUM, after.state)
     }
 }
