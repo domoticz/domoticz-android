@@ -9,14 +9,12 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorEncoder
-import nl.hnogames.domoticz.sensors.source.AndroidPhoneSource
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import java.util.concurrent.Executors
 
 /** Reads the sensors of the page away from the main thread and keeps the answers over a rotation. */
 class SensorsViewModel(application: Application) : AndroidViewModel(application) {
     private val cache = ReadingCache(SystemClock::elapsedRealtime)
-    private val source = AndroidPhoneSource(application)
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private val waiting = LinkedHashSet<PhoneSensor>()
@@ -43,7 +41,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
         waiting.clear()
         reading.addAll(batch)
         executor.execute {
-            val reader = SensorReader(source)
+            val reader = SensorReader.of(getApplication())
             val values = batch.map { sensor -> sensor to reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } }
             main.post {
                 values.forEach { (sensor, value) -> cache.put(sensor, value) }

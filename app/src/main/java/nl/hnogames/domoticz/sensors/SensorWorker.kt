@@ -12,7 +12,6 @@ import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticz.permissions.PermissionGate
-import nl.hnogames.domoticz.sensors.source.AndroidPhoneSource
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
@@ -46,7 +45,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             store = store,
             servers = servers,
             connect = { DomoticzVirtualDevices(context, it) },
-            reader = SensorReader(AndroidPhoneSource(context)),
+            reader = SensorReader.of(context),
             defaultPhoneName = Build.MODEL.orEmpty(),
             paused = { EntitlementRepository.isPaused() },
             stopped = { isStopped },

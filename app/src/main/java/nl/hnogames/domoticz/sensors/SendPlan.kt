@@ -1,6 +1,9 @@
 package nl.hnogames.domoticz.sensors
 
 import java.math.BigDecimal
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.format.DateTimeParseException
 
 /** What a device last took, and when. */
 class Sent(val nvalue: Int, val svalue: String, val at: Long)
@@ -21,6 +24,7 @@ object SendPlan {
      */
     fun due(sensor: PhoneSensor, last: Sent?, next: SensorValue, now: Long): Due? {
         if (last == null) return Due.CHANGED
+        if (sensor == PhoneSensor.LAST_RESTART && sameRestart(last.svalue, next.svalue)) return null
         val threshold = sensor.threshold
             ?: return Due.CHANGED.takeIf { last.nvalue != next.nvalue || last.svalue != next.svalue }
         val old = SensorValue.numberOf(last.svalue) ?: return Due.CHANGED
@@ -28,6 +32,16 @@ object SendPlan {
         if (moved(old, new, threshold, sensor.relative)) return Due.CHANGED
         // a clock which was set back says nothing about how long ago it was
         return Due.HEARTBEAT.takeIf { now < last.at || now - last.at >= HEARTBEAT_MS }
+    }
+
+    /** The time of the last restart is worked out from two clocks, so it moves a little by itself. */
+    private fun sameRestart(old: String, new: String): Boolean = try {
+        val apart = Duration.between(
+            LocalDateTime.parse(old, SensorEncoder.TIME), LocalDateTime.parse(new, SensorEncoder.TIME),
+        )
+        apart.abs() <= Duration.ofMinutes(2)
+    } catch (e: DateTimeParseException) {
+        false
     }
 
     /** Decimal, as 48.3 - 48.2 is less than 0.1 in binary. */

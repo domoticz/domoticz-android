@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
@@ -31,6 +32,8 @@ class AndroidPhoneSource(context: Context) : PhoneSource {
             temperature = extra(BatteryManager.EXTRA_TEMPERATURE),
             health = extra(BatteryManager.EXTRA_HEALTH),
             present = intent.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true),
+            voltage = extra(BatteryManager.EXTRA_VOLTAGE),
+            cycles = if (Build.VERSION.SDK_INT >= 34) extra(BatteryManager.EXTRA_CYCLE_COUNT) else MISSING,
         )
     }
 

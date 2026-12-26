@@ -64,7 +64,27 @@ enum class PhoneSensor(
     RINGER("ringer", true, SensorDeviceType.TEXT, "Ringer mode", null, SensorCategory.SOUND),
     DO_NOT_DISTURB("do_not_disturb", true, SensorDeviceType.SWITCH, "Do not disturb", null, SensorCategory.SOUND),
     POWER_SAVING("power_saving", true, SensorDeviceType.SWITCH, "Power saving", null, SensorCategory.BATTERY),
-    NEXT_ALARM("next_alarm", true, SensorDeviceType.TEXT, "Next alarm", null, SensorCategory.SYSTEM);
+    NEXT_ALARM("next_alarm", true, SensorDeviceType.TEXT, "Next alarm", null, SensorCategory.SYSTEM),
+    BATTERY_STATE("battery_state", true, SensorDeviceType.TEXT, "Battery state", null, SensorCategory.BATTERY),
+    BATTERY_POWER("battery_power", true, SensorDeviceType.custom("W"), "Battery power", 0.5, SensorCategory.BATTERY),
+    CHARGE_TIME_LEFT("charge_time_left", true, SensorDeviceType.custom("min"), "Charge time left", 5.0, SensorCategory.BATTERY, minApi = 28),
+    BATTERY_CYCLES("battery_cycles", true, SensorDeviceType.custom("cycles"), "Battery cycles", 1.0, SensorCategory.BATTERY, minApi = 34),
+    ANDROID_VERSION("android_version", true, SensorDeviceType.TEXT, "Android version", null, SensorCategory.SYSTEM),
+    SECURITY_PATCH("security_patch", true, SensorDeviceType.TEXT, "Security patch", null, SensorCategory.SYSTEM),
+    APP_VERSION("app_version", true, SensorDeviceType.TEXT, "App version", null, SensorCategory.SYSTEM),
+    APP_DATA_RECEIVED("app_data_received", true, SensorDeviceType.custom("MB"), "App data received", 1.0, SensorCategory.SYSTEM),
+    APP_DATA_SENT("app_data_sent", true, SensorDeviceType.custom("MB"), "App data sent", 1.0, SensorCategory.SYSTEM),
+    APP_MEMORY("app_memory", true, SensorDeviceType.custom("MB"), "App memory", 10.0, SensorCategory.SYSTEM),
+    APP_INACTIVE("app_inactive", true, SensorDeviceType.SWITCH, "App inactive", null, SensorCategory.SYSTEM),
+    APP_STANDBY_GROUP("app_standby_group", true, SensorDeviceType.TEXT, "App standby group", null, SensorCategory.SYSTEM, minApi = 28),
+    LAST_RESTART("last_restart", true, SensorDeviceType.TEXT, "Last restart", null, SensorCategory.SYSTEM),
+    TIME_ZONE("time_zone", true, SensorDeviceType.TEXT, "Time zone", null, SensorCategory.SYSTEM),
+    WORK_PROFILE("work_profile", true, SensorDeviceType.SWITCH, "Work profile", null, SensorCategory.SYSTEM),
+    FREE_MEMORY_CARD_STORAGE("free_memory_card_storage", true, SensorDeviceType.custom("GB"), "Free memory card storage", 0.1, SensorCategory.SYSTEM),
+    MOBILE_DATA_RECEIVED("mobile_data_received", true, SensorDeviceType.custom("MB"), "Mobile data received", 10.0, SensorCategory.NETWORK),
+    MOBILE_DATA_SENT("mobile_data_sent", true, SensorDeviceType.custom("MB"), "Mobile data sent", 10.0, SensorCategory.NETWORK),
+    TOTAL_DATA_RECEIVED("total_data_received", true, SensorDeviceType.custom("MB"), "Total data received", 10.0, SensorCategory.NETWORK),
+    TOTAL_DATA_SENT("total_data_sent", true, SensorDeviceType.custom("MB"), "Total data sent", 10.0, SensorCategory.NETWORK);
 
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium

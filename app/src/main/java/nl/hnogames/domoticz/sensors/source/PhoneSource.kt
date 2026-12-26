@@ -14,6 +14,9 @@ class BatteryRaw(
     val health: Int = MISSING,
     /** False for a phone without a battery: its other numbers then mean nothing. */
     val present: Boolean = true,
+    /** In millivolts. */
+    val voltage: Int = MISSING,
+    val cycles: Int = MISSING,
 )
 
 /** The transports of the network in use. With a VPN these include those of the network below it, where known. */

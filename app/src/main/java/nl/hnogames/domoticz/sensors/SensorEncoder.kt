@@ -26,6 +26,15 @@ enum class SensorText(val sent: String) {
     NORMAL("Normal"),
     VIBRATE("Vibrate"),
     SILENT("Silent"),
+    CHARGING("Charging"),
+    DISCHARGING("Discharging"),
+    NOT_CHARGING("Not charging"),
+    FULL("Full"),
+    ACTIVE("Active"),
+    WORKING_SET("Working set"),
+    FREQUENT("Frequent"),
+    RARE("Rare"),
+    RESTRICTED("Restricted"),
 }
 
 /** What was read from the phone. Not data classes: a value must not end up in a toString. */
@@ -71,7 +80,8 @@ class SensorValue(val nvalue: Int, val svalue: String) {
 }
 
 object SensorEncoder {
-    private val ALARM = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
+    /** How a time is sent. */
+    val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
 
     /** Null when the reading cannot be sent for this sensor: then nothing is sent, never a 0 instead. */
     fun encode(sensor: PhoneSensor, reading: SensorReading): SensorValue? = when (sensor.type.shape) {
@@ -81,13 +91,14 @@ object SensorEncoder {
         // always Celsius
         DeviceShape.TEMPERATURE -> decimal(reading)?.let { SensorValue(0, it) }
         DeviceShape.CUSTOM -> (whole(reading) ?: decimal(reading))
-            ?.takeIf { BigDecimal(it).signum() >= 0 }
+            // the battery gives power or takes it
+            ?.takeIf { BigDecimal(it).signum() >= 0 || sensor == PhoneSensor.BATTERY_POWER }
             ?.let { SensorValue(0, it) }
         DeviceShape.LUX -> whole(reading)?.takeIf { !it.startsWith("-") }?.let { SensorValue(0, it) }
         // the forecast which Domoticz wants behind the pressure is not told
         DeviceShape.BAROMETER -> decimal(reading)?.takeIf { BigDecimal(it).signum() > 0 }?.let { SensorValue(0, "$it;1") }
         DeviceShape.TEXT -> if (sensor == PhoneSensor.NEXT_ALARM) {
-            (reading as? SensorReading.Alarm)?.let { SensorValue(0, it.time?.format(ALARM) ?: SensorText.NONE.sent) }
+            (reading as? SensorReading.Alarm)?.let { SensorValue(0, it.time?.format(TIME) ?: SensorText.NONE.sent) }
         } else {
             when (reading) {
                 is SensorReading.Text -> SensorValue(0, reading.value.sent)

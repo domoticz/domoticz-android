@@ -130,8 +130,10 @@ class SensorReaderTest {
 
     @Test
     fun whatCannotBeReadIsNull() {
-        for (sensor in PhoneSensor.values()) assertNull(sensor.id, read(sensor))
+        // the time zone comes from Java, not from the phone's services
+        val asked = PhoneSensor.values().filter { it != PhoneSensor.TIME_ZONE }
+        for (sensor in asked) assertNull(sensor.id, read(sensor))
         phone.fails = true
-        for (sensor in PhoneSensor.values()) assertNull(sensor.id, read(sensor))
+        for (sensor in asked) assertNull(sensor.id, read(sensor))
     }
 }
