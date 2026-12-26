@@ -11,6 +11,8 @@ import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.sensors.ServerRecord
 import nl.hnogames.domoticz.sensors.StoredDevice
+import androidx.work.WorkInfo
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,9 +34,12 @@ class SensorsModelTest {
         serverGone: Boolean = false,
         paused: Boolean = false,
         busy: SensorsBusy = SensorsBusy.NO,
-    ) = SensorsModel.rows(store.state(), record, "Home", serverGone, 1, paused, busy, "Model") {
-        if (it == PhoneSensor.FREE_STORAGE) null else SensorValue(0, "1")
-    }
+        servers: Int = 1,
+        codeAwaited: Boolean = false,
+    ) = SensorsModel.rows(
+        store.state(), record, "Home", serverGone, servers, paused, busy, "Model",
+        { if (it == PhoneSensor.FREE_STORAGE) null else SensorValue(0, "1") }, codeAwaited,
+    )
 
     private fun List<SensorsRow>.master() = filterIsInstance<SensorsRow.Master>().single()
     private fun List<SensorsRow>.banner() = filterIsInstance<SensorsRow.Banner>().singleOrNull()?.banner
@@ -147,5 +152,39 @@ class SensorsModelTest {
     fun damagedDataShowsOnlyThat() {
         stored = "{"
         assertEquals(listOf<SensorsRow>(SensorsRow.Unreadable), rows())
+    }
+
+    @Test
+    fun withoutAConfiguredServerThePagePointsToAddingOne() {
+        assertEquals(SensorsBanner.NO_SERVER, rows(servers = 0).banner())
+        assertFalse(SensorsModel.isConfigured(ServerInfo().apply { setRemoteServerUrl(""); setLocalServerUrl("") }))
+        assertTrue(SensorsModel.isConfigured(ServerInfo().apply { setRemoteServerUrl("host") }))
+    }
+
+    @Test
+    fun anAwaitedCodeAsksToSignIn() {
+        store.setOn(true)
+        store.setResult(SensorResult.SIGN_IN, 1)
+        val signIn = { rows: List<SensorsRow> -> rows.filterIsInstance<SensorsRow.Banner>().single().signIn }
+        assertTrue(signIn(rows(codeAwaited = true)))
+        assertFalse(signIn(rows()))
+    }
+
+    @Test
+    fun queuedWorkOnlyWaitsForAConnectionWithoutOne() {
+        val queued = listOf(WorkInfo.State.SUCCEEDED, WorkInfo.State.ENQUEUED)
+        assertEquals(SensorsBusy.RUNNING, SensorsModel.busy(queued, true))
+        assertEquals(SensorsBusy.WAITING, SensorsModel.busy(queued, false))
+        assertEquals(SensorsBusy.NO, SensorsModel.busy(listOf(WorkInfo.State.SUCCEEDED), false))
+    }
+
+    @Test
+    fun rowsKeepTheirKeyWhenABannerComes() {
+        store.setOn(true)
+        val before = rows().map { it.key }
+        store.setResult(SensorResult.NO_CONNECTION, 1)
+        val after = rows().map { it.key }
+        assertEquals(after.size, after.toSet().size)
+        assertEquals(before, after - "banner")
     }
 }

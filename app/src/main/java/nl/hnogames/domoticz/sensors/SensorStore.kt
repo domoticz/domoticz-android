@@ -107,9 +107,18 @@ class SensorStore(private val prefs: SensorPrefs) {
         it.put(CHOICES, (it.optJSONObject(CHOICES) ?: JSONObject()).put(sensor.id, chosen))
     }
 
+    /** How the last run ended says nothing about another server. */
     fun setServer(id: String, name: String): Boolean = write {
+        val before = it.optJSONObject(SERVER)
+        if (before?.optString(ID) != id || before.optString(NAME) != name) {
+            it.remove(RESULT)
+            it.remove(RESULT_AT)
+        }
         it.put(SERVER, JSONObject().put(ID, id).put(NAME, name))
     }
+
+    /** Forgets everything stored here, and nothing else. For data which cannot be read. */
+    fun reset(): Boolean = synchronized(LOCK) { prefs.put(KEY, JSONObject().toString()) }
 
     fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
 

@@ -200,4 +200,22 @@ class SensorStoreTest {
         assertFalse(SensorStore.FILE.endsWith("_preferences"))
         assertEquals("phone_sensors", SensorStore.FILE)
     }
+
+    @Test
+    fun anotherServerForgetsHowTheLastRunEnded() {
+        store.setServer("h", "Home")
+        store.setResult(SensorResult.SIGN_IN, 5)
+        store.setServer("h", "Home")
+        assertEquals(SensorResult.SIGN_IN, store.state()!!.lastResult)
+        store.setServer("o", "Office")
+        assertNull(store.state()!!.lastResult)
+    }
+
+    @Test
+    fun aResetMakesDamagedDataUsableAgain() {
+        prefs.document = "{"
+        assertNull(store.state())
+        assertTrue(store.reset())
+        assertFalse(store.state()!!.on)
+    }
 }

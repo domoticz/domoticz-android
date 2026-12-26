@@ -85,7 +85,11 @@ class SensorRun(
         } catch (e: DeviceException) {
             failed(context, e.failure)
         }
-        if (result != null && store.state()?.on == true) store.setResult(result, clock())
+        val now = store.state() ?: return
+        // of a run which another server took over, nothing is said
+        if (result != null && now.on && now.server?.id == chosen.id && now.server.name == chosen.name) {
+            store.setResult(result, clock())
+        }
     }
 
     private fun work(context: RunContext, force: Boolean): SensorResult {

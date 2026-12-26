@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.sensors
 
+import androidx.work.WorkInfo
 import nl.hnogames.domoticz.sensors.DeviceProblem
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorPolicy
@@ -7,10 +8,11 @@ import nl.hnogames.domoticz.sensors.SensorResult
 import nl.hnogames.domoticz.sensors.SensorState
 import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.sensors.ServerRecord
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 
 /** What needs the user's attention. In the order of urgency: only the first one shows. */
 enum class SensorsBanner {
-    SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED,
+    NO_SERVER, SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED,
     PAUSED,
 }
 
@@ -39,7 +41,13 @@ sealed class SensorsRow {
     data class Master(val on: Boolean, val status: MasterStatus, val sentAt: Long, val devicesStay: Boolean) :
         SensorsRow()
 
-    data class Banner(val banner: SensorsBanner, val server: String, val found: List<String>) : SensorsRow()
+    /** [signIn] says that a two-factor code is waited for, so that only signing in helps. */
+    data class Banner(
+        val banner: SensorsBanner,
+        val server: String,
+        val found: List<String>,
+        val signIn: Boolean = false,
+    ) : SensorsRow()
 
     data class Setting(val setting: SensorsSetting, val value: String, val enabled: Boolean, val interval: Int = 0) :
         SensorsRow()
@@ -57,10 +65,36 @@ sealed class SensorsRow {
 
     /** The stored data cannot be read. */
     object Unreadable : SensorsRow()
+
+    /** What stays the same when the page is built again, so that a row keeps its view and its focus. */
+    val key: String
+        get() = when (this) {
+            is Master -> "master"
+            is Banner -> "banner"
+            is Setting -> "setting:$setting"
+            is Header -> "header:$group"
+            is Sensor -> "sensor:$sensor"
+            Unreadable -> "unreadable"
+        }
 }
 
 /** The page as a list of rows. */
 object SensorsModel {
+    /** An entry without any address is the blank one of a new install: nothing can be set up on it. */
+    fun isConfigured(server: ServerInfo): Boolean =
+        !server.remoteServerUrl.isNullOrBlank() || !server.localServerUrl.isNullOrBlank()
+
+    /**
+     * What a run asked for now is doing. Queued work only waits for a connection when there is none; else it starts
+     * at once.
+     */
+    fun busy(work: List<WorkInfo.State>, online: Boolean): SensorsBusy = when {
+        WorkInfo.State.RUNNING in work -> SensorsBusy.RUNNING
+        work.all { it.isFinished } -> SensorsBusy.NO
+        online -> SensorsBusy.RUNNING
+        else -> SensorsBusy.WAITING
+    }
+
     /** [server] is the chosen one's name, or empty; [record] what is stored about it. */
     fun rows(
         state: SensorState?,
@@ -72,6 +106,7 @@ object SensorsModel {
         busy: SensorsBusy,
         defaultPhoneName: String,
         read: (PhoneSensor) -> SensorValue?,
+        codeAwaited: Boolean = false,
     ): List<SensorsRow> {
         if (state == null) return listOf(SensorsRow.Unreadable)
         val known = record ?: ServerRecord()
@@ -87,8 +122,11 @@ object SensorsModel {
         }
         rows += SensorsRow.Master(state.on, status, sentAt, !state.on && known.devices.values.any { it.ref != null })
 
-        banner(state, known, serverGone, paused)?.let {
-            rows += SensorsRow.Banner(it, server, known.found.map { phone -> phone.name })
+        val shown = if (serverCount == 0) SensorsBanner.NO_SERVER else banner(state, known, serverGone, paused)
+        shown?.let {
+            rows += SensorsRow.Banner(
+                it, server, known.found.map { phone -> phone.name }, it == SensorsBanner.SIGN_IN && codeAwaited,
+            )
         }
 
         rows += SensorsRow.Setting(SensorsSetting.SERVER, server, serverGone || serverCount > 1)
@@ -126,6 +164,7 @@ object SensorsModel {
         } else {
             SensorsBanner.values().firstOrNull {
                 when (it) {
+                    SensorsBanner.NO_SERVER -> false
                     SensorsBanner.SIGN_IN -> last == SensorResult.SIGN_IN
                     SensorsBanner.NO_RIGHTS -> record.creationRefused || last == SensorResult.NO_RIGHTS
                     SensorsBanner.NO_SWITCH_RIGHTS -> last == SensorResult.NO_SWITCH_RIGHTS

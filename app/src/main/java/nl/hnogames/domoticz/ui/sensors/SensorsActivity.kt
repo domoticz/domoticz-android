@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.ui.sensors
 
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.view.MenuItem
@@ -8,7 +10,6 @@ import android.view.View
 import androidx.appcompat.widget.Toolbar
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
@@ -31,11 +32,15 @@ import nl.hnogames.domoticz.sensors.source.AndroidPhoneSource
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticz.ui.dialog.ChoiceDialogFragment
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
+import nl.hnogames.domoticz.ui.routines.RoutineConfirmDialog
+import nl.hnogames.domoticz.ui.servers.ServerEditorActivity
+import nl.hnogames.domoticz.ui.signin.SignInDialogFragment
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import nl.hnogames.domoticzapi.Utils.ServerUtil
+import nl.hnogames.domoticzapi.Utils.SessionUtil
 
 /**
  * The phone sensors page. It only stores the user's choices and asks for a run; the worker does the rest, so that
@@ -47,6 +52,10 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     private lateinit var adapter: SensorsAdapter
     private lateinit var reader: SensorReader
     private var busy = SensorsBusy.NO
+
+    /** The server which was picked while sending, until the user agrees to devices being made on it. */
+    private var pendingId: String? = null
+    private var pendingName: String? = null
 
     private val premiumChanged = Runnable { refresh() }
 
@@ -61,6 +70,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         setSupportActionBar(findViewById<Toolbar>(R.id.toolbar))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         setTitle(R.string.sensors_title)
+        pendingId = savedInstanceState?.getString(STATE_PENDING_ID)
+        pendingName = savedInstanceState?.getString(STATE_PENDING_NAME)
 
         store = SensorStore.of(this)
         reader = SensorReader(AndroidPhoneSource(applicationContext))
@@ -84,17 +95,21 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             store.setPhoneName(name.trim())
             refresh()
         }
+        TextInputDialogFragment.listen(supportFragmentManager, this, NAME_SWITCH) { name -> switchServer(name.trim()) }
+        RoutineConfirmDialog.listen(supportFragmentManager, this) { action, _ -> if (action == RESET) reset() }
         WorkManager.getInstance(applicationContext)
             .getWorkInfosForUniqueWorkLiveData(SensorScheduler.ONCE_NAME)
             .observe(this) { work ->
-                busy = when {
-                    work.any { it.state == WorkInfo.State.RUNNING } -> SensorsBusy.RUNNING
-                    work.any { !it.state.isFinished } -> SensorsBusy.WAITING
-                    else -> SensorsBusy.NO
-                }
+                busy = SensorsModel.busy(work.map { it.state }, online())
                 refresh()
             }
         SensorScheduler.apply(this)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_PENDING_ID, pendingId)
+        outState.putString(STATE_PENDING_NAME, pendingName)
     }
 
     override fun onResume() {
@@ -122,6 +137,15 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
 
     private fun servers(): List<ServerInfo> = ServerUtil(this).serverList.orEmpty()
 
+    /** Those on which sensors can be set up. */
+    private fun configured(): List<ServerInfo> = servers().filter(SensorsModel::isConfigured)
+
+    private fun online(): Boolean {
+        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return true
+        val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     private fun target(state: SensorState?, servers: List<ServerInfo>): ServerInfo? =
         state?.server?.let { ServerMatch.find(servers, it.id, it.name) }
 
@@ -141,14 +165,20 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 record = target?.let { store.record(it, servers) },
                 server = target?.serverName ?: state?.server?.name.orEmpty(),
                 serverGone = state?.server != null && target == null,
-                serverCount = servers.size,
+                serverCount = servers.count(SensorsModel::isConfigured),
                 paused = EntitlementRepository.isPaused(),
                 busy = busy,
                 defaultPhoneName = Build.MODEL.orEmpty(),
                 read = { sensor -> reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } },
+                codeAwaited = codeAwaited(target),
             ),
         )
     }
+
+    private fun codeAwaited(server: ServerInfo?): Boolean =
+        server != null && SessionUtil(this).isSignInAwaited(server.serverName)
+
+    private fun addServer() = startActivity(ServerEditorActivity.intent(this))
 
     /** Turning on: the server first, then the name its devices get. */
     override fun master() {
@@ -159,9 +189,13 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             refresh()
             return
         }
-        val servers = servers()
-        val target = target(state, servers) ?: servers.singleOrNull()
-        if (target == null) {
+        val servers = configured()
+        val target = target(state, servers()).takeIf { it in servers } ?: servers.singleOrNull()
+        if (servers.isEmpty()) {
+            Snackbar.make(findViewById<View>(R.id.coordinatorLayout), R.string.sensors_banner_no_server, Snackbar.LENGTH_LONG)
+                .setAction(R.string.sensors_add_server) { addServer() }
+                .show()
+        } else if (target == null) {
             chooseServer(SERVER_SETUP)
         } else {
             store.setServer(target.serverUniqueId, target.serverName.orEmpty())
@@ -178,10 +212,53 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             turnOn()
             return
         }
+        askSetup(NAME_SETUP, target, state)
+    }
+
+    /** Says where devices are about to be made. Only OK is reported. */
+    private fun askSetup(key: String, target: ServerInfo, state: SensorState) {
         TextInputDialogFragment.show(
-            supportFragmentManager, NAME_SETUP, NAME_SETUP, getString(R.string.sensors_send_data),
+            supportFragmentManager, key, key, getString(R.string.sensors_send_data),
             getString(R.string.sensors_setup, target.serverName), getString(R.string.sensors_phone_name),
             state.phoneName ?: Build.MODEL, requireNonBlank = true,
+        )
+    }
+
+    /** While sending, a server without our devices is only taken after the setup question. */
+    private fun changeServer(server: ServerInfo) {
+        val state = store.state() ?: return
+        val servers = servers()
+        val other = server != target(state, servers)
+        if (state.on && other && store.record(server, servers)?.hardwareName == null) {
+            pendingId = server.serverUniqueId
+            pendingName = server.serverName.orEmpty()
+            askSetup(NAME_SWITCH, server, state)
+            return
+        }
+        store.setServer(server.serverUniqueId, server.serverName.orEmpty())
+        if (state.on) SensorScheduler.runNow(this)
+    }
+
+    private fun switchServer(phoneName: String) {
+        val server = ServerMatch.find(servers(), pendingId, pendingName) ?: return
+        pendingId = null
+        pendingName = null
+        store.setServer(server.serverUniqueId, server.serverName.orEmpty())
+        store.setPhoneName(phoneName)
+        turnOn()
+    }
+
+    private fun reset() {
+        if (store.state() != null) return
+        store.reset()
+        SensorScheduler.apply(this)
+        refresh()
+    }
+
+    override fun resetStorage() {
+        RoutineConfirmDialog.show(
+            supportFragmentManager, RESET, "", getString(R.string.sensors_reset),
+            getString(R.string.sensors_reset_question), getString(R.string.sensors_reset),
         )
     }
 
@@ -200,7 +277,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     }
 
     private fun chooseServer(tag: String) {
-        val servers = servers()
+        val servers = configured()
         if (servers.isEmpty()) return
         val current = target(store.state(), servers)
         ChoiceDialogFragment.show(
@@ -213,12 +290,12 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val index = indices.firstOrNull() ?: return
         when (tag) {
             SERVER_SETUP, SERVER_CHANGE -> {
-                val server = servers().getOrNull(index) ?: return
-                store.setServer(server.serverUniqueId, server.serverName.orEmpty())
+                val server = configured().getOrNull(index) ?: return
                 if (tag == SERVER_SETUP) {
+                    store.setServer(server.serverUniqueId, server.serverName.orEmpty())
                     askName()
-                } else if (store.state()?.on == true) {
-                    SensorScheduler.runNow(this)
+                } else {
+                    changeServer(server)
                 }
             }
             INTERVAL -> {
@@ -277,6 +354,12 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
 
     override fun bannerMain(banner: SensorsBanner) {
         when (banner) {
+            SensorsBanner.NO_SERVER -> return addServer()
+            SensorsBanner.SIGN_IN -> {
+                val target = target(store.state(), servers())
+                if (target != null && codeAwaited(target)) return signIn(target)
+                change(SensorActions::tryAgain)
+            }
             SensorsBanner.PAUSED -> return upgrade()
             SensorsBanner.SERVER_GONE -> return chooseServer(SERVER_CHANGE)
             SensorsBanner.LOCAL_NETWORK -> return manager.request(Feature.LOCAL_NETWORK)
@@ -302,6 +385,13 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         refresh()
     }
 
+    /** The code prompt of the main screen, for the sensors' server. */
+    private fun signIn(server: ServerInfo) {
+        val fragments = supportFragmentManager
+        if (fragments.isStateSaved || fragments.findFragmentByTag(SignInDialogFragment.TAG) != null) return
+        SignInDialogFragment.of(server.serverName).show(fragments, SignInDialogFragment.TAG)
+    }
+
     override fun bannerOther(banner: SensorsBanner) {
         if (banner == SensorsBanner.PAUSED) {
             UsefulBits.RestoreSubscriptions(this) { refresh() }
@@ -325,5 +415,9 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         const val FOUND = "sensors_found"
         const val NAME_SETUP = "sensors_name_setup"
         const val NAME_CHANGE = "sensors_name"
+        const val NAME_SWITCH = "sensors_name_switch"
+        const val RESET = "sensors_reset"
+        const val STATE_PENDING_ID = "pending_server_id"
+        const val STATE_PENDING_NAME = "pending_server_name"
     }
 }

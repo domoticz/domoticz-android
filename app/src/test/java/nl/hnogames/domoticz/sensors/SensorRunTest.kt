@@ -540,4 +540,16 @@ class SensorRunTest {
         assertEquals(listOf("0|50"), server.updates.map { it.second })
         assertEquals(SensorResult.OK, result())
     }
+
+    @Test
+    fun aRunWhichAnotherServerTookOverSaysNothing() {
+        server.onCall = {
+            if (it == "hardware") {
+                store.setServer("o", "Office")
+                throw DeviceException(DeviceFailure.NO_CONNECTION)
+            }
+        }
+        run()
+        assertNull(result())
+    }
 }

@@ -1,6 +1,5 @@
 package nl.hnogames.domoticz.ui.sensors
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.text.format.DateUtils
 import android.view.LayoutInflater
@@ -13,6 +12,7 @@ import androidx.annotation.StringRes
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -29,15 +29,26 @@ interface SensorsClicks {
     fun bannerMain(banner: SensorsBanner)
     fun bannerOther(banner: SensorsBanner)
     fun createAgain(sensor: PhoneSensor)
+    fun resetStorage()
 }
 
 class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private var rows: List<SensorsRow> = emptyList()
 
-    @SuppressLint("NotifyDataSetChanged")
     fun submit(newRows: List<SensorsRow>) {
+        val old = rows
+        val changes = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = newRows.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                old[oldItemPosition].key == newRows[newItemPosition].key
+
+            // every row is bound again, as "sent 5 min ago" moves on by itself; the payload keeps its view
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) = false
+            override fun getChangePayload(oldItemPosition: Int, newItemPosition: Int): Any = Unit
+        }, false)
         rows = newRows
-        notifyDataSetChanged()
+        changes.dispatchUpdatesTo(this)
     }
 
     override fun getItemViewType(position: Int) = if (rows[position] is SensorsRow.Header) 0 else 1
@@ -73,6 +84,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsRow.Unreadable -> bind(
                 view, R.drawable.error_outline_24px, context.getString(R.string.sensors_title),
                 status = context.getString(R.string.sensors_unreadable),
+                first = R.string.sensors_reset to clicks::resetStorage,
             )
         }
     }
@@ -88,6 +100,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
     private fun banner(view: View, row: SensorsRow.Banner) {
         val context = view.context
         val text = when (row.banner) {
+            SensorsBanner.NO_SERVER -> context.getString(R.string.sensors_banner_no_server)
             SensorsBanner.SIGN_IN -> context.getString(R.string.sensors_banner_sign_in, row.server)
             SensorsBanner.NO_RIGHTS -> context.getString(R.string.sensors_banner_no_rights)
             SensorsBanner.NO_SWITCH_RIGHTS ->
@@ -103,6 +116,8 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsBanner.PAUSED -> context.getString(R.string.sensors_banner_paused)
         }
         @StringRes val main = when (row.banner) {
+            SensorsBanner.NO_SERVER -> R.string.sensors_add_server
+            SensorsBanner.SIGN_IN -> if (row.signIn) R.string.sensors_sign_in else R.string.sensors_try_again
             SensorsBanner.EXISTING_PHONE -> R.string.sensors_continue
             SensorsBanner.HARDWARE_UNKNOWN -> R.string.sensors_add_again
             SensorsBanner.SERVER_GONE -> R.string.sensors_choose_server

@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class SettingsSearchTest {
     private class Row(val name: String, val summary: String? = null, val rows: List<Row>? = null)
@@ -32,10 +35,23 @@ class SettingsSearchTest {
         assertEquals(listOf("Range bars", "Dashboard", "screen"), shown("CARDS"))
     }
 
+    /** As the settings screen has the row: from preferences.xml and the English strings. */
     @Test
     fun phoneSensorsAreFoundByWhatTheySend() {
-        assertTrue(SettingsSearch.matches("battery", "Phone sensors", "Send battery, connection and more to Domoticz"))
-        assertTrue(SettingsSearch.matches("sensor", "Phone sensors", null))
+        fun elements(path: String, tag: String): List<Element> {
+            val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(File("src/main/res/$path")).getElementsByTagName(tag)
+            return (0 until nodes.length).map { nodes.item(it) as Element }
+        }
+        val strings = elements("values/strings.xml", "string").associate { it.getAttribute("name") to it.textContent }
+        val row = elements("xml/preferences.xml", "Preference")
+            .single { it.getAttribute("android:key") == "sensors_settings" }
+        fun text(attribute: String) = strings.getValue(row.getAttribute(attribute).removePrefix("@string/"))
+        val title = text("android:title")
+        val summary = text("android:summary")
+
+        assertTrue(SettingsSearch.matches("battery", title, summary))
+        assertTrue(SettingsSearch.matches("sensor", title, summary))
     }
 
     @Test

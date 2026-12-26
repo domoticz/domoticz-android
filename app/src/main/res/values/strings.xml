@@ -2162,5 +2162,10 @@
     <string name="sensors_allow">Allow</string>
     <string name="sensors_try_again">Try again</string>
     <string name="sensors_unreadable">The stored sensor data cannot be read. Nothing is sent.</string>
+    <string name="sensors_sign_in">Sign in</string>
+    <string name="sensors_reset">Reset</string>
+    <string name="sensors_reset_question">The app forgets which devices it made and turns sending off. The devices stay in Domoticz.</string>
+    <string name="sensors_banner_no_server">Add a Domoticz server first.</string>
+    <string name="sensors_add_server">Add server</string>
     <string name="sensors_settings_summary">Send battery, connection and more to Domoticz</string>
 </resources>
