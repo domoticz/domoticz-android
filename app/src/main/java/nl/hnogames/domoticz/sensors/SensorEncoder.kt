@@ -125,6 +125,7 @@ object SensorEncoder {
     private fun decimal(reading: SensorReading): String? {
         val value = (reading as? SensorReading.Decimal)?.value ?: return null
         if (value.isNaN() || value.isInfinite()) return null
-        return String.format(Locale.ROOT, "%.1f", value)
+        val text = String.format(Locale.ROOT, "%.1f", value)
+        return if (text == "-0.0") "0.0" else text
     }
 }

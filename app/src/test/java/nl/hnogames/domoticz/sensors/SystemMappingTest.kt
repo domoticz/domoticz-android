@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.sensors
 
+import android.os.BatteryManager
 import nl.hnogames.domoticz.sensors.source.AlarmRaw
 import nl.hnogames.domoticz.sensors.source.BatteryRaw
 import nl.hnogames.domoticz.sensors.source.NetworkRaw
@@ -34,7 +35,7 @@ class SystemMappingTest {
         val expected = mapOf(
             PhoneSensor.BATTERY_STATE to "0|Discharging",
             PhoneSensor.BATTERY_POWER to "0|-2.0",
-            PhoneSensor.CHARGE_TIME_LEFT to "0|2",
+            PhoneSensor.CHARGE_TIME_LEFT to "0|0",
             PhoneSensor.BATTERY_CYCLES to "0|12",
             PhoneSensor.ANDROID_VERSION to "0|16",
             PhoneSensor.SECURITY_PATCH to "0|2026-12-05",
@@ -67,11 +68,46 @@ class SystemMappingTest {
         assertNull(SystemMapping.batteryPower(500, -1))
         // milliamperes times a thousand too many
         assertNull(SystemMapping.batteryPower(Int.MAX_VALUE, 4000))
-        assertNull(SystemMapping.chargeTime(-1))
+        // milliamperes where microamperes are meant
+        assertNull(SystemMapping.batteryPower(-500, 4000))
+        assertNull(SystemMapping.batteryPower(9_999, 4000))
+        assertNull(SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_CHARGING, -1))
+        assertNull(SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_UNKNOWN, -1))
         assertNull(SystemMapping.cycles(0))
         assertNull(SystemMapping.memory(0))
         assertNull(SystemMapping.standbyGroup(50))
         assertNull(SystemMapping.batteryState(BatteryRaw()))
+    }
+
+    @Test
+    fun noChargeTimeIsLeftWithoutCharging() {
+        val charging = SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_CHARGING, 90_000)!!
+        assertEquals("2", SensorEncoder.encode(PhoneSensor.CHARGE_TIME_LEFT, charging)!!.svalue)
+        val statuses = listOf(
+            BatteryManager.BATTERY_STATUS_DISCHARGING, BatteryManager.BATTERY_STATUS_NOT_CHARGING,
+            BatteryManager.BATTERY_STATUS_FULL,
+        )
+        for (status in statuses) {
+            val reading = SystemMapping.chargeTime(status, -1)!!
+            assertEquals("0", SensorEncoder.encode(PhoneSensor.CHARGE_TIME_LEFT, reading)!!.svalue)
+        }
+        fun due(old: String, new: String) =
+            SendPlan.due(PhoneSensor.CHARGE_TIME_LEFT, Sent(0, old, 0), SensorValue(0, new), 1)
+        assertEquals(SendPlan.Due.CHANGED, due("3", "0"))
+        assertNull(due("0", "0"))
+    }
+
+    @Test
+    fun aTinyDrainIsNotSentAsMinusZero() {
+        val reading = SensorReading.Decimal(-0.04)
+        assertEquals("0.0", SensorEncoder.encode(PhoneSensor.BATTERY_POWER, reading)!!.svalue)
+    }
+
+    @Test
+    fun aProfileOfUnknownKindSaysNothing() {
+        assertEquals(true, SystemMapping.workProfile(listOf(null, true)))
+        assertNull(SystemMapping.workProfile(listOf(false, null)))
+        assertEquals(false, SystemMapping.workProfile(listOf(false, false)))
     }
 
     @Test

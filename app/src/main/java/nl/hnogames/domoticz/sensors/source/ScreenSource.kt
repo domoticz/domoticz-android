@@ -13,6 +13,9 @@ interface ScreenSource {
 
     /** From 0 to 255. */
     fun brightness(): Int? = null
+
+    /** The most [brightness] can be on this phone. */
+    fun brightnessMax(): Int? = null
     fun timeoutMillis(): Int? = null
     fun display(): DisplayRaw? = null
     fun accentColor(): Int? = null

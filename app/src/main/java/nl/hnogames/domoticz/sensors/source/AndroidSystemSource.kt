@@ -57,7 +57,11 @@ class AndroidSystemSource(context: Context) : SystemSource {
         if (Build.VERSION.SDK_INT < 35) return profiles.size > 1
         // a private space is a profile too
         val apps = service<LauncherApps>() ?: return null
-        return profiles.any { apps.getLauncherUserInfo(it)?.userType == UserManager.USER_TYPE_PROFILE_MANAGED }
+        return SystemMapping.workProfile(
+            profiles.map { profile ->
+                apps.getLauncherUserInfo(profile)?.let { it.userType == UserManager.USER_TYPE_PROFILE_MANAGED }
+            },
+        )
     }
 
     override fun cardFreeBytes(): Long? {

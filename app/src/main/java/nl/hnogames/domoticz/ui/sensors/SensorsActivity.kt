@@ -404,6 +404,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             return
         }
         store.setChoice(sensor, on)
+        if (on) change { SensorActions.turnedOn(it, sensor) }
         if (on && state.on) SensorScheduler.runNow(this)
         refresh()
     }

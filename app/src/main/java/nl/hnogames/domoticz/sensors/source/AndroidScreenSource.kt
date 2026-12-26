@@ -1,7 +1,9 @@
 package nl.hnogames.domoticz.sensors.source
 
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.res.Resources
 import android.hardware.display.DisplayManager
 import android.nfc.NfcAdapter
 import android.os.Build
@@ -26,6 +28,14 @@ class AndroidScreenSource(context: Context) : ScreenSource {
     override fun keyguardSecure(): Boolean? = service<KeyguardManager>()?.isKeyguardSecure
 
     override fun brightness(): Int = setting(Settings.System.SCREEN_BRIGHTNESS)
+
+    // no public method tells it, and a wrong guess would give a wrong percentage
+    @SuppressLint("DiscouragedApi")
+    override fun brightnessMax(): Int? {
+        val resources = Resources.getSystem()
+        val id = resources.getIdentifier("config_screenBrightnessSettingMaximum", "integer", "android")
+        return if (id == 0) null else resources.getInteger(id)
+    }
 
     override fun timeoutMillis(): Int = setting(Settings.System.SCREEN_OFF_TIMEOUT)
 

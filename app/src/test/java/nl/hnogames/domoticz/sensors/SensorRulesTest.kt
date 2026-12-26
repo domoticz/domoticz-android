@@ -41,7 +41,8 @@ class SensorRulesTest {
         assertFalse(due(PhoneSensor.BATTERY_TEMPERATURE, "31.0", "31.4"))
         assertTrue(due(PhoneSensor.BATTERY_TEMPERATURE, "31.0", "30.5"))
         assertFalse(due(PhoneSensor.FREE_STORAGE, "48.2", "48.2"))
-        assertTrue(due(PhoneSensor.FREE_STORAGE, "48.2", "48.3"))
+        assertFalse(due(PhoneSensor.FREE_STORAGE, "48.2", "48.4"))
+        assertTrue(due(PhoneSensor.FREE_STORAGE, "48.2", "48.5"))
         assertTrue(due(PhoneSensor.FREE_STORAGE, "damaged", "48.3"))
     }
 

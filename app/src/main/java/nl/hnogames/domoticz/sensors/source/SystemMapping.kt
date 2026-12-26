@@ -26,15 +26,39 @@ object SystemMapping {
         else -> null
     }?.let { SensorReading.Text(it) }
 
+    /**
+     * The smallest current which is taken for one. A phone which uses any power draws more than 10 mA, so a smaller
+     * number is in milliamperes, or says that the phone does not measure it.
+     */
+    private const val LEAST_MICRO_AMPERES = 10_000
+
     /** A current of 0 is what phones which do not measure it give. */
     fun batteryPower(microAmperes: Int, millivolts: Int): SensorReading? {
-        if (microAmperes == 0 || microAmperes == Int.MIN_VALUE || millivolts <= 0) return null
+        if (microAmperes == Int.MIN_VALUE || abs(microAmperes) < LEAST_MICRO_AMPERES || millivolts <= 0) return null
         val watts = microAmperes.toDouble() * millivolts / 1e9
         return if (abs(watts) > MOST_WATTS) null else SensorReading.Decimal(watts)
     }
 
-    fun chargeTime(millis: Long): SensorReading? =
-        if (millis < 0) null else SensorReading.Whole(millis / 60_000 + if (millis % 60_000 >= 30_000) 1 else 0)
+    /**
+     * 0 when nothing is charging, so that the device does not keep the last number. Android says -1 when it does not
+     * know the time.
+     */
+    fun chargeTime(status: Int, millis: Long): SensorReading? = when (status) {
+        BatteryManager.BATTERY_STATUS_CHARGING ->
+            if (millis < 0) null else SensorReading.Whole(millis / 60_000 + if (millis % 60_000 >= 30_000) 1 else 0)
+        BatteryManager.BATTERY_STATUS_DISCHARGING, BatteryManager.BATTERY_STATUS_NOT_CHARGING,
+        BatteryManager.BATTERY_STATUS_FULL -> SensorReading.Whole(0)
+        else -> null
+    }
+
+    /**
+     * [managed] says of each profile whether it is a work profile, null when the phone does not tell what it is.
+     */
+    fun workProfile(managed: List<Boolean?>): Boolean? = when {
+        true in managed -> true
+        null in managed -> null
+        else -> false
+    }
 
     fun cycles(cycles: Int): SensorReading? = if (cycles <= 0) null else SensorReading.Whole(cycles.toLong())
 

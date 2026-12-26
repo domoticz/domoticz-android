@@ -14,6 +14,15 @@ object SensorActions {
     fun createAgain(record: ServerRecord, sensor: PhoneSensor): ServerRecord =
         record.copy(devices = record.devices - sensor)
 
+    /**
+     * The user turned the sensor on: a device which was made and never seen may be asked for again.
+     */
+    fun turnedOn(record: ServerRecord, sensor: PhoneSensor): ServerRecord = if (record.devices[sensor]?.ref != null) {
+        record
+    } else {
+        record.changed(sensor) { it.copy(createdIdx = null, refusals = 0, refusedAt = 0) }
+    }
+
     /** For hardware which is gone or no longer ours. */
     fun startOver(): ServerRecord = ServerRecord()
 

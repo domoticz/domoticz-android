@@ -42,6 +42,14 @@ class SensorReaderTest {
     }
 
     @Test
+    fun aMethodWhichThePhoneLacksIsNoReading() {
+        val lacking = object : PhoneSource by phone {
+            override fun freeBytes(): Long? = throw NoSuchMethodError()
+        }
+        assertNull(SensorReader(lacking).read(PhoneSensor.FREE_STORAGE))
+    }
+
+    @Test
     fun aPhoneWithoutABatteryReportsNothingOfOne() {
         val raw = BatteryRaw(
             level = 0, scale = 100, status = 3, plugged = 0, temperature = 0, health = 2, present = false,

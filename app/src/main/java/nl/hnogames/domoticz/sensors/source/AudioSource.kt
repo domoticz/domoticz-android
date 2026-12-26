@@ -12,6 +12,8 @@ interface AudioSource {
     fun outputs(): List<Int>? = null
     fun microphoneMuted(): Boolean? = null
     fun musicPlaying(): Boolean? = null
+
+    /** Whether the loudspeaker is where the sound goes; it says nothing without a call. */
     fun speakerphone(): Boolean? = null
     fun volume(stream: VolumeStream): VolumeRaw? = null
 }

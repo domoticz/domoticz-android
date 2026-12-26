@@ -38,6 +38,8 @@ class SensorReader(
             if (motions.isNotEmpty()) motion.prepare(motions)
         } catch (e: RuntimeException) {
             // some phones refuse a system service
+        } catch (e: LinkageError) {
+            // and some lack what their Android version should have
         }
     }
 
@@ -59,7 +61,9 @@ class SensorReader(
             PhoneSensor.BATTERY_POWER -> battery()?.let { battery ->
                 system.batteryCurrent()?.let { SystemMapping.batteryPower(it, battery.voltage) }
             }
-            PhoneSensor.CHARGE_TIME_LEFT -> system.chargeTime()?.let(SystemMapping::chargeTime)
+            PhoneSensor.CHARGE_TIME_LEFT -> system.chargeTime()?.let { millis ->
+                battery()?.let { SystemMapping.chargeTime(it.status, millis) }
+            }
             PhoneSensor.BATTERY_CYCLES -> battery()?.let { SystemMapping.cycles(it.cycles) }
             PhoneSensor.ANDROID_VERSION -> SensorReading.Words.of(system.androidVersion())
             PhoneSensor.SECURITY_PATCH -> SensorReading.Words.of(system.securityPatch())
@@ -83,7 +87,7 @@ class SensorReader(
             PhoneSensor.LOCK_SCREEN_SHOWING -> flag(screen.keyguardShowing())
             PhoneSensor.SCREEN_LOCK_SET -> flag(screen.deviceSecure())
             PhoneSensor.LOCK_SCREEN_SECURED -> flag(screen.keyguardSecure())
-            PhoneSensor.SCREEN_BRIGHTNESS -> screen.brightness()?.let(ScreenMapping::brightness)
+            PhoneSensor.SCREEN_BRIGHTNESS -> screen.brightness()?.let { ScreenMapping.brightness(it, screen.brightnessMax()) }
             PhoneSensor.SCREEN_TIMEOUT -> screen.timeoutMillis()?.let(ScreenMapping::timeout)
             PhoneSensor.SCREEN_ORIENTATION -> screen.display()?.let(ScreenMapping::orientation)
             PhoneSensor.SCREEN_ROTATION -> screen.display()?.let(ScreenMapping::rotation)
@@ -93,7 +97,7 @@ class SensorReader(
             PhoneSensor.HEADPHONES -> audio.outputs()?.let(ScreenMapping::headphones)
             PhoneSensor.MICROPHONE_MUTED -> flag(audio.microphoneMuted())
             PhoneSensor.MUSIC_PLAYING -> flag(audio.musicPlaying())
-            PhoneSensor.SPEAKERPHONE -> flag(audio.speakerphone())
+            PhoneSensor.SPEAKERPHONE -> audio.mode()?.let { ScreenMapping.speakerphone(it, audio::speakerphone) }
             PhoneSensor.ALARM_VOLUME -> volume(VolumeStream.ALARM)
             PhoneSensor.CALL_VOLUME -> volume(VolumeStream.CALL)
             PhoneSensor.MUSIC_VOLUME -> volume(VolumeStream.MUSIC)
@@ -122,6 +126,9 @@ class SensorReader(
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service
+        null
+    } catch (e: LinkageError) {
+        // and some lack what their Android version should have
         null
     }
 

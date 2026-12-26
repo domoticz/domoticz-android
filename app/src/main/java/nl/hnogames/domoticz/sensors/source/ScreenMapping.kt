@@ -9,13 +9,23 @@ import java.util.Locale
 
 /** As [PhoneMapping], for the screen and the sound. */
 object ScreenMapping {
-    private const val BRIGHTEST = 255
-
-    fun brightness(raw: Int): SensorReading? = if (raw !in 0..BRIGHTEST) {
+    /** [max] is the phone's own brightest, which some make far more than 255; null when it cannot be read. */
+    fun brightness(raw: Int, max: Int?): SensorReading? = if (max == null || max <= 0 || raw !in 0..max) {
         null
     } else {
-        SensorReading.Percent((raw * 100 + BRIGHTEST / 2) / BRIGHTEST)
+        SensorReading.Percent(((raw * 100L + max / 2) / max).toInt())
     }
+
+    /**
+     * Outside a call the loudspeaker is where sound goes anyway on many phones, so only a call can have it on.
+     * [onSpeaker] is only asked during a call.
+     */
+    fun speakerphone(mode: Int, onSpeaker: () -> Boolean?): SensorReading? =
+        if (mode != AudioManager.MODE_IN_CALL && mode != AudioManager.MODE_IN_COMMUNICATION) {
+            SensorReading.Flag(false)
+        } else {
+            onSpeaker()?.let { SensorReading.Flag(it) }
+        }
 
     fun timeout(millis: Int): SensorReading? = if (millis <= 0) null else SensorReading.Whole(millis / 1000L)
 

@@ -22,7 +22,11 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
     override fun doWork(): Result {
         try {
             // never two runs at once, so that two never create at once
-            synchronized(LOCK) { run() }
+            GATE.run(
+                force = inputData.getBoolean(SensorScheduler.KEY_FORCE, false),
+                block = ::run,
+                again = { SensorScheduler.runNow(applicationContext, it) },
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Sensor run failed: ${e.javaClass.simpleName}")
         }
@@ -63,6 +67,6 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
 
     private companion object {
         const val TAG = "SensorWorker"
-        val LOCK = Any()
+        val GATE = RunGate()
     }
 }

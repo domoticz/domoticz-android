@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
 import java.util.Random
 
@@ -12,6 +13,7 @@ internal class DeviceSetup(
     private val random: Random,
     private val clock: () -> Long,
     private val limits: RunLimits,
+    private val reader: SensorReader,
 ) {
     /** Ends creating, and nothing else: the devices which there already are still get their values. */
     private class Refused(val result: SensorResult) : Exception()
@@ -23,6 +25,8 @@ internal class DeviceSetup(
     var more = false
         private set
     private var created = 0
+    /** Whether a device was made which the server does not show. */
+    private var unseen = false
 
     /**
      * Creates the devices of the chosen sensors which have none. [verified] are the stored devices which proved to be
@@ -44,7 +48,9 @@ internal class DeviceSetup(
             SensorBackoff.waiting(record.hardwareRefusals, record.hardwareRefusedAt, clock())
         ) return held
         return try {
-            create(record, pending, verified, defaultPhoneName) ?: held.takeIf { pending.size < missing.size }
+            create(record, pending, verified, defaultPhoneName)
+                ?: SensorResult.FAILED.takeIf { unseen }
+                ?: held.takeIf { pending.size < missing.size }
         } catch (e: Refused) {
             e.result
         }
@@ -108,30 +114,46 @@ internal class DeviceSetup(
 
     private fun createDevices(pending: List<PhoneSensor>, hardwareIdx: Int, phone: String) {
         var listed: List<ListedDevice>? = null
+        reader.prepare(pending)
         for (sensor in pending) {
             if (!run.sends(sensor)) continue
             val all = listed ?: run.api.allDevices().also { listed = it }
             val before = run.record().devices[sensor]
             val name = before?.name ?: SensorIdentity.deviceName(phone, sensor)
+            val asked = before?.createdIdx
             var found = SensorIdentity.existingDevice(all, hardwareIdx, name, sensor)
+                ?: asked?.let { SensorIdentity.existingDevice(read(it), hardwareIdx, name, sensor) }
             if (found == null) {
+                if (asked != null) {
+                    // another one would be a second, and each retry would add one more
+                    waitLonger(sensor)
+                    unseen = true
+                    continue
+                }
+                // no device for what this phone cannot tell; a later run may be able to
+                if (!readable(sensor)) continue
                 if (created >= limits.creations) {
                     more = true
                     continue
                 }
                 if (run.outOfTime()) return
                 created++
-                run.save { it.with(sensor, StoredDevice(name, hide = true)) }
+                run.save {
+                    val asking = StoredDevice(
+                        name, refusals = before?.refusals ?: 0, refusedAt = before?.refusedAt ?: 0, hide = true,
+                    )
+                    it.with(sensor, asking)
+                }
                 if (!run.sends(sensor)) continue
                 // a device which was not made leaves nothing to hide: one found by this name later is another's
                 val notMade = { record: ServerRecord -> record.changed(sensor) { it.copy(hide = false) } }
                 val idx = creating(undo = notMade, rejected = { waitLonger(sensor) }) {
                     run.api.createDevice(hardwareIdx, name, sensor.type)
                 }
+                run.save { record -> record.changed(sensor) { it.copy(createdIdx = idx) } }
                 // the next run finds it by its name
                 if (!run.sends(sensor)) continue
-                found = run.api.devices(listOf(idx))
-                    .firstOrNull { !it.isScene && it.idx == idx && it.hardwareIdx == hardwareIdx }
+                found = read(idx).firstOrNull { it.hardwareIdx == hardwareIdx }
                 if (found == null) {
                     waitLonger(sensor)
                     throw Refused(SensorResult.FAILED)
@@ -146,6 +168,11 @@ internal class DeviceSetup(
             hide(sensor, ref)
         }
     }
+
+    private fun read(idx: Int) = run.api.devices(listOf(idx)).filter { !it.isScene && it.idx == idx }
+
+    private fun readable(sensor: PhoneSensor) =
+        reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } != null
 
     /**
      * Makes a device which this app made "not used", once, with a fitting icon for a switch. A refusal ends it too; any

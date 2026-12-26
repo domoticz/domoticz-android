@@ -30,6 +30,8 @@ object SendPlan {
         val old = SensorValue.numberOf(last.svalue) ?: return Due.CHANGED
         val new = next.number ?: return Due.CHANGED
         if (moved(old, new, threshold, sensor.relative)) return Due.CHANGED
+        // charging ended: what was left is not true any more, however little it was
+        if (sensor == PhoneSensor.CHARGE_TIME_LEFT && new.signum() == 0 && old.signum() != 0) return Due.CHANGED
         // a clock which was set back says nothing about how long ago it was
         return Due.HEARTBEAT.takeIf { now < last.at || now - last.at >= HEARTBEAT_MS }
     }

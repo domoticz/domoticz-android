@@ -31,6 +31,7 @@ internal class FakeScreen : ScreenSource {
     override fun deviceSecure() = true
     override fun keyguardSecure() = true
     override fun brightness() = 128
+    override fun brightnessMax() = 255
     override fun timeoutMillis() = 30_000
     override fun display() = DisplayRaw(1080, 2400, 1)
     override fun accentColor() = 0xFF12AB34.toInt()

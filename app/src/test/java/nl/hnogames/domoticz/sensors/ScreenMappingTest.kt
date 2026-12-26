@@ -53,13 +53,33 @@ class ScreenMappingTest {
     }
 
     @Test
+    fun theLoudspeakerIsOnlyOnDuringACall() {
+        fun on(mode: Int, speaker: Boolean?) =
+            ScreenMapping.speakerphone(mode) { speaker }?.let { (it as SensorReading.Flag).on }
+        // MODE_NORMAL, IN_CALL, IN_COMMUNICATION: a tablet sends all sound to its speaker
+        assertEquals(false, on(0, true))
+        assertEquals(false, on(0, null))
+        assertEquals(true, on(2, true))
+        assertEquals(false, on(3, false))
+        assertNull(on(3, null))
+    }
+
+    @Test
+    fun brightnessIsAShareOfThePhonesOwnBrightest() {
+        fun percent(raw: Int, max: Int?) = (ScreenMapping.brightness(raw, max) as SensorReading.Percent?)?.value
+        assertEquals(50, percent(2048, 4095))
+        assertNull(percent(2048, 255))
+        assertNull(percent(100, null))
+    }
+
+    @Test
     fun whatMakesNoSenseIsNotSent() {
         val reader = SensorReader(phone)
         for (sensor in listOf(PhoneSensor.SCREEN_ON, PhoneSensor.HEADPHONES, PhoneSensor.ALARM_VOLUME)) {
             assertNull(sensor.name, reader.read(sensor))
         }
-        assertNull(ScreenMapping.brightness(-1))
-        assertNull(ScreenMapping.brightness(256))
+        assertNull(ScreenMapping.brightness(-1, 255))
+        assertNull(ScreenMapping.brightness(256, 255))
         assertNull(ScreenMapping.timeout(-1))
         assertNull(ScreenMapping.orientation(DisplayRaw(0, 0, 0)))
         assertNull(ScreenMapping.rotation(DisplayRaw(1, 2, 4)))

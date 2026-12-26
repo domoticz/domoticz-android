@@ -106,7 +106,8 @@ class SensorRunTest {
         var level = 80
         override fun battery() = BatteryRaw(level = level, scale = 100, status = 2, plugged = 1)
         override fun network() = NetworkRaw(wifi = true)
-        override fun freeBytes(): Long? = null
+        var free: Long? = null
+        override fun freeBytes(): Long? = free
         override fun ringerMode(): Int? = null
         override fun interruptionFilter(): Int? = null
         override fun powerSaving(): Boolean? = null
@@ -745,6 +746,52 @@ class SensorRunTest {
         server.calls.clear()
         run()
         assertEquals(0, server.count("create"))
+    }
+
+    @Test
+    fun aDeviceWhichTheServerNeverListsIsNotMadeAgainAndAgain() {
+        run()
+        store.setChoice(PhoneSensor.CHARGER, true)
+        server.onCall = { if (it == "createDevice") server.devices.last().hardwareIdx = 999 }
+        server.hardware += 999 to "Other"
+        run()
+        repeat(3) {
+            now += 25 * 60 * 60_000L
+            server.calls.clear()
+            run()
+            assertEquals(0, server.count("create"))
+            assertEquals(SensorResult.FAILED, result())
+        }
+        // also not after "Send now", which ends the pauses
+        store.update(home, servers, SensorActions::tryAgain)
+        run()
+        assertEquals(4, server.devices.size)
+        // turning it on again asks once more
+        store.update(home, servers) { SensorActions.turnedOn(it, PhoneSensor.CHARGER) }
+        run()
+        assertEquals(5, server.devices.size)
+    }
+
+    @Test
+    fun aDeviceWhichIsRefusedEveryTimeWaitsLongerEveryTime() {
+        server.fail = "createDevice" to DeviceFailure.REJECTED
+        run()
+        now += 2 * 60 * 60_000L
+        run()
+        assertEquals(2, record().devices.getValue(PhoneSensor.BATTERY_LEVEL).refusals)
+    }
+
+    @Test
+    fun noDeviceIsMadeForWhatThePhoneCannotTellNow() {
+        store.setChoice(PhoneSensor.FREE_STORAGE, true)
+        run()
+        assertSetUpOnce()
+        assertNull(record().devices[PhoneSensor.FREE_STORAGE])
+        assertEquals(SensorResult.OK, result())
+        phone.free = 5_000_000_000L
+        run()
+        assertEquals(4, server.devices.size)
+        assertEquals("Pixel Free storage", server.devices.last().name)
     }
 
     @Test
