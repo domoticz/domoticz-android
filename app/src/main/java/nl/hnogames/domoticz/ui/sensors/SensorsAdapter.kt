@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.sensors
 
 import android.content.Context
+import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -18,6 +19,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.DeviceShape
 import nl.hnogames.domoticz.sensors.SensorValue
 
@@ -30,6 +32,7 @@ interface SensorsClicks {
     fun bannerOther(banner: SensorsBanner)
     fun createAgain(sensor: PhoneSensor)
     fun resetStorage()
+    fun group(id: String)
 }
 
 class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -53,11 +56,14 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
 
     override fun getItemViewType(position: Int) = if (rows[position] is SensorsRow.Header) 0 else 1
 
+    /** The sensors which have a row now. */
+    fun sensors(): List<PhoneSensor> = rows.filterIsInstance<SensorsRow.Sensor>().map { it.sensor }
+
     override fun getItemCount() = rows.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
-        val layout = if (viewType == 0) R.layout.item_permission_header else R.layout.item_sensor_row
+        val layout = if (viewType == 0) R.layout.item_sensor_group else R.layout.item_sensor_row
         return object : RecyclerView.ViewHolder(inflater.inflate(layout, parent, false)) {}
     }
 
@@ -65,13 +71,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         val view = holder.itemView
         val context = view.context
         when (val row = rows[position]) {
-            is SensorsRow.Header -> (view as TextView).setText(
-                when (row.group) {
-                    SensorGroup.BASIC -> R.string.sensors_group_basic
-                    SensorGroup.BATTERY -> R.string.sensors_group_battery
-                    SensorGroup.PHONE -> R.string.sensors_group_phone
-                },
-            )
+            is SensorsRow.Header -> header(view, row)
             is SensorsRow.Master -> bind(
                 view, R.drawable.wifi_tethering_24px, context.getString(R.string.sensors_send_data),
                 status = masterStatus(context, row),
@@ -81,12 +81,75 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             is SensorsRow.Banner -> banner(view, row)
             is SensorsRow.Setting -> setting(view, row)
             is SensorsRow.Sensor -> sensor(view, row)
+            SensorsRow.NoMatch ->
+                bind(view, R.drawable.search_24px, context.getString(R.string.sensors_no_match))
             SensorsRow.Unreadable -> bind(
                 view, R.drawable.error_outline_24px, context.getString(R.string.sensors_title),
                 status = context.getString(R.string.sensors_unreadable),
                 first = R.string.sensors_reset to clicks::resetStorage,
             )
         }
+    }
+
+    private fun header(view: View, row: SensorsRow.Header) {
+        val context = view.context
+        view.findViewById<TextView>(R.id.group_title).setText(groupName(row.group))
+        text(
+            view, R.id.group_count,
+            row.group?.let { context.getString(R.string.sensors_group_count, row.on, row.of) },
+        )
+        view.findViewById<ImageView>(R.id.group_arrow).apply {
+            visibility = if (row.collapsible) View.VISIBLE else View.GONE
+            rotation = if (row.open) 180f else 0f
+        }
+        val toggle = { clicks.group(row.id) }
+        view.setOnClickListener(if (row.collapsible) View.OnClickListener { toggle() } else null)
+        view.isClickable = row.collapsible
+        view.isFocusable = true
+        ViewCompat.setStateDescription(
+            view,
+            if (row.collapsible) {
+                context.getString(if (row.open) R.string.sensors_expanded else R.string.sensors_collapsed)
+            } else {
+                null
+            },
+        )
+        ViewCompat.setAccessibilityDelegate(view, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.isHeading = true
+                if (!row.collapsible) return
+                info.addAction(
+                    if (row.open) {
+                        AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_COLLAPSE
+                    } else {
+                        AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_EXPAND
+                    },
+                )
+            }
+
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                if (row.collapsible && (action == AccessibilityNodeInfoCompat.ACTION_EXPAND ||
+                        action == AccessibilityNodeInfoCompat.ACTION_COLLAPSE)
+                ) {
+                    toggle()
+                    return true
+                }
+                return super.performAccessibilityAction(host, action, args)
+            }
+        })
+    }
+
+    @StringRes
+    private fun groupName(group: SensorCategory?): Int = when (group) {
+        null -> R.string.sensors_group_on
+        SensorCategory.BATTERY -> R.string.sensors_group_battery
+        SensorCategory.SYSTEM -> R.string.sensors_group_system
+        SensorCategory.SCREEN -> R.string.sensors_group_screen
+        SensorCategory.SOUND -> R.string.sensors_group_sound
+        SensorCategory.NETWORK -> R.string.sensors_group_network
+        SensorCategory.SURROUNDINGS -> R.string.sensors_group_surroundings
+        SensorCategory.CAR -> R.string.sensors_group_car
     }
 
     private fun masterStatus(context: Context, row: SensorsRow.Master) = when (row.status) {
@@ -181,10 +244,12 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.UNREADABLE -> context.getString(R.string.sensors_no_reading)
         }
         val lost = row.status == SensorStatus.MISSING || row.status == SensorStatus.DIFFERENT
+        val ui = SensorUi.of(row.sensor)
+        val notes = listOfNotNull(ui.note?.let(context::getString), status).joinToString("\n")
         bind(
-            view, icon(row.sensor), context.getString(name(row.sensor)),
+            view, ui.icon, context.getString(ui.name),
             label = if (row.sensor.premium) context.getString(R.string.sensors_premium) else null,
-            status = value, note = status, checked = row.on, click = { clicks.sensor(row.sensor) },
+            status = value, note = notes.ifEmpty { null }, checked = row.on, click = { clicks.sensor(row.sensor) },
             first = if (lost) R.string.sensors_create_again to { clicks.createAgain(row.sensor) } else null,
             second = if (lost) R.string.sensors_turn_off to { clicks.sensor(row.sensor) } else null,
         )
@@ -267,35 +332,6 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             15 -> R.string.sensors_every_15
             30 -> R.string.sensors_every_30
             else -> R.string.sensors_every_60
-        }
-
-        @StringRes
-        fun name(sensor: PhoneSensor): Int = when (sensor) {
-            PhoneSensor.BATTERY_LEVEL -> R.string.sensors_name_battery_level
-            PhoneSensor.CHARGING -> R.string.sensors_name_charging
-            PhoneSensor.CONNECTION -> R.string.sensors_name_connection
-            PhoneSensor.CHARGER -> R.string.sensors_name_charger
-            PhoneSensor.BATTERY_TEMPERATURE -> R.string.sensors_name_battery_temperature
-            PhoneSensor.BATTERY_HEALTH -> R.string.sensors_name_battery_health
-            PhoneSensor.FREE_STORAGE -> R.string.sensors_name_free_storage
-            PhoneSensor.RINGER -> R.string.sensors_name_ringer
-            PhoneSensor.DO_NOT_DISTURB -> R.string.sensors_name_do_not_disturb
-            PhoneSensor.POWER_SAVING -> R.string.sensors_name_power_saving
-            PhoneSensor.NEXT_ALARM -> R.string.sensors_name_next_alarm
-        }
-
-        @DrawableRes
-        private fun icon(sensor: PhoneSensor): Int = when (sensor) {
-            PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGING -> R.drawable.battery_charging_90_24px
-            PhoneSensor.CONNECTION -> R.drawable.network_wifi_24px
-            PhoneSensor.CHARGER -> R.drawable.solar_power_24px
-            PhoneSensor.BATTERY_TEMPERATURE -> R.drawable.mode_heat_24px
-            PhoneSensor.BATTERY_HEALTH -> R.drawable.info_24px
-            PhoneSensor.FREE_STORAGE -> R.drawable.dashboard_24px
-            PhoneSensor.RINGER -> R.drawable.notification_important_24px
-            PhoneSensor.DO_NOT_DISTURB -> R.drawable.remove_24px
-            PhoneSensor.POWER_SAVING -> R.drawable.wb_sunny_24px
-            PhoneSensor.NEXT_ALARM -> R.drawable.date_range_24px
         }
     }
 }

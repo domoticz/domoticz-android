@@ -3,12 +3,15 @@ package nl.hnogames.domoticz.ui.sensors
 import androidx.work.WorkInfo
 import nl.hnogames.domoticz.sensors.DeviceProblem
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorPolicy
 import nl.hnogames.domoticz.sensors.SensorResult
 import nl.hnogames.domoticz.sensors.SensorState
 import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.sensors.ServerRecord
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import java.text.Normalizer
+import java.util.Locale
 
 /** What needs the user's attention. In the order of urgency: only the first one shows. */
 enum class SensorsBanner {
@@ -24,17 +27,6 @@ enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, SEND_NOW }
-
-enum class SensorGroup(val sensors: List<PhoneSensor>) {
-    BASIC(PhoneSensor.values().filter { !it.premium }),
-    BATTERY(listOf(PhoneSensor.CHARGER, PhoneSensor.BATTERY_TEMPERATURE, PhoneSensor.BATTERY_HEALTH)),
-    PHONE(
-        listOf(
-            PhoneSensor.FREE_STORAGE, PhoneSensor.RINGER, PhoneSensor.DO_NOT_DISTURB, PhoneSensor.POWER_SAVING,
-            PhoneSensor.NEXT_ALARM,
-        ),
-    ),
-}
 
 sealed class SensorsRow {
     /** [devicesStay] says that turning off left devices in Domoticz. */
@@ -52,12 +44,28 @@ sealed class SensorsRow {
     data class Setting(val setting: SensorsSetting, val value: String, val enabled: Boolean, val interval: Int = 0) :
         SensorsRow()
 
-    data class Header(val group: SensorGroup) : SensorsRow()
+    /**
+     * The head of a group of sensors; [group] is null for those which are on. [on] of [of] sensors are on.
+     * Not [collapsible] while searching.
+     */
+    data class Header(
+        val group: SensorCategory?,
+        val on: Int,
+        val of: Int,
+        val open: Boolean,
+        val collapsible: Boolean,
+    ) : SensorsRow() {
+        /** What the open groups are remembered by. */
+        val id: String get() = group?.name ?: GROUP_ON
+    }
+
+    /** The search found no sensor. */
+    object NoMatch : SensorsRow()
 
     class Sensor(
         val sensor: PhoneSensor,
         val on: Boolean,
-        /** What would be sent now; null when the phone does not tell. */
+        /** What would be sent now; null when the phone does not tell, or was not asked yet. */
         val value: SensorValue?,
         val status: SensorStatus,
         val sentAt: Long,
@@ -72,10 +80,15 @@ sealed class SensorsRow {
             is Master -> "master"
             is Banner -> "banner"
             is Setting -> "setting:$setting"
-            is Header -> "header:$group"
+            is Header -> "header:$id"
             is Sensor -> "sensor:$sensor"
+            NoMatch -> "no_match"
             Unreadable -> "unreadable"
         }
+
+    companion object {
+        const val GROUP_ON = "on"
+    }
 }
 
 /** The page as a list of rows. */
@@ -95,7 +108,11 @@ object SensorsModel {
         else -> SensorsBusy.WAITING
     }
 
-    /** [server] is the chosen one's name, or empty; [record] what is stored about it. */
+    /**
+     * [server] is the chosen one's name, or empty; [record] what is stored about it. [read] is only asked for the
+     * sensors which get a row, and gives null when the phone was not asked yet. [open] holds the ids of the open
+     * groups; while there is a [query] every group with a match is open.
+     */
     fun rows(
         state: SensorState?,
         record: ServerRecord?,
@@ -105,8 +122,12 @@ object SensorsModel {
         paused: Boolean,
         busy: SensorsBusy,
         defaultPhoneName: String,
-        read: (PhoneSensor) -> SensorValue?,
+        read: (PhoneSensor) -> Seen?,
         codeAwaited: Boolean = false,
+        open: Set<String> = setOf(SensorsRow.GROUP_ON),
+        query: String = "",
+        name: (PhoneSensor) -> String = { it.id },
+        supported: (PhoneSensor) -> Boolean = { true },
     ): List<SensorsRow> {
         if (state == null) return listOf(SensorsRow.Unreadable)
         val known = record ?: ServerRecord()
@@ -120,7 +141,11 @@ object SensorsModel {
             sentAt > 0 -> MasterStatus.SENT
             else -> MasterStatus.ON
         }
-        rows += SensorsRow.Master(state.on, status, sentAt, !state.on && known.devices.values.any { it.ref != null })
+        val wanted = fold(query.trim())
+        val searching = wanted.isNotEmpty()
+        if (!searching) {
+            rows += SensorsRow.Master(state.on, status, sentAt, !state.on && known.devices.values.any { it.ref != null })
+        }
 
         val shown = if (serverCount == 0) SensorsBanner.NO_SERVER else banner(state, known, serverGone, paused)
         shown?.let {
@@ -129,33 +154,58 @@ object SensorsModel {
             )
         }
 
-        rows += SensorsRow.Setting(SensorsSetting.SERVER, server, serverGone || serverCount > 1)
-        rows += SensorsRow.Setting(
-            SensorsSetting.PHONE_NAME, state.phoneName ?: defaultPhoneName, known.hardwareName == null,
-        )
-        rows += SensorsRow.Setting(SensorsSetting.INTERVAL, "", true, state.intervalMinutes)
-        rows += SensorsRow.Setting(SensorsSetting.SEND_NOW, "", state.on && !serverGone)
-
-        for (group in SensorGroup.values()) {
-            rows += SensorsRow.Header(group)
-            for (sensor in group.sensors) {
-                val value = read(sensor)
-                val chosen = state.chosen(sensor)
-                val device = known.devices[sensor]
-                val sensorStatus = when {
-                    chosen && !SensorPolicy.sends(sensor, chosen, paused) -> SensorStatus.PAUSED
-                    state.on && chosen && device?.problem == DeviceProblem.MISSING -> SensorStatus.MISSING
-                    state.on && chosen && device?.problem == DeviceProblem.DIFFERENT -> SensorStatus.DIFFERENT
-                    state.on && chosen && device?.problem == DeviceProblem.FORBIDDEN -> SensorStatus.FORBIDDEN
-                    value == null -> SensorStatus.UNREADABLE
-                    state.on && chosen && device?.sent != null -> SensorStatus.SENT
-                    else -> SensorStatus.NONE
-                }
-                rows += SensorsRow.Sensor(sensor, chosen, value, sensorStatus, device?.sent?.at ?: 0L)
-            }
+        if (!searching) {
+            rows += SensorsRow.Setting(SensorsSetting.SERVER, server, serverGone || serverCount > 1)
+            rows += SensorsRow.Setting(
+                SensorsSetting.PHONE_NAME, state.phoneName ?: defaultPhoneName, known.hardwareName == null,
+            )
+            rows += SensorsRow.Setting(SensorsSetting.INTERVAL, "", true, state.intervalMinutes)
+            rows += SensorsRow.Setting(SensorsSetting.SEND_NOW, "", state.on && !serverGone)
         }
+
+        fun row(sensor: PhoneSensor): SensorsRow.Sensor {
+            val seen = read(sensor)
+            val chosen = state.chosen(sensor)
+            val device = known.devices[sensor]
+            val sensorStatus = when {
+                chosen && !SensorPolicy.sends(sensor, chosen, paused) -> SensorStatus.PAUSED
+                state.on && chosen && device?.problem == DeviceProblem.MISSING -> SensorStatus.MISSING
+                state.on && chosen && device?.problem == DeviceProblem.DIFFERENT -> SensorStatus.DIFFERENT
+                state.on && chosen && device?.problem == DeviceProblem.FORBIDDEN -> SensorStatus.FORBIDDEN
+                seen != null && seen.value == null -> SensorStatus.UNREADABLE
+                state.on && chosen && device?.sent != null -> SensorStatus.SENT
+                else -> SensorStatus.NONE
+            }
+            return SensorsRow.Sensor(sensor, chosen, seen?.value, sensorStatus, device?.sent?.at ?: 0L)
+        }
+
+        var found = false
+        fun group(category: SensorCategory?, sensors: List<PhoneSensor>, on: Int, of: Int) {
+            val shown = if (searching) sensors.filter { wanted in fold(name(it)) } else sensors
+            if (shown.isEmpty()) return
+            found = true
+            val expanded = searching || (category?.name ?: SensorsRow.GROUP_ON) in open
+            rows += SensorsRow.Header(category, on, of, expanded, !searching)
+            if (expanded) shown.forEach { rows += row(it) }
+        }
+
+        val all = PhoneSensor.values().filter(supported)
+        val (chosen, others) = all.partition { state.chosen(it) }
+        group(null, chosen, chosen.size, chosen.size)
+        for (category in SensorCategory.values()) {
+            val of = all.count { it.group == category }
+            val rest = others.filter { it.group == category }
+            group(category, rest, of - rest.size, of)
+        }
+        if (searching && !found) rows += SensorsRow.NoMatch
         return rows
     }
+
+    private val MARKS = Regex("\\p{M}+")
+
+    /** For a search which does not mind case or accents. */
+    private fun fold(text: String): String =
+        MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase(Locale.ROOT)
 
     private fun banner(state: SensorState, record: ServerRecord, serverGone: Boolean, paused: Boolean): SensorsBanner? {
         val last = state.lastResult

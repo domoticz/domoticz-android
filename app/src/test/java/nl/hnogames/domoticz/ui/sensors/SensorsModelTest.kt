@@ -5,6 +5,7 @@ import nl.hnogames.domoticz.sensors.DeviceRef
 import nl.hnogames.domoticz.sensors.FoundPhone
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.Sent
+import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorPrefs
 import nl.hnogames.domoticz.sensors.SensorResult
 import nl.hnogames.domoticz.sensors.SensorStore
@@ -36,10 +37,17 @@ class SensorsModelTest {
         busy: SensorsBusy = SensorsBusy.NO,
         servers: Int = 1,
         codeAwaited: Boolean = false,
+        open: Set<String> = SensorCategory.values().map { it.name }.toSet() + SensorsRow.GROUP_ON,
+        query: String = "",
+        supported: (PhoneSensor) -> Boolean = { true },
+        read: (PhoneSensor) -> Seen? = { Seen(if (it == PhoneSensor.FREE_STORAGE) null else SensorValue(0, "1")) },
     ) = SensorsModel.rows(
-        store.state(), record, "Home", serverGone, servers, paused, busy, "Model",
-        { if (it == PhoneSensor.FREE_STORAGE) null else SensorValue(0, "1") }, codeAwaited,
+        store.state(), record, "Home", serverGone, servers, paused, busy, "Model", read, codeAwaited, open, query,
+        { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported,
     )
+
+    private fun List<SensorsRow>.sensors() = filterIsInstance<SensorsRow.Sensor>().map { it.sensor }
+    private fun List<SensorsRow>.headers() = filterIsInstance<SensorsRow.Header>()
 
     private fun List<SensorsRow>.master() = filterIsInstance<SensorsRow.Master>().single()
     private fun List<SensorsRow>.banner() = filterIsInstance<SensorsRow.Banner>().singleOrNull()?.banner
@@ -60,7 +68,8 @@ class SensorsModelTest {
         assertEquals(MasterStatus.OFF, rows.master().status)
         assertFalse(rows.master().devicesStay)
         assertNull(rows.banner())
-        assertEquals(PhoneSensor.values().toList(), rows.filterIsInstance<SensorsRow.Sensor>().map { it.sensor })
+        assertEquals(PhoneSensor.values().toSet(), rows.sensors().toSet())
+        assertEquals(PhoneSensor.values().size, rows.sensors().size)
         assertTrue(rows.sensor(PhoneSensor.BATTERY_LEVEL).on)
         assertFalse(rows.sensor(PhoneSensor.CHARGER).on)
         assertEquals("1", rows.sensor(PhoneSensor.CHARGER).value?.svalue)
@@ -176,6 +185,56 @@ class SensorsModelTest {
         assertEquals(SensorsBusy.RUNNING, SensorsModel.busy(queued, true))
         assertEquals(SensorsBusy.WAITING, SensorsModel.busy(queued, false))
         assertEquals(SensorsBusy.NO, SensorsModel.busy(listOf(WorkInfo.State.SUCCEEDED), false))
+    }
+
+    @Test
+    fun whatIsOnStandsFirstAndOnlyThereAndTheOtherGroupsAreClosed() {
+        store.setChoice(PhoneSensor.CHARGER, true)
+        val asked = ArrayList<PhoneSensor>()
+        val rows = rows(open = setOf(SensorsRow.GROUP_ON), read = { asked += it; null })
+        val on = listOf(PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGING, PhoneSensor.CONNECTION, PhoneSensor.CHARGER)
+        assertEquals(on, rows.sensors())
+        assertEquals(on, asked)
+        assertNull(rows.headers().first().group)
+        val battery = rows.headers().single { it.group == SensorCategory.BATTERY }
+        assertEquals(3, battery.on)
+        assertEquals(6, battery.of)
+        assertFalse(battery.open)
+        // nothing of it is left to choose
+        assertTrue(rows.headers().none { it.group == SensorCategory.NETWORK || it.group == SensorCategory.CAR })
+        // not asked yet is not the same as no reading
+        assertEquals(SensorStatus.NONE, rows.sensor(PhoneSensor.CHARGER).status)
+    }
+
+    @Test
+    fun whatThePhoneCannotHaveIsNotListed() {
+        val rows = rows(supported = { it != PhoneSensor.BATTERY_LEVEL && it.group != SensorCategory.SOUND })
+        assertFalse(PhoneSensor.BATTERY_LEVEL in rows.sensors())
+        assertTrue(rows.headers().none { it.group == SensorCategory.SOUND })
+    }
+
+    @Test
+    fun aSearchOpensTheGroupsWithAMatchAndMindsNoCaseOrAccent() {
+        val rows = rows(open = emptySet(), query = " CHARGER TY")
+        assertEquals(listOf(PhoneSensor.CHARGER), rows.sensors())
+        assertEquals(listOf("header:BATTERY", "sensor:CHARGER"), rows.map { it.key })
+        assertFalse(rows.headers().single().collapsible)
+        assertEquals(listOf<SensorsRow>(SensorsRow.NoMatch), rows(query = "zzz"))
+    }
+
+    @Test
+    fun readingsAreKeptForAMinute() {
+        var now = 0L
+        val cache = ReadingCache { now }
+        val asked = listOf(PhoneSensor.CHARGER)
+        assertNull(cache.get(PhoneSensor.CHARGER))
+        assertEquals(asked, cache.stale(asked))
+        cache.put(PhoneSensor.CHARGER, null)
+        now = ReadingCache.KEEP_MS - 1
+        assertTrue(cache.stale(asked).isEmpty())
+        assertNull(cache.get(PhoneSensor.CHARGER)!!.value)
+        now++
+        assertEquals(asked, cache.stale(asked))
     }
 
     @Test

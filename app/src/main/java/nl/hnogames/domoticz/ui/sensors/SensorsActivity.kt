@@ -5,9 +5,12 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
+import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.work.WorkManager
@@ -22,14 +25,11 @@ import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorActions
-import nl.hnogames.domoticz.sensors.SensorEncoder
 import nl.hnogames.domoticz.sensors.SensorPolicy
 import nl.hnogames.domoticz.sensors.SensorScheduler
 import nl.hnogames.domoticz.sensors.SensorState
 import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.sensors.ServerRecord
-import nl.hnogames.domoticz.sensors.source.AndroidPhoneSource
-import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticz.ui.dialog.ChoiceDialogFragment
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
 import nl.hnogames.domoticz.ui.routines.RoutineConfirmDialog
@@ -50,7 +50,11 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     private lateinit var store: SensorStore
     private lateinit var manager: PermissionManager
     private lateinit var adapter: SensorsAdapter
-    private lateinit var reader: SensorReader
+    private lateinit var readings: SensorsViewModel
+
+    /** The open groups and the searched text. */
+    private var openGroups = setOf(SensorsRow.GROUP_ON)
+    private var query = ""
     private var busy = SensorsBusy.NO
 
     /** The server which was picked while sending, until the user agrees to devices being made on it. */
@@ -73,8 +77,12 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         pendingId = savedInstanceState?.getString(STATE_PENDING_ID)
         pendingName = savedInstanceState?.getString(STATE_PENDING_NAME)
 
+        savedInstanceState?.getStringArray(STATE_GROUPS)?.let { openGroups = it.toSet() }
+        query = savedInstanceState?.getString(STATE_QUERY).orEmpty()
+
         store = SensorStore.of(this)
-        reader = SensorReader(AndroidPhoneSource(applicationContext))
+        readings = ViewModelProvider(this)[SensorsViewModel::class.java]
+        readings.read.observe(this) { refresh() }
         manager = PermissionManager.forActivity(this) { _, _ ->
             if (store.state()?.on == true) SensorScheduler.runNow(this)
             refresh()
@@ -110,6 +118,51 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_PENDING_ID, pendingId)
         outState.putString(STATE_PENDING_NAME, pendingName)
+        outState.putStringArray(STATE_GROUPS, openGroups.toTypedArray())
+        outState.putString(STATE_QUERY, query)
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_sensors, menu)
+        val item = menu.findItem(R.id.search)
+        val view = item.actionView as SearchView
+        view.queryHint = getString(R.string.sensors_search)
+        val kept = query
+        if (kept.isNotEmpty()) {
+            item.expandActionView()
+            view.setQuery(kept, false)
+            view.clearFocus()
+        }
+        view.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(text: String?): Boolean {
+                view.clearFocus()
+                return true
+            }
+
+            override fun onQueryTextChange(text: String?): Boolean {
+                search(text.orEmpty())
+                return true
+            }
+        })
+        item.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
+            override fun onMenuItemActionExpand(item: MenuItem) = true
+            override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
+                search("")
+                return true
+            }
+        })
+        return true
+    }
+
+    private fun search(text: String) {
+        if (text == query) return
+        query = text
+        refresh()
+    }
+
+    override fun group(id: String) {
+        openGroups = if (id in openGroups) openGroups - id else openGroups + id
+        refresh()
     }
 
     override fun onResume() {
@@ -169,10 +222,15 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 paused = EntitlementRepository.isPaused(),
                 busy = busy,
                 defaultPhoneName = Build.MODEL.orEmpty(),
-                read = { sensor -> reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } },
+                read = readings::seen,
                 codeAwaited = codeAwaited(target),
+                open = openGroups,
+                query = query,
+                name = { getString(SensorUi.of(it).name) },
+                supported = { Build.VERSION.SDK_INT >= it.minApi },
             ),
         )
+        readings.want(adapter.sensors())
     }
 
     private fun codeAwaited(server: ServerInfo?): Boolean =
@@ -337,7 +395,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val state = store.state() ?: return
         val on = !state.chosen(sensor)
         if (!SensorPolicy.mayChange(sensor, EntitlementRepository.isPremium(), on)) {
-            val text = getString(SensorsAdapter.name(sensor)) + " " + getString(R.string.premium_feature)
+            val text = getString(SensorUi.of(sensor).name) + " " + getString(R.string.premium_feature)
             Snackbar.make(findViewById<View>(R.id.coordinatorLayout), text, Snackbar.LENGTH_LONG)
                 .setAction(R.string.upgrade) { upgrade() }
                 .show()
@@ -419,5 +477,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         const val RESET = "sensors_reset"
         const val STATE_PENDING_ID = "pending_server_id"
         const val STATE_PENDING_NAME = "pending_server_name"
+        const val STATE_GROUPS = "open_groups"
+        const val STATE_QUERY = "query"
     }
 }
