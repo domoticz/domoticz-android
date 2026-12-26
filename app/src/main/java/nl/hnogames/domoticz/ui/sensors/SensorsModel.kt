@@ -1,15 +1,18 @@
 package nl.hnogames.domoticz.ui.sensors
 
 import androidx.work.WorkInfo
+import nl.hnogames.domoticz.sensors.ChosenServer
 import nl.hnogames.domoticz.sensors.DeviceProblem
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorCategory
+import nl.hnogames.domoticz.sensors.SensorIdentity
 import nl.hnogames.domoticz.sensors.SensorPolicy
 import nl.hnogames.domoticz.sensors.SensorResult
 import nl.hnogames.domoticz.sensors.SensorState
 import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.sensors.ServerRecord
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerMatch
 import java.text.Normalizer
 import java.util.Locale
 
@@ -97,6 +100,30 @@ object SensorsModel {
     fun isConfigured(server: ServerInfo): Boolean =
         !server.remoteServerUrl.isNullOrBlank() || !server.localServerUrl.isNullOrBlank()
 
+    /** The chosen server among [servers]; null when none is chosen or it is gone. */
+    fun target(chosen: ChosenServer?, servers: List<ServerInfo>): ServerInfo? =
+        chosen?.let { ServerMatch.find(servers, it.id, it.name) }
+
+    /** Which of [servers] turning on takes without asking; null when the user has to choose. */
+    fun serverToUse(chosen: ChosenServer?, servers: List<ServerInfo>): ServerInfo? {
+        val usable = servers.filter(::isConfigured)
+        return target(chosen, servers)?.takeIf { it in usable } ?: usable.singleOrNull()
+    }
+
+    /**
+     * Whether taking [picked] while sending needs the setup question first: not for the current server, nor for one
+     * which already has our hardware. [picked] may come from another load of the servers than [servers]; [record] is
+     * asked with one of [servers].
+     */
+    fun asksSetup(
+        state: SensorState, picked: ServerInfo, servers: List<ServerInfo>, record: (ServerInfo) -> ServerRecord?,
+    ): Boolean {
+        if (!state.on) return false
+        val server = ServerMatch.find(servers, picked.serverUniqueId, picked.serverName) ?: return true
+        if (server === target(state.server, servers)) return false
+        return record(server)?.hardwareName == null
+    }
+
     /**
      * What a run asked for now is doing. Queued work only waits for a connection when there is none; else it starts
      * at once.
@@ -157,7 +184,10 @@ object SensorsModel {
         if (!searching) {
             rows += SensorsRow.Setting(SensorsSetting.SERVER, server, serverGone || serverCount > 1)
             rows += SensorsRow.Setting(
-                SensorsSetting.PHONE_NAME, state.phoneName ?: defaultPhoneName, known.hardwareName == null,
+                SensorsSetting.PHONE_NAME,
+                // the name the devices get, which is the one of the hardware once there is one
+                known.hardwareName?.let(SensorIdentity::phoneNameOf) ?: state.phoneName ?: defaultPhoneName,
+                known.hardwareName == null,
             )
             rows += SensorsRow.Setting(SensorsSetting.INTERVAL, "", true, state.intervalMinutes)
             rows += SensorsRow.Setting(SensorsSetting.SEND_NOW, "", state.on && !serverGone)

@@ -64,6 +64,9 @@ data class ServerRecord(
     val addAsNew: Boolean = false,
     /** The server took a value from this account, so a refusal is about one device. */
     val accepted: Boolean = false,
+    /** How often in a row the server rejected adding the hardware, and when last. */
+    val hardwareRefusals: Int = 0,
+    val hardwareRefusedAt: Long = 0,
 ) {
     fun with(sensor: PhoneSensor, device: StoredDevice) = copy(devices = devices + (sensor to device))
 
@@ -237,6 +240,8 @@ class SensorStore(private val prefs: SensorPrefs) {
             found = if (json.has(FOUND)) found(json.getJSONArray(FOUND)) else emptyList(),
             addAsNew = json.has(AS_NEW) && json.getBoolean(AS_NEW),
             accepted = json.has(ACCEPTED) && json.getBoolean(ACCEPTED),
+            hardwareRefusals = json.optInt(HARDWARE_REFUSALS),
+            hardwareRefusedAt = json.optLong(HARDWARE_REFUSED_AT),
         )
     }
 
@@ -300,6 +305,7 @@ class SensorStore(private val prefs: SensorPrefs) {
         return json.putOpt(HARDWARE_NAME, record.hardwareName).putOpt(HARDWARE, record.hardwareIdx)
             .put(DEVICES, devices).put(FAILURES, record.authFailures).put(FAILED_AT, record.failedAt)
             .put(REFUSED, record.creationRefused).put(ACCEPTED, record.accepted)
+            .put(HARDWARE_REFUSALS, record.hardwareRefusals).put(HARDWARE_REFUSED_AT, record.hardwareRefusedAt)
     }
 
     companion object {
@@ -341,6 +347,8 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val FOUND = "found"
         private const val AS_NEW = "asNew"
         private const val ACCEPTED = "accepted"
+        private const val HARDWARE_REFUSALS = "hardwareRefusals"
+        private const val HARDWARE_REFUSED_AT = "hardwareRefusedAt"
 
         fun of(context: Context): SensorStore {
             val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)

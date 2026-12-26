@@ -201,7 +201,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     }
 
     private fun target(state: SensorState?, servers: List<ServerInfo>): ServerInfo? =
-        state?.server?.let { ServerMatch.find(servers, it.id, it.name) }
+        SensorsModel.target(state?.server, servers)
 
     private fun change(change: (ServerRecord) -> ServerRecord) {
         val servers = servers()
@@ -251,9 +251,9 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             refresh()
             return
         }
-        val servers = configured()
-        val target = target(state, servers()).takeIf { it in servers } ?: servers.singleOrNull()
-        if (servers.isEmpty()) {
+        val servers = servers()
+        val target = SensorsModel.serverToUse(state.server, servers)
+        if (servers.none(SensorsModel::isConfigured)) {
             Snackbar.make(findViewById<View>(R.id.coordinatorLayout), R.string.sensors_banner_no_server, Snackbar.LENGTH_LONG)
                 .setAction(R.string.sensors_add_server) { addServer() }
                 .show()
@@ -290,8 +290,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     private fun changeServer(server: ServerInfo) {
         val state = store.state() ?: return
         val servers = servers()
-        val other = server != target(state, servers)
-        if (state.on && other && store.record(server, servers)?.hardwareName == null) {
+        if (SensorsModel.asksSetup(state, server, servers) { store.record(it, servers) }) {
             pendingId = server.serverUniqueId
             pendingName = server.serverName.orEmpty()
             askSetup(NAME_SWITCH, server, state)

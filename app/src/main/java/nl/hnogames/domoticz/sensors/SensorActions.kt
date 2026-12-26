@@ -23,7 +23,7 @@ object SensorActions {
 
     /** Ends every pause: after a refused sign-in, refused creating or a refused device. */
     fun tryAgain(record: ServerRecord): ServerRecord = record.copy(
-        authFailures = 0, failedAt = 0, creationRefused = false,
+        authFailures = 0, failedAt = 0, creationRefused = false, hardwareRefusals = 0, hardwareRefusedAt = 0,
         devices = record.devices.mapValues { it.value.copy(refusals = 0, refusedAt = 0) },
     )
 }

@@ -246,4 +246,44 @@ class SensorsModelTest {
         assertEquals(after.size, after.toSet().size)
         assertEquals(before, after - "banner")
     }
+
+    /** As ServerUtil gives them: new objects with every load. */
+    private fun loaded() = listOf("Home" to "h", "Office" to "o").map { (name, id) ->
+        ServerInfo().apply {
+            serverName = name
+            setServerUniqueId(id)
+            remoteServerUrl = "$name.example"
+        }
+    }
+
+    @Test
+    fun theSetupQuestionIsOnlyForAnotherServerWithoutOurDevices() {
+        store.setServer("h", "Home")
+        store.setOn(true)
+        val state = store.state()!!
+        fun asks(picked: Int, made: String? = null) = SensorsModel.asksSetup(state, loaded()[picked], loaded()) {
+            ServerRecord(hardwareName = made)
+        }
+        assertFalse(asks(0))
+        assertTrue(asks(1))
+        assertFalse(asks(1, "Phone sensors: Pixel [abcdef]"))
+    }
+
+    @Test
+    fun turningOnKeepsTheChosenOneOfTwoServers() {
+        store.setServer("o", "Office")
+        val servers = loaded()
+        assertEquals("Office", SensorsModel.serverToUse(store.state()!!.server, servers)?.serverName)
+        assertNull(SensorsModel.serverToUse(null, servers))
+        assertEquals("Home", SensorsModel.serverToUse(null, servers.take(1))?.serverName)
+    }
+
+    @Test
+    fun thePhoneNameShownIsTheOneOfTheHardware() {
+        store.setPhoneName("Typed")
+        fun shown(record: ServerRecord) = rows(record).filterIsInstance<SensorsRow.Setting>()
+            .single { it.setting == SensorsSetting.PHONE_NAME }.value
+        assertEquals("Typed", shown(ServerRecord()))
+        assertEquals("Pixel", shown(ServerRecord(hardwareName = "Phone sensors: Pixel [abcdef]")))
+    }
 }

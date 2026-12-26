@@ -543,6 +543,33 @@ class SensorRunTest {
     }
 
     @Test
+    fun rejectedHardwareIsNotAskedForAgainAtOnce() {
+        server.fail = "addHardware" to DeviceFailure.REJECTED
+        run()
+        assertEquals(SensorResult.REFUSED, result())
+        server.calls.clear()
+        now += 59 * 60_000
+        run()
+        assertTrue(server.calls.isEmpty())
+        assertEquals(SensorResult.REFUSED, result())
+
+        // then again, and longer after the second time
+        now += 2 * 60_000
+        run()
+        assertEquals(1, server.count("addHardware"))
+        server.calls.clear()
+        now += 61 * 60_000
+        run()
+        assertTrue(server.calls.isEmpty())
+
+        server.fail = null
+        store.update(home, servers, SensorActions::tryAgain)
+        run()
+        assertSetUpOnce()
+        assertEquals(0, record().hardwareRefusals)
+    }
+
+    @Test
     fun anAccountWhichMayNotAddAnExtraDeviceStillSends() {
         run()
         store.setChoice(PhoneSensor.CHARGER, true)

@@ -39,6 +39,10 @@ internal class DeviceSetup(
         // what was told when it was refused stays
         val held = if (run.state().lastResult == SensorResult.FAILED) SensorResult.FAILED else SensorResult.REFUSED
         if (pending.isEmpty()) return held
+        // nothing can be made while the hardware is rejected
+        if (record.hardwareIdx == null &&
+            SensorBackoff.waiting(record.hardwareRefusals, record.hardwareRefusedAt, clock())
+        ) return held
         return try {
             create(record, pending, verified, defaultPhoneName) ?: held.takeIf { pending.size < missing.size }
         } catch (e: Refused) {
@@ -95,8 +99,10 @@ internal class DeviceSetup(
     private fun addHardware(name: String): Int {
         run.save { it.copy(hardwareName = name, found = emptyList()) }
         run.mayAsk()
-        val idx = creating({ record -> record.copy(hardwareName = null) }) { run.api.addHardware(name) }
-        run.save { it.copy(hardwareIdx = idx) }
+        val idx = creating(undo = { it.copy(hardwareName = null) }, rejected = ::waitLongerForHardware) {
+            run.api.addHardware(name)
+        }
+        run.save { it.copy(hardwareIdx = idx, hardwareRefusals = 0, hardwareRefusedAt = 0) }
         return idx
     }
 
@@ -132,6 +138,11 @@ internal class DeviceSetup(
             run.save { it.with(sensor, StoredDevice(found.name, ref)) }
             made[sensor] = ref
         }
+    }
+
+    private fun waitLongerForHardware() {
+        val now = clock()
+        run.save { it.copy(hardwareRefusals = it.hardwareRefusals + 1, hardwareRefusedAt = now) }
     }
 
     /** So that a device which is refused every time is not asked for in every run. */
