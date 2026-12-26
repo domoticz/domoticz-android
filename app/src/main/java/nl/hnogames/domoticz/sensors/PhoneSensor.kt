@@ -1,25 +1,48 @@
 package nl.hnogames.domoticz.sensors
 
+/** What a device shows, which also says how a reading is written. */
+enum class DeviceShape { PERCENT, SWITCH, TEXT, TEMPERATURE, CUSTOM, LUX, BAROMETER }
+
 /**
  * The device types the sensors use. [mappedType] is what createdevice takes. [replyType] and [replySubType] are what
  * Domoticz calls them in its device list; they only serve to find a device again after a lost reply.
  */
-enum class SensorDeviceType(
+class SensorDeviceType private constructor(
+    val shape: DeviceShape,
     val mappedType: Int,
     val replyType: String,
     val replySubType: String,
     val options: String? = null,
 ) {
-    PERCENTAGE(0xF306, "General", "Percentage"),
-    SWITCH(0xF449, "Light/Switch", "Switch"),
-    TEXT(0xF313, "General", "Text"),
-    TEMPERATURE(0x5005, "Temp", "LaCrosse TX3"),
-    GIGABYTES(0xF31F, "General", "Custom Sensor", "1;GB"),
+    /** The unit of a custom sensor. */
+    val unit: String? get() = options?.substringAfter(';')
+
+    companion object {
+        val PERCENTAGE = SensorDeviceType(DeviceShape.PERCENT, 0xF306, "General", "Percentage")
+        val SWITCH = SensorDeviceType(DeviceShape.SWITCH, 0xF449, "Light/Switch", "Switch")
+        val TEXT = SensorDeviceType(DeviceShape.TEXT, 0xF313, "General", "Text")
+        val TEMPERATURE = SensorDeviceType(DeviceShape.TEMPERATURE, 0x5005, "Temp", "LaCrosse TX3")
+        val LUX = SensorDeviceType(DeviceShape.LUX, 0xF601, "Lux", "Lux")
+        val BAROMETER = SensorDeviceType(DeviceShape.BAROMETER, 0xF31A, "General", "Barometer")
+
+        /**
+         * A number with its own unit. Domoticz splits the option at ";", and may decode or strip the other characters
+         * which are refused here.
+         */
+        fun custom(unit: String): SensorDeviceType {
+            require(unit.isNotEmpty() && unit.none { it in ";%+<>&" || it.isISOControl() })
+            return SensorDeviceType(DeviceShape.CUSTOM, 0xF31F, "General", "Custom Sensor", "1;$unit")
+        }
+    }
 }
+
+/** Where the page lists a sensor, in this order. */
+enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR }
 
 /**
  * The sensors. [id] is stored and [deviceLabel] is part of the device's name in Domoticz: neither may change.
- * A number is sent again when it moved at least [threshold]; a switch or a text on every change.
+ * A number is sent again when it moved at least [threshold], or, when that is more, [relative] times what was sent; a
+ * switch or a text on every change. [minApi] is the first Android version which can tell the value.
  */
 enum class PhoneSensor(
     val id: String,
@@ -27,18 +50,21 @@ enum class PhoneSensor(
     val type: SensorDeviceType,
     val deviceLabel: String,
     val threshold: Double? = null,
+    val group: SensorCategory,
+    val relative: Double = 0.0,
+    val minApi: Int = 26,
 ) {
-    BATTERY_LEVEL("battery_level", false, SensorDeviceType.PERCENTAGE, "Battery level", 1.0),
-    CHARGING("charging", false, SensorDeviceType.SWITCH, "Charging"),
-    CONNECTION("connection", false, SensorDeviceType.TEXT, "Connection type"),
-    CHARGER("charger", true, SensorDeviceType.TEXT, "Charger type"),
-    BATTERY_TEMPERATURE("battery_temperature", true, SensorDeviceType.TEMPERATURE, "Battery temperature", 0.5),
-    BATTERY_HEALTH("battery_health", true, SensorDeviceType.TEXT, "Battery health"),
-    FREE_STORAGE("free_storage", true, SensorDeviceType.GIGABYTES, "Free storage", 0.1),
-    RINGER("ringer", true, SensorDeviceType.TEXT, "Ringer mode"),
-    DO_NOT_DISTURB("do_not_disturb", true, SensorDeviceType.SWITCH, "Do not disturb"),
-    POWER_SAVING("power_saving", true, SensorDeviceType.SWITCH, "Power saving"),
-    NEXT_ALARM("next_alarm", true, SensorDeviceType.TEXT, "Next alarm");
+    BATTERY_LEVEL("battery_level", false, SensorDeviceType.PERCENTAGE, "Battery level", 1.0, SensorCategory.BATTERY),
+    CHARGING("charging", false, SensorDeviceType.SWITCH, "Charging", null, SensorCategory.BATTERY),
+    CONNECTION("connection", false, SensorDeviceType.TEXT, "Connection type", null, SensorCategory.NETWORK),
+    CHARGER("charger", true, SensorDeviceType.TEXT, "Charger type", null, SensorCategory.BATTERY),
+    BATTERY_TEMPERATURE("battery_temperature", true, SensorDeviceType.TEMPERATURE, "Battery temperature", 0.5, SensorCategory.BATTERY),
+    BATTERY_HEALTH("battery_health", true, SensorDeviceType.TEXT, "Battery health", null, SensorCategory.BATTERY),
+    FREE_STORAGE("free_storage", true, SensorDeviceType.custom("GB"), "Free storage", 0.1, SensorCategory.SYSTEM),
+    RINGER("ringer", true, SensorDeviceType.TEXT, "Ringer mode", null, SensorCategory.SOUND),
+    DO_NOT_DISTURB("do_not_disturb", true, SensorDeviceType.SWITCH, "Do not disturb", null, SensorCategory.SOUND),
+    POWER_SAVING("power_saving", true, SensorDeviceType.SWITCH, "Power saving", null, SensorCategory.BATTERY),
+    NEXT_ALARM("next_alarm", true, SensorDeviceType.TEXT, "Next alarm", null, SensorCategory.SYSTEM);
 
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium

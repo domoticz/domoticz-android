@@ -7,12 +7,22 @@ import java.util.Random
  * Makes what a server does not have yet. It looks before it creates, and stores each name before the request and each
  * idx right after it, so that a lost reply or a process which dies never leads to a second one.
  */
-internal class DeviceSetup(private val run: RunContext, private val random: Random, private val clock: () -> Long) {
+internal class DeviceSetup(
+    private val run: RunContext,
+    private val random: Random,
+    private val clock: () -> Long,
+    private val limits: RunLimits,
+) {
     /** Ends creating, and nothing else: the devices which there already are still get their values. */
     private class Refused(val result: SensorResult) : Exception()
 
     /** The devices made or found again here, each as the server just listed it. */
     val made = HashMap<PhoneSensor, DeviceRef>()
+
+    /** Whether devices were left for a run which follows. */
+    var more = false
+        private set
+    private var created = 0
 
     /**
      * Creates the devices of the chosen sensors which have none. [verified] are the stored devices which proved to be
@@ -98,6 +108,12 @@ internal class DeviceSetup(private val run: RunContext, private val random: Rand
             val name = run.record().devices[sensor]?.name ?: SensorIdentity.deviceName(phone, sensor)
             var found = SensorIdentity.existingDevice(all, hardwareIdx, name, sensor)
             if (found == null) {
+                if (created >= limits.creations) {
+                    more = true
+                    continue
+                }
+                if (run.outOfTime()) return
+                created++
                 run.save { it.with(sensor, StoredDevice(name)) }
                 if (!run.sends(sensor)) continue
                 val idx = creating(rejected = { waitLonger(sensor) }) {

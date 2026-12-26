@@ -18,7 +18,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.sensors.PhoneSensor
-import nl.hnogames.domoticz.sensors.SensorDeviceType
+import nl.hnogames.domoticz.sensors.DeviceShape
 import nl.hnogames.domoticz.sensors.SensorValue
 
 /** What the page does when something is tapped. */
@@ -190,13 +190,16 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         )
     }
 
-    private fun shown(context: Context, sensor: PhoneSensor, value: SensorValue): String = when (sensor.type) {
-        SensorDeviceType.SWITCH ->
+    private fun shown(context: Context, sensor: PhoneSensor, value: SensorValue): String = when (sensor.type.shape) {
+        DeviceShape.SWITCH ->
             context.getString(if (value.nvalue == 1) R.string.sensors_value_on else R.string.sensors_value_off)
-        SensorDeviceType.PERCENTAGE -> context.getString(R.string.sensors_value_percent, value.svalue)
-        SensorDeviceType.TEMPERATURE -> context.getString(R.string.sensors_value_celsius, value.svalue)
-        SensorDeviceType.GIGABYTES -> context.getString(R.string.sensors_value_gigabytes, value.svalue)
-        SensorDeviceType.TEXT -> value.svalue
+        DeviceShape.PERCENT -> context.getString(R.string.sensors_value_percent, value.svalue)
+        DeviceShape.TEMPERATURE -> context.getString(R.string.sensors_value_celsius, value.svalue)
+        DeviceShape.CUSTOM -> context.getString(R.string.sensors_value_unit, value.svalue, sensor.type.unit)
+        DeviceShape.LUX -> context.getString(R.string.sensors_value_unit, value.svalue, "lux")
+        DeviceShape.BAROMETER ->
+            context.getString(R.string.sensors_value_unit, value.svalue.substringBefore(';'), "hPa")
+        DeviceShape.TEXT -> value.svalue
     }
 
     private fun ago(at: Long): CharSequence =

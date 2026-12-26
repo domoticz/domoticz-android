@@ -118,9 +118,78 @@ class SensorRunTest {
         store.setPhoneName("Pixel")
     }
 
+    private var limits = RunLimits()
+    private var ticks = 0L
+    private var followUps = 0
+
     private fun run(force: Boolean = false, on: Server = server, list: List<ServerInfo> = servers) = SensorRun(
         store, list, { on }, SensorReader(phone), "Model", { paused }, { now }, Random(1),
+        limits = limits, elapsed = { ticks }, followUp = { followUps++ },
     ).run(force)
+
+    @Test
+    fun whatIsOverTheUpdateLimitFollowsInTheNextRun() {
+        limits = RunLimits(updates = 2)
+        run()
+        assertEquals(listOf("0|80", "1|"), server.updates.map { it.second })
+        assertEquals(SensorResult.OK, result())
+        server.updates.clear()
+        now += 60_000
+        run()
+        assertEquals(listOf("0|Wi-Fi"), server.updates.map { it.second })
+        assertEquals(0, followUps)
+    }
+
+    @Test
+    fun sendNowHasNoUpdateLimit() {
+        limits = RunLimits(updates = 1)
+        run(force = true)
+        assertEquals(3, server.updates.size)
+    }
+
+    @Test
+    fun devicesOverTheLimitAreMadeByARunWhichFollows() {
+        limits = RunLimits(creations = 2)
+        run()
+        assertEquals(2, server.devices.size)
+        assertEquals(2, server.updates.size)
+        assertEquals(1, followUps)
+        assertEquals(SensorResult.OK, result())
+        run()
+        assertSetUpOnce()
+        assertEquals(3, server.updates.size)
+        assertEquals(1, followUps)
+    }
+
+    @Test
+    fun aRunOutOfTimeStopsAndTheNextOneGoesOn() {
+        limits = RunLimits(millis = 100)
+        server.onCall = { if (it == "createDevice") ticks += 60 }
+        run()
+        assertEquals(2, server.devices.size)
+        assertEquals(0, server.updates.size)
+        assertEquals(SensorResult.OK, result())
+        assertEquals(0, followUps)
+        server.onCall = {}
+        run()
+        assertSetUpOnce()
+        assertEquals(3, server.updates.size)
+    }
+
+    @Test
+    fun changedValuesGoFirstAndAHeartbeatWaitsNoLongerThanTwice() {
+        fun order(vararg waiting: Pair<SendPlan.Due, Long>, now: Long) =
+            RunLimits().order(waiting.toList(), { it.first }, { it.second }, now).map { it.second }
+        val changed = SendPlan.Due.CHANGED
+        val heartbeat = SendPlan.Due.HEARTBEAT
+        val at = 10 * SendPlan.HEARTBEAT_MS
+        assertEquals(
+            listOf(at - 5, at - 1, at - SendPlan.HEARTBEAT_MS),
+            order(heartbeat to at - SendPlan.HEARTBEAT_MS, changed to at - 1, changed to at - 5, now = at),
+        )
+        val long = at - 2 * SendPlan.HEARTBEAT_MS
+        assertEquals(listOf(long, at - 5), order(changed to at - 5, heartbeat to long, now = at))
+    }
 
     private fun record() = store.record(home, servers)!!
     private fun result() = store.state()!!.lastResult

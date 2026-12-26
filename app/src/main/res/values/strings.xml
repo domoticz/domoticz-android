@@ -2135,7 +2135,7 @@
     <string name="sensors_value_off">Off</string>
     <string name="sensors_value_percent">%1$s%%</string>
     <string name="sensors_value_celsius">%1$s °C</string>
-    <string name="sensors_value_gigabytes">%1$s GB</string>
+    <string name="sensors_value_unit">%1$s %2$s</string>
     <string name="sensors_missing">Domoticz no longer shows this device.</string>
     <string name="sensors_different">This device in Domoticz is not the one the app made. Nothing is sent to it.</string>
     <string name="sensors_forbidden">This account can\'t see or operate this device.</string>

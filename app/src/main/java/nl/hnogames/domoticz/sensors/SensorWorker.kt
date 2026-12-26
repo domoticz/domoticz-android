@@ -50,6 +50,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             defaultPhoneName = Build.MODEL.orEmpty(),
             paused = { EntitlementRepository.isPaused() },
             stopped = { isStopped },
+            followUp = { SensorScheduler.runNow(context) },
         ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
     }
 

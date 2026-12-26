@@ -35,31 +35,69 @@ sealed class SensorReading {
     class Decimal(val value: Double) : SensorReading()
     class Text(val value: SensorText) : SensorReading()
 
+    /** A number without decimals. */
+    class Whole(val value: Long) : SensorReading()
+
+    /**
+     * A text as the phone gives it: without control characters, trimmed and cut at [MAX] characters. It can name
+     * things, so it has no toString of its own.
+     */
+    class Words private constructor(val text: String) : SensorReading() {
+        companion object {
+            const val MAX = 100
+
+            /** Null when nothing is left. */
+            fun of(text: String?): Words? {
+                val kept = text.orEmpty().filterNot { it.isISOControl() }.trim()
+                val count = kept.codePointCount(0, kept.length)
+                val cut = if (count <= MAX) kept else kept.substring(0, kept.offsetByCodePoints(0, MAX)).trim()
+                return if (cut.isEmpty()) null else Words(cut)
+            }
+        }
+    }
+
     /** The next alarm in the phone's own time; null when none is set. */
     class Alarm(val time: LocalDateTime?) : SensorReading()
 }
 
 /** The nvalue and svalue of an udevice. */
-class SensorValue(val nvalue: Int, val svalue: String)
+class SensorValue(val nvalue: Int, val svalue: String) {
+    /** What a threshold looks at; an svalue can hold more than the number, as "1013.2;1" does. */
+    val number: BigDecimal? get() = numberOf(svalue)
+
+    companion object {
+        fun numberOf(svalue: String): BigDecimal? = svalue.substringBefore(';').toBigDecimalOrNull()
+    }
+}
 
 object SensorEncoder {
     private val ALARM = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
 
     /** Null when the reading cannot be sent for this sensor: then nothing is sent, never a 0 instead. */
-    fun encode(sensor: PhoneSensor, reading: SensorReading): SensorValue? = when (sensor.type) {
-        SensorDeviceType.SWITCH -> (reading as? SensorReading.Flag)?.let { SensorValue(if (it.on) 1 else 0, "") }
-        SensorDeviceType.PERCENTAGE ->
+    fun encode(sensor: PhoneSensor, reading: SensorReading): SensorValue? = when (sensor.type.shape) {
+        DeviceShape.SWITCH -> (reading as? SensorReading.Flag)?.let { SensorValue(if (it.on) 1 else 0, "") }
+        DeviceShape.PERCENT ->
             (reading as? SensorReading.Percent)?.takeIf { it.value in 0..100 }?.let { SensorValue(0, it.value.toString()) }
         // always Celsius
-        SensorDeviceType.TEMPERATURE -> decimal(reading)?.let { SensorValue(0, it) }
-        SensorDeviceType.GIGABYTES ->
-            decimal(reading)?.takeIf { BigDecimal(it).signum() >= 0 }?.let { SensorValue(0, it) }
-        SensorDeviceType.TEXT -> if (sensor == PhoneSensor.NEXT_ALARM) {
+        DeviceShape.TEMPERATURE -> decimal(reading)?.let { SensorValue(0, it) }
+        DeviceShape.CUSTOM -> (whole(reading) ?: decimal(reading))
+            ?.takeIf { BigDecimal(it).signum() >= 0 }
+            ?.let { SensorValue(0, it) }
+        DeviceShape.LUX -> whole(reading)?.takeIf { !it.startsWith("-") }?.let { SensorValue(0, it) }
+        // the forecast which Domoticz wants behind the pressure is not told
+        DeviceShape.BAROMETER -> decimal(reading)?.takeIf { BigDecimal(it).signum() > 0 }?.let { SensorValue(0, "$it;1") }
+        DeviceShape.TEXT -> if (sensor == PhoneSensor.NEXT_ALARM) {
             (reading as? SensorReading.Alarm)?.let { SensorValue(0, it.time?.format(ALARM) ?: SensorText.NONE.sent) }
         } else {
-            (reading as? SensorReading.Text)?.let { SensorValue(0, it.value.sent) }
+            when (reading) {
+                is SensorReading.Text -> SensorValue(0, reading.value.sent)
+                is SensorReading.Words -> SensorValue(0, reading.text)
+                else -> null
+            }
         }
     }
+
+    private fun whole(reading: SensorReading): String? = (reading as? SensorReading.Whole)?.value?.toString()
 
     private fun decimal(reading: SensorReading): String? {
         val value = (reading as? SensorReading.Decimal)?.value ?: return null

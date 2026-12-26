@@ -9,17 +9,28 @@ object SendPlan {
     /** A number which did not move is still sent this often, so that the device shows that the phone lives. */
     const val HEARTBEAT_MS = 45 * 60 * 1000L
 
+    /** Why a value is sent: it differs from what the device has, or only to show that the phone lives. */
+    enum class Due { CHANGED, HEARTBEAT }
+
+    fun isDue(sensor: PhoneSensor, last: Sent?, next: SensorValue, now: Long): Boolean =
+        due(sensor, last, next, now) != null
+
     /**
      * A switch or a text is only sent on a change: an update with the same value may run the user's scripts again.
+     * Null when nothing has to be sent.
      */
-    fun isDue(sensor: PhoneSensor, last: Sent?, next: SensorValue, now: Long): Boolean {
-        if (last == null) return true
-        val threshold = sensor.threshold ?: return last.nvalue != next.nvalue || last.svalue != next.svalue
+    fun due(sensor: PhoneSensor, last: Sent?, next: SensorValue, now: Long): Due? {
+        if (last == null) return Due.CHANGED
+        val threshold = sensor.threshold
+            ?: return Due.CHANGED.takeIf { last.nvalue != next.nvalue || last.svalue != next.svalue }
+        val old = SensorValue.numberOf(last.svalue) ?: return Due.CHANGED
+        val new = next.number ?: return Due.CHANGED
+        if (moved(old, new, threshold, sensor.relative)) return Due.CHANGED
         // a clock which was set back says nothing about how long ago it was
-        if (now < last.at || now - last.at >= HEARTBEAT_MS) return true
-        val old = last.svalue.toBigDecimalOrNull() ?: return true
-        val new = next.svalue.toBigDecimalOrNull() ?: return true
-        // decimal, as 48.3 - 48.2 is less than 0.1 in binary
-        return (new - old).abs() >= BigDecimal.valueOf(threshold)
+        return Due.HEARTBEAT.takeIf { now < last.at || now - last.at >= HEARTBEAT_MS }
     }
+
+    /** Decimal, as 48.3 - 48.2 is less than 0.1 in binary. */
+    fun moved(old: BigDecimal, new: BigDecimal, threshold: Double, relative: Double): Boolean =
+        (new - old).abs() >= BigDecimal.valueOf(threshold).max(old.abs() * BigDecimal.valueOf(relative))
 }

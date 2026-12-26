@@ -20,6 +20,7 @@ internal class RunContext(
     private val servers: List<ServerInfo>,
     private val paused: () -> Boolean,
     private val stopped: () -> Boolean,
+    val outOfTime: () -> Boolean,
 ) {
     /** Throws when nothing may be asked any more. */
     fun state(): SensorState {
@@ -64,6 +65,11 @@ class SensorRun(
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: Random = Random(),
     private val stopped: () -> Boolean = { false },
+    private val limits: RunLimits = RunLimits(),
+    /** Milliseconds which only run forward. */
+    private val elapsed: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Asks for another run at once. */
+    private val followUp: () -> Unit = {},
 ) {
     /** [force] also sends numbers which did not move. A switch or a text is still only sent on a change. */
     fun run(force: Boolean = false) {
@@ -77,7 +83,10 @@ class SensorRun(
         }
         val record = store.record(target, servers) ?: return
         if (SensorBackoff.waiting(record.authFailures, record.failedAt, clock())) return
-        val context = RunContext(store, connect(target), chosen, target, servers, paused, stopped)
+        val start = elapsed()
+        val context = RunContext(store, connect(target), chosen, target, servers, paused, stopped) {
+            elapsed() - start >= limits.millis
+        }
         val result = try {
             work(context, force)
         } catch (e: StopRun) {
@@ -96,10 +105,11 @@ class SensorRun(
         context.mayAsk()
         if (context.api.signInAwaited()) return SensorResult.SIGN_IN
         val verified = verify(context)
-        val setup = DeviceSetup(context, random, clock)
+        val setup = DeviceSetup(context, random, clock, limits)
         val told = setup.setUp(verified.values.toList(), defaultPhoneName)
         send(context, verified + setup.made, force)
         context.save { it.copy(authFailures = 0, failedAt = 0) }
+        if (setup.more) followUp()
         if (told != null) return told
         val gone = context.record().devices.filterKeys { context.sends(it) }.values
             .any { it.problem == DeviceProblem.MISSING || it.problem == DeviceProblem.DIFFERENT }
@@ -143,24 +153,45 @@ class SensorRun(
         return own
     }
 
-    private fun send(context: RunContext, verified: Map<PhoneSensor, DeviceRef>, force: Boolean) {
-        // the ones never refused first: after a pause another device gets its turn
+    /** A value which is due. */
+    private class Pending(
+        val sensor: PhoneSensor, val ref: DeviceRef, val value: SensorValue, val due: SendPlan.Due, val device: StoredDevice,
+    )
+
+    /** What is due now, each sensor read once. */
+    private fun pending(context: RunContext, verified: Map<PhoneSensor, DeviceRef>, force: Boolean): List<Pending> {
         val devices = context.record().devices
-        val order = PhoneSensor.values().sortedWith(
-            compareBy<PhoneSensor> { devices[it]?.problem == DeviceProblem.FORBIDDEN }
-                .thenBy { devices[it]?.refusals ?: 0 },
-        )
-        for (sensor in order) {
-            val ref = verified[sensor] ?: continue
-            if (!context.sends(sensor)) continue
-            val device = context.record().devices[sensor] ?: continue
-            val now = clock()
+        val now = clock()
+        return PhoneSensor.values().mapNotNull { sensor ->
+            val ref = verified[sensor] ?: return@mapNotNull null
+            if (!context.sends(sensor)) return@mapNotNull null
+            val device = devices[sensor] ?: return@mapNotNull null
             if (device.problem == DeviceProblem.FORBIDDEN &&
                 SensorBackoff.waiting(device.refusals, device.refusedAt, now)
-            ) continue
-            val value = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } ?: continue
-            val due = force && sensor.threshold != null || SendPlan.isDue(sensor, device.sent, value, now)
-            if (!due || !context.sends(sensor)) continue
+            ) return@mapNotNull null
+            val value = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } ?: return@mapNotNull null
+            val due = SendPlan.due(sensor, device.sent, value, now)
+                ?: SendPlan.Due.HEARTBEAT.takeIf { force && sensor.threshold != null }
+                ?: return@mapNotNull null
+            Pending(sensor, ref, value, due, device)
+        }
+    }
+
+    private fun send(context: RunContext, verified: Map<PhoneSensor, DeviceRef>, force: Boolean) {
+        // the ones never refused first: after a pause another device gets its turn
+        val order = limits.order(pending(context, verified, force), { it.due }, { it.device.sent?.at ?: 0L }, clock())
+            .sortedWith(
+                compareBy<Pending> { it.device.problem == DeviceProblem.FORBIDDEN }.thenBy { it.device.refusals },
+            )
+        var left = if (force) order.size else limits.updates
+        for (next in order) {
+            val sensor = next.sensor
+            val ref = next.ref
+            val value = next.value
+            if (left == 0 || context.outOfTime()) break
+            if (!context.sends(sensor)) continue
+            left--
+            val now = clock()
             try {
                 context.api.update(ref.idx, value)
             } catch (e: DeviceException) {

@@ -1,8 +1,11 @@
 package nl.hnogames.domoticz.sensors
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.Locale
 
@@ -50,6 +53,72 @@ class SensorEncoderTest {
         assertNull(sent(PhoneSensor.BATTERY_LEVEL, SensorReading.Percent(-1)))
         assertNull(sent(PhoneSensor.CHARGING, SensorReading.Percent(1)))
         assertNull(sent(PhoneSensor.NEXT_ALARM, SensorReading.Text(SensorText.NONE)))
+    }
+
+    /** A device keeps its name and type after a release, and a stored choice its id. */
+    @Test
+    fun idsNamesAndTypesStayAsReleased() {
+        assertEquals(
+            listOf(
+                "battery_level|Battery level|f306|null",
+                "charging|Charging|f449|null",
+                "connection|Connection type|f313|null",
+                "charger|Charger type|f313|null",
+                "battery_temperature|Battery temperature|5005|null",
+                "battery_health|Battery health|f313|null",
+                "free_storage|Free storage|f31f|1;GB",
+                "ringer|Ringer mode|f313|null",
+                "do_not_disturb|Do not disturb|f449|null",
+                "power_saving|Power saving|f449|null",
+                "next_alarm|Next alarm|f313|null",
+            ),
+            PhoneSensor.values().map {
+                "${it.id}|${it.deviceLabel}|${Integer.toHexString(it.type.mappedType)}|${it.type.options}"
+            },
+        )
+    }
+
+    @Test
+    fun theTypesOfTheListenerSensors() {
+        assertEquals(0xF601, SensorDeviceType.LUX.mappedType)
+        assertEquals("Lux/Lux", SensorDeviceType.LUX.run { "$replyType/$replySubType" })
+        assertEquals(0xF31A, SensorDeviceType.BAROMETER.mappedType)
+        assertEquals("General/Barometer", SensorDeviceType.BAROMETER.run { "$replyType/$replySubType" })
+    }
+
+    @Test
+    fun aUnitHoldsNothingWhichDomoticzWouldChange() {
+        assertEquals("1;°", SensorDeviceType.custom("°").options)
+        for (unit in listOf("", "a;b", "%", "a+b", "<s>", "a&b", "a\nb")) {
+            assertTrue(unit, runCatching { SensorDeviceType.custom(unit) }.isFailure)
+        }
+    }
+
+    @Test
+    fun freeTextIsCleanedAndCut() {
+        assertEquals("a b", SensorReading.Words.of(" \ta\u0000 b\n ")?.text)
+        assertNull(SensorReading.Words.of(" \n "))
+        assertNull(SensorReading.Words.of(null))
+        assertEquals(100, SensorReading.Words.of("x".repeat(300))!!.text.length)
+        // never half a character
+        val emoji = "\uD83D\uDE00"
+        assertEquals(emoji.repeat(100), SensorReading.Words.of(emoji.repeat(101))!!.text)
+        assertFalse(SensorReading.Words.of("secret").toString().contains("secret"))
+    }
+
+    @Test
+    fun thresholdsLookAtTheNumberOnly() {
+        assertEquals(BigDecimal("1013.2"), SensorValue(0, "1013.2;1").number)
+        assertNull(SensorValue(0, "Wi-Fi").number)
+        fun moved(old: String, new: String, threshold: Double, relative: Double = 0.0) =
+            SendPlan.moved(BigDecimal(old), BigDecimal(new), threshold, relative)
+        assertFalse(moved("1013.2", "1013.6", 0.5))
+        assertTrue(moved("1013.2", "1012.7", 0.5))
+        // ten percent, and at least 5
+        assertFalse(moved("10", "14", 5.0, 0.1))
+        assertTrue(moved("10", "15", 5.0, 0.1))
+        assertFalse(moved("1000", "1099", 5.0, 0.1))
+        assertTrue(moved("1000", "900", 5.0, 0.1))
     }
 
     @Test
