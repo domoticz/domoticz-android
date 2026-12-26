@@ -40,7 +40,8 @@ class SensorDeviceType private constructor(
 enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR }
 
 /**
- * The sensors. [id] is stored and [deviceLabel] is part of the device's name in Domoticz: neither may change.
+ * The sensors. [id] is stored and may not change. [deviceLabel] is part of the device's name in Domoticz: a changed
+ * one needs the earlier one in [formerLabels], by which devices with that name are still found.
  * A number is sent again when it moved at least [threshold], or, when that is more, [relative] times what was sent; a
  * switch or a text on every change. [minApi] is the first Android version which can tell the value.
  */
@@ -55,6 +56,7 @@ enum class PhoneSensor(
     val minApi: Int = 26,
     /** The Domoticz icon of a switch, which else looks like a lamp: a line of its www/switch_icons.txt. */
     val icon: Int? = null,
+    val formerLabels: List<String> = emptyList(),
 ) {
     BATTERY_LEVEL("battery_level", false, SensorDeviceType.PERCENTAGE, "Battery level", 1.0, SensorCategory.BATTERY),
     CHARGING("charging", false, SensorDeviceType.SWITCH, "Charging", null, SensorCategory.BATTERY, icon = 30),
@@ -82,7 +84,8 @@ enum class PhoneSensor(
     LAST_RESTART("last_restart", true, SensorDeviceType.TEXT, "Last restart", null, SensorCategory.SYSTEM),
     TIME_ZONE("time_zone", true, SensorDeviceType.TEXT, "Time zone", null, SensorCategory.SYSTEM),
     WORK_PROFILE("work_profile", true, SensorDeviceType.SWITCH, "Work profile", null, SensorCategory.SYSTEM, icon = 18),
-    FREE_MEMORY_CARD_STORAGE("free_memory_card_storage", true, SensorDeviceType.custom("GB"), "Free memory card storage", 0.1, SensorCategory.SYSTEM),
+    FREE_MEMORY_CARD_STORAGE("free_memory_card_storage", true, SensorDeviceType.custom("GB"), "Free SD card storage", 0.1, SensorCategory.SYSTEM,
+        formerLabels = listOf("Free memory card storage")),
     MOBILE_DATA_RECEIVED("mobile_data_received", true, SensorDeviceType.custom("MB"), "Mobile data received", 25.0, SensorCategory.NETWORK),
     MOBILE_DATA_SENT("mobile_data_sent", true, SensorDeviceType.custom("MB"), "Mobile data sent", 25.0, SensorCategory.NETWORK),
     TOTAL_DATA_RECEIVED("total_data_received", true, SensorDeviceType.custom("MB"), "Total data received", 25.0, SensorCategory.NETWORK),
@@ -92,7 +95,8 @@ enum class PhoneSensor(
     PHONE_LOCKED("phone_locked", true, SensorDeviceType.SWITCH, "Phone locked", null, SensorCategory.SCREEN, icon = 18),
     LOCK_SCREEN_SHOWING("lock_screen_showing", true, SensorDeviceType.SWITCH, "Lock screen showing", null, SensorCategory.SCREEN, icon = 18),
     SCREEN_LOCK_SET("screen_lock_set", true, SensorDeviceType.SWITCH, "Screen lock set", null, SensorCategory.SCREEN, icon = 18),
-    LOCK_SCREEN_SECURED("lock_screen_secured", true, SensorDeviceType.SWITCH, "Lock screen secured", null, SensorCategory.SCREEN, icon = 18),
+    LOCK_SCREEN_SECURED("lock_screen_secured", true, SensorDeviceType.SWITCH, "PIN or SIM lock set", null, SensorCategory.SCREEN, icon = 18,
+        formerLabels = listOf("Lock screen secured")),
     SCREEN_BRIGHTNESS("screen_brightness", true, SensorDeviceType.PERCENTAGE, "Screen brightness", 5.0, SensorCategory.SCREEN),
     SCREEN_TIMEOUT("screen_timeout", true, SensorDeviceType.custom("s"), "Screen timeout", 1.0, SensorCategory.SCREEN),
     SCREEN_ORIENTATION("screen_orientation", true, SensorDeviceType.TEXT, "Screen orientation", null, SensorCategory.SCREEN),
@@ -100,9 +104,11 @@ enum class PhoneSensor(
     ACCENT_COLOUR("accent_colour", true, SensorDeviceType.TEXT, "Accent colour", null, SensorCategory.SCREEN, minApi = 31),
     NFC("nfc", true, SensorDeviceType.SWITCH, "NFC", null, SensorCategory.NETWORK, icon = 9),
     AUDIO_MODE("audio_mode", true, SensorDeviceType.TEXT, "Audio mode", null, SensorCategory.SOUND),
-    HEADPHONES("headphones", true, SensorDeviceType.SWITCH, "Headphones", null, SensorCategory.SOUND, icon = 8),
+    HEADPHONES("headphones", true, SensorDeviceType.SWITCH, "Audio output connected", null, SensorCategory.SOUND, icon = 8,
+        formerLabels = listOf("Headphones")),
     MICROPHONE_MUTED("microphone_muted", true, SensorDeviceType.SWITCH, "Microphone muted", null, SensorCategory.SOUND, icon = 9),
-    MUSIC_PLAYING("music_playing", true, SensorDeviceType.SWITCH, "Music playing", null, SensorCategory.SOUND, icon = 12),
+    MUSIC_PLAYING("music_playing", true, SensorDeviceType.SWITCH, "Media playing", null, SensorCategory.SOUND, icon = 12,
+        formerLabels = listOf("Music playing")),
     SPEAKERPHONE("speakerphone", true, SensorDeviceType.SWITCH, "Speakerphone", null, SensorCategory.SOUND, icon = 8),
     ALARM_VOLUME("alarm_volume", true, SensorDeviceType.PERCENTAGE, "Alarm volume", 1.0, SensorCategory.SOUND),
     CALL_VOLUME("call_volume", true, SensorDeviceType.PERCENTAGE, "Call volume", 1.0, SensorCategory.SOUND),

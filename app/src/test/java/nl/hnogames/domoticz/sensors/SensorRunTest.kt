@@ -794,6 +794,57 @@ class SensorRunTest {
         assertEquals("Pixel Free storage", server.devices.last().name)
     }
 
+    /** As the previous version left it: the device and what is stored carry the former name. */
+    private fun madeByThePreviousVersion() {
+        store.setChoice(PhoneSensor.HEADPHONES, true)
+        run()
+        server.device(PhoneSensor.HEADPHONES).name = "Pixel Headphones"
+        store.update(home, servers) { record ->
+            record.changed(PhoneSensor.HEADPHONES) { it.copy(name = "Pixel Headphones") }
+        }
+        server.calls.clear()
+        server.updates.clear()
+    }
+
+    private fun assertFormerDeviceKept(idx: Int) {
+        assertEquals(4, server.devices.size)
+        assertEquals("Pixel Headphones", server.devices.first { it.idx == idx }.name)
+        assertEquals(idx, record().devices.getValue(PhoneSensor.HEADPHONES).ref!!.idx)
+        assertEquals(0, server.count("create"))
+    }
+
+    @Test
+    fun aDeviceWithItsFormerNameIsStillOursAndKeepsIt() {
+        madeByThePreviousVersion()
+        val idx = record().devices.getValue(PhoneSensor.HEADPHONES).ref!!.idx
+        run()
+        assertFormerDeviceKept(idx)
+        assertEquals(SensorResult.OK, result())
+    }
+
+    @Test
+    fun aDeviceWithItsFormerNameIsFoundAgainAfterAReinstall() {
+        madeByThePreviousVersion()
+        val idx = record().devices.getValue(PhoneSensor.HEADPHONES).ref!!.idx
+        val code = code()
+        prefs.value = null
+        turnOn()
+        prefs.value = org.json.JSONObject(prefs.value!!).put("code", code).toString()
+        store.setChoice(PhoneSensor.HEADPHONES, true)
+        run()
+        assertFormerDeviceKept(idx)
+        assertEquals(listOf(idx), server.updates.map { it.first }.filter { it == idx })
+    }
+
+    @Test
+    fun aFormerNameWhichWasOnlyAskedForGivesADeviceWithTodaysName() {
+        run()
+        store.setChoice(PhoneSensor.HEADPHONES, true)
+        store.update(home, servers) { it.with(PhoneSensor.HEADPHONES, StoredDevice("Pixel Headphones")) }
+        run()
+        assertEquals("Pixel Audio output connected", server.devices.last().name)
+    }
+
     @Test
     fun ownHardwareWithoutARecordKeepsItsPhoneName() {
         run()

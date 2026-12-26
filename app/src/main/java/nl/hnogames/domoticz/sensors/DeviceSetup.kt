@@ -119,10 +119,15 @@ internal class DeviceSetup(
             if (!run.sends(sensor)) continue
             val all = listed ?: run.api.allDevices().also { listed = it }
             val before = run.record().devices[sensor]
-            val name = before?.name ?: SensorIdentity.deviceName(phone, sensor)
+            val former = SensorIdentity.formerNames(phone, sensor)
+            // one which was not made yet gets today's name
+            val name = before?.name?.takeUnless { it in former } ?: SensorIdentity.deviceName(phone, sensor)
+            // one made by an earlier version keeps its name, and is not made a second time
+            val names = (listOfNotNull(before?.name, name) + former).distinct()
+            fun among(devices: List<ListedDevice>) =
+                names.firstNotNullOfOrNull { SensorIdentity.existingDevice(devices, hardwareIdx, it, sensor) }
             val asked = before?.createdIdx
-            var found = SensorIdentity.existingDevice(all, hardwareIdx, name, sensor)
-                ?: asked?.let { SensorIdentity.existingDevice(read(it), hardwareIdx, name, sensor) }
+            var found = among(all) ?: asked?.let { among(read(it)) }
             if (found == null) {
                 if (asked != null) {
                     // another one would be a second, and each retry would add one more

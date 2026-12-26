@@ -2156,7 +2156,7 @@
     <string name="sensors_name_last_restart">Last restart</string>
     <string name="sensors_name_time_zone">Time zone</string>
     <string name="sensors_name_work_profile">Work profile</string>
-    <string name="sensors_name_free_memory_card_storage">Free memory card storage</string>
+    <string name="sensors_name_free_memory_card_storage">Free SD card storage</string>
     <string name="sensors_name_mobile_data_received">Mobile data received</string>
     <string name="sensors_name_mobile_data_sent">Mobile data sent</string>
     <string name="sensors_name_total_data_received">Total data received</string>
@@ -2168,7 +2168,7 @@
     <string name="sensors_name_phone_locked">Phone locked</string>
     <string name="sensors_name_lock_screen_showing">Lock screen showing</string>
     <string name="sensors_name_screen_lock_set">Screen lock set</string>
-    <string name="sensors_name_lock_screen_secured">Lock screen secured</string>
+    <string name="sensors_name_lock_screen_secured">PIN or SIM lock set</string>
     <string name="sensors_name_screen_brightness">Screen brightness</string>
     <string name="sensors_name_screen_timeout">Screen timeout</string>
     <string name="sensors_name_screen_orientation">Screen orientation</string>
@@ -2176,9 +2176,9 @@
     <string name="sensors_name_accent_colour">Accent colour</string>
     <string name="sensors_name_nfc">NFC</string>
     <string name="sensors_name_audio_mode">Audio mode</string>
-    <string name="sensors_name_headphones">Headphones</string>
+    <string name="sensors_name_headphones">Audio output connected</string>
     <string name="sensors_name_microphone_muted">Microphone muted</string>
-    <string name="sensors_name_music_playing">Music playing</string>
+    <string name="sensors_name_music_playing">Media playing</string>
     <string name="sensors_name_speakerphone">Speakerphone</string>
     <string name="sensors_name_alarm_volume">Alarm volume</string>
     <string name="sensors_name_call_volume">Call volume</string>

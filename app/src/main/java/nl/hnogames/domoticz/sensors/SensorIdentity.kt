@@ -66,6 +66,10 @@ object SensorIdentity {
 
     fun deviceName(phoneName: String, sensor: PhoneSensor): String = "${cleanName(phoneName)} ${sensor.deviceLabel}"
 
+    /** The names which an earlier version of the app made this sensor's device with. */
+    fun formerNames(phoneName: String, sensor: PhoneSensor): List<String> =
+        sensor.formerLabels.map { "${cleanName(phoneName)} $it" }
+
     /** The install code in a hardware name; null for any other hardware, also one the user renamed. */
     fun codeOf(hardwareName: String): String? = HARDWARE.find(hardwareName)?.groupValues?.get(2)
 
