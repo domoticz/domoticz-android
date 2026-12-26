@@ -156,6 +156,15 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="nl.hnogames.domoticz.SettingsActivity" />
         </activity>
+        <activity
+            android:name="nl.hnogames.domoticz.ui.sensors.SensorsActivity"
+            android:exported="false"
+            android:label="@string/sensors_title"
+            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="nl.hnogames.domoticz.SettingsActivity" />
+        </activity>
 
         <activity
             android:name="nl.hnogames.domoticz.permissions.PermissionRequestActivity"
