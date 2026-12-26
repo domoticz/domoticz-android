@@ -111,7 +111,8 @@ internal class DeviceSetup(
         for (sensor in pending) {
             if (!run.sends(sensor)) continue
             val all = listed ?: run.api.allDevices().also { listed = it }
-            val name = run.record().devices[sensor]?.name ?: SensorIdentity.deviceName(phone, sensor)
+            val before = run.record().devices[sensor]
+            val name = before?.name ?: SensorIdentity.deviceName(phone, sensor)
             var found = SensorIdentity.existingDevice(all, hardwareIdx, name, sensor)
             if (found == null) {
                 if (created >= limits.creations) {
@@ -120,9 +121,11 @@ internal class DeviceSetup(
                 }
                 if (run.outOfTime()) return
                 created++
-                run.save { it.with(sensor, StoredDevice(name)) }
+                run.save { it.with(sensor, StoredDevice(name, hide = true)) }
                 if (!run.sends(sensor)) continue
-                val idx = creating(rejected = { waitLonger(sensor) }) {
+                // a device which was not made leaves nothing to hide: one found by this name later is another's
+                val notMade = { record: ServerRecord -> record.changed(sensor) { it.copy(hide = false) } }
+                val idx = creating(undo = notMade, rejected = { waitLonger(sensor) }) {
                     run.api.createDevice(hardwareIdx, name, sensor.type)
                 }
                 // the next run finds it by its name
@@ -135,8 +138,40 @@ internal class DeviceSetup(
                 }
             }
             val ref = DeviceRef(found.idx, found.hardwareIdx, found.type, found.subType)
-            run.save { it.with(sensor, StoredDevice(found.name, ref)) }
+            // one found by its name is hidden only when this app's request for it got no answer
+            run.save { record ->
+                record.with(sensor, StoredDevice(found.name, ref, hide = record.devices[sensor]?.hide == true))
+            }
             made[sensor] = ref
+            hide(sensor, ref)
+        }
+    }
+
+    /**
+     * Makes a device which this app made "not used", once, with a fitting icon for a switch. A refusal ends it too; any
+     * other failure leaves it for a later run. [ref] has to be proven to be ours.
+     */
+    fun hide(sensor: PhoneSensor, ref: DeviceRef) {
+        val device = run.record().devices[sensor] ?: return
+        if (!device.hide || !run.sends(sensor)) return
+        // the icon first: the request which sets it leaves the device used
+        val icon = sensor.icon
+        val iconDone = icon == null || settled { run.api.setIcon(ref.idx, device.name, icon) }
+        if (!run.sends(sensor)) return
+        if (settled { run.api.setUnused(ref.idx) } && iconDone) {
+            run.save { record -> record.changed(sensor) { it.copy(hide = false) } }
+        }
+    }
+
+    /** False when it is worth asking again. */
+    private fun settled(request: () -> Unit): Boolean = try {
+        request()
+        true
+    } catch (e: DeviceException) {
+        when (e.failure) {
+            DeviceFailure.FORBIDDEN, DeviceFailure.REJECTED -> true
+            DeviceFailure.FAILED -> false
+            else -> throw e
         }
     }
 

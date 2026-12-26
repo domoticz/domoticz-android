@@ -43,6 +43,8 @@ data class StoredDevice(
     /** How often in a row the account was refused this device, and when last. */
     val refusals: Int = 0,
     val refusedAt: Long = 0,
+    /** Made by this app and not yet known to be "not used" on the server, which every new device is to be. */
+    val hide: Boolean = false,
 ) {
     override fun toString() = "StoredDevice"
 }
@@ -265,6 +267,7 @@ class SensorStore(private val prefs: SensorPrefs) {
         problem = DeviceProblem.values().firstOrNull { it.name == json.optString(PROBLEM) },
         refusals = json.optInt(REFUSALS),
         refusedAt = json.optLong(REFUSED_AT),
+        hide = json.optBoolean(HIDE),
     )
 
     /** Writes [record] into [json], keeping what this version does not know. */
@@ -293,6 +296,7 @@ class SensorStore(private val prefs: SensorPrefs) {
             stored.remove(PROBLEM)
             stored.putOpt(PROBLEM, device.problem?.name)
                 .put(REFUSALS, device.refusals).put(REFUSED_AT, device.refusedAt)
+            if (device.hide) stored.put(HIDE, true) else stored.remove(HIDE)
             devices.put(sensor.id, stored)
         }
         // putOpt leaves a null out, so what was there has to go first
@@ -344,6 +348,7 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val PROBLEM = "problem"
         private const val REFUSALS = "refusals"
         private const val REFUSED_AT = "refusedAt"
+        private const val HIDE = "hide"
         private const val FOUND = "found"
         private const val AS_NEW = "asNew"
         private const val ACCEPTED = "accepted"

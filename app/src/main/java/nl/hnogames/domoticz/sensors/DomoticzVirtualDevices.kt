@@ -55,10 +55,20 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
     }
 
     override fun update(idx: Int, value: SensorValue) = ask<Unit> { domoticz, answer ->
-        domoticz.updateVirtualDevice(idx, value.nvalue, value.svalue, object : setCommandReceiver {
-            override fun onReceiveResult(result: String?) = answer.done(Unit)
-            override fun onError(error: Exception?) = answer.failed(error)
-        })
+        domoticz.updateVirtualDevice(idx, value.nvalue, value.svalue, done(answer))
+    }
+
+    override fun setIcon(idx: Int, name: String, icon: Int) = ask<Unit> { domoticz, answer ->
+        domoticz.setVirtualDeviceIcon(idx, name, icon, done(answer))
+    }
+
+    override fun setUnused(idx: Int) = ask<Unit> { domoticz, answer ->
+        domoticz.setVirtualDeviceUnused(idx, done(answer))
+    }
+
+    private fun done(answer: Answer<Unit>) = object : setCommandReceiver {
+        override fun onReceiveResult(result: String?) = answer.done(Unit)
+        override fun onError(error: Exception?) = answer.failed(error)
     }
 
     private fun newIdx(answer: Answer<Int>) = object : NewIdxReceiver {

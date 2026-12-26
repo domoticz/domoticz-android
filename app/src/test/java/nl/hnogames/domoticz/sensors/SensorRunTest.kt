@@ -32,7 +32,10 @@ class SensorRunTest {
         }
     }
 
-    private class Device(var idx: Int, var hardwareIdx: Int, var name: String, var type: String, var subType: String)
+    private class Device(var idx: Int, var hardwareIdx: Int, var name: String, var type: String, var subType: String) {
+        var used = true
+        var icon: Int? = null
+    }
 
     /** A server which does what it is asked, and can lose the reply or die with the process afterwards. */
     private class Server : VirtualDevices {
@@ -81,6 +84,15 @@ class SensorRunTest {
             updates += idx to "${value.nvalue}|${value.svalue}"
             Unit
         }
+
+        override fun setIcon(idx: Int, name: String, icon: Int) = call("icon $idx") {
+            val device = devices.first { it.idx == idx }
+            device.name = name
+            device.icon = icon
+            device.used = true
+        }
+
+        override fun setUnused(idx: Int) = call("unused $idx") { devices.first { it.idx == idx }.used = false }
 
         fun count(name: String) = calls.count { it.startsWith(name) }
 
@@ -260,7 +272,7 @@ class SensorRunTest {
 
     @Test
     fun aDeathAfterAnyRequestLeadsToNoSecondDevice() {
-        for (at in 1..15) {
+        for (at in 1..20) {
             setUpAgain()
             server.dieAtCall = at
             try {
@@ -271,12 +283,13 @@ class SensorRunTest {
             server.dieAtCall = 0
             run()
             assertSetUpOnce()
+            assertNotUsed()
         }
     }
 
     @Test
     fun aDeathAfterAnyStoredStepLeadsToNoSecondDevice() {
-        for (at in 1..20) {
+        for (at in 1..30) {
             setUpAgain()
             prefs.dieAtWrite = prefs.writes + at
             try {
@@ -287,6 +300,113 @@ class SensorRunTest {
             prefs.dieAtWrite = 0
             run()
             assertSetUpOnce()
+            assertNotUsed()
+        }
+    }
+
+    private fun assertNotUsed() {
+        assertTrue(server.devices.none { it.used })
+        assertEquals(30, server.device(PhoneSensor.CHARGING).icon)
+    }
+
+    /** The requests which change how a device is listed. */
+    private fun listing() = server.calls.filter { it.startsWith("icon ") || it.startsWith("unused ") }
+
+    private fun pendingHide() = record().devices.values.any { it.hide }
+
+    @Test
+    fun aNewDeviceIsMadeNotUsedOnceBeforeItsFirstValue() {
+        run()
+        assertNotUsed()
+        val charging = server.device(PhoneSensor.CHARGING).idx
+        assertEquals("Pixel Charging", server.device(PhoneSensor.CHARGING).name)
+        for (device in server.devices) {
+            val unused = server.calls.indexOf("unused ${device.idx}")
+            assertTrue(unused >= 0 && unused < server.calls.indexOf("update ${device.idx}"))
+        }
+        assertEquals(listOf("icon $charging"), server.calls.filter { it.startsWith("icon") })
+        assertTrue(server.calls.indexOf("icon $charging") < server.calls.indexOf("unused $charging"))
+        assertEquals(false, pendingHide())
+
+        // what the user chooses afterwards stays
+        server.devices.forEach { it.used = true }
+        server.calls.clear()
+        now += 60_000
+        phone.level = 50
+        run(force = true)
+        assertEquals(emptyList<String>(), listing())
+        assertTrue(server.devices.all { it.used })
+    }
+
+    @Test
+    fun aDeviceWhichWasThereAlreadyIsLeftAsItIs() {
+        run()
+        store.update(home, servers) { it.copy(devices = emptyMap()) }
+        server.devices.forEach { it.used = true }
+        server.calls.clear()
+        run()
+        assertSetUpOnce()
+        assertEquals(emptyList<String>(), listing())
+    }
+
+    @Test
+    fun aDeviceWhoseReplyWasLostIsStillMadeNotUsed() {
+        server.onCall = { if (it == "createDevice") throw DeviceException(DeviceFailure.NO_CONNECTION) }
+        run()
+        server.onCall = {}
+        now += 25 * 60 * 60_000L
+        run()
+        assertSetUpOnce()
+        assertNotUsed()
+    }
+
+    @Test
+    fun aLostRequestIsAskedAgainOnlyForADeviceWhichIsStillOurs() {
+        server.fail = "unused" to DeviceFailure.FAILED
+        run()
+        assertEquals(3, server.updates.size)
+        assertTrue(record().devices.values.all { it.hide })
+
+        server.fail = null
+        val battery = server.device(PhoneSensor.BATTERY_LEVEL)
+        battery.hardwareIdx = 99
+        server.hardware += 99 to "Other"
+        server.calls.clear()
+        run()
+        assertTrue("unused ${battery.idx}" !in server.calls)
+        assertEquals(2, server.calls.count { it.startsWith("unused ") })
+        server.calls.clear()
+        run()
+        assertEquals(emptyList<String>(), listing())
+    }
+
+    @Test
+    fun aRefusalIsNotAskedAgainAndDoesNotStopTheValues() {
+        for (request in listOf("icon", "unused")) {
+            for (failure in listOf(DeviceFailure.FORBIDDEN, DeviceFailure.REJECTED)) {
+                setUpAgain()
+                server.updates.clear()
+                server.fail = request to failure
+                run()
+                assertEquals(3, server.updates.size)
+                assertEquals(false, pendingHide())
+                assertEquals(SensorResult.OK, result())
+                assertEquals(if (request == "icon") 0 else 3, server.devices.count { it.used })
+            }
+        }
+    }
+
+    @Test
+    fun aDeviceWhichWasNotMadeLeavesNothingToHide() {
+        server.fail = "createDevice" to DeviceFailure.REJECTED
+        run()
+        assertEquals(false, pendingHide())
+    }
+
+    @Test
+    fun everySwitchHasItsOwnIcon() {
+        for (sensor in PhoneSensor.values()) {
+            assertEquals(sensor.name, sensor.type.shape == DeviceShape.SWITCH, sensor.icon != null)
         }
     }
 

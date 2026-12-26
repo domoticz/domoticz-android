@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.device
 
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.sensors.SensorIdentity
 import nl.hnogames.domoticz.ui.device.DeviceControl.Selector
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.SceneInfo
@@ -520,6 +521,8 @@ class DeviceUiMapper @JvmOverloads constructor(
     /** Category of a plain switch from its custom image name, or from its TypeImg when it has no custom image. */
     private fun toggleCategory(d: DevicesInfo): DeviceCategory {
         val fromImage = if (d.useCustomImage) categoryOf(d.image) else null
+        // a switch which shows something about a phone is not a lamp, whatever its TypeImg says
+        if (SensorIdentity.codeOf(d.hardwareName.orEmpty()) != null) return fromImage ?: DeviceCategory.SWITCH
         return fromImage ?: categoryOf(d.typeImg) ?: DeviceCategory.SWITCH
     }
 

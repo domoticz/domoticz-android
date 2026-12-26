@@ -298,6 +298,8 @@ public class DomoticzValues {
                 int CREATE_DEVICE = 63;
                 int HARDWARE = 64;
                 int UPDATE_DEVICE = 65;
+                int DEVICE_ICON = 66;
+                int DEVICE_UNUSED = 67;
             }
 
             @SuppressWarnings("SpellCheckingInspection")
@@ -552,6 +554,7 @@ public class DomoticzValues {
             String CREATE_DEVICE = "/json.htm?type=command&param=createdevice";
             String HARDWARE = "/json.htm?type=command&param=gethardware";
             String UPDATE_DEVICE = "/json.htm?type=command&param=udevice";
+            String DEVICE_UNUSED = "/json.htm?type=command&param=setdevused&idx=";
         }
 
         interface Event {

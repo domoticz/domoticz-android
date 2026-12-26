@@ -22,6 +22,13 @@ class DeviceUiMapperTest {
         m.fromDevice(device(subType = subType, switchTypeVal = sv, status = status, extra = extra))
 
     @Test
+    fun aSwitchOfAPhoneSensorIsNotALight() {
+        val d = map(0) { put("HardwareName", "Phone sensors: Pixel [abc123]") }
+        assertEquals(DeviceCategory.SWITCH, d.category)
+        assertEquals(DeviceCategory.LIGHT, map(0) { put("HardwareName", "Dummy") }.category)
+    }
+
+    @Test
     fun switchedOnDeviceShowsTheNewStatusTextWhenMappedAgain() {
         val d = device(status = "On")
         d.setSwitchedOn(false)

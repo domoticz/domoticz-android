@@ -26,4 +26,10 @@ interface VirtualDevices {
     fun createDevice(hardwareIdx: Int, name: String, type: SensorDeviceType): Int
 
     fun update(idx: Int, value: SensorValue)
+
+    /** Gives a switch its [icon] and [name]. Leaves it used. */
+    fun setIcon(idx: Int, name: String, icon: Int)
+
+    /** Makes a device "not used". It stays on the server, with its history. */
+    fun setUnused(idx: Int)
 }

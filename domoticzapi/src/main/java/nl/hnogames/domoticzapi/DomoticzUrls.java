@@ -530,6 +530,14 @@ public class DomoticzUrls {
                 url = DomoticzValues.Url.System.UPDATE_DEVICE;
                 break;
 
+            case DomoticzValues.Json.Url.Request.DEVICE_ICON:
+                url = DomoticzValues.Url.Device.SET_USED_CMD;
+                break;
+
+            case DomoticzValues.Json.Url.Request.DEVICE_UNUSED:
+                url = DomoticzValues.Url.System.DEVICE_UNUSED;
+                break;
+
             default:
                 throw new NullPointerException("getJsonGetUrl: No known JSON URL specified");
         }

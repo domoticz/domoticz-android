@@ -106,6 +106,7 @@ class SensorRun(
         if (context.api.signInAwaited()) return SensorResult.SIGN_IN
         val verified = verify(context)
         val setup = DeviceSetup(context, random, clock, limits)
+        verified.forEach { (sensor, ref) -> setup.hide(sensor, ref) }
         val told = setup.setUp(verified.values.toList(), defaultPhoneName)
         send(context, verified + setup.made, force)
         context.save { it.copy(authFailures = 0, failedAt = 0) }

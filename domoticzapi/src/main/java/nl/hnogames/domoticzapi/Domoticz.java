@@ -936,17 +936,46 @@ public class Domoticz {
         CommandRequest(new NewIdxParser(receiver, "createdevice"), url);
     }
 
+    /**
+     * setused with used=false DELETES a device which has no main device, so this one only ever says used=true.
+     */
+    static String deviceIconQuery(int idx, String name, int icon) {
+        return idx + "&used=true&name=" + encodeQueryValue(name == null ? "" : name) + "&customimage=" + icon;
+    }
+
+    static String deviceUnusedQuery(int idx) {
+        return idx + "&used=false";
+    }
+
+    /** Gives a device its icon and name; it is used afterwards. A status ERR reply is an error. */
+    public void setVirtualDeviceIcon(int idx, String name, int icon, setCommandReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.DEVICE_ICON)
+                + deviceIconQuery(idx, name, icon);
+        requireOkCommand(url, "setused", receiver);
+    }
+
+    /** Makes a device "not used" without deleting it. A status ERR reply is an error. */
+    public void setVirtualDeviceUnused(int idx, setCommandReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.DEVICE_UNUSED)
+                + deviceUnusedQuery(idx);
+        requireOkCommand(url, "setdevused", receiver);
+    }
+
     /** Sets what a device reports. A status ERR reply is an error. */
     public void updateVirtualDevice(int idx, int nvalue, String svalue, setCommandReceiver receiver) {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UPDATE_DEVICE)
                 + deviceUpdateQuery(idx, nvalue, svalue);
+        requireOkCommand(url, "udevice", receiver);
+    }
+
+    /** Not logged: values and names are private. */
+    private void requireOkCommand(String url, String command, setCommandReceiver receiver) {
         final setCommandParser parser = new setCommandParser(receiver);
-        // not logged: the value is private
         CommandRequest(new JSONParserInterface() {
             @Override
             public void parseResult(String result) {
                 try {
-                    VirtualDeviceReplies.requireOk(result, "udevice");
+                    VirtualDeviceReplies.requireOk(result, command);
                 } catch (Exception e) {
                     parser.onError(e);
                     return;
