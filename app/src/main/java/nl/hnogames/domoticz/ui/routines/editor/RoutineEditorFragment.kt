@@ -407,6 +407,9 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
      */
     private fun finishSaved() {
         if (masterDialog?.isShowing == true) return
+        if (editor.savedOff) {
+            Toast.makeText(requireContext().applicationContext, R.string.routine_paused_saved_off, Toast.LENGTH_LONG).show()
+        }
         val plan = editor.masterPlan(master::isOn)
         turnMastersOn(plan.turnOn)
         if (plan.ask.isEmpty()) return requireActivity().finish()
@@ -779,6 +782,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
             EditorNotice.ServerWaitsForDevice -> getString(R.string.routine_server_still_reading)
             EditorNotice.SourceUsed -> getString(R.string.routine_source_used)
             EditorNotice.OldTrigger -> getString(R.string.routine_old_trigger)
+            EditorNotice.Paused -> getString(R.string.routine_paused_not_saved)
             is EditorNotice.PhraseTaken -> getString(R.string.routine_phrase_used_by, RoutineTexts.name(requireContext(), notice.routine))
             is EditorNotice.SourceRefused -> RoutineEditorStrings.source(requireContext(), notice.reason)
             EditorNotice.StoreUnreadable -> getString(R.string.routine_no_list)

@@ -204,7 +204,12 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
             routines = routineInput(stored),
             available = { StarterKindUi.isAvailable(ctx, it) },
         )
-        adapter.submitList(items)
+        val paused = EntitlementRepository.isPaused()
+        val appears = paused && adapter.currentList.firstOrNull() != HubItem.Paused
+        adapter.submitList(HubSections.withPaused(items, paused)) {
+            // added above what was in view, it would stay out of sight
+            if (appears) view.findViewById<RecyclerView>(R.id.routine_list).scrollToPosition(0)
+        }
         showBanners(view, stored)
         // an open settings sheet shows the same switches; a refused one must not stay as tapped
         (childFragmentManager.findFragmentByTag(StarterKindSheet.TAG) as? StarterKindSheet)?.refresh()
@@ -237,9 +242,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
         area.removeAllViews()
         val repair = RoutineRepair.of(stored.list, stored.isNewer())
         val notices = RoutineNotice.of(ready, routines.repairs(), RoutineUpgrade.last, RoutineUpgrade.canDiscard())
-        val paused = EntitlementRepository.isPaused()
-        area.visibility = if (!paused && banners.isEmpty() && repair == null && notices.isEmpty()) View.GONE else View.VISIBLE
-        if (paused) addPausedBanner(area)
+        area.visibility = if (banners.isEmpty() && repair == null && notices.isEmpty()) View.GONE else View.VISIBLE
         if (repair != null) addRepairBanner(area, repair)
         notices.forEach { addNotice(area, it) }
         for (b in banners) {
@@ -543,13 +546,10 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
             .show()
     }
 
-    private fun addPausedBanner(area: LinearLayout) {
-        val item = LayoutInflater.from(area.context).inflate(R.layout.item_paused_banner, area, false)
-        item.findViewById<View>(R.id.paused_upgrade).setOnClickListener { openPremium() }
-        item.findViewById<View>(R.id.paused_restore).setOnClickListener {
-            UsefulBits.RestoreSubscriptions(requireContext()) { reload() }
-        }
-        area.addView(item)
+    override fun onPausedUpgrade() = openPremium()
+
+    override fun onPausedRestore() {
+        UsefulBits.RestoreSubscriptions(requireContext()) { reload() }
     }
 
     private fun openPremium() {

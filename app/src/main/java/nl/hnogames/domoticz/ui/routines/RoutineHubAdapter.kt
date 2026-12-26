@@ -25,6 +25,8 @@ interface RoutineHubActions {
     fun onRoutineDelete(card: HubItem.RoutineCard)
     fun onRoutineOpen(card: HubItem.RoutineCard)
     fun onRoutineCreate()
+    fun onPausedUpgrade()
+    fun onPausedRestore()
 }
 
 /** The hub list: the routines, then a section per kind. Items are identified by [HubItem.key]. */
@@ -36,6 +38,7 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
     }
 
     override fun getItemViewType(position: Int) = when (getItem(position)) {
+        is HubItem.Paused -> TYPE_PAUSED
         is HubItem.Header -> TYPE_HEADER
         is HubItem.Setting -> TYPE_SETTING
         is HubItem.Heading -> TYPE_HEADING
@@ -47,6 +50,7 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
+            TYPE_PAUSED -> PausedHolder(inflater.inflate(R.layout.item_paused_banner, parent, false))
             TYPE_HEADER -> HeaderHolder(inflater.inflate(R.layout.item_starter_header, parent, false))
             TYPE_SETTING -> SettingHolder(inflater.inflate(R.layout.item_starter_setting, parent, false))
             TYPE_HEADING -> HeadingHolder(inflater.inflate(R.layout.item_hub_heading, parent, false))
@@ -58,12 +62,20 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
+            is HubItem.Paused -> Unit
             is HubItem.Header -> (holder as HeaderHolder).bind(item)
             is HubItem.Setting -> (holder as SettingHolder).bind(item)
             is HubItem.RoutineCard -> (holder as RoutineHolder).bind(item)
             is HubItem.RoutineHeader -> (holder as CreateHolder).bind(item.canCreate)
             is HubItem.NoRoutines -> (holder as CreateHolder).bind(item.canCreate, item.empty)
             is HubItem.Heading -> (holder as HeadingHolder).bind(item.heading)
+        }
+    }
+
+    private inner class PausedHolder(view: View) : RecyclerView.ViewHolder(view) {
+        init {
+            view.findViewById<View>(R.id.paused_upgrade).setOnClickListener { actions.onPausedUpgrade() }
+            view.findViewById<View>(R.id.paused_restore).setOnClickListener { actions.onPausedRestore() }
         }
     }
 
@@ -223,6 +235,7 @@ class RoutineHubAdapter(private val actions: RoutineHubActions) : ListAdapter<Hu
         const val TYPE_ROUTINE_HEADER = 3
         const val TYPE_NO_ROUTINES = 4
         const val TYPE_ROUTINE = 5
+        const val TYPE_PAUSED = 7
         const val TYPE_HEADING = 6
     }
 }

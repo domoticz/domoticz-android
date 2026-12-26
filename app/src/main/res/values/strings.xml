@@ -1573,6 +1573,8 @@
     <string name="speech_routine_off">Routine %1$s is switched off; nothing was run</string>
     <string name="speech_routine_none">No routine uses this phrase; nothing was run</string>
     <string name="routines_paused">Routines are paused</string>
+    <string name="routine_paused_not_saved">Routines are paused. This routine is switched on, so it cannot be changed until premium is back. Your changes are still here.</string>
+    <string name="routine_paused_saved_off">Saved, but switched off, because routines are paused.</string>
     <string name="routines_paused_banner">Your premium has ended. Your routines are paused, nothing was deleted.</string>
     <string name="routines_paused_notice_title">Premium has ended</string>
     <string name="routines_paused_notice">Your premium has ended. Your routines are paused, nothing was deleted. Open to view them, renew or restore.</string>

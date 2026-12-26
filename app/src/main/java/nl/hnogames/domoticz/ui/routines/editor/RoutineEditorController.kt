@@ -72,6 +72,9 @@ interface RoutineEditorEnv {
     /** Makes a change of the stored routines with what it sets in motion. */
     fun <T> around(change: () -> T): T = change()
 
+    /** Premium has ended: routines do not run, and none is switched on. */
+    fun routinesPaused(): Boolean = false
+
     /** A voice phrase as the matcher compares it. */
     fun normalize(phrase: String?): String = SpeechMatcher("", "", Locale.getDefault()).normalize(phrase)
     fun kindName(kind: StarterKind): String
@@ -122,6 +125,9 @@ sealed class EditorNotice {
 
     /** An old trigger that is not converted yet uses a starter; the draft stays. */
     object OldTrigger : EditorNotice()
+
+    /** Routines are paused and this one is switched on: a save would have to switch it off. The draft stays. */
+    object Paused : EditorNotice()
 
     /** The routine [routine] already answers to this phrase. */
     data class PhraseTaken(val routine: String) : EditorNotice()
@@ -299,6 +305,10 @@ class RoutineEditorController(
     var startKinds: List<StarterKind> = emptyList()
         private set
     private var savedId: String? = null
+
+    /** The save went through while routines are paused: what it stored is switched off. */
+    var savedOff = false
+        private set
 
     /** What to do with the master switches that are off, once [finished]. */
     internal fun masterPlan(masterOn: (StarterKind) -> Boolean): RoutineMasterPlan =
@@ -1471,6 +1481,12 @@ class RoutineEditorController(
 
     private fun attempt() {
         val d = draft ?: return
+        val paused = env.routinesPaused()
+        // saving it switched off would overwrite what the user chose, which a renewal brings back
+        if (paused && storedRoutines().any { it.id == d.id && it.enabled }) {
+            step = EditorStep.NONE
+            return tell(EditorNotice.Paused)
+        }
         if (pick != null || state[CHOICE] != null || rereadingFor(d)) {
             step = EditorStep.NONE
             return tell(EditorNotice.StillReading)
@@ -1520,17 +1536,20 @@ class RoutineEditorController(
             val blocked = entries.filterIsInstance<RoutineEntry.Blocked>().filter { it.id != edited.id }
             edited.copy(note = RoutineNotes.after(edited, d.baselineRoutine(), others, blocked))
         }
+        // a new one starts switched off; a stored one keeps its switch, which is off here
+        val kept = if (paused && storedRoutines().none { it.id == routine.id }) routine.copy(enabled = false) else routine
         val saved = env.around {
             env.store.saveEditedWithCodes(
-                routine, d.baseline, true, env::normalize, codesToSave(d),
+                kept, d.baseline, true, env::normalize, codesToSave(d),
             )
         }
         when (val result = saved) {
             is RoutineSave.Saved -> {
                 savedId = routine.id
+                savedOff = paused
                 // as stored: the switch of the hub may have changed it. One that was off started nothing before
                 val now = result.baseline.let { RoutineJson.readEntry(JsonParser.parseString(it)) as? RoutineEntry.Ready }
-                    ?.routine ?: routine
+                    ?.routine ?: kept
                 startKinds = if (!now.enabled) emptyList()
                 else startedKinds(now) - startedKinds(d.baselineRoutine()?.takeIf { it.enabled }).toSet()
                 forgetCodes()

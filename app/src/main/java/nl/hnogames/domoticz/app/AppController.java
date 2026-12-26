@@ -187,6 +187,9 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
     }
 
     public void HandleSubscriptions() {
+        // the paid flavour is premium by its build: the store is not asked, neither now nor on foreground
+        if (!BuildConfig.NEW_VERSION)
+            return;
         Purchases.setDebugLogsEnabled(BuildConfig.DEBUG);
         String key = getString(R.string.revenuecat_apikey);
         // a build without a key: configure would throw, and the last known state stays

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
+import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.routines.engine.OldPin
 import nl.hnogames.domoticz.routines.engine.RoutineSideEffects
 import nl.hnogames.domoticz.routines.SwitchExecutor
@@ -48,6 +49,7 @@ private class AndroidEditorEnv(private val app: Application) : RoutineEditorEnv 
     override val store = RoutineStore.of(app)
     private val effects = RoutineSideEffects.of(app)
     override fun <T> around(change: () -> T): T = effects.around(change)
+    override fun routinesPaused(): Boolean = EntitlementRepository.isPaused()
     override val mapper = DeviceUiMapper(MapperConfig(), AndroidLabelSource)
 
     override fun normalize(phrase: String?): String = repo.speechNormalize(phrase)

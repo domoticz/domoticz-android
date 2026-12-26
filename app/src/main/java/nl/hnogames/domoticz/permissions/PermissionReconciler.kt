@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.annotation.StringRes
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.routines.KindSwitchRules
+import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.service.WifiReceiverManager
 import nl.hnogames.domoticz.utils.GeoUtils
 import nl.hnogames.domoticz.utils.SharedPrefUtil
@@ -42,7 +44,10 @@ object PermissionReconciler {
     /** Features that are switched on but cannot run because a permission is missing. */
     @JvmStatic
     fun pausedFeatures(context: Context): List<Feature> =
-        Feature.values().filter { isEnabled(context, it) && !PermissionGate.isUsable(context, it) }
+        Feature.values().filter {
+            !restsWithPremium(it, EntitlementRepository.isPaused()) && isEnabled(context, it) &&
+                !PermissionGate.isUsable(context, it)
+        }
 
     /** What is missing for [feature], for "Paused - needs ...". */
     @JvmStatic
@@ -123,6 +128,10 @@ object PermissionReconciler {
         }
     }
 }
+
+/** While premium has ended the kinds of routines do not run, so a missing permission of theirs is nothing to tell. */
+internal fun restsWithPremium(feature: Feature, paused: Boolean): Boolean =
+    paused && StarterKind.values().any { KindSwitchRules.featureOf(it) == feature }
 
 /** Restart only on a false -> true transition of an enabled feature; an unknown previous state just seeds. */
 internal fun shouldRestart(was: Boolean?, usable: Boolean, enabled: Boolean): Boolean =

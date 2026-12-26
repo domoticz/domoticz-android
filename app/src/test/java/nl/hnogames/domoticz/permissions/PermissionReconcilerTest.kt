@@ -13,6 +13,17 @@ class PermissionReconcilerTest {
     }
 
     @Test
+    fun routineKindsRestWhilePremiumHasEnded() {
+        val resting = Feature.values().filter { restsWithPremium(it, true) }
+        assertEquals(
+            listOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER, Feature.BLUETOOTH_TRIGGER, Feature.BEACON,
+                Feature.QR_SCAN, Feature.SPEECH).toSet(),
+            resting.toSet(),
+        )
+        assertEquals(emptyList<Feature>(), Feature.values().filter { restsWithPremium(it, false) })
+    }
+
+    @Test
     fun shouldRestart_namedCases() {
         assertEquals(false, shouldRestart(null, true, true))
         assertEquals(true, shouldRestart(false, true, true))

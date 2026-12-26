@@ -59,6 +59,11 @@ sealed class HubItem {
     abstract val key: String
 
     /** [available] is false for a kind this phone cannot do (NFC without the hardware). */
+    /** The banner of an ended premium. An item of the list, so that it scrolls away with it. */
+    object Paused : HubItem() {
+        override val key: String get() = "p"
+    }
+
     data class Header(val kind: StarterKind, val count: Int, val masterOn: Boolean, val available: Boolean = true) : HubItem() {
         override val key: String get() = "h:${kind.name}"
     }
@@ -106,6 +111,10 @@ sealed class HubEmpty {
 
 /** Pure building of the hub list: the routines, then what can start them, then voice. */
 object HubSections {
+    /** [items] under the banner of an ended premium while [paused]. */
+    fun withPaused(items: List<HubItem>, paused: Boolean): List<HubItem> =
+        if (paused) listOf(HubItem.Paused) + items else items
+
     /**
      * After the routines, a section for each kind that [filter] lets through, in display order: the header, then the
      * kind's [HubSetting] rows. A section stays when its kind is off or unused, so it can be turned on and set up there.

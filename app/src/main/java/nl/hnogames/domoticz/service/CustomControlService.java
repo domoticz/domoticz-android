@@ -67,7 +67,8 @@ public class CustomControlService extends ControlsProviderService {
             pi = PendingIntent.getActivity(context, 101, intent, PendingIntent.FLAG_IMMUTABLE);
         }
 
-        if (EntitlementRepository.isPremium()) {
+        // also while the store has not answered yet: only an ended premium shows the offer instead
+        if (!EntitlementRepository.isPaused()) {
             StaticHelper.getDomoticz(getApplicationContext()).getDevices(new DevicesReceiver() {
                 @Override
                 public void onReceiveDevices(ArrayList<DevicesInfo> mDevicesInfo) {
@@ -243,64 +244,82 @@ public class CustomControlService extends ControlsProviderService {
     @Override
     public void performControlAction(String controlId, ControlAction action,
                                      Consumer consumer) {
-        try {
-            Log.i(TAG, controlId + " act " + action);
-            if (controlId.equals(prefix + "premium")) {
-                //UsefulBits.openPremiumAppStore(this);
-                consumer.accept(ControlAction.RESPONSE_OK);
-            } else if (DeviceControlGate.refuses()) {
-                // a control added while there was premium
-                consumer.accept(ControlAction.RESPONSE_FAIL);
-            } else {
-                DevicesInfo device = null;
-                for (DevicesInfo d : extendedStatusSwitches) {
-                    Integer deviceId = d.getType().equals(DomoticzValues.Scene.Type.GROUP) || d.getType().equals(DomoticzValues.Scene.Type.SCENE) ?
-                            d.getIdx() + DashboardAdapter.ID_SCENE_SWITCH :
-                            d.getIdx() + ID_SWITCH;
-                    if (String.valueOf(deviceId).equals(controlId.replace(prefix, "")))
-                        device = d;
-                }
-                if (device != null) {
-                    if (action instanceof BooleanAction) {
-                        boolean newState = ((BooleanAction) action).getNewState();
-                        handleSwitch(getApplicationContext(), device, null, !newState, null, new setCommandReceiver() {
-                            @Override
-                            public void onReceiveResult(String result) {
-                                consumer.accept(ControlAction.RESPONSE_OK);
-                                processControls(true);
-                            }
-
-                            @Override
-                            public void onError(Exception error) {
-                                consumer.accept(ControlAction.RESPONSE_FAIL);
-                            }
-                        });
-                    } else if (action instanceof FloatAction) {
-                        float newState = ((FloatAction) action).getNewValue();
-                        handleSwitch(getApplicationContext(), device, null, false, String.valueOf((int) newState), new setCommandReceiver() {
-                            @Override
-                            public void onReceiveResult(String result) {
-                                consumer.accept(ControlAction.RESPONSE_OK);
-                                processControls(true);
-                            }
-
-                            @Override
-                            public void onError(Exception error) {
-                                consumer.accept(ControlAction.RESPONSE_FAIL);
-                            }
-                        });
-                    }
-                } else
-                    consumer.accept(ControlAction.RESPONSE_FAIL);
-            }
-        } catch (Exception ex) {
-            Log.e("pca", ex.getMessage());
+        Log.i(TAG, controlId + " act " + action);
+        if (controlId.equals(prefix + "premium")) {
+            //UsefulBits.openPremiumAppStore(this);
+            consumer.accept(ControlAction.RESPONSE_OK);
+        } else if (DeviceControlGate.refuses()) {
+            // a control added while there was premium
+            consumer.accept(ControlAction.RESPONSE_FAIL);
+        } else {
+            DeviceControlTap.run(extendedStatusSwitches, this::loadDevices,
+                    // premium may have ended while the list was read
+                    devices -> DeviceControlGate.refuses() ? null : find(devices, controlId),
+                    (device, answer) -> send(device, action, answer),
+                    done -> consumer.accept(done ? ControlAction.RESPONSE_OK : ControlAction.RESPONSE_FAIL));
         }
     }
 
-    private void handleSwitch(final Context context, DevicesInfo mDevicesInfo, final String password, final boolean checked, final String value, setCommandReceiver listeren) {
+    /** The list for a tap which arrives before one was read, as in a process which was just started for it. */
+    private void loadDevices(DeviceControlTap.Loaded<ArrayList<DevicesInfo>> loaded) {
+        StaticHelper.getDomoticz(getApplicationContext()).getDevices(new DevicesReceiver() {
+            @Override
+            public void onReceiveDevices(ArrayList<DevicesInfo> devices) {
+                extendedStatusSwitches = devices;
+                loaded.done(devices);
+            }
+
+            @Override
+            public void onReceiveDevice(DevicesInfo device) {
+            }
+
+            @Override
+            public void onError(Exception error) {
+                loaded.done(null);
+            }
+        }, 0, "all");
+    }
+
+    private DevicesInfo find(ArrayList<DevicesInfo> devices, String controlId) {
+        DevicesInfo device = null;
+        for (DevicesInfo d : devices) {
+            Integer deviceId = d.getType().equals(DomoticzValues.Scene.Type.GROUP) || d.getType().equals(DomoticzValues.Scene.Type.SCENE) ?
+                    d.getIdx() + DashboardAdapter.ID_SCENE_SWITCH :
+                    d.getIdx() + ID_SWITCH;
+            if (String.valueOf(deviceId).equals(controlId.replace(prefix, "")))
+                device = d;
+        }
+        return device;
+    }
+
+    /** False when nothing is sent, so that no answer is to be expected. */
+    private boolean send(DevicesInfo device, ControlAction action, DeviceControlTap.Answer answer) {
+        setCommandReceiver receiver = new setCommandReceiver() {
+            @Override
+            public void onReceiveResult(String result) {
+                answer.done(true);
+                processControls(true);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                answer.done(false);
+            }
+        };
+        if (action instanceof BooleanAction) {
+            boolean newState = ((BooleanAction) action).getNewState();
+            return handleSwitch(getApplicationContext(), device, null, !newState, null, receiver);
+        }
+        if (action instanceof FloatAction) {
+            float newState = ((FloatAction) action).getNewValue();
+            return handleSwitch(getApplicationContext(), device, null, false, String.valueOf((int) newState), receiver);
+        }
+        return false;
+    }
+
+    private boolean handleSwitch(final Context context, DevicesInfo mDevicesInfo, final String password, final boolean checked, final String value, setCommandReceiver listeren) {
         if (mDevicesInfo == null)
-            return;
+            return false;
 
         int jsonAction;
         int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
@@ -319,7 +338,7 @@ public class CustomControlService extends ControlsProviderService {
                     jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
                     jsonValue = 0;
                     if (mDevicesInfo.getStatus() != value)
-                        return;
+                        return false;
                 }
             }
 
@@ -357,6 +376,7 @@ public class CustomControlService extends ControlsProviderService {
                     listeren.onError(error);
             }
         });
+        return true;
     }
 
     private int getSelectorValue(DevicesInfo mDevicesInfo, String value) {

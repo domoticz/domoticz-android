@@ -51,6 +51,8 @@ class RoutineEditorControllerTest {
         var servers = listOf(EditorServer("s1", "Home"))
         var serverThere = true
         var kindsOn = true
+        var paused = false
+        override fun routinesPaused() = paused
         var effects: RoutineSideEffects? = null
 
         override fun <T> around(change: () -> T): T {
@@ -98,6 +100,43 @@ class RoutineEditorControllerTest {
         val e = editor(stored().single().id, MapState())
         e.rename("Mine")
         return e
+    }
+
+    @Test fun aNewRoutineSavedWhilePausedStartsSwitchedOff() {
+        val c = filled()
+        env.paused = true
+        c.save()
+        assertTrue(c.finished)
+        assertTrue(c.savedOff)
+        assertFalse(stored().single().enabled)
+        assertTrue(c.startKinds.isEmpty())
+    }
+
+    @Test fun aSwitchedOnRoutineKeepsItsSwitchAndTheEditWhilePaused() {
+        val e = editing()
+        val before = stored().single()
+        env.paused = true
+        e.save()
+        assertEquals(EditorNotice.Paused, e.notice)
+        assertFalse(e.finished)
+        assertEquals(before, stored().single())
+        assertEquals("Mine", e.draft!!.name)
+        // renewed: the same editor saves
+        env.paused = false
+        e.save()
+        assertTrue(e.finished)
+        assertEquals("Mine", stored().single().name)
+        assertTrue(stored().single().enabled)
+    }
+
+    @Test fun aSwitchedOffRoutineIsSavedAndStaysOffWhilePaused() {
+        val e = editing()
+        env.store.setEnabled(stored().single().id, false)
+        env.paused = true
+        e.save()
+        assertTrue(e.finished)
+        assertEquals("Mine", stored().single().name)
+        assertFalse(stored().single().enabled)
     }
 
     @Test fun aNewRoutineIsNamedAfterItsStarter() {

@@ -99,4 +99,10 @@ class HubItemsTest {
     @Test fun everySettingBelongsToAWiredKind() {
         for (s in HubSetting.values()) assertTrue(s.kind in HubKinds.WIRED)
     }
+
+    @Test fun thePausedBannerIsTheFirstItemOfTheListAndScrollsWithIt() {
+        val items = listOf<HubItem>(HubItem.RoutineHeader(0))
+        assertEquals(listOf(HubItem.Paused) + items, HubSections.withPaused(items, true))
+        assertEquals(items, HubSections.withPaused(items, false))
+    }
 }
