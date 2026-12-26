@@ -18,6 +18,7 @@ import nl.hnogames.domoticz.helpers.DefaultHeadersInterceptor;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
+import nl.hnogames.domoticzapi.Utils.LogRedactor;
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
 import okhttp3.internal.platform.Platform;
@@ -43,7 +44,9 @@ public class PicassoUtil {
                 .listener(new Picasso.Listener() {
                     @Override
                     public void onImageLoadFailed(Picasso picasso, Uri uri, Exception exception) {
-                        Log.e(TAG, "onImageLoadFailed: uri: " + uri, exception);
+                        // the address can hold a password, and so can the message of the failure
+                        Log.e(TAG, "onImageLoadFailed: uri: " + LogRedactor.redactUrl(String.valueOf(uri))
+                                + " " + exception.getClass().getSimpleName());
                     }
                 })
                 .downloader(okHttpDownloader)

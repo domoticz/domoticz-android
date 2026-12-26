@@ -47,6 +47,7 @@ class ImageHttpTest {
         } else HttpServer.create(address, 0)
         server.createContext("/") { exchange ->
             seen.add(Seen(exchange.requestHeaders.getFirst("Cookie"), exchange.requestHeaders.getFirst("Authorization")))
+            exchange.responseHeaders.add("Set-Cookie", "SID=2")
             if (redirect != null) {
                 exchange.responseHeaders.add("Location", redirect)
                 exchange.sendResponseHeaders(302, -1)
@@ -75,6 +76,13 @@ class ImageHttpTest {
         val client = ImageHttp.client(trust(accepted), name) { ImageHttp.Login(server, "SID=1", "user", "secret", true) }
             .build()
         return client.newCall(Request.Builder().url(url).build()).execute().use { it.body()!!.string() }
+    }
+
+    /** What logs the requests sits above the client's network interceptor, and prints the headers of an answer. */
+    @Test fun noCookieOfAnAnswerReachesTheRequestLog() {
+        val url = serve(https = false)
+        val client = ImageHttp.client(trust(true), { null }) { null }.build()
+        client.newCall(Request.Builder().url(url).build()).execute().use { assertNull(it.header("Set-Cookie")) }
     }
 
     private fun assertSignedIn(request: Seen) {

@@ -62,7 +62,8 @@ object ImageHttp {
                 .addTo(null, now.cookie, now.basic) { ByteString.of(*it).base64() }
             headers.forEach { (name, value) -> builder.header(name, value) }
         }
-        chain.proceed(builder.build())
+        // images need no cookie, and the debug log of requests prints the headers of an answer
+        chain.proceed(builder.build()).newBuilder().removeHeader("Set-Cookie").build()
     }
 
     /** Same scheme, host and port as the configured server. */

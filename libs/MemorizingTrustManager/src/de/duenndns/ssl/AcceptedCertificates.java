@@ -1,0 +1,60 @@
+package de.duenndns.ssl;
+
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/** What the certificates the user accepted vouch for, without asking again. */
+public final class AcceptedCertificates {
+    private AcceptedCertificates() {
+    }
+
+    /**
+     * Whether [chain], which the accepted certificates alone did not pass, is trusted silently all the same: its
+     * certificate was accepted itself, or it is only [expired] and was issued by an accepted one.
+     */
+    public static boolean trustsDespite(X509Certificate[] chain, KeyStore accepted, boolean expired) {
+        try {
+            if (accepted.getCertificateAlias(chain[0]) != null) return true;
+            if (!expired) return false;
+            List<X509Certificate> kept = new ArrayList<>();
+            for (String alias : Collections.list(accepted.aliases())) {
+                Certificate certificate = accepted.getCertificate(alias);
+                if (certificate instanceof X509Certificate) kept.add((X509Certificate) certificate);
+            }
+            X509Certificate current = chain[0];
+            // as many steps as the chain has, so that a circle ends
+            for (int step = 0; step < chain.length; step++) {
+                if (issuer(current, kept, false) != null) return true;
+                current = issuer(current, Arrays.asList(chain), true);
+                if (current == null) return false;
+            }
+            return false;
+        } catch (KeyStoreException e) {
+            return false;
+        }
+    }
+
+    /** The one of [candidates] which signed [certificate]; with [mustBeAuthority] only one which may sign others. */
+    private static X509Certificate issuer(X509Certificate certificate, List<X509Certificate> candidates,
+                                          boolean mustBeAuthority) {
+        for (X509Certificate candidate : candidates) {
+            if (candidate.equals(certificate) || mustBeAuthority && candidate.getBasicConstraints() < 0
+                    || !candidate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal()))
+                continue;
+            try {
+                certificate.verify(candidate.getPublicKey());
+                return candidate;
+            } catch (GeneralSecurityException ignored) {
+                // same name, another key
+            }
+        }
+        return null;
+    }
+}

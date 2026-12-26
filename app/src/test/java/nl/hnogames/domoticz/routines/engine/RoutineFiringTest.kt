@@ -39,6 +39,20 @@ class RoutineFiringTest {
         assertFalse(NewTagOffer.isNew(emptyList(), unknown = false, held = true))
     }
 
+    @Test fun leavingANetworkSendsTheCodeOfTheSharedIdTheActiveServerHadBefore() {
+        val events = RoutineEvents { _, _, _, _ -> }
+        stored(home.copy(serverId = null, serverName = null, activeServer = true))
+        prefs.map[RoutineStore.CODES_KEY] =
+            RoutineCodes.write(mapOf("r1" to mapOf("a1" to RoutineCode(5, false, "x", "admin", "1234"))))
+        events.wifi(store, "home", "new-admin", "admin", false, OldPin("x", "admin"))
+        stored()
+        val left = events.wifi(store, "away", "new-admin", "admin", false, OldPin("x", "admin"))
+        assertEquals(
+            listOf(WifiSend(5, false, null, "new-admin", "admin", "1234")),
+            (left.update as WifiUpdate.Changed).change.off,
+        )
+    }
+
     @Test fun aMemoryThatCannotBeStoredStartsNothing() {
         stored(home)
         prefs.fail = true

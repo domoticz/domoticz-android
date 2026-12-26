@@ -116,7 +116,7 @@ internal class RoutineEvents<D>(private val start: (Observed, StarterEvent, Bool
     fun wifi(
         store: RoutineStore, ssid: String, activeId: String?, activeName: String?, announced: Boolean, activeOld: OldPin? = null,
     ): WifiStarted<D> {
-        val update = store.changeWifi(ssid, activeId, activeName)
+        val update = store.changeWifi(ssid, activeId, activeName, activeOld = activeOld)
         val (leaving, joining) = WifiStep.of(update, ssid, announced)
         fun run(step: WifiStep) =
             start(Observed.Source(StarterKind.WIFI, step.ssid), step.event, step.announced, step.skip)
