@@ -35,6 +35,12 @@ enum class SensorText(val sent: String) {
     FREQUENT("Frequent"),
     RARE("Rare"),
     RESTRICTED("Restricted"),
+    PORTRAIT("Portrait"),
+    LANDSCAPE("Landscape"),
+    RINGING("Ringing"),
+    IN_CALL("In call"),
+    IN_COMMUNICATION("In communication"),
+    CALL_SCREENING("Call screening"),
 }
 
 /** What was read from the phone. Not data classes: a value must not end up in a toString. */

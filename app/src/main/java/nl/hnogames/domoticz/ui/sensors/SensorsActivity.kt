@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.ui.sensors
 
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -227,7 +228,10 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 open = openGroups,
                 query = query,
                 name = { getString(SensorUi.of(it).name) },
-                supported = { Build.VERSION.SDK_INT >= it.minApi },
+                supported = {
+                    Build.VERSION.SDK_INT >= it.minApi &&
+                        (it != PhoneSensor.NFC || packageManager.hasSystemFeature(PackageManager.FEATURE_NFC))
+                },
             ),
         )
         readings.want(adapter.sensors())

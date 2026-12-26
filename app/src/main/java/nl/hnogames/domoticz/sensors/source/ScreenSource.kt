@@ -1,0 +1,22 @@
+package nl.hnogames.domoticz.sensors.source
+
+/** The size of the screen in its natural position, and the quarter turns away from that. */
+class DisplayRaw(val width: Int, val height: Int, val quarterTurns: Int)
+
+/** What the phone says about its screen, its lock and NFC, unmapped. Null when it cannot be read. */
+interface ScreenSource {
+    fun screenOn(): Boolean? = null
+    fun deviceLocked(): Boolean? = null
+    fun keyguardShowing(): Boolean? = null
+    fun deviceSecure(): Boolean? = null
+    fun keyguardSecure(): Boolean? = null
+
+    /** From 0 to 255. */
+    fun brightness(): Int? = null
+    fun timeoutMillis(): Int? = null
+    fun display(): DisplayRaw? = null
+    fun accentColor(): Int? = null
+
+    /** Null also without NFC. */
+    fun nfcOn(): Boolean? = null
+}

@@ -6,8 +6,6 @@ import nl.hnogames.domoticz.sensors.source.NetworkRaw
 import nl.hnogames.domoticz.sensors.source.PhoneSource
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticz.sensors.source.SystemMapping
-import nl.hnogames.domoticz.sensors.source.SystemSource
-import nl.hnogames.domoticz.sensors.source.Traffic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -25,27 +23,14 @@ class SystemMappingTest {
         override fun nextAlarm(): AlarmRaw? = null
     }
 
-    private val system = object : SystemSource {
-        override fun batteryCurrent() = -500_000
-        override fun chargeTime() = 90_000L
-        override fun androidVersion() = "16"
-        override fun securityPatch() = "2026-12-05"
-        override fun appVersion() = "9.9"
-        override fun traffic(traffic: Traffic) = if (traffic == Traffic.MOBILE_SENT) -1L else 1_500_000L
-        override fun memory() = 1000L
-        override fun appInactive() = false
-        override fun standbyBucket() = 10
-        override fun startedAt() = 60_000L
-        override fun workProfile() = true
-        override fun cardFreeBytes() = 2_500_000_000L
-    }
+    private val system = FakeSystem()
 
     private fun sent(sensor: PhoneSensor, reader: SensorReader) =
         reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) }?.let { "${it.nvalue}|${it.svalue}" }
 
     @Test
     fun eachSensorSendsItsForm() {
-        val reader = SensorReader(phone, system) { ZoneOffset.UTC }
+        val reader = SensorReader(phone, system, zone = { ZoneOffset.UTC })
         val expected = mapOf(
             PhoneSensor.BATTERY_STATE to "0|Discharging",
             PhoneSensor.BATTERY_POWER to "0|-2.0",

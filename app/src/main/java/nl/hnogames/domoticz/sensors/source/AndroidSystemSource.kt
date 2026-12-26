@@ -8,6 +8,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Debug
 import android.os.Environment
+import android.os.PowerManager
 import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
@@ -41,6 +42,8 @@ class AndroidSystemSource(context: Context) : SystemSource {
     }
 
     override fun memory(): Long = Debug.getPss()
+
+    override fun dozing(): Boolean? = service<PowerManager>()?.isDeviceIdleMode
 
     override fun appInactive(): Boolean? = service<UsageStatsManager>()?.isAppInactive(context.packageName)
 

@@ -122,8 +122,40 @@ class SensorRunTest {
     private var ticks = 0L
     private var followUps = 0
 
+    private fun reader() = SensorReader(phone, FakeSystem(), FakeScreen(), FakeAudio())
+
+    /** Turns on the first [count] sensors which the fakes can tell. */
+    private fun choose(count: Int) {
+        val chosen = PhoneSensor.values().filter { reader().read(it) != null }.take(count)
+        assertEquals(count, chosen.size)
+        PhoneSensor.values().forEach { store.setChoice(it, it in chosen) }
+    }
+
+    @Test
+    fun thirtyNewSensorsAreThereAfterTwoRuns() {
+        choose(30)
+        run()
+        assertEquals(25, server.devices.size)
+        assertEquals(1, followUps)
+        run()
+        assertEquals(30, server.devices.size)
+        assertEquals(30, server.devices.map { it.name }.toSet().size)
+        assertEquals(30, server.updates.map { it.first }.toSet().size)
+        assertEquals(1, followUps)
+    }
+
+    @Test
+    fun fortyOfFortyOneDueValuesGoInOneRun() {
+        limits = RunLimits(creations = 100)
+        choose(41)
+        run()
+        assertEquals(40, server.updates.size)
+        run()
+        assertEquals(41, server.updates.map { it.first }.toSet().size)
+    }
+
     private fun run(force: Boolean = false, on: Server = server, list: List<ServerInfo> = servers) = SensorRun(
-        store, list, { on }, SensorReader(phone), "Model", { paused }, { now }, Random(1),
+        store, list, { on }, reader(), "Model", { paused }, { now }, Random(1),
         limits = limits, elapsed = { ticks }, followUp = { followUps++ },
     ).run(force)
 

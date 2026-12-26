@@ -9,11 +9,17 @@ import java.time.ZoneId
 class SensorReader(
     private val source: PhoneSource,
     private val system: SystemSource = object : SystemSource {},
+    private val screen: ScreenSource = object : ScreenSource {},
+    private val audio: AudioSource = object : AudioSource {},
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private fun battery(): BatteryRaw? = source.battery()?.takeIf { it.present }
 
     private fun traffic(traffic: Traffic): SensorReading? = system.traffic(traffic)?.let(SystemMapping::megabytes)
+
+    private fun volume(stream: VolumeStream): SensorReading? = audio.volume(stream)?.let(ScreenMapping::volume)
+
+    private fun flag(on: Boolean?): SensorReading? = on?.let { SensorReading.Flag(it) }
 
     /** Null when the sensor cannot be read now. */
     fun read(sensor: PhoneSensor): SensorReading? = try {
@@ -51,6 +57,32 @@ class SensorReader(
             PhoneSensor.MOBILE_DATA_SENT -> traffic(Traffic.MOBILE_SENT)
             PhoneSensor.TOTAL_DATA_RECEIVED -> traffic(Traffic.TOTAL_RECEIVED)
             PhoneSensor.TOTAL_DATA_SENT -> traffic(Traffic.TOTAL_SENT)
+            PhoneSensor.DOZE -> flag(system.dozing())
+            PhoneSensor.SCREEN_ON -> flag(screen.screenOn())
+            PhoneSensor.PHONE_LOCKED -> flag(screen.deviceLocked())
+            PhoneSensor.LOCK_SCREEN_SHOWING -> flag(screen.keyguardShowing())
+            PhoneSensor.SCREEN_LOCK_SET -> flag(screen.deviceSecure())
+            PhoneSensor.LOCK_SCREEN_SECURED -> flag(screen.keyguardSecure())
+            PhoneSensor.SCREEN_BRIGHTNESS -> screen.brightness()?.let(ScreenMapping::brightness)
+            PhoneSensor.SCREEN_TIMEOUT -> screen.timeoutMillis()?.let(ScreenMapping::timeout)
+            PhoneSensor.SCREEN_ORIENTATION -> screen.display()?.let(ScreenMapping::orientation)
+            PhoneSensor.SCREEN_ROTATION -> screen.display()?.let(ScreenMapping::rotation)
+            PhoneSensor.ACCENT_COLOUR -> screen.accentColor()?.let(ScreenMapping::color)
+            PhoneSensor.NFC -> flag(screen.nfcOn())
+            PhoneSensor.AUDIO_MODE -> audio.mode()?.let(ScreenMapping::audioMode)
+            PhoneSensor.HEADPHONES -> audio.outputs()?.let(ScreenMapping::headphones)
+            PhoneSensor.MICROPHONE_MUTED -> flag(audio.microphoneMuted())
+            PhoneSensor.MUSIC_PLAYING -> flag(audio.musicPlaying())
+            PhoneSensor.SPEAKERPHONE -> flag(audio.speakerphone())
+            PhoneSensor.ALARM_VOLUME -> volume(VolumeStream.ALARM)
+            PhoneSensor.CALL_VOLUME -> volume(VolumeStream.CALL)
+            PhoneSensor.MUSIC_VOLUME -> volume(VolumeStream.MUSIC)
+            PhoneSensor.RING_VOLUME -> volume(VolumeStream.RING)
+            PhoneSensor.NOTIFICATION_VOLUME -> volume(VolumeStream.NOTIFICATION)
+            PhoneSensor.SYSTEM_VOLUME -> volume(VolumeStream.SYSTEM)
+            PhoneSensor.ACCESSIBILITY_VOLUME -> volume(VolumeStream.ACCESSIBILITY)
+            PhoneSensor.DIAL_TONE_VOLUME -> volume(VolumeStream.DIAL_TONE)
+            PhoneSensor.ASSISTANT_VOLUME -> volume(VolumeStream.ASSISTANT)
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service
@@ -59,6 +91,9 @@ class SensorReader(
 
     companion object {
         /** A reader of this phone. */
-        fun of(context: Context) = SensorReader(AndroidPhoneSource(context), system = AndroidSystemSource(context))
+        fun of(context: Context) = SensorReader(
+            AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),
+            AndroidAudioSource(context),
+        )
     }
 }
