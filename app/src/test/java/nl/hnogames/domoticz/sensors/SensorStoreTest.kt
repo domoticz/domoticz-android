@@ -1,0 +1,184 @@
+package nl.hnogames.domoticz.sensors
+
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Random
+
+class SensorStoreTest {
+    private class Prefs : SensorPrefs {
+        val values = HashMap<String, String>()
+        var writable = true
+
+        override fun get(key: String): String? = values[key]
+
+        override fun put(key: String, value: String): Boolean {
+            if (writable) values[key] = value
+            return writable
+        }
+
+        var document: String
+            get() = values.getValue("state")
+            set(value) {
+                values["state"] = value
+            }
+    }
+
+    private val prefs = Prefs()
+    private val store = SensorStore(prefs)
+
+    private fun server(id: String, name: String) = ServerInfo().apply {
+        serverName = name
+        setServerUniqueId(id)
+    }
+
+    private val home = server("h", "Home")
+    private val office = server("o", "Office")
+    private val servers = listOf(home, office)
+
+    private val record = ServerRecord(
+        hardwareName = "Phone sensors: Pixel [a1b2c3]",
+        hardwareIdx = 4,
+        devices = mapOf(
+            PhoneSensor.BATTERY_LEVEL to StoredDevice(
+                "Pixel Battery level", DeviceRef(7, 4, "General", "Percentage"), Sent(0, "80", 1234),
+            ),
+            PhoneSensor.CHARGING to StoredDevice("Pixel Charging"),
+        ),
+        authFailures = 2,
+        failedAt = 99,
+        creationRefused = true,
+    )
+
+    @Test
+    fun nothingStoredGivesTheDefaults() {
+        val state = store.state()!!
+        assertFalse(state.on)
+        assertEquals(15, state.intervalMinutes)
+        assertNull(state.server)
+        assertNull(state.installCode)
+        assertNull(state.lastResult)
+        for (sensor in PhoneSensor.values()) assertEquals(!sensor.premium, state.chosen(sensor))
+        assertEquals(ServerRecord(), store.record(home, servers))
+        assertTrue(prefs.values.isEmpty())
+    }
+
+    @Test
+    fun whatIsSetComesBack() {
+        assertTrue(store.setOn(true))
+        assertTrue(store.setInterval(30))
+        assertTrue(store.setChoice(PhoneSensor.CHARGING, false))
+        assertTrue(store.setChoice(PhoneSensor.RINGER, true))
+        assertTrue(store.setServer("h", "Home"))
+        assertTrue(store.setPhoneName("Pixel"))
+        assertTrue(store.setResult(SensorResult.SIGN_IN, 5))
+        val state = SensorStore(prefs).state()!!
+        assertTrue(state.on)
+        assertEquals(30, state.intervalMinutes)
+        assertFalse(state.chosen(PhoneSensor.CHARGING))
+        assertTrue(state.chosen(PhoneSensor.RINGER))
+        assertEquals("h", state.server!!.id)
+        assertEquals("Home", state.server!!.name)
+        assertEquals("Pixel", state.phoneName)
+        assertEquals(SensorResult.SIGN_IN, state.lastResult)
+        assertEquals(5L, state.lastResultAt)
+        store.setInterval(7)
+        assertEquals(15, store.state()!!.intervalMinutes)
+    }
+
+    @Test
+    fun theInstallCodeIsMadeOnceAndOnlyWhenItCanBeKept() {
+        prefs.writable = false
+        assertNull(store.installCode(Random(1)))
+        prefs.writable = true
+        val code = store.installCode(Random(1))!!
+        assertEquals(code, store.installCode(Random(2)))
+    }
+
+    @Test
+    fun aRecordComesBackPerServer() {
+        assertTrue(store.update(home, servers) { record })
+        val read = SensorStore(prefs).record(home, servers)!!
+        assertEquals(record.hardwareName, read.hardwareName)
+        assertEquals(4, read.hardwareIdx)
+        assertEquals(2, read.authFailures)
+        assertEquals(99L, read.failedAt)
+        assertTrue(read.creationRefused)
+        val battery = read.devices.getValue(PhoneSensor.BATTERY_LEVEL)
+        assertEquals(DeviceRef(7, 4, "General", "Percentage"), battery.ref)
+        assertEquals("80", battery.sent!!.svalue)
+        assertEquals(1234L, battery.sent!!.at)
+        val charging = read.devices.getValue(PhoneSensor.CHARGING)
+        assertEquals("Pixel Charging", charging.name)
+        assertNull(charging.ref)
+        assertNull(charging.sent)
+        assertEquals(ServerRecord(), store.record(office, servers))
+
+        store.update(home, servers) { ServerRecord() }
+        assertEquals(ServerRecord(), store.record(home, servers))
+    }
+
+    @Test
+    fun aServerIsFoundAgainAfterARenameAndAfterBeingAddedAgain() {
+        store.update(home, servers) { record }
+        store.update(office, servers) { ServerRecord(hardwareIdx = 8) }
+
+        val renamed = server("h", "House")
+        assertEquals(4, store.record(renamed, listOf(office, renamed))!!.hardwareIdx)
+        store.update(renamed, listOf(office, renamed)) { it }
+
+        val again = server("new", "House")
+        assertEquals(4, store.record(again, listOf(again, office))!!.hardwareIdx)
+        assertNull(store.record(server("x", "Other"), listOf(server("x", "Other")))!!.hardwareIdx)
+        assertEquals(8, store.record(office, listOf(again, office))!!.hardwareIdx)
+        assertEquals(2, JSONObject(prefs.document).getJSONArray("servers").length())
+    }
+
+    @Test
+    fun damagedDataIsNeverTakenForNothingAndIsNotOverwritten() {
+        val damaged = listOf(
+            "{",
+            "",
+            "{\"on\":\"maybe\"}",
+            "{\"choices\":[]}",
+            "{\"servers\":{}}",
+            "{\"servers\":[{\"name\":\"Home\"}]}",
+            "{\"servers\":[{\"id\":\"h\",\"name\":\"Home\",\"devices\":{\"charging\":{\"name\":\"x\",\"idx\":3}}}]}",
+            "{\"servers\":[{\"id\":\"h\",\"name\":\"Home\",\"hardware\":\"four\"}]}",
+        )
+        for (text in damaged) {
+            prefs.document = text
+            assertNull(text, store.state())
+            assertNull(text, store.record(home, servers))
+            assertNull(text, store.installCode(Random(1)))
+            assertFalse(text, store.setOn(false))
+            assertFalse(text, store.update(home, servers) { record })
+            assertEquals(text, prefs.document)
+        }
+    }
+
+    @Test
+    fun whatANewerVersionStoredStays() {
+        prefs.document = "{\"later\":1,\"choices\":{\"steps\":true},\"servers\":[{\"id\":\"h\",\"name\":\"Home\"," +
+            "\"more\":2,\"devices\":{\"steps\":{\"name\":\"Pixel Steps\"},\"charging\":{\"name\":\"c\",\"extra\":3}}}]}"
+        assertTrue(store.setChoice(PhoneSensor.RINGER, true))
+        assertTrue(store.update(home, servers) { it.copy(hardwareIdx = 1) })
+        val document = JSONObject(prefs.document)
+        assertEquals(1, document.getInt("later"))
+        assertTrue(document.getJSONObject("choices").getBoolean("steps"))
+        val server = document.getJSONArray("servers").getJSONObject(0)
+        assertEquals(2, server.getInt("more"))
+        assertEquals("Pixel Steps", server.getJSONObject("devices").getJSONObject("steps").getString("name"))
+        assertEquals(3, server.getJSONObject("devices").getJSONObject("charging").getInt("extra"))
+    }
+
+    @Test
+    fun theFileIsNotTheOneWhichIsExported() {
+        assertFalse(SensorStore.FILE.endsWith("_preferences"))
+        assertEquals("phone_sensors", SensorStore.FILE)
+    }
+}

@@ -1,0 +1,285 @@
+package nl.hnogames.domoticz.sensors
+
+import android.content.Context
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerMatch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Random
+
+/** The slice of SharedPreferences the store needs; lets tests run without Android. */
+interface SensorPrefs {
+    fun get(key: String): String?
+
+    /** Writes [value] and commits it. False when that failed. */
+    fun put(key: String, value: String): Boolean
+}
+
+/** The server the sensors go to, by what [ServerMatch] finds it with. */
+class ChosenServer(val id: String, val name: String)
+
+/** How the last run ended. */
+enum class SensorResult {
+    OK, SIGN_IN, NO_RIGHTS, NO_CONNECTION, EXISTING_PHONE, DEVICES_MISSING, SERVER_GONE, REFUSED, LOCAL_NETWORK,
+    FAILED,
+}
+
+/**
+ * A device asked for on a server. [name] is stored before the request; [ref] is null until the device was read back.
+ */
+data class StoredDevice(val name: String, val ref: DeviceRef? = null, val sent: Sent? = null) {
+    override fun toString() = "StoredDevice"
+}
+
+/** What is known about one server. */
+data class ServerRecord(
+    /** Stored before the hardware is asked for; [hardwareIdx] is null until the reply. */
+    val hardwareName: String? = null,
+    val hardwareIdx: Int? = null,
+    val devices: Map<PhoneSensor, StoredDevice> = emptyMap(),
+    val authFailures: Int = 0,
+    val failedAt: Long = 0,
+    /** The account may not add devices: not tried again until the user asks. */
+    val creationRefused: Boolean = false,
+) {
+    override fun toString() = "ServerRecord"
+}
+
+class SensorState(
+    val on: Boolean,
+    val intervalMinutes: Int,
+    private val choices: Map<PhoneSensor, Boolean>,
+    val server: ChosenServer?,
+    val installCode: String?,
+    val phoneName: String?,
+    val lastResult: SensorResult?,
+    val lastResultAt: Long,
+) {
+    fun chosen(sensor: PhoneSensor): Boolean = choices[sensor] ?: sensor.defaultOn
+}
+
+/**
+ * The choices and what was made on each server, as one document in its own preferences file ([FILE]), so that an
+ * export or import of the settings never copies device numbers.
+ *
+ * A document which cannot be read is left as it is: every read gives null and every write fails, so that it never
+ * counts as "nothing made yet". What this version does not know stays in the document.
+ */
+class SensorStore(private val prefs: SensorPrefs) {
+
+    /** Null when the stored data cannot be read. */
+    fun state(): SensorState? = synchronized(LOCK) { load()?.let { state(it) } }
+
+    fun setOn(on: Boolean): Boolean = write { it.put(ON, on) }
+
+    fun setInterval(minutes: Int): Boolean = write { it.put(INTERVAL, minutes) }
+
+    fun setChoice(sensor: PhoneSensor, chosen: Boolean): Boolean = write {
+        it.put(CHOICES, (it.optJSONObject(CHOICES) ?: JSONObject()).put(sensor.id, chosen))
+    }
+
+    fun setServer(id: String, name: String): Boolean = write {
+        it.put(SERVER, JSONObject().put(ID, id).put(NAME, name))
+    }
+
+    fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
+
+    fun setResult(result: SensorResult, at: Long): Boolean = write { it.put(RESULT, result.name).put(RESULT_AT, at) }
+
+    /** The code of this install, made on first use. Null when it cannot be read or kept. */
+    fun installCode(random: Random): String? = synchronized(LOCK) {
+        val document = load() ?: return null
+        state(document).installCode?.let { return it }
+        val code = SensorIdentity.newCode(random)
+        if (save(document.put(CODE, code))) code else null
+    }
+
+    /**
+     * What is known about [target], one of [servers]: an empty record when nothing is, null when the data cannot be
+     * read.
+     */
+    fun record(target: ServerInfo, servers: List<ServerInfo>): ServerRecord? = synchronized(LOCK) {
+        val document = load() ?: return null
+        val records = document.optJSONArray(SERVERS) ?: return ServerRecord()
+        val at = indexOf(records, target, servers)
+        if (at < 0) ServerRecord() else record(records.getJSONObject(at))
+    }
+
+    /** Changes the record of [target] in one commit. False when the data cannot be read or written. */
+    fun update(target: ServerInfo, servers: List<ServerInfo>, change: (ServerRecord) -> ServerRecord): Boolean =
+        write { document ->
+            val records = document.optJSONArray(SERVERS) ?: JSONArray()
+            var at = indexOf(records, target, servers)
+            if (at < 0) at = records.length()
+            val json = records.optJSONObject(at) ?: JSONObject()
+            val next = change(record(json))
+            // the server as it is called now, so that the next rename is followed too
+            json.put(ID, target.serverUniqueId).put(NAME, target.serverName)
+            records.put(at, fill(json, next))
+            document.put(SERVERS, records)
+        }
+
+    private fun indexOf(records: JSONArray, target: ServerInfo, servers: List<ServerInfo>): Int {
+        val wanted = servers.indexOf(target)
+        if (wanted < 0) return -1
+        val meant = (0 until records.length()).filter {
+            val record = records.getJSONObject(it)
+            ServerMatch.indexOf(servers, record.getString(ID), record.getString(NAME)) == wanted
+        }
+        return meant.firstOrNull {
+            val record = records.getJSONObject(it)
+            record.getString(ID) == target.serverUniqueId && record.getString(NAME) == target.serverName
+        } ?: meant.firstOrNull() ?: -1
+    }
+
+    private fun write(change: (JSONObject) -> Unit): Boolean = synchronized(LOCK) {
+        val document = load() ?: return false
+        try {
+            change(document)
+        } catch (e: org.json.JSONException) {
+            return false
+        }
+        save(document)
+    }
+
+    private fun save(document: JSONObject): Boolean = prefs.put(KEY, document.toString())
+
+    /** The document, empty when there is none yet, null when any part of it cannot be read. */
+    private fun load(): JSONObject? = try {
+        val stored = prefs.get(KEY)
+        val document = if (stored == null) JSONObject() else JSONObject(stored)
+        state(document)
+        if (document.has(SERVERS)) {
+            val records = document.getJSONArray(SERVERS)
+            for (i in 0 until records.length()) {
+                val json = records.getJSONObject(i)
+                json.getString(ID)
+                json.getString(NAME)
+                record(json)
+            }
+        }
+        document
+    } catch (e: Exception) {
+        // a damaged text, or a preference of another type
+        null
+    }
+
+    private fun state(document: JSONObject): SensorState {
+        val choices = if (document.has(CHOICES)) document.getJSONObject(CHOICES) else JSONObject()
+        val server = if (document.has(SERVER)) document.getJSONObject(SERVER) else null
+        val interval = if (document.has(INTERVAL)) document.getInt(INTERVAL) else INTERVALS.first()
+        return SensorState(
+            on = document.has(ON) && document.getBoolean(ON),
+            intervalMinutes = if (interval in INTERVALS) interval else INTERVALS.first(),
+            choices = PhoneSensor.values().filter { choices.has(it.id) }.associateWith { choices.getBoolean(it.id) },
+            server = server?.let { ChosenServer(it.getString(ID), it.getString(NAME)) },
+            installCode = if (document.has(CODE)) document.getString(CODE) else null,
+            phoneName = if (document.has(PHONE)) document.getString(PHONE) else null,
+            lastResult = SensorResult.values().firstOrNull { it.name == document.optString(RESULT) },
+            lastResultAt = document.optLong(RESULT_AT),
+        )
+    }
+
+    private fun record(json: JSONObject): ServerRecord {
+        val devices = if (json.has(DEVICES)) json.getJSONObject(DEVICES) else JSONObject()
+        return ServerRecord(
+            hardwareName = if (json.has(HARDWARE_NAME)) json.getString(HARDWARE_NAME) else null,
+            hardwareIdx = if (json.has(HARDWARE)) json.getInt(HARDWARE) else null,
+            devices = PhoneSensor.values().filter { devices.has(it.id) }
+                .associateWith { device(devices.getJSONObject(it.id)) },
+            authFailures = if (json.has(FAILURES)) json.getInt(FAILURES) else 0,
+            failedAt = if (json.has(FAILED_AT)) json.getLong(FAILED_AT) else 0,
+            creationRefused = json.has(REFUSED) && json.getBoolean(REFUSED),
+        )
+    }
+
+    private fun device(json: JSONObject) = StoredDevice(
+        name = json.getString(NAME),
+        ref = if (json.has(IDX)) {
+            DeviceRef(json.getInt(IDX), json.getInt(HARDWARE), json.getString(TYPE), json.getString(SUB_TYPE))
+        } else {
+            null
+        },
+        sent = if (json.has(SENT)) {
+            json.getJSONObject(SENT).let { Sent(it.getInt(NVALUE), it.getString(SVALUE), it.getLong(AT)) }
+        } else {
+            null
+        },
+    )
+
+    /** Writes [record] into [json], keeping what this version does not know. */
+    private fun fill(json: JSONObject, record: ServerRecord): JSONObject {
+        val devices = json.optJSONObject(DEVICES) ?: JSONObject()
+        for (sensor in PhoneSensor.values()) {
+            val device = record.devices[sensor]
+            if (device == null) {
+                devices.remove(sensor.id)
+                continue
+            }
+            val stored = devices.optJSONObject(sensor.id) ?: JSONObject()
+            stored.put(NAME, device.name)
+            val ref = device.ref
+            if (ref == null) {
+                listOf(IDX, HARDWARE, TYPE, SUB_TYPE).forEach { stored.remove(it) }
+            } else {
+                stored.put(IDX, ref.idx).put(HARDWARE, ref.hardwareIdx).put(TYPE, ref.type).put(SUB_TYPE, ref.subType)
+            }
+            val sent = device.sent
+            if (sent == null) {
+                stored.remove(SENT)
+            } else {
+                stored.put(SENT, JSONObject().put(NVALUE, sent.nvalue).put(SVALUE, sent.svalue).put(AT, sent.at))
+            }
+            devices.put(sensor.id, stored)
+        }
+        // putOpt leaves a null out, so what was there has to go first
+        json.remove(HARDWARE_NAME)
+        json.remove(HARDWARE)
+        return json.putOpt(HARDWARE_NAME, record.hardwareName).putOpt(HARDWARE, record.hardwareIdx)
+            .put(DEVICES, devices).put(FAILURES, record.authFailures).put(FAILED_AT, record.failedAt)
+            .put(REFUSED, record.creationRefused)
+    }
+
+    companion object {
+        /** Name of the preferences file. */
+        const val FILE = "phone_sensors"
+        val INTERVALS = listOf(15, 30, 60)
+
+        /** One for all instances: the page and the worker each make their own. */
+        private val LOCK = Any()
+
+        private const val KEY = "state"
+        private const val ON = "on"
+        private const val INTERVAL = "interval"
+        private const val CHOICES = "choices"
+        private const val SERVER = "server"
+        private const val SERVERS = "servers"
+        private const val CODE = "code"
+        private const val PHONE = "phone"
+        private const val RESULT = "result"
+        private const val RESULT_AT = "resultAt"
+        private const val ID = "id"
+        private const val NAME = "name"
+        private const val HARDWARE = "hardware"
+        private const val HARDWARE_NAME = "hardwareName"
+        private const val DEVICES = "devices"
+        private const val FAILURES = "failures"
+        private const val FAILED_AT = "failedAt"
+        private const val REFUSED = "refused"
+        private const val IDX = "idx"
+        private const val TYPE = "type"
+        private const val SUB_TYPE = "subType"
+        private const val SENT = "sent"
+        private const val NVALUE = "n"
+        private const val SVALUE = "s"
+        private const val AT = "t"
+
+        fun of(context: Context): SensorStore {
+            val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            return SensorStore(object : SensorPrefs {
+                override fun get(key: String): String? = prefs.getString(key, null)
+                override fun put(key: String, value: String): Boolean = prefs.edit().putString(key, value).commit()
+            })
+        }
+    }
+}
