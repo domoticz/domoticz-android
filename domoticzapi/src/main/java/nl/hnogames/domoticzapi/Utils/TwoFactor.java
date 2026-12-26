@@ -48,10 +48,10 @@ public final class TwoFactor {
 
     /**
      * The state after a login without a code. An answer without a status says nothing. That the server has a second
-     * factor is no reason to ask for the code: only a refused request is.
+     * factor is no reason to ask for the code, nor to stop waiting for one: only a refused request and a success are.
      */
     public static State afterLogin(State before, String status, boolean require2fa) {
-        if (require2fa) return before == State.NEEDED ? State.NONE : before;
+        if (require2fa) return before;
         return "OK".equalsIgnoreCase(status) ? State.NONE : before;
     }
 

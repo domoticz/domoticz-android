@@ -51,7 +51,7 @@ class SignInViewModel(app: Application) : AndroidViewModel(app) {
 
 /** The one sign-in prompt of the main screen. What failed before is not sent again after it. */
 class SignInDialogFragment : DialogFragment() {
-    private val server: String get() = requireArguments().getString(SERVER).orEmpty()
+    val server: String get() = requireArguments().getString(SERVER).orEmpty()
     private var code: CodeDialog? = null
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

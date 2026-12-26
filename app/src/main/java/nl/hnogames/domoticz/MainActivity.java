@@ -1905,6 +1905,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 && mSharedPrefs != null && mSharedPrefs.isStartupSecurityEnabled()) {
             mainState.setAuthPending(true);
             authPromptRequested = false;
+            nl.hnogames.domoticz.ui.signin.SignIn.lock(this);
         }
     }
 

@@ -80,11 +80,21 @@ object SignIn {
     fun resumed(activity: FragmentActivity) {
         screen = WeakReference(activity)
         // what the notification asked for is kept until the unlock
-        if (locked(activity)) return
+        if (locked(activity)) return lock(activity)
         val app = activity.applicationContext
         val name = wanted ?: ServerUtil(app).activeServer?.serverName ?: return
         wanted = null
         if (SessionUtil(app).getSecondFactor(name) == TwoFactor.State.NEEDED) main.post { handle(app, name, false) }
+    }
+
+    /** The app lock is pending: a code dialog must not stay over it. It is offered again after the unlock. */
+    @JvmStatic
+    fun lock(activity: FragmentActivity) {
+        val dialog = activity.supportFragmentManager.findFragmentByTag(SignInDialogFragment.TAG)
+            as? SignInDialogFragment ?: return
+        wanted = dialog.server
+        desk.dropped()
+        dialog.dismissAllowingStateLoss()
     }
 
     @JvmStatic

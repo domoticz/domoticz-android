@@ -46,7 +46,7 @@ public class TwoFactorTest {
         assertEquals(OnFailure.SIGN_IN_NEEDED, TwoFactor.onFailure(State.NEEDED, true));
         // that a code exists is no reason to ask for it
         assertEquals(State.NONE, TwoFactor.afterLogin(State.NONE, "OK", true));
-        assertEquals(State.NONE, TwoFactor.afterLogin(State.NEEDED, "OK", true));
+        assertEquals(State.NEEDED, TwoFactor.afterLogin(State.NEEDED, "OK", true));
         assertEquals(State.NEEDED, TwoFactor.afterLogin(State.NEEDED, null, false));
         assertEquals(State.NONE, TwoFactor.afterLogin(State.NEEDED, "OK", false));
     }

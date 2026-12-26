@@ -36,8 +36,17 @@ public final class LoginGate {
             waiters = WAITING.remove(key);
         }
         if (waiters == null) return false;
-        for (Waiter waiter : waiters)
-            waiter.done(needsCode, error);
+        // one which throws must not leave the others waiting; the first failure still surfaces
+        RuntimeException thrown = null;
+        for (Waiter waiter : waiters) {
+            try {
+                waiter.done(needsCode, error);
+            } catch (RuntimeException e) {
+                if (thrown == null) thrown = e;
+                else thrown.addSuppressed(e);
+            }
+        }
+        if (thrown != null) throw thrown;
         return true;
     }
 }

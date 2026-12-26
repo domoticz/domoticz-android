@@ -578,7 +578,7 @@ public class Domoticz {
         TwoFactor.State after = TwoFactor.afterLogin(before, info.getStatus(), info.getRequire2FA());
         boolean success = "OK".equalsIgnoreCase(info.getStatus()) && !info.getRequire2FA();
         // the stored state, as an expired "needed" reads as none
-        boolean settles = mSessionUtil.isSignInAwaited(server) && (success || info.getRequire2FA());
+        boolean settles = mSessionUtil.isSignInAwaited(server) && success;
         if (after != before || settles) setSecondFactor(server, after);
     }
 
@@ -624,14 +624,27 @@ public class Domoticz {
         return !stored.isEmpty() && !stored.equals(cookie);
     }
 
+    /** Which server, user and address a request is meant for. */
+    private String address() {
+        return serverName() + '\n' + getUserCredentials(Authentication.USERNAME) + '\n'
+                + mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CHECKLOGIN);
+    }
+
     /**
      * Logs in again for a failed request, or says why not. [resend] runs when the request can be sent again. Requests
-     * which fail while a login runs share its answer.
+     * which fail while a login runs share its answer. Nothing is sent again once [sentTo] is no longer the address in
+     * use: the request would carry another server's login.
      */
-    private void logInAgain(RequestUtil.Attempt attempt, Exception error, final JSONParserInterface parser,
-                            final Runnable resend) {
+    private void logInAgain(RequestUtil.Attempt attempt, Exception error, final String sentTo,
+                            final JSONParserInterface parser, final Runnable resend) {
+        if (!sentTo.equals(address())) {
+            if (parser != null)
+                parser.onError(error);
+            return;
+        }
         final String server = serverName();
-        final boolean refused = attempt.wasRefused();
+        // a refusal followed by something else, a timeout say, is not known to be one
+        final boolean refused = attempt.wasRefused() && RequestRules.isSessionRefused(error);
         final boolean mayLogIn = login().mayLogIn();
         if (mayLogIn && refused && signedInSince(attempt.cookie())) {
             resend.run();
@@ -649,9 +662,9 @@ public class Domoticz {
                 + mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CHECKLOGIN) + '\n'
                 + getUserCredentials(Authentication.USERNAME);
         boolean first = LoginGate.enter(key, (needsCode, failure) -> {
-            if (failure != null) {
+            if (failure != null || !sentTo.equals(address())) {
                 if (parser != null)
-                    parser.onError(failure);
+                    parser.onError(failure != null ? failure : error);
             } else if (!needsCode || !refused || signedInSince(attempt.cookie())) {
                 resend.run();
             } else {
@@ -1296,6 +1309,7 @@ public class Domoticz {
                             final boolean setCommand,
                             final boolean noCache) {
         final RequestUtil.Attempt attempt = new RequestUtil.Attempt();
+        final String sentTo = address();
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1324,7 +1338,7 @@ public class Domoticz {
                         parser.onError(error);
                     return;
                 }
-                logInAgain(attempt, error, parser, () -> RequestUtil.makeJsonGetRequest(defaultListener, url,
+                logInAgain(attempt, error, sentTo, parser, () -> RequestUtil.makeJsonGetRequest(defaultListener, url,
                         mSessionUtil,
                         login(),
                         queue,
@@ -1370,6 +1384,7 @@ public class Domoticz {
                                   boolean retry,
                                   final boolean noCache) {
         final RequestUtil.Attempt attempt = new RequestUtil.Attempt();
+        final String sentTo = address();
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1417,7 +1432,7 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                logInAgain(attempt, error, parser, () -> RequestUtil.makeJsonGetResultRequest(defaultListener,
+                logInAgain(attempt, error, sentTo, parser, () -> RequestUtil.makeJsonGetResultRequest(defaultListener,
                         url, mSessionUtil,
                         login(),
                         queue, noCache || freshRequests, new RequestUtil.Attempt()));
@@ -1447,7 +1462,7 @@ public class Domoticz {
             }
         };
 
-        RequestUtil.makeLoginRequest(defaultListener, url, params, mSessionUtil, login(), queue, () -> {
+        RequestUtil.makeLoginRequest(defaultListener, url, params, mSessionUtil, login(), queue, true, () -> {
         });
     }
 
@@ -1467,7 +1482,7 @@ public class Domoticz {
             public void onError(Exception error) {
                 receiver.onError(error);
             }
-        }, url, params, mSessionUtil, login(), queue, onSessionCookie);
+        }, url, params, mSessionUtil, login(), queue, false, onSessionCookie);
     }
 
     private void PostRequest(@Nullable final JSONParserInterface parser,
@@ -1475,6 +1490,7 @@ public class Domoticz {
                              final Map<String, String> params,
                              boolean retry) {
         final RequestUtil.Attempt attempt = new RequestUtil.Attempt();
+        final String sentTo = address();
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
             public void onDone(JSONObject response) {
@@ -1498,7 +1514,7 @@ public class Domoticz {
 
             @Override
             public void onError(Exception error) {
-                logInAgain(attempt, error, parser, () -> RequestUtil.makeJsonPostRequest(defaultListener,
+                logInAgain(attempt, error, sentTo, parser, () -> RequestUtil.makeJsonPostRequest(defaultListener,
                         url, params, mSessionUtil,
                         login(),
                         queue, false, new RequestUtil.Attempt()));

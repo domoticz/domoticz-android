@@ -32,6 +32,14 @@ public final class Answers {
         }
     }
 
+    public static Map<String, String> params(Request<?> request) {
+        try {
+            return request.getParams();
+        } catch (AuthFailureError e) {
+            throw new AssertionError(e);
+        }
+    }
+
     private static <T> void deliver(Request<T> request, NetworkResponse response) {
         request.deliverResponse(request.parseNetworkResponse(response).result);
     }

@@ -60,37 +60,41 @@ public class RequestUtil {
                                           final boolean setCommand,
                                           final boolean noCache,
                                           final Attempt attempt) {
-        jsonGet(listener, url, sessionUtil, login, false, queue, setCommand, noCache, attempt);
+        jsonGet(listener, url, sessionUtil, login, null, queue, setCommand, noCache, attempt);
     }
 
     private static void jsonGet(@Nullable final VolleyErrorListener listener,
                                 final String url,
                                 final SessionUtil sessionUtil,
                                 final LoginHeaders login,
-                                final boolean retryWithBasic,
+                                final String retryCookie,
                                 final RequestQueue queue,
                                 final boolean setCommand,
                                 final boolean noCache,
                                 final Attempt attempt) {
-        final String cookie = cookie(sessionUtil, login);
+        // the retry with basic authentication carries the cookie of the refused try: a proxy can want both
+        final boolean retryWithBasic = retryCookie != null;
+        final String cookie = retryWithBasic ? retryCookie : cookie(sessionUtil, login);
         if (attempt.cookie == null) attempt.cookie = cookie;
         final boolean basic = retryWithBasic || BasicOrigins.sendAtOnce(url, cookie);
 
         SafeJsonRequest jsonObjReq =
                 new SafeJsonRequest(Request.Method.GET,
                         url, response -> {
-                    succeeded(url, retryWithBasic, attempt);
+                    succeeded(url, retryWithBasic, cookie, attempt);
                     if (listener != null)
                         listener.onDone(response);
                 }, volleyError -> {
-                    failed(volleyError, url, basic, cookie, sessionUtil, attempt);
-                    if (!login.mayRetryWithBasic(basic) || (setCommand && !RequestRules.mayResend(true, volleyError))) {
+                    boolean retry = login.mayRetryWithBasic(basic)
+                            && (!setCommand || RequestRules.mayResend(true, volleyError));
+                    failed(volleyError, url, basic, retry, cookie, sessionUtil, attempt);
+                    if (!retry) {
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
                     } else {
                         //try again with basic auth
-                        jsonGet(listener, url, sessionUtil, login, true, queue, setCommand, noCache, attempt);
+                        jsonGet(listener, url, sessionUtil, login, cookie, queue, setCommand, noCache, attempt);
                     }
                 }) {
 
@@ -124,7 +128,7 @@ public class RequestUtil {
                                                 final RequestQueue queue,
                                                 final boolean noCache,
                                                 final Attempt attempt) {
-        jsonGet(listener, url, sessionUtil, login, false, queue, false, noCache, attempt);
+        jsonGet(listener, url, sessionUtil, login, null, queue, false, noCache, attempt);
     }
 
     /**
@@ -140,7 +144,7 @@ public class RequestUtil {
                                            final RequestQueue queue,
                                            final boolean noCache,
                                            final Attempt attempt) {
-        jsonPost(listener, url, params, sessionUtil, login, false, queue, noCache, attempt);
+        jsonPost(listener, url, params, sessionUtil, login, null, queue, noCache, attempt);
     }
 
     private static void jsonPost(@Nullable final VolleyErrorListener listener,
@@ -148,28 +152,31 @@ public class RequestUtil {
                                  final Map<String, String> params,
                                  final SessionUtil sessionUtil,
                                  final LoginHeaders login,
-                                 final boolean retryWithBasic,
+                                 final String retryCookie,
                                  final RequestQueue queue,
                                  final boolean noCache,
                                  final Attempt attempt) {
-        final String cookie = cookie(sessionUtil, login);
+        // the retry with basic authentication carries the cookie of the refused try: a proxy can want both
+        final boolean retryWithBasic = retryCookie != null;
+        final String cookie = retryWithBasic ? retryCookie : cookie(sessionUtil, login);
         if (attempt.cookie == null) attempt.cookie = cookie;
         final boolean basic = retryWithBasic || BasicOrigins.sendAtOnce(url, cookie);
 
         SafeStringRequest jsonObjReq =
                 new SafeStringRequest(Request.Method.POST, url,
                         jsonObject -> {
-                            succeeded(url, retryWithBasic, attempt);
+                            succeeded(url, retryWithBasic, cookie, attempt);
                             deliver(jsonObject, listener);
                         }, volleyError -> {
-                    failed(volleyError, url, basic, cookie, sessionUtil, attempt);
-                    if (!login.mayRetryWithBasic(basic)) {
+                    boolean retry = login.mayRetryWithBasic(basic);
+                    failed(volleyError, url, basic, retry, cookie, sessionUtil, attempt);
+                    if (!retry) {
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
                     } else {
                         //try again with basic auth
-                        jsonPost(listener, url, params, sessionUtil, login, true, queue, noCache, attempt);
+                        jsonPost(listener, url, params, sessionUtil, login, cookie, queue, noCache, attempt);
                     }
                 }) {
                     @Override
@@ -197,10 +204,11 @@ public class RequestUtil {
     }
 
     /**
-     * A login: without basic authentication and without the stored cookie, never cached and never sent again. The
-     * cookie of the answer is stored.
+     * A login: without the stored cookie and never cached. Basic authentication goes along where the address asked for
+     * it on an earlier login. The cookie of the answer is stored.
      *
-     * @param onSessionCookie runs when the answer brought a session
+     * @param mayRetryWithBasic a refused one is sent once more with basic authentication; never for a login with a code
+     * @param onSessionCookie   runs when the answer brought a session
      */
     public static void makeLoginRequest(final VolleyErrorListener listener,
                                         final String url,
@@ -208,17 +216,46 @@ public class RequestUtil {
                                         final SessionUtil sessionUtil,
                                         final LoginHeaders login,
                                         final RequestQueue queue,
+                                        final boolean mayRetryWithBasic,
                                         final Runnable onSessionCookie) {
+        loginPost(listener, url, params, sessionUtil, login, BasicOrigins.sendOnLogin(url), queue, mayRetryWithBasic,
+                onSessionCookie);
+    }
+
+    private static void loginPost(final VolleyErrorListener listener,
+                                  final String url,
+                                  final Map<String, String> params,
+                                  final SessionUtil sessionUtil,
+                                  final LoginHeaders login,
+                                  final boolean basic,
+                                  final RequestQueue queue,
+                                  final boolean mayRetryWithBasic,
+                                  final Runnable onSessionCookie) {
         SafeStringRequest request =
                 new SafeStringRequest(Request.Method.POST, url,
-                        reply -> deliver(reply, listener),
+                        reply -> {
+                            if (basic && mayRetryWithBasic) BasicOrigins.add(url);
+                            deliver(reply, listener);
+                        },
                         volleyError -> {
+                            boolean refused = mayRetryWithBasic && RequestRules.isSessionRefused(volleyError);
+                            if (refused && login.mayRetryWithBasic(basic)) {
+                                loginPost(listener, url, params, sessionUtil, login, true, queue, true,
+                                        onSessionCookie);
+                                return;
+                            }
+                            if (refused && basic) BasicOrigins.removeLogin(url);
                             errorHandling(volleyError);
                             listener.onError(volleyError);
                         }) {
                     @Override
                     protected Map<String, String> getParams() {
                         return params;
+                    }
+
+                    @Override
+                    public Map<String, String> getHeaders() throws AuthFailureError {
+                        return login.addTo(super.getHeaders(), "", basic, RequestUtil::base64);
                     }
 
                     @Override
@@ -243,17 +280,27 @@ public class RequestUtil {
     }
 
     /** An address is remembered as asking for basic authentication when that is what helped after a refusal. */
-    private static void succeeded(String url, boolean retryWithBasic, Attempt attempt) {
-        if (retryWithBasic && attempt.wasRefused()) BasicOrigins.add(url);
+    private static void succeeded(String url, boolean retryWithBasic, String cookie, Attempt attempt) {
+        if (!retryWithBasic || !attempt.wasRefused()) return;
+        BasicOrigins.add(url);
+        if (!cookie.isEmpty()) BasicOrigins.addWithCookie(url);
     }
 
-    private static void failed(VolleyError error, String url, boolean basic, String cookie, SessionUtil sessionUtil,
-                               Attempt attempt) {
-        if (attempt.firstError == null) attempt.firstError = error;
+    /**
+     * A refused cookie is only dropped once the retry with basic authentication was refused as well: a proxy refuses
+     * a good cookie which comes without it.
+     *
+     * @param retry the request is now sent again with basic authentication
+     */
+    private static void failed(VolleyError error, String url, boolean basic, boolean retry, String cookie,
+                               SessionUtil sessionUtil, Attempt attempt) {
+        boolean first = attempt.firstError == null;
+        if (first) attempt.firstError = error;
         if (!RequestRules.isSessionRefused(error)) return;
-        // a refused basic login ends the request before the cookie is looked at: that says nothing about the session
         if (basic) BasicOrigins.remove(url);
-        else if (!cookie.isEmpty()) sessionUtil.clearIfStill(cookie);
+        // sent with basic authentication from the start, a refusal says nothing about the session
+        if (cookie.isEmpty() || retry || (basic && (first || !attempt.wasRefused()))) return;
+        sessionUtil.clearIfStill(cookie);
     }
 
     private static String base64(byte[] bytes) {

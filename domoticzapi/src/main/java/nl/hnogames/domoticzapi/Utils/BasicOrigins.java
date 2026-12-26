@@ -9,32 +9,59 @@ import java.util.Set;
 
 /**
  * The addresses (scheme, host and port) which asked for basic authentication. Only in memory. Basic is checked by
- * Domoticz before the session cookie, and a refused one ends the request, so it is not sent along with a cookie.
+ * Domoticz before the session cookie, and a refused one ends the request: it is only sent along with a cookie where
+ * that combination worked before.
  */
 public final class BasicOrigins {
     private static final Set<String> KNOWN = Collections.synchronizedSet(new HashSet<>());
+    private static final Set<String> WITH_COOKIE = Collections.synchronizedSet(new HashSet<>());
+    /** Kept apart: a request refused for want of a session says nothing about what a login needs. */
+    private static final Set<String> LOGINS = Collections.synchronizedSet(new HashSet<>());
 
     private BasicOrigins() {
     }
 
-    /** Whether a request to [url] carries basic authentication from the start: there is no [cookie] to go by. */
+    /** Whether a request to [url] with this [cookie] carries basic authentication from the start. */
     public static boolean sendAtOnce(String url, String cookie) {
         String origin = origin(url);
-        return (cookie == null || cookie.isEmpty()) && origin != null && KNOWN.contains(origin);
+        Set<String> set = cookie == null || cookie.isEmpty() ? KNOWN : WITH_COOKIE;
+        return origin != null && set.contains(origin);
+    }
+
+    /** Whether a login to [url] carries basic authentication. */
+    static boolean sendOnLogin(String url) {
+        String origin = origin(url);
+        return origin != null && LOGINS.contains(origin);
     }
 
     static void add(String url) {
         String origin = origin(url);
-        if (origin != null) KNOWN.add(origin);
+        if (origin == null) return;
+        KNOWN.add(origin);
+        LOGINS.add(origin);
+    }
+
+    static void addWithCookie(String url) {
+        String origin = origin(url);
+        if (origin != null) WITH_COOKIE.add(origin);
     }
 
     static void remove(String url) {
         String origin = origin(url);
-        if (origin != null) KNOWN.remove(origin);
+        if (origin == null) return;
+        KNOWN.remove(origin);
+        WITH_COOKIE.remove(origin);
+    }
+
+    static void removeLogin(String url) {
+        String origin = origin(url);
+        if (origin != null) LOGINS.remove(origin);
     }
 
     public static void clear() {
         KNOWN.clear();
+        WITH_COOKIE.clear();
+        LOGINS.clear();
     }
 
     private static String origin(String url) {
