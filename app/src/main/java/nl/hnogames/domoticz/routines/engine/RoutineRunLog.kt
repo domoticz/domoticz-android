@@ -200,13 +200,34 @@ class RoutineRunLog(private val store: RoutineRunStore) {
 
     /** [tell]s once what cannot be reached without premium; false: it could not be shown. */
     fun takeLapsedNotice(tell: () -> Boolean) {
-        if (lapsedTold()) return
+        if (!lapsedTold()) takeEndNotice(tell)
+    }
+
+    /** [tell]s once per ended period that routines are paused; false: it could not be shown. */
+    fun takePausedNotice(tell: () -> Boolean) {
+        if (!pausedTold()) takeEndNotice(tell)
+    }
+
+    /** There is premium again. */
+    fun resetPausedNotice() {
+        if (pausedTold()) write(PAUSED_NOTICE) { "" }
+    }
+
+    private fun pausedTold(): Boolean = try {
+        !store.get(PAUSED_NOTICE).isNullOrEmpty()
+    } catch (e: Exception) {
+        true
+    }
+
+    /** One of the two notices was shown, so the other one is not wanted. */
+    private fun takeEndNotice(tell: () -> Boolean) {
         try {
             if (!tell()) return
         } catch (e: Exception) {
             return
         }
         write(LAPSED_NOTICE) { "told" }
+        write(PAUSED_NOTICE) { "told" }
     }
 
     /** Entries written without a spoken word, and ones with a word this version does not know, have none. */
@@ -241,6 +262,7 @@ class RoutineRunLog(private val store: RoutineRunStore) {
         private const val UNKNOWN_NOTICE = "unknown_notified"
         private const val WAITING_NOTICE = "upgrade_waiting_notified"
         private const val LAPSED_NOTICE = "lapsed_notified"
+        private const val PAUSED_NOTICE = "paused_notified"
 
         @JvmStatic
         fun of(context: Context): RoutineRunLog {

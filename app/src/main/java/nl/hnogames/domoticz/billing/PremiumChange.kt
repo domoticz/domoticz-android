@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.billing
 
+import nl.hnogames.domoticz.routines.engine.RoutineLapsed
 import android.content.Context
 import android.util.Log
 import nl.hnogames.domoticz.routines.StarterKind
@@ -71,6 +72,11 @@ object PremiumChange {
             ).run(EntitlementRepository.isPaused(), atStart)
         } catch (e: Exception) {
             Log.w(TAG, "Could not apply the change: ${e.javaClass.simpleName}")
+        }
+        try {
+            RoutineLapsed.check(app)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not tell the user: ${e.javaClass.simpleName}")
         }
         SpeechShortcut.sync(app, false)
         screens.toList().forEach { it.run() }

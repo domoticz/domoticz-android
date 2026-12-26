@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.ui.routines.RoutinesEntry;
 import nl.hnogames.domoticz.billing.PremiumChange;
 import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
@@ -512,7 +513,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     } else {
                         listenPending = false;
                         if (status == nl.hnogames.domoticz.widgets.WidgetPremium.FREE)
-                            UsefulBits.showPremiumToast(this, getString(R.string.category_Speech));
+                            showListenNotPremium();
                         else
                             UsefulBits.showSnackbar(this, frameLayout, R.string.speech_listen_unverified, Snackbar.LENGTH_LONG);
                     }
@@ -520,13 +521,20 @@ public class MainActivity extends AppCompatAssistActivity {
                 break;
             case NOT_PREMIUM:
                 listenPending = false;
-                UsefulBits.showPremiumToast(this, getString(R.string.category_Speech));
+                showListenNotPremium();
                 break;
             default:
                 listenPending = false;
                 UsefulBits.showSnackbar(this, frameLayout, R.string.speech_listen_off, Snackbar.LENGTH_LONG);
                 break;
         }
+    }
+
+    private void showListenNotPremium() {
+        if (RoutinesEntry.pausedHub(this))
+            Toast.makeText(this, R.string.routines_paused, Toast.LENGTH_LONG).show();
+        else
+            UsefulBits.showPremiumToast(this, getString(R.string.category_Speech));
     }
 
     /** Set by the notification about triggers that are not moved yet: open the Routines screen once unlocked. */

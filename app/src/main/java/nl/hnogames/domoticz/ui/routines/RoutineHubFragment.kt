@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.routines
 
+import nl.hnogames.domoticz.utils.UsefulBits
+import nl.hnogames.domoticz.billing.EntitlementRepository
+import nl.hnogames.domoticz.billing.PremiumChange
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
@@ -84,6 +87,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
     private lateinit var master: KindMasterController
     private lateinit var adapter: RoutineHubAdapter
     private var filter: StarterKind? = null
+    private val premiumChanged = Runnable { reload() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,6 +152,12 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
         convert()
         reload()
         askPending()
+        PremiumChange.watch(premiumChanged)
+    }
+
+    override fun onPause() {
+        PremiumChange.unwatch(premiumChanged)
+        super.onPause()
     }
 
     /**
@@ -227,7 +237,9 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
         area.removeAllViews()
         val repair = RoutineRepair.of(stored.list, stored.isNewer())
         val notices = RoutineNotice.of(ready, routines.repairs(), RoutineUpgrade.last, RoutineUpgrade.canDiscard())
-        area.visibility = if (banners.isEmpty() && repair == null && notices.isEmpty()) View.GONE else View.VISIBLE
+        val paused = EntitlementRepository.isPaused()
+        area.visibility = if (!paused && banners.isEmpty() && repair == null && notices.isEmpty()) View.GONE else View.VISIBLE
+        if (paused) addPausedBanner(area)
         if (repair != null) addRepairBanner(area, repair)
         notices.forEach { addNotice(area, it) }
         for (b in banners) {
@@ -342,6 +354,10 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
 
     override fun onRoutineSwitch(card: HubItem.RoutineCard, on: Boolean) {
         val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
+        if (refused(if (on) HubAction.ENABLE else HubAction.SWITCH_OFF)) {
+            adapter.rebind(card.key)
+            return
+        }
         when (effects.around { routines.setEnabled(routine.id, on) }) {
             RoutineWrite.OK -> if (on) askMasters(routine.id)
             // reads the devices first: a yes allows more than the guard does only for one that was read as guarded
@@ -415,10 +431,13 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
 
     override fun onRoutineOpen(card: HubItem.RoutineCard) {
         val routine = (card.entry as? RoutineEntry.Ready)?.routine ?: return
+        if (refused(HubAction.EDIT)) return
         startActivity(RoutineEditorActivity.intent(requireContext(), routine.id))
     }
 
-    override fun onRoutineCreate() = startActivity(RoutineEditorActivity.intent(requireContext()))
+    override fun onRoutineCreate() {
+        if (!refused(HubAction.ADD)) startActivity(RoutineEditorActivity.intent(requireContext()))
+    }
 
     override fun onRoutineDelete(card: HubItem.RoutineCard) {
         val message =
@@ -449,6 +468,8 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
             ACTION_DELETE_BACKUPS -> deleteBackups()
             ACTION_ENABLE_ROUTINE -> {
                 val yes = GuardedYes.decode(payload) ?: return
+                // asked before the pause, answered after it
+                if (refused(HubAction.ENABLE)) return
                 val result = effects.around {
                     routines.confirmAndEnable(yes.id, yes.shown, { it.id != null && it.id in yes.guarded })
                 }
@@ -522,6 +543,28 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
             .show()
     }
 
+    private fun addPausedBanner(area: LinearLayout) {
+        val item = LayoutInflater.from(area.context).inflate(R.layout.item_paused_banner, area, false)
+        item.findViewById<View>(R.id.paused_upgrade).setOnClickListener { openPremium() }
+        item.findViewById<View>(R.id.paused_restore).setOnClickListener {
+            UsefulBits.RestoreSubscriptions(requireContext()) { reload() }
+        }
+        area.addView(item)
+    }
+
+    private fun openPremium() {
+        UsefulBits.openPremiumAppStore(activity ?: return) { reload() }
+    }
+
+    /** Whether [action] is not to be had while paused; the user is then told how to get it back. */
+    private fun refused(action: HubAction): Boolean {
+        if (action.allowed(EntitlementRepository.isPaused())) return false
+        message(getString(R.string.routines_title) + " " + getString(R.string.premium_feature), getString(R.string.upgrade)) {
+            openPremium()
+        }
+        return true
+    }
+
     private fun addRepairBanner(area: LinearLayout, repair: RoutineRepair) {
         val item = LayoutInflater.from(area.context).inflate(R.layout.item_starter_banner, area, false)
         item.findViewById<TextView>(R.id.banner_text).text = when (repair) {
@@ -579,7 +622,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
             is RoutineNotice.Unconfirmed -> {
                 text.text = resources.getQuantityString(R.plurals.routine_waiting_confirm, notice.count, notice.count)
                 action(R.string.routine_repair_review) {
-                    startActivity(RoutineReviewActivity.intent(requireContext()))
+                    if (!refused(HubAction.REVIEW)) startActivity(RoutineReviewActivity.intent(requireContext()))
                 }
             }
             is RoutineNotice.Repair -> {

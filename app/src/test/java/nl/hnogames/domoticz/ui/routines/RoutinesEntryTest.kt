@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.ui.routines
 
+import nl.hnogames.domoticz.routines.engine.RoutineFixtures
+import nl.hnogames.domoticz.routines.engine.RoutineJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,6 +14,19 @@ class RoutinesEntryTest {
         assertTrue(RoutinesEntry.allowed(premium = true, restored = true))
         assertTrue(RoutinesEntry.allowed(premium = false, restored = true))
         assertFalse(RoutinesEntry.allowed(premium = false, restored = false))
+    }
+
+    @Test fun whilePausedTheHubOpensForStoredRoutinesOnly() {
+        val stored = RoutineJson.read(RoutineFixtures.file(RoutineFixtures.json()))
+        assertTrue(RoutinesEntry.pausedHub(true, stored))
+        assertFalse(RoutinesEntry.pausedHub(false, stored))
+        assertFalse(RoutinesEntry.pausedHub(true, RoutineJson.read(null)))
+        assertTrue(RoutinesEntry.pausedHub(true, RoutineJson.read("damaged")))
+    }
+
+    @Test fun whilePausedOnlySwitchingOffAndRemovingWork() {
+        assertEquals(listOf(HubAction.SWITCH_OFF, HubAction.DELETE), HubAction.values().filter { it.allowed(true) })
+        assertEquals(HubAction.values().toList(), HubAction.values().filter { it.allowed(false) })
     }
 
     private class Gate(var premium: Boolean = false, restored: Boolean = false) {

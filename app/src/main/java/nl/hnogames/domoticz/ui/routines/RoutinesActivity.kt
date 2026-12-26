@@ -47,6 +47,14 @@ object RoutinesEntry {
      */
     fun allowed(premium: Boolean, restored: Boolean): Boolean = premium || restored
 
+    /** While routines are paused the hub also opens without premium when there is something in it. */
+    fun pausedHub(paused: Boolean, list: RoutineList): Boolean =
+        paused && (list is RoutineList.Unreadable || (list as? RoutineList.Ok)?.entries?.isNotEmpty() == true)
+
+    @JvmStatic
+    fun pausedHub(context: Context): Boolean =
+        pausedHub(EntitlementRepository.isPaused(), RoutineStore.of(context).list())
+
     /**
      * Whether a rejected screen tells how the conversion went instead: it was opened by a notification about that (the
      * triggers may be converted by now), it showed it before, or the lists are not converted.
@@ -73,7 +81,7 @@ object RoutinesEntry {
 
 /**
  * Hosts [RoutineHubFragment]. The optional extra [EXTRA_FILTER] (a [StarterKind] name) opens the hub filtered to that kind.
- * Premium only: a fresh start without premium shows a message and closes. While the trigger lists cannot be moved to
+ * Premium only, or paused routines to look at: else a fresh start without premium shows a message and closes. While the trigger lists cannot be moved to
  * routines it shows only why, and the way out, instead.
  */
 class RoutinesActivity : AppCompatAssistActivity() {
@@ -101,7 +109,7 @@ class RoutinesActivity : AppCompatAssistActivity() {
         }
         val loading = findViewById<View>(R.id.routines_loading)
         RoutinesEntry.open(
-            premium = EntitlementRepository::isPremium,
+            premium = { EntitlementRepository.isPremium() || RoutinesEntry.pausedHub(this) },
             restored = savedInstanceState != null && !savedInstanceState.getBoolean(STATE_CHECKING),
             ask = { answered -> WidgetEntitlement.resolveRepository { runOnUiThread { if (!isDestroyed && !isFinishing) answered() } } },
             waiting = {

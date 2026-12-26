@@ -69,8 +69,8 @@ object RoutineNotifications {
     )
 
     /** What the Routines screen holds and cannot be reached without premium. False when it could not be shown. */
-    fun lapsed(context: Context, text: String): Boolean = post(
-        context, LAPSED_ID, context.getString(R.string.routine_upgrade_notice_title), text,
+    fun lapsed(context: Context, title: String, text: String): Boolean = post(
+        context, LAPSED_ID, title, text,
         conversionScreen(context), LAPSED_ID,
     )
 

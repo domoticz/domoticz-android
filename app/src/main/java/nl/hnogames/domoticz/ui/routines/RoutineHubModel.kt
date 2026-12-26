@@ -44,6 +44,13 @@ sealed class RoutineRepair {
     }
 }
 
+/** What can be done on the hub. While routines are paused only switching off and removing, next to looking. */
+enum class HubAction {
+    SWITCH_OFF, DELETE, ADD, EDIT, ENABLE, REVIEW;
+
+    fun allowed(paused: Boolean): Boolean = !paused || this == SWITCH_OFF || this == DELETE
+}
+
 /** Pure building of the routine section of the hub. */
 object RoutineHubSection {
     private fun entries(list: RoutineList) = (list as? RoutineList.Ok)?.entries.orEmpty()

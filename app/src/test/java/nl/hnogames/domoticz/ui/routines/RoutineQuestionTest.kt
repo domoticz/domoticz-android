@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.routines
 
+import nl.hnogames.domoticz.routines.engine.LapsedNotice
 import android.content.Intent
 import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.routines.engine.RepairOrigin
@@ -17,10 +18,10 @@ import nl.hnogames.domoticz.ui.routines.editor.DeviceRead
 import nl.hnogames.domoticz.ui.routines.editor.ReviewRead
 import nl.hnogames.domoticz.ui.routines.editor.RoutineMasterAsk
 import nl.hnogames.domoticz.ui.routines.editor.RoutineMasterPlan
-import nl.hnogames.domoticz.widgets.WidgetPremium
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -140,10 +141,31 @@ class RoutineQuestionTest {
             StoredRepair(StarterKind.NFC, 0, RepairProblem.ENTRY_UNREADABLE, null, origin)
         val repairs = listOf(repair(RepairOrigin.MIGRATION), repair(RepairOrigin.RUN))
         assertEquals(2, RoutineLapsed.count(routines, repairs))
-        assertTrue(RoutineLapsed.due(WidgetPremium.FREE, 2))
-        assertFalse(RoutineLapsed.due(WidgetPremium.FREE, 0))
-        assertFalse(RoutineLapsed.due(WidgetPremium.UNKNOWN, 2))
-        assertFalse(RoutineLapsed.due(WidgetPremium.PREMIUM, 2))
+        assertEquals(LapsedNotice.PAUSED, RoutineLapsed.due(true, 1, 2))
+        assertEquals(LapsedNotice.WAITING, RoutineLapsed.due(true, 0, 2))
+        assertNull(RoutineLapsed.due(true, 0, 0))
+        // premium, or not known
+        assertNull(RoutineLapsed.due(false, 1, 2))
+    }
+
+    @Test fun thePauseIsToldOncePerEndedPeriod_andNeverNextToTheOtherNotice() {
+        val map = HashMap<String, String>()
+        val log = RoutineRunLog(object : RoutineRunStore {
+            override fun get(key: String): String? = map[key]
+            override fun put(key: String, value: String): Boolean {
+                map[key] = value
+                return true
+            }
+        })
+        var told = 0
+        log.takePausedNotice { false }
+        log.takePausedNotice { told++; true }
+        log.takePausedNotice { told++; true }
+        log.takeLapsedNotice { told++; true }
+        assertEquals(1, told)
+        log.resetPausedNotice()
+        log.takePausedNotice { told++; true }
+        assertEquals(2, told)
     }
 
     @Test fun itIsToldOnce_andOnlyWhenItCouldBeShown() {

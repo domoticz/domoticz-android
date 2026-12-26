@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.app;
 
+import android.widget.Toast;
 import nl.hnogames.domoticz.billing.PremiumChange;
 import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
@@ -68,7 +69,6 @@ import nl.hnogames.domoticz.ui.routines.StarterDisplayText;
 import nl.hnogames.domoticz.routines.engine.BeaconRegions;
 import nl.hnogames.domoticz.routines.engine.BeaconRegistration;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
-import nl.hnogames.domoticz.routines.engine.RoutineLapsed;
 import nl.hnogames.domoticz.routines.engine.RoutineUpgrade;
 import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.BuildConfig;
@@ -124,14 +124,21 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             @Override
             public void onReceived(@NonNull CustomerInfo customerInfo) {
                 HandleCustomerInfo(customerInfo);
+                tellRestore(EntitlementRepository.isPremium()
+                        ? R.string.premium_restored : R.string.premium_restore_nothing);
                 if (listener != null)
                     listener.OnDone(EntitlementRepository.isPremium());
             }
 
             @Override
             public void onError(@NonNull PurchasesError purchasesError) {
+                tellRestore(R.string.premium_restore_failed);
             }
         });
+    }
+
+    private static void tellRestore(int message) {
+        Toast.makeText(mInstance, message, Toast.LENGTH_LONG).show();
     }
 
     private static void HandleCustomerInfo(@NonNull CustomerInfo customerInfo) {
@@ -171,7 +178,6 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         // starting a location-type foreground service from a background process start is not allowed.
 
         HandleSubscriptions();
-        RoutineLapsed.atStart(this);
         // what a pause stops and a renewal starts again, now and at every later change
         EntitlementRepository.setOnPausedChange(() -> mainHandler.post(() -> PremiumChange.run(this, false)));
         mainHandler.post(() -> PremiumChange.run(this, true));

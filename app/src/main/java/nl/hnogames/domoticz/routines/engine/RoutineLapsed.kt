@@ -2,12 +2,14 @@ package nl.hnogames.domoticz.routines.engine
 
 import android.content.Context
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.widgets.WidgetEntitlement
-import nl.hnogames.domoticz.widgets.WidgetPremium
+import nl.hnogames.domoticz.billing.EntitlementRepository
+
+/** What the user is told about once premium has ended. */
+internal enum class LapsedNotice { PAUSED, WAITING }
 
 /**
- * Without premium the Routines screen cannot be opened, so routines that were converted as off and repair notices cannot
- * be reached. Tells once how many there are. It only asks whether the user has premium.
+ * One notification for an ended period: that the routines are paused, or else how much waits on the Routines screen,
+ * routines that were converted as off and repair notices. Never both.
  */
 object RoutineLapsed {
     /** Routines that are off for a reason or wait to be allowed, and what the conversion could not carry over. */
@@ -15,21 +17,37 @@ object RoutineLapsed {
         routines.count { r -> !r.enabled && r.note != null || r.actions.any { it.unconfirmed } } +
             repairs.count { it.origin == RepairOrigin.MIGRATION }
 
-    /** Only when the store has said that there is no premium; no answer is not "no". */
-    internal fun due(premium: WidgetPremium, count: Int): Boolean = premium == WidgetPremium.FREE && count > 0
+    /** [paused]: the store has said that there is no premium; no answer is not "no". */
+    internal fun due(paused: Boolean, enabled: Int, waiting: Int): LapsedNotice? = when {
+        !paused -> null
+        enabled > 0 -> LapsedNotice.PAUSED
+        waiting > 0 -> LapsedNotice.WAITING
+        else -> null
+    }
 
-    /** When the app starts, after the store is set up. */
+    /** At the start of the app and after every change of the premium state. */
     @JvmStatic
-    fun atStart(context: Context) {
+    fun check(context: Context) {
         val app = context.applicationContext
-        val store = RoutineStore.of(app)
         val log = RoutineRunLog.of(app)
-        if (log.lapsedTold() || count(store.ready(), store.repairs()) == 0) return
-        WidgetEntitlement.resolveRepository { premium ->
-            val count = count(store.ready(), store.repairs())
-            if (due(premium, count)) log.takeLapsedNotice {
-                RoutineNotifications.lapsed(app, app.resources.getQuantityString(R.plurals.routine_lapsed, count, count))
+        // the next end is told again
+        if (EntitlementRepository.isPremium()) return log.resetPausedNotice()
+        val store = RoutineStore.of(app)
+        val waiting = count(store.ready(), store.repairs())
+        when (due(EntitlementRepository.isPaused(), store.ready().count { it.enabled }, waiting)) {
+            LapsedNotice.PAUSED -> log.takePausedNotice {
+                RoutineNotifications.lapsed(
+                    app, app.getString(R.string.routines_paused_notice_title),
+                    app.getString(R.string.routines_paused_notice),
+                )
             }
+            LapsedNotice.WAITING -> log.takeLapsedNotice {
+                RoutineNotifications.lapsed(
+                    app, app.getString(R.string.routine_upgrade_notice_title),
+                    app.resources.getQuantityString(R.plurals.routine_lapsed, waiting, waiting),
+                )
+            }
+            null -> Unit
         }
     }
 }

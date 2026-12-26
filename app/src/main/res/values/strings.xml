@@ -29,6 +29,9 @@
     <string name="premium_title">Get the premium version!</string>
     <string name="restore_title">Restore subscriptions</string>
     <string name="premium_feature">is a premium feature, please buy the paid version to support the developers!</string>
+    <string name="premium_restored">Your premium is restored.</string>
+    <string name="premium_restore_nothing">No subscription was found to restore.</string>
+    <string name="premium_restore_failed">Restoring did not work. Try again later.</string>
     <string name="premium_store_unavailable">The store is not available right now. Try again later.</string>
     <string name="old_version">Get the latest version!</string>
     <string name="old_version_description">We are migrating to only one Domoticz Android app.\n\nThis version can still be used with all the premium features, but wil not receive any updates anymore in the future.\n\nYou can export and import your settings via the settings menu.</string>
@@ -1570,6 +1573,9 @@
     <string name="speech_routine_off">Routine %1$s is switched off; nothing was run</string>
     <string name="speech_routine_none">No routine uses this phrase; nothing was run</string>
     <string name="routines_paused">Routines are paused</string>
+    <string name="routines_paused_banner">Your premium has ended. Your routines are paused, nothing was deleted.</string>
+    <string name="routines_paused_notice_title">Premium has ended</string>
+    <string name="routines_paused_notice">Your premium has ended. Your routines are paused, nothing was deleted. Open to view them, renew or restore.</string>
     <string name="routine_qr_unreadable">Could not read your routines; nothing was run</string>
     <string name="speech_routine_unknown">Could not check whether a routine uses this phrase; nothing was run</string>
     <!-- Translator: the example of what to say to set a value; %1$s is the whole spoken example, with a device name placeholder and a number -->

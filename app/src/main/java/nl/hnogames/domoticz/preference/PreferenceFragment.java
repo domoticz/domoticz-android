@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.preference;
 
+import nl.hnogames.domoticz.ui.routines.RoutinesEntry;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.billing.EntitlementRules;
 import static android.content.Context.KEYGUARD_SERVICE;
@@ -413,7 +414,8 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         if (RoutinesPreference != null)
             RoutinesPreference.setOnPreferenceClickListener(preference -> {
                 // triggers that are not moved yet are said without premium too, on a screen with nothing else
-                if (!EntitlementRepository.isPremium() && !RoutineUpgrade.isStuck()) {
+                if (!EntitlementRepository.isPremium() && !RoutineUpgrade.isStuck()
+                        && !RoutinesEntry.pausedHub(mContext)) {
                     showPremiumSnackbar(getString(R.string.routines_title));
                     return false;
                 }
