@@ -55,6 +55,14 @@ public class LogRedactorTest {
     }
 
     @Test
+    public void pwdUserAndTokenAreRedacted() {
+        assertEquals("http://h/j?user=***&PWD=***&token=***",
+                LogRedactor.redactUrl("http://h/j?user=me&PWD=s3cret&token=abc"));
+        String harmless = "http://h/j?userid=1&username2=a&mytoken=b&tokens=c&oldpwd=d&type=user&pwdx=e";
+        assertEquals(harmless, LogRedactor.redactUrl(harmless));
+    }
+
+    @Test
     public void nullIsKept() {
         assertNull(LogRedactor.redactUrl(null));
     }

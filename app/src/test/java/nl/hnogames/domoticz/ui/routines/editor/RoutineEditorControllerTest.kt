@@ -474,6 +474,14 @@ class RoutineEditorControllerTest {
         assertNeedsConfirmation(c)
     }
 
+    @Test fun testNowIsRefusedOnceRoutinesArePaused() {
+        val c = filled()
+        assertTrue(c.testRoutine() != null)
+        env.paused = true
+        assertNull(c.testRoutine())
+        assertEquals(EditorNotice.Paused, c.notice)
+    }
+
     @Test fun aChoiceForARemovedRowDoesNotStayPendingAfterTheProcessDied() {
         val c = recreatedWhileReading()
         c.commandPicked(c.action().key, RoutineCommand.OFF)

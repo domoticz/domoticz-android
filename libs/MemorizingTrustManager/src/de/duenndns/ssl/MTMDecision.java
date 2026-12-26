@@ -30,4 +30,6 @@ class MTMDecision {
 	public final static int DECISION_ALWAYS	= 3;
 
 	int state = DECISION_INVALID;
+	/** Closes the dialog when the question ends without an answer. */
+	Runnable ended;
 }

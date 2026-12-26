@@ -62,6 +62,7 @@ class RoutineEditorEndToEndTest {
             clock = { at },
             zone = ZoneOffset.UTC,
             locale = Locale.US,
+            paused = { false },
         )
         execution.start(RunRequest("r1", kind, event, at, "w")) {}
         return sent

@@ -151,6 +151,16 @@ class RoutineTestTest {
     }
 
     @Test
+    fun aRunRefusedBecauseRoutinesArePaused_saysSo() {
+        test.open(routine)
+        test.run()
+        env.update(RunUpdate.Paused)
+        env.done()
+        assertEquals(TestPhase.FINISHED, test.view!!.phase)
+        assertEquals(TestBlock.PAUSED, test.view!!.block)
+    }
+
+    @Test
     fun closingMidRun_stopsAndKeepsTheRunUntilItEnds() {
         test.open(routine)
         test.run()

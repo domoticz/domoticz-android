@@ -73,6 +73,7 @@ object RoutineRuns {
             locale = Locale.getDefault(),
             trace = { Log.i(TAG, it) },
             progress = progress,
+            paused = { EntitlementRepository.isPaused() },
             reloadWidgets = {
                 try {
                     WidgetUpdateHelper.requestImmediateReload(app)

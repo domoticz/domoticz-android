@@ -537,6 +537,11 @@ class RoutineEditorController(
     /** The draft as a routine to test, without saving it. Null, with the reason shown, when it is not valid. */
     fun testRoutine(): Routine? {
         val d = draft ?: return null
+        // the editor may have been open when premium ended
+        if (env.routinesPaused()) {
+            tell(EditorNotice.Paused)
+            return null
+        }
         if (pick != null || state[CHOICE] != null) {
             tell(EditorNotice.StillReading)
             return null

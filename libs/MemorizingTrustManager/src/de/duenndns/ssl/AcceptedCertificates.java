@@ -22,7 +22,19 @@ public final class AcceptedCertificates {
     public static boolean trustsDespite(X509Certificate[] chain, KeyStore accepted, boolean expired) {
         try {
             if (accepted.getCertificateAlias(chain[0]) != null) return true;
-            if (!expired) return false;
+            return expired && vouchesFor(chain, accepted);
+        } catch (KeyStoreException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether an accepted certificate stands behind [chain]: its certificate itself, or one which may sign others and
+     * signed it, directly or through the chain. The platform does not ask this of a trust anchor.
+     */
+    public static boolean vouchesFor(X509Certificate[] chain, KeyStore accepted) {
+        try {
+            if (accepted.getCertificateAlias(chain[0]) != null) return true;
             List<X509Certificate> kept = new ArrayList<>();
             for (String alias : Collections.list(accepted.aliases())) {
                 Certificate certificate = accepted.getCertificate(alias);

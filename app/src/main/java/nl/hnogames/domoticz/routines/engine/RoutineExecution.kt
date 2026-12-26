@@ -25,6 +25,9 @@ enum class RunMode { EVENT, TEST, TEST_WITHOUT_CHECKS }
 
 /** What a test run tells its listener. */
 sealed class RunUpdate {
+    /** Routines are paused, so a test sends nothing. */
+    object Paused : RunUpdate()
+
     /** The routine to test does not exist. */
     object NoRoutine : RunUpdate()
 
@@ -111,6 +114,8 @@ class RoutineExecution(
     private val progress: (RunUpdate) -> Unit = {},
     /** Asked once after a Wi-Fi run that may have changed a device, as after a Wi-Fi starter. */
     private val reloadWidgets: () -> Unit = {},
+    /** Premium has ended: a test sends nothing. A starter is refused by [kindEnabled]. */
+    private val paused: () -> Boolean,
 ) {
     private var runner: SequentialRunner<IndexedValue<RoutineAction>>? = null
     private var stopped = false
@@ -190,6 +195,10 @@ class RoutineExecution(
     }
 
     private fun admitTest(request: RunRequest, done: (Routine?) -> Unit) {
+        if (paused()) {
+            progress(RunUpdate.Paused)
+            return done(null)
+        }
         val routine = find(request.routineId)
         if (routine == null) {
             progress(RunUpdate.NoRoutine)

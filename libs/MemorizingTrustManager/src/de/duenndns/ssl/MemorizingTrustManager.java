@@ -37,13 +37,13 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Handler;
 import androidx.core.app.NotificationCompat;
-import android.util.SparseArray;
 
 import java.io.File;
 import java.io.IOException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateExpiredException;
@@ -52,8 +52,11 @@ import java.security.cert.X509Certificate;
 import java.text.SimpleDateFormat;
 import java.util.Collection;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.Executor;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -94,14 +97,16 @@ public class MemorizingTrustManager implements X509TrustManager {
 	Activity foregroundAct;
 	private volatile Foreground foreground;
 	NotificationManager notificationManager;
-	private static int decisionId = 0;
-	private static SparseArray<MTMDecision> openDecisions = new SparseArray<MTMDecision>();
+	private static final SecureRandom IDS = new SecureRandom();
+	static final Map<Integer, MTMDecision> openDecisions = new HashMap<>();
 
-	Handler masterHandler;
+	/** Runs on the main thread. */
+	Executor mainThread;
 	private File keyStoreFile;
 	private KeyStore appKeyStore;
 	private X509TrustManager defaultTrustManager;
-	private X509TrustManager appTrustManager;
+	X509TrustManager appTrustManager;
+	long answerWithinMs = ANSWER_WITHIN_MS;
 
 	/** Creates an instance of the MemorizingTrustManager class that falls back to a custom TrustManager.
 	 *
@@ -142,7 +147,8 @@ public class MemorizingTrustManager implements X509TrustManager {
 
 	void init(Context m) {
 		master = m;
-		masterHandler = new Handler(m.getMainLooper());
+		Handler handler = new Handler(m.getMainLooper());
+		mainThread = handler::post;
 		notificationManager = (NotificationManager)master.getSystemService(Context.NOTIFICATION_SERVICE);
 
 		Application app;
@@ -399,6 +405,9 @@ public class MemorizingTrustManager implements X509TrustManager {
 				appTrustManager.checkServerTrusted(chain, authType);
 			else
 				appTrustManager.checkClientTrusted(chain, authType);
+			// an accepted certificate which may not sign others passes for itself only
+			if (!AcceptedCertificates.vouchesFor(chain, appKeyStore))
+				throw new CertificateException("Signed by an accepted certificate which is no authority");
 		} catch (CertificateException ae) {
 			LOGGER.log(Level.FINER, "checkCertTrusted: appTrustManager failed", ae);
 			// expiredness is only ignored for what the user accepted
@@ -443,14 +452,30 @@ public class MemorizingTrustManager implements X509TrustManager {
 		return defaultTrustManager.getAcceptedIssuers();
 	}
 
-	private int createDecisionId(MTMDecision d) {
-		int myId;
+	/** Not to be guessed and not counted from zero: an id of an earlier process must not answer a new question. */
+	static int createDecisionId(MTMDecision d) {
 		synchronized(openDecisions) {
-			myId = decisionId;
+			int myId;
+			do {
+				myId = IDS.nextInt();
+			} while (myId == MTMDecision.DECISION_INVALID || openDecisions.containsKey(myId));
 			openDecisions.put(myId, d);
-			decisionId += 1;
+			return myId;
 		}
-		return myId;
+	}
+
+	/**
+	 * For the dialog of a question: [ended] runs on the main thread if the question ends without an answer. False when
+	 * it has ended already.
+	 */
+	static boolean whileOpen(int decisionId, Runnable ended) {
+		synchronized(openDecisions) {
+			MTMDecision d = openDecisions.get(decisionId);
+			if (d == null)
+				return false;
+			d.ended = ended;
+			return true;
+		}
 	}
 
 	private static String hexString(byte[] data) {
@@ -576,8 +601,13 @@ public class MemorizingTrustManager implements X509TrustManager {
 		MTMDecision choice = new MTMDecision();
 		final int myId = createDecisionId(choice);
 
-		masterHandler.post(new Runnable() {
+		mainThread.execute(new Runnable() {
 			public void run() {
+				synchronized(openDecisions) {
+					// nobody waits for the answer any more
+					if (!openDecisions.containsKey(myId))
+						return;
+				}
 				// looked at here, after what the main thread was still busy with, such as showing an activity
 				if (!Question.mayAsk(foreground)) {
 					interactResult(myId, MTMDecision.DECISION_ABORT);
@@ -602,9 +632,23 @@ public class MemorizingTrustManager implements X509TrustManager {
 		});
 
 		LOGGER.log(Level.FINE, "openDecisions: " + openDecisions + ", waiting on " + myId);
-		int state = Question.await(choice, ANSWER_WITHIN_MS);
+		int state = Question.await(choice, answerWithinMs);
+		final boolean unanswered;
+		final Runnable ended;
 		synchronized(openDecisions) {
-			openDecisions.remove(myId);
+			// an answer takes the question out before it wakes this thread
+			unanswered = openDecisions.remove(myId) != null;
+			ended = choice.ended;
+		}
+		if (unanswered) {
+			mainThread.execute(new Runnable() {
+				public void run() {
+					if (notificationManager != null)
+						notificationManager.cancel(NOTIFICATION_ID + myId);
+					if (ended != null)
+						ended.run();
+				}
+			});
 		}
 		LOGGER.log(Level.FINE, "finished wait on " + myId + ": " + state);
 		return state;
@@ -638,8 +682,7 @@ public class MemorizingTrustManager implements X509TrustManager {
 	protected static void interactResult(int decisionId, int choice) {
 		MTMDecision d;
 		synchronized(openDecisions) {
-			 d = openDecisions.get(decisionId);
-			 openDecisions.remove(decisionId);
+			 d = openDecisions.remove(decisionId);
 		}
 		if (d == null) {
 			LOGGER.log(Level.SEVERE, "interactResult: aborting due to stale decision reference!");

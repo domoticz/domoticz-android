@@ -147,6 +147,7 @@ class RoutineTestSheet : BottomSheetDialogFragment() {
             v.phase == TestPhase.INTERRUPTED -> getString(R.string.routine_test_interrupted)
             v.stopping -> getString(R.string.routine_test_stopping)
             v.phase == TestPhase.RUNNING -> getString(R.string.routine_test_running)
+            v.block == TestBlock.PAUSED -> getString(R.string.routines_paused)
             v.block == TestBlock.DURING -> getString(R.string.routine_test_blocked_during)
             v.phase == TestPhase.FINISHED -> getString(R.string.routine_test_done)
             v.reading && v.block == null -> getString(R.string.routine_test_reading)

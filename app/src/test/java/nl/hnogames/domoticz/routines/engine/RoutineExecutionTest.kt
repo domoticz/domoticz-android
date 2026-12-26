@@ -34,6 +34,7 @@ class RoutineExecutionTest {
     private val log = RoutineRunLog(store)
     private val routines = HashMap<String, Routine>()
     private var kindOn = true
+    private var paused = false
     private var time = 1_000_000L
     private val notices = mutableListOf<RoutineNotice>()
     private val sent = mutableListOf<Int>()
@@ -73,6 +74,7 @@ class RoutineExecutionTest {
         locale = Locale.US,
         progress = { updates += it },
         reloadWidgets = { reloads++ },
+        paused = { paused },
     )
 
     private fun action(idx: Int, scene: Boolean = false) = RoutineAction(idx, "Lamp", scene, RoutineCommand.ON)
@@ -107,6 +109,16 @@ class RoutineExecutionTest {
 
     /** 00:00 to 00:17, which holds the start [time] of 00:16:40 and not half a minute later. */
     private val window = RoutineCheck.TimeWindow(0, 17)
+
+    @Test
+    fun testModes_sendNothingWhilePaused() {
+        add()
+        paused = true
+        for (mode in listOf(RunMode.TEST, RunMode.TEST_WITHOUT_CHECKS)) run(mode = mode)
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals(listOf(RunUpdate.Paused, RunUpdate.Paused), updates)
+        assertEquals(2, finished)
+    }
 
     @Test
     fun testModes_skipTheSwitchesAndAge_andLeaveLogDebounceAndNotificationsAlone() {

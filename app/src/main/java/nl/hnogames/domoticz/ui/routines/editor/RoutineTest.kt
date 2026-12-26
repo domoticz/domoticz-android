@@ -38,8 +38,11 @@ data class ActionLine(val action: RoutineAction, val result: ActionRecord? = nul
 
 enum class TestPhase { READY, RUNNING, FINISHED, INTERRUPTED }
 
-/** The checks changed after they were shown: before anything was sent, or between two actions. */
-enum class TestBlock { AT_START, DURING }
+/**
+ * AT_START and DURING: the checks changed after they were shown, before anything was sent or between two actions.
+ * PAUSED: premium ended, so nothing was sent.
+ */
+enum class TestBlock { AT_START, DURING, PAUSED }
 
 data class TestView(
     val phase: TestPhase,
@@ -159,6 +162,7 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
         var blocked = false
         var sending = false
         var finished = false
+        var paused = false
         val request = RunRequest(
             id, choice.kind, choice.event, env.now(), "test-" + UUID.randomUUID(), mode, spoken = choice.spoken,
         )
@@ -173,9 +177,10 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
                     update.actions.forEachIndexed { i, record -> result(i, record) }
                 }
                 is RunUpdate.ChecksBlocked -> blocked = true
+                RunUpdate.Paused -> paused = true
                 RunUpdate.NoRoutine -> Unit
             }
-        }) { done(routine, blocked, sending || finished, finished) }
+        }) { done(routine, blocked, sending || finished, finished, paused) }
     }
 
     private fun result(index: Int, record: ActionRecord) {
@@ -184,11 +189,12 @@ class RoutineTest(private val state: EditorState, private val env: RoutineTestEn
         changed()
     }
 
-    private fun done(routine: Routine, blocked: Boolean, acted: Boolean, finished: Boolean) {
+    private fun done(routine: Routine, blocked: Boolean, acted: Boolean, finished: Boolean, paused: Boolean) {
         stop = null
         state[RUNNING] = null
         val v = view ?: return
         view = when {
+            paused -> v.copy(phase = TestPhase.FINISHED, stopping = false, block = TestBlock.PAUSED)
             blocked && !acted -> v.copy(phase = TestPhase.READY, stopping = false, block = TestBlock.AT_START)
             finished -> v.copy(phase = TestPhase.FINISHED, stopping = false, block = TestBlock.DURING.takeIf { blocked })
             else -> v.copy(phase = TestPhase.INTERRUPTED, stopping = false)

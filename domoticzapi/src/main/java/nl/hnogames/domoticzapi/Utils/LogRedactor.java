@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
  * Removes secrets (passcodes, security codes, basic-auth credentials) from request URLs before they are logged.
  */
 public final class LogRedactor {
-    private static final Pattern QUERY_SECRET = Pattern.compile("(?i)([?&](?:passcode|seccode|password|username|senderid|vvalue)=)[^&#\\s]+");
+    private static final Pattern QUERY_SECRET = Pattern.compile("(?i)([?&](?:passcode|seccode|password|username|senderid|vvalue|pwd|user|token)=)[^&#\\s]+");
     private static final Pattern USER_INFO = Pattern.compile("(?i)(https?://)[^/@\\s]*@");
 
     private static final Pattern PLAIN_PARAM = Pattern.compile("(?:type|param|idx|rid)=[A-Za-z0-9_.-]*");

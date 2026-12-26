@@ -57,6 +57,11 @@ public class MemorizingActivity extends Activity
 		decisionId = i.getIntExtra(MemorizingTrustManager.DECISION_INTENT_ID, MTMDecision.DECISION_INVALID);
 		int titleId = i.getIntExtra(MemorizingTrustManager.DECISION_TITLE_ID, R.string.mtm_accept_cert);
 		String cert = i.getStringExtra(MemorizingTrustManager.DECISION_INTENT_CERT);
+		// the next connection asks again
+		if (!MemorizingTrustManager.whileOpen(decisionId, this::finish)) {
+			finish();
+			return;
+		}
 		LOGGER.log(Level.FINE, "onResume with " + i.getExtras() + " decId=" + decisionId + " data: " + i.getData());
 		dialog = new AlertDialog.Builder(this).setTitle(titleId)
 			.setMessage(cert)
@@ -70,7 +75,7 @@ public class MemorizingActivity extends Activity
 
 	@Override
 	protected void onPause() {
-		if (dialog.isShowing())
+		if (dialog != null && dialog.isShowing())
 			dialog.dismiss();
 		super.onPause();
 	}
