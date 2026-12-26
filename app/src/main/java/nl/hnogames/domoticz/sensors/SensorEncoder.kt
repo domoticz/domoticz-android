@@ -41,6 +41,9 @@ enum class SensorText(val sent: String) {
     IN_CALL("In call"),
     IN_COMMUNICATION("In communication"),
     CALL_SCREENING("Call screening"),
+    CLOSED("Closed"),
+    HALF_OPEN("Half open"),
+    OPEN("Open"),
 }
 
 /** What was read from the phone. Not data classes: a value must not end up in a toString. */
@@ -86,6 +89,9 @@ class SensorValue(val nvalue: Int, val svalue: String) {
 }
 
 object SensorEncoder {
+    private val MAY_BE_NEGATIVE =
+        setOf(PhoneSensor.BATTERY_POWER, PhoneSensor.WIFI_SIGNAL, PhoneSensor.MOBILE_SIGNAL)
+
     /** How a time is sent. */
     val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
 
@@ -97,8 +103,8 @@ object SensorEncoder {
         // always Celsius
         DeviceShape.TEMPERATURE -> decimal(reading)?.let { SensorValue(0, it) }
         DeviceShape.CUSTOM -> (whole(reading) ?: decimal(reading))
-            // the battery gives power or takes it
-            ?.takeIf { BigDecimal(it).signum() >= 0 || sensor == PhoneSensor.BATTERY_POWER }
+            // the battery gives power or takes it, and a signal in dBm is below zero
+            ?.takeIf { BigDecimal(it).signum() >= 0 || sensor in MAY_BE_NEGATIVE }
             ?.let { SensorValue(0, it) }
         DeviceShape.LUX -> whole(reading)?.takeIf { !it.startsWith("-") }?.let { SensorValue(0, it) }
         // the forecast which Domoticz wants behind the pressure is not told

@@ -200,8 +200,7 @@ class SensorsModelTest {
         assertEquals(3, battery.on)
         assertEquals(10, battery.of)
         assertFalse(battery.open)
-        // nothing of it is left to choose
-        assertTrue(rows.headers().none { it.group == SensorCategory.SURROUNDINGS || it.group == SensorCategory.CAR })
+        assertEquals(1, rows.headers().single { it.group == SensorCategory.CAR }.of)
         // not asked yet is not the same as no reading
         assertEquals(SensorStatus.NONE, rows.sensor(PhoneSensor.CHARGER).status)
     }

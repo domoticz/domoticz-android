@@ -42,6 +42,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
         reading.addAll(batch)
         executor.execute {
             val reader = SensorReader.of(getApplication())
+            reader.prepare(batch)
             val values = batch.map { sensor -> sensor to reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } }
             main.post {
                 values.forEach { (sensor, value) -> cache.put(sensor, value) }

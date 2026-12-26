@@ -112,7 +112,23 @@ enum class PhoneSensor(
     SYSTEM_VOLUME("system_volume", true, SensorDeviceType.PERCENTAGE, "System volume", 1.0, SensorCategory.SOUND),
     ACCESSIBILITY_VOLUME("accessibility_volume", true, SensorDeviceType.PERCENTAGE, "Accessibility volume", 1.0, SensorCategory.SOUND),
     DIAL_TONE_VOLUME("dial_tone_volume", true, SensorDeviceType.PERCENTAGE, "Dial tone volume", 1.0, SensorCategory.SOUND),
-    ASSISTANT_VOLUME("assistant_volume", true, SensorDeviceType.PERCENTAGE, "Assistant volume", 1.0, SensorCategory.SOUND, minApi = 37);
+    ASSISTANT_VOLUME("assistant_volume", true, SensorDeviceType.PERCENTAGE, "Assistant volume", 1.0, SensorCategory.SOUND, minApi = 37),
+    BLUETOOTH("bluetooth", true, SensorDeviceType.SWITCH, "Bluetooth", null, SensorCategory.NETWORK, icon = 9),
+    WIFI_ON("wifi", true, SensorDeviceType.SWITCH, "Wi-Fi", null, SensorCategory.NETWORK, icon = 9),
+    WIFI_SPEED("wifi_speed", true, SensorDeviceType.custom("Mbps"), "Wi-Fi speed", 50.0, SensorCategory.NETWORK),
+    WIFI_FREQUENCY("wifi_frequency", true, SensorDeviceType.custom("MHz"), "Wi-Fi frequency", 1.0, SensorCategory.NETWORK),
+    WIFI_SIGNAL("wifi_signal", true, SensorDeviceType.custom("dBm"), "Wi-Fi signal", 5.0, SensorCategory.NETWORK),
+    IP_ADDRESS("ip_address", true, SensorDeviceType.TEXT, "IP address", null, SensorCategory.NETWORK),
+    IPV6_ADDRESS("ipv6_address", true, SensorDeviceType.TEXT, "IPv6 address", null, SensorCategory.NETWORK),
+    MOBILE_OPERATOR("mobile_operator", true, SensorDeviceType.TEXT, "Mobile operator", null, SensorCategory.NETWORK),
+    MOBILE_DATA("mobile_data", true, SensorDeviceType.SWITCH, "Mobile data", null, SensorCategory.NETWORK, icon = 18),
+    DATA_ROAMING("data_roaming", true, SensorDeviceType.SWITCH, "Data roaming", null, SensorCategory.NETWORK, minApi = 29, icon = 18),
+    MOBILE_SIGNAL("mobile_signal", true, SensorDeviceType.custom("dBm"), "Mobile signal", 5.0, SensorCategory.NETWORK, minApi = 29),
+    LIGHT("light", true, SensorDeviceType.LUX, "Light", 5.0, SensorCategory.SURROUNDINGS, relative = 0.1),
+    AIR_PRESSURE("air_pressure", true, SensorDeviceType.BAROMETER, "Air pressure", 0.5, SensorCategory.SURROUNDINGS),
+    PROXIMITY("proximity", true, SensorDeviceType.custom("cm"), "Proximity", 1.0, SensorCategory.SURROUNDINGS),
+    ANDROID_AUTO("android_auto", true, SensorDeviceType.SWITCH, "Android Auto", null, SensorCategory.CAR, icon = 9),
+    FOLD_STATE("fold_state", true, SensorDeviceType.TEXT, "Fold state", null, SensorCategory.SCREEN, minApi = 30);
 
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium

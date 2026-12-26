@@ -70,6 +70,22 @@ class SensorUi(
             PhoneSensor.ACCESSIBILITY_VOLUME -> SensorUi(R.string.sensors_name_accessibility_volume, R.drawable.notification_important_24px)
             PhoneSensor.DIAL_TONE_VOLUME -> SensorUi(R.string.sensors_name_dial_tone_volume, R.drawable.notification_important_24px)
             PhoneSensor.ASSISTANT_VOLUME -> SensorUi(R.string.sensors_name_assistant_volume, R.drawable.notification_important_24px)
+            PhoneSensor.BLUETOOTH -> SensorUi(R.string.sensors_name_bluetooth, R.drawable.bluetooth_24px)
+            PhoneSensor.WIFI_ON -> SensorUi(R.string.sensors_name_wifi, R.drawable.network_wifi_24px)
+            PhoneSensor.WIFI_SPEED -> SensorUi(R.string.sensors_name_wifi_speed, R.drawable.network_wifi_24px, R.string.sensors_note_moment)
+            PhoneSensor.WIFI_FREQUENCY -> SensorUi(R.string.sensors_name_wifi_frequency, R.drawable.network_wifi_24px)
+            PhoneSensor.WIFI_SIGNAL -> SensorUi(R.string.sensors_name_wifi_signal, R.drawable.network_wifi_24px, R.string.sensors_note_moment)
+            PhoneSensor.IP_ADDRESS -> SensorUi(R.string.sensors_name_ip_address, R.drawable.language_24px)
+            PhoneSensor.IPV6_ADDRESS -> SensorUi(R.string.sensors_name_ipv6_address, R.drawable.language_24px)
+            PhoneSensor.MOBILE_OPERATOR -> SensorUi(R.string.sensors_name_mobile_operator, R.drawable.wifi_tethering_24px)
+            PhoneSensor.MOBILE_DATA -> SensorUi(R.string.sensors_name_mobile_data, R.drawable.wifi_tethering_24px)
+            PhoneSensor.DATA_ROAMING -> SensorUi(R.string.sensors_name_data_roaming, R.drawable.wifi_tethering_24px)
+            PhoneSensor.MOBILE_SIGNAL -> SensorUi(R.string.sensors_name_mobile_signal, R.drawable.wifi_tethering_24px, R.string.sensors_note_moment)
+            PhoneSensor.LIGHT -> SensorUi(R.string.sensors_name_light, R.drawable.wb_sunny_24px, R.string.sensors_note_app_open)
+            PhoneSensor.AIR_PRESSURE -> SensorUi(R.string.sensors_name_air_pressure, R.drawable.opacity_24px, R.string.sensors_note_app_open)
+            PhoneSensor.PROXIMITY -> SensorUi(R.string.sensors_name_proximity, R.drawable.info_24px, R.string.sensors_note_app_open)
+            PhoneSensor.ANDROID_AUTO -> SensorUi(R.string.sensors_name_android_auto, R.drawable.shortcut_dashboard_24px)
+            PhoneSensor.FOLD_STATE -> SensorUi(R.string.sensors_name_fold_state, R.drawable.view_carousel_24px, R.string.sensors_note_app_open)
         }
     }
 }

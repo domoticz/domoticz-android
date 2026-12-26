@@ -169,6 +169,7 @@ class SensorRun(
     ): List<Pending> {
         val devices = context.record().devices
         val now = clock()
+        reader.prepare(verified.keys.filter { context.sends(it) })
         return PhoneSensor.values().mapNotNull { sensor ->
             val ref = verified[sensor] ?: return@mapNotNull null
             if (!context.sends(sensor)) return@mapNotNull null

@@ -11,6 +11,8 @@ class SensorReader(
     private val system: SystemSource = object : SystemSource {},
     private val screen: ScreenSource = object : ScreenSource {},
     private val audio: AudioSource = object : AudioSource {},
+    private val network: NetworkSource = object : NetworkSource {},
+    private val motion: MotionSource = object : MotionSource {},
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private fun battery(): BatteryRaw? = source.battery()?.takeIf { it.present }
@@ -20,6 +22,24 @@ class SensorReader(
     private fun volume(stream: VolumeStream): SensorReading? = audio.volume(stream)?.let(ScreenMapping::volume)
 
     private fun flag(on: Boolean?): SensorReading? = on?.let { SensorReading.Flag(it) }
+
+    private fun motionOf(sensor: PhoneSensor): Motion? = when (sensor) {
+        PhoneSensor.LIGHT -> Motion.LIGHT
+        PhoneSensor.AIR_PRESSURE -> Motion.PRESSURE
+        PhoneSensor.PROXIMITY -> Motion.PROXIMITY
+        PhoneSensor.FOLD_STATE -> Motion.HINGE
+        else -> null
+    }
+
+    /** To be called before reading several, so that the slow ones are waited for only once. */
+    fun prepare(sensors: Collection<PhoneSensor>) {
+        val motions = sensors.mapNotNull(::motionOf).toSet()
+        try {
+            if (motions.isNotEmpty()) motion.prepare(motions)
+        } catch (e: RuntimeException) {
+            // some phones refuse a system service
+        }
+    }
 
     /** Null when the sensor cannot be read now. */
     fun read(sensor: PhoneSensor): SensorReading? = try {
@@ -83,6 +103,22 @@ class SensorReader(
             PhoneSensor.ACCESSIBILITY_VOLUME -> volume(VolumeStream.ACCESSIBILITY)
             PhoneSensor.DIAL_TONE_VOLUME -> volume(VolumeStream.DIAL_TONE)
             PhoneSensor.ASSISTANT_VOLUME -> volume(VolumeStream.ASSISTANT)
+            PhoneSensor.BLUETOOTH -> flag(network.bluetoothOn())
+            PhoneSensor.WIFI_ON -> flag(network.wifiOn())
+            PhoneSensor.WIFI_SPEED -> network.wifi()?.let(NetworkMapping::wifiSpeed)
+            PhoneSensor.WIFI_FREQUENCY -> network.wifi()?.let(NetworkMapping::wifiFrequency)
+            PhoneSensor.WIFI_SIGNAL -> network.wifi()?.let(NetworkMapping::wifiSignal)
+            PhoneSensor.IP_ADDRESS -> network.addresses()?.let(NetworkMapping::ipv4)
+            PhoneSensor.IPV6_ADDRESS -> network.addresses()?.let(NetworkMapping::ipv6)
+            PhoneSensor.MOBILE_OPERATOR -> SensorReading.Words.of(network.operatorName())
+            PhoneSensor.MOBILE_DATA -> flag(network.mobileDataOn())
+            PhoneSensor.DATA_ROAMING -> flag(network.dataRoamingOn())
+            PhoneSensor.MOBILE_SIGNAL -> network.mobileSignals()?.let(NetworkMapping::mobileSignal)
+            PhoneSensor.LIGHT -> motion.value(Motion.LIGHT)?.let(NetworkMapping::light)
+            PhoneSensor.AIR_PRESSURE -> motion.value(Motion.PRESSURE)?.let(NetworkMapping::pressure)
+            PhoneSensor.PROXIMITY -> motion.value(Motion.PROXIMITY)?.let(NetworkMapping::proximity)
+            PhoneSensor.ANDROID_AUTO -> network.carConnection()?.let(NetworkMapping::car)
+            PhoneSensor.FOLD_STATE -> motion.value(Motion.HINGE)?.let(NetworkMapping::fold)
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service
@@ -93,7 +129,7 @@ class SensorReader(
         /** A reader of this phone. */
         fun of(context: Context) = SensorReader(
             AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),
-            AndroidAudioSource(context),
+            AndroidAudioSource(context), network = AndroidNetworkSource(context), motion = OneShotSensor(context),
         )
     }
 }
