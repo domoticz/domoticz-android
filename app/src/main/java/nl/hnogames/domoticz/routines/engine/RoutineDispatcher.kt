@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.routines.engine
 
+import nl.hnogames.domoticz.billing.EntitlementRepository
 import android.content.Context
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -53,6 +54,7 @@ object RoutineDispatcher {
     ): Dispatched {
         val app = context.applicationContext
         AppController.refreshEntitlementIfOld()
+        if (EntitlementRepository.isPaused()) return Dispatched(app, emptyList(), false, emptyList())
         val decision = try {
             val normalize = SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize
             StartDecision.of(RoutineStore.of(app), observed, event, normalize).without(skip)

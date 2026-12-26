@@ -127,4 +127,20 @@ class RoutineFiringTest {
         assertEquals(WifiUpdate.Unreadable, store.changeWifi("elsewhere", "s1", "Home"))
         assertTrue(WifiMemories.KEY in prefs.map)
     }
+
+    /** A renewal: the memory is forgotten and the starters are noted, then the first look at the network. */
+    @Test fun aRenewalStartsNothingByItselfAndTheNextChangeDoes() {
+        stored(home)
+        store.changeWifi("home", "s1", "Home")
+        store.forgetWifi()
+        store.arm(store.activeStarters { true }, "home")
+
+        val back = change("home")
+        assertEquals(emptyList<WifiSend>(), back.off)
+        assertEquals(null, back.leave)
+        assertTrue(home.id in back.skipJoin)
+
+        change("away")
+        assertFalse(home.id in change("home").skipJoin)
+    }
 }

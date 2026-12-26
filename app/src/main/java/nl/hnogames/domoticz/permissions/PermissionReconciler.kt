@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.permissions
 
+import nl.hnogames.domoticz.billing.EntitlementRepository
 import android.content.Context
 import androidx.annotation.StringRes
 import nl.hnogames.domoticz.R
@@ -90,7 +91,7 @@ object PermissionReconciler {
             val was = if (state.contains(key)) state.getBoolean(key, false) else null
             if (was != usable) state.edit().putBoolean(key, usable).apply()
             // Unknown (first run after install/update): only seed the state, nothing to restart
-            if (!shouldRestart(was, usable, isEnabled(context, feature))) continue
+            if (!shouldRestart(was, usable, isEnabled(context, feature) && !EntitlementRepository.isPaused())) continue
             when (feature) {
                 Feature.GEOFENCE -> GeoUtils(context.applicationContext, null).AddGeofences()
                 Feature.WIFI_TRIGGER -> {

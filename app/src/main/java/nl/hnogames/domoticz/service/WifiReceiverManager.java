@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.service;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
 import android.content.Context;
 import android.util.Log;
 
@@ -12,7 +14,6 @@ import androidx.work.WorkerParameters;
 
 import java.util.concurrent.TimeUnit;
 
-import nl.hnogames.domoticz.utils.SharedPrefUtil;
 
 /**
  * Checks the Wi-Fi about every {@link #INTERVAL_SECONDS} s while the Wi-Fi starters are on. Each run hands the check to
@@ -71,8 +72,7 @@ public class WifiReceiverManager extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        SharedPrefUtil prefUtil = new SharedPrefUtil(context);
-        if (!WifiRescheduleRule.shouldReschedule(isStopped(), prefUtil.isWifiEnabled())) {
+        if (!WifiRescheduleRule.shouldReschedule(isStopped(), KindMasterPrefs.isActive(context, StarterKind.WIFI))) {
             return Result.success();
         }
 

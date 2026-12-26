@@ -26,9 +26,9 @@ object KindMaster {
     fun set(context: Context, kind: StarterKind, on: Boolean) =
         set(kind, on, { k, v -> KindMasterPrefs.set(context, k, v) }, AndroidStarterSideEffects(context))
 
-    /** The kinds that are switched on, for [follow]. */
+    /** The kinds that run, for [follow]. */
     @JvmStatic
-    fun on(context: Context): Set<StarterKind> = StarterKind.values().filter { KindMasterPrefs.isOn(context, it) }.toSet()
+    fun on(context: Context): Set<StarterKind> = StarterKind.values().filter { KindMasterPrefs.isActive(context, it) }.toSet()
 
     /**
      * After something else wrote the master prefs (a settings import): sets in motion what the switches that differ from

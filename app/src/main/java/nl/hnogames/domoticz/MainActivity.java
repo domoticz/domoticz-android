@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.billing.PremiumChange;
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
 import nl.hnogames.domoticz.routines.engine.QrStart;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
 import nl.hnogames.domoticz.ui.servers.ServerEditorActivity;
@@ -724,7 +727,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     public void resetWorkerThreads() {
-        if (mSharedPrefs.isWifiEnabled()) {
+        if (KindMasterPrefs.isActive(this, StarterKind.WIFI)) {
             try {
                 WifiReceiverManager.schedule(getApplicationContext());
             } catch (Exception ex) {
@@ -1135,6 +1138,9 @@ public class MainActivity extends AppCompatAssistActivity {
             case OFF:
                 Toast.makeText(this, getString(R.string.qr_code_disabled), Toast.LENGTH_SHORT).show();
                 break;
+            case PAUSED:
+                Toast.makeText(this, getString(R.string.routines_paused), Toast.LENGTH_LONG).show();
+                break;
             case UNREADABLE:
                 Toast.makeText(this, getString(R.string.routine_qr_unreadable), Toast.LENGTH_SHORT).show();
                 break;
@@ -1259,6 +1265,13 @@ public class MainActivity extends AppCompatAssistActivity {
         } catch (Exception ignored) {
         }
     }
+
+    /** Premium ended or returned while the screen is in view: its timer and always-on follow, the screen stays. */
+    private final Runnable premiumChanged = () -> {
+        stopAutoRefreshTimer();
+        setScreenAlwaysOn();
+        setupAutoRefresh();
+    };
 
     private void setupAutoRefresh() {
         if (mSharedPrefs.getAutoRefresh() && autoRefreshTimer == null) {
@@ -1827,6 +1840,7 @@ public class MainActivity extends AppCompatAssistActivity {
         nl.hnogames.domoticz.widgets.WidgetNightSync.onSystemUiMode(getApplicationContext());
         setScreenAlwaysOn();
         setupAutoRefresh();
+        PremiumChange.watch(premiumChanged);
         if (localNetworkStartPending && !localNetworkLookupRunning && permissionManager.isIdle()) {
             // Pending with nothing in flight (a result got lost): never stay stuck, load now
             localNetworkStartPending = false;
@@ -1886,6 +1900,7 @@ public class MainActivity extends AppCompatAssistActivity {
             oTalkBackUtil = null;
         }
 
+        PremiumChange.unwatch(premiumChanged);
         stopAutoRefreshTimer();
         super.onPause();
     }

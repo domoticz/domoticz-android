@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.routines.engine
 
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -82,7 +83,7 @@ internal object RoutineRegistrations {
     fun register(context: Context, done: (Boolean) -> Unit) {
         val app = context.applicationContext
         val places = placeEntries(RoutineStore.unconverted(app).list()) ?: return done(false)
-        if (!SharedPrefUtil(app).isGeofenceEnabled) return done(true)
+        if (!KindMasterPrefs.isActive(app, StarterKind.GEOFENCE)) return done(true)
         // without the permission it waits for a later try
         if (!PermissionGate.isUsable(app, Feature.GEOFENCE) ||
             ActivityCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) !=

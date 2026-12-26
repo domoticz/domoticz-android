@@ -1,6 +1,8 @@
 
 package nl.hnogames.domoticz.utils;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
 import android.Manifest;
 import android.app.Activity;
 import android.app.PendingIntent;
@@ -55,7 +57,7 @@ public class GeoUtils {
      * Add the Geofences to the client
      */
     public void AddGeofences() {
-        final boolean master = this.mSharedPrefs.isGeofenceEnabled();
+        final boolean master = KindMasterPrefs.isActive(mContext, StarterKind.GEOFENCE);
         //only continue when we have the correct permissions!
         final boolean usable = master && PermissionGate.isUsable(mContext, Feature.GEOFENCE);
         final boolean fine = usable && ActivityCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;

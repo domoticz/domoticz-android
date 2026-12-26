@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.service;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -7,7 +9,6 @@ import android.location.LocationManager;
 import android.util.Log;
 
 import nl.hnogames.domoticz.utils.GeoUtils;
-import nl.hnogames.domoticz.utils.SharedPrefUtil;
 
 public class LocationProviderChangedReceiver extends BroadcastReceiver {
     private final static String TAG = "LocationProviderChanged";
@@ -29,8 +30,7 @@ public class LocationProviderChangedReceiver extends BroadcastReceiver {
     }
 
     private void StartGeofenceService(Context context) {
-        SharedPrefUtil mSharedPrefUtil = new SharedPrefUtil(context);
-        if (mSharedPrefUtil.isGeofenceEnabled()) {
+        if (KindMasterPrefs.isActive(context, StarterKind.GEOFENCE)) {
             GeoUtils.geofencesAlreadyRegistered = false;
             new GeoUtils(context, null).AddGeofences();
         }

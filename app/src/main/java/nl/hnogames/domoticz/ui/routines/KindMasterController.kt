@@ -20,6 +20,10 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil
 
 /** The master switch of each kind, stored through [SharedPrefUtil] (the same prefs the settings screen shows). */
 object KindMasterPrefs {
+    /** Whether [kind] runs: switched on, and routines not paused. [isOn] stays what the switches show. */
+    @JvmStatic
+    fun isActive(context: Context, kind: StarterKind): Boolean = isOn(context, kind) && !EntitlementRepository.isPaused()
+
     fun isOn(context: Context, kind: StarterKind): Boolean = SharedPrefUtil(context).let {
         when (kind) {
             StarterKind.NFC -> it.isNFCEnabled

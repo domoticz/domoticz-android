@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.service;
 
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.Log;
@@ -68,12 +69,12 @@ public class WifiReceiver extends Worker {
     @Override
     public Result doWork() {
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(context);
-        if (!mSharedPrefs.isWifiEnabled()) {
+        if (!KindMasterPrefs.isActive(context, StarterKind.WIFI)) {
             return Result.failure();
         }
 
         WiseFy wisefy = new WiseFy.Brains(context).logging(true).getSmarts();
-        if (!mSharedPrefs.isWifiEnabled()) {
+        if (!KindMasterPrefs.isActive(context, StarterKind.WIFI)) {
             return Result.success();
         }
 

@@ -1,6 +1,9 @@
 
 package nl.hnogames.domoticz.app;
 
+import nl.hnogames.domoticz.billing.PremiumChange;
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
 import android.app.Activity;
 import android.app.Application;
 import android.app.NotificationChannel;
@@ -169,6 +172,9 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         HandleSubscriptions();
         RoutineLapsed.atStart(this);
+        // what a pause stops and a renewal starts again, now and at every later change
+        EntitlementRepository.setOnPausedChange(() -> mainHandler.post(() -> PremiumChange.run(this, false)));
+        mainHandler.post(() -> PremiumChange.run(this, true));
 
         new Thread(() -> VolleyCacheCleanup.clearOnce(getCacheDir(), new File(getNoBackupFilesDir(), "volley_cache_cleared")),
                 "volley-cache-cleanup").start();
@@ -292,7 +298,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         final List<Region> wanted = routineRegions();
         if (wanted == null)
             return;
-        if (wanted.isEmpty() || !new SharedPrefUtil(this).isBeaconEnabled()) {
+        if (wanted.isEmpty() || !KindMasterPrefs.isActive(this, StarterKind.BEACON)) {
             StopBeaconScanning();
             return;
         }
@@ -634,7 +640,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         @Override
         public void onActivityResumed(@NonNull Activity activity) {
             // A resumed activity means the app is in the foreground and may start the foreground service
-            if (!beaconScanningStarted && mSharedPrefs != null && mSharedPrefs.isBeaconEnabled()
+            if (!beaconScanningStarted && mSharedPrefs != null
+                    && KindMasterPrefs.isActive(AppController.this, StarterKind.BEACON)
                     && PermissionGate.isUsable(AppController.this, Feature.BEACON)) {
                 try {
                     StartBeaconScanning();

@@ -171,6 +171,13 @@ class RoutineStore(private val prefs: RoutinePrefs) {
         WifiUpdate.Changed(change)
     }
 
+    /** Forgets the network last seen, and with it what was to be sent on leaving it. Codes of a newer version stay. */
+    internal fun forgetWifi(): Unit = synchronized(lock) {
+        val codes = setOf(WifiMemories.CODES_KEY).filterNot { RoutineCodes.isNewer(prefs.getString(it)) }
+        prefs.commit(emptyMap(), setOf(WifiMemories.KEY) + codes)
+        Unit
+    }
+
     /** The starters that can start something, of the kinds that are [on]. */
     internal fun activeStarters(on: (StarterKind) -> Boolean): Set<StarterKey> = RoutineFresh.active(list(), on)
 

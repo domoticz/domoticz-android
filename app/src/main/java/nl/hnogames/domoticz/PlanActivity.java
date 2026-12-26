@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.billing.PremiumChange;
 import android.os.Bundle;
 import android.view.MenuItem;
 
@@ -30,6 +31,11 @@ public class PlanActivity extends AppCompatAssistActivity {
                 StaticHelper.getServerUtil(this).getActiveServer().getConfigInfo(this) :
                 null;
     }
+
+    private final Runnable premiumChanged = () -> {
+        stopAutoRefreshTimer();
+        setupAutoRefresh();
+    };
 
     private void setupAutoRefresh() {
         if (mSharedPrefs.getAutoRefresh() && autoRefreshTimer == null) {
@@ -123,6 +129,7 @@ public class PlanActivity extends AppCompatAssistActivity {
     @Override
 
     public void onPause() {
+        PremiumChange.unwatch(premiumChanged);
         stopAutoRefreshTimer();
         super.onPause();
     }
@@ -132,5 +139,6 @@ public class PlanActivity extends AppCompatAssistActivity {
     public void onResume() {
         super.onResume();
         setupAutoRefresh();
+        PremiumChange.watch(premiumChanged);
     }
 }

@@ -1,6 +1,8 @@
 
 package nl.hnogames.domoticz.service;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
 import android.content.Context;
 import android.util.Log;
 
@@ -46,7 +48,7 @@ public class TaskService extends GcmTaskService {
     }
 
     private void resetGeofenceService(Context context) {
-        if (new SharedPrefUtil(context).isGeofenceEnabled()) {
+        if (KindMasterPrefs.isActive(context, StarterKind.GEOFENCE)) {
             GeoUtils.geofencesAlreadyRegistered = false;
             new GeoUtils(context, null).AddGeofences();
             Log.i("TASK", "Reset Geofences received, starting geofences");

@@ -642,6 +642,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         if (ids.isEmpty()) {
             val off = RoutineVoice.off(stored, source, SpeechMatcher("", "", UsefulBits.getDisplayLocale(app))::normalize)
             val message = when {
+                EntitlementRepository.isPaused() -> ctx.getString(R.string.routines_paused)
                 unknown -> ctx.getString(RoutineVoice.Status.UNKNOWN.text)
                 off.isEmpty() -> ctx.getString(RoutineVoice.Status.NONE.text)
                 else -> off.joinToString("\n") { ctx.getString(RoutineVoice.Status.OFF.text, RoutineTexts.name(ctx, it.name)) }

@@ -45,6 +45,18 @@ class EntitlementRepositoryTest {
         assertEquals(PremiumState.FREE, store().load().state)
     }
 
+    @Test fun aChangeOfThePauseIsToldOnce() {
+        var told = 0
+        EntitlementRepository.onPausedChange = Runnable { told++ }
+        EntitlementRepository.apply(answer(day, true, expiry = 30 * day))
+        assertEquals(0, told)
+        EntitlementRepository.apply(answer(32 * day, false))
+        EntitlementRepository.apply(answer(33 * day, false))
+        assertEquals(1, told)
+        EntitlementRepository.apply(answer(34 * day, true, expiry = 60 * day))
+        assertEquals(2, told)
+    }
+
     @Test fun thePaidVersionIsAlwaysPremium() {
         EntitlementRepository.paid = true
         EntitlementRepository.apply(answer(day, false))

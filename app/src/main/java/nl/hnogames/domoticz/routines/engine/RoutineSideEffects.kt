@@ -136,12 +136,12 @@ class RoutineSideEffects internal constructor(
                 register = { RoutineRegistrations.register(app) {} },
                 forget = { GeofenceStateStore.Prefs(app).forget(it) },
                 failed = { Log.w("RoutineSideEffects", "An effect failed: ${it.javaClass.simpleName}") },
-                active = { RoutineStore.of(app).activeStarters { KindMasterPrefs.isOn(app, it) } },
+                active = { RoutineStore.of(app).activeStarters { KindMasterPrefs.isActive(app, it) } },
                 arm = { arm(app, it) },
-                placesOn = { KindMasterPrefs.isOn(app, StarterKind.GEOFENCE) },
+                placesOn = { KindMasterPrefs.isActive(app, StarterKind.GEOFENCE) },
                 locked = { before, change ->
                     RoutineStore.noting({ list, notes ->
-                        val new = RoutineFresh.active(list) { KindMasterPrefs.isOn(app, it) } - before()
+                        val new = RoutineFresh.active(list) { KindMasterPrefs.isActive(app, it) } - before()
                         if (new.isEmpty()) notes else RoutineFresh.arm(
                             notes, new, ssid(app, new), System.currentTimeMillis(), ::monitored,
                         )

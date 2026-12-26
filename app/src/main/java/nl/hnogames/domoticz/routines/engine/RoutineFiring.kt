@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.routines.engine
 
+import nl.hnogames.domoticz.billing.EntitlementRepository
 import android.content.Context
 import com.google.android.gms.location.Geofence
 import nl.hnogames.domoticz.routines.StarterEvent
@@ -40,7 +41,10 @@ enum class QrOutcome {
     UNKNOWN,
 
     /** It may be in a routine that cannot be read. */
-    UNREADABLE;
+    UNREADABLE,
+
+    /** Premium has ended: no code starts anything. */
+    PAUSED;
 
     companion object {
         fun of(started: Boolean, knownButOff: Boolean, unreadable: Boolean): QrOutcome = when {
@@ -146,6 +150,7 @@ object RoutineStarts {
     @JvmStatic
     fun qr(context: Context, code: String?): QrStart {
         val started = events(context).qr(code)
+        if (EntitlementRepository.isPaused()) return QrStart(QrOutcome.PAUSED, "")
         val knownButOff = StarterMatch.qrKnownButOff(RoutineStore.of(context).ready(), code.orEmpty())
         return QrStart(
             QrOutcome.of(started.routineIds.isNotEmpty(), knownButOff, started.unknown),

@@ -16,6 +16,10 @@ object EntitlementRepository {
 
     private var store: EntitlementStore? = null
 
+    /** Run when [isPaused] changes, on the thread of the answer. */
+    @JvmStatic
+    var onPausedChange: Runnable? = null
+
     /** Once, at the start of the process. */
     @JvmStatic
     @Synchronized
@@ -54,8 +58,10 @@ object EntitlementRepository {
 
     private fun keep(next: Entitlement) {
         if (next == known) return
+        val was = isPaused()
         known = next
         store?.save(next)
+        if (was != isPaused()) onPausedChange?.run()
     }
 
     @Synchronized
@@ -63,6 +69,7 @@ object EntitlementRepository {
         paid = !BuildConfig.NEW_VERSION
         known = Entitlement()
         store = null
+        onPausedChange = null
     }
 
     private fun answer(info: CustomerInfo): StoreAnswer {

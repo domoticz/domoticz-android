@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.service;
 
+import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Intent;
 import android.nfc.NfcAdapter;
 import android.nfc.Tag;
@@ -60,6 +61,11 @@ public class NFCServiceActivity extends AppCompatActivity {
         Log.i(TAG, "NFC tag found.");
 
         final RoutineDispatcher.Dispatched started = RoutineStarts.tag(this, tagID);
+        if (EntitlementRepository.isPaused()) {
+            Toast.makeText(getApplicationContext(), R.string.routines_paused, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         // no routine knows the tag: offer to make one
         if (RoutineStarts.isNewTag(this, started, tagID))
             offerNewTag(mSharedPrefs, tagID);

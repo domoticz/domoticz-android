@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.debug
 
+import nl.hnogames.domoticz.billing.PremiumChange
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,7 @@ class PremiumDebugReceiver : BroadcastReceiver() {
         val store = PrefsEntitlementStore.of(context)
         store.save(entitlement)
         EntitlementRepository.load(store)
+        PremiumChange.run(context.applicationContext, false)
         resultData = if (entitlement.requestDate == FORCED) "premium state is forced to ${entitlement.state}"
         else "premium state is up to the store again"
     }

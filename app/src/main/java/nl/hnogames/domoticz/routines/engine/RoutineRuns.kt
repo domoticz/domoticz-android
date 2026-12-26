@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.routines.engine
 
+import nl.hnogames.domoticz.billing.EntitlementRepository
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -41,8 +42,9 @@ object RoutineRuns {
         return RoutineExecution(
             log = RoutineRunLog.of(app),
             find = find,
+            // work that was queued before a pause is refused too
             kindEnabled = { kind ->
-                when (kind) {
+                !EntitlementRepository.isPaused() && when (kind) {
                     StarterKind.NFC -> prefs.isNFCEnabled
                     StarterKind.QR -> prefs.isQRCodeEnabled
                     StarterKind.WIFI -> prefs.isWifiEnabled

@@ -32,7 +32,7 @@ object SpeechShortcut {
             val prefs = SharedPrefUtil(ctx)
             val premium: Boolean? = when {
                 !BuildConfig.NEW_VERSION || EntitlementRepository.isPremium() -> true
-                premiumFinal -> false
+                premiumFinal || EntitlementRepository.isPaused() -> false
                 else -> null
             }
             val present = ShortcutManagerCompat.getDynamicShortcuts(ctx).any { it.id == SpeechLaunch.SHORTCUT_ID }

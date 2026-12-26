@@ -1,11 +1,12 @@
 package nl.hnogames.domoticz.service;
 
+import nl.hnogames.domoticz.routines.StarterKind;
+import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
 import nl.hnogames.domoticz.utils.GeoUtils;
-import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.WidgetUtils;
 import nl.hnogames.domoticz.widgets.WidgetIds;
 import nl.hnogames.domoticz.widgets.WidgetRefresher;
@@ -17,7 +18,7 @@ public class UpdateReceiver extends BroadcastReceiver {
             // Refresh your widgets here
             WidgetUtils.RefreshWidgets(context.getApplicationContext());
             // the places of routines are registered again, as at boot
-            if (new SharedPrefUtil(context).isGeofenceEnabled()) {
+            if (KindMasterPrefs.isActive(context, StarterKind.GEOFENCE)) {
                 GeoUtils.geofencesAlreadyRegistered = false;
                 new GeoUtils(context.getApplicationContext(), null).AddGeofences();
             }
