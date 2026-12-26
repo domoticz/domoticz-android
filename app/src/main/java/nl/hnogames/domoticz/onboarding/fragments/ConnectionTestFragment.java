@@ -25,6 +25,7 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.LocalNetwork;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
+import nl.hnogames.domoticz.sensors.SensorSignIn;
 import nl.hnogames.domoticz.onboarding.OnboardingViewModel;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
@@ -227,7 +228,11 @@ public class ConnectionTestFragment extends Fragment {
             server.setIsLocalServerAddressDifferent(false);
         }
 
-        return serverUtil.updateServer(original.getServerUniqueId(), original.getServerName(), server);
+        ServerUtil.Result result =
+                serverUtil.updateServer(original.getServerUniqueId(), original.getServerName(), server);
+        if (result == ServerUtil.Result.OK)
+            SensorSignIn.saved(requireContext(), original, server);
+        return result;
     }
 
     private void showProgress() {

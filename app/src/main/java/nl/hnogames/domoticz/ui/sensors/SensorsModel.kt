@@ -72,6 +72,8 @@ sealed class SensorsRow {
         val value: SensorValue?,
         val status: SensorStatus,
         val sentAt: Long,
+        /** False until the phone was asked; the line of the value is kept free for the answer. */
+        val asked: Boolean = true,
     ) : SensorsRow()
 
     /** The stored data cannot be read. */
@@ -206,7 +208,7 @@ object SensorsModel {
                 state.on && chosen && device?.sent != null -> SensorStatus.SENT
                 else -> SensorStatus.NONE
             }
-            return SensorsRow.Sensor(sensor, chosen, seen?.value, sensorStatus, device?.sent?.at ?: 0L)
+            return SensorsRow.Sensor(sensor, chosen, seen?.value, sensorStatus, device?.sent?.at ?: 0L, seen != null)
         }
 
         var found = false

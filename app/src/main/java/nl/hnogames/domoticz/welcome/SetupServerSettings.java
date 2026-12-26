@@ -34,6 +34,7 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.LocalNetwork;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.permissions.PermissionManager;
+import nl.hnogames.domoticz.sensors.SensorSignIn;
 import nl.hnogames.domoticz.ui.MultiSelectionSpinner;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
@@ -370,6 +371,7 @@ public class SetupServerSettings extends Fragment {
     private void writePreferenceValues() {
         buildServerInfo();
         ServerUtil serverUtil = StaticHelper.getServerUtil(getContext());
+        ServerInfo before = isUpdateRequest ? serverUtil.getServerInfo(updateServerName) : null;
         ServerUtil.Result result = isUpdateRequest
                 ? serverUtil.updateServer(originalId, updateServerName, newServer)
                 : serverUtil.addServer(newServer);
@@ -377,6 +379,7 @@ public class SetupServerSettings extends Fragment {
             showErrorPopup(getString(ServerSettingsActivity.errorMessage(result)));
             return;
         }
+        SensorSignIn.saved(requireContext(), before, newServer);
         isUpdateRequest = true;
         originalId = newServer.getServerUniqueId();
         updateServerName = newServer.getServerName();

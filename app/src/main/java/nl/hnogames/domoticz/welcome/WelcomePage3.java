@@ -31,6 +31,7 @@ import java.util.Set;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ServerSettingsActivity;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.sensors.SensorSignIn;
 import nl.hnogames.domoticz.ui.MultiSelectionSpinner;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -288,7 +289,8 @@ public class WelcomePage3 extends Fragment {
     private void writePreferenceValues() {
         ServerUtil serverUtil = StaticHelper.getServerUtil(getContext());
         // edit a copy, so a refused save changes nothing
-        ServerInfo server = ServerUtil.copyOf(serverUtil.getActiveServer());
+        ServerInfo before = serverUtil.getActiveServer();
+        ServerInfo server = ServerUtil.copyOf(before);
         server.setRemoteServerUsername(
                 ServerUtil.typedValue(remote_username_input.getText().toString(), server.getRemoteServerUsername()));
         server.setRemoteServerPassword(
@@ -324,11 +326,13 @@ public class WelcomePage3 extends Fragment {
         server.setServerName(ServerUtil.typedValue(server_name_input.getText().toString(), server.getServerName()));
         server.setLocalServerSsid(local_wifi_spinner.getSelectedStrings());
         ServerUtil.Result result = serverUtil.updateServer(originalId, originalName, server);
-        if (result == ServerUtil.Result.OK)
+        if (result == ServerUtil.Result.OK) {
             originalName = server.getServerName();
-        else
+            SensorSignIn.saved(requireContext(), before, server);
+        } else {
             android.widget.Toast.makeText(getContext(), ServerSettingsActivity.errorMessage(result),
                     android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     private boolean getSpinnerDomoticzRemoteSecureBoolean() {

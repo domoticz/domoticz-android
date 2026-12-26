@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -51,6 +52,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     private lateinit var manager: PermissionManager
     private lateinit var adapter: SensorsAdapter
     private lateinit var readings: SensorsViewModel
+    private var noMatch = false
+    private val taps = TapGuard<PhoneSensor>(SystemClock::elapsedRealtime)
 
     /** The open groups and the searched text. */
     private var openGroups = setOf(SensorsRow.GROUP_ON)
@@ -169,6 +172,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         super.onResume()
         PremiumChange.watch(premiumChanged)
         preferences().registerOnSharedPreferenceChangeListener(stored)
+        // the phone may have changed while the page was away
+        readings.expire()
         refresh()
     }
 
@@ -212,7 +217,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val state = store.state()
         val servers = servers()
         val target = target(state, servers)
-        adapter.submit(
+        val rows =
             SensorsModel.rows(
                 state = state,
                 record = target?.let { store.record(it, servers) },
@@ -231,8 +236,12 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                     Build.VERSION.SDK_INT >= sensor.minApi &&
                         SensorHardware.feature(sensor)?.let { packageManager.hasSystemFeature(it) } != false
                 },
-            ),
-        )
+            )
+        adapter.submit(rows)
+        // once, when a search turns up empty
+        val none = SensorsRow.NoMatch in rows
+        if (none && !noMatch) announce(getString(R.string.sensors_no_match))
+        noMatch = none
         readings.want(adapter.sensors())
     }
 
@@ -389,11 +398,14 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             SensorsSetting.SEND_NOW -> {
                 change(SensorActions::tryAgain)
                 SensorScheduler.runNow(this, force = true)
+                readings.expire()
+                refresh()
             }
         }
     }
 
     override fun sensor(sensor: PhoneSensor) {
+        if (!taps.accept(sensor)) return
         val state = store.state() ?: return
         val on = !state.chosen(sensor)
         if (!SensorPolicy.mayChange(sensor, EntitlementRepository.isPremium(), on)) {
@@ -407,7 +419,13 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         if (on) change { SensorActions.turnedOn(it, sensor) }
         if (on && state.on) SensorScheduler.runNow(this)
         refresh()
+        val spoken = getString(if (on) R.string.sensors_value_on else R.string.sensors_value_off)
+        announce(getString(SensorUi.of(sensor).name) + ": " + spoken)
     }
+
+    @Suppress("DEPRECATION")
+    private fun announce(text: String) =
+        findViewById<View>(R.id.coordinatorLayout).announceForAccessibility(text)
 
     private fun upgrade() {
         UsefulBits.openPremiumAppStore(this) { refresh() }

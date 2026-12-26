@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
 import android.content.Context
+import nl.hnogames.domoticz.ui.servers.connectsElsewhere
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -19,6 +20,12 @@ object SensorSignIn {
             store.update(target, servers) { SensorActions.signInChanged(it, newSettings) }
         }
         return state.on
+    }
+
+    /** A stored server was saved as [after]; only another address or login ends pauses. */
+    @JvmStatic
+    fun saved(context: Context, before: ServerInfo?, after: ServerInfo) {
+        if (before != null && connectsElsewhere(before, after)) changed(context, after.serverName.orEmpty(), true)
     }
 
     fun changed(context: Context, serverName: String, newSettings: Boolean) {

@@ -27,13 +27,19 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
 
     fun seen(sensor: PhoneSensor): Seen? = cache.get(sensor)
 
+    fun expire() = cache.expire()
+
     /** Asks the phone for those without a fresh answer; wishes which come close together are read at once. */
     fun want(sensors: List<PhoneSensor>) {
         val stale = cache.stale(sensors).filter { it !in reading }
         if (stale.isEmpty()) return
         val idle = waiting.isEmpty()
         waiting.addAll(stale)
-        if (idle) main.postDelayed(start, COMBINE_MS)
+        val delay = cache.delay(stale)
+        if (idle || delay == 0L) {
+            main.removeCallbacks(start)
+            main.postDelayed(start, delay)
+        }
     }
 
     private fun readWaiting() {
@@ -55,9 +61,5 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         main.removeCallbacks(start)
         executor.shutdown()
-    }
-
-    private companion object {
-        const val COMBINE_MS = 300L
     }
 }

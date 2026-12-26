@@ -253,6 +253,8 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             first = if (lost) R.string.sensors_create_again to { clicks.createAgain(row.sensor) } else null,
             second = if (lost) R.string.sensors_turn_off to { clicks.sensor(row.sensor) } else null,
         )
+        // no jump when the first answer comes
+        if (!row.asked) view.findViewById<TextView>(R.id.row_status).visibility = View.INVISIBLE
     }
 
     private fun shown(context: Context, sensor: PhoneSensor, value: SensorValue): String = when (sensor.type.shape) {

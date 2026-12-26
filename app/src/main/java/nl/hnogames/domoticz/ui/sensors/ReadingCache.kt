@@ -9,18 +9,31 @@ class Seen(val value: SensorValue?)
 /** The readings of the page, so that the phone is not asked again with every change on it. */
 class ReadingCache(private val clock: () -> Long) {
     private val seen = HashMap<PhoneSensor, Pair<Seen, Long>>()
+    private val expired = HashSet<PhoneSensor>()
 
     /** Null when not asked yet; an old answer stays until the new one is there. */
     fun get(sensor: PhoneSensor): Seen? = seen[sensor]?.first
 
     fun stale(sensors: Collection<PhoneSensor>): List<PhoneSensor> =
-        sensors.filter { sensor -> seen[sensor].let { it == null || clock() - it.second >= KEEP_MS } }
+        sensors.filter { sensor ->
+            seen[sensor].let { it == null || sensor in expired || clock() - it.second >= KEEP_MS }
+        }
+
+    /** Every answer is old from now on; it stays shown until the new one is there. */
+    fun expire() {
+        expired += seen.keys
+    }
+
+    /** How long to collect wishes before reading: not at all for one whose row has no answer yet. */
+    fun delay(sensors: Collection<PhoneSensor>): Long = if (sensors.any { it !in seen }) 0L else COMBINE_MS
 
     fun put(sensor: PhoneSensor, value: SensorValue?) {
         seen[sensor] = Seen(value) to clock()
+        expired -= sensor
     }
 
     companion object {
         const val KEEP_MS = 60_000L
+        const val COMBINE_MS = 300L
     }
 }

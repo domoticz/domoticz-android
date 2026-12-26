@@ -16,6 +16,7 @@ import androidx.work.WorkInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -234,6 +235,32 @@ class SensorsModelTest {
         assertNull(cache.get(PhoneSensor.CHARGER)!!.value)
         now++
         assertEquals(asked, cache.stale(asked))
+    }
+
+    @Test
+    fun anExpiredReadingStaysShownAndIsAskedAgain() {
+        val cache = ReadingCache { 0L }
+        val asked = listOf(PhoneSensor.CHARGER)
+        assertEquals(0L, cache.delay(asked))
+        cache.put(PhoneSensor.CHARGER, null)
+        assertEquals(ReadingCache.COMBINE_MS, cache.delay(asked))
+        cache.expire()
+        assertEquals(asked, cache.stale(asked))
+        assertNotNull(cache.get(PhoneSensor.CHARGER))
+        cache.put(PhoneSensor.CHARGER, null)
+        assertTrue(cache.stale(asked).isEmpty())
+    }
+
+    @Test
+    fun aSecondTapOnTheSameSensorIsDroppedForHalfASecond() {
+        var now = 0L
+        val taps = TapGuard<PhoneSensor> { now }
+        assertTrue(taps.accept(PhoneSensor.CHARGER))
+        now = TapGuard.WINDOW_MS - 1
+        assertFalse(taps.accept(PhoneSensor.CHARGER))
+        assertTrue(taps.accept(PhoneSensor.HEADPHONES))
+        now++
+        assertTrue(taps.accept(PhoneSensor.CHARGER))
     }
 
     @Test
