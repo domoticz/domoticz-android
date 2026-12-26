@@ -82,6 +82,8 @@ public class MemorizingTrustManager implements X509TrustManager {
 	private final static Logger LOGGER = Logger.getLogger(MemorizingTrustManager.class.getName());
 	final static String DECISION_TITLE_ID      = DECISION_INTENT + ".titleId";
 	private final static int NOTIFICATION_ID = 100509;
+	/** A question left open longer than this counts as "no", for that connection only. */
+	private final static long ANSWER_WITHIN_MS = 3 * 60 * 1000L;
 
 	final static String NO_TRUST_ANCHOR = "Trust anchor for certification path not found.";
 	
@@ -90,6 +92,7 @@ public class MemorizingTrustManager implements X509TrustManager {
 
 	Context master;
 	Activity foregroundAct;
+	private volatile Foreground foreground;
 	NotificationManager notificationManager;
 	private static int decisionId = 0;
 	private static SparseArray<MTMDecision> openDecisions = new SparseArray<MTMDecision>();
@@ -208,6 +211,14 @@ public class MemorizingTrustManager implements X509TrustManager {
 	}
 
 	/**
+	 * Tells the MTM whether the app is on screen. While it is not, nobody is asked and what would be asked about is
+	 * refused.
+	 */
+	public void setForeground(Foreground foreground) {
+		this.foreground = foreground;
+	}
+
+	/**
 	 * Changes the path for the KeyStore file.
 	 *
 	 * The actual filename relative to the app's directory will be
@@ -294,13 +305,6 @@ public class MemorizingTrustManager implements X509TrustManager {
 			throw new IllegalArgumentException("The default verifier may not be null");
 		
 		return new MemorizingHostnameVerifier(defaultVerifier);
-	}
-	
-	public HostnameVerifier wrapHostnameVerifierNonInteractive(final HostnameVerifier defaultVerifier) {
-		if (defaultVerifier == null)
-			throw new IllegalArgumentException("The default verifier may not be null");
-		
-		return new NonInteractiveMemorizingHostnameVerifier(defaultVerifier);
 	}
 	
 	X509TrustManager getTrustManager(KeyStore ks) {
@@ -574,6 +578,11 @@ public class MemorizingTrustManager implements X509TrustManager {
 
 		masterHandler.post(new Runnable() {
 			public void run() {
+				// looked at here, after what the main thread was still busy with, such as showing an activity
+				if (!Question.mayAsk(foreground)) {
+					interactResult(myId, MTMDecision.DECISION_ABORT);
+					return;
+				}
 				Intent ni = new Intent(master, MemorizingActivity.class);
 				ni.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 				ni.setData(Uri.parse(MemorizingTrustManager.class.getName() + "/" + myId));
@@ -593,13 +602,12 @@ public class MemorizingTrustManager implements X509TrustManager {
 		});
 
 		LOGGER.log(Level.FINE, "openDecisions: " + openDecisions + ", waiting on " + myId);
-		try {
-			synchronized(choice) { choice.wait(); }
-		} catch (InterruptedException e) {
-			LOGGER.log(Level.FINER, "InterruptedException", e);
+		int state = Question.await(choice, ANSWER_WITHIN_MS);
+		synchronized(openDecisions) {
+			openDecisions.remove(myId);
 		}
-		LOGGER.log(Level.FINE, "finished wait on " + myId + ": " + choice.state);
-		return choice.state;
+		LOGGER.log(Level.FINE, "finished wait on " + myId + ": " + state);
+		return state;
 	}
 	
 	void interactCert(final X509Certificate[] chain, String authType, CertificateException cause)
@@ -682,19 +690,6 @@ public class MemorizingTrustManager implements X509TrustManager {
 		public boolean verify(String hostname, SSLSession session) {
 			return verify(hostname, session, true);
 		}
-	}
-	
-	class NonInteractiveMemorizingHostnameVerifier extends MemorizingHostnameVerifier {
-
-		public NonInteractiveMemorizingHostnameVerifier(HostnameVerifier wrapped) {
-			super(wrapped);
-		}
-		@Override
-		public boolean verify(String hostname, SSLSession session) {
-			return verify(hostname, session, true);
-		}
-		
-		
 	}
 	
 	public X509TrustManager getNonInteractive() {

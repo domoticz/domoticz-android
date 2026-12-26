@@ -31,8 +31,8 @@ public final class AcceptedCertificates {
             X509Certificate current = chain[0];
             // as many steps as the chain has, so that a circle ends
             for (int step = 0; step < chain.length; step++) {
-                if (issuer(current, kept, false) != null) return true;
-                current = issuer(current, Arrays.asList(chain), true);
+                if (issuer(current, kept) != null) return true;
+                current = issuer(current, Arrays.asList(chain));
                 if (current == null) return false;
             }
             return false;
@@ -41,11 +41,10 @@ public final class AcceptedCertificates {
         }
     }
 
-    /** The one of [candidates] which signed [certificate]; with [mustBeAuthority] only one which may sign others. */
-    private static X509Certificate issuer(X509Certificate certificate, List<X509Certificate> candidates,
-                                          boolean mustBeAuthority) {
+    /** The one of [candidates] which signed [certificate] and may sign others. */
+    private static X509Certificate issuer(X509Certificate certificate, List<X509Certificate> candidates) {
         for (X509Certificate candidate : candidates) {
-            if (candidate.equals(certificate) || mustBeAuthority && candidate.getBasicConstraints() < 0
+            if (candidate.equals(certificate) || !maySign(candidate)
                     || !candidate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal()))
                 continue;
             try {
@@ -56,5 +55,19 @@ public final class AcceptedCertificates {
             }
         }
         return null;
+    }
+
+    /** An authority, or a self-signed root of version 1, which has no way to say that it is one. */
+    private static boolean maySign(X509Certificate certificate) {
+        if (certificate.getBasicConstraints() >= 0) return true;
+        if (certificate.getVersion() != 1
+                || !certificate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal()))
+            return false;
+        try {
+            certificate.verify(certificate.getPublicKey());
+            return true;
+        } catch (GeneralSecurityException e) {
+            return false;
+        }
     }
 }

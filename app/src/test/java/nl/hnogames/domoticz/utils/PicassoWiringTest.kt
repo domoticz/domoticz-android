@@ -17,6 +17,11 @@ class PicassoWiringTest {
         assertTrue(source.contains("certificates::getCertificate,"))
     }
 
+    @Test fun aFailedImageIsLoggedWithoutWhatItsAddressHolds() {
+        assertTrue(source.contains("LogRedactor.forLog(String.valueOf(uri))"))
+        assertFalse(source.contains("redactUrl"))
+    }
+
     @Test fun nothingElseDecidesOnACertificate() {
         listOf("sslSocketFactory", "hostnameVerifier", "TrustManager[", "new X509TrustManager", "new OkHttpClient")
             .forEach { assertFalse(it, source.contains(it)) }

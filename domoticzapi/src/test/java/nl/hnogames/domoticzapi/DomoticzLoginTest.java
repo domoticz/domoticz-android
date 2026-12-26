@@ -126,6 +126,10 @@ public class DomoticzLoginTest {
     private TwoFactor.CodeResult[] sendCode() {
         TwoFactor.CodeResult[] result = new TwoFactor.CodeResult[1];
         domoticz.signIn("123456", answer -> result[0] = answer);
+        // nothing is known about the address yet: a login without the code goes first
+        Request<?> codeless = queue.next();
+        assertFalse(Answers.params(codeless).containsKey("2fatotp"));
+        Answers.ok(codeless, NEEDS_CODE, null);
         return result;
     }
 

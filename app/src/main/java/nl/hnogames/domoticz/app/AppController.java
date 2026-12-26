@@ -426,8 +426,10 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     /** The certificates the app trusts: the system's and the ones the user accepted. */
     public synchronized MemorizingTrustManager getCertificates() {
-        if (certificates == null)
+        if (certificates == null) {
             certificates = new MemorizingTrustManager(getApplicationContext());
+            certificates.setForeground(AppController::isAppInForeground);
+        }
         return certificates;
     }
 

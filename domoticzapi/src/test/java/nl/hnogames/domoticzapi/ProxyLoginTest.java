@@ -256,6 +256,13 @@ public class ProxyLoginTest {
         assertEquals(1, requestsOf(this::assertReads).size());
     }
 
+    private static int codesIn(List<Request<?>> requests) {
+        int codes = 0;
+        for (Request<?> request : requests)
+            if (request.getMethod() == Request.Method.POST && Answers.params(request).containsKey("2fatotp")) codes++;
+        return codes;
+    }
+
     private void aCodeSignsIn() {
         domoticzLogin = true;
         secondFactor = true;
@@ -267,8 +274,8 @@ public class ProxyLoginTest {
         assertEquals(TwoFactor.State.NEEDED, session.getSecondFactor("Home"));
         assertTrue(settled.isEmpty());
 
-        assertEquals(1, requestsOf(() -> assertEquals(TwoFactor.CodeResult.WRONG, sendCode("000000"))).size());
-        assertEquals(1, requestsOf(() -> assertEquals(TwoFactor.CodeResult.SIGNED_IN, sendCode("123456"))).size());
+        assertEquals(1, codesIn(requestsOf(() -> assertEquals(TwoFactor.CodeResult.WRONG, sendCode("000000")))));
+        assertEquals(1, codesIn(requestsOf(() -> assertEquals(TwoFactor.CodeResult.SIGNED_IN, sendCode("123456")))));
         assertEquals(TwoFactor.State.SESSION, session.getSecondFactor("Home"));
         assertReads();
     }
@@ -282,6 +289,18 @@ public class ProxyLoginTest {
     public void aCodeThroughAProxyWhichStripsBasic() {
         proxy = Proxy.STRIPS;
         aCodeSignsIn();
+    }
+
+    /** The notification of a widget is tapped after the process died: nothing has logged in to the server since. */
+    @Test
+    public void aCodeRightAfterAProcessDeathBehindAProxyWhichStripsBasic() {
+        proxy = Proxy.STRIPS;
+        domoticzLogin = true;
+        secondFactor = true;
+        assertTrue(read().error instanceof SignInNeededException);
+        restart();
+        assertEquals(1, codesIn(requestsOf(() -> assertEquals(TwoFactor.CodeResult.SIGNED_IN, sendCode("123456")))));
+        assertReads();
     }
 
     @Test

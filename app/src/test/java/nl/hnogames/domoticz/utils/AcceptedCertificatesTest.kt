@@ -51,6 +51,19 @@ class AcceptedCertificatesTest {
         assertFalse(trusts(accepted(authority), true, forged, authority))
     }
 
+    @Test fun anAcceptedCertificateWhichIsNoAuthorityVouchesForNoOther() {
+        val leaf = certificate(LEAF)
+        val child = certificate(CHILD_OF_LEAF)
+        assertTrue(trusts(accepted(leaf), true, leaf))
+        assertFalse(trusts(accepted(leaf), true, child))
+        assertFalse(trusts(accepted(leaf), true, child, leaf))
+    }
+
+    @Test fun anAcceptedRootOfVersionOneStillVouches() {
+        val root = certificate(OLD_ROOT)
+        assertTrue(trusts(accepted(root), true, certificate(CHILD_OF_OLD_ROOT)))
+    }
+
     private companion object {
         const val AUTHORITY =
             "MIIBTjCB9aADAgECAgkAz0um1TF4UCkwCgYIKoZIzj0EAwMwEjEQMA4GA1UEAxMHVGVzdCBDQTAgFw0wNjEyMjYwOTEzNTlaGA8y" +
@@ -82,5 +95,29 @@ class AcceptedCertificatesTest {
             "aL17jU6nmKTfbf/ysRO4ydjRF/QT9XthangDF6OYU8W6fwb70PSVFYjstK9t41W2Q3wu8KNCMEAwHQYDVR0OBBYEFIiVgnYWwWpo" +
             "QWOCj50sywZzDlChMB8GA1UdIwQYMBaAFH0VsUYxTXO5SBiqyauejHWsGRabMAoGCCqGSM49BAMDA0gAMEUCIATO8fFCZQL9YqEK" +
             "/7JJWGgPGm35kodBj5LGGHI7oXkLAiEA239mF2YzxdHS6DsrEIC4SqPAgw/VC/kae7aqRkF3LpI="
+        const val LEAF =
+            "MIIBbTCCARKgAwIBAgIUGD+5AAKA2JFJa+lqX+iyNQBlXkYwCgYIKoZIzj0EAwIwHjEcMBoGA1UEAwwTbGVhZi5hY2NlcHRlZC5s" +
+            "b2NhbDAgFw0yNjEyMjYxMDE3MjRaGA8yMTI2MTIwMjEwMTcyNFowHjEcMBoGA1UEAwwTbGVhZi5hY2NlcHRlZC5sb2NhbDBZMBMG" +
+            "ByqGSM49AgEGCCqGSM49AwEHA0IABMB2WGfo2FdEkoTFbcDsBimMCDmYrUKlcROHy/V+uj6JPc7/zu35YnuqfaIy2+G/ZkYYLulE" +
+            "t/uh4xwYRa5/Q9KjLDAqMAkGA1UdEwQCMAAwHQYDVR0OBBYEFOEjnDoIsxMZpeaPwyq5JfhGJSEHMAoGCCqGSM49BAMCA0kAMEYC" +
+            "IQD7PPh6YGBQfLeyNPtMFQux/gN8bjUNMbss4kbHl0zquAIhAIX/Vd/IX2+jOaiqzJyeuC/Yfx06dT96p8a8zKHEPLgy"
+        const val CHILD_OF_LEAF =
+            "MIIBbzCCARagAwIBAgIBAjAKBggqhkjOPQQDAjAeMRwwGgYDVQQDDBNsZWFmLmFjY2VwdGVkLmxvY2FsMB4XDTI2MTIyNjEwMTcy" +
+            "NFoXDTI3MDEyNTEwMTcyNFowFjEUMBIGA1UEAwwLY2hpbGQubG9jYWwwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQFgFiJJimV" +
+            "OEmlJkS4tLSWLjB//mlGImaN6NVdY6cBtw+OuR+W58AbMyp1XWZrkqyphD4uTUixo+9JWrrn5d4Wo00wSzAJBgNVHRMEAjAAMB0G" +
+            "A1UdDgQWBBTf2MZCsEPTJ4Hqs5NXlUBVsW4uBTAfBgNVHSMEGDAWgBThI5w6CLMTGaXmj8MquSX4RiUhBzAKBggqhkjOPQQDAgNH" +
+            "ADBEAiBuBjyaVLjYIv3sHZtmSvB0uj9jvzj1BgaPTIkWb+cd3wIgXUMykbSiNO4MGn+vJr8YBsSSiWz238bLhtiNB+JQEr4="
+        const val OLD_ROOT =
+            "MIIBITCByQIUUUMrVrR/9WQi9aobsEyca4lDhFMwCgYIKoZIzj0EAwIwEzERMA8GA1UEAwwIT2xkIFJvb3QwIBcNMjYxMjI2MTAx" +
+            "NzI0WhgPMjEyNjEyMDIxMDE3MjRaMBMxETAPBgNVBAMMCE9sZCBSb290MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEfM+S4pby" +
+            "rMZ3oERPrBdk8RQvUHzenu53xoPOODLJ16ox7QuXPrTRxuKkNlSq0pXQFkhvKNfP7x9G3j7z0v9h8DAKBggqhkjOPQQDAgNHADBE" +
+            "AiArIrjGT1nAcI+sdi0G+XdvQXNivkz26HYSjpE7wGStOwIgDVpVEO9HhcaI7gHi94mUP9tNwJtlmW8Vjv9x1LH6GPc="
+        const val CHILD_OF_OLD_ROOT =
+            "MIIBgTCCASegAwIBAgIBAzAKBggqhkjOPQQDAjATMREwDwYDVQQDDAhPbGQgUm9vdDAeFw0yNjEyMjYxMDE3MjVaFw0yNzAxMjUx" +
+            "MDE3MjVaMBkxFzAVBgNVBAMMDm9sZGNoaWxkLmxvY2FsMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8ZxVLTVMZYZrR8XDJTjx" +
+            "DXDnsO+jfMjVw2+2wY/MMq98vtuRk1azL4qfYTJ15JW0FXW8QtpOvgp5lxk54XPkvqNmMGQwCQYDVR0TBAIwADAdBgNVHQ4EFgQU" +
+            "p+6yPO4JELxLF/dNfuh8+EZ/G/cwOAYDVR0jBDEwL6EXpBUwEzERMA8GA1UEAwwIT2xkIFJvb3SCFFFDK1a0f/VkIvWqG7BMnGuJ" +
+            "Q4RTMAoGCCqGSM49BAMCA0gAMEUCIHp+RqbrIbO8MBSnwpFnpcbII4LM1lrzUyX+rMJFwMpzAiEAxfsk4wkuLLJz3sHwlUUP67xC" +
+            "07JlYYSXiGAaz8LokCY="
     }
 }

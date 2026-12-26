@@ -102,6 +102,7 @@ import nl.hnogames.domoticzapi.Parsers.UtilitiesParser;
 import nl.hnogames.domoticzapi.Parsers.VersionParser;
 import nl.hnogames.domoticzapi.Parsers.WeatherParser;
 import nl.hnogames.domoticzapi.Parsers.setCommandParser;
+import nl.hnogames.domoticzapi.Utils.BasicOrigins;
 import nl.hnogames.domoticzapi.Utils.HomeNetwork;
 import nl.hnogames.domoticzapi.Utils.LoginHeaders;
 import nl.hnogames.domoticzapi.Utils.LogRedactor;
@@ -599,6 +600,28 @@ public class Domoticz {
      * Logs in with a two-factor [code] and asks for a long session. The code is only sent, never kept or logged.
      */
     public void signIn(String code, final TwoFactor.SignInReceiver receiver) {
+        if (BasicOrigins.sendOnLogin(mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CHECKLOGIN))) {
+            sendCode(code, receiver);
+            return;
+        }
+        // a new process does not know yet what the address asks for, and a code is only sent once: a login without
+        // one finds that out first
+        final AtomicBoolean sent = new AtomicBoolean();
+        LoginReceiver learnt = new LoginReceiver() {
+            @Override
+            public void OnReceive(LoginInfo info) {
+                if (sent.compareAndSet(false, true)) sendCode(code, receiver);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                if (sent.compareAndSet(false, true)) sendCode(code, receiver);
+            }
+        };
+        postLogin(null, learnt, new LoginParser(learnt), null);
+    }
+
+    private void sendCode(String code, final TwoFactor.SignInReceiver receiver) {
         final String server = serverName();
         final AtomicBoolean session = new AtomicBoolean();
         postLogin(code, new LoginReceiver() {

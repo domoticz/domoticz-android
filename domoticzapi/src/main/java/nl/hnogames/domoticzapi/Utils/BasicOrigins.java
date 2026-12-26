@@ -29,7 +29,7 @@ public final class BasicOrigins {
     }
 
     /** Whether a login to [url] carries basic authentication. */
-    static boolean sendOnLogin(String url) {
+    public static boolean sendOnLogin(String url) {
         String origin = origin(url);
         return origin != null && LOGINS.contains(origin);
     }

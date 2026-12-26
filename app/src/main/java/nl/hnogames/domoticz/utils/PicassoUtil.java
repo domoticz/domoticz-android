@@ -45,7 +45,7 @@ public class PicassoUtil {
                     @Override
                     public void onImageLoadFailed(Picasso picasso, Uri uri, Exception exception) {
                         // the address can hold a password, and so can the message of the failure
-                        Log.e(TAG, "onImageLoadFailed: uri: " + LogRedactor.redactUrl(String.valueOf(uri))
+                        Log.e(TAG, "onImageLoadFailed: uri: " + LogRedactor.forLog(String.valueOf(uri))
                                 + " " + exception.getClass().getSimpleName());
                     }
                 })
