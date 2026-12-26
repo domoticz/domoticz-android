@@ -29,8 +29,9 @@ public final class AcceptedCertificates {
     }
 
     /**
-     * Whether an accepted certificate stands behind [chain]: its certificate itself, or one which may sign others and
-     * signed it, directly or through the chain. The platform does not ask this of a trust anchor.
+     * Whether an accepted certificate stands behind [chain]: its certificate itself, one which may sign others and
+     * signed it, directly or through the chain, or an earlier self-signed certificate of the same key and subject which
+     * it renews. The platform does not ask this of a trust anchor.
      */
     public static boolean vouchesFor(X509Certificate[] chain, KeyStore accepted) {
         try {
@@ -40,6 +41,7 @@ public final class AcceptedCertificates {
                 Certificate certificate = accepted.getCertificate(alias);
                 if (certificate instanceof X509Certificate) kept.add((X509Certificate) certificate);
             }
+            if (renews(chain[0], kept)) return true;
             X509Certificate current = chain[0];
             // as many steps as the chain has, so that a circle ends
             for (int step = 0; step < chain.length; step++) {
@@ -51,6 +53,26 @@ public final class AcceptedCertificates {
         } catch (KeyStoreException e) {
             return false;
         }
+    }
+
+    /**
+     * Self-signed, within its validity dates, and with the key and subject of an accepted certificate: only the holder
+     * of the accepted key can have made it.
+     */
+    private static boolean renews(X509Certificate certificate, List<X509Certificate> accepted) {
+        if (!certificate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal())) return false;
+        try {
+            certificate.checkValidity();
+            certificate.verify(certificate.getPublicKey());
+        } catch (GeneralSecurityException e) {
+            return false;
+        }
+        for (X509Certificate kept : accepted) {
+            if (kept.getSubjectX500Principal().equals(certificate.getSubjectX500Principal())
+                    && Arrays.equals(kept.getPublicKey().getEncoded(), certificate.getPublicKey().getEncoded()))
+                return true;
+        }
+        return false;
     }
 
     /** The one of [candidates] which signed [certificate] and may sign others. */

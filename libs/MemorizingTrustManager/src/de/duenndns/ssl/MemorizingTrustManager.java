@@ -631,7 +631,7 @@ public class MemorizingTrustManager implements X509TrustManager {
 			}
 		});
 
-		LOGGER.log(Level.FINE, "openDecisions: " + openDecisions + ", waiting on " + myId);
+		LOGGER.log(Level.FINE, "waiting on " + myId);
 		int state = Question.await(choice, answerWithinMs);
 		final boolean unanswered;
 		final Runnable ended;

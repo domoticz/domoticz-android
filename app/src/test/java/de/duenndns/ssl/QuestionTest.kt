@@ -65,6 +65,21 @@ class QuestionTest {
         assertFalse(MemorizingTrustManager.whileOpen(asked) {})
     }
 
+    /** Writing them out would walk the map while other connections change it. */
+    @Test(timeout = 5000) fun waitingDoesNotReadTheOtherOpenQuestions() {
+        val other = object : MTMDecision() {
+            override fun toString(): String = throw AssertionError("read without the lock")
+        }
+        val id = MemorizingTrustManager.createDecisionId(other)
+        val manager = manager { }
+        manager.answerWithinMs = 50
+        try {
+            assertEquals(MTMDecision.DECISION_ABORT, manager.interact("certificate", 0))
+        } finally {
+            MemorizingTrustManager.openDecisions.remove(id)
+        }
+    }
+
     @Test fun theIdOfAQuestionIsNotCountedFromZero() {
         val ids = List(4) { MemorizingTrustManager.createDecisionId(MTMDecision()) }
         ids.forEach { MemorizingTrustManager.openDecisions.remove(it) }
