@@ -514,6 +514,22 @@ public class DomoticzUrls {
                 url = DomoticzValues.Url.System.ENERGY_BALANCE;
                 break;
 
+            case DomoticzValues.Json.Url.Request.ADD_VIRTUAL_HARDWARE:
+                url = DomoticzValues.Url.System.ADD_VIRTUAL_HARDWARE;
+                break;
+
+            case DomoticzValues.Json.Url.Request.CREATE_DEVICE:
+                url = DomoticzValues.Url.System.CREATE_DEVICE;
+                break;
+
+            case DomoticzValues.Json.Url.Request.HARDWARE:
+                url = DomoticzValues.Url.System.HARDWARE;
+                break;
+
+            case DomoticzValues.Json.Url.Request.UPDATE_DEVICE:
+                url = DomoticzValues.Url.System.UPDATE_DEVICE;
+                break;
+
             default:
                 throw new NullPointerException("getJsonGetUrl: No known JSON URL specified");
         }

@@ -294,6 +294,10 @@ public class DomoticzValues {
                 int ENERGY_BALANCE = 59;
                 int SET_COLOR_RANGES = 60;
                 int SCENE_DEVICES = 61;
+                int ADD_VIRTUAL_HARDWARE = 62;
+                int CREATE_DEVICE = 63;
+                int HARDWARE = 64;
+                int UPDATE_DEVICE = 65;
             }
 
             @SuppressWarnings("SpellCheckingInspection")
@@ -543,6 +547,11 @@ public class DomoticzValues {
             String LOG = "/json.htm?type=command&param=addlogmessage&message=";
             String ENERGY_DASHBOARD = "/json.htm?type=command&param=getenergydashboarddevices";
             String ENERGY_BALANCE = "/json.htm?type=command&param=getenergybalance";
+            // htype 15 is the "Dummy" hardware which holds virtual devices
+            String ADD_VIRTUAL_HARDWARE = "/json.htm?type=command&param=addhardware&htype=15&enabled=true&datatimeout=0&port=1";
+            String CREATE_DEVICE = "/json.htm?type=command&param=createdevice";
+            String HARDWARE = "/json.htm?type=command&param=gethardware";
+            String UPDATE_DEVICE = "/json.htm?type=command&param=udevice";
         }
 
         interface Event {

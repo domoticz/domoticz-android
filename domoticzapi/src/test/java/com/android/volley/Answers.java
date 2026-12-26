@@ -20,6 +20,11 @@ public final class Answers {
                 new NetworkResponse(status, null, false, 0, new ArrayList<>())));
     }
 
+    public static void fail(Request<?> request, int status) {
+        request.deliverError(new ServerError(
+                new NetworkResponse(status, null, false, 0, new ArrayList<>())));
+    }
+
     public static void timeout(Request<?> request) {
         request.deliverError(new TimeoutError());
     }

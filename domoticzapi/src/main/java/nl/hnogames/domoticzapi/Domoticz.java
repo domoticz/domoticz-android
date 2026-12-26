@@ -18,6 +18,7 @@ import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -36,11 +37,13 @@ import nl.hnogames.domoticzapi.Interfaces.EnergyBalanceReceiver;
 import nl.hnogames.domoticzapi.Interfaces.EnergyDashboardReceiver;
 import nl.hnogames.domoticzapi.Interfaces.EventReceiver;
 import nl.hnogames.domoticzapi.Interfaces.GraphDataReceiver;
+import nl.hnogames.domoticzapi.Interfaces.HardwareReceiver;
 import nl.hnogames.domoticzapi.Interfaces.JSONParserInterface;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
 import nl.hnogames.domoticzapi.Interfaces.LogsReceiver;
 import nl.hnogames.domoticzapi.Interfaces.MobileDeviceReceiver;
+import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver;
 import nl.hnogames.domoticzapi.Interfaces.NotificationReceiver;
 import nl.hnogames.domoticzapi.Interfaces.NotificationTypesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
@@ -71,11 +74,13 @@ import nl.hnogames.domoticzapi.Parsers.EnergyBalanceParser;
 import nl.hnogames.domoticzapi.Parsers.EnergyDashboardParser;
 import nl.hnogames.domoticzapi.Parsers.EventsParser;
 import nl.hnogames.domoticzapi.Parsers.GraphDataParser;
+import nl.hnogames.domoticzapi.Parsers.HardwareParser;
 import nl.hnogames.domoticzapi.Parsers.LanguageParser;
 import nl.hnogames.domoticzapi.Parsers.LogOffParser;
 import nl.hnogames.domoticzapi.Parsers.LoginParser;
 import nl.hnogames.domoticzapi.Parsers.LogsParser;
 import nl.hnogames.domoticzapi.Parsers.MobileDeviceParser;
+import nl.hnogames.domoticzapi.Parsers.NewIdxParser;
 import nl.hnogames.domoticzapi.Parsers.NotificationTypesParser;
 import nl.hnogames.domoticzapi.Parsers.NotificationsParser;
 import nl.hnogames.domoticzapi.Parsers.PlanParser;
@@ -113,6 +118,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 import android.util.Base64;
 import nl.hnogames.domoticzapi.Utils.TwoFactor;
+import nl.hnogames.domoticzapi.Utils.VirtualDeviceReplies;
 import nl.hnogames.domoticzapi.Utils.VolleyUtil;
 
 public class Domoticz {
@@ -864,6 +870,100 @@ public class Domoticz {
                 + "&vname=" + encodeQueryValue(name == null ? "" : name)
                 + "&vtype=" + type
                 + "&vvalue=" + encodeQueryValue(value == null ? "" : value);
+    }
+
+    static String virtualHardwareQuery(String name) {
+        return "&name=" + encodeQueryValue(name == null ? "" : name);
+    }
+
+    static String virtualDeviceQuery(int hardwareIdx, String name, int mappedType, String options) {
+        String query = "&idx=" + hardwareIdx
+                + "&sensorname=" + encodeQueryValue(name == null ? "" : name)
+                + "&sensormappedtype=0x" + Integer.toHexString(mappedType).toUpperCase(Locale.ROOT);
+        if (options != null && !options.isEmpty())
+            query += "&sensoroptions=" + encodeQueryValue(options);
+        return query;
+    }
+
+    /** No battery or rssi: a low phone battery would be reported for every one of the phone's devices. */
+    static String deviceUpdateQuery(int idx, int nvalue, String svalue) {
+        return "&idx=" + idx
+                + "&nvalue=" + nvalue
+                + "&svalue=" + encodeQueryValue(svalue == null ? "" : svalue);
+    }
+
+    /** Adds hardware for virtual devices; answers with its idx. */
+    public void addVirtualHardware(String name, NewIdxReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.ADD_VIRTUAL_HARDWARE)
+                + virtualHardwareQuery(name);
+        // not logged: the name can be a person's
+        CommandRequest(new NewIdxParser(receiver, "addhardware"), url);
+    }
+
+    /**
+     * Adds a virtual device to such hardware; answers with its idx.
+     *
+     * @param mappedType type and sub type in one number, as Domoticz's createdevice takes it
+     * @param options    the options of the type ("1;km" for a custom sensor), or null
+     */
+    public void createVirtualDevice(int hardwareIdx, String name, int mappedType, String options,
+                                    NewIdxReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CREATE_DEVICE)
+                + virtualDeviceQuery(hardwareIdx, name, mappedType, options);
+        CommandRequest(new NewIdxParser(receiver, "createdevice"), url);
+    }
+
+    /** Sets what a device reports. A status ERR reply is an error. */
+    public void updateVirtualDevice(int idx, int nvalue, String svalue, setCommandReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UPDATE_DEVICE)
+                + deviceUpdateQuery(idx, nvalue, svalue);
+        final setCommandParser parser = new setCommandParser(receiver);
+        // not logged: the value is private
+        CommandRequest(new JSONParserInterface() {
+            @Override
+            public void parseResult(String result) {
+                try {
+                    VirtualDeviceReplies.requireOk(result, "udevice");
+                } catch (Exception e) {
+                    parser.onError(e);
+                    return;
+                }
+                parser.parseResult(result);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                parser.onError(error);
+            }
+        }, url);
+    }
+
+    /**
+     * The hardware of the server, never from the cache. Only idx, name and type are kept: the reply can hold passwords.
+     */
+    public void getHardwareFresh(HardwareReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.HARDWARE);
+        GetResultRequest(new HardwareParser(receiver), url, true, true);
+    }
+
+    /** Every device of the server, also unused ones, never from the cache. Scenes can be among them. */
+    public void getAllDevicesFresh(DevicesReceiver receiver) {
+        final DevicesParser devicesParser = new DevicesParser(receiver);
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.DASHBOARD);
+        GetResultRequest(new JSONParserInterface() {
+            @Override
+            public void parseResult(String result) {
+                devicesParser.parseResult(result);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                if (isMissingResult(error))
+                    receiver.onReceiveDevices(new ArrayList<>());
+                else
+                    devicesParser.onError(error);
+            }
+        }, url, true, true);
     }
 
     private static String encodeQueryValue(String value) {

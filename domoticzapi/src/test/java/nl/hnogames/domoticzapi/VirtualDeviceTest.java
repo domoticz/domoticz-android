@@ -1,0 +1,283 @@
+package nl.hnogames.domoticzapi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static nl.hnogames.domoticzapi.FakePrefs.server;
+
+import com.android.volley.Answers;
+import com.android.volley.ParseError;
+import com.android.volley.Request;
+import com.android.volley.RequestQueue;
+
+import org.json.JSONException;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.net.URLDecoder;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import nl.hnogames.domoticzapi.Containers.DevicesInfo;
+import nl.hnogames.domoticzapi.Containers.HardwareInfo;
+import nl.hnogames.domoticzapi.Containers.ServerInfo;
+import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
+import nl.hnogames.domoticzapi.Interfaces.HardwareReceiver;
+import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver;
+import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
+import nl.hnogames.domoticzapi.Parsers.HardwareParser;
+import nl.hnogames.domoticzapi.Utils.BasicOrigins;
+import nl.hnogames.domoticzapi.Utils.DomoticzStatusException;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
+import nl.hnogames.domoticzapi.Utils.SessionUtil;
+
+public class VirtualDeviceTest {
+    /** Spaces, the characters of a query, and an emoji. */
+    private static final String NAME = "Phone & co; 100% #1 \uD83D\uDCF1";
+
+    private static final class Queued extends RequestQueue {
+        final List<Request<?>> all = new ArrayList<>();
+        private int taken;
+
+        Queued() {
+            super(null, null, 0, null);
+        }
+
+        @Override
+        public <T> Request<T> add(Request<T> request) {
+            all.add(request);
+            return request;
+        }
+
+        Request<?> next() {
+            return all.get(taken++);
+        }
+
+        boolean isIdle() {
+            return taken == all.size();
+        }
+    }
+
+    private static final class Answer implements NewIdxReceiver, setCommandReceiver, HardwareReceiver, DevicesReceiver {
+        Integer idx;
+        String result;
+        ArrayList<HardwareInfo> hardware;
+        ArrayList<DevicesInfo> devices;
+        Exception error;
+
+        @Override
+        public void onReceiveIdx(int idx) {
+            this.idx = idx;
+        }
+
+        @Override
+        public void onReceiveResult(String result) {
+            this.result = result;
+        }
+
+        @Override
+        public void onReceiveHardware(ArrayList<HardwareInfo> hardware) {
+            this.hardware = hardware;
+        }
+
+        @Override
+        public void onReceiveDevices(ArrayList<DevicesInfo> devices) {
+            this.devices = devices;
+        }
+
+        @Override
+        public void onReceiveDevice(DevicesInfo device) {
+        }
+
+        @Override
+        public void onError(Exception error) {
+            this.error = error;
+        }
+    }
+
+    private final FakePrefs prefs = new FakePrefs();
+    private final Queued queue = new Queued();
+    private final Answer answer = new Answer();
+    private Domoticz domoticz;
+
+    @Before
+    public void create() {
+        BasicOrigins.clear();
+        ServerInfo server = server("Home", "id", "user");
+        server.setRemoteServerUrl("host");
+        domoticz = new Domoticz(queue, new ServerUtil(prefs, server), new SessionUtil(prefs, "v" + System.nanoTime()),
+                bytes -> "encoded");
+    }
+
+    @After
+    public void forget() {
+        BasicOrigins.clear();
+    }
+
+    /** The parameters as the server reads them. */
+    private static Map<String, String> sent(Request<?> request) throws Exception {
+        Map<String, String> result = new LinkedHashMap<>();
+        String url = request.getUrl();
+        for (String part : url.substring(url.indexOf('?') + 1).split("&")) {
+            String[] pair = part.split("=", 2);
+            result.put(pair[0], URLDecoder.decode(pair[1], "UTF-8"));
+        }
+        return result;
+    }
+
+    @Test
+    public void addingHardwareSendsTheNameAsTypedAndAnswersTheIdx() throws Exception {
+        domoticz.addVirtualHardware(NAME, answer);
+        Request<?> request = queue.next();
+        Map<String, String> sent = sent(request);
+        assertEquals("addhardware", sent.get("param"));
+        assertEquals("15", sent.get("htype"));
+        assertEquals("true", sent.get("enabled"));
+        assertEquals("0", sent.get("datatimeout"));
+        assertEquals("1", sent.get("port"));
+        assertEquals(NAME, sent.get("name"));
+        assertFalse(request.shouldCache());
+
+        Answers.ok(request, "{\"status\":\"OK\",\"idx\":\"12\"}", null);
+        assertEquals(Integer.valueOf(12), answer.idx);
+    }
+
+    @Test
+    public void aDeviceIsCreatedWithItsTypeAndOptions() throws Exception {
+        domoticz.createVirtualDevice(4, NAME, 0xF31F, "1;GB", answer);
+        Request<?> request = queue.next();
+        Map<String, String> sent = sent(request);
+        assertEquals("createdevice", sent.get("param"));
+        assertEquals("4", sent.get("idx"));
+        assertEquals(NAME, sent.get("sensorname"));
+        assertEquals("0xF31F", sent.get("sensormappedtype"));
+        assertEquals("1;GB", sent.get("sensoroptions"));
+        Answers.ok(request, "{\"status\":\"OK\",\"idx\":57}", null);
+        assertEquals(Integer.valueOf(57), answer.idx);
+
+        domoticz.createVirtualDevice(4, "x", 0xF449, null, answer);
+        assertNull(sent(queue.next()).get("sensoroptions"));
+    }
+
+    @Test
+    public void aReplyWithoutAnIdxOrWithErrIsAnError() {
+        String[] replies = {"{\"status\":\"OK\"}", "{\"status\":\"OK\",\"idx\":\"x\"}", "{\"status\":\"ERR\",\"idx\":\"3\"}", "{}"};
+        for (String reply : replies) {
+            answer.error = null;
+            domoticz.addVirtualHardware("a", answer);
+            Answers.ok(queue.next(), reply, null);
+            assertTrue(reply, answer.error != null);
+        }
+        assertNull(answer.idx);
+    }
+
+    @Test
+    public void anUpdateCarriesNeitherBatteryNorSignal() throws Exception {
+        domoticz.updateVirtualDevice(9, 0, "1013.2;1 & %", answer);
+        Request<?> request = queue.next();
+        Map<String, String> sent = sent(request);
+        assertEquals("udevice", sent.get("param"));
+        assertEquals("9", sent.get("idx"));
+        assertEquals("0", sent.get("nvalue"));
+        assertEquals("1013.2;1 & %", sent.get("svalue"));
+        assertFalse(sent.containsKey("battery"));
+        assertFalse(sent.containsKey("rssi"));
+        assertFalse(request.shouldCache());
+        Answers.ok(request, "{\"status\":\"OK\"}", null);
+        assertNull(answer.error);
+        assertTrue(answer.result != null);
+    }
+
+    @Test
+    public void anErrReplyToAnUpdateIsAnError() {
+        domoticz.updateVirtualDevice(9, 1, "", answer);
+        Answers.ok(queue.next(), "{\"status\":\"ERR\"}", null);
+        assertTrue(answer.error instanceof DomoticzStatusException);
+        assertNull(answer.result);
+    }
+
+    @Test
+    public void anUpdateOfADeletedDeviceIsSentOnceAndLogsNothingIn() {
+        domoticz.updateVirtualDevice(9, 0, "1", answer);
+        Answers.fail(queue.next(), 400);
+        assertTrue(answer.error != null);
+        assertTrue(queue.isIdle());
+    }
+
+    /** A 403 is retried with basic authentication and then starts a login, as for every command. */
+    @Test
+    public void aForbiddenUpdateStartsALogin() {
+        domoticz.updateVirtualDevice(9, 0, "1", answer);
+        Answers.refuse(queue.next(), 403);
+        Answers.refuse(queue.next(), 403);
+        assertEquals(Request.Method.POST, queue.next().getMethod());
+        assertNull(answer.error);
+    }
+
+    /** A reply whose "result" is [rows]; as a text, as only Android's org.json reads an array with getString. */
+    private static String result(String rows) {
+        return "{\"status\":\"OK\",\"result\":" + org.json.JSONObject.quote(rows) + "}";
+    }
+
+    @Test
+    public void onlyIdxNameAndTypeOfTheHardwareAreKept() {
+        domoticz.getHardwareFresh(answer);
+        Request<?> request = queue.next();
+        assertFalse(request.shouldCache());
+        Answers.ok(request, result("[{\"idx\":\"3\",\"Name\":\"Zwave\",\"Type\":15,"
+                + "\"Username\":\"admin\",\"Password\":\"hunter2\",\"Extra\":\"key\"},{\"Name\":\"no idx\"}]"), null);
+        assertEquals(1, answer.hardware.size());
+        HardwareInfo hardware = answer.hardware.get(0);
+        assertEquals(3, hardware.getIdx());
+        assertEquals("Zwave", hardware.getName());
+        assertEquals(15, hardware.getType());
+        assertEquals("HardwareInfo{idx=3, type=15}", hardware.toString());
+    }
+
+    @Test
+    public void anUnreadableHardwareReplyIsNotQuoted() {
+        domoticz.getHardwareFresh(answer);
+        Answers.ok(queue.next(), result("[\"hunter2\"]"), null);
+        assertNotQuoted();
+
+        // the body as a whole, and its "result"
+        HardwareParser parser = new HardwareParser(answer);
+        parser.onError(new ParseError(new JSONException("Unterminated object in {\"Password\":\"hunter2\"")));
+        assertNotQuoted();
+        parser.onError(new JSONException("Value hunter2 at result cannot be converted"));
+        assertNotQuoted();
+    }
+
+    private void assertNotQuoted() {
+        assertTrue(answer.error != null);
+        assertFalse(answer.error.toString().contains("hunter2"));
+        assertNull(answer.error.getCause());
+        assertNull(answer.hardware);
+        answer.error = null;
+    }
+
+    @Test
+    public void noHardwareIsAnEmptyList() {
+        // the message of Android's org.json for a reply without "result"
+        new HardwareParser(answer).onError(new JSONException("No value for result"));
+        assertEquals(0, answer.hardware.size());
+        assertNull(answer.error);
+    }
+
+    @Test
+    public void allDevicesAreAskedWithoutTheUsedFilter() throws Exception {
+        domoticz.getAllDevicesFresh(answer);
+        Request<?> request = queue.next();
+        assertFalse(request.shouldCache());
+        assertEquals("getdevices", sent(request).get("param"));
+        assertEquals("all", sent(request).get("filter"));
+        assertNull(sent(request).get("used"));
+        Answers.ok(request, result("[]"), null);
+        assertEquals(0, answer.devices.size());
+        assertNull(answer.error);
+    }
+}
