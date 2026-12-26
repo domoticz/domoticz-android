@@ -230,6 +230,9 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         // Routines
         Preference RoutinesPreference = findPreference("triggers_settings");
 
+        // Phone sensors: no premium gate, three of them are free
+        Preference SensorsPreference = findPreference("sensors_settings");
+
         // Security settings
         Preference FingerPrintSettingsPreference = findPreference("SecuritySettings");
         SwitchPreference FingerPrintPreference = findPreference("enableSecurity");
@@ -293,6 +296,12 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         if (PermissionsSettings != null)
             PermissionsSettings.setOnPreferenceClickListener(preference -> {
                 startActivity(new Intent(mContext, nl.hnogames.domoticz.permissions.PermissionsSettingsActivity.class));
+                return true;
+            });
+
+        if (SensorsPreference != null)
+            SensorsPreference.setOnPreferenceClickListener(preference -> {
+                startActivity(new Intent(mContext, nl.hnogames.domoticz.ui.sensors.SensorsActivity.class));
                 return true;
             });
 

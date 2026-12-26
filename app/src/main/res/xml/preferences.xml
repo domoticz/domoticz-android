@@ -158,6 +158,16 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:icon="@drawable/wifi_tethering_24px"
+        android:key="sensors_category"
+        android:title="@string/sensors_title">
+        <Preference
+            android:key="sensors_settings"
+            android:summary="@string/sensors_settings_summary"
+            android:title="@string/sensors_title" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:icon="@drawable/fingerprint_24px"
         android:key="security_category"
         android:title="@string/category_startup_security">

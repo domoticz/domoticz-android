@@ -33,6 +33,12 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun phoneSensorsAreFoundByWhatTheySend() {
+        assertTrue(SettingsSearch.matches("battery", "Phone sensors", "Send battery, connection and more to Domoticz"))
+        assertTrue(SettingsSearch.matches("sensor", "Phone sensors", null))
+    }
+
+    @Test
     fun nothingFoundShowsNothing() = assertEquals(emptyList<String>(), shown("xyz"))
 
     @Test
