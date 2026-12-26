@@ -42,6 +42,17 @@ class SensorReaderTest {
     }
 
     @Test
+    fun aPhoneWithoutABatteryReportsNothingOfOne() {
+        val raw = BatteryRaw(
+            level = 0, scale = 100, status = 3, plugged = 0, temperature = 0, health = 2, present = false,
+        )
+        for (sensor in listOf(
+            PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGING, PhoneSensor.CHARGER, PhoneSensor.BATTERY_TEMPERATURE,
+            PhoneSensor.BATTERY_HEALTH,
+        )) assertNull(sensor.id, battery(sensor, raw))
+    }
+
+    @Test
     fun theLevelIsAPercentageOfTheScale() {
         assertEquals("0|83", battery(PhoneSensor.BATTERY_LEVEL, BatteryRaw(level = 83, scale = 100)))
         assertEquals("0|50", battery(PhoneSensor.BATTERY_LEVEL, BatteryRaw(level = 100, scale = 200)))

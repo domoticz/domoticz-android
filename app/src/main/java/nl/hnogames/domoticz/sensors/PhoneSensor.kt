@@ -2,8 +2,7 @@ package nl.hnogames.domoticz.sensors
 
 /**
  * The device types the sensors use. [mappedType] is what createdevice takes. [replyType] and [replySubType] are what
- * Domoticz is expected to call them in its device list; they only serve to find a device again after a lost reply and
- * are not yet proved against a server.
+ * Domoticz calls them in its device list; they only serve to find a device again after a lost reply.
  */
 enum class SensorDeviceType(
     val mappedType: Int,

@@ -96,25 +96,30 @@ class SensorStore(private val prefs: SensorPrefs) {
 
     /**
      * What is known about [target], one of [servers]: an empty record when nothing is, null when the data cannot be
-     * read.
+     * read or [target] is not one of them.
      */
     fun record(target: ServerInfo, servers: List<ServerInfo>): ServerRecord? = synchronized(LOCK) {
+        if (target !in servers) return null
         val document = load() ?: return null
         val records = document.optJSONArray(SERVERS) ?: return ServerRecord()
         val at = indexOf(records, target, servers)
         if (at < 0) ServerRecord() else record(records.getJSONObject(at))
     }
 
-    /** Changes the record of [target] in one commit. False when the data cannot be read or written. */
+    /**
+     * Changes the record of [target] in one commit. False when the data cannot be read or written, or [target] is not
+     * one of [servers].
+     */
     fun update(target: ServerInfo, servers: List<ServerInfo>, change: (ServerRecord) -> ServerRecord): Boolean =
-        write { document ->
+        target in servers && write { document ->
             val records = document.optJSONArray(SERVERS) ?: JSONArray()
             var at = indexOf(records, target, servers)
             if (at < 0) at = records.length()
             val json = records.optJSONObject(at) ?: JSONObject()
             val next = change(record(json))
             // the server as it is called now, so that the next rename is followed too
-            json.put(ID, target.serverUniqueId).put(NAME, target.serverName)
+            // a null would leave the member out, and the document unreadable
+            json.put(ID, target.serverUniqueId).put(NAME, target.serverName.orEmpty())
             records.put(at, fill(json, next))
             document.put(SERVERS, records)
         }
@@ -128,7 +133,7 @@ class SensorStore(private val prefs: SensorPrefs) {
         }
         return meant.firstOrNull {
             val record = records.getJSONObject(it)
-            record.getString(ID) == target.serverUniqueId && record.getString(NAME) == target.serverName
+            record.getString(ID) == target.serverUniqueId && record.getString(NAME) == target.serverName.orEmpty()
         } ?: meant.firstOrNull() ?: -1
     }
 

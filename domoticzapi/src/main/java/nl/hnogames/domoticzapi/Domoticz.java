@@ -969,10 +969,14 @@ public class Domoticz {
         GetResultRequest(new HardwareParser(receiver), url, true, true);
     }
 
-    /** Every device of the server, also unused ones, never from the cache. Scenes can be among them. */
+    /**
+     * Every device of the server, also unused ones and ones outside the account's "shared devices" selection, never from
+     * the cache. Scenes can be among them.
+     */
     public void getAllDevicesFresh(DevicesReceiver receiver) {
         final DevicesParser devicesParser = new DevicesParser(receiver);
-        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.DASHBOARD);
+        // without used=all an administrator with a selection is only told about the selected devices
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.DASHBOARD) + "&used=all";
         GetResultRequest(new JSONParserInterface() {
             @Override
             public void parseResult(String result) {
@@ -1298,7 +1302,19 @@ public class Domoticz {
         getDevicesByIds(receiver, ids, true);
     }
 
+    /**
+     * Like {@link #getDevicesByIdsFresh}, also with devices outside the account's "shared devices" selection: a device
+     * the app has just made is not in it.
+     */
+    public void getOwnDevicesFresh(DevicesReceiver receiver, List<Integer> ids) {
+        getDevicesByIds(receiver, ids, true, "&used=all");
+    }
+
     private void getDevicesByIds(DevicesReceiver receiver, List<Integer> ids, boolean noCache) {
+        getDevicesByIds(receiver, ids, noCache, "");
+    }
+
+    private void getDevicesByIds(DevicesReceiver receiver, List<Integer> ids, boolean noCache, String more) {
         if (ids == null || ids.isEmpty()) {
             receiver.onReceiveDevices(new ArrayList<>());
             return;
@@ -1324,7 +1340,7 @@ public class Domoticz {
                     devicesParser.onError(error);
             }
         };
-        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + sb.toString();
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Get.STATUS) + sb.toString() + more;
         Log.i("DEVICES_BULK", "url: " + LogRedactor.redactUrl(url));
         GetResultRequest(parser, url, true, noCache);
     }

@@ -30,6 +30,7 @@ class AndroidPhoneSource(context: Context) : PhoneSource {
             plugged = extra(BatteryManager.EXTRA_PLUGGED),
             temperature = extra(BatteryManager.EXTRA_TEMPERATURE),
             health = extra(BatteryManager.EXTRA_HEALTH),
+            present = intent.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true),
         )
     }
 

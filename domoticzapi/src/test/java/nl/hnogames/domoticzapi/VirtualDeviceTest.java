@@ -269,15 +269,27 @@ public class VirtualDeviceTest {
     }
 
     @Test
-    public void allDevicesAreAskedWithoutTheUsedFilter() throws Exception {
+    public void allDevicesAreAskedAlsoUnusedAndUnshared() throws Exception {
         domoticz.getAllDevicesFresh(answer);
         Request<?> request = queue.next();
         assertFalse(request.shouldCache());
         assertEquals("getdevices", sent(request).get("param"));
         assertEquals("all", sent(request).get("filter"));
-        assertNull(sent(request).get("used"));
+        assertEquals("all", sent(request).get("used"));
         Answers.ok(request, result("[]"), null);
         assertEquals(0, answer.devices.size());
         assertNull(answer.error);
+    }
+
+    @Test
+    public void ownDevicesAreAskedAlsoOutsideTheSelection() throws Exception {
+        domoticz.getOwnDevicesFresh(answer, java.util.Arrays.asList(3, 4));
+        Request<?> request = queue.next();
+        assertFalse(request.shouldCache());
+        assertEquals("3,4", sent(request).get("rid"));
+        assertEquals("all", sent(request).get("used"));
+
+        domoticz.getDevicesByIdsFresh(answer, java.util.Arrays.asList(3));
+        assertNull(sent(queue.next()).get("used"));
     }
 }

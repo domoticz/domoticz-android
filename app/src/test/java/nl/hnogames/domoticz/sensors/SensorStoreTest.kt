@@ -133,9 +133,28 @@ class SensorStoreTest {
 
         val again = server("new", "House")
         assertEquals(4, store.record(again, listOf(again, office))!!.hardwareIdx)
-        assertNull(store.record(server("x", "Other"), listOf(server("x", "Other")))!!.hardwareIdx)
+        val other = server("x", "Other")
+        assertNull(store.record(other, listOf(other))!!.hardwareIdx)
         assertEquals(8, store.record(office, listOf(again, office))!!.hardwareIdx)
         assertEquals(2, JSONObject(prefs.document).getJSONArray("servers").length())
+    }
+
+    @Test
+    fun aServerWhichIsNotInTheListHasNoRecord() {
+        val other = server("x", "Other")
+        assertNull(store.record(other, servers))
+        assertFalse(store.update(other, servers) { record })
+        assertFalse(store.update(other, servers) { record })
+        assertTrue(prefs.values.isEmpty())
+    }
+
+    @Test
+    fun aServerWithoutANameLeavesTheDataReadable() {
+        val nameless = ServerInfo().apply { setServerUniqueId("n") }
+        assertTrue(store.update(nameless, listOf(nameless)) { record })
+        assertEquals(4, store.record(nameless, listOf(nameless))!!.hardwareIdx)
+        store.update(nameless, listOf(nameless)) { it }
+        assertEquals(1, JSONObject(prefs.document).getJSONArray("servers").length())
     }
 
     @Test

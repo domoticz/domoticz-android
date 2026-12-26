@@ -20,7 +20,8 @@ class SensorIdentityTest {
         subType: String = "Percentage",
     ) = ListedDevice(idx, hardwareIdx, hardwareName, name, type, subType)
 
-    private fun check(vararg devices: ListedDevice) = SensorIdentity.check(ref, code, devices.toList())
+    private fun check(vararg devices: ListedDevice) =
+        SensorIdentity.check(ref, "Pixel Battery level", code, devices.toList())
 
     @Test
     fun aCodeIsSixLettersOrDigits() {
@@ -60,7 +61,21 @@ class SensorIdentityTest {
     @Test
     fun aDeviceStaysOwnAfterARename() {
         assertEquals(Ownership.OWN, check(listed()))
-        assertEquals(Ownership.OWN, check(listed(name = "Battery", hardwareName = "My phone")))
+        assertEquals(Ownership.OWN, check(listed(name = "Battery")))
+        assertEquals(Ownership.OWN, check(listed(hardwareName = "My phone")))
+    }
+
+    @Test
+    fun theUsersOwnDeviceAtTheStoredIdxIsNotOwn() {
+        // a restored database: same idx, hardware idx and type, but neither our code nor our name
+        assertEquals(Ownership.DIFFERENT, check(listed(name = "Kitchen", hardwareName = "Dummy")))
+    }
+
+    @Test
+    fun aNameLosesWhatTheServerWouldDecodeAgain() {
+        assertEquals("100 pure", SensorIdentity.cleanName("100% pure"))
+        assertEquals("A41B", SensorIdentity.cleanName("A%41+B"))
+        assertEquals("Phone", SensorIdentity.cleanName("%+"))
     }
 
     @Test

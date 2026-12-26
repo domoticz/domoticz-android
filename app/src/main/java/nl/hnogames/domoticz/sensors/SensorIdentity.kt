@@ -43,10 +43,11 @@ object SensorIdentity {
 
     /**
      * The phone's name as used in names: at most 40 characters, without what a server may change (control characters,
-     * angle brackets) and without a leading "$", which would hide the device in Domoticz.
+     * angle brackets, and "%" and "+" as Domoticz decodes the name of new hardware a second time) and without a leading
+     * "$", which would hide the device in Domoticz.
      */
     fun cleanName(phoneName: String): String {
-        val kept = phoneName.filterNot { it.isISOControl() || it == '<' || it == '>' }
+        val kept = phoneName.filterNot { it.isISOControl() || it == '<' || it == '>' || it == '%' || it == '+' }
             .trim().trimStart('$').trim()
         val count = kept.codePointCount(0, kept.length)
         val cut = if (count <= NAME_LENGTH) kept else kept.substring(0, kept.offsetByCodePoints(0, NAME_LENGTH)).trim()
@@ -74,13 +75,17 @@ object SensorIdentity {
                 it.type == sensor.type.replyType && it.subType == sensor.type.replySubType
         }
 
-    /** Only an [Ownership.OWN] device may be written to. Renaming the device or the hardware keeps it own. */
-    fun check(stored: DeviceRef, code: String, listed: List<ListedDevice>): Ownership {
+    /**
+     * Only an [Ownership.OWN] device may be written to. Idx and type alone prove nothing, as a restored or rebuilt server
+     * gives them to other devices: the hardware also has to carry [code], or the device still the [name] it was made
+     * with. Renaming either one keeps it own.
+     */
+    fun check(stored: DeviceRef, name: String, code: String, listed: List<ListedDevice>): Ownership {
         val found = listed.filter { !it.isScene && it.idx == stored.idx }
         if (found.isEmpty()) return Ownership.MISSING
         val own = found.all {
             it.hardwareIdx == stored.hardwareIdx && it.type == stored.type && it.subType == stored.subType &&
-                (codeOf(it.hardwareName) ?: code) == code
+                codeOf(it.hardwareName).let { found -> found == code || (found == null && it.name == name) }
         }
         return if (own) Ownership.OWN else Ownership.DIFFERENT
     }

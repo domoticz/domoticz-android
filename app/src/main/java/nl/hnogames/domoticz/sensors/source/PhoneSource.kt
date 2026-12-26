@@ -12,6 +12,8 @@ class BatteryRaw(
     /** In tenths of a degree Celsius. */
     val temperature: Int = MISSING,
     val health: Int = MISSING,
+    /** False for a phone without a battery: its other numbers then mean nothing. */
+    val present: Boolean = true,
 )
 
 /** The transports of the network in use. With a VPN these include those of the network below it, where known. */
