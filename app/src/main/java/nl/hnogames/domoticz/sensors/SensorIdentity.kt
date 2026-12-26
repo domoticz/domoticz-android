@@ -16,6 +16,8 @@ class ListedDevice(
     val name: String,
     val type: String,
     val subType: String,
+    /** Whether the server shows a switch as on; null when it says neither. */
+    val on: Boolean? = null,
 ) {
     /** Scenes and groups number their idx apart from devices. */
     val isScene: Boolean get() = type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP
@@ -23,8 +25,14 @@ class ListedDevice(
     companion object {
         fun of(device: DevicesInfo) = ListedDevice(
             device.idx, device.hardwareID, device.hardwareName.orEmpty(), device.name.orEmpty(),
-            device.type.orEmpty(), device.subType.orEmpty(),
+            device.type.orEmpty(), device.subType.orEmpty(), switchState(device.status),
         )
+
+        fun switchState(status: String?): Boolean? = when {
+            status.equals("On", ignoreCase = true) -> true
+            status.equals("Off", ignoreCase = true) -> false
+            else -> null
+        }
     }
 }
 

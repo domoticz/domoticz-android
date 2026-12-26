@@ -35,6 +35,7 @@ class SensorRunTest {
     private class Device(var idx: Int, var hardwareIdx: Int, var name: String, var type: String, var subType: String) {
         var used = true
         var icon: Int? = null
+        var status: String? = null
     }
 
     /** A server which does what it is asked, and can lose the reply or die with the process afterwards. */
@@ -66,7 +67,7 @@ class SensorRunTest {
         private fun listed(of: List<Device>) = of.map { device ->
             ListedDevice(
                 device.idx, device.hardwareIdx, hardware.first { it.first == device.hardwareIdx }.second,
-                device.name, device.type, device.subType,
+                device.name, device.type, device.subType, ListedDevice.switchState(device.status),
             )
         }
 
@@ -82,6 +83,8 @@ class SensorRunTest {
 
         override fun update(idx: Int, value: SensorValue) = call("update $idx") {
             updates += idx to "${value.nvalue}|${value.svalue}"
+            devices.firstOrNull { it.idx == idx && it.type == SensorDeviceType.SWITCH.replyType }?.status =
+                if (value.nvalue == 1) "On" else "Off"
             Unit
         }
 
@@ -260,6 +263,28 @@ class SensorRunTest {
         phone.level = 79
         run()
         assertEquals(listOf("read", "update ${server.device(PhoneSensor.BATTERY_LEVEL).idx}"), server.calls)
+    }
+
+    @Test
+    fun aSwitchWhichWasChangedOnTheServerIsSetBackOnce() {
+        run()
+        val charging = server.device(PhoneSensor.CHARGING)
+        val connection = server.device(PhoneSensor.CONNECTION)
+        charging.status = "Off"
+        // what a text shows is not compared: the server may have cleaned it
+        connection.status = "Off"
+        server.updates.clear()
+        now += 60_000
+        run()
+        assertEquals(listOf(charging.idx to "1|"), server.updates)
+
+        server.updates.clear()
+        run()
+        charging.status = null
+        run()
+        charging.status = "Set Level: 50 %"
+        run()
+        assertTrue(server.updates.isEmpty())
     }
 
     @Test
