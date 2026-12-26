@@ -1,0 +1,87 @@
+package nl.hnogames.domoticz.sensors
+
+import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import nl.hnogames.domoticzapi.Containers.HardwareInfo
+import nl.hnogames.domoticzapi.DomoticzValues
+import java.util.Random
+
+/** A device the app made, as read back from the server. */
+data class DeviceRef(val idx: Int, val hardwareIdx: Int, val type: String, val subType: String)
+
+/** A row of the server's device list. */
+class ListedDevice(
+    val idx: Int,
+    val hardwareIdx: Int,
+    val hardwareName: String,
+    val name: String,
+    val type: String,
+    val subType: String,
+) {
+    /** Scenes and groups number their idx apart from devices. */
+    val isScene: Boolean get() = type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP
+
+    companion object {
+        fun of(device: DevicesInfo) = ListedDevice(
+            device.idx, device.hardwareID, device.hardwareName.orEmpty(), device.name.orEmpty(),
+            device.type.orEmpty(), device.subType.orEmpty(),
+        )
+    }
+}
+
+enum class Ownership { OWN, MISSING, DIFFERENT }
+
+/** How this install knows its hardware and devices again. Names with the code are made and read only here. */
+object SensorIdentity {
+    private const val PREFIX = "Phone sensors: "
+    private const val ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
+    private const val CODE_LENGTH = 6
+    private const val NAME_LENGTH = 40
+    private val HARDWARE = Regex("^" + Regex.escape(PREFIX) + "(.*) \\[([a-z0-9]{$CODE_LENGTH})]$")
+
+    fun newCode(random: Random): String =
+        (1..CODE_LENGTH).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
+
+    /**
+     * The phone's name as used in names: at most 40 characters, without what a server may change (control characters,
+     * angle brackets) and without a leading "$", which would hide the device in Domoticz.
+     */
+    fun cleanName(phoneName: String): String {
+        val kept = phoneName.filterNot { it.isISOControl() || it == '<' || it == '>' }
+            .trim().trimStart('$').trim()
+        val count = kept.codePointCount(0, kept.length)
+        val cut = if (count <= NAME_LENGTH) kept else kept.substring(0, kept.offsetByCodePoints(0, NAME_LENGTH)).trim()
+        return cut.ifEmpty { "Phone" }
+    }
+
+    fun hardwareName(phoneName: String, code: String): String = "$PREFIX${cleanName(phoneName)} [$code]"
+
+    fun deviceName(phoneName: String, sensor: PhoneSensor): String = "${cleanName(phoneName)} ${sensor.deviceLabel}"
+
+    /** The install code in a hardware name; null for any other hardware, also one the user renamed. */
+    fun codeOf(hardwareName: String): String? = HARDWARE.find(hardwareName)?.groupValues?.get(2)
+
+    fun ownHardware(hardware: List<HardwareInfo>, code: String): HardwareInfo? =
+        hardware.firstOrNull { codeOf(it.name) == code }
+
+    /** Hardware of another install, or of this phone before it was installed again. */
+    fun foreignHardware(hardware: List<HardwareInfo>, code: String): List<HardwareInfo> =
+        hardware.filter { val other = codeOf(it.name); other != null && other != code }
+
+    /** A device which was asked for before, and whose reply got lost. */
+    fun existingDevice(listed: List<ListedDevice>, hardwareIdx: Int, name: String, sensor: PhoneSensor): ListedDevice? =
+        listed.firstOrNull {
+            !it.isScene && it.hardwareIdx == hardwareIdx && it.name == name &&
+                it.type == sensor.type.replyType && it.subType == sensor.type.replySubType
+        }
+
+    /** Only an [Ownership.OWN] device may be written to. Renaming the device or the hardware keeps it own. */
+    fun check(stored: DeviceRef, code: String, listed: List<ListedDevice>): Ownership {
+        val found = listed.filter { !it.isScene && it.idx == stored.idx }
+        if (found.isEmpty()) return Ownership.MISSING
+        val own = found.all {
+            it.hardwareIdx == stored.hardwareIdx && it.type == stored.type && it.subType == stored.subType &&
+                (codeOf(it.hardwareName) ?: code) == code
+        }
+        return if (own) Ownership.OWN else Ownership.DIFFERENT
+    }
+}
