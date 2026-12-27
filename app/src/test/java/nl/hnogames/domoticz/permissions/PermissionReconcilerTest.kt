@@ -1,7 +1,9 @@
 package nl.hnogames.domoticz.permissions
 
+import nl.hnogames.domoticz.sensors.ChosenServer
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorState
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,6 +42,28 @@ class PermissionReconcilerTest {
         assertFalse(inUse(state(on = false, chosen = true)))
         assertFalse(inUse(state(on = true, chosen = false)))
         assertFalse(inUse(null))
+    }
+
+    @Test
+    fun theHomeWiFiCountsWhileTheSensorsNeedItForHttp() {
+        fun server(secure: Boolean = false, address: String = "192.168.1.2", ssids: Set<String>? = setOf("a")) =
+            ServerInfo().apply {
+                serverName = "Home"
+                setServerUniqueId("h")
+                remoteServerUrl = address
+                remoteServerSecure = secure
+                setLocalServerSsid(ssids?.let(::LinkedHashSet))
+            }
+        fun state(sensor: PhoneSensor, on: Boolean = true) =
+            SensorState(on, 15, mapOf(sensor to true), ChosenServer("h", "Home"), null, null, null, 0)
+        val located = state(PhoneSensor.COORDINATES)
+        assertTrue(sensorsUseHomeWifi(located, listOf(server())))
+        assertFalse(sensorsUseHomeWifi(located, listOf(server(secure = true))))
+        assertFalse(sensorsUseHomeWifi(located, listOf(server(address = "home.example"))))
+        assertFalse(sensorsUseHomeWifi(located, listOf(server(ssids = null))))
+        assertFalse(sensorsUseHomeWifi(state(PhoneSensor.COORDINATES, on = false), listOf(server())))
+        assertFalse(sensorsUseHomeWifi(state(PhoneSensor.BATTERY_LEVEL), listOf(server())))
+        assertFalse(sensorsUseHomeWifi(null, listOf(server())))
     }
 
     @Test

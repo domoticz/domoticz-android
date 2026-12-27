@@ -13,6 +13,8 @@ import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.service.WifiReceiverManager
 import nl.hnogames.domoticz.utils.GeoUtils
 import nl.hnogames.domoticz.utils.SharedPrefUtil
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerMatch
 
 /**
  * Keeps features and permissions in line. A feature whose switch is on but whose permission was revoked is
@@ -36,9 +38,10 @@ object PermissionReconciler {
             Feature.SPEECH -> prefs.isSpeechEnabled
             Feature.NOTIFICATIONS -> prefs.isNotificationsEnabled
             Feature.LOCAL_SSID -> runCatching {
-                StaticHelper.getServerUtil(context).getEnabledServerList().any {
+                val servers = StaticHelper.getServerUtil(context).getEnabledServerList()
+                servers.any {
                     it.getIsLocalServerAddressDifferent() && !it.getLocalServerSsid().isNullOrEmpty()
-                }
+                } || (!EntitlementRepository.isPaused() && sensorsUseHomeWifi(SensorStore.of(context).state(), servers))
             }.getOrDefault(false)
             Feature.LOCAL_NETWORK -> LocalNetwork.isNeeded(context)
             Feature.SENSOR_LOCATION -> anySensorNeeds(feature, SensorStore.of(context).state())
@@ -148,6 +151,20 @@ internal fun anySensorNeeds(
     state: SensorState?,
     featureOf: (PhoneSensor) -> Feature? = { it.feature },
 ): Boolean = state != null && state.on && PhoneSensor.values().any { featureOf(it) == feature && state.chosen(it) }
+
+/**
+ * Whether the home Wi-Fi names of the sensors' server decide if a position may go there: it has only one address, a
+ * local one over http, and a location sensor is on.
+ */
+internal fun sensorsUseHomeWifi(state: SensorState?, servers: List<ServerInfo>): Boolean {
+    if (state == null || !state.on || PhoneSensor.values().none { it.location && state.chosen(it) }) return false
+    val server = state.server?.let { ServerMatch.find(servers, it.id, it.name) } ?: return false
+    if (server.isLocalServerAddressDifferent || server.remoteServerSecure || server.localServerSsid.isNullOrEmpty()) {
+        return false
+    }
+    val host = LocalNetwork.hostOf(server.remoteServerUrl.orEmpty()) ?: return false
+    return LocalNetwork.isLocalLiteralOrName(host)
+}
 
 /** Restart only on a false -> true transition of an enabled feature; an unknown previous state just seeds. */
 internal fun shouldRestart(was: Boolean?, usable: Boolean, enabled: Boolean): Boolean =

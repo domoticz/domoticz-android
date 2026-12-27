@@ -12,6 +12,9 @@ class Prefix(private val address: ByteArray, val length: Int) {
     }
 
     fun sameFamily(ip: ByteArray) = ip.size == address.size
+
+    /** Whether every address which begins with these bits also begins with those of [range]. */
+    fun inside(range: Prefix) = length >= range.length && range.holds(address)
 }
 
 /** A route of a VPN; [unicast] is false for a throw or unreachable route, and for one of an unknown kind. */
@@ -21,8 +24,19 @@ class TunnelRoute(val to: Prefix, val unicast: Boolean)
 class PhysicalLink<T>(val network: T, val local: Boolean, val validated: Boolean)
 
 object Tunnel {
+    /** The ranges for private networks, those of carriers and of mesh VPNs, and the local ones of IPv6. */
+    private val PRIVATE = listOf(
+        Prefix(byteArrayOf(10, 0, 0, 0), 8),
+        Prefix(byteArrayOf(172.toByte(), 16, 0, 0), 12),
+        Prefix(byteArrayOf(192.toByte(), 168.toByte(), 0, 0), 16),
+        Prefix(byteArrayOf(100, 64, 0, 0), 10),
+        Prefix(ByteArray(16).also { it[0] = 0xfc.toByte() }, 7),
+    )
+
     /**
-     * Whether what is sent to [ip] goes into the VPN. The longest route which holds it decides. [own] are the
+     * Whether what is sent to [ip] goes into a VPN to a private network. The longest route which holds it decides,
+     * and it has to lie wholly in one of the private ranges: a default or other broad route is also that of a
+     * commercial or blocking VPN, which cannot be told from one to home. [own] are the
      * addresses of the VPN itself: without one of the family, Android blocks or bypasses that family. [connected] is
      * what is reachable directly on the other networks, null when those are not known: a VPN may let that pass it by
      * ("allow LAN"), which Android does not tell, so there only a route at least as exact counts.
@@ -31,7 +45,8 @@ object Tunnel {
         if (connected == null || own.none { it.sameFamily(ip) }) return false
         val matching = routes.filter { it.to.holds(ip) }
         val longest = matching.maxOfOrNull { it.to.length } ?: return false
-        if (!matching.filter { it.to.length == longest }.all { it.unicast }) return false
+        val best = matching.filter { it.to.length == longest }
+        if (!best.all { route -> route.unicast && PRIVATE.any { route.to.inside(it) } }) return false
         return connected.none { it.holds(ip) && it.length > longest }
     }
 

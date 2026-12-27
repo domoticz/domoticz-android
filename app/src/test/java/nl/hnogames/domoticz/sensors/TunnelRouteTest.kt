@@ -25,41 +25,57 @@ class TunnelRouteTest {
 
     @Test
     fun theLongestRouteWhichHoldsTheAddressDecides() {
-        assertEquals(true, carries("192.168.1.25", "0.0.0.0/0"))
         assertEquals(true, carries("192.168.1.25", "192.168.1.0/24"))
+        assertEquals(true, carries("192.168.1.25", "0.0.0.0/0", "192.168.0.0/16"))
         assertEquals(false, carries("192.168.1.25", "10.8.0.0/24", "192.168.2.0/24"))
         assertEquals(false, carries("192.168.1.25", "0.0.0.0/0", "!192.168.0.0/16"))
         assertEquals(true, carries("192.168.1.25", "!192.168.0.0/16", "192.168.1.25/32"))
         assertEquals(false, carries("192.168.1.25", "192.168.1.0/24", "!192.168.1.0/24"))
         assertEquals(false, carries("192.168.1.25"))
-        // split in two halves, with the local ranges left out
-        assertEquals(false, carries("192.168.1.25", "0.0.0.0/1", "128.0.0.0/2", "193.0.0.0/8"))
+    }
+
+    @Test
+    fun onlyARouteWithinAPrivateRangeCounts() {
+        // a full tunnel, whole or in halves, can be that of a commercial VPN
+        assertEquals(false, carries("192.168.1.25", "0.0.0.0/0"))
+        assertEquals(false, carries("192.168.1.25", "0.0.0.0/1", "128.0.0.0/1"))
+        assertEquals(false, carries("192.168.1.25", "192.0.0.0/8"))
+        assertEquals(false, carries("192.168.1.25", "192.168.0.0/15"))
+        assertEquals(true, carries("192.168.1.25", "192.168.0.0/16"))
+        assertEquals(true, carries("10.1.2.3", "10.0.0.0/8"))
+        assertEquals(true, carries("172.31.2.3", "172.16.0.0/12"))
+        assertEquals(false, carries("172.31.2.3", "172.0.0.0/8"))
+        assertEquals(true, carries("100.100.1.1", "100.64.0.0/10"))
+        assertEquals(false, carries("100.100.1.1", "100.0.0.0/8"))
+        // not a private address, however exact the route
+        assertEquals(false, carries("8.8.8.8", "8.8.8.8/32"))
+        assertEquals(false, carries("fd00::25", "::/0"))
+        assertEquals(false, carries("fd00::25", "f000::/4"))
+        assertEquals(true, carries("fd00::25", "fc00::/7"))
     }
 
     @Test
     fun aFamilyOnlyGoesInWithAnAddressAndARouteOfIt() {
-        assertEquals(true, carries("fd00::25", "::/0"))
         assertEquals(true, carries("fd00::25", "fd00::/8"))
-        assertEquals(false, carries("fd00::25", "0.0.0.0/0"))
-        assertEquals(false, carries("192.168.1.25", "::/0"))
-        assertEquals(false, carries("fd00::25", "!::/0"))
+        assertEquals(false, carries("fd00::25", "10.0.0.0/8"))
+        assertEquals(false, carries("192.168.1.25", "fc00::/7"))
+        assertEquals(false, carries("fd00::25", "!fd00::/8"))
         // an unreachable route of an older Android, of which the kind cannot be asked
-        assertEquals(false, carries("fd00::25", "::/0", own = listOf(prefix("10.8.0.2/32"))))
+        assertEquals(false, carries("fd00::25", "fd00::/8", own = listOf(prefix("10.8.0.2/32"))))
     }
 
     @Test
     fun whatIsDirectlyReachableNeedsAnExactRoute() {
-        assertEquals(false, carries("192.168.1.25", "0.0.0.0/0", connected = hotel))
         assertEquals(false, carries("192.168.1.25", "192.168.0.0/16", connected = hotel))
         assertEquals(true, carries("192.168.1.25", "192.168.1.0/24", connected = hotel))
         assertEquals(true, carries("192.168.1.25", "192.168.1.25/32", connected = hotel))
-        assertEquals(false, carries("fd00::25", "::/0", connected = hotel))
-        assertEquals(true, carries("192.168.2.25", "0.0.0.0/0", connected = hotel))
+        assertEquals(false, carries("fd00::25", "fc00::/7", connected = hotel))
+        assertEquals(true, carries("192.168.2.25", "192.168.0.0/16", connected = hotel))
     }
 
     @Test
     fun withoutKnownNetworksBesideItNothingIsCounted() {
-        assertEquals(false, carries("192.168.1.25", "0.0.0.0/0", connected = null))
+        assertEquals(false, carries("192.168.1.25", "192.168.1.0/24", connected = null))
     }
 
     @Test
