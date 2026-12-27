@@ -32,4 +32,16 @@ interface VirtualDevices {
 
     /** Makes a device "not used". It stays on the server, with its history. */
     fun setUnused(idx: Int)
+
+    /**
+     * Also hidden devices and those of disabled hardware: those of [idx] which exist, or every device without [idx].
+     * For deciding what may be deleted.
+     */
+    fun completeDevices(idx: List<Int> = emptyList()): List<ListedDevice>
+
+    /** Deletes the device with its history. */
+    fun deleteDevice(idx: Int)
+
+    /** Deletes the hardware with everything in it. */
+    fun deleteHardware(idx: Int)
 }

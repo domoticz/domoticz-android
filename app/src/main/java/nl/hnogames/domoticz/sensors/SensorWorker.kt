@@ -77,8 +77,14 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         return LocalNetwork.usesLocalNetwork(server)
     }
 
-    private companion object {
-        const val TAG = "SensorWorker"
-        val GATE = RunGate()
+    companion object {
+        private const val TAG = "SensorWorker"
+        private val GATE = RunGate()
+
+        /** Holds the runs back while [block] changes what they use. False when a run goes right now. */
+        fun exclusive(context: Context, block: () -> Unit): Boolean {
+            val app = context.applicationContext
+            return GATE.exclusive(block) { SensorScheduler.runNow(app, it) }
+        }
     }
 }

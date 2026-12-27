@@ -98,6 +98,12 @@ class SensorRunTest {
 
         override fun setUnused(idx: Int) = call("unused $idx") { devices.first { it.idx == idx }.used = false }
 
+        override fun completeDevices(idx: List<Int>) = throw AssertionError("a run deletes nothing")
+
+        override fun deleteDevice(idx: Int) = throw AssertionError("a run deletes nothing")
+
+        override fun deleteHardware(idx: Int) = throw AssertionError("a run deletes nothing")
+
         fun count(name: String) = calls.count { it.startsWith(name) }
 
         fun device(sensor: PhoneSensor) = devices.first { it.name.endsWith(sensor.deviceLabel) }

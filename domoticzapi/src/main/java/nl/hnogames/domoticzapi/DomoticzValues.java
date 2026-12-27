@@ -300,6 +300,8 @@ public class DomoticzValues {
                 int UPDATE_DEVICE = 65;
                 int DEVICE_ICON = 66;
                 int DEVICE_UNUSED = 67;
+                int DEVICE_DELETE = 68;
+                int HARDWARE_DELETE = 69;
             }
 
             @SuppressWarnings("SpellCheckingInspection")
@@ -555,6 +557,8 @@ public class DomoticzValues {
             String HARDWARE = "/json.htm?type=command&param=gethardware";
             String UPDATE_DEVICE = "/json.htm?type=command&param=udevice";
             String DEVICE_UNUSED = "/json.htm?type=command&param=setdevused&idx=";
+            String DEVICE_DELETE = "/json.htm?type=command&param=deletedevice&idx=";
+            String HARDWARE_DELETE = "/json.htm?type=command&param=deletehardware&idx=";
         }
 
         interface Event {

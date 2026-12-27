@@ -29,7 +29,7 @@ enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE }
 
-enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW }
+enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
 
 sealed class SensorsRow {
     /** [devicesStay] says that turning off left devices in Domoticz. */
@@ -245,6 +245,9 @@ object SensorsModel {
             group(category, rest, of - rest.size, of)
         }
         if (searching && !found) rows += SensorsRow.NoMatch
+        if (!searching && !serverGone && known.devices.values.any { it.ref != null }) {
+            rows += SensorsRow.Setting(SensorsSetting.REMOVE, "", true)
+        }
         return rows
     }
 

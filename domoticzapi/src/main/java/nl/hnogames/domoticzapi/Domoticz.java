@@ -961,6 +961,21 @@ public class Domoticz {
         requireOkCommand(url, "setdevused", receiver);
     }
 
+    /**
+     * Deletes one device and its history. There is no way back: only for a device which the caller has just proven to
+     * be its own.
+     */
+    public void deleteVirtualDevice(int idx, setCommandReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.DEVICE_DELETE) + idx;
+        requireOkCommand(url, "deletedevice", receiver);
+    }
+
+    /** Deletes hardware with every device in it: only for hardware which was just seen to be empty. */
+    public void deleteVirtualHardware(int idx, setCommandReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.HARDWARE_DELETE) + idx;
+        requireOkCommand(url, "deletehardware", receiver);
+    }
+
     /** Sets what a device reports. A status ERR reply is an error. */
     public void updateVirtualDevice(int idx, int nvalue, String svalue, setCommandReceiver receiver) {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UPDATE_DEVICE)
@@ -1003,9 +1018,13 @@ public class Domoticz {
      * the cache. Scenes can be among them.
      */
     public void getAllDevicesFresh(DevicesReceiver receiver) {
+        getDevicesFresh(receiver, "&used=all");
+    }
+
+    private void getDevicesFresh(DevicesReceiver receiver, String which) {
         final DevicesParser devicesParser = new DevicesParser(receiver);
         // without used=all an administrator with a selection is only told about the selected devices
-        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.DASHBOARD) + "&used=all";
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.DASHBOARD) + which;
         GetResultRequest(new JSONParserInterface() {
             @Override
             public void parseResult(String result) {
@@ -1020,6 +1039,21 @@ public class Domoticz {
                     devicesParser.onError(error);
             }
         }, url, true, true);
+    }
+
+    /** Without these, hidden devices and those of disabled hardware are left out. */
+    private static final String COMPLETE = "&used=all&displayhidden=1&displaydisabled=1";
+
+    /**
+     * Like {@link #getAllDevicesFresh}, also hidden devices and those of disabled hardware: the devices of {@code ids},
+     * or every device when there are none. For deciding what may be deleted.
+     */
+    public void getCompleteDevicesFresh(DevicesReceiver receiver, List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            getDevicesFresh(receiver, COMPLETE);
+        } else {
+            getDevicesByIds(receiver, ids, true, COMPLETE);
+        }
     }
 
     private static String encodeQueryValue(String value) {

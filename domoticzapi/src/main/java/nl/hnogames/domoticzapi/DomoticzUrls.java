@@ -538,6 +538,14 @@ public class DomoticzUrls {
                 url = DomoticzValues.Url.System.DEVICE_UNUSED;
                 break;
 
+            case DomoticzValues.Json.Url.Request.DEVICE_DELETE:
+                url = DomoticzValues.Url.System.DEVICE_DELETE;
+                break;
+
+            case DomoticzValues.Json.Url.Request.HARDWARE_DELETE:
+                url = DomoticzValues.Url.System.HARDWARE_DELETE;
+                break;
+
             default:
                 throw new NullPointerException("getJsonGetUrl: No known JSON URL specified");
         }

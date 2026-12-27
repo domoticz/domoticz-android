@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorStore
+import nl.hnogames.domoticz.ui.routines.RoutineConfirmDialog
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -24,6 +25,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
     private lateinit var store: SensorStore
     private lateinit var sensor: PhoneSensor
     private lateinit var readings: SensorsViewModel
+    private lateinit var removal: RemovalFlow
 
     // kept here: the preferences only hold it weakly
     private val stored = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
@@ -53,6 +55,10 @@ class SensorDetailActivity : AppCompatAssistActivity() {
 
         readings = ViewModelProvider(this)[SensorsViewModel::class.java]
         readings.read.observe(this) { refresh() }
+        removal = RemovalFlow(this) { refresh() }
+        RoutineConfirmDialog.listen(supportFragmentManager, this) { action, _ -> removal.confirmed(action) }
+        removal.listen()
+        findViewById<View>(R.id.remove).setOnClickListener { removal.start(sensor) }
         findViewById<RadioGroup>(R.id.change_group).setOnCheckedChangeListener { _, checked ->
             val factor = factors[checked] ?: return@setOnCheckedChangeListener
             val options = store.state()?.options(sensor) ?: return@setOnCheckedChangeListener
@@ -104,6 +110,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
             device?.sent?.let { SensorText.ago(it.at).toString() } ?: getString(R.string.sensors_not_yet),
         )
         text(R.id.value_device, device?.takeIf { it.ref != null }?.name ?: getString(R.string.sensors_not_yet))
+        findViewById<View>(R.id.remove).visibility = if (device?.ref != null) View.VISIBLE else View.GONE
 
         val options = state.options(sensor)
         factors.entries.firstOrNull { it.value == options.factor }?.let {

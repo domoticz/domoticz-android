@@ -236,6 +236,10 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
                 view, R.drawable.sync_24px, context.getString(R.string.sensors_faster),
                 note = context.getString(R.string.sensors_faster_note), checked = row.checked, click = click,
             )
+            SensorsSetting.REMOVE -> bind(
+                view, R.drawable.error_outline_24px, context.getString(R.string.sensors_remove),
+                note = context.getString(R.string.sensors_remove_note), click = click,
+            )
             SensorsSetting.SEND_NOW -> bind(
                 view, R.drawable.send_24px, context.getString(R.string.sensors_send_now), click = click,
             )

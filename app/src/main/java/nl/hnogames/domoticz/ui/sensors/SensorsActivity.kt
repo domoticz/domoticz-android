@@ -54,6 +54,7 @@ import nl.hnogames.domoticzapi.Utils.SessionUtil
  */
 class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     private lateinit var store: SensorStore
+    private lateinit var removal: RemovalFlow
     private lateinit var manager: PermissionManager
     private lateinit var adapter: SensorsAdapter
     private lateinit var readings: SensorsViewModel
@@ -112,7 +113,9 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             refresh()
         }
         TextInputDialogFragment.listen(supportFragmentManager, this, NAME_SWITCH) { name -> switchServer(name.trim()) }
+        removal = RemovalFlow(this) { refresh() }
         RoutineConfirmDialog.listen(supportFragmentManager, this) { action, payload ->
+            if (removal.confirmed(action)) return@listen
             when (action) {
                 RESET -> reset()
                 GROUP_ON, GROUP_OFF ->
@@ -126,6 +129,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 refresh()
             }
         SensorScheduler.apply(this)
+        removal.listen()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -411,6 +415,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 SensorScheduler.apply(this)
                 refresh()
             }
+            SensorsSetting.REMOVE -> removal.start(null)
             SensorsSetting.SEND_NOW -> {
                 change(SensorActions::tryAgain)
                 SensorScheduler.runNow(this, force = true)

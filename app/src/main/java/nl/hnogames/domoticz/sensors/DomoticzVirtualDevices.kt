@@ -66,6 +66,17 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
         domoticz.setVirtualDeviceUnused(idx, done(answer))
     }
 
+    override fun completeDevices(idx: List<Int>): List<ListedDevice> =
+        list { domoticz, receiver -> domoticz.getCompleteDevicesFresh(receiver, idx) }
+
+    override fun deleteDevice(idx: Int) = ask<Unit> { domoticz, answer ->
+        domoticz.deleteVirtualDevice(idx, done(answer))
+    }
+
+    override fun deleteHardware(idx: Int) = ask<Unit> { domoticz, answer ->
+        domoticz.deleteVirtualHardware(idx, done(answer))
+    }
+
     private fun done(answer: Answer<Unit>) = object : setCommandReceiver {
         override fun onReceiveResult(result: String?) = answer.done(Unit)
         override fun onError(error: Exception?) = answer.failed(error)

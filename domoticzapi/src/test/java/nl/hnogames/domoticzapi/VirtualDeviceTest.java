@@ -147,6 +147,33 @@ public class VirtualDeviceTest {
     }
 
     @Test
+    public void deletingNamesExactlyOne() throws Exception {
+        domoticz.deleteVirtualDevice(7, answer);
+        Map<String, String> device = sent(queue.next());
+        assertEquals("deletedevice", device.get("param"));
+        assertEquals("7", device.get("idx"));
+
+        domoticz.deleteVirtualHardware(4, answer);
+        Map<String, String> hardware = sent(queue.next());
+        assertEquals("deletehardware", hardware.get("param"));
+        assertEquals("4", hardware.get("idx"));
+    }
+
+    @Test
+    public void theListForDeletingLeavesNothingOut() throws Exception {
+        domoticz.getCompleteDevicesFresh(answer, java.util.Collections.emptyList());
+        domoticz.getCompleteDevicesFresh(answer, java.util.Arrays.asList(7, 8));
+        for (int i = 0; i < 2; i++) {
+            Request<?> request = queue.next();
+            Map<String, String> query = sent(request);
+            assertEquals("all", query.get("used"));
+            assertEquals("1", query.get("displayhidden"));
+            assertEquals("1", query.get("displaydisabled"));
+            assertFalse(request.shouldCache());
+        }
+    }
+
+    @Test
     public void addingHardwareSendsTheNameAsTypedAndAnswersTheIdx() throws Exception {
         domoticz.addVirtualHardware(NAME, answer);
         Request<?> request = queue.next();

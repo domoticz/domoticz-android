@@ -8,6 +8,16 @@ class RunGate {
     private var running = false
     private var skipped: Boolean? = null
 
+    /** Runs [block] while no run goes, and holds runs back meanwhile. False, without running it, when one goes. */
+    fun exclusive(block: () -> Unit, again: (Boolean) -> Unit): Boolean {
+        synchronized(this) {
+            if (running) return false
+            running = true
+        }
+        finishing(block, again)
+        return true
+    }
+
     fun run(force: Boolean, block: () -> Unit, again: (Boolean) -> Unit) {
         synchronized(this) {
             if (running) {
@@ -16,6 +26,10 @@ class RunGate {
             }
             running = true
         }
+        finishing(block, again)
+    }
+
+    private fun finishing(block: () -> Unit, again: (Boolean) -> Unit) {
         try {
             block()
         } finally {

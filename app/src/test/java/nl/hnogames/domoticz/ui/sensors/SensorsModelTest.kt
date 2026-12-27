@@ -80,6 +80,17 @@ class SensorsModelTest {
     }
 
     @Test
+    fun removingIsOfferedOnceThereIsADevice() {
+        fun offered(rows: List<SensorsRow>) =
+            rows.filterIsInstance<SensorsRow.Setting>().any { it.setting == SensorsSetting.REMOVE }
+        val record = ServerRecord(devices = mapOf(PhoneSensor.CHARGING to device()))
+        assertTrue(offered(rows(record)))
+        assertFalse(offered(rows()))
+        assertFalse(offered(rows(record, serverGone = true)))
+        assertFalse(offered(rows(ServerRecord(devices = mapOf(PhoneSensor.CHARGING to StoredDevice("asked"))))))
+    }
+
+    @Test
     fun offShowsEverySensorAndItsReadingWithoutABanner() {
         store.setResult(SensorResult.SIGN_IN, 1)
         val rows = rows()

@@ -2245,6 +2245,29 @@
     <string name="sensors_add_server">Add server</string>
     <string name="sensors_settings_summary">Send battery, connection and more to Domoticz</string>
     <string name="sensors_banner_overdue">No successful update for a while. Android may be holding the app back to save battery, or the app was force stopped. To help, set the battery use of this app to unrestricted.</string>
+    <string name="sensors_remove">Remove from Domoticz</string>
+    <string name="sensors_remove_note">Deletes the devices of this phone, with their history</string>
+    <string name="sensors_remove_confirm">Remove</string>
+    <plurals name="sensors_remove_question">
+        <item quantity="one">Remove this %1$d device from %2$s? Its history is deleted too. This cannot be undone.</item>
+        <item quantity="other">Remove these %1$d devices from %2$s? Their history is deleted too. This cannot be undone.</item>
+    </plurals>
+    <plurals name="sensors_removed">
+        <item quantity="one">%1$d device was removed.</item>
+        <item quantity="other">%1$d devices were removed.</item>
+    </plurals>
+    <plurals name="sensors_remove_kept">
+        <item quantity="one">%1$d device was not removed, because the app cannot be sure it is its own.</item>
+        <item quantity="other">%1$d devices were not removed, because the app cannot be sure they are its own.</item>
+    </plurals>
+    <string name="sensors_remove_gone">These devices are no longer on %1$s. Turn the sensors off and remove what is left of them there?</string>
+    <string name="sensors_remove_none">There are no devices to remove.</string>
+    <string name="sensors_remove_rights">Removing needs an administrator account.</string>
+    <string name="sensors_remove_sign_in">Sign in to the server first, then try again.</string>
+    <string name="sensors_remove_no_connection">The server could not be reached. Removing stopped.</string>
+    <string name="sensors_remove_failed">Removing stopped, because something went wrong.</string>
+    <string name="sensors_remove_doubtful">Nothing more was removed: the answer of the server cannot be relied on.</string>
+    <string name="sensors_remove_busy">Nothing was removed, as sensors are being sent right now. Try again in a moment.</string>
     <string name="sensors_faster">Faster while charging</string>
     <string name="sensors_faster_note">About every 5 minutes. This also means more work for your Domoticz server. Changes such as plugging in are also sent soon, but only while Android keeps the app in memory: unplugging can take until the next normal run.</string>
     <string name="sensors_battery_settings">Battery settings</string>
