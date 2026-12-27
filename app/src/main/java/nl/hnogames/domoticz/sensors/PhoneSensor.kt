@@ -73,7 +73,11 @@ enum class PhoneSensor(
     FREE_STORAGE("free_storage", true, SensorDeviceType.custom("GB"), "Free storage", 0.25, SensorCategory.SYSTEM),
     RINGER("ringer", true, SensorDeviceType.TEXT, "Ringer mode", null, SensorCategory.SOUND),
     DO_NOT_DISTURB("do_not_disturb", true, SensorDeviceType.SWITCH, "Do not disturb", null, SensorCategory.SOUND, icon = 13),
+    DO_NOT_DISTURB_MODE("do_not_disturb_mode", true, SensorDeviceType.TEXT, "Do not disturb mode", null, SensorCategory.SOUND),
     POWER_SAVING("power_saving", true, SensorDeviceType.SWITCH, "Power saving", null, SensorCategory.BATTERY, icon = 9),
+    // battery optimisation is off for this app
+    UNRESTRICTED_BATTERY("unrestricted_battery", true, SensorDeviceType.SWITCH, "Unrestricted battery use", null,
+        SensorCategory.BATTERY, icon = 9),
     NEXT_ALARM("next_alarm", true, SensorDeviceType.TEXT, "Next alarm", null, SensorCategory.SYSTEM),
     BATTERY_STATE("battery_state", true, SensorDeviceType.TEXT, "Battery state", null, SensorCategory.BATTERY),
     BATTERY_POWER("battery_power", true, SensorDeviceType.custom("W"), "Battery power", 1.0, SensorCategory.BATTERY),

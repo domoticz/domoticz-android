@@ -45,6 +45,9 @@ class AndroidSystemSource(context: Context) : SystemSource {
 
     override fun dozing(): Boolean? = service<PowerManager>()?.isDeviceIdleMode
 
+    override fun unrestrictedBattery(): Boolean? =
+        service<PowerManager>()?.isIgnoringBatteryOptimizations(context.packageName)
+
     override fun appInactive(): Boolean? = service<UsageStatsManager>()?.isAppInactive(context.packageName)
 
     override fun standbyBucket(): Int? =

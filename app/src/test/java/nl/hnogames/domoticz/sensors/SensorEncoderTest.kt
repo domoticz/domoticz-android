@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticz.sensors.source.PhoneMapping
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,6 +56,18 @@ class SensorEncoderTest {
         assertNull(sent(PhoneSensor.NEXT_ALARM, SensorReading.Text(SensorText.NONE)))
     }
 
+    @Test
+    fun eachDoNotDisturbModeHasItsOwnText() {
+        fun mode(filter: Int) = PhoneMapping.doNotDisturbMode(filter)
+            ?.let { sent(PhoneSensor.DO_NOT_DISTURB_MODE, it) }
+        assertEquals("0|Off", mode(1))
+        assertEquals("0|Priority only", mode(2))
+        assertEquals("0|Total silence", mode(3))
+        assertEquals("0|Alarms only", mode(4))
+        // Android does not know
+        assertEquals(null, mode(0))
+    }
+
     /** A device keeps its name and type after a release, and a stored choice its id. */
     @Test
     fun idsNamesAndTypesStayAsReleased() {
@@ -69,7 +82,9 @@ class SensorEncoderTest {
                 "free_storage|Free storage|f31f|1;GB",
                 "ringer|Ringer mode|f313|null",
                 "do_not_disturb|Do not disturb|f449|null",
+                "do_not_disturb_mode|Do not disturb mode|f313|null",
                 "power_saving|Power saving|f449|null",
+                "unrestricted_battery|Unrestricted battery use|f449|null",
                 "next_alarm|Next alarm|f313|null",
                 "battery_state|Battery state|f313|null",
                 "battery_power|Battery power|f31f|1;W",

@@ -2166,7 +2166,9 @@
     <string name="sensors_name_free_storage">Free storage</string>
     <string name="sensors_name_ringer">Ringer mode</string>
     <string name="sensors_name_do_not_disturb">Do not disturb</string>
+    <string name="sensors_name_do_not_disturb_mode">Do not disturb mode</string>
     <string name="sensors_name_power_saving">Power saving</string>
+    <string name="sensors_name_unrestricted_battery">Unrestricted battery use</string>
     <string name="sensors_name_next_alarm">Next alarm</string>
     <string name="sensors_name_battery_state">Battery state</string>
     <string name="sensors_name_battery_power">Battery power</string>
@@ -2217,6 +2219,7 @@
     <string name="sensors_name_dial_tone_volume">Dial tone volume</string>
     <string name="sensors_name_assistant_volume">Assistant volume</string>
     <string name="sensors_note_doze">Nearly always off, as the app does not send while the phone dozes.</string>
+    <string name="sensors_note_unrestricted_battery">On when battery optimisation is off for this app.</string>
     <string name="sensors_name_bluetooth">Bluetooth</string>
     <string name="sensors_name_wifi">Wi-Fi</string>
     <string name="sensors_name_wifi_speed">Wi-Fi speed</string>

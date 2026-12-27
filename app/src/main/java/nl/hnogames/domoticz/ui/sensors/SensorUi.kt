@@ -22,7 +22,12 @@ class SensorUi(
             PhoneSensor.FREE_STORAGE -> SensorUi(R.string.sensors_name_free_storage, R.drawable.dashboard_24px)
             PhoneSensor.RINGER -> SensorUi(R.string.sensors_name_ringer, R.drawable.notification_important_24px)
             PhoneSensor.DO_NOT_DISTURB -> SensorUi(R.string.sensors_name_do_not_disturb, R.drawable.remove_24px)
+            PhoneSensor.DO_NOT_DISTURB_MODE -> SensorUi(R.string.sensors_name_do_not_disturb_mode, R.drawable.remove_24px)
             PhoneSensor.POWER_SAVING -> SensorUi(R.string.sensors_name_power_saving, R.drawable.wb_sunny_24px)
+            PhoneSensor.UNRESTRICTED_BATTERY -> SensorUi(
+                R.string.sensors_name_unrestricted_battery, R.drawable.battery_charging_90_24px,
+                R.string.sensors_note_unrestricted_battery,
+            )
             PhoneSensor.NEXT_ALARM -> SensorUi(R.string.sensors_name_next_alarm, R.drawable.date_range_24px)
             PhoneSensor.BATTERY_STATE -> SensorUi(R.string.sensors_name_battery_state, R.drawable.battery_charging_90_24px)
             PhoneSensor.BATTERY_POWER -> SensorUi(R.string.sensors_name_battery_power, R.drawable.battery_charging_90_24px, R.string.sensors_note_moment)

@@ -111,6 +111,15 @@ object PhoneMapping {
         else -> null
     }
 
+    /** Which of the modes, which [doNotDisturb] does not tell apart. */
+    fun doNotDisturbMode(filter: Int): SensorReading? = when (filter) {
+        NotificationManager.INTERRUPTION_FILTER_ALL -> SensorText.OFF
+        NotificationManager.INTERRUPTION_FILTER_PRIORITY -> SensorText.PRIORITY_ONLY
+        NotificationManager.INTERRUPTION_FILTER_ALARMS -> SensorText.ALARMS_ONLY
+        NotificationManager.INTERRUPTION_FILTER_NONE -> SensorText.TOTAL_SILENCE
+        else -> null
+    }?.let { SensorReading.Text(it) }
+
     fun alarm(alarm: AlarmRaw, zone: ZoneId): SensorReading =
         SensorReading.Alarm(alarm.triggerAt?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone) })
 }

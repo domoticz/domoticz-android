@@ -22,6 +22,7 @@ internal class FakeSystem : SystemSource {
     override fun workProfile() = true
     override fun cardFreeBytes() = 2_500_000_000L
     override fun dozing() = false
+    override fun unrestrictedBattery() = true
 }
 
 internal class FakeScreen : ScreenSource {

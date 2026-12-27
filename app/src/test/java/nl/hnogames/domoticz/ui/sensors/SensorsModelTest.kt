@@ -415,7 +415,7 @@ class SensorsModelTest {
         assertNull(rows.headers().first().group)
         val battery = rows.headers().single { it.group == SensorCategory.BATTERY }
         assertEquals(3, battery.on)
-        assertEquals(10, battery.of)
+        assertEquals(11, battery.of)
         assertFalse(battery.open)
         assertEquals(1, rows.headers().single { it.group == SensorCategory.CAR }.of)
         // not asked yet is not the same as no reading

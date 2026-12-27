@@ -126,6 +126,8 @@ class SensorReader(
             PhoneSensor.FREE_STORAGE -> source.freeBytes()?.let(PhoneMapping::freeStorage)
             PhoneSensor.RINGER -> source.ringerMode()?.let(PhoneMapping::ringer)
             PhoneSensor.DO_NOT_DISTURB -> source.interruptionFilter()?.let(PhoneMapping::doNotDisturb)
+            PhoneSensor.DO_NOT_DISTURB_MODE -> source.interruptionFilter()?.let(PhoneMapping::doNotDisturbMode)
+            PhoneSensor.UNRESTRICTED_BATTERY -> flag(system.unrestrictedBattery())
             PhoneSensor.POWER_SAVING -> source.powerSaving()?.let { SensorReading.Flag(it) }
             PhoneSensor.NEXT_ALARM -> source.nextAlarm()?.let { PhoneMapping.alarm(it, zone()) }
             PhoneSensor.BATTERY_STATE -> battery()?.let(SystemMapping::batteryState)

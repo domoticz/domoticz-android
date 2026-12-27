@@ -19,7 +19,7 @@ class SensorEventsTest {
                 ),
                 SensorEvent.AUDIO_OUTPUT to listOf("headphones"),
                 SensorEvent.RINGER to listOf("ringer"),
-                SensorEvent.DO_NOT_DISTURB to listOf("do_not_disturb"),
+                SensorEvent.DO_NOT_DISTURB to listOf("do_not_disturb", "do_not_disturb_mode"),
                 SensorEvent.POWER_SAVING to listOf("power_saving"),
             ),
             SensorEvent.values().associateWith { event -> event.sensors.map { it.id } },

@@ -31,6 +31,7 @@ class ScreenMappingTest {
         val reader = SensorReader(phone, FakeSystem(), FakeScreen(), FakeAudio())
         val expected = mapOf(
             PhoneSensor.DOZE to "0|",
+            PhoneSensor.UNRESTRICTED_BATTERY to "1|",
             PhoneSensor.SCREEN_ON to "1|",
             PhoneSensor.PHONE_LOCKED to "0|",
             PhoneSensor.LOCK_SCREEN_SHOWING to "0|",
@@ -49,7 +50,7 @@ class ScreenMappingTest {
             PhoneSensor.SPEAKERPHONE to "0|",
         ) + PhoneSensor.values().filter { it.id.endsWith("_volume") }.associateWith { "0|33" }
         expected.forEach { (sensor, value) -> assertEquals(sensor.name, value, sent(sensor, reader)) }
-        assertEquals(26, expected.size)
+        assertEquals(27, expected.size)
     }
 
     @Test

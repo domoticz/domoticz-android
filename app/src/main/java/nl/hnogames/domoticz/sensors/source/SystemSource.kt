@@ -18,6 +18,9 @@ interface SystemSource {
     /** The memory of the app in kilobytes. */
     fun memory(): Long? = null
     fun dozing(): Boolean? = null
+
+    /** Whether battery optimisation is off for this app. */
+    fun unrestrictedBattery(): Boolean? = null
     fun appInactive(): Boolean? = null
     fun standbyBucket(): Int? = null
 

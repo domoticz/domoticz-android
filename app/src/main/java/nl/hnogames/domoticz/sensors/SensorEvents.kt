@@ -27,7 +27,7 @@ enum class SensorEvent(vararg changed: PhoneSensor) {
     ),
     AUDIO_OUTPUT(PhoneSensor.HEADPHONES),
     RINGER(PhoneSensor.RINGER),
-    DO_NOT_DISTURB(PhoneSensor.DO_NOT_DISTURB),
+    DO_NOT_DISTURB(PhoneSensor.DO_NOT_DISTURB, PhoneSensor.DO_NOT_DISTURB_MODE),
     POWER_SAVING(PhoneSensor.POWER_SAVING);
 
     val sensors: List<PhoneSensor> = changed.toList()
