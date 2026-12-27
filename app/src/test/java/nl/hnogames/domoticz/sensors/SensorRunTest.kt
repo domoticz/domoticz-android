@@ -68,6 +68,7 @@ class SensorRunTest {
             ListedDevice(
                 device.idx, device.hardwareIdx, hardware.first { it.first == device.hardwareIdx }.second,
                 device.name, device.type, device.subType, ListedDevice.switchState(device.status),
+                used = device.used, customImage = device.icon ?: 0,
             )
         }
 
@@ -409,7 +410,7 @@ class SensorRunTest {
         server.onCall = { if (it == "createDevice") throw DeviceException(DeviceFailure.NO_CONNECTION) }
         run()
         server.onCall = {}
-        now += 25 * 60 * 60_000L
+        now += 60 * 60_000L
         run()
         assertSetUpOnce()
         assertNotUsed()
@@ -436,19 +437,90 @@ class SensorRunTest {
     }
 
     @Test
-    fun aRefusalIsNotAskedAgainAndDoesNotStopTheValues() {
+    fun aRejectionIsNotAskedAgainAndDoesNotStopTheValues() {
         for (request in listOf("icon", "unused")) {
-            for (failure in listOf(DeviceFailure.FORBIDDEN, DeviceFailure.REJECTED)) {
-                setUpAgain()
-                server.updates.clear()
-                server.fail = request to failure
-                run()
-                assertEquals(3, server.updates.size)
-                assertEquals(false, pendingHide())
-                assertEquals(SensorResult.OK, result())
-                assertEquals(if (request == "icon") 0 else 3, server.devices.count { it.used })
-            }
+            setUpAgain()
+            server.updates.clear()
+            server.fail = request to DeviceFailure.REJECTED
+            run()
+            assertEquals(3, server.updates.size)
+            assertEquals(false, pendingHide())
+            assertEquals(SensorResult.OK, result())
+            assertEquals(if (request == "icon") 0 else 3, server.devices.count { it.used })
         }
+    }
+
+    @Test
+    fun a403OnMakingADeviceNotUsedEndsTheRunAndPauses() {
+        for (request in listOf("icon", "unused")) {
+            setUpAgain()
+            server.updates.clear()
+            server.fail = request to DeviceFailure.FORBIDDEN
+            run()
+            assertEquals(1, server.calls.count { it.startsWith(request) })
+            assertEquals(0, server.updates.size)
+            assertEquals(SensorResult.NO_SWITCH_RIGHTS, result())
+            assertEquals(1, record().authFailures)
+            assertEquals(false, pendingHide())
+        }
+    }
+
+    /** The unused requests of a run fail, so every new device is left pending. */
+    private fun leavePending() {
+        server.fail = "unused" to DeviceFailure.FAILED
+        run()
+        server.fail = null
+        server.calls.clear()
+    }
+
+    @Test
+    fun aPendingHideIsDroppedAfterADay() {
+        leavePending()
+        now += 24 * 60 * 60_000L + 1
+        run()
+        assertEquals(emptyList<String>(), listing())
+        assertEquals(false, pendingHide())
+        assertTrue(server.devices.all { it.used })
+    }
+
+    @Test
+    fun aPendingHideWithoutATimeIsDropped() {
+        leavePending()
+        store.update(home, servers) { record ->
+            record.copy(devices = record.devices.mapValues { it.value.copy(hideAt = 0) })
+        }
+        run()
+        assertEquals(emptyList<String>(), listing())
+    }
+
+    @Test
+    fun anIconWhichGotThroughIsNotAskedAgain() {
+        leavePending()
+        run()
+        assertEquals(0, server.calls.count { it.startsWith("icon ") })
+        assertNotUsed()
+    }
+
+    @Test
+    fun aDeviceForWhichTheUserPickedAnIconStaysUsed() {
+        for (icon in listOf(5, 0)) {
+            setUpAgain()
+            leavePending()
+            val charging = server.device(PhoneSensor.CHARGING)
+            charging.icon = icon
+            run()
+            assertTrue(charging.used)
+            assertTrue("unused ${charging.idx}" !in server.calls)
+        }
+    }
+
+    @Test
+    fun aDeviceWhichIsNotUsedAlreadyIsNotAskedAboutAgain() {
+        leavePending()
+        server.devices.forEach { it.used = false }
+        run()
+        assertEquals(emptyList<String>(), listing())
+        assertEquals(false, pendingHide())
     }
 
     @Test

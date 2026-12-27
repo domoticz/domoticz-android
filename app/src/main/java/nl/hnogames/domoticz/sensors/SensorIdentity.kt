@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.sensors
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
 import nl.hnogames.domoticzapi.DomoticzValues
+import org.json.JSONObject
 import java.util.Random
 
 /** A device the app made, as read back from the server. */
@@ -18,15 +19,23 @@ class ListedDevice(
     val subType: String,
     /** Whether the server shows a switch as on; null when it says neither. */
     val on: Boolean? = null,
+    /** Whether the device is "used", and the icon the user sees; null when the server does not say. */
+    val used: Boolean? = null,
+    val customImage: Int? = null,
 ) {
     /** Scenes and groups number their idx apart from devices. */
     val isScene: Boolean get() = type == DomoticzValues.Scene.Type.SCENE || type == DomoticzValues.Scene.Type.GROUP
 
     companion object {
-        fun of(device: DevicesInfo) = ListedDevice(
-            device.idx, device.hardwareID, device.hardwareName.orEmpty(), device.name.orEmpty(),
-            device.type.orEmpty(), device.subType.orEmpty(), switchState(device.status),
-        )
+        fun of(device: DevicesInfo): ListedDevice {
+            val row = device.jsonObject?.let { runCatching { JSONObject(it) }.getOrNull() }
+            fun number(key: String) = (row?.opt(key) as? Number)?.toInt()
+            return ListedDevice(
+                device.idx, device.hardwareID, device.hardwareName.orEmpty(), device.name.orEmpty(),
+                device.type.orEmpty(), device.subType.orEmpty(), switchState(device.status),
+                used = number("Used")?.let { it != 0 }, customImage = number("CustomImage"),
+            )
+        }
 
         fun switchState(status: String?): Boolean? = when {
             status.equals("On", ignoreCase = true) -> true

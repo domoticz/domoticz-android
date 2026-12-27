@@ -2223,7 +2223,7 @@
     <string name="sensors_banner_no_rights">This account may not add devices. Sign in with an administrator account and try again.</string>
     <string name="sensors_banner_no_switch_rights">This account may not send values to %1$s. Sign in with an account which may operate these devices and try again.</string>
     <string name="sensors_banner_existing">%1$s already has sensors of a phone: %2$s.</string>
-    <string name="sensors_continue_note">Only continue if that phone no longer sends data.</string>
+    <string name="sensors_continue_note">That phone must no longer send to these devices: turn off phone sensors on it first.</string>
     <string name="sensors_banner_hardware">The app no longer recognises its hardware on %1$s, so nothing new was added.</string>
     <string name="sensors_banner_server_gone">The chosen server is no longer in the app.</string>
     <string name="sensors_banner_local_network">The app may not reach your local network.</string>

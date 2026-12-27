@@ -319,7 +319,9 @@ class SensorsModelTest {
         store.setServer("h", "Home")
         store.setOn(true)
         val state = store.state()!!
-        fun asks(picked: Int, made: String? = null) = SensorsModel.asksSetup(state, loaded()[picked], loaded()) {
+        val servers = loaded()
+        fun asks(picked: Int, made: String? = null) = SensorsModel.asksSetup(state, loaded()[picked], servers) { asked ->
+            assertTrue(servers.any { it === asked })
             ServerRecord(hardwareName = made)
         }
         assertFalse(asks(0))

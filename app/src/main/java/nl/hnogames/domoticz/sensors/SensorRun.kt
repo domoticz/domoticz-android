@@ -105,12 +105,12 @@ class SensorRun(
     private fun work(context: RunContext, force: Boolean): SensorResult {
         context.mayAsk()
         if (context.api.signInAwaited()) return SensorResult.SIGN_IN
-        val shown = HashMap<PhoneSensor, Boolean>()
-        val verified = verify(context, shown)
+        val listed = HashMap<PhoneSensor, ListedDevice>()
+        val verified = verify(context, listed)
         val setup = DeviceSetup(context, random, clock, limits, reader) { held(context.state(), it) }
-        verified.forEach { (sensor, ref) -> setup.hide(sensor, ref) }
+        verified.forEach { (sensor, ref) -> setup.hide(sensor, ref, listed[sensor]) }
         val told = setup.setUp(verified.values.toList(), defaultPhoneName)
-        send(context, verified + setup.made, shown, force)
+        send(context, verified + setup.made, listed, force)
         context.save { it.copy(authFailures = 0, failedAt = 0) }
         if (setup.more) followUp()
         if (told != null) return told
@@ -121,9 +121,9 @@ class SensorRun(
 
     /**
      * Reads the stored devices back and notes which are no longer ours. Also those of sensors which are off: they can
-     * show that renamed hardware is ours. [shown] gets what the server shows for each of our switches.
+     * show that renamed hardware is ours. [shown] gets what the server shows for each of our devices.
      */
-    private fun verify(context: RunContext, shown: MutableMap<PhoneSensor, Boolean>): Map<PhoneSensor, DeviceRef> {
+    private fun verify(context: RunContext, shown: MutableMap<PhoneSensor, ListedDevice>): Map<PhoneSensor, DeviceRef> {
         val record = context.record()
         val stored = record.devices.filterValues { it.ref != null }
         if (stored.isEmpty()) return emptyMap()
@@ -135,9 +135,7 @@ class SensorRun(
             when (SensorIdentity.check(device.ref!!, device.name, code, listed)) {
                 Ownership.OWN -> {
                     own[sensor] = device.ref
-                    if (sensor.type.shape == DeviceShape.SWITCH) {
-                        listed.first { !it.isScene && it.idx == device.ref.idx }.on?.let { shown[sensor] = it }
-                    }
+                    shown[sensor] = listed.first { !it.isScene && it.idx == device.ref.idx }
                     // a refusal stays until an update gets through
                     device.problem.takeIf { it == DeviceProblem.FORBIDDEN }
                 }
@@ -169,7 +167,8 @@ class SensorRun(
 
     /** What is due now, each sensor read once. */
     private fun pending(
-        context: RunContext, verified: Map<PhoneSensor, DeviceRef>, shown: Map<PhoneSensor, Boolean>, force: Boolean,
+        context: RunContext, verified: Map<PhoneSensor, DeviceRef>, shown: Map<PhoneSensor, ListedDevice>,
+        force: Boolean,
     ): List<Pending> {
         val devices = context.record().devices
         val now = clock()
@@ -184,7 +183,8 @@ class SensorRun(
             ) return@mapNotNull null
             val value = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } ?: return@mapNotNull null
             // a switch which was tapped on the server is set back to what the phone says
-            val wrong = shown[sensor]?.let { it != (value.nvalue == 1) } == true
+            val on = shown[sensor]?.on?.takeIf { sensor.type.shape == DeviceShape.SWITCH }
+            val wrong = on != null && on != (value.nvalue == 1)
             val due = SendPlan.Due.CHANGED.takeIf { wrong }
                 ?: SendPlan.due(sensor, device.sent, value, now, state.options(sensor).factor)
                 ?: SendPlan.Due.HEARTBEAT.takeIf { force && sensor.threshold != null }
@@ -194,7 +194,8 @@ class SensorRun(
     }
 
     private fun send(
-        context: RunContext, verified: Map<PhoneSensor, DeviceRef>, shown: Map<PhoneSensor, Boolean>, force: Boolean,
+        context: RunContext, verified: Map<PhoneSensor, DeviceRef>, shown: Map<PhoneSensor, ListedDevice>,
+        force: Boolean,
     ) {
         // the ones never refused first: after a pause another device gets its turn
         val order = limits.order(pending(context, verified, shown, force), { it.due }, { it.device.sent?.at ?: 0L }, clock())

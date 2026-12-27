@@ -45,6 +45,10 @@ data class StoredDevice(
     val refusedAt: Long = 0,
     /** Made by this app and not yet known to be "not used" on the server, which every new device is to be. */
     val hide: Boolean = false,
+    /** When [hide] was noted: it is only tried for about a day. */
+    val hideAt: Long = 0,
+    /** The icon got through while [hide] is pending: it is not asked again. */
+    val iconSet: Boolean = false,
     /**
      * The idx which the server gave when this app had the device made, kept until it was read back: a device which the
      * account does not get to see is not made a second time.
@@ -312,6 +316,8 @@ class SensorStore(private val prefs: SensorPrefs) {
         refusals = json.optInt(REFUSALS),
         refusedAt = json.optLong(REFUSED_AT),
         hide = json.optBoolean(HIDE),
+        hideAt = json.optLong(HIDE_AT),
+        iconSet = json.optBoolean(ICON_SET),
         createdIdx = if (json.has(CREATED_IDX)) json.getInt(CREATED_IDX) else null,
     )
 
@@ -341,7 +347,9 @@ class SensorStore(private val prefs: SensorPrefs) {
             stored.remove(PROBLEM)
             stored.putOpt(PROBLEM, device.problem?.name)
                 .put(REFUSALS, device.refusals).put(REFUSED_AT, device.refusedAt)
-            if (device.hide) stored.put(HIDE, true) else stored.remove(HIDE)
+            if (device.hide) stored.put(HIDE, true).put(HIDE_AT, device.hideAt)
+            else stored.apply { remove(HIDE); remove(HIDE_AT) }
+            if (device.hide && device.iconSet) stored.put(ICON_SET, true) else stored.remove(ICON_SET)
             stored.remove(CREATED_IDX)
             stored.putOpt(CREATED_IDX, device.createdIdx)
             devices.put(sensor.id, stored)
@@ -399,6 +407,8 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val REFUSALS = "refusals"
         private const val REFUSED_AT = "refusedAt"
         private const val HIDE = "hide"
+        private const val HIDE_AT = "hideAt"
+        private const val ICON_SET = "iconSet"
         private const val CREATED_IDX = "createdIdx"
         private const val FOUND = "found"
         private const val AS_NEW = "asNew"

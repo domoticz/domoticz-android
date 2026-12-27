@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticzapi.Containers.DevicesInfo
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,5 +83,15 @@ class SensorRulesTest {
         val next = SensorValue(0, "53")
         assertEquals(SendPlan.Due.CHANGED, SendPlan.due(PhoneSensor.BATTERY_LEVEL, last, next, 1))
         assertNull(SendPlan.due(PhoneSensor.BATTERY_LEVEL, last, next, 1, factor = 5))
+    }
+
+    @Test
+    fun aListedDeviceTellsWhetherItIsUsedAndItsIcon() {
+        val row = DevicesInfo(JSONObject("""{"idx":"3","Used":0,"CustomImage":13}"""))
+        assertEquals(false, ListedDevice.of(row).used)
+        assertEquals(13, ListedDevice.of(row).customImage)
+        val bare = ListedDevice.of(DevicesInfo(JSONObject("""{"idx":"3"}""")))
+        assertNull(bare.used)
+        assertNull(bare.customImage)
     }
 }

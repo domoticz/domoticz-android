@@ -147,7 +147,8 @@ internal class DeviceSetup(
                 created++
                 run.save {
                     val asking = StoredDevice(
-                        name, refusals = before?.refusals ?: 0, refusedAt = before?.refusedAt ?: 0, hide = true,
+                        name, refusals = before?.refusals ?: 0, refusedAt = before?.refusedAt ?: 0,
+                        hide = true, hideAt = clock(),
                     )
                     it.with(sensor, asking)
                 }
@@ -169,10 +170,13 @@ internal class DeviceSetup(
             val ref = DeviceRef(found.idx, found.hardwareIdx, found.type, found.subType)
             // one found by its name is hidden only when this app's request for it got no answer
             run.save { record ->
-                record.with(sensor, StoredDevice(found.name, ref, hide = record.devices[sensor]?.hide == true))
+                val was = record.devices[sensor]
+                record.with(
+                    sensor, StoredDevice(found.name, ref, hide = was?.hide == true, hideAt = was?.hideAt ?: 0),
+                )
             }
             made[sensor] = ref
-            hide(sensor, ref)
+            hide(sensor, ref, found)
         }
     }
 
@@ -182,20 +186,28 @@ internal class DeviceSetup(
         reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } != null
 
     /**
-     * Makes a device which this app made "not used", once, with a fitting icon for a switch. A refusal ends it too; any
-     * other failure leaves it for a later run. [ref] has to be proven to be ours.
+     * Makes a device which this app made "not used", once, with a fitting icon for a switch. [ref] has to be proven to
+     * be ours, and [listed] is that device as the server showed it. A request which fails is tried again for about a
+     * day. It is dropped sooner when the server shows that nothing is left to do, or that the user chose otherwise.
      */
-    fun hide(sensor: PhoneSensor, ref: DeviceRef) {
+    fun hide(sensor: PhoneSensor, ref: DeviceRef, listed: ListedDevice?) {
         val device = run.record().devices[sensor] ?: return
         if (!device.hide || !run.sends(sensor)) return
-        // the icon first: the request which sets it leaves the device used
         val icon = sensor.icon
-        val iconDone = icon == null || settled { run.api.setIcon(ref.idx, device.name, icon) }
-        if (!run.sends(sensor)) return
-        if (settled { run.api.setUnused(ref.idx) } && iconDone) {
-            run.save { record -> record.changed(sensor) { it.copy(hide = false) } }
+        val image = listed?.customImage
+        val chosenByUser = image != null && image != (icon ?: 0) && (image != 0 || device.iconSet)
+        if (clock() - device.hideAt !in 0..HIDE_WAIT || listed?.used == false || chosenByUser) return forget(sensor)
+        // the icon first: the request which sets it leaves the device used
+        if (icon != null && !device.iconSet) {
+            if (!settled { run.api.setIcon(ref.idx, device.name, icon) }) return
+            run.save { record -> record.changed(sensor) { it.copy(iconSet = true) } }
         }
+        if (!run.sends(sensor)) return
+        if (settled { run.api.setUnused(ref.idx) }) forget(sensor)
     }
+
+    private fun forget(sensor: PhoneSensor) =
+        run.save { record -> record.changed(sensor) { it.copy(hide = false, iconSet = false) } }
 
     /** False when it is worth asking again. */
     private fun settled(request: () -> Unit): Boolean = try {
@@ -203,10 +215,25 @@ internal class DeviceSetup(
         true
     } catch (e: DeviceException) {
         when (e.failure) {
-            DeviceFailure.FORBIDDEN, DeviceFailure.REJECTED -> true
+            DeviceFailure.FORBIDDEN -> mayNotHide()
+            DeviceFailure.REJECTED -> true
             DeviceFailure.FAILED -> false
             else -> throw e
         }
+    }
+
+    /**
+     * A 403 can start a login, so it ends the run, and none of the devices is asked again. As for a refused value, an
+     * account which never got anything through waits longer.
+     */
+    private fun mayNotHide(): Nothing {
+        val accepted = run.record().accepted
+        val now = clock()
+        run.save { record ->
+            val kept = record.copy(devices = record.devices.mapValues { it.value.copy(hide = false, iconSet = false) })
+            if (accepted) kept else kept.copy(authFailures = kept.authFailures + 1, failedAt = now)
+        }
+        throw StopRun(if (accepted) SensorResult.OK else SensorResult.NO_SWITCH_RIGHTS)
     }
 
     private fun waitLongerForHardware() {
@@ -248,5 +275,8 @@ internal class DeviceSetup(
     private companion object {
         /** The "Dummy" hardware. */
         const val VIRTUAL_HARDWARE = 15
+
+        /** How long making a device "not used" is tried. */
+        const val HIDE_WAIT = 24 * 60 * 60_000L
     }
 }

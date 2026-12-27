@@ -129,6 +129,23 @@ public class VirtualDeviceTest {
         return result;
     }
 
+    /** Domoticz deletes a device which is told used=false by setused, and keeps it with setdevused. */
+    @Test
+    public void onlySetdevusedIsToldNotUsed() throws Exception {
+        domoticz.setVirtualDeviceUnused(7, answer);
+        Map<String, String> unused = sent(queue.next());
+        assertEquals("setdevused", unused.get("param"));
+        assertEquals("false", unused.get("used"));
+
+        domoticz.setVirtualDeviceIcon(7, "a&used=false", 30, answer);
+        Request<?> request = queue.next();
+        Map<String, String> icon = sent(request);
+        assertEquals("setused", icon.get("param"));
+        assertEquals("true", icon.get("used"));
+        assertEquals("a&used=false", icon.get("name"));
+        assertFalse(request.getUrl().contains("used=false"));
+    }
+
     @Test
     public void addingHardwareSendsTheNameAsTypedAndAnswersTheIdx() throws Exception {
         domoticz.addVirtualHardware(NAME, answer);
