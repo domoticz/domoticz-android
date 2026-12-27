@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.servers
 
+import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 
@@ -101,6 +102,16 @@ data class ServerDraft(
         useOnlyLocal = pick(useOnlyLocal, base.useOnlyLocal, fresh.useOnlyLocal),
         ssids = pick(ssids, base.ssids, fresh.ssids),
     )
+
+    /**
+     * Whether the only address, taken as [address], is a local one over http: phone sensors send a private value
+     * there only on one of the home networks.
+     */
+    fun needsHomeWifi(address: String = remote.url): Boolean {
+        if (localDiffers || remote.secure) return false
+        val host = LocalNetwork.hostOf(address) ?: return false
+        return LocalNetwork.isLocalLiteralOrName(host)
+    }
 
     /**
      * Writes the edited fields into [copy], a copy of the server the draft was made from (see [ServerUtil.copyOf]), and

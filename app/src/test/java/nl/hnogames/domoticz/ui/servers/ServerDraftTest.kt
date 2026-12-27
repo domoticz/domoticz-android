@@ -7,6 +7,7 @@ import nl.hnogames.domoticzapi.Utils.ServerUtil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ServerDraftTest {
@@ -110,5 +111,29 @@ class ServerDraftTest {
         val bare = Endpoint(port = "9000", directory = "old", username = "u").withAddress(ServerAddress("other"))
         assertEquals(Endpoint("other", "9000", false, "old", "u"), bare)
         assertEquals("80", Endpoint(port = "8080").withAddress(ServerAddress("h", secure = false, directory = "")).port)
+    }
+
+    @Test fun homeNetworksAreOfferedForASingleLocalAddressOverHttp() {
+        val single = ServerDraft(remote = Endpoint(url = "192.168.1.25", port = "8080", secure = false))
+        assertTrue(single.needsHomeWifi())
+        assertTrue(single.needsHomeWifi("nas.local"))
+        assertFalse(single.needsHomeWifi("example.org"))
+        assertFalse(single.needsHomeWifi(""))
+        assertFalse(single.copy(remote = single.remote.copy(secure = true)).needsHomeWifi())
+        assertFalse(single.copy(localDiffers = true).needsHomeWifi())
+    }
+
+    @Test fun aHomeNetworkIsSavedWithoutAnAddressAtHome() {
+        val original = ServerInfo().apply {
+            serverName = "Home"
+            remoteServerUrl = "192.168.1.25"
+            remoteServerPort = "8080"
+            setLocalSameAddressAsRemote()
+        }
+        val saved = apply(original) { it.copy(ssids = listOf("Attic")) }
+        assertEquals(setOf("Attic"), saved.localServerSsid)
+        assertFalse(saved.getIsLocalServerAddressDifferent())
+        saved.setLocalServerSsid(original.localServerSsid)
+        assertEquals(json(original), json(saved))
     }
 }

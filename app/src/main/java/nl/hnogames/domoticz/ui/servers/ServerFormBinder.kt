@@ -36,6 +36,9 @@ class ServerFormBinder(
     private val editor get() = editorOf()
     private var rendering = false
 
+    /** The main address as it was when last not being typed, so that nothing comes and goes while it is. */
+    private var settledAddress: String? = null
+
     /** The optional fields of the address were asked for. */
     var moreOpen = false
 
@@ -80,7 +83,7 @@ class ServerFormBinder(
     private val localDiffers: MaterialSwitch = root.findViewById(R.id.server_local_differs)
     private val home: View = root.findViewById(R.id.server_home)
     private val homeReplaced: View = root.findViewById(R.id.server_home_replaced)
-    private val wifiHint: View = root.findViewById(R.id.server_wifi_hint)
+    private val wifiHint: TextView = root.findViewById(R.id.server_wifi_hint)
     private val wifi: View = root.findViewById(R.id.server_wifi)
     private val chips: ChipGroup = root.findViewById(R.id.server_wifi_chips)
     private val addNetwork: View = root.findViewById(R.id.server_wifi_add)
@@ -159,7 +162,12 @@ class ServerFormBinder(
 
     /** A URL is split over the fields when the field is left, or right away when it was pasted. */
     private fun splitAddress(side: TestedAddress, field: TextInputEditText) {
-        field.setOnFocusChangeListener { _, focused -> if (!focused && field.isAttachedToWindow) editor.commitAddress(side) }
+        field.setOnFocusChangeListener { _, focused ->
+            if (focused || !field.isAttachedToWindow) return@setOnFocusChangeListener
+            editor.commitAddress(side)
+            // what was left to judge until now
+            field.post { if (field.isAttachedToWindow) refresh() }
+        }
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -221,11 +229,14 @@ class ServerFormBinder(
         localDiffers.isChecked = draft.localDiffers
         home.isVisible = draft.localDiffers
         homeReplaced.isVisible = editor.replacesHome
-        wifiHint.isVisible = draft.localDiffers
+        if (settledAddress == null || remote.address.editText?.hasFocus() != true) settledAddress = draft.remote.url
+        val forHttp = draft.needsHomeWifi(settledAddress.orEmpty())
+        wifiHint.isVisible = draft.localDiffers || forHttp
+        wifiHint.setText(if (forHttp) R.string.server_editor_wifi_hint_http else R.string.server_editor_wifi_hint)
         // stored networks show also while no home address uses them
-        wifi.isVisible = draft.localDiffers || draft.ssids.isNotEmpty()
+        wifi.isVisible = draft.localDiffers || forHttp || draft.ssids.isNotEmpty()
         wifiSection.renderChips(chips)
-        val noLocation = draft.localDiffers && !PermissionGate.isUsable(context, Feature.LOCAL_SSID)
+        val noLocation = (draft.localDiffers || forHttp) && !PermissionGate.isUsable(context, Feature.LOCAL_SSID)
         wifiPermission.isVisible = noLocation
         wifiAllow.isVisible = noLocation
         useOnlyLocal.isVisible = editor.offersUseOnlyLocal
