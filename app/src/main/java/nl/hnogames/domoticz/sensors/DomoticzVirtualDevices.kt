@@ -9,10 +9,12 @@ import com.android.volley.VolleyError
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
+import nl.hnogames.domoticzapi.Containers.LoginInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.HardwareReceiver
+import nl.hnogames.domoticzapi.Interfaces.LoginReceiver
 import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
@@ -36,6 +38,13 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
     override fun hardware(): List<HardwareInfo> = ask { domoticz, answer ->
         domoticz.getHardwareFresh(object : HardwareReceiver {
             override fun onReceiveHardware(hardware: ArrayList<HardwareInfo>) = answer.done(hardware)
+            override fun onError(error: Exception?) = answer.failed(error)
+        })
+    }
+
+    override fun admin(): Boolean = ask { domoticz, answer ->
+        domoticz.getUserRightsFresh(object : LoginReceiver {
+            override fun OnReceive(info: LoginInfo?) = answer.done(info?.rights == ADMINISTRATOR)
             override fun onError(error: Exception?) = answer.failed(error)
         })
     }
@@ -137,6 +146,7 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
 
     companion object {
         private const val CALL_MS = 20_000L
+        private const val ADMINISTRATOR = 2
 
         fun failureOf(error: Throwable?): DeviceFailure {
             val status = (error as? VolleyError)?.networkResponse?.statusCode

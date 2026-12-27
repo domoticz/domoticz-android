@@ -8,14 +8,17 @@ class Removable(val sensor: PhoneSensor, val idx: Int, val name: String)
 
 /**
  * What the user is asked about. [unsure] devices are there and are not certainly ours; those in [gone] are no longer
- * on the server, and are only forgotten.
+ * on the server, and are only forgotten. [entry] says that the phone's own entry, its hardware, is to be removed too.
  */
-class RemovalPlan(val devices: List<Removable>, val unsure: Int, val gone: List<Removable> = emptyList())
+class RemovalPlan(
+    val devices: List<Removable>, val unsure: Int, val gone: List<Removable> = emptyList(), val entry: Boolean = false,
+)
 
 /** DOUBTFUL: the server's answer cannot be relied on. */
 enum class RemovalEnd { DONE, NO_RIGHTS, SIGN_IN, NO_CONNECTION, FAILED, DOUBTFUL }
 
-class RemovalResult(val removed: Int, val kept: Int, val end: RemovalEnd)
+/** [entry] says that the hardware was deleted. */
+class RemovalResult(val removed: Int, val kept: Int, val end: RemovalEnd, val entry: Boolean = false)
 
 /**
  * Deletes devices of this install, only when the user asks. A device is deleted when the server shows right before that
@@ -35,9 +38,10 @@ class SensorRemoval(
         if (api.signInAwaited()) throw DeviceException(DeviceFailure.SIGN_IN)
         val record = record()
         val stored = record.devices.filter { (sensor, device) -> (only == null || sensor == only) && device.ref != null }
-        if (stored.isEmpty()) return RemovalPlan(emptyList(), 0)
+        if (stored.isEmpty() && (only != null || record.hardwareIdx == null)) return RemovalPlan(emptyList(), 0)
         val hardware = api.hardware()
         if (hardware.isEmpty()) return null
+        if (stored.isEmpty()) return RemovalPlan(emptyList(), 0, entry = stranded(record, hardware))
         val listed = api.completeDevices(stored.values.map { it.ref!!.idx })
         var unsure = 0
         val gone = ArrayList<Removable>()
@@ -54,7 +58,25 @@ class SensorRemoval(
             }
             Removable(sensor, ref.idx, found.name)
         }
-        return RemovalPlan(devices, unsure, gone)
+        if (gone.isNotEmpty()) mayTellGone()
+        return RemovalPlan(devices, unsure, gone, entry = only == null && hardware.any(::isOwn))
+    }
+
+    /**
+     * Whether the hardware of this server is left over without any device of ours: it is gone already and only has to be
+     * forgotten, or it is ours and empty. Hardware which was continued with is not this install's.
+     */
+    private fun stranded(record: ServerRecord, hardware: List<HardwareInfo>): Boolean {
+        if (record.code != null) return false
+        val recorded = hardware.firstOrNull { it.idx == record.hardwareIdx } ?: return true
+        if (!isOwn(recorded)) return false
+        val all = api.completeDevices()
+        return all.isNotEmpty() && all.none { !it.isScene && it.hardwareIdx == recorded.idx }
+    }
+
+    /** An account which is no administrator can be given part of the list only, so a missing device proves nothing. */
+    private fun mayTellGone() {
+        if (!api.admin()) throw DeviceException(DeviceFailure.FORBIDDEN)
     }
 
     /**
@@ -63,7 +85,8 @@ class SensorRemoval(
     fun remove(plan: RemovalPlan, only: PhoneSensor?): RemovalResult {
         var removed = 0
         var kept = plan.unsure
-        fun result(end: RemovalEnd) = RemovalResult(removed, kept, end)
+        var entry = false
+        fun result(end: RemovalEnd) = RemovalResult(removed, kept, end, entry)
         try {
             for ((item, asked) in plan.devices.map { it to true } + plan.gone.map { it to false }) {
                 val hardware = api.hardware()
@@ -91,11 +114,13 @@ class SensorRemoval(
                         }
                         throw e
                     }
+                } else {
+                    mayTellGone()
                 }
                 forget(item.sensor)
                 if (asked) removed++
             }
-            if (only == null) removeHardware()
+            if (only == null) removeHardware { entry = true }
         } catch (e: DeviceException) {
             return result(
                 when (e.failure) {
@@ -152,8 +177,19 @@ class SensorRemoval(
         if (!store.update(target, servers, change)) throw DeviceException(DeviceFailure.FAILED)
     }
 
-    private fun removeHardware() {
-        val own = api.hardware().filter(::isOwn)
+    /**
+     * getdevices never lists a Temp+Rain device, not even with every option, so one which the user put into our hardware
+     * cannot be seen here and is deleted along with it.
+     */
+    private fun removeHardware(deleted: () -> Unit) {
+        val listed = api.hardware()
+        if (listed.isEmpty()) return
+        // one which is no longer there, as after a lost reply, is only forgotten
+        val recorded = record().hardwareIdx
+        if (recorded != null && listed.none { it.idx == recorded }) {
+            save { it.copy(hardwareName = null, hardwareIdx = null, code = null) }
+        }
+        val own = listed.filter(::isOwn)
         if (own.isEmpty()) return
         val all = api.completeDevices()
         // a list without anything proves nothing: the hardware stays
@@ -161,6 +197,7 @@ class SensorRemoval(
         for (hardware in own) {
             if (all.any { !it.isScene && it.hardwareIdx == hardware.idx }) continue
             api.deleteHardware(hardware.idx)
+            deleted()
             save {
                 if (it.hardwareIdx != hardware.idx) it
                 else it.copy(hardwareName = null, hardwareIdx = null, code = null)

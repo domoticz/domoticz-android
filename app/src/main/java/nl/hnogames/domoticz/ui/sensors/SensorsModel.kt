@@ -259,7 +259,9 @@ object SensorsModel {
             group(category, rest, of - rest.size, of)
         }
         if (searching && !found) rows += SensorsRow.NoMatch
-        if (!searching && !serverGone && known.devices.values.any { it.ref != null }) {
+        // also for hardware of ours which was left without devices, so that it can still be removed
+        val removable = known.devices.values.any { it.ref != null } || (known.hardwareIdx != null && known.code == null)
+        if (!searching && !serverGone && removable) {
             rows += SensorsRow.Setting(SensorsSetting.REMOVE, "", true)
         }
         return rows

@@ -171,6 +171,18 @@ class SensorStore(private val prefs: SensorPrefs) {
     /** Forgets everything stored here, and nothing else. For data which cannot be read. */
     fun reset(): Boolean = synchronized(LOCK) { prefs.put(KEY, JSONObject().toString()) }
 
+    /** Whether anything was stored. */
+    fun hasData(): Boolean = synchronized(LOCK) { runCatching { prefs.get(KEY) != null }.getOrDefault(true) }
+
+    /**
+     * Turns sending off and forgets the code, the name and what was made on each server, as after a reinstall. The
+     * choices stay.
+     */
+    fun forgetInstall(): Boolean = write { document ->
+        document.put(ON, false)
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT).forEach { document.remove(it) }
+    }
+
     fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
 
     fun setResult(result: SensorResult, at: Long): Boolean = write {
@@ -396,6 +408,9 @@ class SensorStore(private val prefs: SensorPrefs) {
         /** One for all instances: the page and the worker each make their own. */
         private val LOCK = Any()
 
+        /** Whether this process saw that the data is this install's own. */
+        private var checked = false
+
         private const val KEY = "state"
         private const val ON = "on"
         private const val INTERVAL = "interval"
@@ -443,10 +458,13 @@ class SensorStore(private val prefs: SensorPrefs) {
 
         fun of(context: Context): SensorStore {
             val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            return SensorStore(object : SensorPrefs {
+            val store = SensorStore(object : SensorPrefs {
                 override fun get(key: String): String? = prefs.getString(key, null)
                 override fun put(key: String, value: String): Boolean = prefs.edit().putString(key, value).commit()
             })
+            // before anything reads or writes it
+            synchronized(LOCK) { if (!checked) checked = InstallCheck.run(context.applicationContext, store) }
+            return store
         }
     }
 }

@@ -15,6 +15,9 @@ interface VirtualDevices {
 
     fun hardware(): List<HardwareInfo>
 
+    /** Whether the account is an administrator, asked from the server now. */
+    fun admin(): Boolean
+
     /** Those of [idx] which exist. */
     fun devices(idx: List<Int>): List<ListedDevice>
 

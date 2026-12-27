@@ -397,6 +397,12 @@ public class Domoticz {
         GetRequest(parser, url, true);
     }
 
+    /** {@link #getUserAuthenticationRights}, never from the cache. */
+    public void getUserRightsFresh(LoginReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.AUTH);
+        GetRequest(new LoginParser(receiver), url, true, false, true);
+    }
+
     public void setUserCredentials(String username, String password) {
         if (!UsefulBits.isEmpty(username) && !UsefulBits.isEmpty(password)) {
             if (isUserOnLocalWifi()) {

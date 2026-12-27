@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import java.util.Random
@@ -47,6 +48,10 @@ class SensorRemovalTest {
         }
 
         override fun signInAwaited() = false
+
+        var administrator = true
+
+        override fun admin() = administrator
 
         override fun hardware() = call("hardware") { hardware.map { HardwareInfo(it.key, it.value.first, it.value.second) } }
 
@@ -301,8 +306,82 @@ class SensorRemovalTest {
             removeAll()
             assertEquals("died after $die", listOf(21, 31), idx())
             assertTrue("died after $die", record().devices.isEmpty())
+            assertTrue("died after $die", 1 !in server.hardware)
             assertTrue("died after $die", server.hardware.keys.containsAll(listOf(2, 3)))
         }
+    }
+
+    @Test
+    fun emptyHardwareWhichIsNotOursStays() {
+        server.hardware[4] = SensorIdentity.hardwareName("Old", "other2") to 15
+        server.hardware[5] = "Dummy" to 15
+        removeAll()
+        assertEquals(listOf("delete 11", "delete 12", "delete 13", "deleteHardware 1"), server.deletes())
+        assertTrue(server.hardware.keys.containsAll(listOf(2, 3, 4, 5)))
+    }
+
+    @Test
+    fun theQuestionSaysWhenTheHardwareGoesToo() {
+        assertTrue(removal().plan(null)!!.entry)
+        assertEquals(false, removal().plan(PhoneSensor.CHARGING)!!.entry)
+        assertTrue(removeAll().entry)
+    }
+
+    @Test
+    fun hardwareWhichWasLeftBehindCanStillBeRemoved() {
+        server.fail = "deleteHardware 1" to DeviceFailure.NO_CONNECTION
+        assertEquals(RemovalEnd.NO_CONNECTION, removeAll().end)
+        assertTrue(record().devices.isEmpty())
+        server.fail = null
+        val plan = removal().plan(null)!!
+        assertTrue(plan.entry)
+        assertTrue(plan.devices.isEmpty())
+        assertTrue(removal().remove(plan, null).entry)
+        assertTrue(1 !in server.hardware)
+        assertNull(record().hardwareIdx)
+    }
+
+    @Test
+    fun hardwareWhichIsGoneAlreadyIsForgotten() {
+        removeAll()
+        store.update(home, servers) { it.copy(hardwareName = "gone", hardwareIdx = 1) }
+        server.calls.clear()
+        val plan = removal().plan(null)!!
+        assertTrue(plan.entry)
+        removal().remove(plan, null)
+        assertNull(record().hardwareIdx)
+        assertTrue(server.deletes().isEmpty())
+    }
+
+    @Test
+    fun emptyHardwareWithSomethingElseInItIsNotOffered() {
+        server.devices += Device(14, 1, "made by hand")
+        removeAll()
+        assertEquals(false, removal().plan(null)!!.entry)
+    }
+
+    @Test
+    fun withoutAdministratorRightsAMissingDeviceIsNotTakenAsGone() {
+        server.administrator = false
+        server.devices.removeAt(1)
+        try {
+            removal().plan(null)
+            fail("asked")
+        } catch (e: DeviceException) {
+            assertEquals(DeviceFailure.FORBIDDEN, e.failure)
+        }
+        assertEquals(3, record().devices.size)
+    }
+
+    @Test
+    fun rightsWhichWereLostAfterTheQuestionForgetNothing() {
+        val removal = removal()
+        val plan = removal.plan(null)!!
+        server.administrator = false
+        server.devices.removeAll { it.hardwareIdx == 1 }
+        assertEquals(RemovalEnd.NO_RIGHTS, removal.remove(plan, null).end)
+        assertEquals(3, record().devices.size)
+        assertTrue(server.deletes().isEmpty())
     }
 
     @Test

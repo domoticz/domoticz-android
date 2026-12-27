@@ -62,6 +62,8 @@ class SensorRunTest {
 
         override fun signInAwaited() = awaited
 
+        override fun admin() = true
+
         override fun hardware() = call("hardware") { hardware.map { HardwareInfo(it.first, it.second, hardwareType) } }
 
         private fun listed(of: List<Device>) = of.map { device ->

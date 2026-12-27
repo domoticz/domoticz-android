@@ -2264,6 +2264,12 @@
     </plurals>
     <string name="sensors_remove_gone">These devices are no longer on %1$s. Turn the sensors off and remove what is left of them there?</string>
     <string name="sensors_remove_none">There are no devices to remove.</string>
+    <string name="sensors_remove_entry_too">The entry of this phone under Hardware is removed too, when nothing else is in it.</string>
+    <string name="sensors_remove_entry">Remove the empty entry of this phone under Hardware from %1$s?</string>
+    <string name="sensors_remove_entry_done">The entry of this phone was removed.</string>
+    <string name="sensors_remove_working">Working…</string>
+    <string name="sensors_remove_off">Phone sensors are off now.</string>
+    <string name="sensors_remove_off_one">This sensor is off now.</string>
     <string name="sensors_remove_rights">Removing needs an administrator account.</string>
     <string name="sensors_remove_sign_in">Sign in to the server first, then try again.</string>
     <string name="sensors_remove_no_connection">The server could not be reached. Removing stopped.</string>

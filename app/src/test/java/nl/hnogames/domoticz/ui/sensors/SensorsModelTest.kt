@@ -88,6 +88,9 @@ class SensorsModelTest {
         assertFalse(offered(rows()))
         assertFalse(offered(rows(record, serverGone = true)))
         assertFalse(offered(rows(ServerRecord(devices = mapOf(PhoneSensor.CHARGING to StoredDevice("asked"))))))
+        // hardware left behind without devices, and not one which was only continued with
+        assertTrue(offered(rows(ServerRecord(hardwareName = "n", hardwareIdx = 1))))
+        assertFalse(offered(rows(ServerRecord(hardwareName = "n", hardwareIdx = 1, code = "other1"))))
     }
 
     @Test

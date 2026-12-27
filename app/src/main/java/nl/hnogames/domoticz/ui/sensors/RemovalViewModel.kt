@@ -5,9 +5,11 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.sensors.DeviceException
 import nl.hnogames.domoticz.sensors.DeviceFailure
 import nl.hnogames.domoticz.sensors.DomoticzVirtualDevices
+import nl.hnogames.domoticz.sensors.HeldRemoval
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.RemovalEnd
 import nl.hnogames.domoticz.sensors.RemovalPlan
@@ -24,8 +26,8 @@ sealed class RemovalState {
     object Working : RemovalState()
     class Ask(val plan: RemovalPlan, val server: String) : RemovalState()
 
-    /** Null when a run held the removal back. */
-    class Done(val result: RemovalResult?) : RemovalState()
+    /** [result] is null when a run held the removal back; [off] says what was turned off and stays off. */
+    class Done(val result: RemovalResult?, val off: Int? = null) : RemovalState()
 }
 
 /**
@@ -86,23 +88,29 @@ class RemovalViewModel(app: Application) : AndroidViewModel(app) {
         asked = null
         val sensor = only
         val context = getApplication<Application>()
-        val store = SensorStore.of(context)
-        if (sensor == null) store.setOn(false) else store.setChoice(sensor, false)
-        SensorScheduler.apply(context)
         current.value = RemovalState.Working
         thread {
-            var result: RemovalResult? = null
-            var ran = false
-            val until = SystemClock.elapsedRealtime() + WAIT_MILLIS
-            try {
-                while (!ran && SystemClock.elapsedRealtime() < until) {
-                    ran = SensorWorker.exclusive(context) { result = removal.remove(plan, sensor) }
-                    if (!ran) Thread.sleep(500)
-                }
-            } catch (e: Exception) {
-                result = RemovalResult(0, 0, RemovalEnd.FAILED)
+            val store = SensorStore.of(context)
+            fun turn(on: Boolean) {
+                if (sensor == null) store.setOn(on) else store.setChoice(sensor, on)
+                SensorScheduler.apply(context)
             }
-            current.postValue(RemovalState.Done(result))
+            val held = HeldRemoval.run(
+                turnOff = {
+                    val state = store.state()
+                    val was = if (sensor == null) state?.on else state?.chosen(sensor)
+                    turn(false)
+                    was == true
+                },
+                turnOn = { turn(true) },
+                exclusive = { SensorWorker.exclusive(context, it) },
+                remove = { removal.remove(plan, sensor) },
+                clock = SystemClock::elapsedRealtime,
+                sleep = Thread::sleep,
+                waitMillis = WAIT_MILLIS,
+            )
+            val off = if (sensor == null) R.string.sensors_remove_off else R.string.sensors_remove_off_one
+            current.postValue(RemovalState.Done(held.result, off.takeIf { held.off }))
         }
     }
 
