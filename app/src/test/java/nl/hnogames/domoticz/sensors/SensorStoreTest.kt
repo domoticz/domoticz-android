@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticz.sensors.source.Fix
+import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -298,6 +300,21 @@ class SensorStoreTest {
     fun theFileIsNotTheOneWhichIsExported() {
         assertFalse(SensorStore.FILE.endsWith("_preferences"))
         assertEquals("phone_sensors", SensorStore.FILE)
+    }
+
+    @Test
+    fun thePositionInMemoryGoesWithTheLastLocationSensor() {
+        store.setOn(true)
+        store.setChoices(listOf(PhoneSensor.COORDINATES, PhoneSensor.AT_HOME), true)
+        LastRunLocation.keep(Fix(10.0, 20.0, 10f, 0))
+        store.setChoice(PhoneSensor.COORDINATES, false)
+        assertTrue(LastRunLocation.fix() != null)
+        store.setChoice(PhoneSensor.AT_HOME, false)
+        assertTrue(LastRunLocation.fix() == null)
+        store.setChoice(PhoneSensor.AT_HOME, true)
+        LastRunLocation.keep(Fix(10.0, 20.0, 10f, 0))
+        store.setOn(false)
+        assertTrue(LastRunLocation.fix() == null)
     }
 
     @Test

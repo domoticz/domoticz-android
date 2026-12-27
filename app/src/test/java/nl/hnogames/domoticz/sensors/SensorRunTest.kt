@@ -646,6 +646,26 @@ class SensorRunTest {
     }
 
     @Test
+    fun threeBrokenDevicesWhichAreTheOnlyOnesDueDoNotMakeTheServerSilent() {
+        phone.free = 5_000_000_000L
+        store.setChoice(PhoneSensor.FREE_STORAGE, true)
+        run()
+        val broken = listOf(PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGING, PhoneSensor.CONNECTION)
+        broken.forEach { server.broken += "update ${idx(it)}" }
+        // so that the three differ from what was sent, and the fourth does not
+        broken.forEach { sensor ->
+            store.update(servers[0], servers) { record -> record.changed(sensor) { it.copy(sent = null) } }
+        }
+        server.updates.clear()
+        now += 60_000
+        run()
+        assertEquals(setOf(idx(PhoneSensor.FREE_STORAGE)), updated())
+        assertEquals(SensorResult.OK, store.state()!!.lastResult)
+        assertTrue(!record().silent)
+        assertEquals(0, retries)
+    }
+
+    @Test
     fun threeServerErrorsInARowEndTheMaking() {
         choose(5)
         server.broken += "createDevice"
@@ -1403,6 +1423,17 @@ class SensorRunTest {
         server.onCall = { if (it == "update $private") store.setChoice(PhoneSensor.COORDINATES, false) }
         run()
         assertEquals(null, record().devices[PhoneSensor.COORDINATES]!!.sent)
+    }
+
+    @Test
+    fun whatTheOldServerSaidAboutHomeIsNotKeptAfterASwitch() {
+        store.setChoice(PhoneSensor.DISTANCE_HOME, true)
+        consent()
+        homeAnswer = HomeAnswer(null)
+        fix = Fix(10.0, 20.0, 10f, 0)
+        server.onCall = { if (it.startsWith("update")) store.setServer("o", "Other") }
+        run()
+        assertTrue(!store.state()!!.noHome)
     }
 
     @Test

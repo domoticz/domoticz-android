@@ -152,11 +152,12 @@ class SensorRun(
             failed(context, e.failure)
         }
         if (positions.isNotEmpty()) store.positions(positions)
-        noHome?.let { store.noHome(it) }
         reader.addressOutcome()?.let { store.addressLookup(it) }
         val now = store.state() ?: return
         // of a run which another server took over, nothing is said
-        if (result != null && now.on && now.server?.id == chosen.id && now.server.name == chosen.name) {
+        if (!now.on || now.server?.id != chosen.id || now.server.name != chosen.name) return
+        noHome?.let { store.noHome(it) }
+        if (result != null) {
             store.setResult(result, clock())
             if (result == SensorResult.NO_CONNECTION) retryLater()
             if (result == SensorResult.OK || result == SensorResult.DEVICES_MISSING) {
@@ -413,11 +414,13 @@ class SensorRun(
         val queue = ArrayDeque(order)
         try {
             while (true) {
-                // errors and nothing taken can be the server or those devices: one which was never refused tells which
-                if (queue.isEmpty() && !probed && failed.isNotEmpty() && !accepted) {
+                // errors and nothing taken can be the server or those devices: one which was never refused tells which,
+                // also before the error which would end the run
+                val last = errorsInRow == SensorBackoff.SERVER_ERRORS - 1
+                if ((queue.isEmpty() || last) && !probed && failed.isNotEmpty() && !accepted) {
                     probed = true
-                    probe(context, verified, failed)?.let {
-                        queue.add(it)
+                    probe(context, verified, failed + queue.map { it.sensor })?.let {
+                        queue.addFirst(it)
                         left++
                     }
                 }

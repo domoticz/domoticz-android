@@ -6,6 +6,7 @@ import android.provider.Settings
 import nl.hnogames.domoticz.sensors.source.AddressLookup
 import nl.hnogames.domoticz.sensors.source.LastRunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunHome
+import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import org.json.JSONArray
@@ -208,6 +209,10 @@ class SensorStore(
             LastRunAddress.clear()
         }
         if (located.any { it.needsHome }) LastRunHome.clear()
+        val state = state(document)
+        if (located.isNotEmpty() && (!state.on || PhoneSensor.values().none { it.location && state.chosen(it) })) {
+            LastRunLocation.clear()
+        }
     }
 
     /** For each location sensor which a run read, whether it got a position. */

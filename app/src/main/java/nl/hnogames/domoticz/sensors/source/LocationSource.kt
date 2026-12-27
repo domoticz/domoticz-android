@@ -56,5 +56,9 @@ object LastRunLocation : LocationSource {
         last = fix
     }
 
+    fun clear() {
+        last = null
+    }
+
     override fun fix(): Fix? = last
 }
