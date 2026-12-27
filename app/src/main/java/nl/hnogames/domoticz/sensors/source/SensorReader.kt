@@ -3,7 +3,23 @@ package nl.hnogames.domoticz.sensors.source
 import android.content.Context
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorReading
+import nl.hnogames.domoticz.sensors.SensorStore
 import java.time.ZoneId
+
+/** Remembers that the phone told a battery current once. */
+interface CurrentNote {
+    fun seen(): Boolean
+    fun note()
+}
+
+/** For as long as the process lives. */
+class MemoryCurrentNote : CurrentNote {
+    private var noted = false
+    override fun seen() = noted
+    override fun note() {
+        noted = true
+    }
+}
 
 /** Reads one sensor at a time, so that a phone which fails on one still gives the others. */
 class SensorReader(
@@ -13,6 +29,7 @@ class SensorReader(
     private val audio: AudioSource = object : AudioSource {},
     private val network: NetworkSource = object : NetworkSource {},
     private val motion: MotionSource = object : MotionSource {},
+    private val current: CurrentNote = MemoryCurrentNote(),
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private fun battery(): BatteryRaw? = source.battery()?.takeIf { it.present }
@@ -59,7 +76,10 @@ class SensorReader(
             PhoneSensor.NEXT_ALARM -> source.nextAlarm()?.let { PhoneMapping.alarm(it, zone()) }
             PhoneSensor.BATTERY_STATE -> battery()?.let(SystemMapping::batteryState)
             PhoneSensor.BATTERY_POWER -> battery()?.let { battery ->
-                system.batteryCurrent()?.let { SystemMapping.batteryPower(it, battery.voltage, battery.status) }
+                system.batteryCurrent()?.let {
+                    if (SystemMapping.measures(it)) current.note()
+                    SystemMapping.batteryPower(it, battery.voltage, battery.status, current.seen())
+                }
             }
             PhoneSensor.CHARGE_TIME_LEFT -> system.chargeTime()?.let { millis ->
                 battery()?.let { SystemMapping.chargeTime(it.status, millis, it.scale > 0 && it.level >= it.scale) }
@@ -137,6 +157,12 @@ class SensorReader(
         fun of(context: Context) = SensorReader(
             AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),
             AndroidAudioSource(context), network = AndroidNetworkSource(context), motion = OneShotSensor(context),
+            current = SensorStore.of(context).let { store ->
+                object : CurrentNote {
+                    override fun seen() = store.currentSeen()
+                    override fun note() = store.noteCurrent()
+                }
+            },
         )
     }
 }

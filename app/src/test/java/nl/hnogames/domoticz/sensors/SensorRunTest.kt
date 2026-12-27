@@ -901,9 +901,48 @@ class SensorRunTest {
         server.fail = null
         server.updates.clear()
         phone.level = 50
-        now += 60_000
+        now += 31 * 60_000
         run()
         assertEquals(listOf("0|50"), server.updates.map { it.second })
+    }
+
+    @Test
+    fun runUponRunWhichFailedIsSpacedOut() {
+        run()
+        server.fail = "read" to DeviceFailure.FAILED
+        server.calls.clear()
+        repeat(6) {
+            now += 60_000
+            run()
+        }
+        assertEquals(3, server.count("read"))
+        now += 31 * 60_000
+        run()
+        assertEquals(4, server.count("read"))
+        // from then on an hour
+        now += 31 * 60_000
+        run()
+        assertEquals(4, server.count("read"))
+        // a tap asks at once
+        store.update(home, servers, SensorActions::tryAgain)
+        run()
+        assertEquals(5, server.count("read"))
+        assertEquals(1, record().failedRuns)
+        server.fail = null
+        run()
+        assertEquals(0, record().failedRuns)
+    }
+
+    @Test
+    fun aRunWhichAsksNothingKeepsWhatWasTold() {
+        val silent = PhoneSensor.values().first { reader().read(it) == null }
+        PhoneSensor.values().forEach { store.setChoice(it, it == silent) }
+        store.setResult(SensorResult.SIGN_IN, now)
+        store.update(home, servers) { it.copy(authFailures = 1, failedAt = now - 2 * 60 * 60_000) }
+        run()
+        assertTrue(server.calls.isEmpty())
+        assertEquals(SensorResult.SIGN_IN, result())
+        assertEquals(1, record().authFailures)
     }
 
     /** A run which was refused, an hour ago. */
@@ -918,12 +957,13 @@ class SensorRunTest {
     }
 
     @Test
-    fun aReadWhichGetsThroughEndsTheCountOfRefusedSignIns() {
+    fun aReadWhichGetsThroughDoesNotEndTheCountOfRefusedSignIns() {
+        // a server which lets a guest read refuses only the values
         refusedSignIn()
-        server.fail = "update" to DeviceFailure.NO_CONNECTION
+        server.fail = "update" to DeviceFailure.SIGN_IN
         run()
-        assertEquals(SensorResult.NO_CONNECTION, result())
-        assertEquals(0, record().authFailures)
+        assertEquals(SensorResult.SIGN_IN, result())
+        assertEquals(2, record().authFailures)
     }
 
     @Test

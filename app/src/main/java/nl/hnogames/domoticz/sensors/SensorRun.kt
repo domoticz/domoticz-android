@@ -45,15 +45,8 @@ internal class RunContext(
 
     fun record(): ServerRecord = store.record(target, servers) ?: throw StopRun()
 
-    /**
-     * A read got through. It ends a streak of refused sign-ins only: it says nothing about the right to send, whose
-     * pauses have to grow.
-     */
-    fun readWorked() {
-        if (state().lastResult == SensorResult.SIGN_IN && record().authFailures > 0) {
-            save { it.copy(authFailures = 0, failedAt = 0) }
-        }
-    }
+    /** Whether this run asked the server anything. */
+    var asked = false
 
     /** Nothing more is asked when what was done cannot be kept. */
     fun save(change: (ServerRecord) -> ServerRecord) {
@@ -109,7 +102,9 @@ class SensorRun(
             store.heard(clock())
             return
         }
-        if (!force && SensorBackoff.waiting(record.authFailures, record.failedAt, clock())) return
+        if (!force && (SensorBackoff.waiting(record.authFailures, record.failedAt, clock()) ||
+                SensorBackoff.waitingAfterFailed(record.failedRuns, record.failedRunAt, clock()))
+        ) return
         val start = elapsed()
         val context = RunContext(store, connect(target), chosen, target, servers, paused, stopped) {
             elapsed() - start >= limits.millis
@@ -126,10 +121,13 @@ class SensorRun(
         if (result != null && now.on && now.server?.id == chosen.id && now.server.name == chosen.name) {
             store.setResult(result, clock())
             if (result == SensorResult.NO_CONNECTION) retryLater()
+            if (result == SensorResult.OK || result == SensorResult.DEVICES_MISSING) {
+                store.update(target, servers) { it.copy(failedRuns = 0, failedRunAt = 0) }
+            }
         }
     }
 
-    private fun work(context: RunContext, force: Boolean): SensorResult {
+    private fun work(context: RunContext, force: Boolean): SensorResult? {
         context.mayAsk()
         if (context.api.signInAwaited()) return SensorResult.SIGN_IN
         val listed = HashMap<PhoneSensor, ListedDevice>()
@@ -138,6 +136,11 @@ class SensorRun(
         verified.forEach { (sensor, ref) -> setup.hide(sensor, ref, listed[sensor]) }
         val told = setup.setUp(verified.values.toList(), defaultPhoneName)
         val stuck = send(context, verified + setup.made, listed, force)
+        // without a request nothing is known which was not known before: what was told stays, and so do the counts
+        if (!context.asked && told == null) {
+            store.heard(clock())
+            return null
+        }
         context.save { it.copy(authFailures = 0, failedAt = 0) }
         if (setup.more) followUp()
         if (told != null) return told
@@ -157,8 +160,8 @@ class SensorRun(
         if (stored.isEmpty()) return emptyMap()
         val code = record.code ?: store.state()?.installCode ?: throw StopRun()
         context.mayAsk()
+        context.asked = true
         val listed = context.api.devices(stored.values.map { it.ref!!.idx })
-        context.readWorked()
         val own = HashMap<PhoneSensor, DeviceRef>()
         val problems = stored.mapValues { (sensor, device) ->
             when (SensorIdentity.check(device.ref!!, device.name, code, listed)) {
@@ -320,22 +323,30 @@ class SensorRun(
             context.save { record ->
                 record.changed(sensor) {
                     it.copy(sent = Sent(value.nvalue, value.svalue, now), problem = null, refusals = 0, refusedAt = 0)
-                }.copy(accepted = true, authFailures = 0, failedAt = 0)
+                }.copy(accepted = true, authFailures = 0, failedAt = 0, failedRuns = 0, failedRunAt = 0)
             }
         }
         return failed && !accepted
     }
 
     /**
-     * A failure which ends the whole run. Only a refused sign-in and a 403 pause what follows. A login which the server
-     * refuses is not told on its own: the request is sent again and that gets the 401 or 403. So anything else, such as a
-     * reply which cannot be read, is tried again in the next run.
+     * A failure which ends the whole run. A refused sign-in and a 403 pause what follows. A login which the server
+     * refuses is not told on its own: the request is sent again and that gets the 401 or 403. Anything else, such as a
+     * reply which cannot be read, is tried again in the next run; when that keeps happening, as with a sign-in page of a
+     * proxy in front of the server, the runs are spaced out.
      */
     private fun failed(context: RunContext, failure: DeviceFailure): SensorResult? {
         val result = when (failure) {
             DeviceFailure.NO_CONNECTION, DeviceFailure.SERVER_ERROR -> return SensorResult.NO_CONNECTION
             DeviceFailure.REJECTED -> return SensorResult.REFUSED
-            DeviceFailure.FAILED -> return SensorResult.FAILED
+            DeviceFailure.FAILED -> {
+                try {
+                    context.save { it.copy(failedRuns = it.failedRuns + 1, failedRunAt = clock()) }
+                } catch (e: StopRun) {
+                    return null
+                }
+                return SensorResult.FAILED
+            }
             DeviceFailure.ADDRESS_CHANGED -> return null
             DeviceFailure.SIGN_IN -> SensorResult.SIGN_IN
             DeviceFailure.FORBIDDEN -> SensorResult.NO_RIGHTS

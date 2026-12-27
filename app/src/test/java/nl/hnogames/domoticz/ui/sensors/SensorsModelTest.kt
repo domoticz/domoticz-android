@@ -67,6 +67,17 @@ class SensorsModelTest {
     )
 
     @Test
+    fun runsSpacedOutAfterFailuresSayUntilWhen() {
+        store.setOn(true)
+        store.setServer("h", "Home")
+        store.setResult(SensorResult.FAILED, 0)
+        val banner = rows(record = ServerRecord(failedRuns = 3, failedRunAt = 1_000), now = 2_000)
+            .filterIsInstance<SensorsRow.Banner>().single()
+        assertEquals(SensorsBanner.FAILED, banner.banner)
+        assertEquals(1_000 + 30 * 60_000L, banner.pausedUntil)
+    }
+
+    @Test
     fun aValueHeldForWiFiSaysSo() {
         store.setOn(true)
         store.setServer("h", "Home")

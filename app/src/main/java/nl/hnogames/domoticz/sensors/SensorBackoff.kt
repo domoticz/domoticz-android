@@ -1,8 +1,8 @@
 package nl.hnogames.domoticz.sensors
 
 /**
- * The pause after a refused sign-in or a 403, where each try can start a login or lock an account. No other failure
- * pauses. "Send now", "Try again" and changed server settings end it.
+ * The pause after a refused sign-in or a 403, where each try can start a login or lock an account, and the shorter one
+ * after run upon run which failed. "Send now", "Try again" and changed server settings end them.
  */
 object SensorBackoff {
     private const val HOUR = 60 * 60 * 1000L
@@ -32,6 +32,23 @@ object SensorBackoff {
     /** Whether nothing may be sent yet. A clock which was set back ends the pause. */
     fun waiting(failures: Int, failedAt: Long, now: Long): Boolean =
         now >= failedAt && now - failedAt < waitMs(failures)
+
+    /** How many failed runs one after the other space out what follows. */
+    const val FAILED_RUNS = 3
+
+    private fun waitAfterFailedMs(runs: Int): Long = when {
+        runs < FAILED_RUNS -> 0
+        runs == FAILED_RUNS -> HOUR / 2
+        else -> HOUR
+    }
+
+    /** Whether run upon run failed lately. A clock which was set back ends the pause. */
+    fun waitingAfterFailed(runs: Int, failedAt: Long, now: Long): Boolean =
+        now >= failedAt && now - failedAt < waitAfterFailedMs(runs)
+
+    /** When the pause after failed runs ends, or 0 when there is none. */
+    fun untilAfterFailed(runs: Int, failedAt: Long, now: Long): Long =
+        if (waitingAfterFailed(runs, failedAt, now)) failedAt + waitAfterFailedMs(runs) else 0
 
     /** When the pause ends, or 0 when there is none. */
     fun until(failures: Int, failedAt: Long, now: Long): Long =

@@ -72,8 +72,8 @@ internal class DeviceSetup(
         var phone = record.hardwareName?.let(SensorIdentity::phoneNameOf)
             ?: run.state().phoneName ?: defaultPhoneName
         run.mayAsk()
+        run.asked = true
         val hardware = run.api.hardware()
-        run.readWorked()
 
         val hardwareIdx: Int
         val stored = record.hardwareIdx

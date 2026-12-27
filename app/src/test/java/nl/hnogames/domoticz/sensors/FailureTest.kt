@@ -7,12 +7,20 @@ import com.android.volley.NoConnectionError
 import com.android.volley.ServerError
 import com.android.volley.TimeoutError
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
+import nl.hnogames.domoticzapi.Utils.RequestUtil
 import nl.hnogames.domoticzapi.Utils.SignInNeededException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
 class FailureTest {
+    @Test
+    fun aCallWaitsLongEnoughForALoginInBetween() {
+        // the request, the login and the request again, each also retried with basic authentication
+        assertTrue(DomoticzVirtualDevices.CALL_MS > 6L * RequestUtil.TIMEOUT_MS)
+    }
+
     private fun response(status: Int) = NetworkResponse(status, null, false, 0, emptyList())
 
     private fun of(error: Throwable?) = DomoticzVirtualDevices.failureOf(error)

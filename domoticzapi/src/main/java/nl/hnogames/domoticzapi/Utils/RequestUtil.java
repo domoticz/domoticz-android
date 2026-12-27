@@ -25,6 +25,9 @@ import nl.hnogames.domoticzapi.Interfaces.VolleyErrorListener;
 public class RequestUtil {
     private static final String TAG = RequestUtil.class.getSimpleName();
 
+    /** How long one request may take. */
+    public static final int TIMEOUT_MS = 5000;
+
     static {
         // Volley's verbose logging writes cache keys, which are URLs. Set before the first request is made.
         VolleyLog.DEBUG = false;
@@ -319,8 +322,7 @@ public class RequestUtil {
 
     private static <T> void addToRequestQueue(Request<T> req, RequestQueue queue) {
         req.setTag(TAG);
-        int socketTimeout = 5000;
-        RetryPolicy retryPolicy = new DefaultRetryPolicy(socketTimeout,
+        RetryPolicy retryPolicy = new DefaultRetryPolicy(TIMEOUT_MS,
                 0,
                 DefaultRetryPolicy.DEFAULT_BACKOFF_MULT);
         req.setRetryPolicy(retryPolicy);

@@ -3,10 +3,12 @@ package nl.hnogames.domoticz.sensors
 import android.os.BatteryManager
 import nl.hnogames.domoticz.sensors.source.AlarmRaw
 import nl.hnogames.domoticz.sensors.source.BatteryRaw
+import nl.hnogames.domoticz.sensors.source.MemoryCurrentNote
 import nl.hnogames.domoticz.sensors.source.NetworkRaw
 import nl.hnogames.domoticz.sensors.source.PhoneSource
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticz.sensors.source.SystemMapping
+import nl.hnogames.domoticz.sensors.source.SystemSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -93,6 +95,27 @@ class SystemMappingTest {
             assertEquals(0.0, watts(0, status)!!, 0.0)
             assertEquals(0.0, watts(-9_000, status)!!, 0.0)
         }
+    }
+
+    @Test
+    fun aPhoneWhichNeverToldACurrentGetsNoZero() {
+        val note = MemoryCurrentNote()
+        var microAmperes = 0
+        val full = object : PhoneSource by phone {
+            override fun battery() = BatteryRaw(
+                level = 100, scale = 100, voltage = 4000, status = BatteryManager.BATTERY_STATUS_FULL,
+            )
+        }
+        val system = object : SystemSource {
+            override fun batteryCurrent() = microAmperes
+        }
+        fun watts() = (SensorReader(full, system, current = note).read(PhoneSensor.BATTERY_POWER)
+            as SensorReading.Decimal?)?.value
+        assertNull(watts())
+        microAmperes = 500_000
+        assertEquals(2.0, watts()!!, 0.0)
+        microAmperes = 0
+        assertEquals(0.0, watts()!!, 0.0)
     }
 
     @Test

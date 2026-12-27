@@ -80,6 +80,9 @@ data class ServerRecord(
     /** How often in a row the server rejected adding the hardware, and when last. */
     val hardwareRefusals: Int = 0,
     val hardwareRefusedAt: Long = 0,
+    /** How many runs one after the other failed for no known reason, and when last. */
+    val failedRuns: Int = 0,
+    val failedRunAt: Long = 0,
 ) {
     fun with(sensor: PhoneSensor, device: StoredDevice) = copy(devices = devices + (sensor to device))
 
@@ -204,6 +207,13 @@ class SensorStore(
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
         listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT).forEach { document.remove(it) }
+    }
+
+    /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
+    fun currentSeen(): Boolean = synchronized(LOCK) { load()?.optBoolean(CURRENT_SEEN) == true }
+
+    fun noteCurrent() {
+        if (!currentSeen()) write { it.put(CURRENT_SEEN, true) }
     }
 
     fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
@@ -386,6 +396,8 @@ class SensorStore(
             accepted = json.has(ACCEPTED) && json.getBoolean(ACCEPTED),
             hardwareRefusals = json.optInt(HARDWARE_REFUSALS),
             hardwareRefusedAt = json.optLong(HARDWARE_REFUSED_AT),
+            failedRuns = json.optInt(FAILED_RUNS),
+            failedRunAt = json.optLong(FAILED_RUN_AT),
         )
     }
 
@@ -459,6 +471,7 @@ class SensorStore(
             .put(DEVICES, devices).put(FAILURES, record.authFailures).put(FAILED_AT, record.failedAt)
             .put(REFUSED, record.creationRefused).put(ACCEPTED, record.accepted)
             .put(HARDWARE_REFUSALS, record.hardwareRefusals).put(HARDWARE_REFUSED_AT, record.hardwareRefusedAt)
+            .put(FAILED_RUNS, record.failedRuns).put(FAILED_RUN_AT, record.failedRunAt)
     }
 
     companion object {
@@ -522,6 +535,9 @@ class SensorStore(
         private const val ACCEPTED = "accepted"
         private const val HARDWARE_REFUSALS = "hardwareRefusals"
         private const val HARDWARE_REFUSED_AT = "hardwareRefusedAt"
+        private const val FAILED_RUNS = "failedRuns"
+        private const val FAILED_RUN_AT = "failedRunAt"
+        private const val CURRENT_SEEN = "currentSeen"
 
         fun moment(context: Context) = Moment(
             System.currentTimeMillis(), SystemClock.elapsedRealtime(),

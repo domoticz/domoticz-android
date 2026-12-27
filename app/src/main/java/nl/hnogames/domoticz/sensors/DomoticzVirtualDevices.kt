@@ -148,7 +148,11 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
     }
 
     companion object {
-        private const val CALL_MS = 20_000L
+        /**
+         * Longer than a request can take which has to log in first: it, its retry with basic authentication, the login
+         * and its retry, and both again. A shorter wait would call a refused password a lost connection.
+         */
+        internal const val CALL_MS = 45_000L
         private const val ADMINISTRATOR = 2
 
         fun failureOf(error: Throwable?): DeviceFailure {

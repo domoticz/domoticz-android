@@ -196,7 +196,10 @@ object SensorsModel {
         }
 
         val late = busy == SensorsBusy.NO && SensorPolicy.overdue(state, paused, Moment(now, up, boot))
-        val until = if (state.on) SensorBackoff.until(known.authFailures, known.failedAt, now) else 0
+        val until = if (!state.on) 0 else maxOf(
+            SensorBackoff.until(known.authFailures, known.failedAt, now),
+            SensorBackoff.untilAfterFailed(known.failedRuns, known.failedRunAt, now),
+        )
         val shown = if (serverCount == 0) {
             SensorsBanner.NO_SERVER
         } else {
