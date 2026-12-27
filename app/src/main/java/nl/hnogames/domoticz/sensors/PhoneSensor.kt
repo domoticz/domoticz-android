@@ -151,7 +151,11 @@ enum class PhoneSensor(
     CURRENT_PLACE("current_place", true, SensorDeviceType.TEXT, "Current place", null, SensorCategory.LOCATION,
         location = true, feature = Feature.SENSOR_LOCATION),
     ADDRESS("address", true, SensorDeviceType.TEXT, "Address", null, SensorCategory.LOCATION,
-        location = true, feature = Feature.SENSOR_LOCATION);
+        location = true, feature = Feature.SENSOR_LOCATION),
+    BLUETOOTH_DEVICES("bluetooth_devices_connected", true, SensorDeviceType.custom("devices"),
+        "Bluetooth devices connected", 1.0, SensorCategory.NETWORK, feature = Feature.SENSOR_BLUETOOTH),
+    BEACON_SCANNING("beacon_scanning", true, SensorDeviceType.SWITCH, "Beacon scanning", null, SensorCategory.NETWORK,
+        icon = 18);
 
     /** Has nothing to say without the location which is set in Domoticz. */
     val needsHome: Boolean get() = this == DISTANCE_HOME || this == AT_HOME

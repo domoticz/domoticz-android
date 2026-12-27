@@ -198,6 +198,8 @@ class SensorReader(
             PhoneSensor.DISTANCE_HOME -> fromHome { fix, at -> SensorReading.Decimal(HomeRule.kilometres(fix, at)) }
             PhoneSensor.AT_HOME -> fromHome(HomeRule::atHome)
             PhoneSensor.CURRENT_PLACE -> place(before)
+            PhoneSensor.BLUETOOTH_DEVICES -> network.bluetoothDevices()?.let { SensorReading.Whole(it.toLong()) }
+            PhoneSensor.BEACON_SCANNING -> flag(network.beaconScanning())
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service

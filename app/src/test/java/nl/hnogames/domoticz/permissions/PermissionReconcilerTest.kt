@@ -23,7 +23,7 @@ class PermissionReconcilerTest {
         val resting = Feature.values().filter { restsWithPremium(it, true) }
         assertEquals(
             listOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER, Feature.BLUETOOTH_TRIGGER, Feature.BEACON,
-                Feature.QR_SCAN, Feature.SPEECH, Feature.SENSOR_LOCATION).toSet(),
+                Feature.QR_SCAN, Feature.SPEECH, Feature.SENSOR_LOCATION, Feature.SENSOR_BLUETOOTH).toSet(),
             resting.toSet(),
         )
         assertEquals(emptyList<Feature>(), Feature.values().filter { restsWithPremium(it, false) })
@@ -87,5 +87,6 @@ class PermissionReconcilerTest {
         assertFalse(hasRow(Feature.SENSOR_LOCATION, false))
         assertTrue(hasRow(Feature.SENSOR_LOCATION, true))
         assertTrue(hasRow(Feature.GEOFENCE, false))
+        assertFalse(hasRow(Feature.SENSOR_BLUETOOTH, false))
     }
 }

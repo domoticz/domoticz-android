@@ -11,6 +11,8 @@ class SensorHardwareTest {
         val needed = mapOf(
             PhoneSensor.NFC to PackageManager.FEATURE_NFC,
             PhoneSensor.BLUETOOTH to PackageManager.FEATURE_BLUETOOTH,
+            PhoneSensor.BLUETOOTH_DEVICES to PackageManager.FEATURE_BLUETOOTH,
+            PhoneSensor.BEACON_SCANNING to PackageManager.FEATURE_BLUETOOTH_LE,
             PhoneSensor.WIFI_ON to PackageManager.FEATURE_WIFI,
             PhoneSensor.WIFI_SPEED to PackageManager.FEATURE_WIFI,
             PhoneSensor.WIFI_FREQUENCY to PackageManager.FEATURE_WIFI,

@@ -63,7 +63,12 @@ class SensorGateTest {
         )
         val located = SensorNeeds(location = true, feature = Feature.SENSOR_LOCATION)
         PhoneSensor.values().forEach {
-            assertEquals(it.name, if (it.location) located else SensorNeeds(), it.needs)
+            val expected = when {
+                it.location -> located
+                it == PhoneSensor.BLUETOOTH_DEVICES -> SensorNeeds(feature = Feature.SENSOR_BLUETOOTH)
+                else -> SensorNeeds()
+            }
+            assertEquals(it.name, expected, it.needs)
         }
     }
 

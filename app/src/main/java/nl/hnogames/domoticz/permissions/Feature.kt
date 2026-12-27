@@ -12,7 +12,9 @@ enum class Feature {
     NOTIFICATIONS,
     LOCAL_NETWORK,
     /** The phone sensors which tell where the phone is. */
-    SENSOR_LOCATION
+    SENSOR_LOCATION,
+    /** The phone sensor which counts the connected Bluetooth devices. */
+    SENSOR_BLUETOOTH
 }
 
 /** Result of evaluating a [Feature] against the granted permissions. */

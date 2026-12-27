@@ -30,4 +30,10 @@ interface NetworkSource {
 
     /** A CarConnection type. */
     fun carConnection(): Int? = null
+
+    /** How many Bluetooth devices are connected. */
+    fun bluetoothDevices(): Int? = null
+
+    /** Whether this app is scanning for beacons. */
+    fun beaconScanning(): Boolean? = null
 }

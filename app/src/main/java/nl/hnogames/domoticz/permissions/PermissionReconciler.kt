@@ -44,7 +44,8 @@ object PermissionReconciler {
                 } || (!EntitlementRepository.isPaused() && sensorsUseHomeWifi(SensorStore.of(context).state(), servers))
             }.getOrDefault(false)
             Feature.LOCAL_NETWORK -> LocalNetwork.isNeeded(context)
-            Feature.SENSOR_LOCATION -> anySensorNeeds(feature, SensorStore.of(context).state())
+            Feature.SENSOR_LOCATION, Feature.SENSOR_BLUETOOTH ->
+                anySensorNeeds(feature, SensorStore.of(context).state())
         }
     }
 
@@ -87,6 +88,7 @@ object PermissionReconciler {
         Feature.NOTIFICATIONS -> R.string.perm_name_notifications
         Feature.LOCAL_NETWORK -> R.string.perm_name_local_network
         Feature.SENSOR_LOCATION -> R.string.perm_name_sensor_location
+        Feature.SENSOR_BLUETOOTH -> R.string.perm_name_sensor_bluetooth
     }
 
     /**
@@ -138,12 +140,14 @@ object PermissionReconciler {
 }
 
 /**
- * While premium has ended the kinds of routines do not run and the location sensors, which are all premium, send
- * nothing. So a missing permission of theirs is nothing to tell.
+ * While premium has ended the kinds of routines do not run and the sensors with a permission of their own, which are
+ * all premium, send nothing. So a missing permission of theirs is nothing to tell.
  */
 internal fun restsWithPremium(feature: Feature, paused: Boolean): Boolean =
-    paused && (feature == Feature.SENSOR_LOCATION ||
-        StarterKind.values().any { KindSwitchRules.featureOf(it) == feature })
+    paused && (isSensorFeature(feature) || StarterKind.values().any { KindSwitchRules.featureOf(it) == feature })
+
+/** Whether only phone sensors use [feature]. */
+internal fun isSensorFeature(feature: Feature): Boolean = PhoneSensor.values().any { it.feature == feature }
 
 /** Whether sensors are sent and one of the chosen ones needs [feature]. */
 internal fun anySensorNeeds(

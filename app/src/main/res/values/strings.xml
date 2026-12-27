@@ -1049,6 +1049,10 @@
     <string name="perm_sensor_location_denied">Without location access the location sensors send nothing.</string>
     <string name="perm_sensor_location_disclosure">Domoticz collects location data to send where this phone is to your Domoticz server, even when the app is closed or not in use. It is kept in the history of that server, and other users of it may see it.</string>
     <string name="perm_name_sensor_location">Location sensors</string>
+    <string name="perm_sensor_bluetooth_title">Nearby devices for phone sensors</string>
+    <string name="perm_sensor_bluetooth_why">The number of connected Bluetooth devices is sent to your Domoticz server, without names or addresses. Android needs the Nearby devices permission to count them.</string>
+    <string name="perm_sensor_bluetooth_denied">Without it the number of connected devices is not sent.</string>
+    <string name="perm_name_sensor_bluetooth">Bluetooth devices sensor</string>
     <string name="perm_name_geofence">Places</string>
     <string name="perm_name_wifi">Wi-Fi</string>
     <string name="perm_name_local_ssid">Local server detection</string>
@@ -2214,6 +2218,9 @@
     <string name="sensors_name_android_auto">Android Auto</string>
     <string name="sensors_name_fold_state">Fold state</string>
     <string name="sensors_note_app_open">Android only gives this value while the app is open.</string>
+    <string name="sensors_name_bluetooth_devices">Bluetooth devices connected</string>
+    <string name="sensors_note_bluetooth_devices">Only the number is sent, no names or addresses.</string>
+    <string name="sensors_name_beacon_scanning">Beacon scanning</string>
     <string name="sensors_name_coordinates">Coordinates</string>
     <string name="sensors_name_distance_home">Distance to home</string>
     <string name="sensors_name_at_home">At home</string>

@@ -11,6 +11,7 @@ import android.os.Looper
 import android.telephony.TelephonyManager
 import androidx.car.app.connection.CarConnection
 import androidx.lifecycle.Observer
+import nl.hnogames.domoticz.app.AppController
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -27,6 +28,14 @@ class AndroidNetworkSource(context: Context) : NetworkSource {
     // isEnabled needs no permission for an app which targets Android 12 or newer
     @Suppress("MissingPermission")
     override fun bluetoothOn(): Boolean? = service<BluetoothManager>()?.adapter?.isEnabled
+
+    override fun bluetoothDevices(): Int? = AndroidBluetoothDevices(context).count()
+
+    override fun beaconScanning(): Boolean? {
+        val app = context as? AppController ?: return null
+        // the field is only set once scanning was asked for in this process
+        return app.beaconManager?.isBound(app) == true
+    }
 
     override fun wifiOn(): Boolean? = service<WifiManager>()?.isWifiEnabled
 

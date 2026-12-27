@@ -219,4 +219,4 @@ class PermissionsSettingsActivity : AppCompatAssistActivity() {
 }
 
 /** The location of the phone sensors is only listed while one of them is on. */
-internal fun hasRow(feature: Feature, enabled: Boolean): Boolean = enabled || feature != Feature.SENSOR_LOCATION
+internal fun hasRow(feature: Feature, enabled: Boolean): Boolean = enabled || !isSensorFeature(feature)

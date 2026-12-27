@@ -7,7 +7,8 @@ import nl.hnogames.domoticz.sensors.PhoneSensor
 object SensorHardware {
     fun feature(sensor: PhoneSensor): String? = when (sensor) {
         PhoneSensor.NFC -> PackageManager.FEATURE_NFC
-        PhoneSensor.BLUETOOTH -> PackageManager.FEATURE_BLUETOOTH
+        PhoneSensor.BLUETOOTH, PhoneSensor.BLUETOOTH_DEVICES -> PackageManager.FEATURE_BLUETOOTH
+        PhoneSensor.BEACON_SCANNING -> PackageManager.FEATURE_BLUETOOTH_LE
         PhoneSensor.WIFI_ON, PhoneSensor.WIFI_SPEED, PhoneSensor.WIFI_FREQUENCY, PhoneSensor.WIFI_SIGNAL ->
             PackageManager.FEATURE_WIFI
         PhoneSensor.MOBILE_OPERATOR, PhoneSensor.MOBILE_DATA, PhoneSensor.DATA_ROAMING, PhoneSensor.MOBILE_SIGNAL ->

@@ -16,6 +16,7 @@ import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.routines.StarterEvent;
+import nl.hnogames.domoticz.sensors.SensorEvents;
 import nl.hnogames.domoticz.utils.NotificationUtil;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.WidgetUtils;
@@ -38,6 +39,9 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
                 : BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action) ? StarterEvent.DISCONNECT : null;
         if (event == null)
             return;
+
+        // the phone sensor follows also without a Bluetooth starter
+        SensorEvents.bluetoothChanged(context);
 
         if (!mSharedPrefs.isBluetoothEnabled())
             return;

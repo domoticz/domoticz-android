@@ -33,6 +33,9 @@ enum class SensorEvent(vararg changed: PhoneSensor) {
     val sensors: List<PhoneSensor> = changed.toList()
 
     companion object {
+        fun sends(state: SensorState?, sensor: PhoneSensor, paused: Boolean): Boolean =
+            state != null && state.on && SensorPolicy.sends(sensor, state.chosen(sensor), paused)
+
         /** The events worth listening for: those of which a sensor is sent. */
         fun wanted(state: SensorState?, paused: Boolean): Set<SensorEvent> {
             if (state == null || !state.on) return emptySet()
@@ -74,6 +77,22 @@ object SensorEvents {
     private var receiver: BroadcastReceiver? = null
     private var audio: AudioDeviceCallback? = null
     private var batch: EventBatch? = null
+
+    /**
+     * A Bluetooth device connected or disconnected. The manifest receiver tells this, also to a process which was not
+     * running. Its profiles follow a moment later, so the run waits.
+     */
+    @JvmStatic
+    fun bluetoothChanged(context: Context) {
+        try {
+            val state = SensorStore.of(context).state()
+            if (SensorEvent.sends(state, PhoneSensor.BLUETOOTH_DEVICES, EntitlementRepository.isPaused())) {
+                SensorScheduler.runSoon(context)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Start failed: ${e.javaClass.simpleName}")
+        }
+    }
 
     // held here, as the preferences keep their listeners weakly
     private var stored: SharedPreferences.OnSharedPreferenceChangeListener? = null

@@ -23,11 +23,13 @@ object SensorScheduler {
     const val ONCE_NAME = "phone_sensors_now"
     const val FASTER_NAME = "phone_sensors_charging"
     const val RETRY_NAME = "phone_sensors_retry"
+    const val SOON_NAME = "phone_sensors_soon"
     const val KEY_RETRY = "retry"
     const val KEY_FORCE = "force"
     const val KEY_FASTER = "faster"
     private const val FASTER_MINUTES = 5L
     private const val RETRY_MINUTES = 5L
+    private const val SOON_SECONDS = 10L
     private const val TAG = "SensorScheduler"
 
     private fun constraints() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -42,6 +44,7 @@ object SensorScheduler {
                 work.cancelUniqueWork(ONCE_NAME)
                 work.cancelUniqueWork(FASTER_NAME)
                 work.cancelUniqueWork(RETRY_NAME)
+                work.cancelUniqueWork(SOON_NAME)
                 return
             }
             val request = PeriodicWorkRequest.Builder(
@@ -91,6 +94,23 @@ object SensorScheduler {
                 .build()
             WorkManager.getInstance(context.applicationContext)
                 .enqueueUniqueWork(RETRY_NAME, ExistingWorkPolicy.KEEP, request)
+        } catch (e: Exception) {
+            Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * A run in a few seconds, for a change which takes a moment to settle. Another one in that time starts the wait
+     * again.
+     */
+    fun runSoon(context: Context) {
+        try {
+            val request = OneTimeWorkRequest.Builder(SensorWorker::class.java)
+                .setConstraints(constraints())
+                .setInitialDelay(SOON_SECONDS, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context.applicationContext)
+                .enqueueUniqueWork(SOON_NAME, ExistingWorkPolicy.REPLACE, request)
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
         }

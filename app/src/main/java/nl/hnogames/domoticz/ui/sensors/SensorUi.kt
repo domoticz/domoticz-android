@@ -91,6 +91,10 @@ class SensorUi(
             PhoneSensor.DISTANCE_HOME -> SensorUi(R.string.sensors_name_distance_home, R.drawable.my_location_24px, R.string.sensors_note_location)
             PhoneSensor.AT_HOME -> SensorUi(R.string.sensors_name_at_home, R.drawable.my_location_24px, R.string.sensors_note_location)
             PhoneSensor.CURRENT_PLACE -> SensorUi(R.string.sensors_name_current_place, R.drawable.my_location_24px, R.string.sensors_note_location)
+            PhoneSensor.BLUETOOTH_DEVICES -> SensorUi(
+                R.string.sensors_name_bluetooth_devices, R.drawable.bluetooth_24px, R.string.sensors_note_bluetooth_devices,
+            )
+            PhoneSensor.BEACON_SCANNING -> SensorUi(R.string.sensors_name_beacon_scanning, R.drawable.bluetooth_24px)
         }
     }
 }

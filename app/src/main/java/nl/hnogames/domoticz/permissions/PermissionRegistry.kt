@@ -80,6 +80,11 @@ object PermissionRegistry {
                 R.string.perm_sensor_location_why, R.string.perm_sensor_location_denied,
                 R.string.perm_sensor_location_disclosure
             )
+            Feature.SENSOR_BLUETOOTH -> PermissionSpec(
+                feature, if (sdkInt >= API_S) listOf(BT_CONNECT) else emptyList(), null, false, false, emptyList(),
+                R.drawable.bluetooth_24px, R.string.perm_sensor_bluetooth_title,
+                R.string.perm_sensor_bluetooth_why, R.string.perm_sensor_bluetooth_denied, 0
+            )
         }
     }
 
