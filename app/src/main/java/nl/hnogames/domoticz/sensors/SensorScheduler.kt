@@ -15,6 +15,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * The periodic run, the run asked for now and the chain of runs while charging. WorkManager keeps them over a restart
@@ -117,16 +118,47 @@ object SensorScheduler {
         }
     }
 
+    /** What is left of [total] milliseconds, counted from now and for all waits together; never below 0. */
+    internal fun timeLeft(total: Long, nanos: () -> Long = System::nanoTime): () -> Long {
+        val end = nanos() + TimeUnit.MILLISECONDS.toNanos(total)
+        return { TimeUnit.NANOSECONDS.toMillis(end - nanos()).coerceAtLeast(0) }
+    }
+
+    /**
+     * The runs of one name which were queued without knowing what is queued. While such a one is not kept yet, another
+     * like it is left out, so that they do not pile up behind a stuck database. A forced one is not left out for one
+     * which is not forced.
+     */
+    internal class Unread {
+        private var last: Future<*>? = null
+        private var forced = false
+
+        fun enqueue(force: Boolean, enqueue: () -> Future<*>) {
+            if (last?.isDone == false && (forced || !force)) return
+            last = enqueue()
+            forced = force
+        }
+    }
+
+    /** Only used on [queue]. */
+    private val unread = HashMap<String, Unread>()
+
     /**
      * Enqueues as [policy] says for the [queued] ones. Each wait is at most what is [left] in milliseconds, so that a
-     * stuck database does not hold the caller: then this throws.
+     * stuck database does not hold the caller: then this throws. When what is queued cannot be read in that time, the
+     * run is appended all the same, through [unread] and without waiting, so that it is not lost.
      */
     internal fun <T> join(
         queued: Future<out List<T>>, state: (T) -> WorkInfo.State,
         policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?, enqueue: (ExistingWorkPolicy) -> Future<*>,
-        left: () -> Long,
+        left: () -> Long, unread: Unread, force: Boolean,
     ) {
-        val states = queued.get(left(), TimeUnit.MILLISECONDS).map(state)
+        val states = try {
+            queued.get(left(), TimeUnit.MILLISECONDS).map(state)
+        } catch (e: TimeoutException) {
+            unread.enqueue(force) { enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE) }
+            return
+        }
         policy(states)?.let { enqueue(it).get(left(), TimeUnit.MILLISECONDS) }
     }
 
@@ -175,16 +207,16 @@ object SensorScheduler {
 
     private fun enqueue(
         context: Context, name: String, request: OneTimeWorkRequest,
-        policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?, done: () -> Unit = {},
+        policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?, done: () -> Unit = {}, force: Boolean = false,
     ) {
         val work = WorkManager.getInstance(context.applicationContext)
-        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(QUEUE_MS)
+        val left = timeLeft(QUEUE_MS)
         inQueue(queue, done) {
             try {
                 join(
                     work.getWorkInfosForUniqueWork(name), { it.state }, policy,
                     { work.enqueueUniqueWork(name, it, request).result },
-                    { TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime()).coerceAtLeast(0) },
+                    left, unread.getOrPut(name) { Unread() }, force,
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
@@ -202,7 +234,7 @@ object SensorScheduler {
                 .setConstraints(constraints())
                 .setInputData(Data.Builder().putBoolean(KEY_FORCE, force).build())
                 .build()
-            enqueue(context, ONCE_NAME, request, { nowPolicy(it, force) }, done)
+            enqueue(context, ONCE_NAME, request, { nowPolicy(it, force) }, done, force)
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
             done()

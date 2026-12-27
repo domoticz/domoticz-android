@@ -93,7 +93,7 @@ class SensorRun(
     /** For each location sensor which this run read, whether it got a position. */
     private val positions = HashMap<PhoneSensor, Boolean>()
 
-    /** Whether Domoticz has no location set, when this run asked. */
+    /** Whether Domoticz has no location set, when this run asked; false too when the answer is not known. */
     private var noHome: Boolean? = null
 
     /** The sensors whose value may go out now. */
@@ -103,7 +103,10 @@ class SensorRun(
     private fun value(sensor: PhoneSensor, last: Sent? = null): SensorValue? {
         val value = reader.read(sensor, last?.addressAt, last?.svalue)?.let { SensorEncoder.encode(sensor, it) }
         if (sensor.location) positions[sensor] = value != null || reader.located()
-        if (sensor.needsHome && reader.located()) reader.homeAnswer()?.let { noHome = it.home == null }
+        if (sensor.needsHome && reader.located()) {
+            val answer = reader.homeAnswer()
+            noHome = answer != null && answer.home == null
+        }
         return value
     }
 

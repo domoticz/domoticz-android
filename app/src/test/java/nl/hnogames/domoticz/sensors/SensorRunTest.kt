@@ -587,6 +587,16 @@ class SensorRunTest {
     }
 
     @Test
+    fun anUnknownHomeDoesNotKeepSayingThatNoneIsSet() {
+        atHomeWanted()
+        run()
+        assertTrue(store.state()!!.noHome)
+        server.fail = "forecastHome" to DeviceFailure.FORBIDDEN
+        run()
+        assertFalse(store.state()!!.noHome)
+    }
+
+    @Test
     fun aRefusedSignInAtTheForecastQuestionIsTriedOnce() {
         atHomeWanted()
         server.fail = "forecastHome" to DeviceFailure.SIGN_IN

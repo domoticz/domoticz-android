@@ -53,13 +53,51 @@ class SensorSchedulerTest {
 
     @Test(timeout = 10_000)
     fun aStuckDatabaseDoesNotHoldTheCaller() {
-        fun join(queued: Future<List<State>>, enqueue: () -> Future<*>) =
-            SensorScheduler.join(queued, { it }, SensorScheduler::soonPolicy, { enqueue() }, { 10 })
-        assertThrows(TimeoutException::class.java) { join(CompletableFuture()) { over(Unit) } }
+        fun join(queued: Future<List<State>>, enqueue: () -> Future<*>) = SensorScheduler.join(
+            queued, { it }, SensorScheduler::soonPolicy, { enqueue() }, { 10 }, SensorScheduler.Unread(), false,
+        )
+        // the read times out: the run is queued all the same, and its result is not waited for
+        var appended = false
+        join(CompletableFuture()) { CompletableFuture<Unit>().also { appended = true } }
+        assertTrue(appended)
         assertThrows(TimeoutException::class.java) { join(over(emptyList())) { CompletableFuture<Unit>() } }
         var enqueued = false
         join(over(emptyList())) { over(Unit).also { enqueued = true } }
         assertTrue(enqueued)
+    }
+
+    @Test(timeout = 10_000)
+    fun aRunWhoseReadTimesOutIsAppendedOnceAndAForcedOneIsNotLost() {
+        val unread = SensorScheduler.Unread()
+        val policies = ArrayList<ExistingWorkPolicy>()
+        val kept = ArrayList<CompletableFuture<Unit>>()
+        fun join(force: Boolean = false) = SensorScheduler.join(
+            CompletableFuture<List<State>>(), { it }, { SensorScheduler.nowPolicy(it, force) },
+            { policies.add(it); CompletableFuture<Unit>().also(kept::add) }, { 0 }, unread, force,
+        )
+        join()
+        join()
+        assertEquals(listOf(ExistingWorkPolicy.APPEND_OR_REPLACE), policies)
+        // a forced one is not left to one which is not
+        join(force = true)
+        join(force = true)
+        join()
+        assertEquals(List(2) { ExistingWorkPolicy.APPEND_OR_REPLACE }, policies)
+        // once that is kept, the next one is queued again
+        kept.forEach { it.complete(Unit) }
+        join()
+        assertEquals(3, policies.size)
+    }
+
+    @Test
+    fun allWaitsShareOneDeadline() {
+        var now = 7_000_000_000L
+        val left = SensorScheduler.timeLeft(5_000) { now }
+        assertEquals(5_000L, left())
+        now += 3_000_000_000L
+        assertEquals(2_000L, left())
+        now += 3_000_000_000L
+        assertEquals(0L, left())
     }
 
     @Test
