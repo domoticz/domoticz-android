@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.widgets
 
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -11,7 +13,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -262,7 +263,7 @@ class WidgetConfigActivity : AppCompatActivity() {
                 showState(getString(R.string.widget_config_load_failed, name), true)
                 return
             }
-            if (!graphMode && scenes == null) Toast.makeText(this, R.string.widget_config_scenes_failed, Toast.LENGTH_SHORT).show()
+            if (!graphMode && scenes == null) AppMessages.show(this, R.string.widget_config_scenes_failed, MessageKind.ERROR)
             // The scene endpoint is the source of scenes; scene rows in the device list only stand in when it failed
             val built = d.map { ConfigItem.fromDevice(it) }.filter { scenes == null || !it.isScene } +
                 (scenes ?: emptyList()).map { ConfigItem.fromScene(it) }
@@ -415,7 +416,7 @@ class WidgetConfigActivity : AppCompatActivity() {
         val item = items.getOrNull(selected)
         val target = server
         if (item == null || target == null) {
-            Toast.makeText(this, if (graphMode) R.string.widget_config_graph_pick_first else R.string.widget_config_pick_first, Toast.LENGTH_SHORT).show()
+            AppMessages.show(this, if (graphMode) R.string.widget_config_graph_pick_first else R.string.widget_config_pick_first, MessageKind.ERROR)
             return
         }
         val now = System.currentTimeMillis()
@@ -423,7 +424,7 @@ class WidgetConfigActivity : AppCompatActivity() {
         val entity: WidgetEntity
         if (graphMode) {
             entity = WidgetConfigModel.graphEntity(widgetId, item, target, range, now, previous) ?: run {
-                Toast.makeText(this, R.string.widget_config_save_failed, Toast.LENGTH_LONG).show()
+                AppMessages.show(this, R.string.widget_config_save_failed, MessageKind.ERROR, true)
                 return
             }
             Log.d(TAG, "Saving graph widget $widgetId: ${entity.entityName} (idx ${entity.entityIdx}) on ${entity.serverName}")
@@ -451,7 +452,7 @@ class WidgetConfigActivity : AppCompatActivity() {
             if (isFinishing || isDestroyed) return@save
             val outcome = WidgetConfigModel.saveOutcome(saved)
             if (outcome.showError) {
-                Toast.makeText(this, R.string.widget_config_save_failed, Toast.LENGTH_LONG).show()
+                AppMessages.show(this, R.string.widget_config_save_failed, MessageKind.ERROR, true)
                 save.isEnabled = outcome.enableSave
                 return@save
             }

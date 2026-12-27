@@ -1,9 +1,11 @@
 package nl.hnogames.domoticz.permissions
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.theme.ThemeManager
@@ -21,7 +23,8 @@ class PermissionRequestActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         manager = PermissionManager.forActivity(this) { feature, granted ->
             if (granted && intent.getBooleanExtra(EXTRA_FROM_TILE, false)) {
-                Toast.makeText(this, getString(R.string.perm_granted_tap_tile, getString(PermissionGate.spec(feature).title)), Toast.LENGTH_LONG).show()
+                AppMessages.show(this, AppMessage(getString(R.string.perm_granted_tap_tile, getString(PermissionGate.spec(feature).title)),
+                    MessageKind.SUCCESS, true, fixed = true))
             }
             finish()
         }

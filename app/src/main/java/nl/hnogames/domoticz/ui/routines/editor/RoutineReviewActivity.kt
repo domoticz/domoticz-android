@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.routines.editor
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -7,13 +10,11 @@ import android.view.MenuItem
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.ViewCompat
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.billing.EntitlementRepository
@@ -76,7 +77,8 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
                 showReview()
             },
             reject = {
-                Toast.makeText(this, getString(R.string.routines_title) + " " + getString(R.string.premium_feature), Toast.LENGTH_LONG).show()
+                AppMessages.show(this, AppMessage(getString(R.string.routines_title) + " " + getString(R.string.premium_feature),
+                        MessageKind.INFO, true, fixed = true))
                 finish()
             },
         )
@@ -273,11 +275,14 @@ class RoutineReviewActivity : AppCompatAssistActivity() {
             RoutineWrite.OLD_TRIGGER -> R.string.routine_old_trigger_on
             else -> R.string.routine_not_saved
         }
-        val bar = Snackbar.make(findViewById(R.id.coordinatorLayout), why, Snackbar.LENGTH_LONG)
+        val view = findViewById<View>(R.id.coordinatorLayout)
         if (failed == RoutineWrite.OLD_TRIGGER) {
-            bar.setAction(R.string.routine_import_open_routines) { startActivity(RoutinesActivity.intent(this)) }
+            AppMessages.offer(view, AppMessage(getString(why), MessageKind.ERROR, true,
+                getString(R.string.routine_import_open_routines),
+                Runnable { startActivity(RoutinesActivity.intent(this)) }))
+        } else {
+            AppMessages.show(this, AppMessage(getString(why), MessageKind.ERROR, true), view)
         }
-        bar.show()
     }
 
     companion object {

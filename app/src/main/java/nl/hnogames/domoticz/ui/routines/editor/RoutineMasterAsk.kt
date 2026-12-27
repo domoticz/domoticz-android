@@ -1,7 +1,9 @@
 package nl.hnogames.domoticz.ui.routines.editor
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.content.Context
-import android.widget.Toast
 import androidx.fragment.app.FragmentManager
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.routines.StarterKind
@@ -39,6 +41,8 @@ internal object RoutineMasterAsk {
     fun tellNeeded(context: Context, off: List<StarterKind>) {
         if (off.isEmpty()) return
         val names = off.joinToString(", ") { StarterTexts.kindName(context, it) }
-        Toast.makeText(context.applicationContext, context.getString(R.string.routine_master_needed, names), Toast.LENGTH_LONG).show()
+        // a toast: the caller may just have told what was not saved
+        AppMessages.showAsToast(context, AppMessage(context.getString(R.string.routine_master_needed, names),
+            MessageKind.INFO, true, fixed = true))
     }
 }

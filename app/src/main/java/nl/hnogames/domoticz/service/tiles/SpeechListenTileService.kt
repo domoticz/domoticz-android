@@ -1,12 +1,13 @@
 package nl.hnogames.domoticz.service.tiles
 
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.widget.Toast
 import nl.hnogames.domoticz.routines.engine.TodaysStarts
 import nl.hnogames.domoticz.BuildConfig
 import nl.hnogames.domoticz.R
@@ -51,7 +52,7 @@ class SpeechListenTileService : TileService() {
         when (readiness()) {
             Ready.NOT_PREMIUM -> UsefulBits.showPremiumToast(this, getString(R.string.category_Speech))
             Ready.SPEECH_OFF, Ready.NOTHING_TO_SAY ->
-                Toast.makeText(this, R.string.speech_listen_off, Toast.LENGTH_LONG).show()
+                AppMessages.show(this, R.string.speech_listen_off, MessageKind.ERROR, true)
             // READY, or premium still unknown: the app decides and says why
             else -> if (isLocked) unlockAndRun { open() } else open()
         }

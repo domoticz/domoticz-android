@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.device.color
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.content.DialogInterface
 import android.os.Build
 import android.os.Bundle
@@ -294,7 +297,7 @@ class ColorLightSheet : AppBottomSheet() {
         }
         // an error is announced once, by the Snackbar; a stale "Applied" line must not stay beside it
         root.findViewById<View>(R.id.color_result).isVisible = false
-        Snackbar.make(root, text, Snackbar.LENGTH_LONG).show()
+        AppMessages.show(root.context, AppMessage(text, MessageKind.ERROR, true), root)
     }
 
     override fun onDestroyView() {

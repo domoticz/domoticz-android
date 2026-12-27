@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.routines
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.billing.PremiumChange
@@ -15,7 +18,6 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.widget.Toast
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.location.LocationManagerCompat
@@ -31,7 +33,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.routines.engine.RoutineSideEffects
@@ -364,7 +365,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
         when (effects.around { routines.setEnabled(routine.id, on) }) {
             RoutineWrite.OK -> if (on) askMasters(routine.id)
             // reads the devices first: a yes allows more than the guard does only for one that was read as guarded
-            RoutineWrite.UNCONFIRMED -> if (!asks.start(routine.id)) message(getString(R.string.routine_reading_device), null, null)
+            RoutineWrite.UNCONFIRMED -> if (!asks.start(routine.id)) message(getString(R.string.routine_reading_device), null, null, MessageKind.INFO)
             RoutineWrite.PHRASE_TAKEN -> message(getString(R.string.routine_phrase_taken), null, null)
             RoutineWrite.OLD_TRIGGER -> message(getString(R.string.routine_old_trigger_on), null, null)
             else -> message(getString(R.string.routine_not_saved), null, null)
@@ -456,7 +457,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
     private fun deleteBackups() {
         val done = RoutineUpgrade.deleteBackups(requireContext())
         val text = if (done) R.string.routine_backups_deleted else R.string.routine_backups_not_deleted
-        Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
+        AppMessages.show(requireContext(), text, if (done) MessageKind.SUCCESS else MessageKind.ERROR, true)
         requireActivity().invalidateMenu()
     }
 
@@ -492,7 +493,7 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
             ACTION_DISCARD_OLD -> {
                 when (effects.around { RoutineUpgrade.discard(requireContext()) }) {
                     UpgradeDiscard.NOT_SAVED -> message(getString(R.string.routine_not_saved), null, null)
-                    UpgradeDiscard.CONVERTED -> message(getString(R.string.routine_upgrade_done), null, null)
+                    UpgradeDiscard.CONVERTED -> message(getString(R.string.routine_upgrade_done), null, null, MessageKind.SUCCESS)
                     // the banners tell
                     UpgradeDiscard.DISCARDED, UpgradeDiscard.WAITING -> Unit
                 }
@@ -523,27 +524,27 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
 
     private fun showRoutineUndo(pending: RoutineHubViewModel.PendingRoutine) {
         val view = view ?: return
-        Snackbar.make(view, getString(R.string.starter_deleted, pending.name), Snackbar.LENGTH_LONG)
-            .setAction(R.string.undo) {
-                val written = effects.around { routines.restore(pending.removed, repo.speechNormalize) }
-                when (written) {
-                    RoutineWrite.OK -> (pending.removed.entry as? RoutineEntry.Ready)?.routine
-                        ?.takeIf { it.enabled }?.let { askMasters(it.id) }
-                    RoutineWrite.RESTORED_OFF -> message(getString(R.string.routine_restored_off), null, null)
-                    else -> message(getString(R.string.routine_not_saved), null, null)
-                }
-                if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
-                reload()
+        val undo = Runnable {
+            val written = effects.around { routines.restore(pending.removed, repo.speechNormalize) }
+            when (written) {
+                RoutineWrite.OK -> (pending.removed.entry as? RoutineEntry.Ready)?.routine
+                    ?.takeIf { it.enabled }?.let { askMasters(it.id) }
+                RoutineWrite.RESTORED_OFF -> message(getString(R.string.routine_restored_off), null, null, MessageKind.INFO)
+                else -> message(getString(R.string.routine_not_saved), null, null)
             }
-            .addCallback(object : BaseTransientBottomBar.BaseCallback<Snackbar>() {
-                override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
-                    // a rotation drops the view without one of these events; then the undo is offered again
-                    if (event == DISMISS_EVENT_TIMEOUT || event == DISMISS_EVENT_SWIPE || event == DISMISS_EVENT_CONSECUTIVE) {
-                        if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
-                    }
+            if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
+            reload()
+        }
+        val closed = object : Snackbar.Callback() {
+            override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+                // a rotation drops the view without one of these events; then the undo is offered again
+                if (event == DISMISS_EVENT_TIMEOUT || event == DISMISS_EVENT_SWIPE || event == DISMISS_EVENT_CONSECUTIVE) {
+                    if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
                 }
-            })
-            .show()
+            }
+        }
+        AppMessages.offer(view, AppMessage(getString(R.string.starter_deleted, pending.name), MessageKind.UNDO, true,
+            getString(R.string.undo), undo), closed)
     }
 
     override fun onPausedUpgrade() = openPremium()
@@ -559,9 +560,9 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
     /** Whether [action] is not to be had while paused; the user is then told how to get it back. */
     private fun refused(action: HubAction): Boolean {
         if (action.allowed(EntitlementRepository.isPaused())) return false
-        message(getString(R.string.routines_title) + " " + getString(R.string.premium_feature), getString(R.string.upgrade)) {
+        message(getString(R.string.routines_title) + " " + getString(R.string.premium_feature), getString(R.string.upgrade), {
             openPremium()
-        }
+        })
         return true
     }
 
@@ -662,11 +663,11 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
         reload()
     }
 
-    private fun message(text: String, actionLabel: String?, action: (() -> Unit)?) {
+    private fun message(text: String, actionLabel: String?, action: (() -> Unit)?, kind: MessageKind? = null) {
         val v = view ?: return
-        Snackbar.make(v, text, Snackbar.LENGTH_LONG).apply {
-            if (actionLabel != null && action != null) setAction(actionLabel) { action() }
-        }.show()
+        val told = kind ?: if (action != null) MessageKind.INFO else MessageKind.ERROR
+        val message = AppMessage(text, told, true, actionLabel, action?.let { run -> Runnable { run() } })
+        if (message.hasAction) AppMessages.offer(v, message) else AppMessages.show(v.context, message, v)
     }
 
     private fun changed() = reload()

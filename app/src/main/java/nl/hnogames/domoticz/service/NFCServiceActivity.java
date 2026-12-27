@@ -1,6 +1,8 @@
 
 package nl.hnogames.domoticz.service;
 
+import nl.hnogames.domoticz.ui.message.AppMessages;
+import nl.hnogames.domoticz.ui.message.MessageKind;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import android.content.Intent;
 import android.nfc.NfcAdapter;
@@ -8,7 +10,6 @@ import android.nfc.Tag;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.WindowManager;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
@@ -62,7 +63,7 @@ public class NFCServiceActivity extends AppCompatActivity {
 
         final RoutineDispatcher.Dispatched started = RoutineStarts.tag(this, tagID);
         if (EntitlementRepository.isPaused()) {
-            Toast.makeText(getApplicationContext(), R.string.routines_paused, Toast.LENGTH_LONG).show();
+            AppMessages.show(this, R.string.routines_paused, MessageKind.INFO, true);
             finish();
             return;
         }
@@ -83,7 +84,7 @@ public class NFCServiceActivity extends AppCompatActivity {
                     startActivity(RoutineEditorActivity.Companion.intentAddTag(this, tagID));
                     break;
                 case APP:
-                    Toast.makeText(getApplicationContext(), R.string.routine_tag_unlock, Toast.LENGTH_LONG).show();
+                    AppMessages.show(this, R.string.routine_tag_unlock, MessageKind.INFO, true);
                     startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     break;
                 default:

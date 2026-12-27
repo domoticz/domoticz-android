@@ -2396,4 +2396,10 @@
     <string name="update_system_updating">Your system is updating at this moment</string>
     <string name="update_script_failed">Could not update the Domoticz server via the script.</string>
     <string name="update_download_failed">Could not download the update.</string>
+    <string name="notification_action_device_not_found">Device not found</string>
+    <string name="notification_action_toggled">Toggled %1$s</string>
+    <string name="notification_action_stopped">Stopped %1$s</string>
+    <string name="notification_action_failed">Failed to toggle %1$s</string>
+    <string name="notification_action_sent">Command sent</string>
+    <string name="notification_action_not_sent">Command failed</string>
 </resources>

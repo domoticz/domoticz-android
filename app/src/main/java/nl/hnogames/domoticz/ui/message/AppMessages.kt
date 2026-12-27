@@ -68,6 +68,46 @@ object AppMessages {
         }
     }
 
+    /**
+     * [show] as a toast, also with a screen open: for a screen which is closing or about to, and for news which must
+     * not take the place of a bar just shown.
+     */
+    @JvmStatic
+    fun showAsToast(context: Context?, message: AppMessage) {
+        val app = context?.applicationContext ?: return
+        main.post {
+            try {
+                deliver(app, message, null, null, MessageRules.duration(message), true)
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Message failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /**
+     * A bar with a button on [view] itself, shown at once: an offer such as Undo must not move to a sheet or turn into
+     * a toast, and [callback] hears what happens to it. Main thread only.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun offer(view: View, message: AppMessage, callback: Snackbar.Callback? = null) {
+        val app = view.context.applicationContext
+        val text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
+        if (text.isBlank()) return
+        val duration = MessageRules.duration(message)
+        try {
+            val bar = Snackbar.make(view, text, duration)
+            decorate(bar, message.kind)
+            if (message.hasAction) bar.setAction(message.actionLabel) { message.action?.run() }
+            callback?.let { bar.addCallback(it) }
+            bar.show()
+        } catch (e: RuntimeException) {
+            // no bar and so no event: what was offered is not taken as turned down
+            Log.e(TAG, "No bar: ${e.javaClass.simpleName}")
+            toast(app, text, duration)
+        }
+    }
+
     /** [show] for a text of the app itself. */
     @JvmStatic
     @JvmOverloads
@@ -125,8 +165,11 @@ object AppMessages {
         }
     }
 
-    private fun deliver(app: Context, message: AppMessage, near: View?, callback: Snackbar.Callback?, duration: Int) {
-        val text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
+    private fun deliver(
+        app: Context, message: AppMessage, near: View?, callback: Snackbar.Callback?, duration: Int,
+        asToast: Boolean = false,
+    ) {
+        var text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
         if (text.isBlank()) return
         val resumed = screen.get()
         val activity = resumed?.takeUnless { it.isFinishing || it.isDestroyed }
@@ -135,10 +178,12 @@ object AppMessages {
         val anchored = near != null && activity != null && near.isShown && near.rootView === activity.window.decorView
         val place = MessageRules.place(
             locked, activity != null, sheet != null, anchored, message.hasAction,
-            activity?.hasWindowFocus() == true, message.fixed,
+            activity?.hasWindowFocus() == true, message.fixed || message.generic != null,
         )
         if (place == MessageRules.Place.NOWHERE) return
-        if (place == MessageRules.Place.TOAST || activity == null) return toast(app, text, duration)
+        // behind the lock only a text without names is told
+        if (locked && !message.fixed) text = message.generic ?: text
+        if (asToast || place == MessageRules.Place.TOAST || activity == null) return toast(app, text, duration)
 
         val window = activity.window.decorView
         val sheetRoot = if (place == MessageRules.Place.SHEET) sheet?.dialog?.window?.decorView else null

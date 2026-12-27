@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.routines
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -7,10 +10,8 @@ import android.view.MenuItem
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.widget.Toolbar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.servers.ServersActivity
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
@@ -129,7 +130,8 @@ class RoutinesActivity : AppCompatAssistActivity() {
                     status = true
                     showStatus()
                 } else {
-                    Toast.makeText(this, getString(R.string.routines_title) + " " + getString(R.string.premium_feature), Toast.LENGTH_LONG).show()
+                    AppMessages.show(this, AppMessage(getString(R.string.routines_title) + " " + getString(R.string.premium_feature),
+                        MessageKind.INFO, true, fixed = true))
                     finish()
                 }
             },
@@ -206,7 +208,7 @@ class RoutinesActivity : AppCompatAssistActivity() {
         // the screen itself tells that they are converted, or what the conversion waits for
         showStatus()
         if (result == UpgradeDiscard.NOT_SAVED) {
-            Snackbar.make(findViewById(R.id.coordinatorLayout), R.string.routine_not_saved, Snackbar.LENGTH_LONG).show()
+            tellNotSaved()
         }
     }
 
@@ -214,9 +216,14 @@ class RoutinesActivity : AppCompatAssistActivity() {
         val result = RoutineSideEffects.of(this).around { RoutineStore.of(this).discardUnreadable() }
         showStatus()
         if (result != RoutineWrite.OK) {
-            Snackbar.make(findViewById(R.id.coordinatorLayout), R.string.routine_not_saved, Snackbar.LENGTH_LONG).show()
+            tellNotSaved()
         }
     }
+
+    private fun tellNotSaved() = AppMessages.show(
+        this, AppMessage(getString(R.string.routine_not_saved), MessageKind.ERROR, true),
+        findViewById(R.id.coordinatorLayout),
+    )
 
     /** Adds the hub unless the fragment manager already restored it. */
     private fun showHub() {

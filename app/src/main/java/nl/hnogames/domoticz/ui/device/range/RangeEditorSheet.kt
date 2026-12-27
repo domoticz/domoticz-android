@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.device.range
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.app.Application
 import android.app.Dialog
 import android.os.Bundle
@@ -22,7 +25,6 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
@@ -189,8 +191,10 @@ class RangeEditorSheet : AppBottomSheet() {
         val sync = host()?.rangeSync()
         val idx = model.idx
         model.onChange = null
+        val saved = AppMessage(getString(R.string.range_editor_saved), MessageKind.SUCCESS)
+        val context = requireContext()
         dismissAllowingStateLoss()
-        Snackbar.make(anchor, R.string.range_editor_saved, Snackbar.LENGTH_SHORT).show()
+        AppMessages.show(context, saved, anchor)
         sync?.refreshDevice(idx)
     }
 

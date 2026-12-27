@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.speech
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -11,7 +14,6 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.accessibility.AccessibilityManager
-import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -233,7 +235,8 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
     private fun saveDone(g: Int, offer: VoiceSaveOffer, note: String, saved: Boolean, toast: String = note) {
         if (!cleared && g == gen && (current is SpeechUiState.Sent || current == SpeechUiState.Idle))
             post(SpeechEvent.Saved(offer, note, saved))
-        else Toast.makeText(app, toast, Toast.LENGTH_LONG).show()
+        else AppMessages.show(app, AppMessage(toast, if (saved) MessageKind.SUCCESS else MessageKind.ERROR, true,
+            generic = app.getString(R.string.message_hidden)))
     }
 
     /** The phrases routines use; null when that cannot be told. */

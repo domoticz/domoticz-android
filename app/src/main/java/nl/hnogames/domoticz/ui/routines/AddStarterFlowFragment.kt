@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.routines
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
@@ -38,7 +41,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.QRCodeCaptureActivity
@@ -994,11 +996,10 @@ class AddStarterFlowFragment : DialogFragment() {
         dismissAllowingStateLoss()
     }
 
-    private fun snackbar(text: String, action: String?, onAction: (() -> Unit)?) {
+    private fun snackbar(text: String, action: String?, onAction: (() -> Unit)?, kind: MessageKind = MessageKind.ERROR) {
         val v = view ?: return
-        Snackbar.make(v, text, Snackbar.LENGTH_LONG).apply {
-            if (action != null && onAction != null) setAction(action) { onAction() }
-        }.show()
+        val message = AppMessage(text, kind, true, action, onAction?.let { run -> Runnable { run() } })
+        if (message.hasAction) AppMessages.offer(v, message) else AppMessages.show(v.context, message, v)
     }
 
     companion object {

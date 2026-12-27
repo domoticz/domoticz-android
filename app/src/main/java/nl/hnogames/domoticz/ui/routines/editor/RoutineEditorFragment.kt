@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.routines.editor
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.graphics.Rect
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -10,7 +13,6 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.bundleOf
@@ -24,7 +26,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import nl.hnogames.domoticz.R
@@ -133,9 +134,12 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
 
     private fun message(text: String, actionLabel: String?, action: (() -> Unit)?) {
         val view = view ?: return
-        val bar = Snackbar.make(view, text, Snackbar.LENGTH_LONG)
-        if (actionLabel != null && action != null) bar.setAction(actionLabel) { action() }
-        bar.show()
+        val kind = if (action != null) MessageKind.INFO else MessageKind.ERROR
+        tell(view, AppMessage(text, kind, true, actionLabel, action?.let { run -> Runnable { run() } }))
+    }
+
+    private fun tell(view: View, message: AppMessage) {
+        if (message.hasAction) AppMessages.offer(view, message) else AppMessages.show(view.context, message, view)
     }
 
     // ---- results -------------------------------------------------------------------------------------------------
@@ -408,7 +412,7 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
     private fun finishSaved() {
         if (masterDialog?.isShowing == true) return
         if (editor.savedOff) {
-            Toast.makeText(requireContext().applicationContext, R.string.routine_paused_saved_off, Toast.LENGTH_LONG).show()
+            tellClosing(getString(R.string.routine_paused_saved_off))
         }
         val plan = editor.masterPlan(master::isOn)
         turnMastersOn(plan.turnOn)
@@ -432,14 +436,13 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
     /** One that needs a permission or is refused stays off and is named, as the screen closes and could not follow up. */
     private fun turnMastersOn(kinds: List<StarterKind>) {
         val (on, off) = kinds.partition { master.permissionUsable(it) && master.toggle(it, true) }
-        val context = requireContext().applicationContext
-        if (on.isNotEmpty()) {
-            Toast.makeText(context, getString(R.string.routine_master_turned_on, kindNames(on)), Toast.LENGTH_LONG).show()
-        }
-        if (off.isNotEmpty()) {
-            Toast.makeText(context, getString(R.string.routine_master_needed, kindNames(off)), Toast.LENGTH_LONG).show()
-        }
+        if (on.isNotEmpty()) tellClosing(getString(R.string.routine_master_turned_on, kindNames(on)))
+        if (off.isNotEmpty()) tellClosing(getString(R.string.routine_master_needed, kindNames(off)))
     }
+
+    /** Up to three of these follow each other as the screen closes: as toasts none takes the place of another. */
+    private fun tellClosing(text: String) =
+        AppMessages.showAsToast(requireContext(), AppMessage(text, MessageKind.INFO, true, fixed = true))
 
     // ---- drawing -------------------------------------------------------------------------------------------------
 
@@ -796,10 +799,21 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
         }
         // stays until answered: the hub shows what the conversion waits for, and what is typed stays here
         val old = notice == EditorNotice.OldTrigger
-        val bar = Snackbar.make(view, text, if (old) Snackbar.LENGTH_INDEFINITE else Snackbar.LENGTH_LONG)
-        if (notice == EditorNotice.Removed) bar.setAction(R.string.undo) { editor.undo() }
-        if (old) bar.setAction(R.string.routine_import_open_routines) { startActivity(RoutinesActivity.intent(requireContext())) }
-        bar.show()
+        val kind = when (notice) {
+            EditorNotice.Removed -> MessageKind.UNDO
+            EditorNotice.StillReading, EditorNotice.ServerWaitsForDevice, EditorNotice.CheckFirst,
+            EditorNotice.NoTest -> MessageKind.INFO
+            else -> MessageKind.ERROR
+        }
+        val label = when {
+            notice == EditorNotice.Removed -> getString(R.string.undo)
+            old -> getString(R.string.routine_import_open_routines)
+            else -> null
+        }
+        val action = Runnable {
+            if (old) startActivity(RoutinesActivity.intent(requireContext())) else editor.undo()
+        }
+        tell(view, AppMessage(text, kind, true, label, action.takeIf { label != null }, sticky = old))
     }
 
     companion object {

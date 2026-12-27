@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.sensors
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -19,7 +22,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.work.WorkManager
-import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.billing.EntitlementRepository
@@ -323,9 +325,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val servers = servers()
         val target = SensorsModel.serverToUse(state.server, servers)
         if (servers.none(SensorsModel::isConfigured)) {
-            Snackbar.make(findViewById<View>(R.id.coordinatorLayout), R.string.sensors_banner_no_server, Snackbar.LENGTH_LONG)
-                .setAction(R.string.sensors_add_server) { addServer() }
-                .show()
+            offerServer()
         } else if (target == null) {
             chooseServer(SERVER_SETUP)
         } else {
@@ -471,15 +471,21 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         }
     }
 
+    private fun offerServer() =
+        offer(getString(R.string.sensors_banner_no_server), R.string.sensors_add_server) { addServer() }
+
+    private fun offer(text: String, label: Int, run: () -> Unit) = AppMessages.offer(
+        findViewById(R.id.coordinatorLayout),
+        AppMessage(text, MessageKind.INFO, true, getString(label), Runnable { run() }),
+    )
+
     override fun sensor(sensor: PhoneSensor) {
         if (!taps.accept(sensor)) return
         val state = store.state() ?: return
         val on = !state.chosen(sensor)
         if (!SensorPolicy.mayChange(sensor, EntitlementRepository.isPremium(), on)) {
             val text = getString(SensorUi.of(sensor).name) + " " + getString(R.string.premium_feature)
-            Snackbar.make(findViewById<View>(R.id.coordinatorLayout), text, Snackbar.LENGTH_LONG)
-                .setAction(R.string.upgrade) { upgrade() }
-                .show()
+            offer(text, R.string.upgrade) { upgrade() }
             return
         }
         if (on && !mayAsk(sensor, state)) return
@@ -494,9 +500,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val server = warned(state, servers)
         if (server == null) {
             if (configured().isEmpty()) {
-                Snackbar.make(findViewById<View>(R.id.coordinatorLayout), R.string.sensors_banner_no_server, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.sensors_add_server) { addServer() }
-                    .show()
+                offerServer()
             } else {
                 chooseServer(SERVER_CHANGE)
             }
@@ -525,8 +529,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val (sensors, asking) = groupSensors(group, on, state)
         if (sensors.isEmpty()) {
             if (asking > 0) {
-                Snackbar.make(findViewById<View>(R.id.coordinatorLayout), needPermission(asking), Snackbar.LENGTH_LONG)
-                    .show()
+                val view = findViewById<View>(R.id.coordinatorLayout)
+                AppMessages.show(this, AppMessage(needPermission(asking).toString(), MessageKind.INFO, true), view)
             }
             return
         }

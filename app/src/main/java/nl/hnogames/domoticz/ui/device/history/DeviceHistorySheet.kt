@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.device.history
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -12,7 +15,6 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.tabs.TabLayout
@@ -119,7 +121,7 @@ class DeviceHistorySheet : AppBottomSheet() {
             f.refusal != null -> ServerErrors.text(ctx, f.refusal)
             else -> ServerErrors.message(ctx, f.error, getString(R.string.timer_toggle_failed))
         }
-        Snackbar.make(root.findViewById(R.id.history_root), text.orEmpty(), Snackbar.LENGTH_LONG).show()
+        AppMessages.show(ctx, AppMessage(text.orEmpty(), MessageKind.ERROR, true), root.findViewById(R.id.history_root))
     }
 
     private fun render(root: View, adapter: HistoryAdapter, v: HistoryView) {

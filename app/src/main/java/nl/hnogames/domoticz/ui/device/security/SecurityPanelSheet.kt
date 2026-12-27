@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.device.security
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -7,14 +10,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
@@ -91,8 +92,10 @@ class SecurityPanelSheet : AppBottomSheet() {
                 }
                 SecurityOutcome.LOAD_FAILED -> {
                     val anchor = parentFragment?.view ?: requireActivity().findViewById(android.R.id.content)
-                    Snackbar.make(anchor, R.string.security_load_error, Snackbar.LENGTH_SHORT).show()
+                    val failed = AppMessage(getString(R.string.security_load_error), MessageKind.ERROR)
+                    val context = requireContext()
                     dismissAllowingStateLoss()
+                    AppMessages.show(context, failed, anchor)
                 }
             }
         }
@@ -106,7 +109,7 @@ class SecurityPanelSheet : AppBottomSheet() {
     }
 
     private fun toast(res: Int) {
-        Toast.makeText(requireContext(), getString(res), Toast.LENGTH_SHORT).show()
+        AppMessages.show(requireContext(), res, MessageKind.ERROR)
     }
 
     companion object {
