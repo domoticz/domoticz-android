@@ -2068,8 +2068,8 @@
     <string name="server_editor_remove_home">Remove the password at home</string>
     <string name="server_editor_wifi">Home Wi-Fi</string>
     <string name="server_editor_wifi_hint">On these networks the address at home is used.</string>
-    <string name="server_editor_wifi_hint_http">This address is not encrypted. Phone sensors send private values to it only if it is a local address, and only on these networks.</string>
-    <string name="server_editor_wifi_hint_http_local">The local address %1$s is not encrypted. Phone sensors send private values to it only if it is a local address, and only on these networks.</string>
+    <string name="server_editor_wifi_hint_http">This address is not encrypted. Phone sensors send your location to it only if it is a local address, and you are on your home network.</string>
+    <string name="server_editor_wifi_hint_http_local">The local address %1$s is not encrypted. Phone sensors send your location to it only if it is a local address, and you are on your home network.</string>
     <string name="server_editor_wifi_no_location">The app cannot recognise your home network until location access is allowed.</string>
     <string name="server_editor_add_network">Add network</string>
     <string name="server_editor_network_name">Network name</string>

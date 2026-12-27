@@ -74,7 +74,10 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                 Log.e(TAG, "Location Services error: " + errorCode);
             } else {
                 int transitionType = geoFenceEvent.getGeofenceTransition();
-                ForegroundRun.placeChanged(context);
+                // the job also lasts until the sensors' run is queued
+                final CountDownLatch sensors = new CountDownLatch(1);
+                pending.add(sensors);
+                ForegroundRun.placeChanged(context, sensors::countDown);
                 GeofenceTransitionGate gate = new GeofenceTransitionGate(new GeofenceStateStore.Prefs(context));
                 if (Geofence.GEOFENCE_TRANSITION_ENTER == transitionType || Geofence.GEOFENCE_TRANSITION_DWELL == transitionType) {
                     final List<Geofence> triggering = geoFenceEvent.getTriggeringGeofences();

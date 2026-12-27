@@ -31,15 +31,22 @@ object ForegroundRun {
     fun locates(state: SensorState?, paused: Boolean): Boolean = state != null && state.on &&
         PhoneSensor.values().any { it.location && SensorPolicy.sends(it, state.chosen(it), paused) }
 
-    /** The phone entered or left a place: a run is asked for when a sensor tells where it is. */
+    /**
+     * The phone entered or left a place: a run is asked for when a sensor tells where it is. [done] is told when that
+     * is over, on any thread.
+     */
     @JvmStatic
-    fun placeChanged(context: Context) {
+    fun placeChanged(context: Context, done: Runnable) {
         val app = context.applicationContext
         try {
-            if (locates(SensorStore.of(app).state(), EntitlementRepository.isPaused())) SensorScheduler.runNow(app)
+            if (locates(SensorStore.of(app).state(), EntitlementRepository.isPaused())) {
+                SensorScheduler.runNow(app) { done.run() }
+                return
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Start failed: ${e.javaClass.simpleName}")
         }
+        done.run()
     }
 
     /** Returns at once: the app's start does not wait for it. */

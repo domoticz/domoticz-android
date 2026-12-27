@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.sensors
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo.State
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class SensorSchedulerTest {
@@ -27,6 +28,21 @@ class SensorSchedulerTest {
         assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, soon(State.RUNNING))
         // the one behind it reads the newest state
         assertEquals(null, soon(State.RUNNING, State.BLOCKED))
+    }
+
+    @Test
+    fun aCallerIsToldOnlyAfterTheRunIsQueuedAlsoWhenThatFails() {
+        val waiting = ArrayList<Runnable>()
+        val order = ArrayList<String>()
+        SensorScheduler.inQueue({ waiting.add(it) }, { order.add("done") }) { order.add("queued") }
+        assertEquals(emptyList<String>(), order)
+        waiting.removeAt(0).run()
+        assertEquals(listOf("queued", "done"), order)
+        order.clear()
+        assertThrows(IllegalStateException::class.java) {
+            SensorScheduler.inQueue({ it.run() }, { order.add("done") }) { throw IllegalStateException() }
+        }
+        assertEquals(listOf("done"), order)
     }
 
     @Test

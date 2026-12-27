@@ -18,7 +18,10 @@ class CallStateReceiver : BroadcastReceiver() {
         if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
         try {
             // at once, without the wait which batches other changes
-            if (isWanted(context)) SensorScheduler.runNow(context)
+            if (!isWanted(context)) return
+            // Android may stop a process which this started before the run is queued
+            val pending = goAsync()
+            SensorScheduler.runNow(context) { pending.finish() }
         } catch (e: Exception) {
             Log.e(TAG, "Start failed: ${e.javaClass.simpleName}")
         }

@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -102,6 +103,17 @@ object SensorScheduler {
     /** Asks for runs one after the other, so that two never both find nothing queued. */
     private val queue = Executors.newSingleThreadExecutor()
 
+    /** [done] follows [work] on [queue], also when that fails. */
+    internal fun inQueue(queue: Executor, done: () -> Unit, work: () -> Unit) {
+        queue.execute {
+            try {
+                work()
+            } finally {
+                done()
+            }
+        }
+    }
+
     /**
      * How a run asked for now joins the [queued] ones, or null to leave it to one which waits: without a network they
      * would pile up and all go at once. A forced run is not left out.
@@ -146,10 +158,10 @@ object SensorScheduler {
 
     private fun enqueue(
         context: Context, name: String, request: OneTimeWorkRequest,
-        policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?,
+        policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?, done: () -> Unit = {},
     ) {
         val work = WorkManager.getInstance(context.applicationContext)
-        queue.execute {
+        inQueue(queue, done) {
             try {
                 val queued = work.getWorkInfosForUniqueWork(name).get().map { it.state }
                 policy(queued)?.let { work.enqueueUniqueWork(name, it, request).result.get() }
@@ -159,16 +171,20 @@ object SensorScheduler {
         }
     }
 
-    /** A run as soon as there is a network; after the one which is going, if any. */
-    fun runNow(context: Context, force: Boolean = false) {
+    /**
+     * A run as soon as there is a network; after the one which is going, if any. It is queued on another thread:
+     * [done] is told when that is over, for a caller which Android may stop before.
+     */
+    fun runNow(context: Context, force: Boolean = false, done: () -> Unit = {}) {
         try {
             val request = OneTimeWorkRequest.Builder(SensorWorker::class.java)
                 .setConstraints(constraints())
                 .setInputData(Data.Builder().putBoolean(KEY_FORCE, force).build())
                 .build()
-            enqueue(context, ONCE_NAME, request) { nowPolicy(it, force) }
+            enqueue(context, ONCE_NAME, request, { nowPolicy(it, force) }, done)
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
+            done()
         }
     }
 }
