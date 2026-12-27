@@ -3,6 +3,8 @@ package nl.hnogames.domoticz.sensors
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionRegistry
 import nl.hnogames.domoticz.sensors.source.BluetoothCount
+import nl.hnogames.domoticz.sensors.source.NetworkMapping
+import nl.hnogames.domoticz.sensors.source.SilentProfiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,6 +24,40 @@ class BluetoothSensorTest {
         assertNull(BluetoothCount.of(setOf(1, 2), mapOf(1 to listOf("a")), emptyList()))
         // one which is not needed may stay silent
         assertEquals(1, BluetoothCount.of(setOf(1), mapOf(1 to listOf("a")), emptyList()))
+    }
+
+    @Test
+    fun aProfileWhichNeverAnswersIsLeftOutForAWhile() {
+        var now = 1_000L
+        val silent = SilentProfiles { now }
+        silent.missed(21)
+        // slow once is not silent
+        assertTrue(silent.ask(21))
+        silent.missed(21)
+        assertFalse(silent.ask(21))
+        assertTrue(silent.ask(22))
+        now += SilentProfiles.AGAIN_MS
+        assertTrue(silent.ask(21))
+        silent.missed(21)
+        assertFalse(silent.ask(21))
+        silent.answered(21)
+        assertTrue(silent.ask(21))
+    }
+
+    @Test
+    fun switchingBluetoothOffForgetsTheSilentProfiles() {
+        val silent = SilentProfiles { 0 }
+        repeat(2) { silent.missed(21) }
+        silent.forget()
+        assertTrue(silent.ask(21))
+    }
+
+    @Test
+    fun nothingIsScannedWithBluetoothOff() {
+        assertTrue(NetworkMapping.scans(bound = true, bluetoothOn = true))
+        assertFalse(NetworkMapping.scans(bound = true, bluetoothOn = false))
+        assertFalse(NetworkMapping.scans(bound = true, bluetoothOn = null))
+        assertFalse(NetworkMapping.scans(bound = false, bluetoothOn = true))
     }
 
     @Test

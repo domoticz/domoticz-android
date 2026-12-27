@@ -43,6 +43,10 @@
     <uses-feature
         android:name="android.hardware.wifi"
         android:required="false" />
+    <!-- READ_PHONE_STATE would else require it, which keeps the app from tablets -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
 
 
 

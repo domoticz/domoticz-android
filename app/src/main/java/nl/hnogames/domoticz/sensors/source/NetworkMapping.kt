@@ -9,6 +9,9 @@ import kotlin.math.roundToLong
 
 /** Raw values of the radios, the car and the listener sensors to readings. Null for what cannot be told. */
 object NetworkMapping {
+    /** The beacon service stays bound with Bluetooth switched off, when nothing is scanned. */
+    fun scans(bound: Boolean, bluetoothOn: Boolean?): Boolean = bound && bluetoothOn == true
+
     /** IFA_F_TEMPORARY and IFA_F_DEPRECATED of Linux. */
     private const val TEMPORARY = 0x01
     private const val DEPRECATED = 0x20

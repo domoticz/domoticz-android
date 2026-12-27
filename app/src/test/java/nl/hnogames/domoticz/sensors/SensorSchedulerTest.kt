@@ -19,6 +19,17 @@ class SensorSchedulerTest {
     }
 
     @Test
+    fun aRunSoonDoesNotStopTheOneWhichIsGoing() {
+        fun soon(vararg queued: State) = SensorScheduler.soonPolicy(queued.toList())
+        // nothing is going: the wait starts again
+        assertEquals(ExistingWorkPolicy.REPLACE, soon())
+        assertEquals(ExistingWorkPolicy.REPLACE, soon(State.ENQUEUED))
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, soon(State.RUNNING))
+        // the one behind it reads the newest state
+        assertEquals(null, soon(State.RUNNING, State.BLOCKED))
+    }
+
+    @Test
     fun aForcedRunIsNotLost() {
         assertEquals(ExistingWorkPolicy.REPLACE, policy(State.ENQUEUED, force = true))
         assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, policy(State.RUNNING, State.BLOCKED, force = true))

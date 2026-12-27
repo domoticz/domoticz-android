@@ -99,23 +99,6 @@ object SensorScheduler {
         }
     }
 
-    /**
-     * A run in a few seconds, for a change which takes a moment to settle. Another one in that time starts the wait
-     * again.
-     */
-    fun runSoon(context: Context) {
-        try {
-            val request = OneTimeWorkRequest.Builder(SensorWorker::class.java)
-                .setConstraints(constraints())
-                .setInitialDelay(SOON_SECONDS, TimeUnit.SECONDS)
-                .build()
-            WorkManager.getInstance(context.applicationContext)
-                .enqueueUniqueWork(SOON_NAME, ExistingWorkPolicy.REPLACE, request)
-        } catch (e: Exception) {
-            Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
-        }
-    }
-
     /** Asks for runs one after the other, so that two never both find nothing queued. */
     private val queue = Executors.newSingleThreadExecutor()
 
@@ -134,6 +117,48 @@ object SensorScheduler {
         }
     }
 
+    /**
+     * How a run in a few seconds joins the [queued] ones, or null to leave it to the one which waits behind the one
+     * which is going. Replacing starts the wait again, but would stop one which is sending or creating.
+     */
+    fun soonPolicy(queued: List<WorkInfo.State>): ExistingWorkPolicy? = when {
+        WorkInfo.State.RUNNING !in queued -> ExistingWorkPolicy.REPLACE
+        // it reads the phone when it starts, and waits again from the end of this one
+        WorkInfo.State.ENQUEUED in queued || WorkInfo.State.BLOCKED in queued -> null
+        else -> ExistingWorkPolicy.APPEND_OR_REPLACE
+    }
+
+    /**
+     * A run in a few seconds, for a change which takes a moment to settle. Another one in that time starts the wait
+     * again.
+     */
+    fun runSoon(context: Context) {
+        try {
+            val request = OneTimeWorkRequest.Builder(SensorWorker::class.java)
+                .setConstraints(constraints())
+                .setInitialDelay(SOON_SECONDS, TimeUnit.SECONDS)
+                .build()
+            enqueue(context, SOON_NAME, request, ::soonPolicy)
+        } catch (e: Exception) {
+            Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun enqueue(
+        context: Context, name: String, request: OneTimeWorkRequest,
+        policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?,
+    ) {
+        val work = WorkManager.getInstance(context.applicationContext)
+        queue.execute {
+            try {
+                val queued = work.getWorkInfosForUniqueWork(name).get().map { it.state }
+                policy(queued)?.let { work.enqueueUniqueWork(name, it, request).result.get() }
+            } catch (e: Exception) {
+                Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
     /** A run as soon as there is a network; after the one which is going, if any. */
     fun runNow(context: Context, force: Boolean = false) {
         try {
@@ -141,15 +166,7 @@ object SensorScheduler {
                 .setConstraints(constraints())
                 .setInputData(Data.Builder().putBoolean(KEY_FORCE, force).build())
                 .build()
-            val work = WorkManager.getInstance(context.applicationContext)
-            queue.execute {
-                try {
-                    val queued = work.getWorkInfosForUniqueWork(ONCE_NAME).get().map { it.state }
-                    nowPolicy(queued, force)?.let { work.enqueueUniqueWork(ONCE_NAME, it, request).result.get() }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
-                }
-            }
+            enqueue(context, ONCE_NAME, request) { nowPolicy(it, force) }
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
         }

@@ -37,7 +37,7 @@ class AndroidNetworkSource(context: Context) : NetworkSource {
     override fun beaconScanning(): Boolean? {
         val app = context as? AppController ?: return null
         // the field is only set once scanning was asked for in this process
-        return app.beaconManager?.isBound(app) == true
+        return NetworkMapping.scans(app.beaconManager?.isBound(app) == true, bluetoothOn())
     }
 
     override fun wifiOn(): Boolean? = service<WifiManager>()?.isWifiEnabled

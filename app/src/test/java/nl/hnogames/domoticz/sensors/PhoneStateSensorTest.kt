@@ -4,7 +4,13 @@ import android.content.pm.PackageManager
 import android.telephony.TelephonyManager
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionRegistry
+import nl.hnogames.domoticz.sensors.source.AlarmRaw
+import nl.hnogames.domoticz.sensors.source.BatteryRaw
+import nl.hnogames.domoticz.sensors.source.NetworkRaw
+import nl.hnogames.domoticz.sensors.source.NetworkSource
 import nl.hnogames.domoticz.sensors.source.PhoneMapping
+import nl.hnogames.domoticz.sensors.source.PhoneSource
+import nl.hnogames.domoticz.sensors.source.SensorReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,6 +42,29 @@ class PhoneStateSensorTest {
         }
         for (sdk in 33..37) assertEquals(emptyList<String>(), asked(Feature.SENSOR_NETWORK_TYPE, sdk))
         for (sdk in 29..37) assertEquals(listOf(PermissionRegistry.PHONE_STATE), asked(Feature.SENSOR_PHONE, sdk))
+    }
+
+    @Test
+    fun noSecondSimIsToldAndAnUnreadableOneIsNot() {
+        fun told(operator: String?): String? {
+            val phone = object : PhoneSource {
+                override fun battery(): BatteryRaw? = null
+                override fun network(): NetworkRaw? = null
+                override fun freeBytes(): Long? = null
+                override fun ringerMode(): Int? = null
+                override fun interruptionFilter(): Int? = null
+                override fun powerSaving(): Boolean? = null
+                override fun nextAlarm(): AlarmRaw? = null
+            }
+            val network = object : NetworkSource {
+                override fun secondSimOperator() = operator
+            }
+            val sensor = PhoneSensor.SIM_2_OPERATOR
+            return SensorReader(phone, network = network).read(sensor)?.let { SensorEncoder.encode(sensor, it) }?.svalue
+        }
+        assertEquals("None", told(""))
+        assertNull(told(null))
+        assertEquals("Carrier", told("Carrier"))
     }
 
     @Test

@@ -234,6 +234,17 @@ class SensorsModelTest {
     }
 
     @Test
+    fun aSensorWithAPermissionIsOnlyUnreadableWhenItIsOn() {
+        store.setOn(true)
+        val sensor = PhoneSensor.CALL_STATE
+        fun status() = rows(read = { Seen(null) }).sensor(sensor).status
+        // one which is off may only lack its permission
+        assertEquals(SensorStatus.NONE, status())
+        store.setChoice(sensor, true)
+        assertEquals(SensorStatus.UNREADABLE, status())
+    }
+
+    @Test
     fun offShowsEverySensorAndItsReadingWithoutABanner() {
         store.setResult(SensorResult.SIGN_IN, 1)
         val rows = rows()
