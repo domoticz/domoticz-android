@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticz.permissions.Feature
+
 /** What a device shows, which also says how a reading is written. */
 enum class DeviceShape { PERCENT, SWITCH, TEXT, TEMPERATURE, CUSTOM, LUX, BAROMETER }
 
@@ -57,6 +59,10 @@ enum class PhoneSensor(
     /** The Domoticz icon of a switch, which else looks like a lamp: a line of its www/switch_icons.txt. */
     val icon: Int? = null,
     val formerLabels: List<String> = emptyList(),
+    /** Tells where the phone is: needs the warning, the location rights and a safe address. */
+    val location: Boolean = false,
+    /** The permission feature without which there is nothing to send. */
+    val feature: Feature? = null,
 ) {
     BATTERY_LEVEL("battery_level", false, SensorDeviceType.PERCENTAGE, "Battery level", 1.0, SensorCategory.BATTERY),
     CHARGING("charging", false, SensorDeviceType.SWITCH, "Charging", null, SensorCategory.BATTERY, icon = 30),

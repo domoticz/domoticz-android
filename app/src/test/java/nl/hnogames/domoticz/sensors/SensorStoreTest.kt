@@ -284,4 +284,19 @@ class SensorStoreTest {
         assertTrue(store.reset())
         assertFalse(store.state()!!.on)
     }
+
+    @Test
+    fun theConsentStaysWhenAServerIsStartedOver() {
+        val home = ServerInfo().apply {
+            serverName = "Home"
+            setServerUniqueId("h")
+        }
+        val consent = Consent(1, "h", "Home", 5)
+        assertTrue(store.setConsent(consent))
+        store.update(home, listOf(home)) { SensorActions.startOver() }
+        store.setServer("o", "Office")
+        assertEquals(consent, SensorStore(prefs).state()!!.consent)
+        store.forgetInstall()
+        assertEquals(null, store.state()!!.consent)
+    }
 }

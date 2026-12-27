@@ -93,6 +93,11 @@ data class ServerRecord(
 /** A time: the clock, which can be set, and the time since the phone started with the number of that start. */
 data class Moment(val wall: Long, val up: Long = 0, val boot: Int = 0)
 
+/** The user's yes to the location warning, for one server. [version] is the one of the warning's text. */
+data class Consent(val version: Int, val serverId: String, val serverName: String, val time: Long) {
+    override fun toString() = "Consent"
+}
+
 /** How one sensor is sent. [factor] is how many times the usual change a number needs before it is sent. */
 data class SensorOptions(val factor: Int = 1, val wifiOnly: Boolean = false) {
     companion object {
@@ -118,6 +123,8 @@ class SensorState(
     val faster: Boolean = false,
     /** Since when runs are expected to end well: the last good or idle one, or a change which starts that over. */
     val heard: Moment = Moment(lastOkAt),
+    /** Kept when a server's record is started over. */
+    val consent: Consent? = null,
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -196,7 +203,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT).forEach { document.remove(it) }
     }
 
     fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
@@ -230,6 +237,16 @@ class SensorStore(
             }
         }
         return Moment(last)
+    }
+
+    fun setConsent(consent: Consent): Boolean = write {
+        val json = JSONObject().put(VERSION, consent.version).put(ID, consent.serverId)
+        it.put(CONSENT, json.put(NAME, consent.serverName).put(AT, consent.time))
+    }
+
+    /** Lenient: what is not understood is no consent. */
+    private fun consent(document: JSONObject): Consent? = document.optJSONObject(CONSENT)?.let {
+        Consent(it.optInt(VERSION), it.optString(ID), it.optString(NAME), it.optLong(AT))
     }
 
     fun setForegroundAt(at: Long): Boolean = write { it.put(FOREGROUND_AT, at) }
@@ -335,6 +352,7 @@ class SensorStore(
             foregroundAt = document.optLong(FOREGROUND_AT),
             faster = document.optBoolean(FASTER),
             heard = heard(document),
+            consent = consent(document),
         )
     }
 
@@ -462,6 +480,8 @@ class SensorStore(
         private const val OPTIONS = "options"
         private const val OK_AT = "okAt"
         private const val HEARD = "heard"
+        private const val CONSENT = "consent"
+        private const val VERSION = "version"
         private const val WALL = "wall"
         private const val UP = "up"
         private const val BOOT = "boot"

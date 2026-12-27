@@ -1,0 +1,72 @@
+package nl.hnogames.domoticz.sensors
+
+import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SensorGateTest {
+    private val all = PhoneFacts(permission = true, precise = true, background = true, locationOn = true)
+    private val location = SensorNeeds(location = true)
+
+    private fun block(
+        needs: SensorNeeds = location, consent: Boolean = true, phone: PhoneFacts = all,
+        address: AddressVerdict = AddressVerdict.SAFE,
+    ) = SensorGate.block(needs, GateFacts(consent, phone, address))
+
+    @Test
+    fun eachBlockAlone() {
+        assertNull(block())
+        assertEquals(SensorBlock.CONSENT, block(consent = false))
+        assertEquals(SensorBlock.PERMISSION, block(phone = all.copy(permission = false)))
+        assertEquals(SensorBlock.PRECISE, block(phone = all.copy(precise = false)))
+        assertEquals(SensorBlock.BACKGROUND, block(phone = all.copy(background = false)))
+        assertEquals(SensorBlock.LOCATION_OFF, block(phone = all.copy(locationOn = false)))
+        assertEquals(SensorBlock.NOT_SECURE, block(address = AddressVerdict.NOT_SECURE))
+        assertEquals(SensorBlock.ADDRESS_UNKNOWN, block(address = AddressVerdict.UNKNOWN))
+    }
+
+    @Test
+    fun theOneToSolveFirstIsSaid() {
+        val none = PhoneFacts()
+        val unsafe = AddressVerdict.NOT_SECURE
+        assertEquals(SensorBlock.CONSENT, block(consent = false, phone = none, address = unsafe))
+        assertEquals(SensorBlock.PERMISSION, block(phone = none, address = unsafe))
+        assertEquals(SensorBlock.PRECISE, block(phone = PhoneFacts(permission = true), address = unsafe))
+        assertEquals(SensorBlock.BACKGROUND, block(phone = all.copy(background = false, locationOn = false)))
+        assertEquals(SensorBlock.LOCATION_OFF, block(phone = all.copy(locationOn = false), address = unsafe))
+    }
+
+    @Test
+    fun otherSensorsNeedOnlyTheirOwnPermission() {
+        val nothing = PhoneFacts()
+        assertNull(block(SensorNeeds(), false, nothing, AddressVerdict.NOT_SECURE))
+        val feature = SensorNeeds(feature = Feature.LOCAL_NETWORK)
+        assertEquals(SensorBlock.PERMISSION, block(feature, false, nothing))
+        assertNull(block(feature, false, PhoneFacts(permission = true), AddressVerdict.UNKNOWN))
+    }
+
+    @Test
+    fun noSensorOfTodayIsHeldByTheGate() {
+        PhoneSensor.values().forEach { assertEquals(it.name, SensorNeeds(), it.needs) }
+    }
+
+    @Test
+    fun aConsentCountsForItsServerAndTheWarningOfNow() {
+        fun server(name: String, id: String) = ServerInfo().apply {
+            serverName = name
+            setServerUniqueId(id)
+        }
+        val home = server("Home", "h")
+        val office = server("Office", "o")
+        val servers = listOf(home, office)
+        val consent = Consent(SensorGate.CONSENT_VERSION, "h", "Home", 1)
+        assertTrue(SensorGate.consented(consent, home, servers))
+        assertFalse(SensorGate.consented(consent, office, servers))
+        assertFalse(SensorGate.consented(consent.copy(version = SensorGate.CONSENT_VERSION - 1), home, servers))
+        assertFalse(SensorGate.consented(null, home, servers))
+    }
+}

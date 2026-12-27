@@ -49,7 +49,7 @@ internal class DeviceSetup(
         if (due.isEmpty()) return refused
         // before anything is asked: a sensor which stays without a value would cost the lists in every run. One which
         // was asked for already is looked for whatever it says.
-        reader.prepare(due)
+        reader.prepare(due.filterNot(held))
         val pending = due.filter { record.devices[it]?.createdIdx != null || (!held(it) && readable(it)) }
         if (pending.isEmpty()) return refused.takeIf { due.size < missing.size }
         // nothing can be made while the hardware is rejected

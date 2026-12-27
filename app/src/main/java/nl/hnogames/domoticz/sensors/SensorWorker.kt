@@ -1,5 +1,10 @@
 package nl.hnogames.domoticz.sensors
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -63,11 +68,25 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             stopped = { isStopped },
             followUp = { SensorScheduler.runNow(context) },
             onWifi = { onWifi(context) },
+            phoneFacts = { phoneFacts(context, it) },
             // the follow-up asks for no other one, so that there is no chain
             retryLater = {
                 if (!inputData.getBoolean(SensorScheduler.KEY_RETRY, false)) SensorScheduler.retryLater(context)
             },
         ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
+    }
+
+    private fun phoneFacts(context: Context, needs: SensorNeeds): PhoneFacts {
+        fun granted(permission: String) =
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        val location = context.getSystemService(LocationManager::class.java)
+        return PhoneFacts(
+            permission = needs.feature?.let { PermissionGate.isUsable(context, it) } ?: true,
+            precise = granted(Manifest.permission.ACCESS_FINE_LOCATION),
+            background = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+            locationOn = location != null && LocationManagerCompat.isLocationEnabled(location),
+        )
     }
 
     private fun localNetworkMissing(context: Context, server: ServerInfo): Boolean {

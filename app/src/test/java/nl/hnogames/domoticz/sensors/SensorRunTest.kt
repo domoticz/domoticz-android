@@ -127,7 +127,8 @@ class SensorRunTest {
         override fun battery() = BatteryRaw(level = level, scale = 100, status = 2, plugged = 1)
         override fun network() = NetworkRaw(wifi = true)
         var free: Long? = null
-        override fun freeBytes(): Long? = free
+        var freeReads = 0
+        override fun freeBytes(): Long? = free.also { freeReads++ }
         override fun ringerMode(): Int? = null
         override fun interruptionFilter(): Int? = null
         override fun powerSaving(): Boolean? = null
@@ -160,6 +161,9 @@ class SensorRunTest {
     private var retries = 0
 
     private var wifi = true
+    private var needs: (PhoneSensor) -> SensorNeeds = { it.needs }
+    private var facts = PhoneFacts(permission = true, precise = true, background = true, locationOn = true)
+    private var verdict = AddressVerdict.SAFE
 
     private fun reader() = SensorReader(phone, FakeSystem(), FakeScreen(), FakeAudio())
 
@@ -196,8 +200,69 @@ class SensorRunTest {
     private fun run(force: Boolean = false, on: Server = server, list: List<ServerInfo> = servers) = SensorRun(
         store, list, { on }, reader(), "Model", { paused }, { now }, Random(1),
         limits = limits, elapsed = { ticks }, followUp = { followUps++ }, onWifi = { wifi },
-        retryLater = { retries++ },
+        retryLater = { retries++ }, needs = { needs(it) }, phoneFacts = { facts }, address = { verdict },
     ).run(force)
+
+    /** Makes FREE_STORAGE stand for a location sensor, of which there is none yet. */
+    private fun locationSensor() {
+        phone.free = 5_000_000_000L
+        store.setChoice(PhoneSensor.FREE_STORAGE, true)
+        needs = { SensorNeeds(location = it == PhoneSensor.FREE_STORAGE) }
+    }
+
+    private fun consent() = store.setConsent(Consent(SensorGate.CONSENT_VERSION, "h", "Home", now))
+
+    @Test
+    fun aBlockedSensorHasNoDeviceIsNotReadAndKeepsItsChoice() {
+        locationSensor()
+        run()
+        assertEquals(3, server.devices.size)
+        assertEquals(0, phone.freeReads)
+        assertEquals(0, server.count("origin"))
+        assertTrue(store.state()!!.chosen(PhoneSensor.FREE_STORAGE))
+        assertEquals(SensorResult.OK, store.state()!!.lastResult)
+        consent()
+        verdict = AddressVerdict.NOT_SECURE
+        run()
+        assertEquals(3, server.devices.size)
+        assertEquals(0, phone.freeReads)
+        verdict = AddressVerdict.SAFE
+        run()
+        assertEquals(4, server.devices.size)
+        assertEquals(4, updated().size)
+    }
+
+    @Test
+    fun aPermissionLostBetweenTwoRequestsStopsTheValue() {
+        locationSensor()
+        consent()
+        run()
+        val private = idx(PhoneSensor.FREE_STORAGE)
+        now += 60_000
+        allDue()
+        server.updates.clear()
+        server.onCall = { if (it.startsWith("update ")) facts = facts.copy(background = false) }
+        run(force = true)
+        assertEquals(3, updated().size)
+        assertFalse(private in updated())
+    }
+
+    @Test
+    fun aPrivateValueGoesOnlyToTheAddressWhichWasChecked() {
+        locationSensor()
+        consent()
+        run()
+        val private = idx(PhoneSensor.FREE_STORAGE)
+        now += 60_000
+        allDue()
+        server.updates.clear()
+        // the phone moves to the other address right after it was asked for
+        var moves = 0
+        server.onCall = { if (it == "origin") server.address = "http://elsewhere${moves++}:80" }
+        run(force = true)
+        assertEquals(3, updated().size)
+        assertFalse(private in updated())
+    }
 
     private fun idx(sensor: PhoneSensor) = server.device(sensor).idx
 
