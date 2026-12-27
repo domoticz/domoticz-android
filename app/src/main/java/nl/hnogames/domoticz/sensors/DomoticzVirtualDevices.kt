@@ -19,6 +19,7 @@ import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.HardwareReceiver
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver
 import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver
+import nl.hnogames.domoticzapi.Interfaces.ServerLocationReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
 import nl.hnogames.domoticzapi.Utils.PlainHttpRefusedException
@@ -45,6 +46,15 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
             override fun onReceiveConfig(settings: ConfigInfo?) =
                 if (settings == null) answer.failed(null)
                 else answer.done(HomeRule.position(settings.latitude, settings.longitude))
+
+            override fun onError(error: Exception?) = answer.failed(error)
+        })
+    }
+
+    override fun forecastHome(): Position? = ask { domoticz, answer ->
+        domoticz.getForecastLocationFresh(object : ServerLocationReceiver {
+            override fun onReceiveLocation(latitude: Double, longitude: Double) =
+                answer.done(HomeRule.position(latitude, longitude))
 
             override fun onError(error: Exception?) = answer.failed(error)
         })

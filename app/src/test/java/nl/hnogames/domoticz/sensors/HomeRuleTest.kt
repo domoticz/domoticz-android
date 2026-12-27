@@ -61,6 +61,10 @@ class HomeRuleTest {
     @Test
     fun aDomoticzWithoutALocationHasNoHome() {
         assertNull(HomeRule.position(0.0, 0.0))
+        // what the server gives when its stored location is broken
+        assertNull(HomeRule.position(1.0, 1.0))
+        assertNull(HomeRule.position(Double.NaN, Double.NaN))
+        assertEquals(1.0, HomeRule.position(1.0, 2.0)!!.latitude, 0.0)
         assertEquals(10.0, HomeRule.position(10.0, 20.0)!!.latitude, 0.0)
     }
 

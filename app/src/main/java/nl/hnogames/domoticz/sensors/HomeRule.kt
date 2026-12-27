@@ -16,9 +16,14 @@ object HomeRule {
     /** What decides between the two when nothing was told before. */
     const val FIRST_M = 200.0
 
-    /** Null for 0,0, which Domoticz gives when no location was set, and for what is not on the map. */
+    /**
+     * Null for 0,0, which Domoticz gives when no location was set, for 1,1, which it gives when the stored one is
+     * broken, and for what is not on the map.
+     */
     fun position(latitude: Double, longitude: Double): Position? =
-        Position(latitude, longitude).takeIf { LocationRule.valid(latitude, longitude) }
+        Position(latitude, longitude).takeIf {
+            LocationRule.valid(latitude, longitude) && !(latitude == 1.0 && longitude == 1.0)
+        }
 
     private fun metres(fix: Fix, home: Position) =
         LocationRule.metres(fix.latitude, fix.longitude, home.latitude, home.longitude)

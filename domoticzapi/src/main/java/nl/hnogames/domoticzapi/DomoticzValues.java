@@ -302,6 +302,7 @@ public class DomoticzValues {
                 int DEVICE_UNUSED = 67;
                 int DEVICE_DELETE = 68;
                 int HARDWARE_DELETE = 69;
+                int FORECAST_CONFIG = 70;
             }
 
             @SuppressWarnings("SpellCheckingInspection")
@@ -536,6 +537,7 @@ public class DomoticzValues {
             String NIGHTLIGHT = "/json.htm?param=nightlight&type=command&idx=";
             String SETTINGS = "/json.htm?type=command&param=getsettings";
             String CONFIG = "/json.htm?type=command&param=getconfig";
+            String FORECAST_CONFIG = "/json.htm?type=command&param=getforecastconfig";
             String SETSECURITY = "/json.htm?type=command&param=setsecstatus";
             String UPDATE_DOWNLOAD_UPDATE = "/json.htm?type=command&param=downloadupdate";
             String UPDATE_DOWNLOAD_READY = "/json.htm?type=command&param=downloadready";

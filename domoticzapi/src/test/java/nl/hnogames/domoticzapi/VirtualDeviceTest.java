@@ -35,7 +35,9 @@ import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.HardwareReceiver;
 import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver;
+import nl.hnogames.domoticzapi.Interfaces.ServerLocationReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
+import nl.hnogames.domoticzapi.Parsers.ForecastLocationParser;
 import nl.hnogames.domoticzapi.Parsers.HardwareParser;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException;
@@ -303,6 +305,63 @@ public class VirtualDeviceTest {
         assertTrue(Answers.followsRedirects(request));
         Answers.fail(request, 302);
         assertFalse(answer.error instanceof RedirectedException);
+    }
+
+    private static final class Location implements ServerLocationReceiver {
+        double latitude;
+        double longitude;
+        int answers;
+        Exception error;
+
+        @Override
+        public void onReceiveLocation(double latitude, double longitude) {
+            this.latitude = latitude;
+            this.longitude = longitude;
+            answers++;
+        }
+
+        @Override
+        public void onError(Exception error) {
+            this.error = error;
+        }
+    }
+
+    /** Newer servers give the location only here, as texts, and may say "Error" all the same. */
+    @Test
+    public void theForecastConfigurationGivesTheLocationWhateverItsStatus() throws Exception {
+        for (String status : new String[]{"OK", "Error"}) {
+            Location location = new Location();
+            domoticz.getForecastLocationFresh(location);
+            Request<?> request = queue.next();
+            assertEquals("getforecastconfig", sent(request).get("param"));
+            assertFalse(request.shouldCache());
+            Answers.ok(request, "{\"status\":\"" + status + "\",\"Latitude\":\"12.5\",\"Longitude\":\"-7.25\"}", null);
+            assertEquals(1, location.answers);
+            assertEquals(12.5, location.latitude, 0);
+            assertEquals(-7.25, location.longitude, 0);
+        }
+    }
+
+    @Test
+    public void aForecastConfigurationWithoutAReadableLocationGivesNone() {
+        String[] replies = {"{\"status\":\"ERR\"}", "{\"status\":\"Error\",\"Latitude\":\"\",\"Longitude\":\"x\"}"};
+        for (String reply : replies) {
+            Location location = new Location();
+            domoticz.getForecastLocationFresh(location);
+            Answers.ok(queue.next(), reply, null);
+            assertEquals(reply, 1, location.answers);
+            assertTrue(reply, Double.isNaN(location.latitude));
+            assertTrue(reply, Double.isNaN(location.longitude));
+        }
+    }
+
+    @Test
+    public void anUnreadableForecastReplyIsNotQuotedInTheError() {
+        Location location = new Location();
+        new ForecastLocationParser(location).onError(new ParseError(new JSONException("Latitude 12.5")));
+        assertFalse(String.valueOf(location.error.getMessage()).contains("12.5"));
+        new ForecastLocationParser(location).parseResult("12.5;-7.25");
+        assertFalse(String.valueOf(location.error.getMessage()).contains("12.5"));
     }
 
     @Test

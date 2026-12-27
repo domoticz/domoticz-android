@@ -139,10 +139,7 @@ class SensorRun(
             elapsed() - start >= limits.millis
         }
         home?.let { source ->
-            reader = reader.withHome(source(target) {
-                context.mayAsk()
-                context.api.home()
-            })
+            reader = reader.withHome(source(target) { askHome(context) })
         }
         val result = try {
             work(context, force)
@@ -163,6 +160,19 @@ class SensorRun(
             if (result == SensorResult.OK || result == SensorResult.DEVICES_MISSING) {
                 store.update(target, servers) { it.copy(failedRuns = 0, failedRunAt = 0) }
             }
+        }
+    }
+
+    /** A server which refuses or does not know the second question has no home; it does not fail the run. */
+    private fun askHome(context: RunContext): Position? {
+        context.mayAsk()
+        context.api.home()?.let { return it }
+        context.mayAsk()
+        return try {
+            context.api.forecastHome()
+        } catch (e: DeviceException) {
+            if (e.failure != DeviceFailure.FORBIDDEN && e.failure != DeviceFailure.REJECTED) throw e
+            null
         }
     }
 

@@ -50,6 +50,7 @@ class SensorRemovalTest {
         override fun signInAwaited() = false
 
         override fun home(): Position? = null
+        override fun forecastHome(): Position? = null
 
         var administrator = true
 

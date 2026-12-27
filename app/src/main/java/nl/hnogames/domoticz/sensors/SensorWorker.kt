@@ -104,7 +104,10 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
     private fun home(context: Context, server: ServerInfo, ask: () -> Position?) = RunHome(
         server.homeKey,
         ask = ask,
-        cached = { server.getConfigInfo(context)?.let { HomeAnswer(HomeRule.position(it.latitude, it.longitude)) } },
+        // without a location there nothing is known: newer servers never have it in this configuration
+        cached = {
+            server.getConfigInfo(context)?.let { HomeRule.position(it.latitude, it.longitude) }?.let(::HomeAnswer)
+        },
         elapsed = SystemClock::elapsedRealtime,
     )
 

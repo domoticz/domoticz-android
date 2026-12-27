@@ -13,8 +13,11 @@ interface VirtualDevices {
     /** A two-factor code is being waited for: then nothing is sent at all. */
     fun signInAwaited(): Boolean
 
-    /** The location which is set in Domoticz, asked from the server now; null when none is set. */
+    /** The location in the server's configuration, asked from the server now; null when it has none there. */
     fun home(): Position?
+
+    /** The location in the server's forecast configuration, for servers which leave it out of the other one. */
+    fun forecastHome(): Position?
 
     fun hardware(): List<HardwareInfo>
 

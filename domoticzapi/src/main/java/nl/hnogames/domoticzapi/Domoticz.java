@@ -50,6 +50,7 @@ import nl.hnogames.domoticzapi.Interfaces.NotificationReceiver;
 import nl.hnogames.domoticzapi.Interfaces.NotificationTypesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
 import nl.hnogames.domoticzapi.Interfaces.SceneDevicesReceiver;
+import nl.hnogames.domoticzapi.Interfaces.ServerLocationReceiver;
 import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.SendNotificationReceiver;
 import nl.hnogames.domoticzapi.Interfaces.SettingsReceiver;
@@ -77,6 +78,7 @@ import nl.hnogames.domoticzapi.Parsers.EnergyDashboardParser;
 import nl.hnogames.domoticzapi.Parsers.EventsParser;
 import nl.hnogames.domoticzapi.Parsers.GraphDataParser;
 import nl.hnogames.domoticzapi.Parsers.HardwareParser;
+import nl.hnogames.domoticzapi.Parsers.ForecastLocationParser;
 import nl.hnogames.domoticzapi.Parsers.LanguageParser;
 import nl.hnogames.domoticzapi.Parsers.LogOffParser;
 import nl.hnogames.domoticzapi.Parsers.LoginParser;
@@ -1313,6 +1315,15 @@ public class Domoticz {
     public void getConfigFresh(ConfigReceiver receiver) {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CONFIG);
         GetRequest(new ConfigParser(receiver), url, true, false, true);
+    }
+
+    /**
+     * The location of the server from getforecastconfig, which every account may ask, never from the cache. Newer
+     * servers leave it out of getconfig.
+     */
+    public void getForecastLocationFresh(ServerLocationReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.FORECAST_CONFIG);
+        GetRequest(new ForecastLocationParser(receiver), url, true, false, true);
     }
 
     public void getEnergyDashboard(EnergyDashboardReceiver receiver) {

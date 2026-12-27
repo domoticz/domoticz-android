@@ -466,6 +466,10 @@ public class DomoticzUrls {
                 url = DomoticzValues.Url.System.CONFIG;
                 break;
 
+            case DomoticzValues.Json.Url.Request.FORECAST_CONFIG:
+                url = DomoticzValues.Url.System.FORECAST_CONFIG;
+                break;
+
             case DomoticzValues.Json.Url.Request.GRAPH:
                 url = DomoticzValues.Url.Log.GRAPH;
                 break;

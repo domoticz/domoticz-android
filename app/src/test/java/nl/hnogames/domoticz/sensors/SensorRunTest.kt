@@ -77,7 +77,12 @@ class SensorRunTest {
 
         override fun signInAwaited() = awaited
 
-        override fun home() = call("home") { null as Position? }
+        var configHome: Position? = null
+        var forecast: Position? = null
+
+        override fun home() = call("home") { configHome }
+
+        override fun forecastHome() = call("forecastHome") { forecast }
 
         override fun admin() = true
 
@@ -534,6 +539,68 @@ class SensorRunTest {
         assertEquals(listOf("home"), server.calls.filter { it != "origin" })
         assertEquals(SensorResult.SIGN_IN, result())
         assertEquals(1, record().authFailures)
+    }
+
+    private fun atHomeWanted() {
+        asksHome = true
+        only(PhoneSensor.DISTANCE_HOME)
+        consent()
+        fix = at(0.0)
+    }
+
+    private fun homeQuestions() = server.calls.filter { it == "home" || it == "forecastHome" }
+
+    private fun distance() = record().devices[PhoneSensor.DISTANCE_HOME]?.sent?.svalue
+
+    @Test
+    fun aServerWithoutALocationInItsConfigurationIsAskedForTheForecastOne() {
+        atHomeWanted()
+        server.forecast = Position(10.0, 20.0)
+        run()
+        assertEquals(listOf("home", "forecastHome"), homeQuestions())
+        assertEquals("0.0", distance())
+        assertFalse(store.state()!!.noHome)
+    }
+
+    @Test
+    fun theLocationInTheConfigurationIsEnough() {
+        atHomeWanted()
+        server.configHome = Position(10.0, 20.0)
+        run()
+        assertEquals(listOf("home"), homeQuestions())
+        assertEquals("0.0", distance())
+    }
+
+    @Test
+    fun aRefusedOrUnknownForecastQuestionMeansNoHomeAndNoFailedRun() {
+        for (failure in listOf(DeviceFailure.FORBIDDEN, DeviceFailure.REJECTED)) {
+            atHomeWanted()
+            // one which needs no home, so that there is something to send
+            only(PhoneSensor.DISTANCE_HOME, PhoneSensor.COORDINATES)
+            server.fail = "forecastHome" to failure
+            server.calls.clear()
+            run()
+            assertEquals(listOf("home", "forecastHome"), homeQuestions())
+            assertTrue(store.state()!!.noHome)
+            assertEquals(SensorResult.OK, result())
+        }
+    }
+
+    @Test
+    fun aRefusedSignInAtTheForecastQuestionIsTriedOnce() {
+        atHomeWanted()
+        server.fail = "forecastHome" to DeviceFailure.SIGN_IN
+        run()
+        assertEquals(SensorResult.SIGN_IN, result())
+        assertEquals(1, record().authFailures)
+    }
+
+    @Test
+    fun nothingMoreIsAskedAboutHomeWhenTheSensorWasSwitchedOffMeanwhile() {
+        atHomeWanted()
+        server.onCall = { if (it == "home") store.setChoice(PhoneSensor.DISTANCE_HOME, false) }
+        run()
+        assertEquals(listOf("home"), homeQuestions())
     }
 
     @Test
