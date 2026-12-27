@@ -37,6 +37,7 @@ class SensorReader(
     private val location: LocationSource = object : LocationSource {},
     private val home: HomeSource = object : HomeSource {},
     private val places: PlaceSource = object : PlaceSource {},
+    private val addresses: AddressSource = object : AddressSource {},
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     /** Whether there is a position; a location sensor can have nothing to say with one. */
@@ -79,8 +80,18 @@ class SensorReader(
         }
     }
 
-    /** Null when the sensor cannot be read now. */
-    fun read(sensor: PhoneSensor): SensorReading? = try {
+    /** No look-up while the phone is still by where the sent address was looked up, at [since]. */
+    private fun address(since: String?): SensorReading? {
+        val fix = location.fix() ?: return null
+        val at = LocationRule.text(fix)
+        val accuracy = fix.accuracy ?: 0f
+        if (since != null && !LocationRule.moved(since, at, accuracy)) return null
+        val line = SensorReading.Words.of(addresses.address(fix))?.text ?: return null
+        return SensorReading.Place(line, accuracy, at)
+    }
+
+    /** Null when the sensor cannot be read now. [addressAt] is where the address which was sent was looked up. */
+    fun read(sensor: PhoneSensor, addressAt: String? = null): SensorReading? = try {
         when (sensor) {
             PhoneSensor.BATTERY_LEVEL -> battery()?.let(PhoneMapping::level)
             PhoneSensor.CHARGING -> battery()?.let(PhoneMapping::charging)
@@ -163,6 +174,7 @@ class SensorReader(
             PhoneSensor.ANDROID_AUTO -> network.carConnection()?.let(NetworkMapping::car)
             PhoneSensor.FOLD_STATE -> motion.value(Motion.HINGE)?.let(NetworkMapping::fold)
             PhoneSensor.COORDINATES -> location.fix()?.let { SensorReading.Place(LocationRule.text(it), it.accuracy ?: 0f) }
+            PhoneSensor.ADDRESS -> address(addressAt)
             PhoneSensor.DISTANCE_HOME -> fromHome { fix, at -> SensorReading.Decimal(HomeRule.kilometres(fix, at)) }
             PhoneSensor.AT_HOME -> fromHome(HomeRule::atHome)
             PhoneSensor.CURRENT_PLACE -> location.fix()?.let { fix ->
@@ -181,7 +193,11 @@ class SensorReader(
         private const val AWAY = "Away"
 
         /** A reader of this phone. Only a run gives sources which ask the phone or the server. */
-        fun of(context: Context, location: LocationSource = LastRunLocation, home: HomeSource = LastRunHome) = SensorReader(
+        fun of(
+            context: Context, location: LocationSource = LastRunLocation,
+            home: HomeSource = LastRunHome,
+            addresses: AddressSource = LastRunAddress,
+        ) = SensorReader(
             AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),
             AndroidAudioSource(context), network = AndroidNetworkSource(context), motion = OneShotSensor(context),
             current = SensorStore.of(context).let { store ->
@@ -193,6 +209,7 @@ class SensorReader(
             location = location,
             home = home,
             places = RoutinePlaces(context),
+            addresses = addresses,
         )
     }
 }

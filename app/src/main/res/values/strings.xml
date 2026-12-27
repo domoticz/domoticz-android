@@ -2217,6 +2217,7 @@
     <string name="sensors_name_distance_home">Distance to home</string>
     <string name="sensors_name_at_home">At home</string>
     <string name="sensors_name_current_place">Current place</string>
+    <string name="sensors_name_address">Address</string>
     <string name="sensors_note_location">Android may send later.</string>
     <string name="sensors_value_on">On</string>
     <string name="sensors_value_off">Off</string>

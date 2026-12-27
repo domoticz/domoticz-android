@@ -91,8 +91,9 @@ class SensorRun(
     /** Whether Domoticz has no location set, when this run asked. */
     private var noHome: Boolean? = null
 
-    private fun value(sensor: PhoneSensor): SensorValue? {
-        val value = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) }
+    /** [last] is what the server has, when it has something. */
+    private fun value(sensor: PhoneSensor, last: Sent? = null): SensorValue? {
+        val value = reader.read(sensor, last?.addressAt)?.let { SensorEncoder.encode(sensor, it) }
         if (sensor.location) positions[sensor] = value != null || reader.located()
         if (sensor.needsHome && reader.located()) reader.homeAnswer()?.let { noHome = it.home == null }
         return value
@@ -159,7 +160,7 @@ class SensorRun(
         val listed = HashMap<PhoneSensor, ListedDevice>()
         val verified = verify(context, listed)
         val setupVerdicts = Verdicts()
-        val setup = DeviceSetup(context, random, clock, limits, reader, ::value) {
+        val setup = DeviceSetup(context, random, clock, limits, reader, { value(it) }) {
             held(context, context.state(), it, setupVerdicts)
         }
         verified.forEach { (sensor, ref) -> setup.hide(sensor, ref, listed[sensor]) }
@@ -292,7 +293,7 @@ class SensorRun(
                 SensorBackoff.waitingAfterError(device.refusals, device.refusedAt, now)
             }
             if (waits) return@mapNotNull null
-            val value = value(sensor)?.let { SendPlan.settled(it, device.sent) } ?: return@mapNotNull null
+            val value = value(sensor, device.sent)?.let { SendPlan.settled(it, device.sent) } ?: return@mapNotNull null
             // a switch which was tapped on the server is set back to what the phone says
             val on = shown[sensor]?.on?.takeIf { sensor.type.shape == DeviceShape.SWITCH }
             val wrong = on != null && on != (value.nvalue == 1)
@@ -310,7 +311,7 @@ class SensorRun(
                 .firstNotNullOfOrNull { sensor ->
                     val device = devices[sensor] ?: return@firstNotNullOfOrNull null
                     val ref = verified[sensor] ?: return@firstNotNullOfOrNull null
-                    value(sensor)?.let {
+                    value(sensor, device.sent)?.let {
                         Pending(sensor, ref, SendPlan.settled(it, device.sent), SendPlan.Due.HEARTBEAT, device)
                     }
                 },
@@ -406,7 +407,7 @@ class SensorRun(
                     },
                 )
                 all.changed(sensor) {
-                    it.copy(sent = Sent(value.nvalue, value.svalue, now), problem = null, refusals = 0, refusedAt = 0)
+                    it.copy(sent = Sent(value.nvalue, value.svalue, now, value.addressAt), problem = null, refusals = 0, refusedAt = 0)
                 }.copy(accepted = true, authFailures = 0, failedAt = 0, failedRuns = 0, failedRunAt = 0, silent = false)
             }
             if (recovered) followUp()

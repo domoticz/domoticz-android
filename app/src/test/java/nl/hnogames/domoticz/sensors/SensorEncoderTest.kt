@@ -137,6 +137,7 @@ class SensorEncoderTest {
                 "distance_to_home|Distance to home|f31f|1;km",
                 "at_home|At home|f449|null",
                 "current_place|Current place|f313|null",
+                "address|Address|f313|null",
             ),
             PhoneSensor.values().map {
                 "${it.id}|${it.deviceLabel}|${Integer.toHexString(it.type.mappedType)}|${it.type.options}"

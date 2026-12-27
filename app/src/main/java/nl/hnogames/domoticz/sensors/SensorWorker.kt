@@ -22,7 +22,10 @@ import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.sensors.source.AndroidFusedLocation
 import nl.hnogames.domoticz.sensors.source.HomeAnswer
+import nl.hnogames.domoticz.sensors.source.AndroidAddresses
+import nl.hnogames.domoticz.sensors.source.LastRunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunHome
+import nl.hnogames.domoticz.sensors.source.RunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticz.sensors.source.RunHome
 import nl.hnogames.domoticz.sensors.source.RunLocation
@@ -73,6 +76,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
                 context,
                 RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
                 target?.let { home(context, it) } ?: LastRunHome,
+                RunAddress(AndroidAddresses(context)::line, LastRunAddress::keep),
             ),
             defaultPhoneName = Build.MODEL.orEmpty(),
             paused = { EntitlementRepository.isPaused() },

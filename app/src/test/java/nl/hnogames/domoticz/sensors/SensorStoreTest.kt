@@ -103,6 +103,18 @@ class SensorStoreTest {
     }
 
     @Test
+    fun whereAnAddressWasLookedUpIsKeptAndForgottenWithIt() {
+        store.setOn(true)
+        store.setChoice(PhoneSensor.ADDRESS, true)
+        val sent = Sent(0, "Street 1", 1, "10.0, 20.0")
+        store.update(home, servers) { it.with(PhoneSensor.ADDRESS, located.copy(sent = sent)) }
+        assertEquals("10.0, 20.0", sent(home, PhoneSensor.ADDRESS)!!.addressAt)
+        store.setChoice(PhoneSensor.ADDRESS, false)
+        assertNull(sent(home, PhoneSensor.ADDRESS))
+        assertFalse(prefs.values.values.any { it.contains("addressAt") })
+    }
+
+    @Test
     fun aPositionIsNotSavedForASensorWhichIsOff() {
         sentBoth()
         store.setChoice(PhoneSensor.COORDINATES, false)

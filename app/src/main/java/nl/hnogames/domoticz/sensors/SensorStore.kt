@@ -478,7 +478,8 @@ class SensorStore(
             null
         },
         sent = if (json.has(SENT)) {
-            json.getJSONObject(SENT).let { Sent(it.getInt(NVALUE), it.getString(SVALUE), it.getLong(AT)) }
+            json.getJSONObject(SENT).let { val addressAt = it.optString(ADDRESS_AT).ifEmpty { null }
+                Sent(it.getInt(NVALUE), it.getString(SVALUE), it.getLong(AT), addressAt) }
         } else {
             null
         },
@@ -512,7 +513,8 @@ class SensorStore(
             if (sent == null) {
                 stored.remove(SENT)
             } else {
-                stored.put(SENT, JSONObject().put(NVALUE, sent.nvalue).put(SVALUE, sent.svalue).put(AT, sent.at))
+                stored.put(SENT, JSONObject().put(NVALUE, sent.nvalue).put(SVALUE, sent.svalue).put(AT, sent.at)
+                    .put(ADDRESS_AT, sent.addressAt))
             }
             stored.remove(PROBLEM)
             stored.putOpt(PROBLEM, device.problem?.name)
@@ -588,6 +590,7 @@ class SensorStore(
         private const val SENT = "sent"
         private const val NO_POSITION = "noPosition"
         private const val NO_HOME = "noHome"
+        private const val ADDRESS_AT = "addressAt"
         private const val NVALUE = "n"
         private const val SVALUE = "s"
         private const val AT = "t"

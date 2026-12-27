@@ -149,6 +149,8 @@ enum class PhoneSensor(
     AT_HOME("at_home", true, SensorDeviceType.SWITCH, "At home", null, SensorCategory.LOCATION, icon = 18,
         location = true, feature = Feature.SENSOR_LOCATION),
     CURRENT_PLACE("current_place", true, SensorDeviceType.TEXT, "Current place", null, SensorCategory.LOCATION,
+        location = true, feature = Feature.SENSOR_LOCATION),
+    ADDRESS("address", true, SensorDeviceType.TEXT, "Address", null, SensorCategory.LOCATION,
         location = true, feature = Feature.SENSOR_LOCATION);
 
     /** Has nothing to say without the location which is set in Domoticz. */

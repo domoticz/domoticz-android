@@ -6,7 +6,11 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeParseException
 
 /** What a device last took, and when. */
-class Sent(val nvalue: Int, val svalue: String, val at: Long)
+class Sent(
+    val nvalue: Int, val svalue: String, val at: Long,
+    /** Where a sent address was looked up. */
+    val addressAt: String? = null,
+)
 
 object SendPlan {
     /** A number which did not move is still sent this often, so that the device shows that the phone lives. */

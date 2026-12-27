@@ -55,7 +55,12 @@ sealed class SensorReading {
     class Text(val value: SensorText) : SensorReading()
 
     /** A position as text, and how exact it is in metres. No toString, as it says where the phone is. */
-    class Place(val text: String, val accuracy: Float) : SensorReading()
+    class Place(
+        val text: String,
+        val accuracy: Float,
+        /** Where an address was looked up. */
+        val addressAt: String? = null,
+    ) : SensorReading()
 
     /** A number without decimals. */
     class Whole(val value: Long) : SensorReading()
@@ -89,6 +94,8 @@ class SensorValue(
     val accuracy: Float = 0f,
     /** Gives way to what was sent before. Not stored. */
     val unsure: Boolean = false,
+    /** Where this address was looked up, kept with what was sent. */
+    val addressAt: String? = null,
 ) {
     /** What a threshold looks at; an svalue can hold more than the number, as "1013.2;1" does. */
     val number: BigDecimal? get() = numberOf(svalue)
@@ -127,7 +134,7 @@ object SensorEncoder {
             when (reading) {
                 is SensorReading.Text -> SensorValue(0, reading.value.sent)
                 is SensorReading.Words -> SensorValue(0, reading.text)
-                is SensorReading.Place -> SensorValue(0, reading.text, reading.accuracy)
+                is SensorReading.Place -> SensorValue(0, reading.text, reading.accuracy, addressAt = reading.addressAt)
                 else -> null
             }
         }

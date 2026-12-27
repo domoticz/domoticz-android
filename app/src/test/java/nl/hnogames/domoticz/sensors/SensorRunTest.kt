@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
 import nl.hnogames.domoticz.sensors.source.Fix
+import nl.hnogames.domoticz.sensors.source.AddressSource
 import nl.hnogames.domoticz.sensors.source.HomeAnswer
 import nl.hnogames.domoticz.sensors.source.HomeSource
 import nl.hnogames.domoticz.sensors.source.LocationSource
@@ -178,6 +179,7 @@ class SensorRunTest {
 
     private var fix: Fix? = null
     private var homeAnswer: HomeAnswer? = null
+    private var address: String? = null
 
     private fun reader() = SensorReader(
         phone, FakeSystem(), FakeScreen(), FakeAudio(),
@@ -186,6 +188,9 @@ class SensorRunTest {
         },
         home = object : HomeSource {
             override fun home() = homeAnswer
+        },
+        addresses = object : AddressSource {
+            override fun address(fix: Fix) = address
         },
     )
 
@@ -1269,6 +1274,26 @@ class SensorRunTest {
         run()
         assertEquals("0.0", record().devices[PhoneSensor.DISTANCE_HOME]!!.sent!!.svalue)
         assertTrue(!store.state()!!.noHome)
+    }
+
+    @Test
+    fun anAddressIsSentAgainOnlyAfterMoving100Metres() {
+        store.setChoice(PhoneSensor.ADDRESS, true)
+        consent()
+        address = "Street 1"
+        fix = Fix(10.0, 20.0, 10f, 0)
+        run()
+        assertEquals("10.00000, 20.00000", record().devices[PhoneSensor.ADDRESS]!!.sent!!.addressAt)
+        // the house number flips while the phone lies still
+        address = "Street 3"
+        fix = Fix(10.0005, 20.0, 10f, 0)
+        now += 60_000
+        run()
+        assertEquals("Street 1", record().devices[PhoneSensor.ADDRESS]!!.sent!!.svalue)
+        assertEquals(emptySet<PhoneSensor>(), store.state()!!.noPosition)
+        fix = Fix(10.002, 20.0, 10f, 0)
+        run()
+        assertEquals("Street 3", record().devices[PhoneSensor.ADDRESS]!!.sent!!.svalue)
     }
 
     @Test
