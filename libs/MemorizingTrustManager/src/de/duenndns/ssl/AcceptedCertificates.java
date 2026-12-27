@@ -3,6 +3,8 @@ package de.duenndns.ssl;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateParsingException;
 import java.security.cert.X509Certificate;
@@ -11,6 +13,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /** What the certificates the user accepted vouch for, without asking again. */
 public final class AcceptedCertificates {
@@ -22,9 +25,15 @@ public final class AcceptedCertificates {
      * certificate was accepted itself, or it is only [expired] and was issued by an accepted one.
      */
     public static boolean trustsDespite(X509Certificate[] chain, KeyStore accepted, boolean expired) {
+        return trustsDespite(chain, accepted, expired, Collections.<String>emptySet());
+    }
+
+    /** As above, with [serverOwn] as in {@link #vouchesFor(X509Certificate[], KeyStore, Set)}. */
+    public static boolean trustsDespite(X509Certificate[] chain, KeyStore accepted, boolean expired,
+                                        Set<String> serverOwn) {
         try {
             if (accepted.getCertificateAlias(chain[0]) != null) return true;
-            return expired && vouchesFor(chain, accepted);
+            return expired && vouchesFor(chain, accepted, serverOwn);
         } catch (KeyStoreException e) {
             return false;
         }
@@ -35,8 +44,16 @@ public final class AcceptedCertificates {
      * signed it, directly or through the chain, or an earlier self-signed certificate of the same key, subject and
      * alternative names which it renews. A self-signed [chain] passes only as itself or as such a renewal, also when
      * the earlier one may sign others. The platform does not ask this of a trust anchor.
+     *
+     * An accepted self-signed certificate whose {@link #fingerprint} is in [serverOwn] was accepted as a server's own:
+     * it passes as itself and as its renewal, and signs for no other, also when it says it may (openssl's default).
+     * The limit: what was accepted before this was noted cannot be told from an authority, and still acts as one.
      */
     public static boolean vouchesFor(X509Certificate[] chain, KeyStore accepted) {
+        return vouchesFor(chain, accepted, Collections.<String>emptySet());
+    }
+
+    public static boolean vouchesFor(X509Certificate[] chain, KeyStore accepted, Set<String> serverOwn) {
         try {
             if (accepted.getCertificateAlias(chain[0]) != null) return true;
             List<X509Certificate> kept = new ArrayList<>();
@@ -46,16 +63,33 @@ public final class AcceptedCertificates {
             }
             // the key of a self-signed one is its own: as an "authority" it would pass with any names
             if (isSelfSigned(chain[0])) return renews(chain[0], kept);
+            List<X509Certificate> authorities = new ArrayList<>();
+            for (X509Certificate certificate : kept) {
+                if (!serverOwn.contains(fingerprint(certificate))) authorities.add(certificate);
+            }
             X509Certificate current = chain[0];
             // as many steps as the chain has, so that a circle ends
             for (int step = 0; step < chain.length; step++) {
-                if (issuer(current, kept) != null) return true;
+                if (issuer(current, authorities) != null) return true;
                 current = issuer(current, Arrays.asList(chain));
                 if (current == null) return false;
             }
             return false;
         } catch (KeyStoreException e) {
             return false;
+        }
+    }
+
+    /** SHA-256 of the certificate in hex; empty when it cannot be had. */
+    static String fingerprint(X509Certificate certificate) {
+        try {
+            StringBuilder text = new StringBuilder();
+            for (byte b : MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded())) {
+                text.append(Character.forDigit((b >> 4) & 0xf, 16)).append(Character.forDigit(b & 0xf, 16));
+            }
+            return text.toString();
+        } catch (NoSuchAlgorithmException | java.security.cert.CertificateEncodingException e) {
+            return "";
         }
     }
 
@@ -81,7 +115,7 @@ public final class AcceptedCertificates {
         return false;
     }
 
-    private static boolean isSelfSigned(X509Certificate certificate) {
+    static boolean isSelfSigned(X509Certificate certificate) {
         if (!certificate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal())) return false;
         try {
             certificate.verify(certificate.getPublicKey());

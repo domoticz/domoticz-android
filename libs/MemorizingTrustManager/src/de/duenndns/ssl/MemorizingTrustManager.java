@@ -38,7 +38,11 @@ import android.net.Uri;
 import android.os.Handler;
 import androidx.core.app.NotificationCompat;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
@@ -53,9 +57,11 @@ import java.text.SimpleDateFormat;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -106,6 +112,8 @@ public class MemorizingTrustManager implements X509TrustManager {
 	private KeyStore appKeyStore;
 	private X509TrustManager defaultTrustManager;
 	X509TrustManager appTrustManager;
+	/** Fingerprints of the self-signed certificates which were accepted as a server's own. */
+	private volatile Set<String> serverOwn;
 	long answerWithinMs = ANSWER_WITHIN_MS;
 
 	/** Creates an instance of the MemorizingTrustManager class that falls back to a custom TrustManager.
@@ -164,6 +172,7 @@ public class MemorizingTrustManager implements X509TrustManager {
 		keyStoreFile = new File(dir + File.separator + KEYSTORE_FILE);
 
 		appKeyStore = loadAppKeyStore();
+		serverOwn = loadServerOwn();
 	}
 
 	
@@ -360,8 +369,43 @@ public class MemorizingTrustManager implements X509TrustManager {
 		keyStoreUpdated();
 	}
 	
-	void storeCert(X509Certificate cert) {
-		storeCert(cert.getSubjectDN().toString(), cert);
+	/**
+	 * Stores a certificate which was accepted as a server's own. A self-signed one is noted as such, next to the
+	 * keystore: it then signs for no other, see {@link AcceptedCertificates}.
+	 */
+	void storeServerCert(String alias, X509Certificate cert) {
+		if (AcceptedCertificates.isSelfSigned(cert)) noteServerOwn(AcceptedCertificates.fingerprint(cert));
+		storeCert(alias, cert);
+	}
+
+	private File serverOwnFile() {
+		return new File(keyStoreFile.getPath() + ".own");
+	}
+
+	private Set<String> loadServerOwn() {
+		Set<String> result = new HashSet<>();
+		try (BufferedReader reader = new BufferedReader(new FileReader(serverOwnFile()))) {
+			for (String line = reader.readLine(); line != null; line = reader.readLine())
+				result.add(line);
+		} catch (FileNotFoundException e) {
+			// nothing was noted yet
+		} catch (IOException e) {
+			LOGGER.log(Level.SEVERE, "loadServerOwn", e);
+		}
+		return result;
+	}
+
+	private void noteServerOwn(String fingerprint) {
+		Set<String> next = new HashSet<>(loadServerOwn());
+		next.addAll(serverOwn);
+		next.add(fingerprint);
+		serverOwn = next;
+		try (FileWriter writer = new FileWriter(serverOwnFile())) {
+			for (String line : next)
+				writer.write(line + "\n");
+		} catch (IOException e) {
+			LOGGER.log(Level.SEVERE, "noteServerOwn", e);
+		}
 	}
 
 	void keyStoreUpdated() {
@@ -406,12 +450,12 @@ public class MemorizingTrustManager implements X509TrustManager {
 			else
 				appTrustManager.checkClientTrusted(chain, authType);
 			// an accepted certificate which may not sign others passes for itself only
-			if (!AcceptedCertificates.vouchesFor(chain, appKeyStore))
+			if (!AcceptedCertificates.vouchesFor(chain, appKeyStore, serverOwn))
 				throw new CertificateException("Signed by an accepted certificate which is no authority");
 		} catch (CertificateException ae) {
 			LOGGER.log(Level.FINER, "checkCertTrusted: appTrustManager failed", ae);
 			// expiredness is only ignored for what the user accepted
-			if (AcceptedCertificates.trustsDespite(chain, appKeyStore, isExpiredException(ae))) {
+			if (AcceptedCertificates.trustsDespite(chain, appKeyStore, isExpiredException(ae), serverOwn)) {
 				LOGGER.log(Level.INFO, "checkCertTrusted: accepting certificate accepted before");
 				return;
 			}
@@ -659,7 +703,7 @@ public class MemorizingTrustManager implements X509TrustManager {
 	{
 		switch (interact(certChainMessage(chain, cause), R.string.mtm_accept_cert)) {
 		case MTMDecision.DECISION_ALWAYS:
-			storeCert(chain[0]); // only store the server cert, not the whole chain
+			storeServerCert(chain[0].getSubjectDN().toString(), chain[0]); // only the server cert, not the whole chain
 		case MTMDecision.DECISION_ONCE:
 			break;
 		default:
@@ -671,7 +715,7 @@ public class MemorizingTrustManager implements X509TrustManager {
 	{
 		switch (interact(hostNameMessage(cert, hostname), R.string.mtm_accept_servername)) {
 		case MTMDecision.DECISION_ALWAYS:
-			storeCert(hostname, cert);
+			storeServerCert(hostname, cert);
 		case MTMDecision.DECISION_ONCE:
 			return true;
 		default:

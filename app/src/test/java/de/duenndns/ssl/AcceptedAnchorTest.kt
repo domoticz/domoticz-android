@@ -7,6 +7,7 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.security.KeyStore
 import java.security.cert.CertPathValidator
 import java.security.cert.CertificateException
@@ -65,8 +66,7 @@ class AcceptedAnchorTest {
         override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
     }
 
-    private fun manager(vararg accepted: X509Certificate): MemorizingTrustManager {
-        val dir = folder.newFolder()
+    private fun manager(vararg accepted: X509Certificate, dir: File = folder.newFolder()): MemorizingTrustManager {
         val app = object : Application() {
             override fun getDir(name: String?, mode: Int) = dir
             override fun getMainLooper() = null
@@ -111,6 +111,22 @@ class AcceptedAnchorTest {
         assertTrue(passes(manager, issued, intermediate))
         assertTrue(passes(manager, issued, intermediate, authority))
         assertTrue(passes(manager(intermediate), issued))
+    }
+
+    @Test fun anAuthorityAcceptedAsAServersOwnCertificateSignsForNoOther() {
+        val authority = certificate(AUTHORITY)
+        val intermediate = certificate(INTERMEDIATE)
+        val issued = certificate(ISSUED)
+        val dir = folder.newFolder()
+        val manager = manager(authority, dir = dir)
+        manager.storeServerCert(authority.subjectX500Principal.name, authority)
+        manager.appTrustManager = PlatformLike(store(authority))
+        assertTrue(passes(manager, authority))
+        assertTrue(!passes(manager, issued, intermediate))
+        assertTrue(!passes(manager, issued, intermediate, authority))
+        // and after a restart
+        val again = manager(dir = dir).also { it.appTrustManager = PlatformLike(store(authority)) }
+        assertTrue(!passes(again, issued, intermediate))
     }
 
     @Test fun anAcceptedRootOfVersionOneStillVouches() {
