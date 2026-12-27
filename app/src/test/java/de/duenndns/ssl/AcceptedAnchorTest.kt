@@ -1,6 +1,7 @@
 package de.duenndns.ssl
 
 import android.app.Application
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -135,7 +136,99 @@ class AcceptedAnchorTest {
         assertTrue(passes(manager(root), certificate(CHILD_OF_OLD_ROOT), root))
     }
 
+    /** The keystore as an earlier version left it: the certificates, and no note about them. */
+    private fun storedBefore(dir: File, vararg certificates: X509Certificate) =
+        File(dir, "KeyStore.bks").outputStream().use { store(*certificates).store(it, "MTM".toCharArray()) }
+
+    private fun reopened(dir: File, vararg anchors: X509Certificate) =
+        manager(dir = dir).also { it.appTrustManager = PlatformLike(store(*anchors)) }
+
+    private fun aliases(manager: MemorizingTrustManager) = Collections.list(manager.certificates)
+
+    private fun fingerprint(certificate: X509Certificate) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(certificate.encoded).joinToString("") { "%02x".format(it) }
+
+    @Test fun theEarlierFileIsTakenOverOnceAndRemoved() {
+        val authority = certificate(AUTHORITY)
+        val dir = folder.newFolder()
+        storedBefore(dir, authority)
+        val earlier = File(dir, "KeyStore.bks.own").apply { writeText(fingerprint(authority) + "\n") }
+        assertTrue(!passes(reopened(dir, authority), certificate(ISSUED), certificate(INTERMEDIATE)))
+        assertTrue(!earlier.exists())
+        // the keystore alone says it now
+        assertTrue(!passes(reopened(dir, authority), certificate(ISSUED), certificate(INTERMEDIATE)))
+    }
+
+    @Test fun aServersOwnCertificateStaysRestrictedWhenTheEarlierFileIsMissingOrBroken() {
+        val own = certificate(SAN_AUTHORITY)
+        val signed = certificate(CHILD_OF_SAN_AUTHORITY)
+        for (broken in listOf(null, "", "3f2a", "\u0000\u0000")) {
+            val dir = folder.newFolder()
+            storedBefore(dir, own)
+            if (broken != null) File(dir, "KeyStore.bks.own").writeText(broken)
+            val manager = reopened(dir, own)
+            assertTrue("$broken", passes(manager, own))
+            assertTrue("$broken", !passes(manager, signed))
+        }
+    }
+
+    @Test fun anAuthorityWithoutAlternativeNamesStaysAsItWas() {
+        val authority = certificate(AUTHORITY)
+        val dir = folder.newFolder()
+        storedBefore(dir, authority)
+        assertTrue(passes(reopened(dir, authority), certificate(ISSUED), certificate(INTERMEDIATE)))
+    }
+
+    @Test fun theNoteIsNotListedAndGoesWithItsCertificate() {
+        val own = certificate(SAN_AUTHORITY)
+        val dir = folder.newFolder()
+        val manager = manager(dir = dir)
+        manager.storeServerCert("server", own)
+        assertEquals(listOf("server"), aliases(manager))
+        manager.deleteCertificate("server")
+        val kept = KeyStore.getInstance(KeyStore.getDefaultType())
+        File(dir, "KeyStore.bks").inputStream().use { kept.load(it, "MTM".toCharArray()) }
+        assertEquals(0, kept.size())
+    }
+
+    @Test fun aReplacedCertificateLeavesNoNoteBehind() {
+        val dir = folder.newFolder()
+        val manager = manager(dir = dir)
+        manager.storeServerCert("server", certificate(SAN_AUTHORITY))
+        manager.storeServerCert("server", leaf)
+        val kept = KeyStore.getInstance(KeyStore.getDefaultType())
+        File(dir, "KeyStore.bks").inputStream().use { kept.load(it, "MTM".toCharArray()) }
+        assertTrue(Collections.list(kept.aliases()).none { kept.getCertificate(it) == certificate(SAN_AUTHORITY) })
+    }
+
+    @Test fun twoAcceptsAtOnceAreBothNoted() {
+        val certificates = listOf(certificate(AUTHORITY), certificate(SAN_AUTHORITY), certificate(OLD_ROOT), leaf)
+        repeat(20) {
+            val dir = folder.newFolder()
+            val manager = manager(dir = dir)
+            certificates.mapIndexed { i, it -> Thread { manager.storeServerCert("server$i", it) } }
+                .onEach { it.start() }.forEach { it.join() }
+            val kept = KeyStore.getInstance(KeyStore.getDefaultType())
+            File(dir, "KeyStore.bks").inputStream().use { kept.load(it, "MTM".toCharArray()) }
+            assertEquals(8, kept.size())
+        }
+    }
+
     private companion object {
+        const val SAN_AUTHORITY =
+            "MIIBmDCCAT6gAwIBAgIUXzUiIXWzsbym23Q/aDfqbDJtF6QwCgYIKoZIzj0EAwIwFjEUMBIGA1UEAwwLTG9uZyBTYW4gQ0EwIBcN" +
+            "MjYxMjI3MDkzMDEwWhgPMjEyNjEyMDMwOTMwMTBaMBYxFDASBgNVBAMMC0xvbmcgU2FuIENBMFkwEwYHKoZIzj0CAQYIKoZIzj0D" +
+            "AQcDQgAE2YMVxxX25NJQx4IMOm8EqUx2kCnjHAXRuucyPzHIAjV8diyyfeeCOfXAGeZbHxySaTHBKR9mDWMB+rfueijr9KNoMGYw" +
+            "HQYDVR0OBBYEFHD86CPmjyiOUOCrfp7QW7Zuu9oQMB8GA1UdIwQYMBaAFHD86CPmjyiOUOCrfp7QW7Zuu9oQMA8GA1UdEwEB/wQF" +
+            "MAMBAf8wEwYDVR0RBAwwCoIIc2FuLnRlc3QwCgYIKoZIzj0EAwIDSAAwRQIhAJ6EEDCLfyozzKsJwOgSVX5q7HfQj+TOnziOs6h9" +
+            "atsiAiABaHg+9eD5Q+A44yNi9QuVyuBVnnLYgUQBKLGZDZArHQ=="
+        const val CHILD_OF_SAN_AUTHORITY =
+            "MIIBfDCCASKgAwIBAgIUXzKjmh5s1GlImClTt0nW4I/pCoowCgYIKoZIzj0EAwIwFjEUMBIGA1UEAwwLTG9uZyBTYW4gQ0EwIBcN" +
+            "MjYxMjI3MDkzMDEwWhgPMjEyNjEyMDMwOTMwMTBaMBUxEzARBgNVBAMMCm90aGVyLnRlc3QwWTATBgcqhkjOPQIBBggqhkjOPQMB" +
+            "BwNCAAT3gSakly9FM5Cc3L2ZaSCw44UJjJPrXC5GV6aNRWmQyzdIid5tfJO5ePWPhVqHJKrSZIwwd17kzART5Vof6SgCo00wSzAJ" +
+            "BgNVHRMEAjAAMB0GA1UdDgQWBBS4WTJmSLOLTrBUvuf4LNeVNa5HITAfBgNVHSMEGDAWgBRw/Ogj5o8ojlDgq36e0Fu2brvaEDAK" +
+            "BggqhkjOPQQDAgNIADBFAiAfS/XlOx9hWc8RYMkmtTovcLXzLyPDU5di+bmjr+O3VwIhAOHgAmqyeHGJ6c4lSb+x+dRFKA+Ely04" +
+            "PViDwHQ8sy2v"
         const val LEAF =
             "MIIBXDCCAQGgAwIBAgIUGKBcHgZGb8q9TxjxxuNYsb96tjUwCgYIKoZIzj0EAwIwFDESMBAGA1UEAwwJbGVhZi50ZXN0MCAXDTI2" +
             "MTIyNjExMDQyNFoYDzIxMjYxMjAyMTEwNDI0WjAUMRIwEAYDVQQDDAlsZWFmLnRlc3QwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC" +

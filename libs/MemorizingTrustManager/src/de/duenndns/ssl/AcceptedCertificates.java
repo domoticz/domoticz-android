@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -25,15 +26,9 @@ public final class AcceptedCertificates {
      * certificate was accepted itself, or it is only [expired] and was issued by an accepted one.
      */
     public static boolean trustsDespite(X509Certificate[] chain, KeyStore accepted, boolean expired) {
-        return trustsDespite(chain, accepted, expired, Collections.<String>emptySet());
-    }
-
-    /** As above, with [serverOwn] as in {@link #vouchesFor(X509Certificate[], KeyStore, Set)}. */
-    public static boolean trustsDespite(X509Certificate[] chain, KeyStore accepted, boolean expired,
-                                        Set<String> serverOwn) {
         try {
             if (accepted.getCertificateAlias(chain[0]) != null) return true;
-            return expired && vouchesFor(chain, accepted, serverOwn);
+            return expired && vouchesFor(chain, accepted);
         } catch (KeyStoreException e) {
             return false;
         }
@@ -45,21 +40,26 @@ public final class AcceptedCertificates {
      * alternative names which it renews. A self-signed [chain] passes only as itself or as such a renewal, also when
      * the earlier one may sign others. The platform does not ask this of a trust anchor.
      *
-     * An accepted self-signed certificate whose {@link #fingerprint} is in [serverOwn] was accepted as a server's own:
-     * it passes as itself and as its renewal, and signs for no other, also when it says it may (openssl's default).
-     * The limit: what was accepted before this was noted cannot be told from an authority, and still acts as one.
+     * An accepted self-signed certificate which has a second entry under its {@link #serverOwnAlias} was accepted as a
+     * server's own: it passes as itself and as its renewal, and signs for no other, also when it says it may (openssl's
+     * default). The limit: what was accepted before this was noted, and names no alternative, cannot be told from an
+     * authority, and still acts as one.
      */
     public static boolean vouchesFor(X509Certificate[] chain, KeyStore accepted) {
-        return vouchesFor(chain, accepted, Collections.<String>emptySet());
-    }
-
-    public static boolean vouchesFor(X509Certificate[] chain, KeyStore accepted, Set<String> serverOwn) {
         try {
             if (accepted.getCertificateAlias(chain[0]) != null) return true;
             List<X509Certificate> kept = new ArrayList<>();
-            for (String alias : Collections.list(accepted.aliases())) {
-                Certificate certificate = accepted.getCertificate(alias);
-                if (certificate instanceof X509Certificate) kept.add((X509Certificate) certificate);
+            Set<String> serverOwn = new HashSet<>();
+            // as one: a certificate is stored together with its note
+            synchronized (accepted) {
+                for (String alias : Collections.list(accepted.aliases())) {
+                    if (isServerOwnAlias(alias)) {
+                        serverOwn.add(alias.substring(SERVER_OWN.length()));
+                        continue;
+                    }
+                    Certificate certificate = accepted.getCertificate(alias);
+                    if (certificate instanceof X509Certificate) kept.add((X509Certificate) certificate);
+                }
             }
             // the key of a self-signed one is its own: as an "authority" it would pass with any names
             if (isSelfSigned(chain[0])) return renews(chain[0], kept);
@@ -78,6 +78,17 @@ public final class AcceptedCertificates {
         } catch (KeyStoreException e) {
             return false;
         }
+    }
+
+    /** No host name and no subject starts with this. */
+    private static final String SERVER_OWN = "own:";
+
+    static String serverOwnAlias(X509Certificate certificate) {
+        return SERVER_OWN + fingerprint(certificate);
+    }
+
+    static boolean isServerOwnAlias(String alias) {
+        return alias.startsWith(SERVER_OWN);
     }
 
     /** SHA-256 of the certificate in hex; empty when it cannot be had. */

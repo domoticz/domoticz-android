@@ -39,6 +39,16 @@ class AcceptedCertificatesTest {
         assertFalse(trusts(accepted(own), true, stranger, own))
     }
 
+    @Test fun anExpiredCertificateSignedByAServersOwnCertificateIsNotTrusted() {
+        val store = accepted(authority)
+        val print = java.security.MessageDigest.getInstance("SHA-256").digest(authority.encoded)
+            .joinToString("") { "%02x".format(it) }
+        store.setCertificateEntry("own:$print", authority)
+        assertFalse(trusts(store, true, issued))
+        assertFalse(trusts(store, true, issued, authority))
+        assertTrue(trusts(store, true, authority))
+    }
+
     @Test fun anExpiredCertificateOfAnAcceptedAuthorityIsTrusted() {
         assertTrue(trusts(accepted(authority), true, issued))
         assertTrue(trusts(accepted(authority), true, issued, authority))

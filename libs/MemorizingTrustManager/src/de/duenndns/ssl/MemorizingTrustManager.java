@@ -42,7 +42,6 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
@@ -54,6 +53,8 @@ import java.security.cert.CertificateExpiredException;
 import java.security.cert.CertificateParsingException;
 import java.security.cert.X509Certificate;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -112,8 +113,6 @@ public class MemorizingTrustManager implements X509TrustManager {
 	private KeyStore appKeyStore;
 	private X509TrustManager defaultTrustManager;
 	X509TrustManager appTrustManager;
-	/** Fingerprints of the self-signed certificates which were accepted as a server's own. */
-	private volatile Set<String> serverOwn;
 	long answerWithinMs = ANSWER_WITHIN_MS;
 
 	/** Creates an instance of the MemorizingTrustManager class that falls back to a custom TrustManager.
@@ -172,7 +171,7 @@ public class MemorizingTrustManager implements X509TrustManager {
 		keyStoreFile = new File(dir + File.separator + KEYSTORE_FILE);
 
 		appKeyStore = loadAppKeyStore();
-		serverOwn = loadServerOwn();
+		noteEarlierServerOwn();
 	}
 
 	
@@ -254,7 +253,11 @@ public class MemorizingTrustManager implements X509TrustManager {
 	 */
 	public Enumeration<String> getCertificates() {
 		try {
-			return appKeyStore.aliases();
+			List<String> aliases = new ArrayList<>();
+			for (String alias : Collections.list(appKeyStore.aliases())) {
+				if (!AcceptedCertificates.isServerOwnAlias(alias)) aliases.add(alias);
+			}
+			return Collections.enumeration(aliases);
 		} catch (KeyStoreException e) {
 			// this should never happen, however...
 			throw new RuntimeException(e);
@@ -291,8 +294,13 @@ public class MemorizingTrustManager implements X509TrustManager {
 	 * @throws KeyStoreException if the certificate could not be deleted.
 	 */
 	public void deleteCertificate(String alias) throws KeyStoreException {
-		appKeyStore.deleteEntry(alias);
-		keyStoreUpdated();
+		synchronized (appKeyStore) {
+			// the note goes with its certificate, never by itself
+			if (AcceptedCertificates.isServerOwnAlias(alias)) return;
+			appKeyStore.deleteEntry(alias);
+			dropStaleNotes();
+			keyStoreUpdated();
+		}
 	}
 
 	/**
@@ -360,74 +368,116 @@ public class MemorizingTrustManager implements X509TrustManager {
 	}
 
 	void storeCert(String alias, Certificate cert) {
-		try {
-			appKeyStore.setCertificateEntry(alias, cert);
-		} catch (KeyStoreException e) {
-			LOGGER.log(Level.SEVERE, "storeCert(" + cert + ")", e);
-			return;
-		}		
-		keyStoreUpdated();
+		synchronized (appKeyStore) {
+			try {
+				appKeyStore.setCertificateEntry(alias, cert);
+				dropStaleNotes();
+			} catch (KeyStoreException e) {
+				LOGGER.log(Level.SEVERE, "storeCert(" + cert + ")", e);
+				return;
+			}
+			keyStoreUpdated();
+		}
 	}
-	
+
 	/**
-	 * Stores a certificate which was accepted as a server's own. A self-signed one is noted as such, next to the
-	 * keystore: it then signs for no other, see {@link AcceptedCertificates}.
+	 * Stores a certificate which was accepted as a server's own. A self-signed one is noted as such, by a second entry
+	 * in the keystore: it then signs for no other, see {@link AcceptedCertificates}.
 	 */
 	void storeServerCert(String alias, X509Certificate cert) {
-		if (AcceptedCertificates.isSelfSigned(cert)) noteServerOwn(AcceptedCertificates.fingerprint(cert));
-		storeCert(alias, cert);
+		synchronized (appKeyStore) {
+			try {
+				// the note first: the certificate is never stored without it
+				if (AcceptedCertificates.isSelfSigned(cert)) noteServerOwn(cert);
+			} catch (KeyStoreException e) {
+				LOGGER.log(Level.SEVERE, "storeServerCert", e);
+				return;
+			}
+			storeCert(alias, cert);
+		}
 	}
 
-	private File serverOwnFile() {
-		return new File(keyStoreFile.getPath() + ".own");
+	private void noteServerOwn(X509Certificate cert) throws KeyStoreException {
+		appKeyStore.setCertificateEntry(AcceptedCertificates.serverOwnAlias(cert), cert);
 	}
 
-	private Set<String> loadServerOwn() {
-		Set<String> result = new HashSet<>();
-		try (BufferedReader reader = new BufferedReader(new FileReader(serverOwnFile()))) {
+	/** Removes the notes of certificates which are no longer kept: they would stay trust anchors. */
+	private void dropStaleNotes() throws KeyStoreException {
+		Set<Certificate> kept = new HashSet<>();
+		List<String> notes = new ArrayList<>();
+		for (String alias : Collections.list(appKeyStore.aliases())) {
+			if (AcceptedCertificates.isServerOwnAlias(alias)) notes.add(alias);
+			else kept.add(appKeyStore.getCertificate(alias));
+		}
+		for (String note : notes) {
+			if (!kept.contains(appKeyStore.getCertificate(note))) appKeyStore.deleteEntry(note);
+		}
+	}
+
+	/**
+	 * Notes what was stored before the notes were entries of the keystore: the certificates named in the ".own" file of
+	 * that time, which is deleted once they are saved, and every self-signed one with subject alternative names, which
+	 * is what a server's own certificate has and a private authority usually has not. That file could be lost or cut
+	 * short, so it is not the only source.
+	 */
+	private void noteEarlierServerOwn() {
+		if (appKeyStore == null) return;
+		File file = new File(keyStoreFile.getPath() + ".own");
+		Set<String> named = new HashSet<>();
+		boolean read = false;
+		try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
 			for (String line = reader.readLine(); line != null; line = reader.readLine())
-				result.add(line);
+				named.add(line.trim());
+			read = true;
 		} catch (FileNotFoundException e) {
-			// nothing was noted yet
+			// nothing to take over
 		} catch (IOException e) {
-			LOGGER.log(Level.SEVERE, "loadServerOwn", e);
+			LOGGER.log(Level.SEVERE, "noteEarlierServerOwn", e);
 		}
-		return result;
+		synchronized (appKeyStore) {
+			boolean changed = false;
+			try {
+				for (String alias : Collections.list(appKeyStore.aliases())) {
+					Certificate kept = appKeyStore.getCertificate(alias);
+					if (AcceptedCertificates.isServerOwnAlias(alias) || !(kept instanceof X509Certificate)) continue;
+					X509Certificate cert = (X509Certificate) kept;
+					if (!AcceptedCertificates.isSelfSigned(cert)
+							|| appKeyStore.containsAlias(AcceptedCertificates.serverOwnAlias(cert)))
+						continue;
+					if (named.contains(AcceptedCertificates.fingerprint(cert))
+							|| cert.getExtensionValue("2.5.29.17") != null) {
+						noteServerOwn(cert);
+						changed = true;
+					}
+				}
+			} catch (KeyStoreException e) {
+				LOGGER.log(Level.SEVERE, "noteEarlierServerOwn", e);
+				return;
+			}
+			if ((!changed || keyStoreUpdated()) && read && !file.delete())
+				LOGGER.log(Level.WARNING, "noteEarlierServerOwn: the earlier file stays");
+		}
 	}
 
-	private void noteServerOwn(String fingerprint) {
-		Set<String> next = new HashSet<>(loadServerOwn());
-		next.addAll(serverOwn);
-		next.add(fingerprint);
-		serverOwn = next;
-		try (FileWriter writer = new FileWriter(serverOwnFile())) {
-			for (String line : next)
-				writer.write(line + "\n");
-		} catch (IOException e) {
-			LOGGER.log(Level.SEVERE, "noteServerOwn", e);
-		}
-	}
-
-	void keyStoreUpdated() {
+	/** Saves the keystore, as a whole or not at all. False when it could not be saved. */
+	boolean keyStoreUpdated() {
 		// reload appTrustManager
 		appTrustManager = getTrustManager(appKeyStore);
 
-		// store KeyStore to file
-		java.io.FileOutputStream fos = null;
+		// written beside the old file and moved over it: a half written one would lose what was accepted
+		File next = new File(keyStoreFile.getPath() + ".tmp");
 		try {
-			fos = new java.io.FileOutputStream(keyStoreFile);
-			appKeyStore.store(fos, "MTM".toCharArray());
+			try (java.io.FileOutputStream out = new java.io.FileOutputStream(next)) {
+				appKeyStore.store(out, "MTM".toCharArray());
+				out.getFD().sync();
+			}
+			if (next.renameTo(keyStoreFile)) return true;
+			LOGGER.log(Level.SEVERE, "storeCert(" + keyStoreFile + "): not replaced");
 		} catch (Exception e) {
 			LOGGER.log(Level.SEVERE, "storeCert(" + keyStoreFile + ")", e);
-		} finally {
-			if (fos != null) {
-				try {
-					fos.close();
-				} catch (IOException e) {
-					LOGGER.log(Level.SEVERE, "storeCert(" + keyStoreFile + ")", e);
-				}
-			}
 		}
+		next.delete();
+		return false;
 	}
 
 	private boolean isExpiredException(Throwable e) {
@@ -450,12 +500,12 @@ public class MemorizingTrustManager implements X509TrustManager {
 			else
 				appTrustManager.checkClientTrusted(chain, authType);
 			// an accepted certificate which may not sign others passes for itself only
-			if (!AcceptedCertificates.vouchesFor(chain, appKeyStore, serverOwn))
+			if (!AcceptedCertificates.vouchesFor(chain, appKeyStore))
 				throw new CertificateException("Signed by an accepted certificate which is no authority");
 		} catch (CertificateException ae) {
 			LOGGER.log(Level.FINER, "checkCertTrusted: appTrustManager failed", ae);
 			// expiredness is only ignored for what the user accepted
-			if (AcceptedCertificates.trustsDespite(chain, appKeyStore, isExpiredException(ae), serverOwn)) {
+			if (AcceptedCertificates.trustsDespite(chain, appKeyStore, isExpiredException(ae))) {
 				LOGGER.log(Level.INFO, "checkCertTrusted: accepting certificate accepted before");
 				return;
 			}
