@@ -11,9 +11,14 @@ import nl.hnogames.domoticz.routines.engine.RoutineRegistrations
 import nl.hnogames.domoticz.routines.engine.RoutineStarter
 import nl.hnogames.domoticz.routines.engine.RoutineStore
 import nl.hnogames.domoticz.sensors.source.Fix
+import nl.hnogames.domoticz.sensors.source.FusedLocation
 import nl.hnogames.domoticz.sensors.source.HomeAnswer
 import nl.hnogames.domoticz.sensors.source.HomeAnswers
+import nl.hnogames.domoticz.sensors.source.PhoneSource
+import nl.hnogames.domoticz.sensors.source.PlaceSource
 import nl.hnogames.domoticz.sensors.source.RunHome
+import nl.hnogames.domoticz.sensors.source.RunLocation
+import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticz.sensors.source.homeKey
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertNotEquals
@@ -155,11 +160,12 @@ class HomeRuleTest {
         val village = NamedPlace("Village", 10.0, 20.0, 1000)
         val house = NamedPlace("House", 10.003, 20.0, 50)
         val places = listOf(village, house)
-        fun now(north: Double, before: NamedPlace?) = PlaceRule.current(places, fix(north), before)?.name
+        fun now(north: Double, before: NamedPlace?) =
+            PlaceRule.current(places, fix(north), listOfNotNull(before))?.name
         assertEquals("Village", now(0.0, null))
         assertEquals("House", now(0.003, village))
         // in both, though nearer to the middle of the village
-        assertEquals("House", PlaceRule.current(places, fix(0.003), null)!!.name)
+        assertEquals("House", PlaceRule.current(places, fix(0.003))!!.name)
         // 78 m from the house: past its radius, within the margin
         assertEquals("House", now(0.0023, house))
         assertEquals("Village", now(0.0023, village))
@@ -173,7 +179,7 @@ class HomeRuleTest {
         val gym = NamedPlace("Gym", 10.0015, 20.0, 100)
         val places = listOf(work, gym)
         fun now(north: Double, before: NamedPlace?, accuracy: Float = 10f) =
-            PlaceRule.current(places, fix(north, accuracy), before)?.name
+            PlaceRule.current(places, fix(north, accuracy), listOfNotNull(before))?.name
         // in both, the nearest; what was told stays
         assertEquals("Gym", now(0.0008, null))
         assertEquals("Work", now(0.0008, work))
@@ -184,5 +190,35 @@ class HomeRuleTest {
         // 167 m, and the position is no better than 80 m
         assertEquals("Work", now(-0.0015, work, accuracy = 80f))
         assertEquals("Gym", now(0.0016, work))
+    }
+
+    @Test
+    fun aKeptNameCountsForEveryPlaceWhichHasIt() {
+        val far = NamedPlace("Work", 10.05, 20.0, 100)
+        val work = NamedPlace("Work", 10.0, 20.0, 100)
+        val gym = NamedPlace("Gym", 10.0015, 20.0, 100)
+        val location = RunLocation(
+            object : FusedLocation {
+                override fun last() = fix(0.0008)
+                override fun current(): Fix? = null
+            },
+            { 0 },
+        )
+        val source = object : PlaceSource {
+            override fun places() = listOf(far, work, gym)
+        }
+        val phone = object : PhoneSource {
+            override fun battery() = null
+            override fun network() = null
+            override fun freeBytes() = null
+            override fun ringerMode() = null
+            override fun interruptionFilter() = null
+            override fun powerSaving() = null
+            override fun nextAlarm() = null
+        }
+        val reader = SensorReader(phone, location = location, places = source)
+        // in both, nearer to the gym: the second place with the name keeps it
+        val read = reader.read(PhoneSensor.CURRENT_PLACE, before = "Work") as SensorReading.Words
+        assertEquals("Work", read.text)
     }
 }

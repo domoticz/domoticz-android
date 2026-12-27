@@ -120,6 +120,10 @@ class ServerDraftTest {
         // a name can lead to a local address, such as one of the router
         assertTrue(single.needsHomeWifi("nas.fritz.box"))
         assertFalse(single.needsHomeWifi(""))
+        // a public address in numbers never gets a value over http
+        assertFalse(single.needsHomeWifi("8.8.8.8"))
+        assertFalse(single.needsHomeWifi("[2001:4860:4860::8888]"))
+        assertTrue(single.needsHomeWifi("[fd00::2]"))
         assertFalse(single.copy(remote = single.remote.copy(secure = true)).needsHomeWifi())
         assertFalse(single.copy(localDiffers = true).needsHomeWifi())
     }
@@ -131,6 +135,10 @@ class ServerDraftTest {
             useOnlyLocal = true,
         )
         assertTrue(stored.needsHomeWifi(stored = stored))
+        // the hint names the local address only while that is the one used
+        assertTrue(stored.keepsStoredLocal(stored))
+        assertFalse(stored.copy(remote = stored.remote.copy(port = "8443")).keepsStoredLocal(stored))
+        assertFalse(stored.copy(useOnlyLocal = false).keepsStoredLocal(stored))
         assertFalse(stored.copy(useOnlyLocal = false).needsHomeWifi(stored = stored))
         val secureLocal = stored.copy(
             remote = stored.remote.copy(secure = false),

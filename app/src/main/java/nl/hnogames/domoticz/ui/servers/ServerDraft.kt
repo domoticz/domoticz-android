@@ -105,16 +105,24 @@ data class ServerDraft(
 
     /**
      * Whether the only address which phone sensors will use is over http: they send a private value there only on one
-     * of the home networks. Any name can lead to a local address, so the name is not judged here. [address] is what is
-     * taken as typed. With "always use the local address" the local one of [stored] counts, for as long as saving keeps
-     * it (see [applyTo]).
+     * of the home networks. Any name can lead to a local address, so the name is not judged here; a public address in
+     * numbers never gets one. [address] is what is taken as typed. With "always use the local address" the local one of
+     * [stored] counts, see [keepsStoredLocal].
      */
     fun needsHomeWifi(address: String = remote.url, stored: ServerDraft = this): Boolean {
         if (localDiffers) return false
-        val keepsLocal = useOnlyLocal && !stored.localDiffers && remote == stored.remote
-        val used = if (keepsLocal) stored.local else remote.copy(url = address)
-        return !used.secure && LocalNetwork.hostOf(used.url) != null
+        val used = if (keepsStoredLocal(stored)) stored.local else remote.copy(url = address)
+        if (used.secure) return false
+        val host = LocalNetwork.hostOf(used.url) ?: return false
+        return !LocalNetwork.isPublicLiteral(host)
     }
+
+    /**
+     * Whether "always use the local address" goes to the local address of [stored], which the form does not show: for
+     * as long as saving keeps it (see [applyTo]).
+     */
+    fun keepsStoredLocal(stored: ServerDraft): Boolean =
+        !localDiffers && useOnlyLocal && !stored.localDiffers && remote == stored.remote
 
     /**
      * Writes the edited fields into [copy], a copy of the server the draft was made from (see [ServerUtil.copyOf]), and

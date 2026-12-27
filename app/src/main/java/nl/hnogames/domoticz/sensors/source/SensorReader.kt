@@ -104,7 +104,8 @@ class SensorReader(
     private fun place(before: String?): SensorReading? {
         val fix = location.fix() ?: return null
         val all = places.places() ?: return null
-        val kept = all.firstOrNull { SensorReading.Words.of(it.name)?.text == before }
+        // more places can have one name: any of them can be the one which was told
+        val kept = all.filter { SensorReading.Words.of(it.name)?.text == before }
         return SensorReading.Words.of(PlaceRule.current(all, fix, kept)?.name ?: AWAY)
     }
 

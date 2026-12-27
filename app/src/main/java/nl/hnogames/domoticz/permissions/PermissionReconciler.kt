@@ -169,7 +169,8 @@ internal fun sensorsUseHomeWifi(state: SensorState?, servers: List<ServerInfo>):
     if (server.isLocalServerAddressDifferent || server.localServerSsid.isNullOrEmpty()) return false
     val local = server.useOnlyLocal
     if (if (local) server.localServerSecure else server.remoteServerSecure) return false
-    return LocalNetwork.hostOf(if (local) server.localServerUrl else server.remoteServerUrl) != null
+    val host = LocalNetwork.hostOf(if (local) server.localServerUrl else server.remoteServerUrl) ?: return false
+    return !LocalNetwork.isPublicLiteral(host)
 }
 
 /** Restart only on a false -> true transition of an enabled feature; an unknown previous state just seeds. */

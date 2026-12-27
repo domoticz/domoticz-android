@@ -140,11 +140,14 @@ object HomeConnection {
      */
     private fun unicast(route: RouteInfo): Boolean? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return when (route.type) {
-            RouteInfo.RTN_UNICAST -> true
-            RouteInfo.RTN_THROW, RouteInfo.RTN_UNREACHABLE -> false
-            else -> null
-        }
+        return routeCarries(route.type)
+    }
+
+    /** Whether a route of this RouteInfo.RTN_* kind carries what it holds; null for a kind which is not known. */
+    internal fun routeCarries(type: Int): Boolean? = when (type) {
+        RouteInfo.RTN_UNICAST -> true
+        RouteInfo.RTN_THROW, RouteInfo.RTN_UNREACHABLE -> false
+        else -> null
     }
 
     private fun connected(link: LinkProperties): List<Prefix> =

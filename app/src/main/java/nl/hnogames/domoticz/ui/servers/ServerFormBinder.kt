@@ -13,6 +13,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.ui.servers.ServerDraftValidator.Code
@@ -232,7 +233,14 @@ class ServerFormBinder(
         if (settledAddress == null || remote.address.editText?.hasFocus() != true) settledAddress = draft.remote.url
         val forHttp = draft.needsHomeWifi(settledAddress.orEmpty(), editor.baseline)
         wifiHint.isVisible = draft.localDiffers || forHttp
-        wifiHint.setText(if (forHttp) R.string.server_editor_wifi_hint_http else R.string.server_editor_wifi_hint)
+        wifiHint.text = when {
+            !forHttp -> context.getString(R.string.server_editor_wifi_hint)
+            draft.keepsStoredLocal(editor.baseline) -> context.getString(
+                R.string.server_editor_wifi_hint_http_local,
+                LocalNetwork.hostOf(editor.baseline.local.url).orEmpty(),
+            )
+            else -> context.getString(R.string.server_editor_wifi_hint_http)
+        }
         // stored networks show also while no home address uses them
         wifi.isVisible = draft.localDiffers || forHttp || draft.ssids.isNotEmpty()
         wifiSection.renderChips(chips)

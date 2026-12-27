@@ -61,6 +61,7 @@ class PermissionReconcilerTest {
         assertTrue(sensorsUseHomeWifi(located, listOf(server())))
         assertFalse(sensorsUseHomeWifi(located, listOf(server(secure = true))))
         assertTrue(sensorsUseHomeWifi(located, listOf(server(address = "nas.fritz.box"))))
+        assertFalse(sensorsUseHomeWifi(located, listOf(server(address = "8.8.8.8"))))
         fun always(localSecure: Boolean) = server(secure = !localSecure, address = "home.example").apply {
             useOnlyLocal = true
             localServerUrl = "192.168.1.2"

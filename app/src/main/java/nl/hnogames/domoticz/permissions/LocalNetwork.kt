@@ -187,6 +187,9 @@ object LocalNetwork {
 
     private fun isIpLiteral(host: String) = host.contains(':') || parseIpv4(host) != null
 
+    /** An address in numbers which is not a local one: that can be told without a lookup. */
+    fun isPublicLiteral(host: String): Boolean = isIpLiteral(host) && !isLocalLiteralOrName(host)
+
     /** Literals (IPv4/IPv6), `localhost`, local suffixes and single-label names. No DNS. */
     @JvmStatic
     fun isLocalLiteralOrName(host: String): Boolean {

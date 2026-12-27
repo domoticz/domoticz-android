@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.sensors
 
+import android.net.RouteInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.net.InetAddress
 
@@ -22,6 +24,14 @@ class TunnelRouteTest {
         connected: List<Prefix>? = elsewhere,
         own: List<Prefix> = this.own,
     ) = Tunnel.carries(ip(address), routes(*routes), own, connected)
+
+    @Test
+    fun onlyUnicastRoutesCarry() {
+        assertEquals(true, HomeConnection.routeCarries(RouteInfo.RTN_UNICAST))
+        assertEquals(false, HomeConnection.routeCarries(RouteInfo.RTN_THROW))
+        assertEquals(false, HomeConnection.routeCarries(RouteInfo.RTN_UNREACHABLE))
+        assertNull(HomeConnection.routeCarries(99))
+    }
 
     @Test
     fun theLongestRouteWhichHoldsTheAddressDecides() {

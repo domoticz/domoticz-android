@@ -44,18 +44,18 @@ object PlaceRule {
     const val LEAVE_M = 50.0
 
     /**
-     * [before] while the phone is within its radius and a margin, which is how exact the position is and at least
-     * [LEAVE_M], so that a position on the edge or in two places does not switch to and fro. A smaller place which the
+     * A place of [before], which are those with the name which was told, while the phone is within its radius and a
+     * margin, which is how exact the position is and at least [LEAVE_M], so that a position on the edge or in two places does not switch to and fro. A smaller place which the
      * phone is in takes over from it, and keeps it by the same margin. Else the smallest of the places within whose
      * radius the phone is, the nearest of equal ones; null when it is in none.
      */
-    fun current(places: List<NamedPlace>, fix: Fix, before: NamedPlace? = null): NamedPlace? {
+    fun current(places: List<NamedPlace>, fix: Fix, before: List<NamedPlace> = emptyList()): NamedPlace? {
         fun metres(place: NamedPlace) =
             LocationRule.metres(fix.latitude, fix.longitude, place.latitude, place.longitude)
         val margin = maxOf(LEAVE_M, fix.accuracy?.toDouble() ?: 0.0)
-        val found = places.filter { metres(it) <= it.radius }
-            .minWithOrNull(compareBy<NamedPlace> { it.radius }.thenBy { metres(it) })
-        if (before == null || metres(before) > before.radius + margin) return found
-        return found?.takeIf { it.radius < before.radius } ?: before
+        val order = compareBy<NamedPlace> { it.radius }.thenBy { metres(it) }
+        val found = places.filter { metres(it) <= it.radius }.minWithOrNull(order)
+        val kept = before.filter { metres(it) <= it.radius + margin }.minWithOrNull(order) ?: return found
+        return found?.takeIf { it.radius < kept.radius } ?: kept
     }
 }
