@@ -160,7 +160,9 @@ enum class PhoneSensor(
     NETWORK_TYPE("mobile_network_type", true, SensorDeviceType.TEXT, "Mobile network type", null, SensorCategory.NETWORK,
         minApi = 29, feature = Feature.SENSOR_NETWORK_TYPE),
     SIM_2_OPERATOR("sim_2_operator", true, SensorDeviceType.TEXT, "SIM 2 operator", null, SensorCategory.NETWORK,
-        minApi = 29, feature = Feature.SENSOR_PHONE);
+        minApi = 29, feature = Feature.SENSOR_PHONE),
+    CALL_STATE("call_state", true, SensorDeviceType.TEXT, "Call state", null, SensorCategory.SYSTEM, minApi = 29,
+        feature = Feature.SENSOR_PHONE);
 
     /** Has nothing to say without the location which is set in Domoticz. */
     val needsHome: Boolean get() = this == DISTANCE_HOME || this == AT_HOME

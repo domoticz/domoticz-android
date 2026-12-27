@@ -112,6 +112,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Off until the call state sensor is on. The number of a call is never read, and without access to the
+             call log it is not sent either. -->
+        <receiver
+            android:name="nl.hnogames.domoticz.sensors.CallStateReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
         <activity
             android:name="nl.hnogames.domoticz.ui.routines.RoutinesActivity"
             android:exported="false"

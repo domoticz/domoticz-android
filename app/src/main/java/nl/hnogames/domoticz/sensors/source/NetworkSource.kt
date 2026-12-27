@@ -42,4 +42,7 @@ interface NetworkSource {
 
     /** The operator of the SIM in the second slot, empty when there is no SIM. */
     fun secondSimOperator(): String? = null
+
+    /** A TelephonyManager.CALL_STATE_* over all SIMs. */
+    fun callState(): Int? = null
 }

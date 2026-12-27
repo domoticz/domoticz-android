@@ -67,7 +67,7 @@ class SensorGateTest {
                 it.location -> located
                 it == PhoneSensor.BLUETOOTH_DEVICES -> SensorNeeds(feature = Feature.SENSOR_BLUETOOTH)
                 it == PhoneSensor.NETWORK_TYPE -> SensorNeeds(feature = Feature.SENSOR_NETWORK_TYPE)
-                it == PhoneSensor.SIM_2_OPERATOR -> SensorNeeds(feature = Feature.SENSOR_PHONE)
+                it == PhoneSensor.SIM_2_OPERATOR || it == PhoneSensor.CALL_STATE -> SensorNeeds(feature = Feature.SENSOR_PHONE)
                 else -> SensorNeeds()
             }
             assertEquals(it.name, expected, it.needs)

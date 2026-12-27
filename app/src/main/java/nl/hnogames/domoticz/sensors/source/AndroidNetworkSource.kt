@@ -78,6 +78,16 @@ class AndroidNetworkSource(context: Context) : NetworkSource {
         }
     }
 
+    @Suppress("MissingPermission", "DEPRECATION")
+    override fun callState(): Int? {
+        if (Build.VERSION.SDK_INT < 29 || !PermissionGate.isUsable(context, Feature.SENSOR_PHONE)) return null
+        return try {
+            telephony()?.callState
+        } catch (e: SecurityException) {
+            null
+        }
+    }
+
     override fun operatorName(): String? = telephony()?.networkOperatorName
 
     @Suppress("MissingPermission")

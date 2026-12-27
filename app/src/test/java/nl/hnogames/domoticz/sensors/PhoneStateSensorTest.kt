@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.sensors
 
+import android.content.pm.PackageManager
 import android.telephony.TelephonyManager
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionRegistry
@@ -35,6 +36,30 @@ class PhoneStateSensorTest {
         }
         for (sdk in 33..37) assertEquals(emptyList<String>(), asked(Feature.SENSOR_NETWORK_TYPE, sdk))
         for (sdk in 29..37) assertEquals(listOf(PermissionRegistry.PHONE_STATE), asked(Feature.SENSOR_PHONE, sdk))
+    }
+
+    @Test
+    fun callStatesAreTold() {
+        fun told(state: Int) = (PhoneMapping.callState(state) as SensorReading.Text?)?.value?.sent
+        assertEquals("Idle", told(TelephonyManager.CALL_STATE_IDLE))
+        assertEquals("Ringing", told(TelephonyManager.CALL_STATE_RINGING))
+        assertEquals("In call", told(TelephonyManager.CALL_STATE_OFFHOOK))
+        assertNull(told(7))
+    }
+
+    @Test
+    fun theCallReceiverIsOnOnlyWhileTheSensorIsSent() {
+        val on = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val off = PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        assertEquals(on, CallStateReceiver.change(wanted = true, current = off))
+        assertNull(CallStateReceiver.change(wanted = true, current = on))
+        assertEquals(off, CallStateReceiver.change(wanted = false, current = on))
+        assertNull(CallStateReceiver.change(wanted = false, current = off))
+
+        val sensor = PhoneSensor.CALL_STATE
+        val state = SensorState(true, 15, mapOf(sensor to true), null, null, null, null, 0)
+        assertTrue(SensorEvent.sends(state, sensor, paused = false))
+        assertTrue(!SensorEvent.sends(state, sensor, paused = true))
     }
 
     @Test

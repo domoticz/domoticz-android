@@ -12,7 +12,8 @@ object SensorHardware {
         PhoneSensor.WIFI_ON, PhoneSensor.WIFI_SPEED, PhoneSensor.WIFI_FREQUENCY, PhoneSensor.WIFI_SIGNAL ->
             PackageManager.FEATURE_WIFI
         PhoneSensor.MOBILE_OPERATOR, PhoneSensor.MOBILE_DATA, PhoneSensor.DATA_ROAMING, PhoneSensor.MOBILE_SIGNAL,
-        PhoneSensor.NETWORK_TYPE, PhoneSensor.SIM_2_OPERATOR ->
+        PhoneSensor.NETWORK_TYPE, PhoneSensor.SIM_2_OPERATOR,
+        PhoneSensor.CALL_STATE ->
             PackageManager.FEATURE_TELEPHONY
         PhoneSensor.LIGHT -> PackageManager.FEATURE_SENSOR_LIGHT
         PhoneSensor.AIR_PRESSURE -> PackageManager.FEATURE_SENSOR_BAROMETER

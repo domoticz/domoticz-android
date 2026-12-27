@@ -56,6 +56,13 @@ object PhoneMapping {
         else -> null
     }?.let { SensorReading.Text(it) }
 
+    fun callState(state: Int): SensorReading? = when (state) {
+        TelephonyManager.CALL_STATE_IDLE -> SensorText.IDLE
+        TelephonyManager.CALL_STATE_RINGING -> SensorText.RINGING
+        TelephonyManager.CALL_STATE_OFFHOOK -> SensorText.IN_CALL
+        else -> null
+    }?.let { SensorReading.Text(it) }
+
     fun temperature(battery: BatteryRaw): SensorReading? =
         if (battery.temperature == MISSING) null else SensorReading.Decimal(battery.temperature / 10.0)
 

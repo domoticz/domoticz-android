@@ -142,6 +142,7 @@ class SensorEncoderTest {
                 "beacon_scanning|Beacon scanning|f449|null",
                 "mobile_network_type|Mobile network type|f313|null",
                 "sim_2_operator|SIM 2 operator|f313|null",
+                "call_state|Call state|f313|null",
             ),
             PhoneSensor.values().map {
                 "${it.id}|${it.deviceLabel}|${Integer.toHexString(it.type.mappedType)}|${it.type.options}"

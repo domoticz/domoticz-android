@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineLapsed
 import android.content.Context
 import android.util.Log
 import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.sensors.CallStateReceiver
 import nl.hnogames.domoticz.routines.engine.RoutineStore
 import nl.hnogames.domoticz.speech.SpeechShortcut
 import nl.hnogames.domoticz.ui.routines.AndroidStarterSideEffects
@@ -79,6 +80,7 @@ object PremiumChange {
             Log.w(TAG, "Could not tell the user: ${e.javaClass.simpleName}")
         }
         SpeechShortcut.sync(app, false)
+        CallStateReceiver.sync(app)
         screens.toList().forEach { it.run() }
     }
 }

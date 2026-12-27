@@ -115,6 +115,8 @@ object SensorEvents {
     }
 
     private fun apply(context: Context) {
+        // a manifest receiver, so it also follows in a process which listens to nothing else
+        CallStateReceiver.sync(context)
         try {
             val wanted = SensorEvent.wanted(SensorStore.of(context).state(), EntitlementRepository.isPaused())
             if (wanted == listening) return

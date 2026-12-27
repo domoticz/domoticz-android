@@ -99,6 +99,9 @@ class SensorUi(
                 R.string.sensors_name_network_type, R.drawable.wifi_tethering_24px, R.string.sensors_note_network_type,
             )
             PhoneSensor.SIM_2_OPERATOR -> SensorUi(R.string.sensors_name_sim_2_operator, R.drawable.wifi_tethering_24px)
+            PhoneSensor.CALL_STATE -> SensorUi(
+                R.string.sensors_name_call_state, R.drawable.wifi_tethering_24px, R.string.sensors_note_call_state,
+            )
         }
     }
 }

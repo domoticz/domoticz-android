@@ -201,6 +201,7 @@ class SensorReader(
             PhoneSensor.CURRENT_PLACE -> place(before)
             PhoneSensor.BLUETOOTH_DEVICES -> network.bluetoothDevices()?.let { SensorReading.Whole(it.toLong()) }
             PhoneSensor.BEACON_SCANNING -> flag(network.beaconScanning())
+            PhoneSensor.CALL_STATE -> network.callState()?.let(PhoneMapping::callState)
             PhoneSensor.NETWORK_TYPE -> network.dataNetworkType()?.let(PhoneMapping::networkType)
             PhoneSensor.SIM_2_OPERATOR -> network.secondSimOperator()?.let {
                 if (it.isEmpty()) SensorReading.Text(SensorText.NONE) else SensorReading.Words.of(it)

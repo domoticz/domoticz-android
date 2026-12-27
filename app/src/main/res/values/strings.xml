@@ -1054,9 +1054,9 @@
     <string name="perm_sensor_bluetooth_denied">Without it the number of connected devices is not sent.</string>
     <string name="perm_name_sensor_bluetooth">Bluetooth devices sensor</string>
     <string name="perm_sensor_phone_title">Phone permission for phone sensors</string>
-    <string name="perm_sensor_phone_why">The operator name of the second SIM is sent to your Domoticz server. Android calls this permission Phone: to make and manage calls. The app makes no calls and reads no numbers.</string>
-    <string name="perm_sensor_phone_denied">Without it the second SIM operator is not sent.</string>
-    <string name="perm_name_sensor_phone">SIM 2 operator sensor</string>
+    <string name="perm_sensor_phone_why">The call state (idle, ringing or in call) and the operator name of the second SIM are sent to your Domoticz server, each only while its sensor is on. Android calls this permission Phone: to make and manage calls. The app makes no calls and reads no numbers.</string>
+    <string name="perm_sensor_phone_denied">Without it the call state and the second SIM operator are not sent.</string>
+    <string name="perm_name_sensor_phone">Call state and SIM 2 sensors</string>
     <string name="perm_sensor_network_type_title">Phone permission for the network type</string>
     <string name="perm_sensor_network_type_why">The mobile network type (2G to 5G) is sent to your Domoticz server. Android calls this permission Phone: to make and manage calls. The app makes no calls and reads no numbers.</string>
     <string name="perm_sensor_network_type_denied">Without it the network type is not sent.</string>
@@ -2233,6 +2233,8 @@
     <string name="sensors_name_network_type">Mobile network type</string>
     <string name="sensors_note_network_type">Many phones report 5G which runs on top of 4G as 4G.</string>
     <string name="sensors_name_sim_2_operator">SIM 2 operator</string>
+    <string name="sensors_name_call_state">Call state</string>
+    <string name="sensors_note_call_state">A short ring can be missed. The phone number is never read.</string>
     <string name="sensors_name_coordinates">Coordinates</string>
     <string name="sensors_name_distance_home">Distance to home</string>
     <string name="sensors_name_at_home">At home</string>
