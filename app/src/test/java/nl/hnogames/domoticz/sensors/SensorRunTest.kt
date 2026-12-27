@@ -90,7 +90,12 @@ class SensorRunTest {
             next++.also { devices += Device(it, hardwareIdx, name, type.replyType, type.replySubType) }
         }
 
-        override fun update(idx: Int, value: SensorValue) = call("update $idx") {
+        var address: String? = "https://home:443"
+
+        override fun origin() = call("origin") { address }
+
+        override fun update(idx: Int, value: SensorValue, origin: String?) = call("update $idx") {
+            if (origin != null && origin != address) throw DeviceException(DeviceFailure.ADDRESS_CHANGED)
             updates += idx to "${value.nvalue}|${value.svalue}"
             devices.firstOrNull { it.idx == idx && it.type == SensorDeviceType.SWITCH.replyType }?.status =
                 if (value.nvalue == 1) "On" else "Off"
@@ -201,6 +206,23 @@ class SensorRunTest {
     /** So that each value is due again, also a switch or a text. */
     private fun allDue() = store.update(home, servers) { record ->
         record.copy(devices = record.devices.mapValues { it.value.copy(sent = null) })
+    }
+
+    @Test
+    fun anAddressWhichChangedSkipsOnlyThatValue() {
+        run()
+        now += 60_000
+        allDue()
+        server.updates.clear()
+        server.fail = "update ${idx(PhoneSensor.BATTERY_LEVEL)}" to DeviceFailure.ADDRESS_CHANGED
+        run(force = true)
+        assertEquals(2, updated().size)
+        assertEquals(SensorResult.OK, store.state()!!.lastResult)
+        // still due
+        server.fail = null
+        server.updates.clear()
+        run()
+        assertEquals(setOf(idx(PhoneSensor.BATTERY_LEVEL)), updated())
     }
 
     @Test

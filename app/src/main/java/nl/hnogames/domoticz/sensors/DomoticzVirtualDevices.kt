@@ -7,6 +7,7 @@ import com.android.volley.NetworkError
 import com.android.volley.TimeoutError
 import com.android.volley.VolleyError
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
+import nl.hnogames.domoticzapi.Utils.AddressChangedException
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
 import nl.hnogames.domoticzapi.Containers.LoginInfo
@@ -63,8 +64,10 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
         domoticz.createVirtualDevice(hardwareIdx, name, type.mappedType, type.options, newIdx(answer))
     }
 
-    override fun update(idx: Int, value: SensorValue) = ask<Unit> { domoticz, answer ->
-        domoticz.updateVirtualDevice(idx, value.nvalue, value.svalue, done(answer))
+    override fun origin(): String? = ask { domoticz, answer -> answer.done(domoticz.currentOrigin()) }
+
+    override fun update(idx: Int, value: SensorValue, origin: String?) = ask<Unit> { domoticz, answer ->
+        domoticz.updateVirtualDevice(idx, value.nvalue, value.svalue, origin, done(answer))
     }
 
     override fun setIcon(idx: Int, name: String, icon: Int) = ask<Unit> { domoticz, answer ->
@@ -152,6 +155,7 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
             val status = (error as? VolleyError)?.networkResponse?.statusCode
             return when {
                 error is SignInNeededException -> DeviceFailure.SIGN_IN
+                error is AddressChangedException -> DeviceFailure.ADDRESS_CHANGED
                 status == 403 -> DeviceFailure.FORBIDDEN
                 // also a 401 which Android reports as a network error
                 status == 401 || RequestRules.isSessionRefused(error) -> DeviceFailure.SIGN_IN

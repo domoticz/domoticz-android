@@ -13,6 +13,8 @@ import com.android.volley.VolleyError;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.net.URL;
+import java.net.MalformedURLException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
@@ -102,6 +104,7 @@ import nl.hnogames.domoticzapi.Parsers.UtilitiesParser;
 import nl.hnogames.domoticzapi.Parsers.VersionParser;
 import nl.hnogames.domoticzapi.Parsers.WeatherParser;
 import nl.hnogames.domoticzapi.Parsers.setCommandParser;
+import nl.hnogames.domoticzapi.Utils.AddressChangedException;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
 import nl.hnogames.domoticzapi.Utils.HomeNetwork;
 import nl.hnogames.domoticzapi.Utils.LoginHeaders;
@@ -984,9 +987,46 @@ public class Domoticz {
 
     /** Sets what a device reports. A status ERR reply is an error. */
     public void updateVirtualDevice(int idx, int nvalue, String svalue, setCommandReceiver receiver) {
+        updateVirtualDevice(idx, nvalue, svalue, null, receiver);
+    }
+
+    /**
+     * As above. With a requiredOrigin nothing is sent when the request would go to another one, which is told as an
+     * {@link AddressChangedException}: which address is used is decided again for every request.
+     */
+    public void updateVirtualDevice(int idx, int nvalue, String svalue, @Nullable String requiredOrigin,
+                                    setCommandReceiver receiver) {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UPDATE_DEVICE)
                 + deviceUpdateQuery(idx, nvalue, svalue);
+        if (requiredOrigin != null && !requiredOrigin.equals(originOf(url))) {
+            receiver.onError(new AddressChangedException());
+            return;
+        }
         requireOkCommand(url, "udevice", receiver);
+    }
+
+    /** The scheme, host and port which a request would go to now, or null when that cannot be told. */
+    @Nullable
+    public String currentOrigin() {
+        return originOf(mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UPDATE_DEVICE));
+    }
+
+    @Nullable
+    static String originOf(@Nullable String url) {
+        if (url == null) return null;
+        try {
+            URL parsed = new URL(url);
+            String authority = parsed.getAuthority();
+            // nothing which another parser could read as a second host
+            if (authority == null || parsed.getHost().isEmpty()
+                    || !authority.matches("[\\p{L}\\p{N}._\\-:\\[\\]%]+")) {
+                return null;
+            }
+            int port = parsed.getPort() == -1 ? parsed.getDefaultPort() : parsed.getPort();
+            return parsed.getProtocol() + "://" + parsed.getHost().toLowerCase(Locale.ROOT) + ":" + port;
+        } catch (MalformedURLException e) {
+            return null;
+        }
     }
 
     /** Not logged: values and names are private. */

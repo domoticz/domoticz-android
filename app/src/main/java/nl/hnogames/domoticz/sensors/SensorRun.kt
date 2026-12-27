@@ -280,6 +280,8 @@ class SensorRun(
                         if (++errorsInRow >= SensorBackoff.SERVER_ERRORS) throw StopRun(SensorResult.NO_CONNECTION)
                         continue
                     }
+                    // stays due, and the others still go
+                    DeviceFailure.ADDRESS_CHANGED -> continue
                     else -> throw e
                 }
             }
@@ -304,6 +306,7 @@ class SensorRun(
             DeviceFailure.NO_CONNECTION, DeviceFailure.SERVER_ERROR -> return SensorResult.NO_CONNECTION
             DeviceFailure.REJECTED -> return SensorResult.REFUSED
             DeviceFailure.FAILED -> return SensorResult.FAILED
+            DeviceFailure.ADDRESS_CHANGED -> return null
             DeviceFailure.SIGN_IN -> SensorResult.SIGN_IN
             DeviceFailure.FORBIDDEN -> SensorResult.NO_RIGHTS
         }

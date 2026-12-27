@@ -76,7 +76,8 @@ class SensorRemovalTest {
         override fun allDevices() = throw AssertionError("not the whole list")
         override fun addHardware(name: String) = throw AssertionError()
         override fun createDevice(hardwareIdx: Int, name: String, type: SensorDeviceType) = throw AssertionError()
-        override fun update(idx: Int, value: SensorValue) = throw AssertionError()
+        override fun origin() = throw AssertionError()
+        override fun update(idx: Int, value: SensorValue, origin: String?) = throw AssertionError()
         override fun setIcon(idx: Int, name: String, icon: Int) = throw AssertionError()
         override fun setUnused(idx: Int) = throw AssertionError()
 

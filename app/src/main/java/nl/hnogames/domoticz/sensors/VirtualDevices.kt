@@ -3,7 +3,7 @@ package nl.hnogames.domoticz.sensors
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
 
 /** Why a request did not do what it should. */
-enum class DeviceFailure { SIGN_IN, FORBIDDEN, REJECTED, NO_CONNECTION, SERVER_ERROR, FAILED }
+enum class DeviceFailure { SIGN_IN, FORBIDDEN, REJECTED, NO_CONNECTION, SERVER_ERROR, ADDRESS_CHANGED, FAILED }
 
 /** Only the kind of failure: a server's message can quote names and values. */
 class DeviceException(val failure: DeviceFailure) : Exception(failure.name)
@@ -28,7 +28,11 @@ interface VirtualDevices {
 
     fun createDevice(hardwareIdx: Int, name: String, type: SensorDeviceType): Int
 
-    fun update(idx: Int, value: SensorValue)
+    /** The scheme, host and port a request would go to now, or null when that cannot be told. */
+    fun origin(): String?
+
+    /** With an [origin], nothing is sent when the request would go to another one. */
+    fun update(idx: Int, value: SensorValue, origin: String? = null)
 
     /** Gives a switch its [icon] and [name]. Leaves it used. */
     fun setIcon(idx: Int, name: String, icon: Int)

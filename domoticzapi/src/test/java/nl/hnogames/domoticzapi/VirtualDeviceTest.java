@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import nl.hnogames.domoticzapi.Utils.AddressChangedException;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.Containers.HardwareInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
@@ -234,6 +235,20 @@ public class VirtualDeviceTest {
         Answers.ok(request, "{\"status\":\"OK\"}", null);
         assertNull(answer.error);
         assertTrue(answer.result != null);
+    }
+
+    @Test
+    public void anUpdateForAnotherAddressIsNotSent() {
+        String origin = domoticz.currentOrigin();
+        assertTrue(origin, origin.startsWith("http://host:"));
+        domoticz.updateVirtualDevice(9, 0, "1", "https://host:443", answer);
+        assertTrue(queue.isIdle());
+        assertTrue(answer.error instanceof AddressChangedException);
+        assertNull(answer.result);
+        answer.error = null;
+        domoticz.updateVirtualDevice(9, 0, "1", origin, answer);
+        assertEquals("udevice", queue.next().getUrl().replaceAll(".*param=([a-z]+).*", "$1"));
+        assertNull(answer.error);
     }
 
     @Test
