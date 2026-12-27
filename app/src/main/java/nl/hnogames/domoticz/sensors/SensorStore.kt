@@ -23,7 +23,7 @@ class ChosenServer(val id: String, val name: String)
 /** How the last run ended. */
 enum class SensorResult {
     OK, SIGN_IN, NO_RIGHTS, NO_CONNECTION, EXISTING_PHONE, DEVICES_MISSING, SERVER_GONE, REFUSED, LOCAL_NETWORK,
-    FAILED, HARDWARE_UNKNOWN, NO_SWITCH_RIGHTS,
+    FAILED, HARDWARE_UNKNOWN, NO_SWITCH_RIGHTS, REDIRECTED,
 }
 
 /** Why a stored device gets no values. */

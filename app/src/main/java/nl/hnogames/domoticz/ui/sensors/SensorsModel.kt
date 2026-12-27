@@ -22,7 +22,7 @@ import java.util.Locale
 
 /** What needs the user's attention. In the order of urgency: only the first one shows. */
 enum class SensorsBanner {
-    NO_SERVER, SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED,
+    NO_SERVER, SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED, REDIRECTED,
     OVERDUE,
     /** Sending waits after a refusal, and nothing above says why. */
     HELD,
@@ -326,6 +326,7 @@ object SensorsModel {
                     SensorsBanner.NO_CONNECTION -> last == SensorResult.NO_CONNECTION
                     SensorsBanner.REFUSED -> last == SensorResult.REFUSED
                     SensorsBanner.FAILED -> last == SensorResult.FAILED
+                    SensorsBanner.REDIRECTED -> last == SensorResult.REDIRECTED
                     SensorsBanner.OVERDUE -> late
                     SensorsBanner.HELD -> held
                     SensorsBanner.PAUSED -> false

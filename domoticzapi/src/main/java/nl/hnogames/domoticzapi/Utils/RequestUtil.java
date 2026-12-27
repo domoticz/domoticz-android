@@ -39,6 +39,16 @@ public class RequestUtil {
     public static final class Attempt {
         private String cookie;
         private Exception firstError;
+        /** No redirect is followed: the request may only go to the address it was made for. */
+        private final boolean staysAtAddress;
+
+        public Attempt() {
+            this(false);
+        }
+
+        public Attempt(boolean staysAtAddress) {
+            this.staysAtAddress = staysAtAddress;
+        }
 
         /** The session cookie of the first try, empty when there was none. */
         public String cookie() {
@@ -113,6 +123,8 @@ public class RequestUtil {
                         return super.parseNetworkResponse(response);
                     }
                 };
+
+        if (attempt.staysAtAddress) jsonObjReq.stayAtAddress();
 
         // the URL is the cache key, which is written to disk: a command's URL can carry a passcode
         jsonObjReq.setShouldCache(!noCache && !setCommand);

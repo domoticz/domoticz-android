@@ -144,7 +144,7 @@ class SensorRun(
         context.save { it.copy(authFailures = 0, failedAt = 0) }
         if (setup.more) followUp()
         if (told != null) return told
-        if (stuck) return SensorResult.NO_CONNECTION
+        if (stuck != null) return stuck
         val gone = context.record().devices.filterKeys { context.sends(it) }.values
             .any { it.problem == DeviceProblem.MISSING || it.problem == DeviceProblem.DIFFERENT }
         return if (gone) SensorResult.DEVICES_MISSING else SensorResult.OK
@@ -249,11 +249,11 @@ class SensorRun(
         }
     }
 
-    /** True when the server failed and nothing got through. */
+    /** What has to be told about the values which did not get through, else null. */
     private fun send(
         context: RunContext, verified: Map<PhoneSensor, DeviceRef>, shown: Map<PhoneSensor, ListedDevice>,
         force: Boolean,
-    ): Boolean {
+    ): SensorResult? {
         // the ones never refused first: after a pause another device gets its turn
         val order = limits.order(pending(context, verified, shown, force), { it.due }, { it.device.sent?.at ?: 0L }, clock())
             .sortedWith(
@@ -263,6 +263,7 @@ class SensorRun(
         var errorsInRow = 0
         var failed = false
         var accepted = false
+        var redirected = false
         for (next in order) {
             val sensor = next.sensor
             val ref = next.ref
@@ -315,6 +316,11 @@ class SensorRun(
                     }
                     // stays due, and the others still go
                     DeviceFailure.ADDRESS_CHANGED -> continue
+                    // the same, and told: this value may not follow to where the server points
+                    DeviceFailure.REDIRECTED -> {
+                        redirected = true
+                        continue
+                    }
                     else -> throw e
                 }
             }
@@ -326,7 +332,11 @@ class SensorRun(
                 }.copy(accepted = true, authFailures = 0, failedAt = 0, failedRuns = 0, failedRunAt = 0)
             }
         }
-        return failed && !accepted
+        return when {
+            failed && !accepted -> SensorResult.NO_CONNECTION
+            redirected -> SensorResult.REDIRECTED
+            else -> null
+        }
     }
 
     /**
@@ -348,6 +358,7 @@ class SensorRun(
                 return SensorResult.FAILED
             }
             DeviceFailure.ADDRESS_CHANGED -> return null
+            DeviceFailure.REDIRECTED -> return SensorResult.REDIRECTED
             DeviceFailure.SIGN_IN -> SensorResult.SIGN_IN
             DeviceFailure.FORBIDDEN -> SensorResult.NO_RIGHTS
         }

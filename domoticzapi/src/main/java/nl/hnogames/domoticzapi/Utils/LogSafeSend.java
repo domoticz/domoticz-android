@@ -15,6 +15,11 @@ final class LogSafeSend {
     private LogSafeSend() {
     }
 
+    /** Whether a redirect of the answer to [request] may be followed. */
+    static boolean followsRedirects(Request<?> request) {
+        return !(request instanceof SafeJsonRequest && ((SafeJsonRequest) request).staysAtAddress());
+    }
+
     static <T> T send(Request<?> request, Send<T> send) throws IOException, AuthFailureError {
         LogSafeRequest safe = request instanceof LogSafeRequest ? (LogSafeRequest) request : null;
         if (safe != null) safe.hideUrl(false);

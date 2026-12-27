@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 import nl.hnogames.domoticzapi.Utils.AddressChangedException;
+import nl.hnogames.domoticzapi.Utils.RedirectedException;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.Containers.HardwareInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
@@ -249,6 +250,28 @@ public class VirtualDeviceTest {
         domoticz.updateVirtualDevice(9, 0, "1", origin, answer);
         assertEquals("udevice", queue.next().getUrl().replaceAll(".*param=([a-z]+).*", "$1"));
         assertNull(answer.error);
+    }
+
+    @Test
+    public void anUpdateForACheckedAddressDoesNotFollowARedirect() {
+        for (int status : new int[]{301, 302, 303, 307, 308}) {
+            answer.error = null;
+            domoticz.updateVirtualDevice(9, 0, "1", domoticz.currentOrigin(), answer);
+            Request<?> request = queue.next();
+            assertFalse(Answers.followsRedirects(request));
+            Answers.fail(request, status);
+            assertTrue(String.valueOf(status), answer.error instanceof RedirectedException);
+            assertTrue(queue.isIdle());
+        }
+    }
+
+    @Test
+    public void otherRequestsFollowRedirectsAsBefore() {
+        domoticz.updateVirtualDevice(9, 0, "1", answer);
+        Request<?> request = queue.next();
+        assertTrue(Answers.followsRedirects(request));
+        Answers.fail(request, 302);
+        assertFalse(answer.error instanceof RedirectedException);
     }
 
     @Test

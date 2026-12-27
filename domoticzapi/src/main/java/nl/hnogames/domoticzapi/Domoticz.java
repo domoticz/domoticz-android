@@ -105,6 +105,7 @@ import nl.hnogames.domoticzapi.Parsers.VersionParser;
 import nl.hnogames.domoticzapi.Parsers.WeatherParser;
 import nl.hnogames.domoticzapi.Parsers.setCommandParser;
 import nl.hnogames.domoticzapi.Utils.AddressChangedException;
+import nl.hnogames.domoticzapi.Utils.RedirectedException;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
 import nl.hnogames.domoticzapi.Utils.HomeNetwork;
 import nl.hnogames.domoticzapi.Utils.LoginHeaders;
@@ -992,7 +993,8 @@ public class Domoticz {
 
     /**
      * As above. With a requiredOrigin nothing is sent when the request would go to another one, which is told as an
-     * {@link AddressChangedException}: which address is used is decided again for every request.
+     * {@link AddressChangedException}: which address is used is decided again for every request. Nor is a redirect of
+     * the answer followed: that is told as a {@link RedirectedException}.
      */
     public void updateVirtualDevice(int idx, int nvalue, String svalue, @Nullable String requiredOrigin,
                                     setCommandReceiver receiver) {
@@ -1002,7 +1004,7 @@ public class Domoticz {
             receiver.onError(new AddressChangedException());
             return;
         }
-        requireOkCommand(url, "udevice", receiver);
+        requireOkCommand(url, "udevice", receiver, requiredOrigin != null);
     }
 
     /** The scheme, host and port which a request would go to now, or null when that cannot be told. */
@@ -1031,6 +1033,10 @@ public class Domoticz {
 
     /** Not logged: values and names are private. */
     private void requireOkCommand(String url, String command, setCommandReceiver receiver) {
+        requireOkCommand(url, command, receiver, false);
+    }
+
+    private void requireOkCommand(String url, String command, setCommandReceiver receiver, boolean staysAtAddress) {
         final setCommandParser parser = new setCommandParser(receiver);
         CommandRequest(new JSONParserInterface() {
             @Override
@@ -1048,7 +1054,7 @@ public class Domoticz {
             public void onError(Exception error) {
                 parser.onError(error);
             }
-        }, url);
+        }, url, staysAtAddress);
     }
 
     /**
@@ -1538,6 +1544,12 @@ public class Domoticz {
         GetRequest(parser, url, true, true);
     }
 
+    /** With [staysAtAddress] no redirect is followed. */
+    private void CommandRequest(@Nullable final JSONParserInterface parser, final String url,
+                                final boolean staysAtAddress) {
+        GetRequest(parser, url, true, true, false, staysAtAddress);
+    }
+
     private void GetRequest(@Nullable final JSONParserInterface parser,
                             final String url,
                             boolean retry) {
@@ -1556,7 +1568,16 @@ public class Domoticz {
                             boolean retry,
                             final boolean setCommand,
                             final boolean noCache) {
-        final RequestUtil.Attempt attempt = new RequestUtil.Attempt();
+        GetRequest(parser, url, retry, setCommand, noCache, false);
+    }
+
+    private void GetRequest(@Nullable final JSONParserInterface parser,
+                            final String url,
+                            boolean retry,
+                            final boolean setCommand,
+                            final boolean noCache,
+                            final boolean staysAtAddress) {
+        final RequestUtil.Attempt attempt = new RequestUtil.Attempt(staysAtAddress);
         final String sentTo = address();
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
@@ -1568,7 +1589,7 @@ public class Domoticz {
             @Override
             public void onError(Exception error) {
                 if (parser != null)
-                    parser.onError(error);
+                    parser.onError(staysAtAddress && RequestRules.isRedirect(error) ? new RedirectedException() : error);
             }
         };
 
@@ -1582,8 +1603,7 @@ public class Domoticz {
             @Override
             public void onError(Exception error) {
                 if (!RequestRules.mayResend(setCommand, error)) {
-                    if (parser != null)
-                        parser.onError(error);
+                    defaultListener.onError(error);
                     return;
                 }
                 logInAgain(attempt, error, sentTo, parser, () -> RequestUtil.makeJsonGetRequest(defaultListener, url,
@@ -1592,7 +1612,7 @@ public class Domoticz {
                         queue,
                         setCommand,
                         noCache || freshRequests,
-                        new RequestUtil.Attempt()));
+                        new RequestUtil.Attempt(staysAtAddress)));
             }
         };
 

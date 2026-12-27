@@ -19,6 +19,7 @@ import nl.hnogames.domoticzapi.Interfaces.LoginReceiver
 import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
+import nl.hnogames.domoticzapi.Utils.RedirectedException
 import nl.hnogames.domoticzapi.Utils.RequestRules
 import nl.hnogames.domoticzapi.Utils.SessionUtil
 import nl.hnogames.domoticzapi.Utils.SignInNeededException
@@ -160,6 +161,7 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
             return when {
                 error is SignInNeededException -> DeviceFailure.SIGN_IN
                 error is AddressChangedException -> DeviceFailure.ADDRESS_CHANGED
+                error is RedirectedException -> DeviceFailure.REDIRECTED
                 status == 403 -> DeviceFailure.FORBIDDEN
                 // also a 401 which Android reports as a network error
                 status == 401 || RequestRules.isSessionRefused(error) -> DeviceFailure.SIGN_IN

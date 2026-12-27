@@ -15,6 +15,11 @@ public final class Answers {
         deliver(request, new NetworkResponse(200, body.getBytes(), false, 0, headers));
     }
 
+    /** What the app's network stack does with a redirect for [request]. */
+    public static boolean followsRedirects(Request<?> request) {
+        return nl.hnogames.domoticzapi.Utils.Redirects.followed(request);
+    }
+
     public static void refuse(Request<?> request, int status) {
         request.deliverError(new AuthFailureError(
                 new NetworkResponse(status, null, false, 0, new ArrayList<>())));

@@ -1,6 +1,7 @@
 package nl.hnogames.domoticzapi.Utils;
 
 import com.android.volley.AuthFailureError;
+import com.android.volley.NetworkResponse;
 import com.android.volley.VolleyError;
 
 import org.json.JSONException;
@@ -21,6 +22,13 @@ public final class RequestRules {
      */
     public static boolean mayResend(boolean setCommand, Throwable error) {
         return !setCommand || isAuthFailure(error);
+    }
+
+    /** Whether the server answered with a redirect which was not followed. */
+    public static boolean isRedirect(Throwable error) {
+        if (!(error instanceof VolleyError)) return false;
+        NetworkResponse response = ((VolleyError) error).networkResponse;
+        return response != null && response.statusCode >= 300 && response.statusCode < 400;
     }
 
     /**

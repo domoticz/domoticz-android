@@ -6,16 +6,35 @@ import com.android.volley.toolbox.HttpResponse;
 import com.android.volley.toolbox.HurlStack;
 
 import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Map;
 
 /**
  * The network stack of every request queue of the app: Volley's own HurlStack, which also keeps the URL of a
- * [LogSafeRequest] out of the log once it has been sent. A queue without this stack sends the same, but logs as before.
+ * [LogSafeRequest] out of the log once it has been sent, and follows no redirect for a request which may only go to
+ * one address. A queue without this stack logs as before and follows every redirect.
  */
 public class LogSafeHttpStack extends HurlStack {
+    /** Each network thread sends one request at a time, and opens its connection itself. */
+    private final ThreadLocal<Boolean> follows = new ThreadLocal<>();
+
     @Override
     public HttpResponse executeRequest(Request<?> request, Map<String, String> additionalHeaders)
             throws IOException, AuthFailureError {
-        return LogSafeSend.send(request, () -> super.executeRequest(request, additionalHeaders));
+        follows.set(LogSafeSend.followsRedirects(request));
+        try {
+            return LogSafeSend.send(request, () -> super.executeRequest(request, additionalHeaders));
+        } finally {
+            follows.remove();
+        }
+    }
+
+    @Override
+    protected HttpURLConnection createConnection(URL url) throws IOException {
+        HttpURLConnection connection = super.createConnection(url);
+        // a request which may only go to the checked address: the redirect itself is the answer
+        if (Boolean.FALSE.equals(follows.get())) connection.setInstanceFollowRedirects(false);
+        return connection;
     }
 }

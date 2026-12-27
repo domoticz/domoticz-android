@@ -8,9 +8,19 @@ import org.json.JSONObject;
 /** [JsonObjectRequest] that keeps its URL out of the log, see [LogSafeRequest]. */
 class SafeJsonRequest extends JsonObjectRequest implements LogSafeRequest {
     private volatile boolean hideUrl;
+    private boolean staysAtAddress;
 
     SafeJsonRequest(int method, String url, Response.Listener<JSONObject> listener, Response.ErrorListener errorListener) {
         super(method, url, null, listener, errorListener);
+    }
+
+    /** No redirect is followed, see [LogSafeHttpStack]. Set before the request is queued. */
+    void stayAtAddress() {
+        staysAtAddress = true;
+    }
+
+    public boolean staysAtAddress() {
+        return staysAtAddress;
     }
 
     @Override

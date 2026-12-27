@@ -184,6 +184,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsBanner.NO_CONNECTION -> context.getString(R.string.sensors_banner_no_connection, row.server)
             SensorsBanner.REFUSED -> context.getString(R.string.sensors_banner_refused)
             SensorsBanner.FAILED -> context.getString(R.string.sensors_banner_failed, row.server)
+            SensorsBanner.REDIRECTED -> context.getString(R.string.sensors_banner_redirected, row.server)
             SensorsBanner.OVERDUE -> context.getString(R.string.sensors_banner_overdue)
             SensorsBanner.HELD -> null
             SensorsBanner.PAUSED -> context.getString(R.string.sensors_banner_paused)

@@ -3,7 +3,7 @@ package nl.hnogames.domoticz.sensors
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
 
 /** Why a request did not do what it should. */
-enum class DeviceFailure { SIGN_IN, FORBIDDEN, REJECTED, NO_CONNECTION, SERVER_ERROR, ADDRESS_CHANGED, FAILED }
+enum class DeviceFailure { SIGN_IN, FORBIDDEN, REJECTED, NO_CONNECTION, SERVER_ERROR, ADDRESS_CHANGED, REDIRECTED, FAILED }
 
 /** Only the kind of failure: a server's message can quote names and values. */
 class DeviceException(val failure: DeviceFailure) : Exception(failure.name)
