@@ -20,9 +20,12 @@ object SensorScheduler {
     const val PERIODIC_NAME = "phone_sensors"
     const val ONCE_NAME = "phone_sensors_now"
     const val FASTER_NAME = "phone_sensors_charging"
+    const val RETRY_NAME = "phone_sensors_retry"
+    const val KEY_RETRY = "retry"
     const val KEY_FORCE = "force"
     const val KEY_FASTER = "faster"
     private const val FASTER_MINUTES = 5L
+    private const val RETRY_MINUTES = 5L
     private const val TAG = "SensorScheduler"
 
     private fun constraints() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -36,6 +39,7 @@ object SensorScheduler {
                 work.cancelUniqueWork(PERIODIC_NAME)
                 work.cancelUniqueWork(ONCE_NAME)
                 work.cancelUniqueWork(FASTER_NAME)
+                work.cancelUniqueWork(RETRY_NAME)
                 return
             }
             val request = PeriodicWorkRequest.Builder(
@@ -70,6 +74,21 @@ object SensorScheduler {
             if (!goesFaster(SensorStore.of(context).state())) return
             WorkManager.getInstance(context.applicationContext)
                 .enqueueUniqueWork(FASTER_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, fasterRequest(FASTER_MINUTES))
+        } catch (e: Exception) {
+            Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** One run some minutes after a lost connection. One which already waits is left. */
+    fun retryLater(context: Context) {
+        try {
+            val request = OneTimeWorkRequest.Builder(SensorWorker::class.java)
+                .setConstraints(constraints())
+                .setInitialDelay(RETRY_MINUTES, TimeUnit.MINUTES)
+                .setInputData(Data.Builder().putBoolean(KEY_RETRY, true).build())
+                .build()
+            WorkManager.getInstance(context.applicationContext)
+                .enqueueUniqueWork(RETRY_NAME, ExistingWorkPolicy.KEEP, request)
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
         }

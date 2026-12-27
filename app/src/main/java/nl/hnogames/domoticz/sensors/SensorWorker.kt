@@ -19,7 +19,10 @@ import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 
-/** Runs [SensorRun] once. It always succeeds: the next periodic run is the retry. */
+/**
+ * Runs [SensorRun] once. It always succeeds: the next periodic run is the retry, and after a lost connection also one
+ * follow-up.
+ */
 class SensorWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         try {
@@ -60,6 +63,10 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             stopped = { isStopped },
             followUp = { SensorScheduler.runNow(context) },
             onWifi = { onWifi(context) },
+            // the follow-up asks for no other one, so that there is no chain
+            retryLater = {
+                if (!inputData.getBoolean(SensorScheduler.KEY_RETRY, false)) SensorScheduler.retryLater(context)
+            },
         ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
     }
 

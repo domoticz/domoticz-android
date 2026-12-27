@@ -3,7 +3,6 @@ package nl.hnogames.domoticz.sensors
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import com.android.volley.AuthFailureError
 import com.android.volley.NetworkError
 import com.android.volley.TimeoutError
 import com.android.volley.VolleyError
@@ -17,6 +16,7 @@ import nl.hnogames.domoticzapi.Interfaces.HardwareReceiver
 import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
+import nl.hnogames.domoticzapi.Utils.RequestRules
 import nl.hnogames.domoticzapi.Utils.SessionUtil
 import nl.hnogames.domoticzapi.Utils.SignInNeededException
 import java.util.concurrent.CountDownLatch
@@ -143,7 +143,8 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
             return when {
                 error is SignInNeededException -> DeviceFailure.SIGN_IN
                 status == 403 -> DeviceFailure.FORBIDDEN
-                status == 401 || error is AuthFailureError -> DeviceFailure.SIGN_IN
+                // also a 401 which Android reports as a network error
+                status == 401 || RequestRules.isSessionRefused(error) -> DeviceFailure.SIGN_IN
                 status == 400 || error is DomoticzStatusException -> DeviceFailure.REJECTED
                 // a server or proxy which is restarting: try again in the next run, without the pause
                 error is NetworkError || error is TimeoutError || (status != null && status >= 500) ->

@@ -2230,6 +2230,7 @@
     <string name="sensors_banner_no_connection">%1$s could not be reached.</string>
     <string name="sensors_banner_refused">Domoticz did not add the device. Check that it accepts new hardware.</string>
     <string name="sensors_banner_failed">Sending to %1$s failed. Check the server settings.</string>
+    <string name="sensors_banner_held">Sending is paused until %1$s.</string>
     <string name="sensors_banner_paused">Your premium has ended. Premium sensors are paused, your choices are kept.</string>
     <string name="sensors_continue">Continue with these</string>
     <string name="sensors_add_as_new">Add as new phone</string>

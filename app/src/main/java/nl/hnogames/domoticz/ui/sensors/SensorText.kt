@@ -21,6 +21,11 @@ object SensorText {
         DeviceShape.TEXT -> value.svalue
     }
 
+    /** A time which may be on another day. */
+    fun moment(context: Context, at: Long): String = DateUtils.formatDateTime(
+        context, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
+    )
+
     fun ago(at: Long): CharSequence =
         DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
 }

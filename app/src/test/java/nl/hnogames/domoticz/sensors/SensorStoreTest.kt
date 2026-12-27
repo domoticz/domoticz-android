@@ -120,6 +120,19 @@ class SensorStoreTest {
     }
 
     @Test
+    fun aPauseWhichAnOlderBuildStoredIsDropped() {
+        assertTrue(store.update(home, servers) { record })
+        for (key in prefs.values.keys) {
+            prefs.values[key] = prefs.values.getValue(key)
+                .replace("\"signInFailures\"", "\"failures\"").replace("\"signInFailedAt\"", "\"failedAt\"")
+        }
+        val read = store.record(home, servers)!!
+        assertEquals(0, read.authFailures)
+        assertEquals(0L, read.failedAt)
+        assertEquals(4, read.hardwareIdx)
+    }
+
+    @Test
     fun theInstallCodeIsMadeOnceAndOnlyWhenItCanBeKept() {
         prefs.writable = false
         assertNull(store.installCode(Random(1)))

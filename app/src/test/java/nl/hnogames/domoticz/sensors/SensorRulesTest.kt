@@ -75,6 +75,9 @@ class SensorRulesTest {
             assertFalse(SensorBackoff.waiting(failures, start, start + wait))
         }
         assertFalse(SensorBackoff.waiting(3, start, start - 1))
+        assertEquals(0L, SensorBackoff.until(0, 0, start))
+        assertEquals(start + 60 * 60_000L, SensorBackoff.until(1, start, start))
+        assertEquals(0L, SensorBackoff.until(1, start, start + 60 * 60_000L))
     }
 
     @Test

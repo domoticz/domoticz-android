@@ -144,6 +144,7 @@ class SensorRunTest {
     private var limits = RunLimits()
     private var ticks = 0L
     private var followUps = 0
+    private var retries = 0
 
     private var wifi = true
 
@@ -182,6 +183,7 @@ class SensorRunTest {
     private fun run(force: Boolean = false, on: Server = server, list: List<ServerInfo> = servers) = SensorRun(
         store, list, { on }, reader(), "Model", { paused }, { now }, Random(1),
         limits = limits, elapsed = { ticks }, followUp = { followUps++ }, onWifi = { wifi },
+        retryLater = { retries++ },
     ).run(force)
 
     @Test
@@ -654,13 +656,83 @@ class SensorRunTest {
         assertEquals(1, record().authFailures)
         server.calls.clear()
         now += 59 * 60_000
-        run(force = true)
+        run()
         assertTrue(server.calls.isEmpty())
         server.fail = null
         store.update(home, servers, SensorActions::tryAgain)
         run()
         assertSetUpOnce()
         assertEquals(0, record().authFailures)
+    }
+
+    @Test
+    fun sendNowTriesAlsoDuringAPause() {
+        server.fail = "hardware" to DeviceFailure.SIGN_IN
+        run()
+        server.fail = null
+        run(force = true)
+        assertSetUpOnce()
+        assertEquals(0, record().authFailures)
+    }
+
+    @Test
+    fun aFailureWhichIsNoRefusalDoesNotPause() {
+        run()
+        server.fail = "read" to DeviceFailure.FAILED
+        repeat(3) { run() }
+        assertEquals(SensorResult.FAILED, result())
+        assertEquals(0, record().authFailures)
+        server.fail = null
+        server.updates.clear()
+        phone.level = 50
+        now += 60_000
+        run()
+        assertEquals(listOf("0|50"), server.updates.map { it.second })
+    }
+
+    /** A run which was refused, an hour ago. */
+    private fun refusedSignIn() {
+        run()
+        server.fail = "read" to DeviceFailure.SIGN_IN
+        run()
+        assertEquals(1, record().authFailures)
+        server.fail = null
+        now += 61 * 60_000
+        phone.level = 50
+    }
+
+    @Test
+    fun aReadWhichGetsThroughEndsTheCountOfRefusedSignIns() {
+        refusedSignIn()
+        server.fail = "update" to DeviceFailure.NO_CONNECTION
+        run()
+        assertEquals(SensorResult.NO_CONNECTION, result())
+        assertEquals(0, record().authFailures)
+    }
+
+    @Test
+    fun aValueWhichGetsThroughEndsTheCountAtOnce() {
+        refusedSignIn()
+        store.setResult(SensorResult.NO_CONNECTION, now)
+        var sent = 0
+        server.onCall = { if (it.startsWith("update ") && ++sent == 1) {
+            server.fail = "update" to DeviceFailure.NO_CONNECTION
+        } }
+        run(force = true)
+        assertEquals(1, sent)
+        assertEquals(0, record().authFailures)
+    }
+
+    @Test
+    fun aLostConnectionAsksForOneMoreRun() {
+        run()
+        assertEquals(0, retries)
+        server.fail = "read" to DeviceFailure.NO_CONNECTION
+        run()
+        assertEquals(1, retries)
+        server.fail = "read" to DeviceFailure.FAILED
+        run()
+        assertEquals(1, retries)
     }
 
     @Test
@@ -972,7 +1044,7 @@ class SensorRunTest {
         assertEquals(SensorResult.NO_SWITCH_RIGHTS, result())
         server.calls.clear()
         now += 30 * 60_000
-        run(force = true)
+        run()
         assertTrue(server.calls.isEmpty())
         assertEquals(SensorResult.NO_SWITCH_RIGHTS, result())
 

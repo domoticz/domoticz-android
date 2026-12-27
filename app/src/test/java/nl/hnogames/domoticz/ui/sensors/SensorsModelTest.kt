@@ -154,6 +154,23 @@ class SensorsModelTest {
     }
 
     @Test
+    fun aPauseIsToldWithItsEnd() {
+        store.setOn(true)
+        val refused = ServerRecord(authFailures = 1, failedAt = 1_000)
+        val hour = 60 * 60_000L
+        fun banners(now: Long) = rows(refused, now = now).filterIsInstance<SensorsRow.Banner>()
+        store.setResult(SensorResult.SIGN_IN, 1_000)
+        assertEquals(SensorsBanner.SIGN_IN, banners(2_000).single().banner)
+        assertEquals(1_000 + hour, banners(2_000).single().pausedUntil)
+        assertEquals(0L, banners(1_000 + hour).single().pausedUntil)
+        // a result which has no banner of its own, as after picking another server and back
+        store.setResult(SensorResult.OK, 1_000)
+        assertEquals(SensorsBanner.HELD, banners(2_000).single().banner)
+        assertEquals(1_000 + hour, banners(2_000).single().pausedUntil)
+        assertTrue(banners(1_000 + hour).isEmpty())
+    }
+
+    @Test
     fun pausedPremiumSensorsSayAndKeepTheirChoice() {
         store.setOn(true)
         assertNull(rows(paused = true).banner())

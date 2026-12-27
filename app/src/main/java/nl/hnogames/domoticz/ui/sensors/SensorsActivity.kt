@@ -520,7 +520,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             SensorsBanner.HARDWARE_UNKNOWN -> change { SensorActions.startOver() }
             else -> change(SensorActions::tryAgain)
         }
-        SensorScheduler.runNow(this)
+        // forced, so that a run which is going cannot put a pause back in front of this one
+        SensorScheduler.runNow(this, force = true)
         refresh()
     }
 

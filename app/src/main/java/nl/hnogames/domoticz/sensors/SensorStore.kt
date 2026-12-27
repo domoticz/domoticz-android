@@ -417,8 +417,9 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val HARDWARE = "hardware"
         private const val HARDWARE_NAME = "hardwareName"
         private const val DEVICES = "devices"
-        private const val FAILURES = "failures"
-        private const val FAILED_AT = "failedAt"
+        // older builds paused for any failure under "failures": those pauses must not outlive the update
+        private const val FAILURES = "signInFailures"
+        private const val FAILED_AT = "signInFailedAt"
         private const val REFUSED = "refused"
         private const val IDX = "idx"
         private const val TYPE = "type"

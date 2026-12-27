@@ -1,6 +1,9 @@
 package nl.hnogames.domoticz.sensors
 
-/** The pause after a refused sign-in. "Try now" and changed server settings reset the count. */
+/**
+ * The pause after a refused sign-in or a 403, where each try can start a login or lock an account. No other failure
+ * pauses. "Send now", "Try again" and changed server settings end it.
+ */
 object SensorBackoff {
     private const val HOUR = 60 * 60 * 1000L
 
@@ -14,4 +17,8 @@ object SensorBackoff {
     /** Whether nothing may be sent yet. A clock which was set back ends the pause. */
     fun waiting(failures: Int, failedAt: Long, now: Long): Boolean =
         now >= failedAt && now - failedAt < waitMs(failures)
+
+    /** When the pause ends, or 0 when there is none. */
+    fun until(failures: Int, failedAt: Long, now: Long): Long =
+        if (waiting(failures, failedAt, now)) failedAt + waitMs(failures) else 0
 }

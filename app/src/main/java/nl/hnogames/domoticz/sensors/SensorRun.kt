@@ -45,6 +45,16 @@ internal class RunContext(
 
     fun record(): ServerRecord = store.record(target, servers) ?: throw StopRun()
 
+    /**
+     * A read got through. It ends a streak of refused sign-ins only: it says nothing about the right to send, whose
+     * pauses have to grow.
+     */
+    fun readWorked() {
+        if (state().lastResult == SensorResult.SIGN_IN && record().authFailures > 0) {
+            save { it.copy(authFailures = 0, failedAt = 0) }
+        }
+    }
+
     /** Nothing more is asked when what was done cannot be kept. */
     fun save(change: (ServerRecord) -> ServerRecord) {
         if (!store.update(target, servers, change)) throw StopRun()
@@ -71,8 +81,13 @@ class SensorRun(
     /** Asks for another run at once. */
     private val followUp: () -> Unit = {},
     private val onWifi: () -> Boolean = { true },
+    /** Asks for one more run after some minutes, as the connection was lost. */
+    private val retryLater: () -> Unit = {},
 ) {
-    /** [force] also sends numbers which did not move. A switch or a text is still only sent on a change. */
+    /**
+     * [force] tries also during a pause, and sends numbers which did not move. A switch or a text is still only sent on a
+     * change.
+     */
     fun run(force: Boolean = false) {
         val state = store.state() ?: return
         if (!state.on) return
@@ -83,7 +98,7 @@ class SensorRun(
             return
         }
         val record = store.record(target, servers) ?: return
-        if (SensorBackoff.waiting(record.authFailures, record.failedAt, clock())) return
+        if (!force && SensorBackoff.waiting(record.authFailures, record.failedAt, clock())) return
         val start = elapsed()
         val context = RunContext(store, connect(target), chosen, target, servers, paused, stopped) {
             elapsed() - start >= limits.millis
@@ -99,6 +114,7 @@ class SensorRun(
         // of a run which another server took over, nothing is said
         if (result != null && now.on && now.server?.id == chosen.id && now.server.name == chosen.name) {
             store.setResult(result, clock())
+            if (result == SensorResult.NO_CONNECTION) retryLater()
         }
     }
 
@@ -130,6 +146,7 @@ class SensorRun(
         val code = record.code ?: store.state()?.installCode ?: throw StopRun()
         context.mayAsk()
         val listed = context.api.devices(stored.values.map { it.ref!!.idx })
+        context.readWorked()
         val own = HashMap<PhoneSensor, DeviceRef>()
         val problems = stored.mapValues { (sensor, device) ->
             when (SensorIdentity.check(device.ref!!, device.name, code, listed)) {
@@ -243,20 +260,23 @@ class SensorRun(
             context.save { record ->
                 record.changed(sensor) {
                     it.copy(sent = Sent(value.nvalue, value.svalue, now), problem = null, refusals = 0, refusedAt = 0)
-                }.copy(accepted = true)
+                }.copy(accepted = true, authFailures = 0, failedAt = 0)
             }
         }
     }
 
-    /** A failure which ends the whole run. */
+    /**
+     * A failure which ends the whole run. Only a refused sign-in and a 403 pause what follows. A login which the server
+     * refuses is not told on its own: the request is sent again and that gets the 401 or 403. So anything else, such as a
+     * reply which cannot be read, is tried again in the next run.
+     */
     private fun failed(context: RunContext, failure: DeviceFailure): SensorResult? {
         val result = when (failure) {
             DeviceFailure.NO_CONNECTION -> return SensorResult.NO_CONNECTION
             DeviceFailure.REJECTED -> return SensorResult.REFUSED
+            DeviceFailure.FAILED -> return SensorResult.FAILED
             DeviceFailure.SIGN_IN -> SensorResult.SIGN_IN
             DeviceFailure.FORBIDDEN -> SensorResult.NO_RIGHTS
-            // also a login which was refused arrives as this
-            DeviceFailure.FAILED -> SensorResult.FAILED
         }
         return try {
             context.save { it.copy(authFailures = it.authFailures + 1, failedAt = clock()) }

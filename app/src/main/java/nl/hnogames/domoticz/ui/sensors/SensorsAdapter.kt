@@ -170,7 +170,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
 
     private fun banner(view: View, row: SensorsRow.Banner) {
         val context = view.context
-        val text = when (row.banner) {
+        val why = when (row.banner) {
             SensorsBanner.NO_SERVER -> context.getString(R.string.sensors_banner_no_server)
             SensorsBanner.SIGN_IN -> context.getString(R.string.sensors_banner_sign_in, row.server)
             SensorsBanner.NO_RIGHTS -> context.getString(R.string.sensors_banner_no_rights)
@@ -185,8 +185,15 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsBanner.REFUSED -> context.getString(R.string.sensors_banner_refused)
             SensorsBanner.FAILED -> context.getString(R.string.sensors_banner_failed, row.server)
             SensorsBanner.OVERDUE -> context.getString(R.string.sensors_banner_overdue)
+            SensorsBanner.HELD -> null
             SensorsBanner.PAUSED -> context.getString(R.string.sensors_banner_paused)
         }
+        val held = if (row.pausedUntil > 0) {
+            context.getString(R.string.sensors_banner_held, SensorText.moment(context, row.pausedUntil))
+        } else {
+            null
+        }
+        val text = listOfNotNull(why, held).joinToString("\n")
         @StringRes val main = when (row.banner) {
             SensorsBanner.NO_SERVER -> R.string.sensors_add_server
             SensorsBanner.SIGN_IN -> if (row.signIn) R.string.sensors_sign_in else R.string.sensors_try_again

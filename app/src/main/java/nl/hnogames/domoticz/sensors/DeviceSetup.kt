@@ -66,6 +66,7 @@ internal class DeviceSetup(
             ?: run.state().phoneName ?: defaultPhoneName
         run.mayAsk()
         val hardware = run.api.hardware()
+        run.readWorked()
 
         val hardwareIdx: Int
         val stored = record.hardwareIdx

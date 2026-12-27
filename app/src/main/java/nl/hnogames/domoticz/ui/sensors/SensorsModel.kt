@@ -4,6 +4,7 @@ import androidx.work.WorkInfo
 import nl.hnogames.domoticz.sensors.ChosenServer
 import nl.hnogames.domoticz.sensors.DeviceProblem
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorBackoff
 import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorIdentity
 import nl.hnogames.domoticz.sensors.SensorPolicy
@@ -19,7 +20,10 @@ import java.util.Locale
 /** What needs the user's attention. In the order of urgency: only the first one shows. */
 enum class SensorsBanner {
     NO_SERVER, SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED,
-    OVERDUE, PAUSED,
+    OVERDUE,
+    /** Sending waits after a refusal, and nothing above says why. */
+    HELD,
+    PAUSED,
 }
 
 /** The run asked for now, as WorkManager has it. */
@@ -42,6 +46,8 @@ sealed class SensorsRow {
         val server: String,
         val found: List<String>,
         val signIn: Boolean = false,
+        /** Until when nothing is sent by itself; 0 when sending is not paused. */
+        val pausedUntil: Long = 0,
     ) : SensorsRow()
 
     data class Setting(val setting: SensorsSetting, val value: String, val enabled: Boolean, val interval: Int = 0,
@@ -184,10 +190,16 @@ object SensorsModel {
         }
 
         val late = busy == SensorsBusy.NO && overdue(state, paused, now)
-        val shown = if (serverCount == 0) SensorsBanner.NO_SERVER else banner(state, known, serverGone, paused, late)
+        val until = if (state.on) SensorBackoff.until(known.authFailures, known.failedAt, now) else 0
+        val shown = if (serverCount == 0) {
+            SensorsBanner.NO_SERVER
+        } else {
+            banner(state, known, serverGone, paused, late, until > 0)
+        }
         shown?.let {
             rows += SensorsRow.Banner(
                 it, server, known.found.map { phone -> phone.name }, it == SensorsBanner.SIGN_IN && codeAwaited,
+                if (it == SensorsBanner.NO_SERVER) 0 else until,
             )
         }
 
@@ -280,7 +292,7 @@ object SensorsModel {
     private const val LATE_MINUTES = 60L
 
     private fun banner(
-        state: SensorState, record: ServerRecord, serverGone: Boolean, paused: Boolean, late: Boolean,
+        state: SensorState, record: ServerRecord, serverGone: Boolean, paused: Boolean, late: Boolean, held: Boolean,
     ): SensorsBanner? {
         val last = state.lastResult
         val active = if (!state.on) {
@@ -302,6 +314,7 @@ object SensorsModel {
                     SensorsBanner.REFUSED -> last == SensorResult.REFUSED
                     SensorsBanner.FAILED -> last == SensorResult.FAILED
                     SensorsBanner.OVERDUE -> late
+                    SensorsBanner.HELD -> held
                     SensorsBanner.PAUSED -> false
                 }
             }

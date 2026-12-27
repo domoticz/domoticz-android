@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
 import com.android.volley.AuthFailureError
+import com.android.volley.NetworkError
 import com.android.volley.NetworkResponse
 import com.android.volley.NoConnectionError
 import com.android.volley.ServerError
@@ -9,6 +10,7 @@ import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
 import nl.hnogames.domoticzapi.Utils.SignInNeededException
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.IOException
 
 class FailureTest {
     private fun response(status: Int) = NetworkResponse(status, null, false, 0, emptyList())
@@ -25,6 +27,12 @@ class FailureTest {
         assertEquals(DeviceFailure.NO_CONNECTION, of(NoConnectionError()))
         assertEquals(DeviceFailure.FAILED, of(Exception("x")))
         assertEquals(DeviceFailure.FAILED, of(null))
+    }
+
+    @Test
+    fun a401WhichArrivesAsANetworkErrorIsASignIn() {
+        val wrapped = NetworkError(IOException("No authentication challenges found"))
+        assertEquals(DeviceFailure.SIGN_IN, of(wrapped))
     }
 
     @Test
